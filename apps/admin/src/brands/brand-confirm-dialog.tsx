@@ -1,8 +1,9 @@
 'use client';
 
-import { Banner, Button, Dialog, TextField } from '@mondapac/ui';
+import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { TurnDownReason } from './turn-down-reason.tsx';
 import { API_BRANDS, type BrandRow, type BrandWrap } from './types.ts';
 import { useBrandCall } from './use-brand-call.ts';
 
@@ -85,14 +86,15 @@ export function BrandConfirmDialog({
         {problem === null ? null : <Banner tone="critical">{tr(problem.key)}</Banner>}
         <p>{t('body', { name: brand.name })}</p>
         {asksReason ? (
-          <TextField
-            label={tr('brands.confirm.reason.label')}
-            optionalLabel={tr('brands.confirm.reason.optional')}
-            help={tr('brands.confirm.reason.help')}
-            maxLength={500}
+          <TurnDownReason
             value={reason}
+            help={tr(
+              brand.proposedBySellerId === null
+                ? 'brands.confirm.reason.help'
+                : 'brands.confirm.reason.help-seller',
+            )}
             disabled={call.pending}
-            onChange={(event) => setReason(event.target.value.replace(/[\r\n]+/g, ' '))}
+            onChange={setReason}
           />
         ) : null}
       </div>

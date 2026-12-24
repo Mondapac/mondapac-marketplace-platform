@@ -6,16 +6,8 @@ import { useState } from 'react';
 import { brandProblemOf } from './brand-errors.ts';
 import { callApi } from '../api/client.ts';
 import { BrandMergeDialog } from './brand-merge-dialog.tsx';
+import { initialsOf } from './brand-initials.ts';
 import { API_QUEUE, brandPath, previewUrl, type QueueBrand, type QueueGroup } from './types.ts';
-
-/** Two letters for a brand without a logo (the Brands list's monogram). */
-const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word))
-    .slice(0, 2)
-    .map((word) => (Array.from(word.replace(/[^\p{L}\p{N}]/gu, ''))[0] ?? '').toUpperCase())
-    .join('');
 
 /** The live brand with the most products: the likeliest one to keep. */
 export function defaultTarget(group: QueueGroup): string {

@@ -40,6 +40,7 @@ const brand = (n: number, name: string, status: string, origin: string | null, e
   translations: { done: n % 4, total: 3 },
   proposedBySellerName: null,
   mergedIntoName: null,
+  similar: null,
   ...extra,
 });
 const q = new URLSearchParams(location.search);
@@ -107,32 +108,35 @@ const unlinkedItems = (ignored: boolean) =>
       ];
 const items = empty
   ? []
-  : draft
-    ? [
-        brand(11, 'Saffron Road Foods', 'draft', 'AU', {
-          proposedBySellerId: id(77),
-          proposedBySellerName: 'Mira Foods',
-        }),
-        brand(12, 'Medina Spice House', 'draft', null, {
-          proposedBySellerId: id(78),
-          proposedBySellerName: 'Zahra Pantry',
-        }),
-      ]
-    : archivedList
+  : q.get('view') === 'page-draft'
+    ? [brand(2, 'Saffron Road Food', 'active', 'AU', { logoImageId: id(503) })]
+    : draft
       ? [
-          brand(3, 'Cedar Kitchen', 'archived', 'LB', { actions: ['restore'] }),
-          brand(6, 'Al-Noor Foods', 'archived', 'AU', {
-            mergedIntoId: id(1),
-            mergedIntoName: 'Al Noor Foods',
+          brand(11, 'Saffron Road Foods', 'draft', 'AU', {
+            proposedBySellerId: id(77),
+            proposedBySellerName: 'Mira Foods',
+            similar: { id: id(1), name: 'Saffron Roads', others: 1 },
+          }),
+          brand(12, 'Medina Spice House', 'draft', null, {
+            proposedBySellerId: id(78),
+            proposedBySellerName: 'Zahra Pantry',
           }),
         ]
-      : [
-          brand(1, 'Al Noor Foods', 'active', 'AU', { logoImageId: id(501) }),
-          brand(2, 'Baraka Dates', 'active', 'SA', { logoImageId: id(503) }),
-          brand(3, 'Cedar Kitchen', 'active', 'LB'),
-          brand(4, 'Dar Al Sham Sweets', 'active', null),
-          brand(5, 'Eastern Harvest', 'active', 'MY'),
-        ];
+      : archivedList
+        ? [
+            brand(3, 'Cedar Kitchen', 'archived', 'LB', { actions: ['restore'] }),
+            brand(6, 'Al-Noor Foods', 'archived', 'AU', {
+              mergedIntoId: id(1),
+              mergedIntoName: 'Al Noor Foods',
+            }),
+          ]
+        : [
+            brand(1, 'Al Noor Foods', 'active', 'AU', { logoImageId: id(501) }),
+            brand(2, 'Baraka Dates', 'active', 'SA', { logoImageId: id(503) }),
+            brand(3, 'Cedar Kitchen', 'active', 'LB'),
+            brand(4, 'Dar Al Sham Sweets', 'active', null),
+            brand(5, 'Eastern Harvest', 'active', 'MY'),
+          ];
 function historyRow(
   n: number,
   action: string,
@@ -206,6 +210,35 @@ function upgradeAnswer(
     const count = input.split('sourceBrandIds=')[1]?.split(',').length ?? 1;
     // The Duplicates group keeps Al Noor Foods; its own page merges it into Baraka Dates.
     const own = !path.includes(id(1));
+    // «Use this brand…» of the proposal: it has no page on the site and no products yet.
+    if (q.get('view') === 'page-draft')
+      return {
+        status: 200,
+        body: {
+          target: ref(2, 'Saffron Road Food', 'active'),
+          sources: [
+            {
+              ...ref(11, 'Saffron Road Foods', 'draft'),
+              products: 0,
+              sellers: 0,
+              spellings: ['Saffron Road Foods'],
+              redirect: null,
+              refusal: null,
+              repeat: false,
+              content: { sliders: [], showcases: [] },
+            },
+          ],
+          totals: {
+            products: 0,
+            sellers: 0,
+            spellings: 1,
+            duplicatesClosed: 0,
+            redirects: 0,
+            content: { sliders: 0, showcases: 0, menuPages: 0 },
+          },
+          undoDays: 30,
+        },
+      };
     const target = own ? ref(2, 'Baraka Dates', 'active') : ref(1, 'Al Noor Foods', 'active');
     const names = own ? ['Al Noor Foods'] : ['Al-Noor Foods', 'AL NOOR FOODS.', 'Alnoor'];
     return {
@@ -236,6 +269,31 @@ function upgradeAnswer(
         undoDays: 30,
       },
     };
+  }
+  // Brands upgrade 4.2: the live brands the proposal looks like.
+  if (path.endsWith('/similar')) {
+    const like = (n: number, name: string, over: object) => ({
+      ...ref(n, name, 'active'),
+      logoImageId: null,
+      logoAlt: null,
+      productCount: 36,
+      similarity: 'close-spelling',
+      lettersApart: 1,
+      matchedAlias: null,
+      ...over,
+    });
+    const items =
+      state === 'none'
+        ? []
+        : [
+            like(2, 'Saffron Road Food', { logoImageId: id(503) }),
+            like(8, 'Saffron Mart', {
+              productCount: 3,
+              similarity: 'same-start',
+              lettersApart: null,
+            }),
+          ];
+    return { status: 200, body: { items, total: items.length } };
   }
   if (path.endsWith('/archive-impact'))
     return { status: 200, body: { brands: [], totals: { products: 14, sellers: 3 } } };

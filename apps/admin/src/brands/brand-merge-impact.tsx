@@ -112,15 +112,23 @@ export function MergeImpactBox({
 
   const lines: ReactNode[] = [];
   if (going.length > 0) {
-    lines.push(
-      totals.products === 0
-        ? t('no-products')
-        : t('products', {
-            products: totals.products,
-            sellers: totals.sellers,
-            name: target.name,
-          }),
-    );
+    const proposals = going.filter((source) => source.status === 'draft');
+    if (totals.products > 0) {
+      lines.push(
+        t('products', { products: totals.products, sellers: totals.sellers, name: target.name }),
+      );
+    } else if (proposals.length === 0) {
+      lines.push(t('no-products'));
+    }
+    // The merge of a proposal also links what an approval would; the preview does not count it.
+    if (proposals.length > 0) {
+      lines.push(
+        t('proposal-products', {
+          names: quoted(proposals.map((source) => source.name)),
+          name: target.name,
+        }),
+      );
+    }
     const spellings = going.flatMap((source) => source.spellings);
     if (spellings.length > 0) {
       lines.push(t('spellings', { count: totals.spellings, names: quoted(spellings) }));

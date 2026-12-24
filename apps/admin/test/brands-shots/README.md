@@ -31,3 +31,8 @@ Brands upgrade PR 2.5 (the merge dialog with «What happens», the toast with Un
 archived brand's page, the Undo, Archive and Restore dialogs): after the build, run
 
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/undo-shots.mjs <out-dir>
+
+Brands upgrade PR 4.2 (a proposal's Similar brands card, «Use this brand…», Turn down with its ready
+reasons, the Similar column on Proposed): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/similar-shots.mjs <out-dir>

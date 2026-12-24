@@ -17395,7 +17395,23 @@
       "reason": {
         "label": "Reason",
         "optional": "optional",
-        "help": "One line, up to 500 characters. It is kept with the brand."
+        "help": "One line, up to 500 characters. It is kept with the brand.",
+        "help-seller": "Up to 500 characters. The seller reads it in the email and beside the proposal.",
+        "presets": {
+          "label": "Ready reasons",
+          "already-listed": {
+            "name": "Already listed",
+            "text": "This brand is already in the brand list, perhaps with a slightly different spelling."
+          },
+          "not-a-brand": {
+            "name": "Not a brand name",
+            "text": "This looks like a product name or a description, not the name of a brand."
+          },
+          "not-enough-detail": {
+            "name": "Not enough detail",
+            "text": "We could not confirm this brand from the details given. You can propose it again with the full brand name, the origin country and a short summary."
+          }
+        }
       }
     },
     "queue": {
@@ -17415,8 +17431,7 @@
     "bulk": {
       "reason": {
         "label": "Reason",
-        "optional": "optional",
-        "help": "One line, up to 500 characters. It is kept with each brand."
+        "optional": "optional"
       },
       "approve": {
         "title": "{count, plural, one {Approve {name}?} other {Approve # brands?}}",
@@ -17426,7 +17441,8 @@
       "turn-down": {
         "title": "{count, plural, one {Turn down {name}?} other {Turn down # proposals?}}",
         "body": "The proposals are archived and their pages stay off the site. Any products that point at them are left without a brand. Only proposals are turned down; live brands are skipped.",
-        "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}"
+        "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}",
+        "reason-help": "Up to 500 characters. The sellers who proposed these brands read it in the email and beside the proposal."
       },
       "merge": {
         "title": "{count, plural, =0 {Merge brands} one {Merge {name} into another brand?} other {Merge # brands into one?}}",
@@ -17509,6 +17525,7 @@
       "sorted": "Sorted by {field}, {order}",
       "col": {
         "brand": "Brand",
+        "similar": "Similar",
         "products": "Products",
         "sellers": "Sellers",
         "aliases": "Other spellings",
@@ -17591,7 +17608,12 @@
         "onlyWithoutProducts": "No products",
         "onlyProposedBySellers": "From sellers"
       },
-      "translations": "{done} of {total}"
+      "translations": "{done} of {total}",
+      "similar": {
+        "none": "No similar brand",
+        "others": "+{count, number}",
+        "others-label": "and {count, number} more"
+      }
     },
     "page": {
       "title-new": "New brand",
@@ -17783,7 +17805,27 @@
       },
       "merged-proposal": "This proposal was merged into <link>{name}</link>.",
       "another-brand": "another brand",
-      "archived-restore": "This brand is archived. Restore it to change it."
+      "archived-restore": "This brand is archived. Restore it to change it.",
+      "similar": {
+        "title": "Similar brands ({count, number})",
+        "title-plain": "Similar brands",
+        "help": "Live brands with a name like this one. If the seller means one of them, use it instead of approving a second brand.",
+        "none": "No live brand has a name like this one.",
+        "loading": "Looking for similar brands",
+        "failed": "The similar brands could not be read.",
+        "products": "{count, plural, =0 {No published products} one {# published product} other {# published products}}",
+        "why": {
+          "same-name": "same name",
+          "close-spelling": "{letters, plural, one {one letter apart} other {# letters apart}}",
+          "one-word": "one word more or less",
+          "same-start": "similar start"
+        },
+        "alias": "other spelling “{alias}”",
+        "use": "Use this brand…",
+        "use-label": "Use this brand… {name}",
+        "more": "{count, plural, one {# more live brand is similar.} other {# more live brands are similar.}}",
+        "save-first": "Save or discard your changes first."
+      }
     },
     "unlinked": {
       "title": "Unlinked brand names",
@@ -18025,7 +18067,8 @@
       "forward-many": "{count, plural, one {# brand page forwards} other {# brand pages forward}} to {to}.",
       "repeat": "{names}: merged already in another Market. Only this Market’s products move now.",
       "undo": "You can undo this for {days, plural, one {# day} other {# days}}.",
-      "skipped": "{count, plural, one {{names} is already archived and is left out.} other {{names} are already archived and are left out.}}"
+      "skipped": "{count, plural, one {{names} is already archived and is left out.} other {{names} are already archived and are left out.}}",
+      "proposal-products": "Published products with no brand that name {names} are linked to {name}."
     },
     "undo": {
       "action": "Undo",

@@ -2388,7 +2388,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ## Admin Brands upgrade, PR 4.1: similar brands, products without a brand (24 Dec 2026)
 
-- Spec: the brands upgrade design v3, sections 7 and 8. No migration, no new permission key, no `pg_trgm`. The admin screens are PR 4.2 (similar) and 4.3 (Products filter); the admin relay (`apps/admin/src/server/bff.ts`) lets the new route and query keys through only then.
+- Spec: the brands upgrade design v3, sections 7 and 8. No migration, no new permission key, no `pg_trgm`. The admin screens are PR 4.2 (similar; it adds the route `similar` to the admin relay, `apps/admin/src/server/bff.ts`) and 4.3 (Products filter; the relay lets its query keys through only then).
 - What is similar (`domain/brand-similarity.ts`): the name of the brand against the name and the other spellings of every active brand, the brand itself left out. Four reasons, the nearest first:
   - `same-name`: the same letters and digits apart from case, accents, Arabic vowel marks, spaces and punctuation ("&" reads as "and");
   - `close-spelling`: one or two letters added, left out, changed or swapped (`lettersApart` 1 or 2; none under 4 letters, one from 4, two from 8, by the shorter of the two);

@@ -1484,6 +1484,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // What a merge into this brand would do, and the merges it took part in (brands upgrade 2.5).
     'catalog/admin/brands/:id/merge-impact',
     'catalog/admin/brands/:id/merges',
+    // The active brands a proposal looks like (brands upgrade 4.2).
+    'catalog/admin/brands/:id/similar',
     'catalog/admin/feature-sets/:id',
     // The feature set and filters of one category, with what it ends up with (attributes A4).
     'catalog/admin/categories/:id/attribute-links',

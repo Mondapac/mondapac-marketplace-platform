@@ -22,6 +22,7 @@ import { presetRange, DATE_PRESETS } from '../sales/date-presets.ts';
 import { shortId } from '../shared/short-id.ts';
 import { When } from '../shared/when.tsx';
 import type { BulkKind } from './brand-bulk-dialog.tsx';
+import { initialsOf } from './brand-initials.ts';
 import {
   API_BRANDS,
   NEW_BRAND_PATH,
@@ -57,14 +58,6 @@ const STATUS_TONE: Record<BrandStatus, 'success' | 'attention' | 'neutral'> = {
   draft: 'attention',
   archived: 'neutral',
 };
-
-const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word))
-    .slice(0, 2)
-    .map((word) => (Array.from(word.replace(/[^\p{L}\p{N}]/gu, ''))[0] ?? '').toUpperCase())
-    .join('');
 
 /**
  * The brands list as a super list (brands v2, phase 1): one view row (Active, Proposed, Archived,
@@ -274,6 +267,33 @@ export function BrandsList({
                 <span>{tl('translations', { ...row.translations })}</span>
               ),
           };
+        case 'similar':
+          // The live brand nearest to a proposal; the proposal's page shows the rest.
+          return {
+            id,
+            header,
+            cell: (row) =>
+              row.similar === null ? (
+                <span aria-label={tl('similar.none')}>{'—'}</span>
+              ) : (
+                <span className="wrap-anywhere">
+                  <a className="text-link underline" href={brandPath(row.similar.id)}>
+                    {row.similar.name}
+                  </a>
+                  {row.similar.others === 0 ? null : (
+                    <>
+                      {' '}
+                      <span aria-hidden="true" className="whitespace-nowrap">
+                        {tl('similar.others', { count: row.similar.others })}
+                      </span>
+                      <span className="sr-only">
+                        {tl('similar.others-label', { count: row.similar.others })}
+                      </span>
+                    </>
+                  )}
+                </span>
+              ),
+          };
         case 'origin':
           return {
             id,
@@ -294,7 +314,7 @@ export function BrandsList({
           };
       }
     },
-    [t, zone],
+    [t, tl, zone],
   );
 
   // Origin country: the names are in English (the panel is English); the value is the code.
@@ -407,7 +427,9 @@ export function BrandsList({
       defaultSort: 'name',
       // The status column is the card's corner on a phone; status is also the tab, so it is optional.
       fixedColumns: ['brand'],
+      columnTabs: { similar: ['draft'] },
       optionalColumns: [
+        'similar',
         'products',
         'sellers',
         'aliases',
@@ -417,6 +439,7 @@ export function BrandsList({
         'updated',
       ],
       defaultColumns: [
+        'similar',
         'products',
         'sellers',
         'aliases',

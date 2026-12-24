@@ -6,6 +6,7 @@ import { dayInZone } from '../shared/format.ts';
 import { When } from '../shared/when.tsx';
 import { useReturnableText } from './brand-undo-dialog.tsx';
 import type { BrandFormState } from './brand-form.ts';
+import { initialsOf } from './brand-initials.ts';
 import { readyItems, type ReadyItem } from './brand-page-tabs.ts';
 import {
   brandPath,
@@ -16,14 +17,6 @@ import {
   type BrandTranslationCounts,
 } from './types.ts';
 import { stands, type BrandMergesState } from './use-brand-merges.ts';
-
-const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word))
-    .slice(0, 2)
-    .map((word) => (Array.from(word.replace(/[^\p{L}\p{N}]/gu, ''))[0] ?? '').toUpperCase())
-    .join('');
 
 /** The merges into this brand that the Status card names; the rest are in History. */
 const STATUS_MERGES = 3;

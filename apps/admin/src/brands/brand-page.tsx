@@ -17,6 +17,7 @@ import { BrandDetailsTab } from './brand-page-details.tsx';
 import { BrandHeaderActions } from './brand-page-header.tsx';
 import { BrandLogoTab } from './brand-page-logo.tsx';
 import { BrandSeoTab } from './brand-page-seo.tsx';
+import { SimilarBrandsCard } from './brand-page-similar.tsx';
 import { BrandSpellingsTab } from './brand-page-spellings.tsx';
 import { BrandSummary, READY_ID } from './brand-page-summary.tsx';
 import {
@@ -103,7 +104,9 @@ function base64Of(file: File): Promise<string | null> {
 
 type PageDialog =
   | { readonly kind: 'confirm'; readonly action: ConfirmKind }
-  | { readonly kind: 'merge' | 'archive' | 'restore' }
+  | { readonly kind: 'archive' | 'restore' }
+  /** `targetId`: the brand to keep is picked already («Use this brand…»). */
+  | { readonly kind: 'merge'; readonly targetId?: string }
   | { readonly kind: 'undo'; readonly merge: BrandMerge };
 
 const NO_TEXTS: readonly BrandText[] = [];
@@ -685,7 +688,16 @@ export function BrandPage({
               className="rounded-lg border border-line bg-surface p-4 sm:p-5"
             >
               {/* Every tab stays mounted (hidden when not on show), so moving loses nothing. */}
-              <div hidden={tab !== 'details'}>
+              <div hidden={tab !== 'details'} className="flex flex-col gap-5">
+                {brand?.status === 'draft' ? (
+                  <SimilarBrandsCard
+                    brandId={brand.id}
+                    reloadKey={reloadKey}
+                    canEdit={canEdit}
+                    dirty={dirty}
+                    onUse={(target) => setDialog({ kind: 'merge', targetId: target.id })}
+                  />
+                ) : null}
                 <BrandDetailsTab
                   {...tabProps}
                   slugEditable={slugEditable}
@@ -795,6 +807,7 @@ export function BrandPage({
       {brand !== null && dialog?.kind === 'merge' ? (
         <BrandMergeDialog
           rows={[brand]}
+          initialTargetId={dialog.targetId ?? ''}
           csrfToken={csrfToken}
           onClose={() => setDialog(null)}
           onFinished={() => router.refresh()}

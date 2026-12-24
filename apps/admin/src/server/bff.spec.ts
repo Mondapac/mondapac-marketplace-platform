@@ -4015,6 +4015,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'catalog/admin/brands/archive-impact'],
     ['GET', `catalog/admin/brands/${id}/merge-impact`],
     ['GET', `catalog/admin/brands/${id}/merges`],
+    ['GET', `catalog/admin/brands/${id}/similar`],
     ['POST', 'catalog/admin/brands/merge-queue/dismiss'],
     ['POST', 'catalog/admin/brands/images'],
     ['PUT', `catalog/admin/brands/${id}/aliases`],

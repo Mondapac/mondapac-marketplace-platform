@@ -191,6 +191,20 @@ describe('the merge dialog', () => {
     expect(button('Merge brand').disabled).toBe(false);
   });
 
+  it('says which products a proposal brings, never that nothing moves', async () => {
+    const totals = { ...impact().totals, products: 0, sellers: 0 };
+    serve({
+      ...lookup,
+      [IMPACT]: ok(impact({ sources: [source(1, { status: 'draft' })], totals })),
+    });
+    mount([1]);
+    const box = await screen.findByRole('region', { name: 'What happens' });
+    expect(box.textContent).toContain(
+      'Published products with no brand that name “Source 1” are linked to Al Noor Foods.',
+    );
+    expect(box.textContent).not.toContain('No products in this Market move.');
+  });
+
   it('says that the site content is unknown when it could not be read, never zero', async () => {
     serve({
       ...lookup,

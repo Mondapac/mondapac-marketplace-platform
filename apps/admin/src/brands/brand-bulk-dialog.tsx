@@ -1,10 +1,11 @@
 'use client';
 
-import { COUNTRY_OPTIONS, Select, TextField } from '@mondapac/ui';
+import { COUNTRY_OPTIONS, Select } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { BulkDecideDialog } from '../shared/paged-list/bulk-decide-dialog.tsx';
 import { useBulkReason } from './brand-bulk-reasons.ts';
+import { TurnDownReason } from './turn-down-reason.tsx';
 import { API_BULK, type BrandListRow } from './types.ts';
 
 export type BulkKind = 'approve' | 'turn-down' | 'set-origin';
@@ -43,14 +44,7 @@ export function BrandBulkDialog({
 
   const fields =
     kind === 'turn-down' ? (
-      <TextField
-        label={tb('reason.label')}
-        optionalLabel={tb('reason.optional')}
-        help={tb('reason.help')}
-        maxLength={500}
-        value={reason}
-        onChange={(event) => setReason(event.target.value.replace(/[\r\n]+/g, ' '))}
-      />
+      <TurnDownReason value={reason} help={tb('turn-down.reason-help')} onChange={setReason} />
     ) : kind === 'set-origin' ? (
       <Select
         label={tb('set-origin.country')}

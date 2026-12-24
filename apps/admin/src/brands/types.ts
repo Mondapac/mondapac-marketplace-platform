@@ -207,6 +207,31 @@ export interface RestoreAnswer {
   readonly unlinked: { readonly products: number; readonly names: number };
 }
 
+/** Why a brand looks like a proposal, the nearest first. */
+export type BrandSimilarity = 'same-name' | 'close-spelling' | 'one-word' | 'same-start';
+
+/** One brand of `GET catalog/admin/brands/{id}/similar`: an active brand with a similar name. */
+export interface SimilarBrand {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly logoImageId: string | null;
+  readonly logoAlt: string | null;
+  /** Its published products in this Market. */
+  readonly productCount: number;
+  readonly similarity: BrandSimilarity;
+  /** 1 or 2 for `close-spelling`, else null. */
+  readonly lettersApart: number | null;
+  /** The other spelling that is similar, when it is nearer than the name. */
+  readonly matchedAlias: string | null;
+}
+
+export interface SimilarBrands {
+  /** The nearest first, at most 5. */
+  readonly items: readonly SimilarBrand[];
+  readonly total: number;
+}
+
 /** The views of the list: three are one status each, `all` is every brand. */
 export const TABS = ['active', 'draft', 'archived', 'all'] as const;
 export type Tab = (typeof TABS)[number];
@@ -229,6 +254,8 @@ export interface BrandListRow extends BrandRow {
   /** The store name of the proposing seller, when known. */
   readonly proposedBySellerName: string | null;
   readonly mergedIntoName: string | null;
+  /** A proposal's nearest active brand and how many more are similar; null for none. */
+  readonly similar: { readonly id: string; readonly name: string; readonly others: number } | null;
 }
 
 /** A logo or header picture: the id and the size of its largest rendition. */

@@ -115,6 +115,12 @@ export interface PagedListConfig<Row> {
   readonly fixedColumns: readonly string[];
   readonly optionalColumns: readonly string[];
   readonly defaultColumns: readonly string[];
+  /**
+   * Optional columns that only some tabs have (brands: Similar, on Proposed): the column id and
+   * its tabs. On another tab the column is neither shown nor offered in the column picker, and the
+   * admin's choice for it is kept.
+   */
+  readonly columnTabs?: Readonly<Record<string, readonly string[]>>;
   readonly columnDefs: (id: string, header: string) => SuperColumn<Row>;
   readonly rowActions: (row: Row) => readonly MenuItem[];
   /** Where a click on a row goes (its page, or a dialog): the row opens without the Actions menu. */

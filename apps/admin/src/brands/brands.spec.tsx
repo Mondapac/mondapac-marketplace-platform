@@ -117,6 +117,7 @@ const actionsOf = (row: BrandRow): string[] =>
 const page = (items: BrandRow[]) => () =>
   ok({
     items: items.map((row) => ({
+      similar: null,
       ...row,
       actions: actionsOf(row),
       productCount: 4,
@@ -620,6 +621,63 @@ describe('admin brands', () => {
       );
     });
 
+    it('fills the reason from the ready ones, keeps what was typed, and sends it', async () => {
+      const already =
+        'This brand is already in the brand list, perhaps with a slightly different spelling.';
+      serve({ ...lists([], [proposal]), 'POST catalog/admin/brands/': ok({ brand: proposal }) });
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Proposed (1)' }));
+      await screen.findByText('Brand 2');
+      await act('Brand 2', 'Turn down…');
+      const field = screen.getByLabelText<HTMLInputElement>(/^Reason/);
+      expect(screen.getByText(/The seller reads it in the email/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Not a brand name' }));
+      expect(field.value).toMatch(/^This looks like a product name/);
+      fireEvent.change(field, { target: { value: `${field.value} See Brand 1.` } });
+      const listed = screen.getByRole('button', { name: 'Already listed' });
+      fireEvent.click(listed);
+      expect(field.value).toBe(`${already} See Brand 1.`);
+      expect(listed.getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(listed);
+      expect(field.value).toBe('See Brand 1.');
+      fireEvent.click(listed);
+      fireEvent.click(screen.getByRole('button', { name: 'Turn down proposal' }));
+      await expectToast('The proposal Brand 2 was turned down.');
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        `catalog/admin/brands/${id(2)}/archive`,
+        { version: 5, products: 'unlink', reason: `${already} See Brand 1.` },
+        'csrf-1',
+      );
+    });
+
+    it('has the Similar column on Proposed only: the nearest brand and how many more', async () => {
+      const row = (n: number, similar: object | null) =>
+        ({ ...brand(n, { status: 'draft' }), similar }) as unknown as BrandRow;
+      serve(
+        lists(
+          [brand(1)],
+          [
+            row(2, { id: id(8), name: 'Fuji Foods', others: 1 }),
+            row(3, { id: id(9), name: 'Zaytoon', others: 0 }),
+            row(4, null),
+          ],
+        ),
+      );
+      mount();
+      await screen.findByText('Brand 1');
+      expect(screen.queryByRole('columnheader', { name: 'Similar' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Proposed (3)' }));
+      const link = await screen.findByRole('link', { name: 'Fuji Foods' });
+      expect(link.getAttribute('href')).toBe(`/catalog/brands/${id(8)}`);
+      expect(link.parentElement?.textContent).toBe('Fuji Foods +1and 1 more');
+      expect(screen.getByRole('link', { name: 'Zaytoon' }).parentElement?.textContent).toBe(
+        'Zaytoon',
+      );
+      expect(screen.getByLabelText('No similar brand').textContent).toBe('—');
+      expect(screen.getByRole('columnheader', { name: 'Similar' })).toBeTruthy();
+    });
+
     it('explains a proposal that is no longer a draft', async () => {
       serve({
         ...lists([], [proposal]),
@@ -1012,6 +1070,7 @@ describe('admin brands', () => {
                 sellerCount: 0,
                 aliasCount: 0,
                 translations: { done: 0, total: 0 },
+                similar: null,
                 proposedBySellerName: 'Mira Foods',
                 mergedIntoName: null,
               },

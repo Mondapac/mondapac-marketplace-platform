@@ -67,6 +67,9 @@ function serve(routes: Record<string, ApiResult<unknown>>) {
     if ((isHistory(method, path) || isMerges(method, path)) && !served) {
       return Promise.resolve(ok({ items: [], next: null }) as never);
     }
+    if (isSimilar(method, path) && !served) {
+      return Promise.resolve(ok({ items: [], total: 0 }) as never);
+    }
     const hit = Object.keys(routes)
       .filter((route) => key.startsWith(route))
       .sort((a, b) => b.length - a.length)[0];
@@ -90,6 +93,9 @@ function mount(brand: BrandDetail | null, canEdit = true, initialTab: string | n
     </NextIntlClientProvider>,
   );
 }
+
+/** The Similar brands card's read (brands upgrade 4.2): none unless a test serves some. */
+const isSimilar = (method: string, path: string) => method === 'GET' && path.endsWith('/similar');
 
 /** The calls other than the History card's and the merges read. */
 const pageCalls = () =>
@@ -552,6 +558,117 @@ describe('the brand page', () => {
       if (wide === undefined) Reflect.deleteProperty(window, 'matchMedia');
       else Object.defineProperty(window, 'matchMedia', wide);
     }
+  });
+
+  describe('the Similar brands card of a proposal (brands upgrade 4.2)', () => {
+    const proposal = detail({
+      name: 'Fuji Food',
+      status: 'draft',
+      approvedBy: null,
+      proposedBySellerId: id(40),
+      aliases: [],
+    });
+    const SIMILAR = `GET catalog/admin/brands/${id(1)}/similar`;
+    const like = (n: number, name: string, over: object = {}) => ({
+      id: id(n),
+      slug: `b-${n}`,
+      name,
+      logoImageId: null,
+      logoAlt: null,
+      productCount: 36,
+      similarity: 'close-spelling',
+      lettersApart: 1,
+      matchedAlias: null,
+      ...over,
+    });
+    const card = () => screen.findByRole('region', { name: /^Similar brands/ });
+
+    it('lists the live brands with their products and why each is similar', async () => {
+      serve({
+        [SIMILAR]: ok({
+          items: [
+            like(2, 'Fuji Foods'),
+            like(3, 'Fuji Mart', {
+              productCount: 0,
+              similarity: 'same-start',
+              lettersApart: null,
+              matchedAlias: 'Fuji F.',
+              logoImageId: id(50),
+            }),
+          ],
+          total: 7,
+        }),
+      });
+      mount(proposal);
+      const region = await screen.findByRole('region', { name: 'Similar brands (7)' });
+      expect(
+        within(region)
+          .getAllByRole('listitem')
+          .map((row) => row.querySelector('p')?.textContent),
+      ).toEqual([
+        '36 published products · one letter apart',
+        'No published products · similar start · other spelling “Fuji F.”',
+      ]);
+      expect(within(region).getByRole('link', { name: 'Fuji Foods' }).getAttribute('href')).toBe(
+        `/catalog/brands/${id(2)}`,
+      );
+      expect(region.querySelector('img')?.getAttribute('src')).toContain(`${id(50)}/l128`);
+      expect(within(region).getByText('5 more live brands are similar.')).toBeTruthy();
+    });
+
+    it('opens the merge dialog with that brand picked, and merges nothing by itself', async () => {
+      serve({
+        [SIMILAR]: ok({ items: [like(2, 'Fuji Foods')], total: 1 }),
+        'GET catalog/admin/brands?': ok({
+          items: [detail({ id: id(2), name: 'Fuji Foods' })],
+          total: 1,
+        }),
+        [`GET catalog/admin/brands/${id(2)}/merge-impact`]: refuse(503, 'access.unavailable'),
+      });
+      mount(proposal);
+      fireEvent.click(await screen.findByRole('button', { name: 'Use this brand… Fuji Foods' }));
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText('Merge Fuji Food into another brand?')).toBeTruthy();
+      await waitFor(() =>
+        expect(
+          calls('GET', `catalog/admin/brands/${id(2)}/merge-impact?sourceBrandIds=${id(1)}`),
+        ).toHaveLength(1),
+      );
+      expect(calls('POST', '')).toHaveLength(0);
+    });
+
+    it('waits while the page has unsaved changes, and says why', async () => {
+      serve({ [SIMILAR]: ok({ items: [like(2, 'Fuji Foods')], total: 1 }) });
+      mount(proposal);
+      const use = await screen.findByRole('button', { name: 'Use this brand… Fuji Foods' });
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Fuji Fods' } });
+      fireEvent.click(use);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.getElementById(use.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+        'Save or discard your changes first.',
+      );
+    });
+
+    it('says when there is none, and reads again after a failure', async () => {
+      serve({ [SIMILAR]: refuse(503, 'access.unavailable') });
+      mount(proposal);
+      expect(await screen.findByText('The similar brands could not be read.')).toBeTruthy();
+      serve({});
+      fireEvent.click(within(await card()).getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('No live brand has a name like this one.')).toBeTruthy();
+    });
+
+    it('gives a reader the brands without the button, and a live brand no card', async () => {
+      serve({ [SIMILAR]: ok({ items: [like(2, 'Fuji Foods')], total: 1 }) });
+      mount(proposal, false);
+      expect(await screen.findByRole('link', { name: 'Fuji Foods' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Use this brand/ })).toBeNull();
+      cleanup();
+      vi.clearAllMocks();
+      mount(detail());
+      expect(screen.queryByText(/^Similar brands/)).toBeNull();
+      expect(call.mock.calls.some(([method, path]) => isSimilar(method, path))).toBe(false);
+    });
   });
 
   it('is read-only without the edit key, and for an archived brand', async () => {

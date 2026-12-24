@@ -197,6 +197,24 @@ Admin only, on the API of PR 3.1. In `apps/admin/src/brands`:
   merge this brand into it» is not offered: an archived brand cannot be a source yet
   (`FE-20261223-brands-merge-archived`).
 
+## Brands upgrade: similar brands in the review of a proposal (PR 4.2, Dec 2026)
+
+Admin only, on the API of PR 4.1. In `apps/admin/src/brands`:
+
+- A proposal's Details tab starts with the card Similar brands (`brand-page-similar.tsx`,
+  `GET …/{id}/similar`): the logo, the published products and why each brand is similar. «Use this
+  brand…» opens the one merge dialog with that brand picked (`initialTargetId`); it waits while the
+  page has unsaved changes. A reader sees the brands without the button.
+- The merge preview (`merge-impact`) does not count the products without a brand that a proposal's
+  merge links (`linkUnbranded`), so for a proposal «What happens» says so in words, in place of «No
+  products in this Market move».
+- Turn down, single and bulk, has three ready reasons (`turn-down-reason.tsx`). The reason goes to
+  the seller word for word, in the decision mail (`domain/brand-proposal-mail.ts`) and beside the
+  proposal in the seller panel, so the ready texts are written to the seller.
+- The list has the column Similar on the Proposed view only. `columnTabs` of the shared paged list
+  (`packages/ui`) ties a column to views; the column picker offers it only there and keeps the
+  admin's choice on the others.
+
 ## Brands upgrade: similar brands and products without a brand (PR 4.1, Dec 2026)
 
 The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 4.1»). For the code:

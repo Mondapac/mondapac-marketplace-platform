@@ -26,7 +26,7 @@ import {
   type SuperColumn,
 } from '../index.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cleanColumnIds } from './columns.ts';
+import { cleanColumnIds, keepHiddenColumns } from './columns.ts';
 import {
   PagedSavedDialogs,
   fits,
@@ -517,7 +517,10 @@ export function PagedSuperList<Row>({
     />
   );
 
-  const defs: SuperColumn<Row>[] = [...config.fixedColumns, ...columns].map((id) =>
+  // A column of other tabs is left out here, in the table and in the picker.
+  const elsewhere = (id: string) => config.columnTabs?.[id]?.includes(query.tab) === false;
+  const here = (ids: readonly string[]) => ids.filter((id) => !elsewhere(id));
+  const defs: SuperColumn<Row>[] = [...config.fixedColumns, ...here(columns)].map((id) =>
     config.columnDefs(id, t(`col.${id}`)),
   );
 
@@ -727,9 +730,9 @@ export function PagedSuperList<Row>({
               label: ts('columns.button'),
               panel: (close: () => void) => (
                 <ListColumnsPanel
-                  columns={columns}
-                  optional={config.optionalColumns}
-                  defaults={config.defaultColumns}
+                  columns={here(columns)}
+                  optional={here(config.optionalColumns)}
+                  defaults={here(config.defaultColumns)}
                   fixed={config.fixedColumns.map((id) => ({ id, label: t(`col.${id}`) }))}
                   optionalLabel={(column) => t(`col.${column}`)}
                   labels={{
@@ -742,7 +745,13 @@ export function PagedSuperList<Row>({
                     save: ts('columns.save'),
                   }}
                   onSave={(next) =>
-                    saveColumns(cleanColumnIds(next, config.optionalColumns, config.defaultColumns))
+                    saveColumns(
+                      cleanColumnIds(
+                        keepHiddenColumns(next, columns, elsewhere),
+                        config.optionalColumns,
+                        config.defaultColumns,
+                      ),
+                    )
                   }
                   close={close}
                 />
