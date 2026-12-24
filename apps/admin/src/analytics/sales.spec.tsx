@@ -269,7 +269,12 @@ describe('Analytics > Sales', () => {
 
   it('gives no change, and no Other, from an API that does not send them yet', () => {
     const older = {
-      rows: categories.rows.map(({ previousSalesWithTax: _, ...row }) => row),
+      rows: categories.rows.map(({ categoryId, name, salesWithTax, orders }) => ({
+        categoryId,
+        name,
+        salesWithTax,
+        orders,
+      })),
     };
     page(answer({ topCategories: { status: 'ok', kpis: older } }));
     const rows = table().getAllByRole('row').slice(1).map(cells);
