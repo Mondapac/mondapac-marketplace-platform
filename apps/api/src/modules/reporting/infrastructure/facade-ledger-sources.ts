@@ -31,7 +31,12 @@ const toSource = (entry: LedgerReportEntry): LedgerSourceEntry => {
 
 /** {@link LedgerSources} on commission-payouts' reporting facade (rule `system`). */
 export class FacadeLedgerSources implements LedgerSources {
-  constructor(private readonly ledger: CommissionPayoutsReportingFacade) {}
+  constructor(
+    private readonly ledger: Pick<
+      CommissionPayoutsReportingFacade,
+      'ledgerReportEntries' | 'ledgerEntriesRecorded'
+    >,
+  ) {}
 
   async entriesOf(
     context: CallContext,

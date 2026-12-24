@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { ShipmentStage } from '../domain/fulfilment-stage';
 
 /** The most seller orders or refunds one facts call answers; more is refused. */
 export const MAX_REPORT_FACTS = 100;
@@ -101,6 +102,40 @@ export interface RefundReportFacts {
   readonly lines: readonly RefundReportLine[];
 }
 
+/**
+ * Ordering's side of one courier delivery (delivery cost report, PR 1.2): a PAID seller order that
+ * carries the delivery quote the buyer was charged for. Ids and money only, all amounts in minor
+ * units of `currency` with the tax included: never the ship-to address, the buyer or the order's
+ * reference. What the buyer paid for delivery is `price - discount - refunded`; reporting derives
+ * it, with the courier's cost from shipping, so the rule has one home.
+ */
+export interface DeliveryReportFacts {
+  readonly orderId: Id<'Order'>;
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly currency: string;
+  readonly paidAt: Temporal.Instant;
+  /** The buyer's courier method; a pickup has no quote, so it is never here. */
+  readonly deliveryMethod: 'instant' | 'same_day' | 'scheduled';
+  /** Where the seller order stands now, the shared rule of the admin lists. */
+  readonly stage: ShipmentStage;
+  readonly cancelledAt: Temporal.Instant | null;
+  /** When shipping first confirmed a courier booking to ordering; null while there was none. */
+  readonly courierBookedAt: Temporal.Instant | null;
+  /** Shipping's id of the quote (a plain id) and the fleet that gave it, frozen at placement. */
+  readonly quoteId: string;
+  readonly quotedFleet: string;
+  /** The fleet's price in the quote, and the platform's margin on top of it. */
+  readonly quote: bigint;
+  readonly margin: bigint;
+  /** The delivery price before its discount. */
+  readonly price: bigint;
+  /** What promotions took off the delivery price (free delivery), always platform funded. */
+  readonly discount: bigint;
+  /** The delivery part of the refunds that SUCCEEDED; 0 when none. */
+  readonly refunded: bigint;
+}
+
 export interface SellerOrderRef {
   readonly orderId: Id<'Order'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
@@ -146,6 +181,16 @@ export interface OrderingReportingFacade {
     context: CallContext,
     request: { readonly refundIds: readonly Id<'Refund'>[] },
   ): Promise<Result<readonly RefundReportFacts[], ReportingReadFailure>>;
+
+  /**
+   * The delivery facts of each requested seller order (at most {@link MAX_REPORT_FACTS}), by seller
+   * order id. One that is unknown, unpaid, of another Market, a pickup or placed before quotes were
+   * kept is absent.
+   */
+  deliveryReportFacts(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ): Promise<Result<readonly DeliveryReportFacts[], ReportingReadFailure>>;
 
   /**
    * The seller orders whose payment, cancellation, ready, shipment or delivery falls in the

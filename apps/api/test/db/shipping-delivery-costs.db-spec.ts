@@ -1,8 +1,15 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
+import { DeliveryReportCostsQuery } from '../../src/modules/shipping/application/use-cases/delivery-report-costs.use-case';
+import {
+  newBooking,
+  type CarrierProgress,
+} from '../../src/modules/shipping/domain/carrier-booking';
+import { PrismaCarrierBookingRepository } from '../../src/modules/shipping/infrastructure/prisma-carrier-booking.repository';
 import { PrismaFleetLedgerRepository } from '../../src/modules/shipping/infrastructure/prisma-fleet-ledger.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { expectSystemOnly, openGate } from '../support/system-only-denial';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -15,7 +22,8 @@ import {
 // shipping.fleet_fees) for some seller orders, on PostgreSQL, as the application role, in both
 // Market fixtures: the fallbacks and the summed fees of exactly the asked seller orders, in two
 // reads, scoped to the caller's Market. The use case and its key are in
-// src/modules/shipping/application/delivery-costs.spec.ts.
+// src/modules/shipping/application/delivery-costs.spec.ts. Reporting's own read of the same delivery
+// (`shipping.delivery-report-costs`, rule `system`) is tested here whole, booking included.
 
 const T0 = Temporal.Instant.from('2026-12-04T09:00:00Z');
 
@@ -123,6 +131,132 @@ describe.each(TEST_MARKETS)(
       const answer = await inUnit(market, () => ledger.costsOf(market, [mine]), true);
       expect(answer.fallbacks.size).toBe(0);
       expect(answer.fees.size).toBe(0);
+    });
+
+    describe('for the delivery cost report', () => {
+      const bookings = () => new PrismaCarrierBookingRepository(db.service);
+      const query = () =>
+        new DeliveryReportCostsQuery(openGate(), {
+          unitOfWork: db.unitOfWork,
+          bookings: bookings(),
+          ledger,
+        });
+      const costs = async (
+        sellerOrderIds: readonly Id<'SellerOrder'>[],
+        target: MarketContext = market,
+      ) => {
+        const read = await query().execute(testCallContext(target, 'system'), { sellerOrderIds });
+        if (!read.ok) throw new Error(read.error.code);
+        return read.value;
+      };
+      const book = async (
+        sellerOrderId: Id<'SellerOrder'>,
+        fleet: 'uber_direct' | 'zoom2u',
+        progress: CarrierProgress = 'booked',
+      ) => {
+        const booking = {
+          ...newBooking({
+            id: ids.next<'CarrierBooking'>(),
+            sellerOrderId,
+            orderId: ids.next<'Order'>(),
+            sellerId: ids.next<'Seller'>(),
+            fleet,
+            carrierReference: `secret-${ids.next()}`,
+            carrierStatus: 'RAW_STATUS',
+            trackingUrl: 'https://track.example/secret',
+            now: T0,
+          }),
+          progress,
+        };
+        expect(await inUnit(market, () => bookings().insert(market, booking))).toBe('inserted');
+        return booking;
+      };
+
+      it('answers the live booking, the booked price and the fees, and unknown as null', async () => {
+        const booked = ids.next<'SellerOrder'>();
+        const cheaper = ids.next<'SellerOrder'>();
+        const unknownPrice = ids.next<'SellerOrder'>();
+        const cancelled = ids.next<'SellerOrder'>();
+        const waiting = ids.next<'SellerOrder'>();
+        await book(booked, 'uber_direct');
+        // The replacement costs 800 against a quote of 1000: the stored difference is 0.
+        await book(cheaper, 'zoom2u', 'cancelled').then((old) =>
+          inUnit(market, () => bookings().supersede(market, old.id, T0)),
+        );
+        await book(cheaper, 'zoom2u');
+        await inUnit(market, () =>
+          ledger.recordFallback(market, {
+            sellerOrderId: cheaper,
+            chargedFleet: 'uber_direct',
+            bookedFleet: 'zoom2u',
+            chargedQuote: minor(1000),
+            bookedPrice: minor(800),
+            difference: minor(0),
+            capMinor: 300,
+            overCap: false,
+            recordedAt: T0,
+          }),
+        );
+        await book(unknownPrice, 'zoom2u');
+        await fallback(market, unknownPrice, { bookedPrice: null, overCap: true });
+        await book(cancelled, 'uber_direct', 'cancelled');
+        await fee(market, cancelled, 150);
+        await fee(market, cancelled, 50);
+
+        const answer = await costs([booked, cheaper, unknownPrice, cancelled, waiting, booked]);
+        // Whole objects: no carrier reference, tracking link or raw status can be in them.
+        expect(answer).toEqual(
+          new Map([
+            [
+              booked,
+              {
+                booking: { fleet: 'uber_direct', progress: 'booked' },
+                fallback: null,
+                fees: null,
+              },
+            ],
+            [
+              cheaper,
+              {
+                booking: { fleet: 'zoom2u', progress: 'booked' },
+                fallback: { fleet: 'zoom2u', price: minor(800) },
+                fees: null,
+              },
+            ],
+            [
+              unknownPrice,
+              {
+                booking: { fleet: 'zoom2u', progress: 'booked' },
+                fallback: { fleet: 'zoom2u', price: null },
+                fees: null,
+              },
+            ],
+            [
+              cancelled,
+              {
+                booking: { fleet: 'uber_direct', progress: 'cancelled' },
+                fallback: null,
+                fees: minor(200),
+              },
+            ],
+          ]),
+        );
+        expect((await costs([booked, cheaper, cancelled], other)).size).toBe(0);
+      });
+
+      it('checks the request whole and admits only the system actor', async () => {
+        const system = testCallContext(market, 'system');
+        for (const sellerOrderIds of [
+          null,
+          ['not-an-id'],
+          Array.from({ length: 101 }, () => ids.next<'SellerOrder'>()),
+        ]) {
+          const refused = await query().execute(system, { sellerOrderIds });
+          expect(!refused.ok && refused.error.code).toBe('validation.failed');
+        }
+        expect((await costs([])).size).toBe(0);
+        await expectSystemOnly(code, (context) => query().execute(context, { sellerOrderIds: [] }));
+      });
     });
 
     it('answers nothing for no ids', async () => {

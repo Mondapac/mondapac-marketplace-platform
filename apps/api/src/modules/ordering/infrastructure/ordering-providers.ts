@@ -2,6 +2,11 @@ import {
   REPORTING_CHANGES_READER,
   type ReportingChangesReader,
 } from '../application/ports/reporting-changes.reader';
+import {
+  DELIVERY_REPORT_READER,
+  type DeliveryReportReader,
+} from '../application/ports/delivery-report.reader';
+import { PrismaDeliveryReportReader } from './prisma-delivery-report.reader';
 import { PrismaReportingChangesReader } from './prisma-reporting-changes.reader';
 import { Logger, type FactoryProvider } from '@nestjs/common';
 import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
@@ -193,6 +198,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
       new PrismaSellerOrderNoteRepository(prisma),
   },
   // Dashboards upgrade phase 3: which seller orders and refunds changed, for reporting.
+  {
+    provide: DELIVERY_REPORT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DeliveryReportReader =>
+      new PrismaDeliveryReportReader(prisma),
+  },
   {
     provide: REPORTING_CHANGES_READER,
     inject: [PrismaService],
