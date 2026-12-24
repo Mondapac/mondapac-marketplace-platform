@@ -1276,8 +1276,12 @@ that sort with `validation.failed` (`sort`, `too-broad`) and the admin narrows t
 `action` (`pause`, `resume` or `delete`) and the products, either as `productIds` (1 to 200, no
 repeats) or as a `selector` `{view, q, scope, status, categoryId, typeCode, sellerId}` (what the
 list showed; resolved in the request and capped at **2000** products, `batch.too-large` with `max`
-and `total` above that; run inline for now). `dryRun: true` changes nothing and answers what would
-happen. The house bulk-approve rules apply: **each product is its own unit**, so there is no
+and `total` above that; run inline for now). The selector also takes `includeSubcategories`,
+`brandId` and `photo`: every filter the list has. It is **never read wider than asked**: `view` is
+required, and an unknown filter, a bad value or a filter without a value (null or empty) is
+`validation.failed`. The export refuses the same (an empty `ids` too), and so does the admin relay,
+which drops a bad key of the list but not of the export. `dryRun: true` changes nothing and
+answers what would happen. The house bulk-approve rules apply: **each product is its own unit**, so there is no
 partial unit and one failure never rolls back another. The answer lists every product as `done`,
 `skipped` (with a reason such as `already-paused`, `not-paused`, `not-published`,
 `not-withdrawable`, `access.denied`) or `failed`, plus the counts. An id that is no product of the
@@ -2360,7 +2364,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ## Admin Brands upgrade, PR 2.3: archive with products, Restore, orphan release (24 Dec 2026)
 
-- Spec: the brands upgrade design v3, section 6 (owner's decision Q1: the admin chooses). Migration `20261224115000_catalog_brand_archived_aliases`.
+- Spec: the brands upgrade design v3, section 6 (owner's decision Q1: the admin chooses). Migration `20261225020120_catalog_brand_archived_aliases`.
 - `POST /catalog/admin/brands/{id}/archive` takes `products: "unlink"`. When products of the request's Market (any status) point at the brand and it is absent, the answer is `brand.products-choice-required` (409, `details.products`, `details.sellers`) and nothing changes. With it, those products lose the brand (`brand_id` null, 500 a statement, one unit, at most 20,000; the hourly job below releases the rest of a larger brand); `brand_text` stays, so the published ones show under Unlinked names. "Move them to another brand" is the merge route, with its records and Undo: `move` is not a value here. The answer adds `productsUnlinked` and `spellingsFreed`. Bulk archive and turn-down take the same `products`; without it a row with products is skipped with that code.
 - Every archive that is not a merge sets the brand's other spellings aside in `catalog.brand_archived_aliases` (no Market, as brands; one row per brand and `lower(alias)`), so another brand may take them. The migration moved those of the brands archived before. A separate table and not a status filter, because `brand_aliases` is unique on `lower(alias)`: a row left there would still block the spelling. The brand page reads them as `archivedAliases`. The slug stays the brand's own.
 - `POST /catalog/admin/brands/{id}/restore` (`catalog.brand.edit`, `{ version }`): an approved or backfilled brand is `active` again, a turned-down proposal is a `draft` again (at most 5 waiting per seller, `brand.proposal-limit`). The reason is cleared and the set-aside spellings come back. `brand.alias-taken` (409, `details.alias`, `details.brands`) when another brand took the name or a spelling; `brand.restore-merged` for a merged brand (only the Undo of its merge brings it back); `brand.not-archived` otherwise. The products do not come back: `unlinked` counts the published products, and their distinct names, that wait under Unlinked names in this Market. Audit `catalog.brand.restored`; the History card reads it as `restored`.
@@ -2373,7 +2377,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ## Admin Brands upgrade, PR 3.1: a short description per language, search texts, focus point, one page save (24 Dec 2026)
 
-- Spec: the brands upgrade design v3, sections 5 and 10 (owner's decision Q2: the brand name stays one text; only the short description has translations). Migration `20261224120000_catalog_brand_texts`. No new permission key: reads need `catalog.brand.read`, writes `catalog.brand.edit`, both the admin population.
+- Spec: the brands upgrade design v3, sections 5 and 10 (owner's decision Q2: the brand name stays one text; only the short description has translations). Migration `20261225020130_catalog_brand_texts`. No new permission key: reads need `catalog.brand.read`, writes `catalog.brand.edit`, both the admin population.
 - The brand keeps its source text (`summary`) and now its language (`summary_locale`): the Market's default language when the brand is made, by an admin or as a seller's proposal, and never changed after. Every brand made before is `en`. `summary_changed_at` is set when the source text changes.
 - `catalog.brand_texts` (no Market, as brands): one row per brand and further language, with `summary` (at most 1,000 characters, the rules of the source text; a zero-width joiner or non-joiner is allowed) and `source_fingerprint`. The languages are the Market's, from the languages module, never a fixed list; a text may be written only in a Draft or Published one (`not-writable`), and never in the source language (`source-language`). A turned-off language keeps its texts, read only.
 - The fingerprint is made by the server from the source text and its language (`sourceFingerprint` of the brand; opaque to the panel). A translation whose fingerprint is not the present source's is `needsUpdate`. Changing the source text deletes no translation.

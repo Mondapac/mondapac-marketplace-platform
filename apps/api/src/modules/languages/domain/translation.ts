@@ -51,6 +51,8 @@ export const PAGE_KEY =
   /^(?:(?:page|legal)\.[a-z][a-z0-9-]{0,39}|showcase\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/u;
 /** The most page prefixes one read of page texts may name (a storefront page's showcases). */
 export const MAX_PAGE_PREFIXES_READ = 8;
+/** Page keys one "which are Reviewed" read may name: every word of a Market's 500 popups. */
+export const MAX_PAGE_KEYS_READ = 3000;
 /** The most texts one page may sync, and the longest English of one text. */
 export const MAX_PAGE_TEXTS = 2_000;
 export const MAX_PAGE_TEXT_LENGTH = 25_000;

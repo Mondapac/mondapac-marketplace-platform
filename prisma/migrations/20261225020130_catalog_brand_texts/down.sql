@@ -1,4 +1,4 @@
--- Reverses 20261224120000_catalog_brand_texts (docs/design/data/catalog.md 8.3).
+-- Reverses 20261225020130_catalog_brand_texts (docs/design/data/catalog.md 8.3).
 -- Development and CI only: the translations, search texts and focus points are lost.
 REVOKE ALL ON TABLE "catalog"."brand_texts" FROM "mondapac_app";
 DROP TABLE "catalog"."brand_texts";

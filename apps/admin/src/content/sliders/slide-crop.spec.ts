@@ -6,6 +6,7 @@ import {
   movedCrop,
   objectPosition,
   scaledCrop,
+  tooSmallToSend,
 } from './slide-crop.ts';
 
 describe('the part of a picture that is sent', () => {
@@ -32,6 +33,19 @@ describe('the part of a picture that is sent', () => {
     // Not smaller than the least frame.
     expect(scaledCrop(3000, 1125, 'wide', 0.01).width).toBeCloseTo(0.3);
     expect(movedCrop(larger, 0.5, 0.5)).toMatchObject({ x: 0, y: 0 });
+  });
+
+  it('keeps the shape of a whole popup between a square and 4:3', () => {
+    expect(largestFrame(1200, 1000, 'popup')).toEqual({ width: 1, height: 1 });
+    expect(largestFrame(2000, 1000, 'popup').width).toBeCloseTo(2 / 3);
+    expect(largestFrame(1000, 2000, 'popup')).toEqual({ width: 1, height: 0.5 });
+  });
+
+  it('knows the least the library takes of each shape', () => {
+    expect(tooSmallToSend({ width: 959, height: 360 }, 'wide')).toBe(true);
+    expect(tooSmallToSend({ width: 800, height: 600 }, 'popup')).toBe(false);
+    expect(tooSmallToSend({ width: 640, height: 800 }, 'popup-phone')).toBe(false);
+    expect(tooSmallToSend({ width: 640, height: 799 }, 'popup-phone')).toBe(true);
   });
 
   it('says its size in pixels', () => {

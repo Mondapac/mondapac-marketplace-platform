@@ -23,11 +23,15 @@ export interface ProcessedSlideRendition {
 /**
  * Decodes an upload and writes new files from the pixels (the shared pipeline: type by content,
  * bounded decode, no animation, orientation applied, every metadata block dropped). `desktop`
- * makes the wide pictures, `mobile` the tall ones.
+ * makes the wide pictures, `mobile` the tall ones and `popup` the whole picture of a picture-only
+ * popup. `phone` and `cover` are for an upload of one picture without a wide one: the tall pictures
+ * of a phone picture, and the wide pictures the library shows any upload by, cut from it.
  */
+export type SlideImageForm = 'desktop' | 'mobile' | 'popup' | 'phone' | 'cover';
+
 export interface SlideImageProcessor {
   process(
-    form: 'desktop' | 'mobile',
+    form: SlideImageForm,
     bytes: Buffer,
   ): Promise<Result<readonly ProcessedSlideRendition[], { readonly code: SlideImageRefusalCode }>>;
 }

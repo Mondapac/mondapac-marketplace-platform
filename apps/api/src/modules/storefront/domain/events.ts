@@ -109,6 +109,20 @@ export const StorefrontSliderTextsChangedEvent = defineEvent({
 });
 
 /**
+ * The words of a popup that translators work on may have changed (popup upgrade PR 4.3): a popup
+ * never approved was created, saved or copied, a version was approved, or the popup was archived.
+ * The aggregate is the popup; its version is twice the popup's version number for a saved draft and
+ * the next number for an approval, so no two changes share one. No text: storefront's own subscriber
+ * re-reads the popup (its live version once approved, else its draft) and hands its words to
+ * translation, so a late or repeated delivery converges.
+ */
+export const StorefrontPopupTextsChangedEvent = defineEvent({
+  type: 'storefront.popup-texts-changed.v1',
+  aggregateType: 'popup',
+  payload: {},
+});
+
+/**
  * A slider that buyers see needs an admin (slider PR 4.2, design v5 section 9): a slide ends soon,
  * a slide's link no longer opens, or a page shows it with no slide to show. Recorded once per new
  * warning by the hourly health check. The aggregate is the slider's alert stream (a fixed id made
@@ -150,5 +164,6 @@ export const STOREFRONT_EVENTS: readonly EventDefinition[] = [
   StorefrontMegaMenuTextsChangedEvent,
   StorefrontSiteMenuTextsChangedEvent,
   StorefrontSliderTextsChangedEvent,
+  StorefrontPopupTextsChangedEvent,
   StorefrontSliderAlertEvent,
 ];

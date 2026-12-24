@@ -313,3 +313,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `showcase.<lowercase uuid>.`; storefront syncs them through `syncPageTexts`. `pageTextsOf(context,
   language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
   Reviewed texts of several showcases in one query; a fault answers `null`.
+- Popup texts (popup upgrade PR 4.3, 24 Dec 2026): page keys `page.p-<popup id>.<part>`, synced by
+  storefront through `syncPageTexts`. `reviewedPageKeys(context, keys)` (at most 3,000 keys,
+  `MAX_PAGE_KEYS_READ`) says which of them are Reviewed, for each Published language but the default
+  one, in one query and without any text; a fault answers `null`.

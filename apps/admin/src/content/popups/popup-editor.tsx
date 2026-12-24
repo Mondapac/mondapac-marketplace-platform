@@ -46,6 +46,7 @@ import {
   ALT_MAX,
   BODY_MAX,
   CTA_MAX,
+  DESCRIPTION_MAX,
   EYEBROW_MAX,
   HEADLINE_MAX,
   MAX_PAGES,
@@ -60,6 +61,7 @@ import {
   type PopupGates,
   type PopupPictureAccess,
 } from './popup-types.ts';
+import { PopupTranslationsLine } from './popup-translations.tsx';
 import { PopupVersions } from './popup-versions.tsx';
 import { usePopupOffers } from './use-popup-offers.ts';
 
@@ -71,6 +73,7 @@ const MAX: Partial<Record<FormField, number>> = {
   ctaLabel: CTA_MAX,
   dismissLabel: CTA_MAX,
   alt: ALT_MAX,
+  description: DESCRIPTION_MAX,
 };
 
 const NO_PICTURE_ACCESS: PopupPictureAccess = { marketId: '', browse: false, upload: false };
@@ -91,6 +94,7 @@ export function PopupEditor({
   gates,
   csrfToken,
   zone,
+  canTranslate = false,
   startReview = false,
   pictures = NO_PICTURE_ACCESS,
 }: {
@@ -101,6 +105,8 @@ export function PopupEditor({
   readonly csrfToken: string;
   /** The IANA zone dates are shown and typed in. */
   readonly zone: string;
+  /** The signed-in admin may write translations (Content › Translations). */
+  readonly canTranslate?: boolean;
   /** The list's Review link: the approval dialog opens at once. */
   readonly startReview?: boolean;
   /** What the admin may do in the slide library; without it only the ready-made pictures. */
@@ -168,6 +174,9 @@ export function PopupEditor({
 
   function messageFor(field: FormField, code: FieldCode): string {
     if (field === 'alt' && code === 'required') return t('error.alt-required');
+    if (field === 'pictureRef' && code === 'required') return t('error.picture-required');
+    if (field === 'description' && code === 'required') return t('error.description-required');
+    if (field === 'linkPath' && code === 'path') return t('error.link-path');
     if (field === 'ctaPath' && code === 'path') return t('error.cta-path');
     if (field === 'offer') {
       return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
@@ -301,6 +310,9 @@ export function PopupEditor({
   }
 
   const status = detail?.status ?? null;
+  const everLive =
+    detail !== null &&
+    (detail.live !== null || detail.versions.some((version) => version.approvedAt !== null));
   const hasVersions = detail !== null && detail.versions.length > 0;
   const sections: readonly EditorSection[] = [
     ...FORM_SECTIONS,
@@ -362,6 +374,7 @@ export function PopupEditor({
             csrfToken={csrfToken}
             zone={zone}
             categories={categories}
+            marketId={pictures.marketId}
             unsaved={dirty}
             startReview={startReview}
             preview={previewButton}
@@ -410,6 +423,11 @@ export function PopupEditor({
           </span>
         </Banner>
       ) : null}
+      {detail !== null && detail.attention.includes('no-translation') ? (
+        <Banner tone="attention" title={t('no-translation-title')}>
+          {t('no-translation-body')}
+        </Banner>
+      ) : null}
       <BlockedWordsWarning
         places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
       />
@@ -426,18 +444,32 @@ export function PopupEditor({
           className="flex min-w-0 flex-col gap-4"
         >
           {problem === null ? null : <Banner tone="critical">{problem.text}</Banner>}
+          <PopupContentSection
+            {...section}
+            categories={categories}
+            disabled={!editable}
+            pictures={{
+              ...pictures,
+              csrfToken,
+              zone,
+              uploading: (by) => setUploads((now) => now + by),
+            }}
+            translations={
+              // Read again after each save, approval and restore. An archived popup has no words left
+              // to translate.
+              archived ? null : (
+                <PopupTranslationsLine
+                  key={`${detail?.updatedAt}|${detail?.status}`}
+                  popupId={detail?.id ?? null}
+                  canTranslate={canTranslate}
+                  everApproved={everLive}
+                  otherWords={dirty || (everLive && detail?.draft != null)}
+                  csrfToken={csrfToken}
+                />
+              )
+            }
+          />
           <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-            <PopupContentSection
-              {...section}
-              categories={categories}
-              disabled={!editable}
-              pictures={{
-                ...pictures,
-                csrfToken,
-                zone,
-                uploading: (by) => setUploads((now) => now + by),
-              }}
-            />
             <EditorCard section="offer" title={t('section.offer')}>
               <PopupOfferFields
                 offer={form.offer}
@@ -453,6 +485,7 @@ export function PopupEditor({
               rowErrors={rowErrors}
               disabled={!editable}
               categories={categories}
+              csrfToken={csrfToken}
               changePages={changePages}
             />
             <PopupTimingSection
@@ -470,15 +503,7 @@ export function PopupEditor({
               disabled={!editable}
             />
           </fieldset>
-          {detail === null ? null : (
-            <PopupPerformance
-              popupId={detail.id}
-              everLive={
-                detail.live !== null ||
-                detail.versions.some((version) => version.approvedAt !== null)
-              }
-            />
-          )}
+          {detail === null ? null : <PopupPerformance popupId={detail.id} everLive={everLive} />}
           {hasVersions ? (
             <PopupVersions
               popup={detail}

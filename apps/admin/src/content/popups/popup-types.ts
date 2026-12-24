@@ -3,6 +3,8 @@
 // closed lists of the screens live here, once.
 
 export const POPUP_READ_PERMISSION = 'storefront.popup.read';
+/** The translation store's key: without it the editor's Translations line only says so. */
+export const POPUP_TRANSLATE_PERMISSION = 'languages.translation.edit';
 export const POPUP_EDIT_PERMISSION = 'storefront.popup.edit';
 export const POPUP_PAUSE_PERMISSION = 'storefront.popup.pause';
 export const POPUP_APPROVE_PERMISSION = 'storefront.popup.approve';
@@ -15,6 +17,8 @@ export const POPUPS_API_PATH = 'storefront/admin/popups';
 /** The offers a popup may advertise (popup edit key; query: `q`, `offer`). */
 export const POPUP_OFFERS_PATH = `${POPUPS_API_PATH}/offers`;
 export const POPUPS_PATH = '/content/popups';
+/** The popups of a span of days and where they overlap (query: `from`, `to`, two instants). */
+export const POPUPS_CALENDAR_PATH = `${POPUPS_API_PATH}/calendar`;
 export const NEW_POPUP_PATH = `${POPUPS_PATH}/new`;
 /** The saved-filter key of the list in the shared registry. */
 export const POPUPS_SAVED_KEY = 'admin.storefront.popups';
@@ -36,6 +40,9 @@ export type PopupFormat = (typeof POPUP_FORMATS)[number];
 /** Where the text of a top bar stands: in the middle, or at the start of the line. */
 export const POPUP_ALIGNMENTS = ['center', 'start'] as const;
 export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
+
+/** How a popup window is made: words and a button beside a picture, or one designed picture. */
+export type PopupLayout = 'card' | 'picture';
 
 /** The status an admin sees (the API derives scheduled, live and ended from the window). */
 export const POPUP_STATUSES = [
@@ -67,17 +74,21 @@ export const SCOPES_WITH_ID: readonly PopupPageScope[] = [
   'landing',
 ];
 
-/**
- * The page scopes the buyer site does not show a popup on yet (apps/api storefront
- * `UNSERVED_PAGE_SCOPES`, popup upgrade Y5): the editor offers them disabled with the reason, and
- * approval refuses them. Popup upgrade PR 4.1 empties this list.
- */
-export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landing'];
 /** Whether the buyer site uses delivery areas yet (apps/api `AREAS_SERVED`; PR 4.2 turns it on). */
 export const AREAS_SERVED: boolean = false;
 
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
-export const POPUP_ATTENTION = ['target-not-served', 'offer-missing', 'offer-extended'] as const;
+export const POPUP_ATTENTION = [
+  'target-not-served',
+  'target-gone',
+  'offer-missing',
+  'offer-ended',
+  'offer-not-running',
+  'not-seen',
+  'offer-extended',
+  'ends-soon',
+  'no-translation',
+] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 /** The first path segments a button may open (apps/api storefront `CTA_PATH_ROOTS`). */
@@ -101,6 +112,7 @@ export const CTA_MAX = 24;
 export const EYEBROW_MAX = 40;
 export const NAME_MAX = 80;
 export const ALT_MAX = 160;
+export const DESCRIPTION_MAX = 250;
 export const MAX_PAGES = 10;
 export const MAX_AREAS = 20;
 export const MAX_WINDOW_DAYS = 90;
@@ -119,14 +131,29 @@ export interface PopupImage {
   readonly phone?: { readonly ref: string } | null;
 }
 
+/** The designed picture that is a whole popup (popup upgrade PR 3.7); both are library uploads. */
+export interface PopupPicture {
+  readonly desktop: { readonly ref: string };
+  /** The tall picture phones show instead; null: the desktop one, smaller. */
+  readonly phone: { readonly ref: string } | null;
+  /** The words on the picture, for people who cannot see it. */
+  readonly description: string;
+  /** What the picture opens; null: it is no link. */
+  readonly linkPath: string | null;
+}
+
+/** With the `picture` layout the words, the button and `image` are null, and `picture` is there. */
 export interface PopupContent {
+  /** Absent: `card`. */
+  readonly layout?: PopupLayout;
   readonly eyebrow: string | null;
-  readonly headline: string;
+  readonly headline: string | null;
   readonly body: string | null;
-  readonly ctaLabel: string;
-  readonly ctaPath: string;
+  readonly ctaLabel: string | null;
+  readonly ctaPath: string | null;
   readonly dismissLabel: string | null;
   readonly image: PopupImage | null;
+  readonly picture?: PopupPicture | null;
   /** Left out of stored content when there is none. */
   readonly offer?: PopupOfferRef | null;
   /** Of a top bar; a modal is always `center`. */
@@ -210,7 +237,7 @@ export interface PopupTiming {
   readonly maxViews: number;
 }
 
-/** A row of `GET storefront/admin/popups`. */
+/** What the list and a popup's own page both say of it. */
 export interface PopupSummary {
   readonly id: string;
   readonly format: PopupFormat;
@@ -223,6 +250,42 @@ export interface PopupSummary {
   readonly updatedAt: string;
   /** Why the popup needs a person (empty: nothing); a reason this panel does not know is shown too. */
   readonly attention: readonly string[];
+}
+
+/** One page a popup is aimed at, with what it points at (apps/api storefront `PopupWhere`). */
+export interface PopupWhere extends PopupPage {
+  /** The name of the target, a category after its ancestors; empty when there is none to tell. */
+  readonly names: readonly string[];
+  /** `gone`: buyers cannot open it any more; `unknown`: its owner did not answer. */
+  readonly state: 'ok' | 'gone' | 'unknown';
+}
+
+/** A row of `GET storefront/admin/popups` (popup upgrade PR 3.6). */
+export interface PopupRow extends PopupSummary {
+  readonly where: readonly PopupWhere[] | null;
+  readonly devices: PopupDevices | null;
+  /** The offer as it stands now; null: none. */
+  readonly offer: PopupOfferView | null;
+  /** The last 7 UTC days, today included, approximate; null: the numbers could not be read. */
+  readonly views: { readonly shown: number; readonly used: number } | null;
+}
+
+/** Two popups a buyer could meet on the same page at the same time; `first` is offered first. */
+export interface PopupOverlap {
+  readonly first: { readonly id: string; readonly internalName: string };
+  readonly second: { readonly id: string; readonly internalName: string };
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly pages: readonly PopupWhere[];
+}
+
+/** `GET storefront/admin/popups/calendar`. */
+export interface PopupCalendar {
+  readonly popups: readonly PopupRow[];
+  readonly overlaps: readonly PopupOverlap[];
+  readonly moreOverlaps: boolean;
+  /** False: the category tree did not answer, so an overlap may be missing. */
+  readonly complete: boolean;
 }
 
 export interface PopupVersion {
@@ -303,7 +366,7 @@ export interface PopupOverlaps {
 
 /** The answer of the list route (the list query contract of the panel's super lists). */
 export interface PopupListPage {
-  readonly items: readonly PopupSummary[];
+  readonly items: readonly PopupRow[];
   readonly total: number | null;
   readonly page: number;
   readonly pageSize: number;

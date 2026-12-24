@@ -7,8 +7,11 @@ import { callApi } from '../api/client.ts';
 import { instantInZone } from '../shared/format.ts';
 import { READY_PICTURES, isReadyPicture, readyPictureUrl } from './sliders/ready-pictures.ts';
 
-/** `GET storefront/admin/slide-images` (key `storefront.slide.read`; query: `before`). */
+/** `GET storefront/admin/slide-images` (key `storefront.slide.read`; query: `before`, `shape`). */
 export const SLIDE_IMAGES_API_PATH = 'storefront/admin/slide-images';
+
+/** Only the pictures uploaded as a whole popup, or with a tall one for phones. */
+export type LibraryShape = 'popup' | 'mobile';
 
 interface LibraryItem {
   readonly imageId: string;
@@ -20,7 +23,7 @@ interface LibraryPage {
 }
 
 /** The uploaded pictures, newest first, read a page at a time; nothing is read without `active`. */
-function useLibrary(active: boolean) {
+function useLibrary(active: boolean, shape: LibraryShape | undefined) {
   const [state, setState] = useState<{
     readonly kind: 'loading' | 'failed' | 'ready';
     readonly items: readonly LibraryItem[];
@@ -28,29 +31,34 @@ function useLibrary(active: boolean) {
     readonly next: string | null;
   }>({ kind: 'loading', items: [], next: null });
   const live = useRef(true);
-  const load = useCallback(async (before: string | null) => {
-    setState((now) => ({ ...now, kind: 'loading' }));
-    const read = await callApi<LibraryPage>(
-      'GET',
-      before === null
-        ? SLIDE_IMAGES_API_PATH
-        : `${SLIDE_IMAGES_API_PATH}?before=${encodeURIComponent(before)}`,
-    );
-    if (!live.current) return;
-    if (!read.ok && read.failure.status === 401) {
-      window.location.assign('/session-ended');
-      return;
-    }
-    setState((now) =>
-      read.ok
-        ? {
-            kind: 'ready',
-            items: before === null ? read.body.items : [...now.items, ...read.body.items],
-            next: read.body.nextBefore,
-          }
-        : { ...now, kind: 'failed' },
-    );
-  }, []);
+  const load = useCallback(
+    async (before: string | null) => {
+      setState((now) => ({ ...now, kind: 'loading' }));
+      const query = new URLSearchParams({
+        ...(before === null ? {} : { before }),
+        ...(shape === undefined ? {} : { shape }),
+      }).toString();
+      const read = await callApi<LibraryPage>(
+        'GET',
+        query === '' ? SLIDE_IMAGES_API_PATH : `${SLIDE_IMAGES_API_PATH}?${query}`,
+      );
+      if (!live.current) return;
+      if (!read.ok && read.failure.status === 401) {
+        window.location.assign('/session-ended');
+        return;
+      }
+      setState((now) =>
+        read.ok
+          ? {
+              kind: 'ready',
+              items: before === null ? read.body.items : [...now.items, ...read.body.items],
+              next: read.body.nextBefore,
+            }
+          : { ...now, kind: 'failed' },
+      );
+    },
+    [shape],
+  );
   useEffect(() => {
     live.current = true;
     if (active) void load(null);
@@ -63,11 +71,13 @@ function useLibrary(active: boolean) {
 
 /**
  * Choose a picture that is already there: an uploaded one of the Market's slide image library, or
- * one of the ready-made ones. Both groups are one choice.
+ * one of the ready-made ones. Both groups are one choice. With a `shape` only the uploads that have
+ * it are offered, shown whole.
  */
 export function PictureLibraryDialog({
   title,
   value,
+  shape,
   browse,
   zone,
   pictureUrl,
@@ -77,6 +87,7 @@ export function PictureLibraryDialog({
   readonly title: string;
   /** The picture chosen now, or empty. */
   readonly value: string;
+  readonly shape?: LibraryShape;
   /** The admin may list the uploaded pictures (`storefront.slide.read`). */
   readonly browse: boolean;
   /** The IANA zone the upload times are shown in. */
@@ -88,7 +99,7 @@ export function PictureLibraryDialog({
   const t = useTranslations('content.picture-library');
   const names = useTranslations('content.slides.editor.image-key');
   const locale = useLocale();
-  const library = useLibrary(browse);
+  const library = useLibrary(browse, shape);
   const [chosen, setChosen] = useState(value);
   return (
     <Dialog
@@ -109,7 +120,9 @@ export function PictureLibraryDialog({
     >
       <div className="flex min-w-0 flex-col gap-5">
         {!browse ? (
-          <p className="m-0 text-sm text-fg-muted">{t('no-browse')}</p>
+          <p className="m-0 text-sm text-fg-muted">
+            {t(shape === undefined ? 'no-browse' : 'no-browse-shape')}
+          </p>
         ) : (
           <div className="flex min-w-0 flex-col items-start gap-3">
             {library.items.length === 0 ? null : (
@@ -127,7 +140,7 @@ export function PictureLibraryDialog({
                         src={pictureUrl(imageId)}
                         alt=""
                         loading="lazy"
-                        className="size-full object-cover"
+                        className={`size-full ${shape === undefined ? 'object-cover' : 'object-contain'}`}
                       />
                     ),
                   }))}
@@ -136,7 +149,9 @@ export function PictureLibraryDialog({
               </div>
             )}
             {library.kind === 'ready' && library.items.length === 0 ? (
-              <p className="m-0 text-sm text-fg-muted">{t('empty')}</p>
+              <p className="m-0 text-sm text-fg-muted">
+                {t(shape === undefined ? 'empty' : 'empty-shape')}
+              </p>
             ) : null}
             {library.kind === 'failed' ? (
               <LoadError
@@ -159,18 +174,20 @@ export function PictureLibraryDialog({
             ) : null}
           </div>
         )}
-        <IconChoiceGrid
-          large
-          legend={t('ready')}
-          name="library-picture"
-          value={isReadyPicture(chosen) ? chosen : ''}
-          options={READY_PICTURES.map((key) => ({
-            value: key,
-            label: names(key),
-            glyph: <img src={readyPictureUrl(key)} alt="" className="size-14 object-contain" />,
-          }))}
-          onChange={setChosen}
-        />
+        {shape !== undefined ? null : (
+          <IconChoiceGrid
+            large
+            legend={t('ready')}
+            name="library-picture"
+            value={isReadyPicture(chosen) ? chosen : ''}
+            options={READY_PICTURES.map((key) => ({
+              value: key,
+              label: names(key),
+              glyph: <img src={readyPictureUrl(key)} alt="" className="size-14 object-contain" />,
+            }))}
+            onChange={setChosen}
+          />
+        )}
       </div>
     </Dialog>
   );

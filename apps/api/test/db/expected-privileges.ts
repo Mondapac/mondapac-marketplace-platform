@@ -1603,6 +1603,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['ended_at', 'ended_by_account_id', 'version'],
     },
+    // Buyer club order counting: only the refunded amounts of a counted order change, and its rows
+    // are deleted with the buyer's account; the place of the daily compare is overwritten.
+    'memberships.club_counted_orders': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['refund_kept_minor', 'refunded_goods_minor', 'updated_at'],
+    },
+    'memberships.club_counting_sweeps': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'after_delivered_at',
+        'after_seller_order_id',
+        'finished_at',
+        'started_at',
+        'window_from',
+        'window_to',
+      ],
+    },
     // Agents B1 part 3a: a join code is written once; only its attempt count, reservation,
     // redemption and closing change, and it is never deleted.
     'agents.join_codes': {

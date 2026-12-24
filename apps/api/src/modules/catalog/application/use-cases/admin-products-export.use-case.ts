@@ -24,7 +24,7 @@ import type { AdminProductRow, AdminProductsReader } from '../ports/admin-produc
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { SellerNamesReader } from '../ports/seller-names.reader';
 import { BULK_MAX_IDS } from './admin-products-bulk.use-case';
-import { filterOfSelector, parseSelector } from './admin-products-list.use-case';
+import { filterOfSelector, isBlank, parseSelector } from './admin-products-list.use-case';
 
 export { EXPORT_FORMATS, type ExportFormat } from '../../../../platform/list-export';
 
@@ -140,6 +140,10 @@ export class AdminProductsExport extends UseCase<
     }
     for (const key of Object.keys(input)) {
       if (!OWN_KEYS.has(key) && !SELECTOR_KEYS.has(key)) return invalid(key, 'unknown');
+      // Never wider than asked: `ids` or a filter without a value is not "all products".
+      if ((key === 'ids' || SELECTOR_KEYS.has(key)) && isBlank(input[key])) {
+        return invalid(key, 'empty');
+      }
     }
     const format = parseExportFormat(input.format);
     if (!format.ok) return format;
@@ -155,7 +159,7 @@ export class AdminProductsExport extends UseCase<
     const { deps } = this;
 
     let ids: readonly Id<'Product'>[];
-    if (input.ids !== undefined && input.ids !== '') {
+    if (input.ids !== undefined) {
       if (typeof input.ids !== 'string') return invalid('ids', 'type');
       const listed = parseExportIds(input.ids, BULK_MAX_IDS, productIdOf);
       if (!listed.ok) return listed;

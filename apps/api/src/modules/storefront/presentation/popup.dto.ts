@@ -1,12 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   PopupListPage,
+  PopupRowView,
   PopupSummaryView,
 } from '../application/use-cases/list-popups.use-case';
 import type {
   PopupOfferChoices,
   PopupOfferView,
 } from '../application/use-cases/list-popup-offers.use-case';
+import type { PopupCalendar } from '../application/use-cases/view-popup-calendar.use-case';
 import type {
   PopupDetailView,
   PopupVersionView,
@@ -35,68 +37,29 @@ export class PopupSummaryBody {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({
     type: [String],
-    enum: ['target-not-served', 'offer-missing', 'offer-extended'],
+    enum: [
+      'target-not-served',
+      'target-gone',
+      'offer-missing',
+      'offer-ended',
+      'offer-not-running',
+      'not-seen',
+      'offer-extended',
+      'ends-soon',
+      'no-translation',
+    ],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
-      'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
-      'site does not show yet. offer-missing: the offer it advertises is gone, so it is hidden. ' +
-      'offer-extended: it ends with its offer, which now ends later.',
+      'live version is aimed, in part or in whole, at delivery areas, which the buyer site does ' +
+      'not use yet. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
+      'over, or on hold, not started or without a special now, so it is hidden. ' +
+      'offer-extended: it ends with its offer, which now ends later. no-translation: a word of it ' +
+      'has no Reviewed translation in a Published language, whose buyers read it in English. Only in the list ' +
+      'and the calendar: target-gone (a category, product, seller store or landing page it is ' +
+      'aimed at is not on the site now), not-seen (live for 7 days, not shown in the last 7) and ends-soon (under 3 days). A ' +
+      'source that does not answer adds no reason.',
   })
   attention!: string[];
-}
-
-export class PopupListBody {
-  @ApiProperty({ type: [PopupSummaryBody] }) items!: PopupSummaryBody[];
-  @ApiProperty({ nullable: true, type: Number, description: 'Null with prev-next paging.' })
-  total!: number | null;
-  @ApiProperty() page!: number;
-  @ApiProperty() pageSize!: number;
-  @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
-  @ApiProperty() hasNext!: boolean;
-}
-
-export class PopupCountsBody {
-  @ApiProperty({
-    type: Object,
-    description: 'all, draft, pending, scheduled, live, paused, ended, archived and attention.',
-  })
-  counts!: Record<string, number>;
-}
-
-export class PopupVersionBody {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty() versionNo!: number;
-  @ApiProperty() internalName!: string;
-  @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
-  @ApiProperty({
-    type: Object,
-    nullable: true,
-    description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }',
-  })
-  content!: object | null;
-  @ApiProperty({
-    type: Object,
-    nullable: true,
-    description:
-      '{ audience, devices, areas: uuid[], pages: [{ scope, scopeId, includeSubcategories }] }',
-  })
-  targeting!: object | null;
-  @ApiProperty({
-    type: Object,
-    nullable: true,
-    description: '{ trigger, delaySeconds, restDays | null, maxViews }',
-  })
-  timing!: object | null;
-  @ApiProperty() priority!: number;
-  @ApiProperty({ format: 'date-time' }) startsAt!: string;
-  @ApiProperty({ format: 'date-time' }) endsAt!: string;
-  @ApiProperty({
-    description: 'Approval sets the end from the offer; `endsAt` of a draft is the expected end.',
-  })
-  endsWithOffer!: boolean;
-  @ApiProperty({ format: 'date-time' }) createdAt!: string;
-  @ApiProperty({ format: 'date-time', nullable: true, type: String }) approvedAt!: string | null;
 }
 
 export class PopupOfferBody {
@@ -130,6 +93,126 @@ export class PopupOfferBody {
   @ApiProperty({ nullable: true, type: String, description: 'What buyers read: "$10 off".' })
   offerText!: string | null;
   @ApiProperty({ nullable: true, type: String }) terms!: string | null;
+}
+
+export class PopupWhereBody {
+  @ApiProperty({ enum: ['all', 'home', 'category', 'product', 'seller', 'landing'] })
+  scope!: string;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String }) scopeId!: string | null;
+  @ApiProperty() includeSubcategories!: boolean;
+  @ApiProperty({
+    type: [String],
+    description: 'The name of the target, a category after its ancestors; empty: none to tell.',
+  })
+  names!: string[];
+  @ApiProperty({
+    enum: ['ok', 'gone', 'unknown'],
+    description: 'gone: not on the buyer site any more; unknown: its owner did not answer.',
+  })
+  state!: string;
+}
+
+export class PopupViewsBody {
+  @ApiProperty({ description: 'Times shown. Approximate.' }) shown!: number;
+  @ApiProperty({ description: 'Times the button was used. Approximate.' }) used!: number;
+}
+
+export class PopupRowBody extends PopupSummaryBody {
+  @ApiProperty({
+    type: [PopupWhereBody],
+    nullable: true,
+    description: 'The pages of the live version, or of the draft of a popup never approved.',
+  })
+  where!: PopupWhereBody[] | null;
+  @ApiProperty({ enum: ['all', 'desktop', 'mobile'], nullable: true, type: String })
+  devices!: string | null;
+  @ApiProperty({ type: PopupOfferBody, nullable: true, description: 'Null: no offer.' })
+  offer!: PopupOfferBody | null;
+  @ApiProperty({
+    type: PopupViewsBody,
+    nullable: true,
+    description: 'The last 7 UTC days, today included. Null: the numbers could not be read.',
+  })
+  views!: PopupViewsBody | null;
+}
+
+export class PopupListBody {
+  @ApiProperty({ type: [PopupRowBody] }) items!: PopupRowBody[];
+  @ApiProperty({ nullable: true, type: Number, description: 'Null with prev-next paging.' })
+  total!: number | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() pageSize!: number;
+  @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
+  @ApiProperty() hasNext!: boolean;
+}
+
+export class PopupCalendarOverlapBody {
+  @ApiProperty({ type: Object, description: '{ id, internalName }: offered to a buyer first.' })
+  first!: object;
+  @ApiProperty({ type: Object, description: '{ id, internalName }' }) second!: object;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ type: [PopupWhereBody], description: 'The pages both are aimed at.' })
+  pages!: PopupWhereBody[];
+}
+
+export class PopupCalendarBody {
+  @ApiProperty({ type: [PopupRowBody], description: 'In the order they start.' })
+  popups!: PopupRowBody[];
+  @ApiProperty({
+    type: [PopupCalendarOverlapBody],
+    description: 'Popups a buyer could meet on the same page at the same time, soonest first.',
+  })
+  overlaps!: PopupCalendarOverlapBody[];
+  @ApiProperty({ description: 'There are more overlaps than were named.' }) moreOverlaps!: boolean;
+  @ApiProperty({
+    description: 'False: the category tree did not answer, so an overlap may be missing.',
+  })
+  complete!: boolean;
+}
+
+export class PopupCountsBody {
+  @ApiProperty({
+    type: Object,
+    description: 'all, draft, pending, scheduled, live, paused, ended, archived and attention.',
+  })
+  counts!: Record<string, number>;
+}
+
+export class PopupVersionBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() versionNo!: number;
+  @ApiProperty() internalName!: string;
+  @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      '{ layout: "card" | "picture", eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image.',
+  })
+  content!: object | null;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      '{ audience, devices, areas: uuid[], pages: [{ scope, scopeId, includeSubcategories }] }',
+  })
+  targeting!: object | null;
+  @ApiProperty({
+    type: Object,
+    nullable: true,
+    description: '{ trigger, delaySeconds, restDays | null, maxViews }',
+  })
+  timing!: object | null;
+  @ApiProperty() priority!: number;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({
+    description: 'Approval sets the end from the offer; `endsAt` of a draft is the expected end.',
+  })
+  endsWithOffer!: boolean;
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) approvedAt!: string | null;
 }
 
 export class PopupOfferChoicesBody {
@@ -189,7 +272,7 @@ export class PopupRequest {
   @ApiProperty({
     type: Object,
     description:
-      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out.',
+      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none).',
   })
   content!: object;
   @ApiProperty({ type: Object }) targeting!: object;
@@ -294,9 +377,39 @@ export function popupSummaryBody(view: PopupSummaryView): PopupSummaryBody {
   };
 }
 
+const whereBody = (page: NonNullable<PopupRowView['where']>[number]): PopupWhereBody => ({
+  ...page,
+  names: [...page.names],
+});
+
+export function popupRowBody(view: PopupRowView): PopupRowBody {
+  return {
+    ...popupSummaryBody(view),
+    where: view.where === null ? null : view.where.map(whereBody),
+    devices: view.devices,
+    offer: view.offer === null ? null : popupOfferBody(view.offer),
+    views: view.views === null ? null : { shown: view.views.shown, used: view.views.used },
+  };
+}
+
+export function popupCalendarBody(calendar: PopupCalendar): PopupCalendarBody {
+  return {
+    popups: calendar.popups.map(popupRowBody),
+    overlaps: calendar.overlaps.map((overlap) => ({
+      first: overlap.first,
+      second: overlap.second,
+      startsAt: overlap.startsAt.toString(),
+      endsAt: overlap.endsAt.toString(),
+      pages: overlap.pages.map(whereBody),
+    })),
+    moreOverlaps: calendar.moreOverlaps,
+    complete: calendar.complete,
+  };
+}
+
 export function popupListBody(page: PopupListPage): PopupListBody {
   return {
-    items: page.items.map(popupSummaryBody),
+    items: page.items.map(popupRowBody),
     total: page.total,
     page: page.page,
     pageSize: page.pageSize,
@@ -379,6 +492,27 @@ export class PublishedPopupImageBody extends PublishedPictureBody {
   phone?: PublishedPictureBody;
 }
 
+export class PublishedPopupPhonePictureBody {
+  @ApiProperty({ description: 'The id of a library picture.' }) key!: string;
+  @ApiProperty() mobileUrl!: string;
+  @ApiProperty() mobileSmallUrl!: string;
+}
+
+export class PublishedPopupPictureBody {
+  @ApiProperty({ description: 'The id of a library picture.' }) key!: string;
+  @ApiProperty({ description: 'The whole picture, at most 1200 pixels a side.' }) popupUrl!: string;
+  @ApiProperty({ description: 'The same, at most 600 pixels a side.' }) popupSmallUrl!: string;
+  @ApiProperty({ description: 'Pixels of `popupUrl`.' }) width!: number;
+  @ApiProperty() height!: number;
+  @ApiPropertyOptional({
+    type: PublishedPopupPhonePictureBody,
+    description: 'The tall picture phones show instead; absent: the same one.',
+  })
+  phone?: PublishedPopupPhonePictureBody;
+  @ApiProperty({ description: 'The words on the picture: the name of the dialog and its alt.' })
+  description!: string;
+}
+
 export class PublishedPopupBody {
   @ApiProperty({
     format: 'uuid',
@@ -387,11 +521,23 @@ export class PublishedPopupBody {
   id!: string;
   @ApiProperty() versionNo!: number;
   @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty({
+    enum: ['card', 'picture'],
+    description: 'picture: one picture is the whole popup, and its link when `href` is set.',
+  })
+  layout!: string;
   @ApiProperty({ nullable: true, type: String }) eyebrow!: string | null;
-  @ApiProperty() headline!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null only for a picture.' })
+  headline!: string | null;
   @ApiProperty({ nullable: true, type: String }) body!: string | null;
-  @ApiProperty() ctaLabel!: string;
-  @ApiProperty({ description: 'A site path, never a URL.' }) href!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null only for a picture.' })
+  ctaLabel!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'A site path, never a URL; null: a picture that is no link.',
+  })
+  href!: string | null;
   @ApiProperty({ nullable: true, type: String }) dismissLabel!: string | null;
   @ApiProperty({
     enum: ['center', 'start'],
@@ -400,6 +546,8 @@ export class PublishedPopupBody {
   alignment!: string;
   @ApiProperty({ nullable: true, type: PublishedPopupImageBody })
   image!: PublishedPopupImageBody | null;
+  @ApiProperty({ nullable: true, type: PublishedPopupPictureBody })
+  picture!: PublishedPopupPictureBody | null;
   @ApiProperty({ enum: ['delay', 'scroll', 'second-page', 'exit-intent'] }) trigger!: string;
   @ApiProperty({ description: 'Seconds after the page is ready; 0 unless the trigger is delay.' })
   delaySeconds!: number;
@@ -423,6 +571,15 @@ export class PublishedPopupBody {
     description: 'The terms line, written from the offer and never edited; null: no offer.',
   })
   terms!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Object,
+    description:
+      'The facts behind offerText and terms (both always English), for a site that words them in ' +
+      "another language: the offer line of a slide (kind reward or price) with productName (a price's " +
+      'product), endsAt and timeZone; null: no offer.',
+  })
+  offer!: object | null;
 }
 
 export class PublishedPopupAnswerBody {

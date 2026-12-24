@@ -28,6 +28,7 @@ import type { SearchSettingsStore } from './ports/search-settings.store';
 import type { SiteLogoStore } from './ports/site-logo.store';
 import type { PopupOffers } from './ports/popup-offers';
 import type { SiteOfferSource } from './ports/site-offers';
+import type { PopupStatsSource } from './ports/popup-stats';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
 import type { PopupSettingsStore } from './ports/popup-settings.store';
@@ -97,6 +98,10 @@ export interface StorefrontDependencies {
    */
   readonly siteMenus?: SiteMenuStore;
   readonly openMenus?: ReadonlySet<SiteMenu>;
+  /** How often popups were shown (engagement registers itself); absent: the list says Unknown. */
+  readonly popupStats?: PopupStatsSource;
+  /** The names of the sellers a popup is aimed at; absent: not named. */
+  readonly menuTargets?: MenuTargets;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

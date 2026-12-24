@@ -13,6 +13,7 @@ import type { AdminProductResume } from './admin-product-resume.use-case';
 import type { AdminProductWithdraw } from './admin-product-withdraw.use-case';
 import {
   filterOfSelector,
+  isBlank,
   parseSelector,
   type ProductSelector,
 } from './admin-products-list.use-case';
@@ -420,10 +421,14 @@ export class AdminProductsBulk extends UseCase<
       if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
         return invalid('selector', 'type');
       }
-      for (const key of Object.keys(raw)) {
+      const given = raw as Record<string, unknown>;
+      // Never wider than asked: an unknown filter, one without a value, or no tab is refused.
+      for (const key of Object.keys(given)) {
         if (!SELECTOR_KEYS.has(key)) return invalid(`selector.${key}`, 'unknown');
+        if (isBlank(given[key])) return invalid(`selector.${key}`, 'empty');
       }
-      const parsed = parseSelector(raw as Record<string, unknown>, 'selector.');
+      if (given['view'] === undefined) return invalid('selector.view', 'required');
+      const parsed = parseSelector(given, 'selector.');
       if (!parsed.ok) return parsed;
       selector = parsed.value;
     }
