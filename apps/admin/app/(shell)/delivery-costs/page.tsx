@@ -1,9 +1,21 @@
-import { LoadError, PageHeader } from '@mondapac/ui';
+import { HelpTab, LoadError, PageHeader, Tabs } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
-import { toId } from '../../../src/sales/search-route.ts';
+import { marketToday, selectionOf } from '../../../src/dashboard/kpi-range.ts';
 import { DeliveryCostsList } from '../../../src/sales/delivery-costs/delivery-costs-list.tsx';
-import { TABS, VIEW_PERMISSION } from '../../../src/sales/delivery-costs/delivery-costs-types.ts';
+import { VIEW_PERMISSION } from '../../../src/sales/delivery-costs/delivery-costs-types.ts';
+import {
+  DEFAULT_REPORT_PERIOD,
+  deliveriesHref,
+  reportHref,
+  viewOf,
+} from '../../../src/sales/delivery-costs/report/report-href.ts';
+import { startDeliveryReport } from '../../../src/sales/delivery-costs/report/report-load.ts';
+import { ReportTab } from '../../../src/sales/delivery-costs/report/report-tab.tsx';
+import {
+  REPORT_EXPORT_PERMISSION,
+  REPORT_PERMISSION,
+} from '../../../src/sales/delivery-costs/report/report-types.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
@@ -19,49 +31,99 @@ export async function generateMetadata() {
 export default async function DeliveryCostsPage({
   searchParams,
 }: {
-  readonly searchParams: Promise<{
-    readonly sellerId?: string | readonly string[];
-    readonly tab?: string | readonly string[];
-  }>;
+  readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {
     return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
   }
+  const { session } = gate;
   const title = t('delivery-costs.title');
+  const zone = localZone(session.timezone, session.marketTimezone);
+  const keys = session.permissionKeys;
+  const may = { report: keys.includes(REPORT_PERMISSION), list: keys.includes(VIEW_PERMISSION) };
+  const params = await searchParams;
+  const view = viewOf(params, may);
+  const selection = selectionOf(params, DEFAULT_REPORT_PERIOD);
+
+  if (view === null) {
+    return (
+      <AdminShell session={session} activeId="delivery-costs" title={title}>
+        <PageHeader title={title} className="mb-4" />
+        <p className="text-fg-muted">{t('delivery-costs.no-access')}</p>
+        <p className="mt-4">
+          <a className="font-medium text-link underline" href="/">
+            {t('delivery-costs.back-home')}
+          </a>
+        </p>
+      </AdminShell>
+    );
+  }
+
+  // With one of the two keys there is one view and no tab row; the Help panel still knows it.
+  const label = t(`delivery-costs.page-tab.${view.kind}`);
+  const tabs =
+    may.report && may.list ? (
+      <Tabs
+        label={t('delivery-costs.page-tab.label')}
+        activeId={view.kind}
+        items={[
+          {
+            id: 'report',
+            label: t('delivery-costs.page-tab.report'),
+            help: t('delivery-costs.page-tab.report'),
+            href: reportHref(selection),
+          },
+          {
+            id: 'deliveries',
+            label: t('delivery-costs.page-tab.deliveries'),
+            help: t('delivery-costs.page-tab.deliveries'),
+            href: deliveriesHref(selection),
+          },
+        ]}
+      />
+    ) : (
+      <HelpTab label={label} />
+    );
+
+  if (view.kind === 'report') {
+    // The Market's day (never the viewer's): a range may end today at the latest.
+    const today = marketToday(session.marketTimezone);
+    return (
+      <AdminShell session={session} activeId="delivery-costs" title={title}>
+        <ReportTab
+          title={title}
+          source={startDeliveryReport(selection, today)}
+          selection={selection}
+          today={today}
+          zone={zone}
+          canExport={keys.includes(REPORT_EXPORT_PERMISSION)}
+          canOpenOrders={may.list}
+          tabs={tabs}
+        />
+      </AdminShell>
+    );
+  }
+
   // List paging (settings): page numbers only when the Market says so. A value that cannot be
   // read means Previous and next, which works for any number of rows.
   const mode = await serverGet<{ readonly listPaging: string }>('settings/admin/list-paging');
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
-  // A link may name one seller; anything that is not a UUID v7 is ignored; the API wants it lower-case.
-  const { sellerId, tab } = await searchParams;
-  const seller = typeof sellerId === 'string' ? toId(sellerId) : null;
-  const opening = TABS.find((value) => value === tab) ?? null;
   return (
-    <AdminShell session={gate.session} activeId="delivery-costs" title={title}>
+    <AdminShell session={session} activeId="delivery-costs" title={title}>
       <PageHeader title={title} className="mb-4" />
-      {gate.session.permissionKeys.includes(VIEW_PERMISSION) ? (
-        <DeliveryCostsList
-          paging={paging}
-          accountId={gate.session.accountId}
-          marketId={marketId}
-          csrfToken={gate.session.csrfToken}
-          zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
-          sellerId={seller}
-          tab={opening}
-        />
-      ) : (
-        <>
-          <p className="text-fg-muted">{t('delivery-costs.no-access')}</p>
-          <p className="mt-4">
-            <a className="font-medium text-link underline" href="/">
-              {t('delivery-costs.back-home')}
-            </a>
-          </p>
-        </>
-      )}
+      <div className="mb-4 empty:hidden">{tabs}</div>
+      <DeliveryCostsList
+        paging={paging}
+        accountId={session.accountId}
+        marketId={marketId}
+        csrfToken={session.csrfToken}
+        zone={zone}
+        sellerId={view.sellerId}
+        tab={view.tab}
+      />
     </AdminShell>
   );
 }

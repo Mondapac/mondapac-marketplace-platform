@@ -73,6 +73,9 @@ const files = [
   ...readdirSync(path.join(src, 'sales', 'delivery-costs'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'sales', 'delivery-costs', name)),
+  ...readdirSync(path.join(src, 'sales', 'delivery-costs', 'report'))
+    .filter((name) => /\.tsx?$/.test(name) && !/\.(spec|fixture)\./.test(name))
+    .map((name) => path.join(src, 'sales', 'delivery-costs', 'report', name)),
   ...readdirSync(path.join(src, 'sales', 'refunds'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'sales', 'refunds', name)),
