@@ -21,8 +21,8 @@ interface Change {
 
 /**
  * A popup's Performance card (popup upgrade PR 2.1): times shown, the share that used the button and
- * that closed it, and the share shown on phones, over the last 14 UTC days, compared with the 14
- * days before, with a chart of the times shown per day. Approximate numbers (the card says so):
+ * that closed it, and the share shown on phones, over the last 14 finished UTC days, compared with
+ * the 14 days before, with a chart of the times shown per day. Approximate numbers (the card says so):
  * never an order of popups or a payout. `everLive`: a version was approved once; before that there
  * is nothing to read.
  */

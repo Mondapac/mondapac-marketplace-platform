@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-send-back-note",
+  "area": "storefront",
+  "title": "Send a popup draft back with a note",
+  "desc": "The review design (sample 12) has \"Send back with a note\" beside Approve. The API has no such command, for popups or slides: today the reviewer leaves the draft waiting and tells the editor another way. Add a command that withdraws the submission with a short note, shows the note in the editor and notifies the editor.",
+  "src": "Popup upgrade PR 3.5, 23 Dec 2026; docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "When reviewers ask for changes often, or together with the same command for slides",
+  "prio": "متوسط",
+  "status": "موکول"
+}

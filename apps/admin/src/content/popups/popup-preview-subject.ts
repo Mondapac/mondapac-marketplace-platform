@@ -6,6 +6,7 @@ import {
   type PopupDevices,
   type PopupPageScope,
   type PopupVersion,
+  type PopupVersionRow,
 } from './popup-types.ts';
 
 // What the Preview window shows (popup upgrade PR 2.3): one saved version, or the form as it
@@ -28,7 +29,7 @@ export type PreviewRequest =
 
 /** Which version it is, said under the window's title. */
 export type PreviewState =
-  | { readonly kind: 'draft' | 'draft-unsaved' | 'live'; readonly version: number }
+  | { readonly kind: 'draft' | 'draft-unsaved' | 'live' | 'version'; readonly version: number }
   | { readonly kind: 'new' };
 
 export interface PreviewSubject {
@@ -85,6 +86,19 @@ function ofVersion(popupId: string, version: PopupVersion, live: boolean): Previ
 export function savedSubject(popup: PopupDetail): PreviewSubject | null {
   const version = currentVersion(popup);
   return version === null ? null : ofVersion(popup.id, version, popup.draft === null);
+}
+
+/** One saved version: the draft and the live one on their own pages, an earlier one on the home page. */
+export function versionSubject(popup: PopupDetail, row: PopupVersionRow): PreviewSubject {
+  if (popup.draft?.id === row.id) return ofVersion(popup.id, popup.draft, false);
+  if (popup.live?.id === row.id) return ofVersion(popup.id, popup.live, true);
+  return {
+    request: { popupId: popup.id, versionId: row.id },
+    state: { kind: 'version', version: row.versionNo },
+    devices: 'all',
+    pages: [{ kind: 'home' }],
+    otherPages: false,
+  };
 }
 
 /** The form with its unsaved changes; null when its dates cannot be read (`validate` says so). */

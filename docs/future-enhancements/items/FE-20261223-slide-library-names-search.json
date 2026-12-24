@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-slide-library-names-search",
+  "area": "storefront",
+  "title": "Names, search and deleting in the slide picture library",
+  "desc": "The library window lists pictures by upload time only. Give a picture a name at upload, search by it, and let an admin delete one that no slide, page, menu or popup uses.",
+  "src": "Popup upgrade PR 3.3 (23 Dec 2026), docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "When admins cannot find a picture, or the library passes a few hundred",
+  "prio": "پایین",
+  "status": "موکول"
+}
