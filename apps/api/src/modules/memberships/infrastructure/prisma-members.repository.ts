@@ -151,6 +151,28 @@ export class PrismaMembersRepository implements MembersRepository {
     });
   }
 
+  async lastChange(
+    market: MarketContext,
+    { programId, memberId }: MemberKey,
+  ): Promise<PlanChangeRecord | null> {
+    const row = await this.prisma.tx(market).membershipsMemberChange.findFirst({
+      where: { marketId: market.marketId, memberId, programId },
+      orderBy: [{ changedAt: 'desc' }, { id: 'desc' }],
+    });
+    return row === null
+      ? null
+      : {
+          id: row.id as Id<'MembershipChange'>,
+          memberId: row.memberId as MemberId,
+          programId: row.programId as Id<'MembershipProgram'>,
+          from: row.fromPlanId as Id<'MembershipPlan'> | null,
+          to: row.toPlanId as Id<'MembershipPlan'> | null,
+          kind: row.sourceKind as SourceKind | 'default' | null,
+          at: toInstant(row.changedAt),
+          by: row.byAccountId as Id<'Account'> | null,
+        };
+  }
+
   async due(
     market: MarketContext,
     now: Temporal.Instant,

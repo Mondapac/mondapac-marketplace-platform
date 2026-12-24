@@ -78,6 +78,8 @@ export interface MembersRepository {
     reason: EndReason,
   ): Promise<boolean>;
   addChange(market: MarketContext, record: PlanChangeRecord): Promise<void>;
+  /** The member's newest change of plan in the program; null when there was none. */
+  lastChange(market: MarketContext, key: MemberKey): Promise<PlanChangeRecord | null>;
   /**
    * The members to look at again, in key order after `after`: their review time has come, or their
    * program is on and nobody looked since `staleBefore`.

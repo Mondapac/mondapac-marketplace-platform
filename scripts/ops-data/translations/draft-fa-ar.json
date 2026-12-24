@@ -3911,7 +3911,90 @@
         "جمع کل شما اکنون {total} است و از {was} بیشتر شده، چون قیمتی یا سبد شما عوض شد. پیش از پرداخت آن را ببینید."
       ],
       ["seller.back-to-checkout", "2afb7d4704e6", "بازگشت به پرداخت"],
-      ["checkout.dismiss", "48845bff334a", "بستن"]
+      ["checkout.dismiss", "48845bff334a", "بستن"],
+      ["account.nav.club", "4d49b5fe5e44", "باشگاه Mondapac"],
+      ["account.titles.club", "4d49b5fe5e44", "باشگاه Mondapac"],
+      ["account.you.buttons.club", "4d49b5fe5e44", "باشگاه Mondapac"],
+      [
+        "seo.descriptions.account-club",
+        "53985a4418c3",
+        "سطح شما در باشگاه {store}: مزایای آن و راه رسیدن به سطح بعد."
+      ],
+      ["account.club.name", "4d49b5fe5e44", "باشگاه Mondapac"],
+      ["account.club.your-level", "990ccd5267c1", "سطح شما:"],
+      ["account.club.checking", "120ec4d7f5fe", "در حال بررسی مزایای باشگاه شما…"],
+      ["account.club.unknown", "b22f5dcef119", "نتوانستیم مزایای باشگاه شما را بررسی کنیم."],
+      ["account.club.retry", "d8b8392e2c54", "دوباره امتحان کنید"],
+      ["account.club.see-benefits", "0d0797632f39", "دیدن مزایای من"],
+      ["account.club.progress", "433a720b7e1d", "پیشرفت شما"],
+      ["account.club.progress-text", "e54911459b9e", "{have} از {need}"],
+      ["account.club.point", "9208c560b80b", "{plan} {amount}"],
+      ["account.club.more-spend", "0d5a3a68e2ec", "{amount} خرید دیگر"],
+      [
+        "account.club.more-orders",
+        "8d2fd0124e11",
+        "{count, plural, one {# سفارش دیگر} other {# سفارش دیگر}}"
+      ],
+      [
+        "account.club.more-orders-from",
+        "7cc79aa31ebb",
+        "{count, plural, one {# سفارش دیگر} other {# سفارش دیگر}} از {amount} به بالا"
+      ],
+      ["account.club.or", "c46e91aebd8c", "یا {what}"],
+      ["account.club.to-reach", "66e7fbad564d", "{what} تا رسیدن به {plan}"],
+      ["account.club.keep-by", "687d204fc9e9", "{what} تا {day} برای ماندن در {plan}"],
+      ["account.club.now", "d74ff07ede79", "سطح شما اکنون {plan} است."],
+      ["account.club.brings-back", "3d2d9502ce2c", "برای بازگشت به {plan}: {what}"],
+      ["account.club.on", "39d682e5ce47", "سطح شما {plan} است"],
+      ["account.club.on-until", "0d8ab9412937", "سطح شما تا {day} {plan} است"],
+      ["account.club.keeps-it", "ac6a003d3a2f", "برای ماندن در آن: {what}"],
+      ["account.club.kept", "13b37f1eabce", "برای ماندن در این سطح به اندازهٔ کافی خرید کرده‌اید."],
+      ["account.club.first-order", "0dee01c72e16", "با تحویل اولین سفارش، پیشرفت شما شروع می‌شود"],
+      ["account.club.next-order", "86395f436638", "با تحویل سفارش بعدی، پیشرفت شما شروع می‌شود"],
+      ["account.club.orders", "a591518f173c", "{count, plural, one {# سفارش} other {# سفارش}}"],
+      [
+        "account.club.counted-days",
+        "c814492d1915",
+        "{have} در {count, plural, one {# روز} other {# روز}} گذشته."
+      ],
+      ["account.club.counted", "d707456e8f72", "تا اینجا {have} حساب شده است."],
+      ["account.club.kept-until", "b15f790cd658", "سطح {plan} شما تا {day} می‌ماند."],
+      ["account.club.benefits.title", "967507f02f3e", "مزایای شما"],
+      ["account.club.benefits.free-delivery", "3e1c71c41067", "ارسال رایگان از هر فروشنده"],
+      ["account.club.benefits.over", "ff6797878f49", "بالای {amount}"],
+      ["account.club.benefits.any-amount", "5eac1296043f", "برای هر مبلغ"],
+      [
+        "account.club.benefits.free-per-month",
+        "844cf3c7e301",
+        "{count, plural, one {تا # ارسال رایگان در ماه} other {تا # ارسال رایگان در ماه}}"
+      ],
+      ["account.club.benefits.delivery-below", "d35fa57a8768", "ارسال کمتر از آن"],
+      ["account.club.benefits.delivery", "52bfe584a5fc", "ارسال"],
+      ["account.club.benefits.off", "1ef7c1ed7eb2", "{percent} تخفیف"],
+      ["account.club.benefits.member-day", "6052b3cf696f", "روز اعضا، {days}"],
+      ["account.club.benefits.credit", "a4cee023e9b6", "{percent} اعتبار"],
+      ["account.club.benefits.credit-per-order", "b34982789ace", "تا {amount} در هر سفارش"],
+      ["account.club.rules.title", "2214e030cf0c", "سطح شما چطور حساب می‌شود"],
+      [
+        "account.club.rules.what",
+        "84caeadd7fa9",
+        "مبلغی که برای کالاها پس از تخفیف می‌پردازید، بعد از تحویل یا دریافت حضوری حساب می‌شود. هزینهٔ ارسال حساب نمی‌شود."
+      ],
+      [
+        "account.club.rules.order-from",
+        "87a67c73d77d",
+        "هر سفارش از {amount} به بالا به تعداد سفارش‌های شما اضافه می‌شود."
+      ],
+      [
+        "account.club.rules.refund",
+        "44400b49c893",
+        "مبلغ بازپرداخت از پیشرفت شما کم می‌شود. اشتباه فروشنده یا ارسال هرگز سطحی را که دارید از شما نمی‌گیرد."
+      ],
+      [
+        "account.club.rules.end",
+        "ddc8cf8f2529",
+        "وقتی یک سطح تمام می‌شود، خریدهای {count, plural, one {# روز} other {# روز}} گذشته را دوباره می‌بینیم و سطح شما می‌ماند، بالا می‌رود یا پایین می‌آید."
+      ]
     ],
     "ar": [
       ["store.name", "5691a2fd954d", "mondapac"],
@@ -7535,7 +7618,94 @@
         "أصبح إجماليك {total}، بعد أن كان {was}، لأن سعراً أو سلتك تغيّر. تحقّق منه قبل الدفع."
       ],
       ["seller.back-to-checkout", "2afb7d4704e6", "العودة إلى الدفع"],
-      ["checkout.dismiss", "48845bff334a", "إغلاق"]
+      ["checkout.dismiss", "48845bff334a", "إغلاق"],
+      ["account.nav.club", "4d49b5fe5e44", "نادي Mondapac"],
+      ["account.titles.club", "4d49b5fe5e44", "نادي Mondapac"],
+      ["account.you.buttons.club", "4d49b5fe5e44", "نادي Mondapac"],
+      [
+        "seo.descriptions.account-club",
+        "53985a4418c3",
+        "مستواك في نادي {store}: ما يمنحك إياه وكيف تصل إلى المستوى التالي."
+      ],
+      ["account.club.name", "4d49b5fe5e44", "نادي Mondapac"],
+      ["account.club.your-level", "990ccd5267c1", "مستواك:"],
+      ["account.club.checking", "120ec4d7f5fe", "جارٍ التحقق من مزايا النادي…"],
+      ["account.club.unknown", "b22f5dcef119", "تعذّر علينا التحقق من مزايا النادي الخاصة بك."],
+      ["account.club.retry", "d8b8392e2c54", "حاول مرة أخرى"],
+      ["account.club.see-benefits", "0d0797632f39", "عرض مزاياي"],
+      ["account.club.progress", "433a720b7e1d", "تقدّمك"],
+      ["account.club.progress-text", "e54911459b9e", "{have} من {need}"],
+      ["account.club.point", "9208c560b80b", "{plan} {amount}"],
+      ["account.club.more-spend", "0d5a3a68e2ec", "مشتريات أخرى بقيمة {amount}"],
+      [
+        "account.club.more-orders",
+        "8d2fd0124e11",
+        "{count, plural, one {طلب واحد آخر} two {طلبان آخران} few {# طلبات أخرى} many {# طلبًا آخر} other {# طلب آخر}}"
+      ],
+      [
+        "account.club.more-orders-from",
+        "7cc79aa31ebb",
+        "{count, plural, one {طلب واحد آخر} two {طلبان آخران} few {# طلبات أخرى} many {# طلبًا آخر} other {# طلب آخر}} بقيمة {amount} أو أكثر"
+      ],
+      ["account.club.or", "c46e91aebd8c", "أو {what}"],
+      ["account.club.to-reach", "66e7fbad564d", "{what} للوصول إلى {plan}"],
+      ["account.club.keep-by", "687d204fc9e9", "{what} حتى {day} للاحتفاظ بمستوى {plan}"],
+      ["account.club.now", "d74ff07ede79", "مستواك الآن {plan}."],
+      ["account.club.brings-back", "3d2d9502ce2c", "للعودة إلى {plan}: {what}"],
+      ["account.club.on", "39d682e5ce47", "مستواك {plan}"],
+      ["account.club.on-until", "0d8ab9412937", "مستواك {plan} حتى {day}"],
+      ["account.club.keeps-it", "ac6a003d3a2f", "للاحتفاظ به: {what}"],
+      ["account.club.kept", "13b37f1eabce", "أنجزت ما يكفي للاحتفاظ به."],
+      ["account.club.first-order", "0dee01c72e16", "يبدأ تقدّمك مع أول طلب يتم تسليمه"],
+      ["account.club.next-order", "86395f436638", "يبدأ تقدّمك مع الطلب التالي الذي يتم تسليمه"],
+      [
+        "account.club.orders",
+        "a591518f173c",
+        "{count, plural, zero {# طلب} one {طلب واحد} two {طلبان} few {# طلبات} many {# طلبًا} other {# طلب}}"
+      ],
+      [
+        "account.club.counted-days",
+        "c814492d1915",
+        "{have} خلال آخر {count, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}."
+      ],
+      ["account.club.counted", "d707456e8f72", "احتُسب {have} حتى الآن."],
+      ["account.club.kept-until", "b15f790cd658", "يبقى مستواك {plan} حتى {day}."],
+      ["account.club.benefits.title", "967507f02f3e", "مزاياك"],
+      ["account.club.benefits.free-delivery", "3e1c71c41067", "توصيل مجاني من كل بائع"],
+      ["account.club.benefits.over", "ff6797878f49", "فوق {amount}"],
+      ["account.club.benefits.any-amount", "5eac1296043f", "لأي مبلغ"],
+      [
+        "account.club.benefits.free-per-month",
+        "844cf3c7e301",
+        "{count, plural, one {توصيل مجاني واحد في الشهر كحد أقصى} two {توصيلان مجانيان في الشهر كحد أقصى} few {حتى # عمليات توصيل مجانية في الشهر} many {حتى # عملية توصيل مجانية في الشهر} other {حتى # عملية توصيل مجانية في الشهر}}"
+      ],
+      ["account.club.benefits.delivery-below", "d35fa57a8768", "التوصيل دون ذلك"],
+      ["account.club.benefits.delivery", "52bfe584a5fc", "التوصيل"],
+      ["account.club.benefits.off", "1ef7c1ed7eb2", "خصم {percent}"],
+      ["account.club.benefits.member-day", "6052b3cf696f", "يوم الأعضاء، {days}"],
+      ["account.club.benefits.credit", "a4cee023e9b6", "رصيد {percent}"],
+      ["account.club.benefits.credit-per-order", "b34982789ace", "حتى {amount} لكل طلب"],
+      ["account.club.rules.title", "2214e030cf0c", "كيف يُحتسب مستواك"],
+      [
+        "account.club.rules.what",
+        "84caeadd7fa9",
+        "نحتسب ما تدفعه مقابل المنتجات بعد الخصومات، عند تسليمها أو استلامها. لا تُحتسب رسوم التوصيل."
+      ],
+      [
+        "account.club.rules.order-from",
+        "87a67c73d77d",
+        "يُضاف الطلب إلى عدد طلباتك إذا بلغ {amount} أو أكثر."
+      ],
+      [
+        "account.club.rules.refund",
+        "44400b49c893",
+        "يُخصم المبلغ المسترد من تقدّمك. ولا يُفقدك خطأ البائع أو التوصيل مستوى حصلت عليه."
+      ],
+      [
+        "account.club.rules.end",
+        "ddc8cf8f2529",
+        "عند انتهاء المستوى نراجع آخر {count, plural, one {يوم} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} من جديد، فيبقى مستواك أو يرتفع أو ينخفض."
+      ]
     ]
   }
 }

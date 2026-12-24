@@ -8,6 +8,7 @@ import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { useAccount } from './account-state.tsx';
 import { GOING } from './you-orders.tsx';
+import { useClub } from './club/club-api.ts';
 import { useWallet } from './wallet-api.ts';
 
 /**
@@ -56,7 +57,7 @@ export function YouProfile() {
 }
 
 interface Quick {
-  readonly key: 'orders' | 'lists' | 'stores' | 'credit' | 'help';
+  readonly key: 'orders' | 'lists' | 'stores' | 'credit' | 'club' | 'help';
   readonly href: string;
   readonly icon: IconName;
 }
@@ -73,6 +74,7 @@ export function YouQuickButtons() {
   const locale = useLocale();
   const { orders } = useAccount();
   const { state: wallet } = useWallet();
+  const { state: club } = useClub();
   // Credit the buyer can spend says its amount; credit held while the wallet is paused or frozen
   // shows the plain word, so the Store credit page (which explains why) stays one tap away now that
   // the "Your account" grid is gone.
@@ -92,6 +94,10 @@ export function YouQuickButtons() {
     // Store credit takes the place Buy again had (john, 7 Dec); Buy again stays the row below.
     ...(shown ? [{ key: 'credit', href: '/account/credit', icon: 'card' } as const] : []),
     { key: 'lists', href: '/account/lists', icon: 'heart' },
+    // Mondapac Club only while the club is on for this buyer.
+    ...(club.kind === 'ok' || club.kind === 'unknown'
+      ? [{ key: 'club', href: '/account/club', icon: 'gift' } as const]
+      : []),
     { key: 'stores', href: '/account/stores', icon: 'store' },
     { key: 'help', href: '/help', icon: 'chat' },
   ];

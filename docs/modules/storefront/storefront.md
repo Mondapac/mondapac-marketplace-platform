@@ -1462,3 +1462,9 @@ Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the nav
 - An option that is out of stock with the other choice, or does not exist with it, is struck through and says "Out of stock" or "Not available". With ONE type it cannot be chosen. With TWO it can, because the other choice may have to change first (red comes in S only, blue in M only). The page never changes the other choice itself: for a pair nobody sells it says so, shows no price, seller, certificate or other seller, turns the buy button off and leaves `?v=` as it was.
 - No `variantTypes` (an older API, one Variant, or options that do not tell the Variants apart) keeps the single list of Variant labels.
 - The names are in the Market's default language, like the rest of the product read (FE-20261224-variant-type-display-language). FE-20261224-variant-structured-data-axes: the page's structured data still says every product varies by size.
+
+## Club card and /account/club (membership plan, build PR 1.3, 24 Dec 2026)
+
+The buyer's own level in the buyer club, on the account home, in the account menu and on
+`/account/club`. Nothing of it shows, and the page is a 404, while the club is off. The API, the parts
+and the rules are in docs/modules/memberships/notes.md, "The buyer's own club card".

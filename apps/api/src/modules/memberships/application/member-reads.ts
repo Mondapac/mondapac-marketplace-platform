@@ -42,7 +42,7 @@ interface MemberFacts {
   readonly overrides: readonly OverrideRecord[];
 }
 
-async function readMember(
+export async function readMember(
   deps: MembershipsDependencies,
   { market }: CallContext,
   subject: MemberSubject,
@@ -85,7 +85,7 @@ async function readMember(
 }
 
 /** The version a member has the plan by: the one it holds, else the live one. */
-function planInForce({ plans, held, decision }: EvaluatedMember) {
+export function planInForce({ plans, held, decision }: EvaluatedMember) {
   const { effective } = decision;
   const plan = plans.find((entry) => entry.id === effective?.planId);
   if (effective === null || plan === undefined) return null;
@@ -95,7 +95,7 @@ function planInForce({ plans, held, decision }: EvaluatedMember) {
 }
 
 /** A member nobody evaluated yet may have reached more than what is known says. */
-const mayHaveMore = ({ state, decision }: EvaluatedMember): boolean =>
+export const mayHaveMore = ({ state, decision }: EvaluatedMember): boolean =>
   decision.uncertain && state.member === null;
 
 /**
@@ -140,6 +140,20 @@ export async function readBuyerLevel(
   }
 }
 
+/** What the plans of a member give now, the better of two of a kind. */
+export function benefitsOfPlans(
+  deps: MembershipsDependencies,
+  { market }: CallContext,
+  programs: readonly EvaluatedMember[],
+) {
+  const given = programs.flatMap((member) => {
+    const now = planInForce(member);
+    const benefits: readonly BenefitUse[] = now?.plan.version?.benefits ?? [];
+    return now === null ? [] : [{ benefits, from: planRefOf(deps, market, now.plan) }];
+  });
+  return bestBenefits(given, { currency: deps.marketFacts.of(market).currency });
+}
+
 /** Every benefit of a member's plans, the better of two of a kind; a seller's overrides win. */
 export async function readMemberBenefits(
   deps: MembershipsDependencies,
@@ -152,13 +166,7 @@ export async function readMemberBenefits(
     if (programs.some(mayHaveMore) || (subject.kind === 'seller' && programs.length === 0)) {
       return { state: 'unknown' };
     }
-    const given = programs.flatMap((member) => {
-      const now = planInForce(member);
-      const benefits: readonly BenefitUse[] = now?.plan.version?.benefits ?? [];
-      return now === null ? [] : [{ benefits, from: planRefOf(deps, context.market, now.plan) }];
-    });
-    const { currency } = deps.marketFacts.of(context.market);
-    const fromPlans = bestBenefits(given, { currency })
+    const fromPlans = benefitsOfPlans(deps, context, programs)
       .filter(({ key }) => !overrides.some((override) => override.entitlementKey === key))
       .map(({ key, value, from }) => ({
         key,

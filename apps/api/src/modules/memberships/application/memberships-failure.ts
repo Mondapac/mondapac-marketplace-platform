@@ -12,7 +12,9 @@ export type MembershipsFailure =
   | { readonly code: 'memberships.override-open' }
   /** The override has already ended (early or at its end date). */
   | { readonly code: 'memberships.override-ended' }
-  /** sellers could not answer; nothing was written. */
+  /** The buyer is on no plan of a club: every club is off, or none is for them. */
+  | { readonly code: 'memberships.club-closed' }
+  /** What the answer needs could not be read; nothing was written. */
   | { readonly code: 'memberships.unavailable' }
   | {
       readonly code: 'second-factor.required' | 'second-factor.enrolment-required';

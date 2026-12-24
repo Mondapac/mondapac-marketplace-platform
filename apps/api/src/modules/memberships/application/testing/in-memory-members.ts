@@ -84,6 +84,10 @@ export class InMemoryMembers implements MembersRepository {
     return Promise.resolve();
   }
 
+  lastChange(market: MarketContext, key: MemberKey): Promise<PlanChangeRecord | null> {
+    return Promise.resolve(this.changes.filter(is(market, key)).at(-1) ?? null);
+  }
+
   due(
     market: MarketContext,
     now: Temporal.Instant,

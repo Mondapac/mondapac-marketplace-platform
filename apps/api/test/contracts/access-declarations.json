@@ -897,6 +897,11 @@
   { "name": "memberships.seed-buyer-club", "rule": "system" },
   { "name": "memberships.seed-seller-plans", "rule": "system" },
   {
+    "name": "memberships.view-own-club",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "notifications.count-own-unread-notices",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

@@ -160,6 +160,34 @@ Counts from the first real order, whether or not the club is on. The condition e
   the buyer's rows. An event or a walk that runs meanwhile looks at the account before and after its
   write, so it cannot bring them back.
 
+## The buyer's own club card (membership plan v5.2 section 9, build PR 1.3)
+
+`GET memberships/me/club` (use case `memberships.view-own-club`, rule `own-resources`) answers the
+signed-in buyer's own card. The account comes only from the session: the route takes no id.
+
+- 200 `{ state: 'known', club }`: the level, its last day, what is missing for the next level and to
+  keep this one, the benefits, and the higher level the buyer was on in the last 30 days.
+- 200 `{ state: 'unknown', club: null }`: a club is on but the level could not be worked out. It is
+  never a level, and never Bronze.
+- 404 `memberships.club-closed`: no club is on for this buyer. A club that is off looks the same.
+- 503 `memberships.unavailable`: not even that could be read.
+
+The card and its progress come from one read of the member, so its parts always agree. Only spend and
+orders are answered with numbers; any other condition is `other`, with nothing of what it asks. A next
+level that is by invitation is left out. Amounts are minor-unit strings.
+
+On the buyer site (`apps/web/src/account/club`):
+
+- `useClub()` reads the card once a minute at most for the menu, the account home and the page.
+- `ClubCard` draws a `Club` and needs no account page around it, so the plan pages can use it.
+- The menu entry, the shortcut, the badge in the account panel and the card on the account home are
+  there only for `ok` and `unknown`. A failed read shows nothing on the home.
+- `/account/club` answers a real HTTP 404 while the club is off. The route is outside
+  `app/account/(member)`: that layout draws nothing on the server before the session is read, so a
+  `notFound()` below it answers 200.
+- The words name no level in code: the name, colour and numbers come from the plan's live version. A
+  condition or benefit without words is left out. There is no countdown and no invented number.
+
 ## Deferred
 
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
@@ -173,3 +201,8 @@ Counts from the first real order, whether or not the club is on. The condition e
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.
 - FE-20261224-club-counting-batch-account-check: one read for the accounts of a page, and a warning for
   orders without a recorded amount (today only a count in the job's log).
+- FE-20261224-club-page-counted-orders: which orders were counted, on the club page.
+- FE-20261224-club-page-savings: what the club saved the buyer this year.
+- FE-20261224-club-page-pass-and-coupons: the pass and its coupons on the club page (phase 3).
+- FE-20261224-club-card-free-deliveries-left: free deliveries left this month (phase 2).
+- FE-20261224-club-card-home-space: the card moves the account home when it loads.

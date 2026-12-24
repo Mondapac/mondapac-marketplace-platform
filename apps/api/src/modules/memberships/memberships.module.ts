@@ -49,6 +49,7 @@ import { ListPrograms } from './application/use-cases/list-programs.use-case';
 import { SavePlanDraft } from './application/use-cases/save-plan-draft.use-case';
 import { ViewPlanLibrary } from './application/use-cases/view-plan-library.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
+import { ViewOwnClub } from './application/use-cases/view-own-club.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
 import { ViewSellerMembership } from './application/use-cases/view-seller-membership.use-case';
 import {
@@ -66,6 +67,7 @@ import { seedSellerPlansJob } from './presentation/jobs/seed-seller-plans.job';
 import { AdminMembershipsController } from './presentation/memberships.controller';
 import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
+import { CustomerMembershipsController } from './presentation/own-club.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MembershipsDependencies) => U;
 
@@ -130,7 +132,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 @Module({
   imports: [SellersModule],
-  controllers: [AdminMembershipsController, AdminPlanBuilderController],
+  controllers: [
+    AdminMembershipsController,
+    AdminPlanBuilderController,
+    CustomerMembershipsController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('memberships'),
     registerAuditActions('memberships', MEMBERSHIPS_AUDIT_ACTIONS),
@@ -156,6 +162,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadBuyerLevel,
       ReadOwnMemberBenefits,
       ReadMemberBenefits,
+      ViewOwnClub,
       CreatePlan,
       CreateProgram,
       ListPrograms,
