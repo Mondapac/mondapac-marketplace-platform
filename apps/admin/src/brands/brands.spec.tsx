@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { toast } from '@mondapac/ui';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -553,6 +554,8 @@ describe('admin brands', () => {
     expect(url.startsWith('/api/catalog/admin/brands/export?')).toBe(true);
     expect(url).toContain('status=active');
     expect(url).toContain('format=csv');
+    // Similar is a column of the Proposed view.
+    expect(url).not.toContain('columns');
     vi.unstubAllGlobals();
   });
 
@@ -676,6 +679,36 @@ describe('admin brands', () => {
       );
       expect(screen.getByLabelText('No similar brand').textContent).toBe('—');
       expect(screen.getByRole('columnheader', { name: 'Similar' })).toBeTruthy();
+    });
+
+    it('exports the Similar column, and says when there are too many proposals for it', async () => {
+      serve(lists([], [proposal]));
+      const fetchMock = vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({ code: 'batch.too-large', details: { max: 200, total: 231 } }),
+            { status: 413 },
+          ),
+        ),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      const told = vi.spyOn(toast, 'promise');
+      mount();
+      fireEvent.click(await screen.findByRole('button', { name: 'Proposed (1)' }));
+      const row = (await screen.findByText('Brand 2')).closest('tr') as HTMLElement;
+      fireEvent.click(within(row).getByRole('checkbox'));
+      fireEvent.click(screen.getByRole('button', { name: 'Bulk action' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Export…' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Export brands' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      const url = String((fetchMock.mock.calls as unknown as string[][])[0]?.[0]);
+      expect(url).toContain('columns=similar');
+      const work = told.mock.calls[0]?.[0];
+      await expect(work).rejects.toThrow(
+        'The file was not made: 231 proposals match, and the Similar column can be exported for at most 200 at a time.',
+      );
+      vi.unstubAllGlobals();
     });
 
     it('explains a proposal that is no longer a draft', async () => {

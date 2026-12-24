@@ -17599,6 +17599,7 @@
         "pending": "Preparing the file",
         "done": "File downloaded",
         "too-large": "More than {max} brands match. Narrow the filter and export again.",
+        "too-large-similar": "The file was not made: {total, number} proposals match, and the Similar column can be exported for at most {max, number} at a time. Narrow the filter, or hide the Similar column and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
       },
       "no-logo": "No logo",

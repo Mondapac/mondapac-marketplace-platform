@@ -388,6 +388,10 @@ export function PagedSuperList<Row>({
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
+  // A column of other tabs is left out here: in the table, the picker and the exported file.
+  const elsewhere = (id: string) => config.columnTabs?.[id]?.includes(query.tab) === false;
+  const here = (ids: readonly string[]) => ids.filter((id) => !elsewhere(id));
+
   async function exportFile(format: ExportFormat) {
     if (config.exportEndpoint === undefined) return;
     setExporting(true);
@@ -400,6 +404,8 @@ export function PagedSuperList<Row>({
     ];
     for (const key of dropped) params.delete(key);
     params.set('format', format);
+    const sent = here(columns).filter((id) => config.exportColumns?.[id] !== undefined);
+    if (sent.length > 0) params.set('columns', sent.join(','));
     const work = (async () => {
       let response: Response;
       try {
@@ -413,12 +419,15 @@ export function PagedSuperList<Row>({
       if (!response.ok) {
         const body = (await response.json().catch((): unknown => null)) as {
           code?: string;
-          details?: { max?: number };
+          details?: { max?: number; total?: number };
         } | null;
+        if (body?.code !== 'batch.too-large') throw new Error(t('export.unavailable'));
+        const { max = 10000, total: rows = max + 1 } = body.details ?? {};
+        const column = sent.find((id) => config.exportColumns?.[id] === max);
         throw new Error(
-          body?.code === 'batch.too-large'
-            ? t('export.too-large', { max: body.details?.max ?? 10000 })
-            : t('export.unavailable'),
+          column === undefined
+            ? t('export.too-large', { max })
+            : t(`export.too-large-${column}`, { max, total: rows }),
         );
       }
       // The bytes as sent: text() would drop the CSV's byte order mark, which Excel needs.
@@ -517,9 +526,6 @@ export function PagedSuperList<Row>({
     />
   );
 
-  // A column of other tabs is left out here, in the table and in the picker.
-  const elsewhere = (id: string) => config.columnTabs?.[id]?.includes(query.tab) === false;
-  const here = (ids: readonly string[]) => ids.filter((id) => !elsewhere(id));
   const defs: SuperColumn<Row>[] = [...config.fixedColumns, ...here(columns)].map((id) =>
     config.columnDefs(id, t(`col.${id}`)),
   );

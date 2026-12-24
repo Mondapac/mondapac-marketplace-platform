@@ -1570,14 +1570,14 @@ describe('relay of the brands list', () => {
     await relay(
       config,
       new Request(
-        'http://admin.localhost:3002/api/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal',
+        'http://admin.localhost:3002/api/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal&columns=similar',
         { method: 'GET', headers: { host: 'admin.localhost:3002' } },
       ),
       [...path, 'export'],
       ok,
     );
     expect(ok.mock.calls[0]?.[0]).toBe(
-      'http://api.test/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal',
+      'http://api.test/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal&columns=similar',
     );
   });
 });

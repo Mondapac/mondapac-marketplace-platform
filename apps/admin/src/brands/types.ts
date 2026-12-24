@@ -25,6 +25,8 @@ export const ALT_MAX = 200;
 export const SEO_TITLE_MAX = 60;
 export const SEO_DESCRIPTION_MAX = 160;
 export const ALIAS_MAX = 20;
+/** The proposals one export compares for its Similar column (the API's limit). */
+export const EXPORT_SIMILAR_MAX = 200;
 /** The brands one bulk decision takes (and its previews read). */
 export const BULK_MAX = 50;
 

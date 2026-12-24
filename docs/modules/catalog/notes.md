@@ -214,6 +214,9 @@ Admin only, on the API of PR 4.1. In `apps/admin/src/brands`:
 - The list has the column Similar on the Proposed view only. `columnTabs` of the shared paged list
   (`packages/ui`) ties a column to views; the column picker offers it only there and keeps the
   admin's choice on the others.
+- The export of that view asks for `columns=similar` while the column is on show (`exportColumns` of
+  the paged list). Past 200 proposals the API makes no file; the toast says so, with the number, and
+  how to go on.
 
 ## Brands upgrade: similar brands and products without a brand (PR 4.1, Dec 2026)
 

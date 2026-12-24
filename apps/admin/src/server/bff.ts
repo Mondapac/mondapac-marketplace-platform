@@ -2749,6 +2749,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'onlyProposedBySellers',
     'missingLocale',
     'q',
+    'columns',
   ],
   'catalog/admin/reports/products-missing-details/export': [
     'format',
@@ -3922,6 +3923,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     onlyWithoutProducts: /^(true|false)$/,
     onlyProposedBySellers: /^(true|false)$/,
     missingLocale: BRAND_LOCALE,
+    // The Similar column of a proposal (brands upgrade 4.2).
+    columns: exportColumns(['similar']),
     // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
     q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
   },

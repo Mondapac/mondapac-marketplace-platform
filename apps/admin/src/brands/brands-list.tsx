@@ -25,6 +25,7 @@ import type { BulkKind } from './brand-bulk-dialog.tsx';
 import { initialsOf } from './brand-initials.ts';
 import {
   API_BRANDS,
+  EXPORT_SIMILAR_MAX,
   NEW_BRAND_PATH,
   STATUS_OF,
   brandPath,
@@ -392,6 +393,7 @@ export function BrandsList({
       endpoint: API_BRANDS,
       exportEndpoint: `${API_BRANDS}/export`,
       exportName: 'brands',
+      exportColumns: { similar: EXPORT_SIMILAR_MAX },
       rowId: (row) => row.id,
       rowName: (row) => row.name,
       tabs: TABS,
