@@ -36,7 +36,11 @@ let links = 0;
 
 function mount(
   pages: readonly SliderPage[] | null,
-  { unsaved = false, origin = SITE, link = null } = {},
+  {
+    unsaved = false,
+    origin = SITE,
+    link = null,
+  }: { readonly unsaved?: boolean; readonly origin?: string; readonly link?: unknown } = {},
 ) {
   call.mockImplementation((method) =>
     Promise.resolve(
