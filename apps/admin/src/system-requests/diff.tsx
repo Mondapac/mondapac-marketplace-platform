@@ -40,6 +40,8 @@ const REGISTRY: Readonly<
   },
   'commission-payouts.payout-terms': {},
   'wallet.market-status': {},
+  'memberships.plan-publish': {},
+  'memberships.program-status': {},
   // Role ids, named by the role catalogue (role-names.ts); an id without a name stays the id.
   'identity.admin-roles': { roleIds: { kind: 'role-ref', title: 'role' } },
   'identity.admin-invitation': { roleId: { kind: 'role-ref', title: 'role' } },

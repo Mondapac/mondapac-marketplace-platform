@@ -12,7 +12,7 @@ import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
 import { membershipProblemOf } from './errors.ts';
 import { assistantFormOf, assistantValueOf, endsAtOf, usdOf } from './form.ts';
-import { MembershipPlansPanel } from './plans-panel.tsx';
+import { OverridesSection } from './overrides-section.tsx';
 import { MembershipCard } from './seller-card.tsx';
 import { photoValueOf } from './photo-studio.tsx';
 import type {
@@ -20,8 +20,6 @@ import type {
   AssistantValue,
   Override,
   PhotoStudioValue,
-  Plan,
-  Plans,
   SellerMembership,
 } from './types.ts';
 
@@ -56,53 +54,6 @@ const photo = (patch: Partial<PhotoStudioValue> = {}): PhotoStudioValue => ({
   whenLimitReached: 'no-cutout',
   ...patch,
 });
-const PHOTO_DEFAULTS: Record<string, PhotoStudioValue> = {
-  starter: photo(),
-  pro: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 300 }),
-  business: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 1500 }),
-};
-const plan = (
-  code: string,
-  name: string,
-  v: AssistantValue | null,
-  version = 0,
-  p: { value: PhotoStudioValue; version: number } = {
-    value: PHOTO_DEFAULTS[code] ?? photo(),
-    version: 0,
-  },
-): Plan => ({
-  code,
-  name,
-  isDefault: code === 'starter',
-  entitlements: [
-    {
-      entitlementKey: 'assistant.seller',
-      value: v,
-      version,
-      updatedAt: version === 0 ? null : '2026-12-07T01:00:00Z',
-      updatedByAccountId: version === 0 ? null : ADMIN,
-    },
-    {
-      entitlementKey: 'catalog.photo-studio',
-      value: p.value,
-      version: p.version,
-      isDefault: p.version === 0,
-      updatedAt: p.version === 0 ? null : '2026-12-10T01:00:00Z',
-      updatedByAccountId: p.version === 0 ? null : ADMIN,
-    },
-  ],
-});
-const plans = (pro: AssistantValue | null = value(), proVersion = 1): Plans => ({
-  plans: [
-    plan('starter', 'Starter', null),
-    plan('pro', 'Pro', pro, proVersion),
-    plan('business', 'Business', null),
-  ],
-  entitlementKeys: ['assistant.seller', 'catalog.photo-studio'],
-  assistantFeatures: ['price-list', 'bulk-edit', 'today', 'photo-pdf'],
-  assistantLimits: LIMITS,
-  photoStudioLimits: { cutoutsPerMonth: 100_000 },
-});
 const override = (patch: Partial<Override> = {}): Override => ({
   id: OVERRIDE,
   sellerId: SELLER,
@@ -135,33 +86,10 @@ const membership = (patch: Partial<SellerMembership> = {}): SellerMembership => 
 });
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
 const fail = (status: number, code: string) => ({ ok: false as const, failure: { status, code } });
-const codeRequired = () => ({
-  ok: false as const,
-  failure: {
-    status: 403,
-    code: 'second-factor.required',
-    details: { actionKey: 'memberships.plan.change' },
-  },
-});
-const verified = { ok: true as const, status: 200, body: { code: 'step-up-verified' } };
-const typeCode = (code: string) =>
-  fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit \d of 6/ })[0] as HTMLElement, {
-    clipboardData: { getData: () => code },
-  });
-const panel = (
-  p: Plans = plans(),
-  o: { overrides: Override[] } | null = { overrides: [] },
-  canManage = true,
-) =>
+const panel = (overrides: { overrides: Override[] } | null, canManage = true) =>
   render(
     wrap(
-      <MembershipPlansPanel
-        initialPlans={p}
-        initialOverrides={o}
-        canManage={canManage}
-        csrfToken="csrf"
-        zone="UTC"
-      />,
+      <OverridesSection initial={overrides} canManage={canManage} csrfToken="csrf" zone="UTC" />,
     ),
   );
 const card = (m: SellerMembership = membership(), canManage = true) =>
@@ -258,107 +186,22 @@ describe('form helpers', () => {
   });
 });
 
-describe('Membership plans page', () => {
-  it('shows each plan with what it gives, the default marked, an off plan with dashes', () => {
-    panel();
-    const rows = screen.getAllByRole('row');
-    const pro = rows.find((row) => within(row).queryByText('Pro') !== null)!;
-    expect(within(pro).getByText('On')).toBeTruthy();
-    expect(within(pro).getByText('300')).toBeTruthy();
-    expect(within(pro).getByText('US$0.50')).toBeTruthy();
-    expect(within(pro).getByText('Price list import, Bulk edits')).toBeTruthy();
-    const starter = rows.find((row) => within(row).queryByText('Starter') !== null)!;
-    expect(within(starter).getByText('Default')).toBeTruthy();
-    expect(within(starter).getByText('Off')).toBeTruthy();
-    expect(screen.getByText('No seller has an open override.')).toBeTruthy();
-  });
-
+describe('Open overrides on the Plans page', () => {
   it('is read-only without the manage key', () => {
-    panel(plans(), { overrides: [override()] }, false);
-    expect(screen.queryByRole('button', { name: 'Edit the Pro plan' })).toBeNull();
+    panel({ overrides: [override()] }, false);
+    expect(screen.getByText('Pilot seller')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /End the override/ })).toBeNull();
-    expect(screen.getByText('You can see the plans but not change them.')).toBeTruthy();
   });
 
-  it('still shows the plans when the open overrides could not be read', () => {
-    panel(plans(), null);
+  it('says so when the open overrides could not be read', () => {
+    panel(null);
     expect(
       screen.getByText('The open overrides could not be loaded. Try again later.'),
     ).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Photo studio' })).toBeTruthy();
-    expect(screen.getAllByText('Pro')).toHaveLength(2);
-  });
-
-  it('validates, asks the two-step code in place, then saves the whole value with the version', async () => {
-    panel();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit the Pro plan' }));
-    fireEvent.change(screen.getByLabelText('Messages a month'), { target: { value: '200000' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
-    expect(call).not.toHaveBeenCalled();
-    expect(screen.getByText('Enter a whole number from 0 to 100000.')).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText('Messages a month'), { target: { value: '400' } });
-    fireEvent.click(screen.getByLabelText('Today card'));
-    call.mockResolvedValueOnce(codeRequired());
-    call.mockResolvedValueOnce(verified);
-    call.mockResolvedValueOnce(
-      ok(
-        plans(value({ messagesPerMonth: 400, features: ['price-list', 'bulk-edit', 'today'] }), 2)
-          .plans[1]!.entitlements[0],
-      ),
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
-    await waitFor(() =>
-      expect(screen.getAllByRole('textbox', { name: /Digit \d of 6/ }).length).toBe(6),
-    );
-    typeCode('123456');
-    await waitFor(() => expect(screen.getByText('Plan saved.')).toBeTruthy());
-    expect(call.mock.calls[0]).toEqual([
-      'POST',
-      'memberships/admin/plans/pro/entitlements/assistant.seller',
-      {
-        expectedVersion: 1,
-        value: value({ messagesPerMonth: 400, features: ['price-list', 'bulk-edit', 'today'] }),
-      },
-      'csrf',
-    ]);
-    expect(call.mock.calls[2]?.[1]).toBe(
-      'memberships/admin/plans/pro/entitlements/assistant.seller',
-    );
-    expect(screen.getByText('400')).toBeTruthy();
-  });
-
-  it('sends version 0 for a plan with no row yet', async () => {
-    panel();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit the Business plan' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Seller assistant on' }));
-    call.mockResolvedValueOnce(ok(plan('business', 'Business', value(), 1).entitlements[0]));
-    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-    expect(call.mock.calls[0]?.[2]).toMatchObject({
-      expectedVersion: 0,
-      value: { enabled: true, messagesPerMonth: 0 },
-    });
-  });
-
-  it('on a stale save shows the message, reads the plans again and sends the new version next', async () => {
-    panel();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit the Pro plan' }));
-    fireEvent.change(screen.getByLabelText('Rows a file'), { target: { value: '600' } });
-    call.mockResolvedValueOnce(fail(409, 'memberships.conflict'));
-    call.mockResolvedValueOnce(ok(plans(value(), 5)));
-    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
-    await waitFor(() => expect(screen.getByText(/Someone changed this/)).toBeTruthy());
-    expect(call).toHaveBeenNthCalledWith(2, 'GET', 'memberships/admin/plans');
-    expect(screen.getByLabelText<HTMLInputElement>('Rows a file').value).toBe('600');
-    call.mockResolvedValueOnce(ok(plans(value({ rowsPerFile: 600 }), 6).plans[1]!.entitlements[0]));
-    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
-    await waitFor(() => expect(call).toHaveBeenCalledTimes(3));
-    expect(call.mock.calls[2]?.[2]).toMatchObject({ expectedVersion: 5 });
   });
 
   it('lists open overrides with a link to the seller and ends one without a code', async () => {
-    panel(plans(), { overrides: [override()] });
+    panel({ overrides: [override()] });
     expect(screen.getByRole('link', { name: 'Halal Corner' }).getAttribute('href')).toBe(
       `/sellers/${SELLER}`,
     );
@@ -379,7 +222,7 @@ describe('Membership plans page', () => {
   });
 
   it('reads the overrides again when the one being ended has already ended', async () => {
-    panel(plans(), { overrides: [override()] });
+    panel({ overrides: [override()] });
     fireEvent.click(screen.getByRole('button', { name: 'End the override of Halal Corner now' }));
     call.mockResolvedValueOnce(fail(409, 'memberships.override-ended'));
     call.mockResolvedValueOnce(ok({ overrides: [] }));
@@ -533,78 +376,8 @@ describe('Photo studio by plan (phase 2d)', () => {
     expect(photoValueOf({ cutoutMode: 'manual', cutoutsPerMonth: '' }, limits)).toBeNull();
   });
 
-  it('shows each plan with its mode and photos a month, a default marked Default', () => {
-    panel({
-      ...plans(),
-      plans: [
-        plan('starter', 'Starter', null),
-        plan('pro', 'Pro', value(), 1, {
-          value: photo({ cutoutMode: 'off', cutoutsPerMonth: 0 }),
-          version: 2,
-        }),
-        plan('business', 'Business', null),
-      ],
-    });
-    const table = screen.getByRole('table', { name: 'Photo studio' });
-    const rows = within(table).getAllByRole('row');
-    expect(within(rows[1]!).getByText('Starter')).toBeTruthy();
-    expect(within(rows[1]!).getByText('Preset')).toBeTruthy();
-    expect(within(rows[1]!).getByText('Manual')).toBeTruthy();
-    expect(within(rows[1]!).getByText('30')).toBeTruthy();
-    expect(within(rows[2]!).queryByText('Preset')).toBeNull();
-    expect(within(rows[2]!).getByText('Off')).toBeTruthy();
-    expect(within(rows[2]!).getByText('-')).toBeTruthy();
-    expect(within(rows[3]!).getByText('Automatic')).toBeTruthy();
-    expect(within(rows[3]!).getByText('1,500')).toBeTruthy();
-  });
-
-  it('hides Edit without the manage key', () => {
-    panel(plans(), { overrides: [] }, false);
-    expect(
-      screen.queryByRole('button', { name: 'Edit the photo studio of the Pro plan' }),
-    ).toBeNull();
-  });
-
-  it('validates, then saves the whole value to the photo key with version 0 from the default', async () => {
-    panel();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Edit the photo studio of the Starter plan' }),
-    );
-    const drawer = screen.getByRole('dialog', { name: 'Photo studio of the Starter plan' });
-    fireEvent.change(within(drawer).getByLabelText('Photos a month'), {
-      target: { value: '200000' },
-    });
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Save plan' }));
-    expect(call).not.toHaveBeenCalled();
-    expect(within(drawer).getByText('Enter a whole number from 0 to 100,000.')).toBeTruthy();
-
-    fireEvent.change(within(drawer).getByLabelText('Background removal'), {
-      target: { value: 'automatic' },
-    });
-    fireEvent.change(within(drawer).getByLabelText('Photos a month'), { target: { value: '60' } });
-    const saved = plan('starter', 'Starter', null, 0, {
-      value: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 60 }),
-      version: 1,
-    }).entitlements[1];
-    call.mockResolvedValueOnce(ok(saved));
-    fireEvent.click(within(drawer).getByRole('button', { name: 'Save plan' }));
-    await waitFor(() => expect(screen.getByText('Plan saved.')).toBeTruthy());
-    expect(call.mock.calls[0]).toEqual([
-      'POST',
-      'memberships/admin/plans/starter/entitlements/catalog.photo-studio',
-      {
-        expectedVersion: 0,
-        value: photo({ cutoutMode: 'automatic', cutoutsPerMonth: 60 }),
-      },
-      'csrf',
-    ]);
-    const rows = within(screen.getByRole('table', { name: 'Photo studio' })).getAllByRole('row');
-    expect(within(rows[1]!).getByText('60')).toBeTruthy();
-    expect(within(rows[1]!).queryByText('Preset')).toBeNull();
-  });
-
   it('names what each open override is for', () => {
-    panel(plans(), { overrides: [override(), photoOverride()] });
+    panel({ overrides: [override(), photoOverride()] });
     expect(screen.getByText('Seller assistant', { selector: 'td, td *' })).toBeTruthy();
     expect(screen.getByText('Photo studio', { selector: 'td, td *' })).toBeTruthy();
     expect(screen.getByText('Paused while photos are checked')).toBeTruthy();

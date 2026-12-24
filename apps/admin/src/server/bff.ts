@@ -175,6 +175,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // overrides, read again after a stale save. One seller's membership is read by its id below.
     'memberships/admin/plans',
     'memberships/admin/overrides',
+    // Two versions of a plan side by side (query: `a`, `b`).
+    'memberships/admin/versions/compare',
     // The Market's ship-to retention (ordering): whether and when delivery addresses are deleted.
     'ordering/admin/ship-to-retention',
     // The admin credit requests (wallet; the Credit requests super list), read-only list (query:
@@ -645,16 +647,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/content/blocked-words/remove',
     'settings/admin/content/blocked-words/move',
     'settings/admin/content/blocked-words/categories',
-    // What one seller plan gives for the assistant (memberships, M1; protected key
-    // memberships.plan.manage, every change asks a fresh two-step code). The plans are a fixed
-    // code list, so each path is spelled out. An override for one seller, with the same code.
-    'memberships/admin/plans/starter/entitlements/assistant.seller',
-    'memberships/admin/plans/pro/entitlements/assistant.seller',
-    'memberships/admin/plans/business/entitlements/assistant.seller',
-    // What a plan gives for the photo studio (photo studio phase 2d), under the same key and code.
-    'memberships/admin/plans/starter/entitlements/catalog.photo-studio',
-    'memberships/admin/plans/pro/entitlements/catalog.photo-studio',
-    'memberships/admin/plans/business/entitlements/catalog.photo-studio',
+    // An override for one seller (memberships, M1; protected key memberships.plan.manage, a fresh
+    // two-step code). What a plan gives is published by the plan builder below.
     'memberships/admin/overrides',
     // A new membership program, off and without members (memberships, plan builder; protected key
     // memberships.plan.draft).
@@ -888,6 +882,15 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A plan added to a program, as a draft (memberships, plan builder; protected key
     // memberships.plan.draft).
     'memberships/admin/programs/:id/plans',
+    // A program turned on or off, and a plan's draft published now or at a set time (protected key
+    // memberships.plan.manage, a fresh two-step code); a schedule taken back before its start (no code).
+    'memberships/admin/programs/:id/status',
+    'memberships/admin/plans/:id/publish',
+    'memberships/admin/plans/:id/schedule/cancel',
+    // A published version made the draft again, and an estimate from assumed numbers (no code: neither
+    // reaches a member).
+    'memberships/admin/versions/:id/restore',
+    'memberships/admin/plans/:id/estimate',
     // Acknowledge or resolve a security alert (security); the body carries the version seen.
     'security/admin/alerts/:id/acknowledge',
     'security/admin/alerts/:id/resolve',
@@ -1402,6 +1405,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One membership program with its plans and drafts, read again after a stale save
     // (memberships, plan builder).
     'memberships/admin/programs/:id',
+    // What publishing a plan's draft would change, and the versions of the plan.
+    'memberships/admin/plans/:id/publish-check',
+    'memberships/admin/plans/:id/versions',
     // One AI evaluation run of the Market, with its capabilities and samples (settings).
     'settings/admin/ai-models/evaluations/:id',
     // One held edit of a live Offer with its live values, a seller's review standing and flags
@@ -1593,6 +1599,8 @@ const SYSTEM_REQUESTS_EXPORT = 'system-requests/admin/requests/export';
 const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   // The Fleet board: the period.
   'shipping/admin/fleet-board': ['range'],
+  // Two versions of a membership plan.
+  'memberships/admin/versions/compare': ['a', 'b'],
   // "View history" of a settings page: the older pages ("Show older changes").
   'assistant/admin/settings/history': ['after', 'limit'],
   'assistant/admin/seller-settings/history': ['after', 'limit'],

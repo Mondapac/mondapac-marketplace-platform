@@ -20,6 +20,7 @@ import { isSold } from './draft-form.ts';
 import { PlanBadges } from './plan-parts.tsx';
 import { LevelDrawer, OfferDrawer } from './program-drawers.tsx';
 import { ProgramStatusBadge } from './program-status.tsx';
+import { ProgramSwitch } from './program-switch.tsx';
 import {
   byRank,
   planHref,
@@ -51,6 +52,7 @@ export function ProgramPage({
   library,
   refs,
   canEdit,
+  canPublish,
   csrfToken,
   initialTab,
 }: {
@@ -58,6 +60,7 @@ export function ProgramPage({
   readonly library: Library;
   readonly refs: RefLists;
   readonly canEdit: boolean;
+  readonly canPublish: boolean;
   readonly csrfToken: string;
   readonly initialTab: string | null;
 }) {
@@ -65,6 +68,7 @@ export function ProgramPage({
   const text = usePieceText(library, refs);
   const [program, setProgram] = useState(initial);
   const [tab, setTab] = useTab(initialTab, tabOf);
+  const canSwitch = canPublish && program.status !== 'retired';
   const [open, setOpen] = useState<Open | null>(null);
   const { audience } = program;
   const plans = byRank(program.plans);
@@ -133,28 +137,36 @@ export function ProgramPage({
         <BackLink href={PROGRAMS_HREF} label={t('programs')} />
         <PageHeader
           title={program.name}
-          badges={<ProgramStatusBadge status={program.status} />}
-          {...(!editable
-            ? {}
-            : {
-                actions:
-                  tab === 'levels' ? (
-                    <Button onClick={() => setOpen({ kind: 'add' })}>
-                      {t('add-level', { audience })}
-                    </Button>
-                  ) : (
-                    <ActionMenu
-                      label={t('sale.add', { audience })}
-                      title={t('sale.for', { audience })}
-                      disabled={!plans.some(canChange)}
-                      items={plans.filter(canChange).map((plan) => ({
-                        id: plan.id,
-                        label: plan.name,
-                        onSelect: () => setOpen({ kind: 'offer', planId: plan.id, index: null }),
-                      }))}
-                    />
-                  ),
-              })}
+          {...(canSwitch ? {} : { badges: <ProgramStatusBadge status={program.status} /> })}
+          actions={
+            <>
+              {canSwitch ? (
+                <ProgramSwitch
+                  program={program}
+                  csrfToken={csrfToken}
+                  onChanged={({ status, version }) =>
+                    setProgram((current) => ({ ...current, status, version }))
+                  }
+                />
+              ) : null}
+              {!editable ? null : tab === 'levels' ? (
+                <Button onClick={() => setOpen({ kind: 'add' })}>
+                  {t('add-level', { audience })}
+                </Button>
+              ) : (
+                <ActionMenu
+                  label={t('sale.add', { audience })}
+                  title={t('sale.for', { audience })}
+                  disabled={!plans.some(canChange)}
+                  items={plans.filter(canChange).map((plan) => ({
+                    id: plan.id,
+                    label: plan.name,
+                    onSelect: () => setOpen({ kind: 'offer', planId: plan.id, index: null }),
+                  }))}
+                />
+              )}
+            </>
+          }
         />
       </div>
       {retired ? (

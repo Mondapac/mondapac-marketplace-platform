@@ -9018,7 +9018,6 @@
         "wallet": "Customer wallet",
         "tax": "Tax",
         "refund-limits": "Seller refund limits",
-        "membership-plans": "Membership plans",
         "admins": "Admins",
         "roles": "Roles & permissions",
         "lists": "List paging",
@@ -9049,7 +9048,6 @@
         "seller-assistant": "seller assistant,AI,chat,price list,quota",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "refund-limits": "Seller refund caps,refund cap",
-        "membership-plans": "Seller plans,membership,tier,assistant quota,pilot sellers,override",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
         "ai": "AI,AI writing,product descriptions",
@@ -9083,7 +9081,6 @@
         "tax": "How the tax of an order line is worked out",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
-        "membership-plans": "What each seller plan gives for the seller assistant",
         "promotions": "Discount switch, first-order discount and free delivery",
         "assistant": "On or off, who sees it, what it answers and spends",
         "seller-assistant": "On or off for sellers, limits, features and how long chats are kept",
@@ -22507,10 +22504,7 @@
     }
   },
   "memberships": {
-    "title": "Membership plans",
     "permission-view": "Membership plans: view",
-    "unavailable": "The membership plans could not be loaded. Try again later.",
-    "read-only": "You can see the plans but not change them.",
     "read-only-seller": "You can see this seller's plan but not change it.",
     "unnamed-seller": "Unnamed seller",
     "cancel": "Cancel",
@@ -22521,28 +22515,6 @@
       "starter": "Starter",
       "pro": "Pro",
       "business": "Business"
-    },
-    "plans": {
-      "section": "Seller assistant",
-      "intro": "What each plan gives for the seller assistant. A seller no one has put on a plan is on the default plan. Put a seller on a plan, or give a pilot seller more, on the seller's page.",
-      "default": "Default",
-      "edit": "Edit",
-      "edit-label": "Edit the {plan} plan",
-      "col": {
-        "plan": "Plan",
-        "assistant": "Assistant",
-        "messages": "Messages a month",
-        "files": "Files a month",
-        "rows": "Rows a file",
-        "cap": "Daily spend cap",
-        "features": "Features"
-      }
-    },
-    "plan": {
-      "edit-title": "Edit the {plan} plan",
-      "edit-intro": "These limits are for the whole seller team. Saving asks for your two-step code. The change applies to every seller on this plan on their next request.",
-      "save": "Save plan",
-      "saved": "Plan saved."
     },
     "overrides": {
       "section": "Open overrides",
@@ -22641,21 +22613,15 @@
         "reason": "Enter a reason of 1 to {max} characters.",
         "ends-on": "Choose the day the override ends."
       },
-      "draft-stale": "Someone else saved this draft after you opened it. Your changes are not saved. Load the latest draft and make them again."
+      "draft-stale": "Someone else saved this draft after you opened it. Your changes are not saved. Load the latest draft and make them again.",
+      "schedule-open": "A version of this plan already waits for its start. Cancel that schedule first.",
+      "plan-conflicts": "This cannot go live yet. See the reasons.",
+      "draft-moved": "The draft of this plan changed after you opened this. Load the latest and look again.",
+      "schedule-moved": "This schedule has already started or ended. Load the latest.",
+      "program-moved": "Someone else changed this program. Load the latest and look again."
     },
     "photo": {
-      "section": "Photo studio",
-      "intro": "How the photo studio removes the background of each plan's photos. A plan marked Preset still has the platform's starting value. Retouch, the white frame and the photo sizes are for every seller. Settings › Photo studio comes first: while background removal is off there, no plan gets it.",
-      "default-value": "Preset",
-      "edit-label": "Edit the photo studio of the {plan} plan",
-      "edit-title": "Photo studio of the {plan} plan",
-      "edit-intro": "Saving asks for your two-step code. It applies to every seller on this plan from their next photo.",
       "grant-title": "Give photo studio override",
-      "col": {
-        "plan": "Plan",
-        "mode": "Background removal",
-        "count": "Photos a month"
-      },
       "mode": {
         "automatic": "Automatic",
         "manual": "Manual",
@@ -22944,6 +22910,133 @@
         "key": "Start with a letter. Use 2 to 32 small letters, digits and hyphens.",
         "key-taken": "This key is already used. Choose another.",
         "elsewhere": "Another part of this plan needs a fix before it can be saved."
+      },
+      "publish": {
+        "open": "Publish",
+        "title": "Publish {name}",
+        "loading": "Checking the draft",
+        "retry": "Try again",
+        "publish": "Publish",
+        "schedule": "Schedule",
+        "first": "What this plan gives",
+        "changes": "Changes from version {number}",
+        "members": "{count, plural, =0 {Nobody is on this plan now.} other {{audience, select, buyer {{count, plural, one {# member is on this plan. They keep their terms to the end of their period.} other {# members are on this plan. They keep their terms to the end of their period.}}} other {{count, plural, one {# seller is on this plan and gets the new version when it starts.} other {# sellers are on this plan and get the new version when it starts.}}}}}}",
+        "members-default": "{count, plural, =0 {Everyone without another plan is on this plan and gets the new version when it starts.} other {{count, plural, one {# member} other {# members}} and everyone without another plan are on this plan. Everyone without another plan gets the new version when it starts.}}",
+        "notice": "Part of this is worse for {audience, select, buyer {members} other {sellers}}, so it can start on {when} at the earliest: 30 days from now. Mondapac does not tell them automatically yet, so send them the change yourself.",
+        "when": "When",
+        "now": "Now",
+        "later": "At a set time",
+        "starts": "Starts",
+        "ends": "Goes back on",
+        "zone": "Time zone: {zone}",
+        "with-return": "Go back to version {number} later",
+        "time-missing": "Choose a date and time.",
+        "time-error": {
+          "too-soon": "Choose a later time.",
+          "too-far": "Choose a time in the next 400 days.",
+          "notice": "Members need 30 days' notice. Choose a later time.",
+          "not-a-local-time": "The clocks skip this time on that day. Choose another.",
+          "format": "Choose a date and time."
+        },
+        "apply-now": "Give it to today's members now",
+        "apply-now-help": "Nothing in it is worse for them. Left empty, they get it when their period ends.",
+        "reason": "Reason",
+        "reviewed": "A second person looks at this afterwards in System requests and can take it back.",
+        "stale": "The draft changed after you opened this. Load the latest and review it again.",
+        "done-live": "Version {number} is live.",
+        "done-off": "Version {number} is published. Members get it when the program is on.",
+        "done-scheduled": "Scheduled. It starts on {when}.",
+        "done-reviewed": "SR-{number} was opened for a second person."
+      },
+      "change": {
+        "names": "Name",
+        "descriptions": "Description",
+        "tone": "Colour",
+        "visibility": "Show to everyone",
+        "audience": "Who it is for",
+        "entryConditions": "To enter",
+        "stayConditions": "To stay",
+        "not-in-plan": "Not in the plan",
+        "better": "Better for members",
+        "worse": "Worse for members",
+        "from-to": "{before} to <b>{after}</b>",
+        "empty": "Nothing changes."
+      },
+      "conflict": {
+        "blocking": "This cannot go live yet",
+        "warnings": "Worth a look",
+        "a-plan": "A plan",
+        "free-delivery-above-lower-plan": "{plan} asks more for free delivery than {other}, a lower plan.",
+        "value-invalid": "{plan} has a value outside its limits.",
+        "benefit-planned": "{plan} has a benefit that is not available yet.",
+        "condition-planned": "{plan} has a condition that is not available yet.",
+        "offer-planned": "{plan} has a price or an invite. Selling plans is not available yet.",
+        "gst-ruling-missing": "{plan} has a benefit Mondapac pays for. It waits for the tax ruling.",
+        "no-default-plan": "No default plan is live, so a member could be on no plan.",
+        "unreachable": "{plan} has no way in. Only an admin can put a member on it.",
+        "other": "{plan} has something that stops it."
+      },
+      "schedule": {
+        "waiting": "A new version starts on {start}.",
+        "waiting-return": "A new version starts on {start}. Version {base} comes back on {back}.",
+        "live": "Version {number} is live until {back}. Then version {base} comes back.",
+        "cancel": "Cancel schedule",
+        "cancel-title": "Cancel this schedule?",
+        "cancel-body": "The new version does not start. It is the draft again, unless the plan has a newer draft.",
+        "keep": "Keep it",
+        "cancelled": "Schedule cancelled"
+      },
+      "versions": {
+        "open": "Versions",
+        "title": "Versions of {name}",
+        "loading": "Loading",
+        "close": "Close",
+        "back": "Back",
+        "empty": "Nothing is published yet.",
+        "live": "Version {number}, live",
+        "from": "From",
+        "to": "To",
+        "compare": "Compare",
+        "compare-name": "Compare version {number}",
+        "restore": "Make it the draft",
+        "restore-name": "Make version {number} the draft",
+        "restore-title": "Make version {number} the draft?",
+        "restore-body": "Nothing goes live until you publish it.",
+        "restore-replaces": "It replaces the draft you have now. Nothing goes live until you publish it.",
+        "restored": "Version {number} is the draft now"
+      },
+      "switch": {
+        "label": "Program is on",
+        "on-title": "Turn on {name}?",
+        "off-title": "Turn off {name}?",
+        "on-confirm": "Turn on",
+        "off-confirm": "Turn off",
+        "on-body": "{audience, select, buyer {Buyers} other {Sellers}} get what the live versions give from now on.",
+        "off-body": "Nobody new gets a plan. Members keep what they have to the end of its period.",
+        "turned-on": "{name} is on.",
+        "turned-off": "{name} is off."
+      },
+      "estimate": {
+        "title": "Estimate for one month",
+        "assumed": "Assumed",
+        "field": {
+          "members": "{audience, select, buyer {Members} other {Sellers}} on the plan",
+          "ordersPerMonth": "Orders a month, all together",
+          "averageOrderMinor": "Average order ({symbol})",
+          "deliveryCostMinor": "Cost of one delivery ({symbol})",
+          "commissionBps": "Commission (%)"
+        },
+        "number": "Enter a number that fits.",
+        "run": "Estimate",
+        "save-first": "Save the draft first. The estimate uses the saved draft.",
+        "commission": "Commission",
+        "delivery": "Delivery we pay",
+        "credit": "Wallet credit",
+        "coupons": "Coupons",
+        "result": "Our share after costs",
+        "live": "Live version",
+        "below-zero": "Our share is below zero. Say why in the reason when you publish.",
+        "left-out": "Without GST, payment fees, income from passes and fees, and the cost of AI."
       }
     }
   },
@@ -24940,7 +25033,9 @@
       "wallet--market-status": "Wallet switch",
       "settings--market-setting": "Market setting",
       "system-requests--policy-area": "Approval rules",
-      "system-requests--review-due-days": "Review period"
+      "system-requests--review-due-days": "Review period",
+      "memberships--plan-publish": "Membership plan",
+      "memberships--program-status": "Membership program switch"
     },
     "badge": {
       "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}"
@@ -28028,12 +28123,6 @@
           }
         ]
       },
-      "settings-membership-plans": {
-        "title": "Membership plans",
-        "about": "What each seller plan gives for the seller assistant: on or off, the monthly quota of the seller team, the features and a daily spend cap. A seller's own plan and overrides for pilot sellers are set on the seller's page. The assistant stays off for every seller until AI is switched on for the Market.",
-        "good": [],
-        "related": []
-      },
       "settings-refund-limits": {
         "title": "Seller refund limits",
         "about": "How many refunds, and how much money, a seller may refund in any 24 hours. Above the limit the refund is refused.",
@@ -28516,7 +28605,8 @@
         "about": "The plans of a program side by side, with how a member enters each one and what it gives. The second tab lists what can be bought.",
         "good": [
           "Edit changes the draft of one plan. The plan’s own page shows the same draft.",
-          "A draft reaches no buyer or seller."
+          "A draft reaches no buyer or seller before it is published on the plan’s own page.",
+          "A program can only be turned on when everything in its live versions works."
         ],
         "related": [
           {
@@ -28533,9 +28623,10 @@
         "title": "One plan",
         "about": "The draft of a plan: its names, who it is for, the ways in, the benefits and how long a membership lasts. Review shows all of it on one page.",
         "good": [
-          "Save draft saves every tab at once.",
-          "A part marked Not available yet can stay in a draft, but the plan cannot go live with it.",
-          "If someone else saved the draft first, your save is refused and you load the latest."
+          "Save draft saves every tab at once. Publish takes the saved draft live, now or at a set time.",
+          "A change that is worse for members can start 30 days ahead at the earliest.",
+          "Versions compares any two versions, or makes an older one the draft.",
+          "The estimate on Review uses only the numbers you type."
         ],
         "related": [
           {
@@ -28550,10 +28641,10 @@
       },
       "memberships-plans": {
         "title": "Plans",
-        "about": "Every plan, under its program. When a member has more than one way into plans, the plan with the higher rank wins.",
+        "about": "Every plan, under its program. When a member has more than one way into plans, the plan with the higher rank wins. Under the plans are the open overrides of single sellers; a new one is given on the seller's page.",
         "good": [
           "Draft means the plan has changes that are not live.",
-          "What a seller plan gives today is still set in Settings, Membership plans."
+          "Open a plan to change what it gives, then publish it."
         ],
         "related": [
           {
@@ -28561,8 +28652,8 @@
             "href": "/memberships/programs"
           },
           {
-            "label": "Membership plans",
-            "href": "/settings/membership-plans"
+            "label": "Library",
+            "href": "/memberships/library"
           }
         ]
       },
