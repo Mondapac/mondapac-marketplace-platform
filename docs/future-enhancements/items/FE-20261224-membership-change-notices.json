@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-change-notices",
+  "area": "users",
+  "title": "Tell members 30 days before a change that is worse for them",
+  "desc": "A change of a plan that is worse for its members can start 30 days ahead at the earliest, and the server refuses an earlier start. Nothing sends the notice itself: no mail or notification goes to the buyers or sellers on the plan. Missing: a message when the schedule is made (or cancelled) to everyone on the plan, with what changes and when, through the mail standard and the notification centre.",
+  "src": "Membership publish, build PR 0.4",
+  "date": "2026-12-24",
+  "trig": "before a program with members publishes a change that is worse for them",
+  "prio": "بالا",
+  "status": "موکول"
+}

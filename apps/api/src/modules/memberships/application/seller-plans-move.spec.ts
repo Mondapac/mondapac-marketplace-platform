@@ -23,7 +23,6 @@ import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { PurchaseLedger } from './testing/purchase-ledger';
-import { ChangePlanEntitlement } from './use-cases/change-plan-entitlement.use-case';
 import { SeedSellerPlans } from './use-cases/seed-seller-plans.use-case';
 
 // Moving the three seller plans to the plan builder (ADR-0063 decision 6) changes no seller's
@@ -232,41 +231,6 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
     });
   });
 
-  it("publishes a change on today's page as the next version, at once", async () => {
-    const w = world();
-    w.onPlan('pro');
-    await w.seed();
-    w.clock.set(T0.add({ hours: 1 }));
-    const change = (expectedVersion: number, value: unknown) =>
-      new ChangePlanEntitlement(gate, w.deps).execute(admin(), {
-        plan: 'pro',
-        entitlementKey: 'catalog.photo-studio',
-        expectedVersion,
-        value,
-      });
-    expect(await change(0, PHOTO)).toMatchObject({ ok: true, value: { version: 1 } });
-    expect((await w.read()).photoStudio?.value).toEqual(PHOTO);
-    const pro = w.builder.plans.find((p) => p.key === 'pro')!;
-    const versions = w.builder.versions.filter((v) => v.planId === pro.id);
-    expect(versions.map((v) => [v.number, v.publishedBy])).toEqual([
-      [1, null],
-      [2, ADMIN],
-    ]);
-    // The first version still says what it said.
-    expect(versions[0]!.content.benefits[0]!.value).toMatchObject({ cutoutsPerMonth: 300 });
-    expect(pro.version).toBe(2);
-    // Nothing is left for the hourly run.
-    expect(await w.seed()).toEqual({ ok: true, value: { seeded: 0, caughtUp: 0 } });
-    // A live version with offers cannot be replaced from today's page.
-    w.builder.offers.set(versions[1]!.id, [
-      { kind: 'invite', price: null, months: 1, trialDays: 0, capacity: null },
-    ]);
-    expect(await change(1, { ...PHOTO, cutoutsPerMonth: 78 })).toEqual({
-      ok: false,
-      error: { code: 'memberships.conflict' },
-    });
-  });
-
   it('publishes what an older release wrote since, once, and only when it differs', async () => {
     const w = world();
     w.row('starter', 'catalog.photo-studio', PHOTO);
@@ -293,6 +257,16 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
       after: { plan: 'starter', number: 2 },
     });
     expect(await w.seed()).toEqual({ ok: true, value: { seeded: 0, caughtUp: 0 } });
+    // The offers of the live version go on in the next one.
+    const offer = { kind: 'invite', price: null, months: 1, trialDays: 0, capacity: null } as const;
+    w.builder.versions[w.builder.versions.length - 1] = {
+      ...w.builder.versions.at(-1)!,
+      offers: [offer],
+    };
+    w.row('starter', 'catalog.photo-studio', PHOTO, T0.add({ hours: 2 }));
+    w.clock.set(T0.add({ hours: 3 }));
+    expect(await w.seed()).toEqual({ ok: true, value: { seeded: 0, caughtUp: 1 } });
+    expect(w.builder.versions.at(-1)).toMatchObject({ number: 3, offers: [offer] });
   });
 
   it('answers a fourth plan by its own version, and a plan never published as the default', async () => {
@@ -320,6 +294,9 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
       content: plainContent('Wholesale', [{ key: 'assistant.seller', value: ASSISTANT }]),
       publishedAt: T0,
       publishedBy: ADMIN,
+      offers: [],
+      reason: null,
+      appliesToMembers: false,
     });
     expect(await w.read()).toEqual({
       sellerId: SELLER,

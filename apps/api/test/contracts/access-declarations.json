@@ -910,6 +910,7 @@
   { "name": "memberships.read-seller-entitlements", "rule": "system" },
   { "name": "memberships.reconcile-club-orders", "rule": "system" },
   { "name": "memberships.review-members", "rule": "system" },
+  { "name": "memberships.run-plan-schedules", "rule": "system" },
   { "name": "memberships.seed-buyer-club", "rule": "system" },
   { "name": "memberships.seed-seller-plans", "rule": "system" },
   {

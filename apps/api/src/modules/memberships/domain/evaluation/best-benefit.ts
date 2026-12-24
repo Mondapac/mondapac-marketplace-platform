@@ -8,7 +8,7 @@ import type { BenefitUse } from '../version-content';
 // field in this order: the first field that differs decides, and one whole value wins, so a member
 // never gets a mix that no plan gives.
 
-type Better = readonly {
+export type Better = readonly {
   readonly field: string;
   /** `listed`: the option earlier in `order` is better. */
   readonly prefer: 'high' | 'low' | 'listed';
@@ -17,7 +17,8 @@ type Better = readonly {
 
 const high = (...fields: string[]): Better => fields.map((field) => ({ field, prefer: 'high' }));
 
-const BETTER: Readonly<Record<BenefitKey, Better>> = {
+/** What is better for the member, for each benefit. */
+export const BETTER: Readonly<Record<BenefitKey, Better>> = {
   'assistant.seller': high(
     'enabled',
     'messagesPerMonth',

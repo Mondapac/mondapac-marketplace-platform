@@ -84,13 +84,17 @@ async function readMember(
   };
 }
 
-/** The version a member has the plan by: the one it holds, else the live one. */
-function planInForce({ plans, held, decision }: EvaluatedMember) {
+/**
+ * The version a member has the plan by: the one it holds, or a later one that was published for
+ * members too (never worse than what they hold: the publish checks it), else the live one.
+ */
+function planInForce({ plans, held, forMembers, decision }: EvaluatedMember) {
   const { effective } = decision;
   const plan = plans.find((entry) => entry.id === effective?.planId);
   if (effective === null || plan === undefined) return null;
-  const version =
-    (effective.versionId === null ? null : held.get(effective.versionId)) ?? plan.live;
+  const own = (effective.versionId === null ? null : held.get(effective.versionId)) ?? plan.live;
+  const raised = effective.versionId === null ? undefined : forMembers.get(plan.id);
+  const version = raised !== undefined && own !== null && raised.number > own.number ? raised : own;
   return { effective, plan: { id: plan.id, key: plan.key, version } };
 }
 

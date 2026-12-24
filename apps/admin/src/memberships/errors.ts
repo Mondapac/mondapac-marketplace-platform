@@ -6,6 +6,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'memberships.not-found': 'not-found',
   'memberships.override-open': 'override-open',
   'memberships.override-ended': 'override-ended',
+  'memberships.schedule-open': 'schedule-open',
+  'memberships.plan-conflicts': 'plan-conflicts',
   'memberships.unavailable': 'unavailable',
   'validation.failed': 'invalid',
   'request.throttled': 'throttled',
