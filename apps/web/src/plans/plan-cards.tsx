@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { Icon } from '../icons/icon.tsx';
 import type { PlanSection, PlanView } from '../storefront/types.ts';
-import { benefitLines, offerWords } from './plan-facts.ts';
+import { benefitLines, conditionBlocks, offerWords } from './plan-facts.ts';
 
 type Cards = Extract<PlanSection, { kind: 'plan-cards' }>;
 
@@ -87,9 +87,19 @@ function PlanCard({
       })}
       {plan.isDefault ? (
         <p className="plan-start">{t('starts')}</p>
-      ) : plan.offers.length === 0 ? (
+      ) : plan.offers.length === 0 && plan.entry === undefined ? (
         <p className="plan-start">{t('no-price')}</p>
       ) : null}
+      {conditionBlocks(plan, t, locale).map(({ lead, lines: conditions }) => (
+        <div key={lead} className="plan-when">
+          <p>{lead}</p>
+          <ul>
+            {conditions.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
       {shown.length === 0 ? null : (
         <ul className="plan-benefits">
           {shown.map((line) => (

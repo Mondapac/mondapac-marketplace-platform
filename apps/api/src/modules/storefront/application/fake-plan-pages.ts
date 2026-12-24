@@ -24,6 +24,9 @@ export function fakePlanPages() {
         isDefault: true,
         offers: [],
         benefits: [],
+        audience: null,
+        entry: null,
+        stay: null,
       },
     ],
   };

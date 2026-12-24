@@ -13,7 +13,7 @@ export type MembershipsFailure =
   | { readonly code: 'memberships.override-open' }
   /** The override has already ended (early or at its end date). */
   | { readonly code: 'memberships.override-ended' }
-  /** The buyer is on no plan of a club: every club is off, or none is for them. */
+  /** The buyer is on no plan of a club: every club is off, none is for them, or it is paused for them. */
   | { readonly code: 'memberships.club-closed' }
   /** The admin's grants of the day are used up and the Market has nobody to review more. */
   | {

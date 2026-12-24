@@ -57,12 +57,12 @@ export async function readPublicProgram(
 ): Promise<PublicProgram | null> {
   const read = await readProgram(deps, context, programId, false);
   if (read === null) return null;
-  const { defaultLocale } = deps.marketFacts.of(context.market);
+  const market = deps.marketFacts.of(context.market);
   return {
     id: read.program.id,
     audience: read.program.audience,
     plans: read.plans.flatMap((plan) =>
-      plan.live === null ? [] : (publicPlan(plan, plan.live, language, defaultLocale) ?? []),
+      plan.live === null ? [] : (publicPlan(plan, plan.live, language, market) ?? []),
     ),
   };
 }
@@ -76,14 +76,14 @@ export async function readDraftProgram(
 ): Promise<PreviewProgram | null> {
   const read = await readProgram(deps, context, programId, true);
   if (read === null) return null;
-  const { defaultLocale } = deps.marketFacts.of(context.market);
+  const market = deps.marketFacts.of(context.market);
   return {
     id: read.program.id,
     audience: read.program.audience,
     draft: read.program.status !== 'on' || read.plans.some((plan) => plan.draft !== null),
     plans: read.plans.flatMap((plan) => {
       const version = plan.draft ?? plan.live;
-      return version === null ? [] : (publicPlan(plan, version, language, defaultLocale) ?? []);
+      return version === null ? [] : (publicPlan(plan, version, language, market) ?? []);
     }),
   };
 }
@@ -106,7 +106,7 @@ export async function listProgramChoices(
       { readOnly: true },
     );
     if (!read.ok) return null;
-    const { defaultLocale } = deps.marketFacts.of(context.market);
+    const { currency, defaultLocale } = deps.marketFacts.of(context.market);
     return read.value.programs.map((program) => {
       const plans = read.value.plans.filter((plan) => plan.programId === program.id);
       return {
@@ -126,7 +126,9 @@ export async function listProgramChoices(
             plans.flatMap((plan) =>
               plan.live === null
                 ? []
-                : publicBenefits(plan.live.content.benefits).map((benefit) => benefit.key),
+                : publicBenefits(plan.live.content.benefits, currency).map(
+                    (benefit) => benefit.key,
+                  ),
             ),
           ),
         ],

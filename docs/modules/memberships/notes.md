@@ -144,8 +144,10 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   condition names (a customer group, an area) are not looked up: every such condition is still
   `planned`. The PR that makes one work must add the check.
 - **Members** keep the version they hold to the end of its period; the default plan and sellers always
-  have the live version. `applyNowToMembers` gives members of older versions the new one at once, only
-  when it is worse than none that is held (`applies_to_members`).
+  have the live version. `applyNowToMembers` moves members of older versions to the new one at once
+  (`applies_to_members`). It is refused when the new version is worse in anything than a version that
+  a member still holds. A rejected review does not take the better version from them before their
+  period ends.
 - **Notice.** A change that is worse for members of a program that is on starts at least 30 calendar
   days ahead in the program's zone, when the plan is the default or has members. An unknown change
   counts as worse and as better. Nothing tells the members yet (FE-20261224-membership-change-notices).
@@ -166,6 +168,10 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   reason.
 - Limits that must fall at once for everyone (the AI spend of a Market) are not in a version: they are
   the caps of Settings › AI, enforced by the AI gateway.
+
+- **Deploy** the API and the admin panel of PR 0.4 together: the API no longer has `POST
+  plans/:plan/entitlements/:key`, which the older Settings page calls. Until both are out, a save on
+  that page fails and changes nothing.
 
 ## Members and what an admin does to them (membership plan v5.2 section 14, build PR 1.2)
 
@@ -239,14 +245,17 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   purpose: a page is prepared before its program opens. No price, value or date is in it. None
   of the three carries a member count. Off, retired, another Market or a fault: null.
 - `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
-  when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
-  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
-  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
-  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
-  `FE-20261224-plan-conditions-in-words`.
-- A benefit is public only when it works: today the two entitlement keys. When the library has states,
-  replace the key check with `state = available`. The daily AI spend cap of a seller is never
-  answered.
+  when it has no name in the asked or the Market's language (ADR-0057), or when one of its audience,
+  entry or stay conditions cannot be told: the library has it as `planned` or no longer reads its
+  value, or it names records of another module by id (a customer group).
+- A condition is answered as `{ key, value }` with its live numbers, in groups of `any` and `all`. The
+  site writes the sentence (`plans.condition.*` in `apps/web/messages/en.json`, one per key), so it is
+  translated with the rest of the site. **The PR that makes a condition `available` adds its sentence
+  and its case in `apps/web/src/storefront/plan-source.ts`**; without them the plan module says it did
+  not load, so a card never leaves a condition out.
+- A benefit is public only when the library has it as `available`, by the fields of its piece. The
+  daily AI spend cap of a seller is never answered. A new benefit with a field of our own must be
+  narrowed in `publicBenefit`, as the two of today are.
 - A plan without an offer is not the same as a free plan: the buyer site never writes "Free" from an
   empty `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as
   soon as the page is published.
