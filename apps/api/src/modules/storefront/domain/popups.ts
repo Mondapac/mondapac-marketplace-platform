@@ -186,11 +186,8 @@ export type PopupPageScope = (typeof PAGE_SCOPES)[number];
  * popups of every scope. A new scope starts here until the site asks for it.
  */
 export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = [];
-/**
- * Whether the buyer site sends the buyer's delivery area when it asks for a popup. Not yet (Y5): a
- * popup aimed at areas is never shown, so it cannot be approved. Popup upgrade PR 4.2 turns it on.
- */
-export const AREAS_SERVED = false;
+/** A ServiceArea code, as `sellers` takes one: an area has no other id. */
+const AREA_CODE = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 
 export interface PopupPage {
   readonly scope: PopupPageScope;
@@ -201,7 +198,7 @@ export interface PopupPage {
 export interface PopupTargeting {
   readonly audience: PopupAudience;
   readonly devices: PopupDevices;
-  /** Delivery areas (ServiceArea ids); empty: every area. */
+  /** Delivery areas (ServiceArea codes); empty: every area. */
   readonly areas: readonly string[];
   readonly pages: readonly PopupPage[];
 }
@@ -475,6 +472,12 @@ function parsePages(problems: Problems, path: string, value: unknown): PopupPage
   });
 }
 
+function areaCode(problems: Problems, path: string, value: unknown): string | null {
+  if (typeof value === 'string' && AREA_CODE.test(value)) return value;
+  problem(problems, path, typeof value === 'string' ? 'format' : 'type');
+  return null;
+}
+
 function parseTargeting(problems: Problems, path: string, value: unknown): PopupTargeting | null {
   const before = problems.length;
   if (!closedObject(problems, path, value, ['audience', 'devices', 'areas', 'pages'])) {
@@ -487,14 +490,14 @@ function parseTargeting(problems: Problems, path: string, value: unknown): Popup
     value.areas === undefined
       ? []
       : list(problems, at(path, 'areas'), value.areas, 0, MAX_AREAS, (itemPath, entry) => {
-          const id = uuid(problems, itemPath, entry)?.toLowerCase() ?? null;
-          if (id === null) return null;
-          if (seenAreas.has(id)) {
+          const code = areaCode(problems, itemPath, entry);
+          if (code === null) return null;
+          if (seenAreas.has(code)) {
             problem(problems, itemPath, 'duplicate');
             return null;
           }
-          seenAreas.add(id);
-          return id;
+          seenAreas.add(code);
+          return code;
         });
   const pages = parsePages(problems, at(path, 'pages'), value.pages);
   if (
@@ -792,15 +795,19 @@ export function copyWindow(now: Temporal.Instant, zone: string): PopupWindow {
   };
 }
 
+/** Whether an area was saved as a UUID, before areas were named by their code: no buyer is in it. */
+export const isOldArea = (area: string): boolean => UUID.test(area);
+
 /**
- * The parts of a targeting the buyer site does not show yet, each on its own field (code
- * `not-served`): a page row whose scope is in {@link UNSERVED_PAGE_SCOPES}, and the delivery areas
- * while {@link AREAS_SERVED} is off. Empty: every part of the targeting can be shown.
+ * The parts of a targeting the buyer site cannot show, each on its own field (code `not-served`): a
+ * page row whose scope is in {@link UNSERVED_PAGE_SCOPES}, and a delivery area saved as a UUID, before
+ * popup upgrade PR 4.2 named areas by their code: no buyer is ever in it. Empty: every part of the
+ * targeting can be shown.
  */
 export function unservedTargets(targeting: PopupTargeting): Problems {
   const found: Problems = [];
-  if (!AREAS_SERVED && targeting.areas.length > 0) {
-    found.push({ path: 'targeting.areas', code: 'not-served' });
+  for (const [index, area] of targeting.areas.entries()) {
+    if (isOldArea(area)) found.push({ path: `targeting.areas[${index}]`, code: 'not-served' });
   }
   for (const [index, page] of targeting.pages.entries()) {
     if (UNSERVED_PAGE_SCOPES.includes(page.scope)) {
@@ -833,7 +840,7 @@ export interface PopupPageRequest {
 export interface PopupAsk {
   readonly page: PopupPageRequest;
   readonly device: 'desktop' | 'mobile';
-  /** The delivery area the buyer chose; null: none chosen yet. */
+  /** The code of the delivery area of the place the buyer chose; null: none chosen, or none known. */
   readonly area: string | null;
   /** The language the buyer reads the site in; null: the default one. */
   readonly language: string | null;
@@ -867,8 +874,7 @@ export function parsePopupAsk(input: unknown): Parsed<PopupAsk> {
   } else if (kind !== null && kind !== 'home') {
     problem(problems, 'id', 'required');
   }
-  const area =
-    raw.area === undefined ? null : (uuid(problems, 'area', raw.area)?.toLowerCase() ?? null);
+  const area = raw.area === undefined ? null : areaCode(problems, 'area', raw.area);
   const language = languageOf(problems, raw.language);
   if (problems.length > 0 || kind === null || device === null) return { ok: false, problems };
   return { ok: true, value: { page: { kind, id }, device, area, language } };
@@ -911,6 +917,19 @@ export function targetingMatches(
     return false;
   }
   return targeting.pages.some((entry) => pageCovers(entry, ask.page, categoryChain));
+}
+
+/** Whether only the delivery area, which the request does not name, keeps the popup from this buyer. */
+export function waitsForArea(
+  targeting: PopupTargeting,
+  ask: PopupAsk,
+  categoryChain: readonly string[],
+): boolean {
+  return (
+    ask.area === null &&
+    targeting.areas.length > 0 &&
+    targetingMatches({ ...targeting, areas: [] }, ask, categoryChain)
+  );
 }
 
 export interface ServedPopup {

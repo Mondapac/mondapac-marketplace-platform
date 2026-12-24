@@ -50,8 +50,8 @@ export class PopupSummaryBody {
     ],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
-      'live version is aimed, in part or in whole, at delivery areas, which the buyer site does ' +
-      'not use yet. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
+      'live version is aimed, in part or in whole, at a delivery area saved before areas ' +
+      'had codes, which the buyer site cannot use. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
       'over, or on hold, not started or without a special now, so it is hidden. ' +
       'offer-extended: it ends with its offer, which now ends later. no-translation: a word of it ' +
       'has no Reviewed translation in a Published language, whose buyers read it in English. Only in the list ' +
@@ -195,7 +195,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ audience, devices, areas: uuid[], pages: [{ scope, scopeId, includeSubcategories }] }',
+      '{ audience, devices, areas: service area code[], pages: [{ scope, scopeId, includeSubcategories }] }',
   })
   targeting!: object | null;
   @ApiProperty({
@@ -596,6 +596,12 @@ export class PublishedPopupAnswerBody {
     description: 'The first of `popups`, or null; kept for a buyer site that predates the list.',
   })
   popup!: PublishedPopupBody | null;
+  @ApiProperty({
+    description:
+      'True when the request named no `area` and a popup aimed at delivery areas would otherwise ' +
+      'meet it: ask again with the area of the place the buyer chose, when it is known.',
+  })
+  byArea!: boolean;
   @ApiProperty({ description: 'Days without any popup after a close, 0 to 30 (Market setting).' })
   globalRestDays!: number;
   @ApiProperty({ description: 'Popups wait while the cart has items (Market setting).' })
@@ -606,6 +612,7 @@ export class PublishedPopupAnswerBody {
 export const publishedPopupBody = (answer: PublishedPopupAnswer): PublishedPopupAnswerBody => ({
   popups: answer.popups.map((popup) => ({ ...popup })),
   popup: answer.popup === null ? null : { ...answer.popup },
+  byArea: answer.byArea,
   globalRestDays: answer.globalRestDays,
   holdWithCart: answer.holdWithCart,
   nextChangeAt: answer.nextChangeAt === null ? null : answer.nextChangeAt.toString(),

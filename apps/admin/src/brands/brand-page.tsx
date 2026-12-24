@@ -6,14 +6,18 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
-import { BrandBulkDialog } from './brand-bulk-dialog.tsx';
+import { BrandArchiveDialog } from './brand-archive-dialog.tsx';
 import { BrandConfirmDialog, type ConfirmKind } from './brand-confirm-dialog.tsx';
 import { BrandHistory } from './brand-history.tsx';
+import { BrandMergeDialog } from './brand-merge-dialog.tsx';
+import { BrandRestoreDialog } from './brand-restore-dialog.tsx';
+import { BrandUndoDialog } from './brand-undo-dialog.tsx';
 import { uploadProblemOf, type BrandProblem } from './brand-errors.ts';
 import { BrandDetailsTab } from './brand-page-details.tsx';
 import { BrandHeaderActions } from './brand-page-header.tsx';
 import { BrandLogoTab } from './brand-page-logo.tsx';
 import { BrandSeoTab } from './brand-page-seo.tsx';
+import { SimilarBrandsCard } from './brand-page-similar.tsx';
 import { BrandSpellingsTab } from './brand-page-spellings.tsx';
 import { BrandSummary, READY_ID } from './brand-page-summary.tsx';
 import {
@@ -25,21 +29,35 @@ import {
   tabOfParam,
   tabsOf,
   type BrandTab,
+  type ReadyItem,
 } from './brand-page-tabs.ts';
 import { BrandTranslationsTab } from './brand-page-translations.tsx';
 import {
+  CENTRE,
   EMPTY_FORM,
   addAlias,
   bodyOf,
   checkForm,
   fieldsOf,
   formOf,
-  sameAliases,
-  sameContent,
+  pageBodyOf,
+  textField,
   type BrandFormState,
   type FieldErrors,
   type FieldName,
 } from './brand-form.ts';
+import {
+  confirmText,
+  draftOf,
+  englishNameOf,
+  languageRows,
+  savedSourceOf,
+  targetsOf,
+  textStatus,
+  withText,
+  type BrandTexts,
+  type SavedSource,
+} from './brand-texts.ts';
 import {
   API_BRANDS,
   API_BRAND_IMAGES,
@@ -49,16 +67,20 @@ import {
   MAX_IMAGE_BYTES,
   brandPath,
   previewUrl,
-  type AliasesAnswer,
   type BrandDetail,
-  type BrandListRow,
+  type BrandLanguage,
+  type BrandMerge,
   type BrandPicture,
   type BrandSlot,
   type BrandStatus,
+  type BrandText,
   type BrandWrap,
+  type PageSaveAnswer,
   type UnlinkedLinkAnswer,
 } from './types.ts';
 import { useBrandCall } from './use-brand-call.ts';
+import { useBrandLanguages } from './use-brand-languages.ts';
+import { useBrandMerges } from './use-brand-merges.ts';
 
 const STATUS_TONE: Record<BrandStatus, 'success' | 'attention' | 'neutral'> = {
   active: 'success',
@@ -80,17 +102,14 @@ function base64Of(file: File): Promise<string | null> {
   });
 }
 
-/** The brand as a list row, for the shared Merge into… dialog (one row). */
-const rowOf = (brand: BrandDetail): BrandListRow => ({
-  ...brand,
-  actions: [],
-  productCount: brand.publishedProductCount,
-  sellerCount: brand.sellerCount,
-  aliasCount: brand.aliases.length,
-});
-
 type PageDialog =
-  { readonly kind: 'confirm'; readonly action: ConfirmKind } | { readonly kind: 'merge' };
+  | { readonly kind: 'confirm'; readonly action: ConfirmKind }
+  | { readonly kind: 'archive' | 'restore' }
+  /** `targetId`: the brand to keep is picked already («Use this brand…»). */
+  | { readonly kind: 'merge'; readonly targetId?: string }
+  | { readonly kind: 'undo'; readonly merge: BrandMerge };
+
+const NO_TEXTS: readonly BrandText[] = [];
 
 /** The one panel of the page's tab row. */
 const PANEL_ID = 'brand-page';
@@ -98,16 +117,17 @@ const PANEL_ID = 'brand-page';
 /**
  * One brand's page (brands v2 phase 2, rebuilt in brands upgrade 1.1), or a new brand on
  * /catalog/brands/new. A one-row header (small logo, name, status and the buttons), then six tabs,
- * each one job: Details, Logo & header, Translations (the short description, the source text),
- * Search (SEO), Spellings and History (an existing brand only). The tab is in the address
+ * each one job: Details, Logo & header (with the point of the header that stays in view),
+ * Translations (the short description in every language), Search (SEO), Spellings and History (an existing brand only). The tab is in the address
  * (`?tab=translations`), so a direct link and the browser's Back work; a tab with unsaved changes
  * gets a dot and one with mistakes a red count. Beside the tabs (under them on a phone) the Brand
  * summary: a preview of the brand's card on the site, products and sellers, status and dates, and
- * «Ready for the site». One Save bar saves every tab: the content first (create or edit, with the
- * version seen), then the other spellings by their own route; a mistake opens the first tab that
- * has one and focuses the field. Moving between tabs loses nothing; Discard takes every tab back.
+ * «Ready for the site». One Save bar saves every tab with one request and one version, all of it or
+ * nothing (brands upgrade 3.2); a new brand is created with its content first, then the rest. A
+ * mistake opens the first tab that has one (and the editor of the language) and focuses the field. Moving between tabs loses nothing; Discard takes every tab back.
  * A picture is uploaded when chosen and takes effect only when the page is saved. Without
- * `catalog.brand.edit`, or for an archived brand, every tab is read-only and there is no Save bar.
+ * `catalog.brand.edit`, or for an archived brand, every tab is read-only and there is no Save bar;
+ * an archived brand offers Restore…, or Undo merge… for 30 days when it was merged (upgrade 2.5).
  */
 export function BrandPage({
   brand,
@@ -115,6 +135,7 @@ export function BrandPage({
   csrfToken,
   zone,
   storefrontOrigin,
+  languages: readLanguages,
   fromName = null,
   initialTab = null,
 }: {
@@ -129,6 +150,8 @@ export function BrandPage({
   readonly csrfToken: string;
   readonly zone: string;
   readonly storefrontOrigin: string | null;
+  /** The Market's languages as read on the server; null when they could not be read. */
+  readonly languages: readonly BrandLanguage[] | null;
   /** The `?tab=` of the address the page was opened with. */
   readonly initialTab?: string | null;
 }) {
@@ -137,7 +160,7 @@ export function BrandPage({
   const tb = useTranslations('brands');
   const tr = useTranslations();
   const router = useRouter();
-  // A new brand whose content is saved but whose spellings were refused: it stays on this page,
+  // A new brand whose content is saved but whose other parts were refused: it stays on this page,
   // and the next save edits it (never creates it twice).
   const [createdId, setCreatedId] = useState<string | null>(null);
   const creating = brand === null && createdId === null;
@@ -147,11 +170,18 @@ export function BrandPage({
   const tabs = useMemo(() => tabsOf(isNew), [isNew]);
   const [tab, setTab] = useState<BrandTab>(() => tabOfParam(initialTab, tabs));
   // What is saved: the page is mounted again (a new key) when the server's brand changes, so this
-  // moves only when a save is part done (the content saved, the spellings refused).
+  // moves only when a new brand is created and the rest of its page is refused.
   const [baseline, setBaseline] = useState<BrandFormState>(() =>
     brand === null ? EMPTY_FORM : formOf(brand),
   );
   const [version, setVersion] = useState(brand?.version ?? 0);
+  // The saved source text, which the translations are made from; none before a brand is created.
+  const [source, setSource] = useState<SavedSource | null>(() =>
+    brand === null ? null : savedSourceOf(brand),
+  );
+  const { languages, loading: languagesLoading, retry } = useBrandLanguages(readLanguages);
+  // The language whose text is open in the editor of the Translations tab.
+  const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState<BrandFormState>(() =>
     brand === null && fromName !== null ? { ...baseline, name: fromName.name } : baseline,
   );
@@ -174,10 +204,41 @@ export function BrandPage({
   const panel = useRef<HTMLDivElement>(null);
   const call = useBrandCall(csrfToken);
 
-  const contentDirty = !sameContent(form, baseline);
-  const aliasesDirty = !sameAliases(form.aliases, baseline.aliases);
+  // A new brand is written in the Market's default language, as the API does.
+  const sourceLocale =
+    brand?.summaryLocale ?? languages?.find((language) => language.isDefault)?.code ?? '';
+  const stored = brand?.texts ?? NO_TEXTS;
+  const rows = languageRows(
+    languages,
+    sourceLocale,
+    stored.map((text) => text.locale),
+  );
+  const sourceRow = rows.find((row) => row.isSource) ?? null;
+  const targets = targetsOf(rows);
+  const statuses = targets.map((row) => textStatus(form, row.code, source, stored));
+  const translations =
+    languages === null
+      ? null
+      : {
+          done: statuses.filter((status) => status === 'translated').length,
+          total: targets.length,
+        };
+  const staleCount =
+    source === null || form.summary.trim() === source.text.trim()
+      ? 0
+      : statuses.filter((status) => status === 'needs-update').length;
+
+  const reloadKey = brand === null ? '' : `${brand.version}:${brand.updatedAt}`;
+  const merges = useBrandMerges(brand?.id ?? null, reloadKey);
+  const mergeItems = merges.state.kind === 'ready' ? merges.state.items : [];
+  // The merge that archived this brand, while it can be undone.
+  const ownMerge =
+    brand === null || brand.mergedIntoId === null
+      ? undefined
+      : mergeItems.find((merge) => merge.role === 'source' && merge.canUndo);
+
   const typedDirty = editable && typed.trim() !== '';
-  const dirty = contentDirty || aliasesDirty || typedDirty;
+  const dirty = pageBodyOf(form, baseline, slugEditable, version, source) !== null || typedDirty;
   const busy = call.pending || uploading !== null;
   const leaveGuard = useEditorLeaveGuard(dirty && editable, t('page-name'));
   const changed = new Set(dirtyTabs(form, baseline));
@@ -188,8 +249,10 @@ export function BrandPage({
 
   // The browser's Back and Forward move between the tabs that were opened.
   useEffect(() => {
-    const onPop = () =>
+    const onPop = () => {
       setTab(tabOfParam(new URL(window.location.href).searchParams.get('tab'), tabs));
+      setEditing(null);
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, [tabs]);
@@ -215,28 +278,47 @@ export function BrandPage({
   const choose = (next: BrandTab) => {
     if (next === tab) return;
     setTab(next);
+    setEditing(null);
     const href = hrefWithTab(window.location.href, next);
     window.history.pushState(window.history.state, '', href);
   };
   const focusIn = (selector: string, scroll: boolean) =>
     setFocusAsk((current) => ({ selector, scroll, n: (current?.n ?? 0) + 1 }));
   // From the side column: the tab opens, the page goes to the tab row and the field gets the focus.
-  const open = (next: BrandTab, field?: string) => {
-    choose(next);
-    focusIn(field ?? '[aria-invalid="true"]', true);
+  const open = (item: ReadyItem) => {
+    choose(item.tab);
+    if (item.inSourceEditor) setEditing(sourceLocale);
+    focusIn(item.field, true);
   };
   const showErrors = (found: FieldErrors) => {
     setErrors(found);
     const first = firstErrorTab(found, tabs);
-    if (first === null) return;
+    if (first === null) {
+      setEditing(null);
+      return;
+    }
     choose(first);
+    // A text is in its language's editor, so that opens at the first text with a mistake.
+    const text = rows.find(
+      (row) => found[row.isSource ? 'summary' : textField(row.code)] !== undefined,
+    );
+    setEditing(first === 'translations' ? (text?.code ?? null) : null);
     focusIn('[aria-invalid="true"]', false);
   };
 
   const set = <K extends keyof BrandFormState>(name: K, value: BrandFormState[K]) => {
-    setForm((current) => ({ ...current, [name]: value }));
+    setForm((current) => ({
+      ...current,
+      [name]: value,
+      // The point belongs to the picture: another one starts from its centre.
+      ...(name === 'header' ? { headerFocus: CENTRE } : {}),
+    }));
     if (name === 'aliases') setSpellingsRefused(false);
     else setErrors((current) => ({ ...current, [name]: undefined }));
+  };
+  const setTexts = (code: string, next: (form: BrandFormState) => BrandTexts) => {
+    setForm((current) => ({ ...current, texts: next(current) }));
+    setErrors((current) => ({ ...current, [textField(code)]: undefined }));
   };
   const errorOf = (name: FieldName): string | undefined => {
     const code = errors[name];
@@ -273,6 +355,36 @@ export function BrandPage({
     else refuse(uploadProblemOf(answer.failure));
   }
 
+  /** A refused save: the problem on top and its fields marked, each on its own tab. */
+  function refused(refusal: BrandProblem) {
+    setProblem(refusal);
+    const found = fieldsOf(refusal.fields, refusal.blockedFields);
+    const spellings =
+      refusal.key.startsWith('brands.error.alias-') ||
+      refusal.fields.some((path) => path.startsWith('aliases'));
+    if (spellings) setSpellingsRefused(true);
+    showErrors(found);
+    if (spellings && Object.values(found).length === 0) choose('spellings');
+    if (refusal.languageOff) void dropTurnedOff();
+  }
+
+  // A language was turned off since the page was opened: its unsaved text cannot be saved, so it
+  // goes back to what is stored (the message says so) and the rest of the page can be saved.
+  async function dropTurnedOff() {
+    const now = await retry();
+    if (now === null) return;
+    const writable = new Set(now.filter((each) => each.writable).map((each) => each.code));
+    setForm((current) => ({
+      ...current,
+      texts: Object.fromEntries(
+        Object.keys(current.texts).map((code) => [
+          code,
+          writable.has(code) ? draftOf(current, code) : draftOf(baseline, code),
+        ]),
+      ),
+    }));
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!editable || busy) return;
@@ -295,42 +407,48 @@ export function BrandPage({
       setTyped('');
       setTypedError(null);
     }
-    const aliasesChanged = !sameAliases(aliases, baseline.aliases);
-    let id = brand?.id ?? createdId;
+    // What the page holds and what is saved, as this save moves on.
+    let wanted: BrandFormState = { ...form, aliases };
+    let saved = baseline;
     let seen = version;
-    if (id === null || contentDirty) {
-      const body = bodyOf(form, slugEditable);
-      const answer =
-        id === null
-          ? await call.run<BrandWrap>('POST', API_BRANDS, body)
-          : await call.run<BrandWrap>('PUT', `${API_BRANDS}/${id}`, { ...body, version });
+    let savedSource = source;
+    let id = brand?.id ?? createdId;
+    if (id === null) {
+      const answer = await call.run<BrandWrap>('POST', API_BRANDS, bodyOf(wanted, slugEditable));
       if (!answer.ok) {
-        if (answer.problem !== null) {
-          setProblem(answer.problem);
-          showErrors(fieldsOf(answer.problem.fields, answer.problem.blockedFields));
-        }
+        if (answer.problem !== null) refused(answer.problem);
         return;
       }
-      id = answer.body.brand.id;
-      if (brand === null) setCreatedId(id);
-      seen = answer.body.brand.version;
-      setVersion(seen);
-      setBaseline((current) => ({ ...form, aliases: current.aliases }));
+      const created = answer.body.brand;
+      id = created.id;
+      seen = created.version;
+      savedSource = savedSourceOf(created);
+      // Every text was typed for this brand, so all of them are made from the text it was made with.
+      const now = wanted.summary.trim();
+      wanted = {
+        ...wanted,
+        texts: Object.fromEntries(
+          Object.entries(wanted.texts).map(([code, { summary }]) => [
+            code,
+            { summary, source: now },
+          ]),
+        ),
+      };
+      const { texts, seoTitle, seoDescription, noindex, headerFocus, aliases: none } = EMPTY_FORM;
+      saved = { ...wanted, texts, seoTitle, seoDescription, noindex, headerFocus, aliases: none };
     }
-    if (id === null) return;
-    let linked: AliasesAnswer | null = null;
-    if (aliasesChanged) {
-      const answer = await call.run<AliasesAnswer>('PUT', `${API_BRANDS}/${id}/aliases`, {
-        version: seen,
-        aliases,
-      });
+    const body = pageBodyOf(wanted, saved, slugEditable, seen, savedSource);
+    let linked: PageSaveAnswer | null = null;
+    if (body !== null) {
+      const answer = await call.run<PageSaveAnswer>('PUT', `${API_BRANDS}/${id}/page`, body);
       if (!answer.ok) {
-        // The problem and the typed spellings stay; a new brand is saved already (see above).
-        if (answer.problem !== null) {
-          setProblem(answer.problem);
-          setSpellingsRefused(true);
-          choose('spellings');
-        }
+        // A new brand is saved already: the next save edits it, with what is left.
+        setCreatedId(brand === null ? id : null);
+        setVersion(seen);
+        setSource(savedSource);
+        setBaseline(saved);
+        setForm(wanted);
+        if (answer.problem !== null) refused(answer.problem);
         return;
       }
       linked = answer.body;
@@ -374,6 +492,7 @@ export function BrandPage({
     toast.success(message);
     router.refresh();
   };
+  const undo = (merge: BrandMerge) => setDialog({ kind: 'undo', merge });
   const stale = () => {
     setDialog(null);
     setProblem(null);
@@ -408,7 +527,9 @@ export function BrandPage({
       label:
         id === 'spellings' && form.aliases.length > 0
           ? `${t(`tab.${id}`)} ${form.aliases.length}`
-          : t(`tab.${id}`),
+          : id === 'translations' && translations !== null && translations.total > 0
+            ? t('tab-translations', translations)
+            : t(`tab.${id}`),
       ...(count > 0
         ? { mark: { kind: 'errors' as const, count }, tone: 'critical' as const }
         : unsaved
@@ -418,8 +539,22 @@ export function BrandPage({
     };
   });
 
-  const ready = readyItems(form);
+  const ready = readyItems(form, translations);
   const readyDone = ready.filter((item) => item.done).length;
+  const saveLabel = creating ? tf('create') : tf('save');
+  const discard = () => {
+    if (creating) {
+      window.location.assign(BRANDS_PATH);
+      return;
+    }
+    setForm(baseline);
+    setErrors({});
+    setProblem(null);
+    setTyped('');
+    setTypedError(null);
+    setSpellingsRefused(false);
+    setEditing(null);
+  };
   const tabProps = { form, set, errorOf, editable };
 
   return (
@@ -440,7 +575,11 @@ export function BrandPage({
                 canEdit={canEdit}
                 dirty={dirty}
                 storefrontOrigin={storefrontOrigin}
-                onAction={(action) => setDialog(action)}
+                undoable={ownMerge !== undefined}
+                onAction={(action) => {
+                  if (action.kind !== 'undo') setDialog(action);
+                  else if (ownMerge !== undefined) undo(ownMerge);
+                }}
               />
             )
           }
@@ -450,14 +589,30 @@ export function BrandPage({
       {brand?.status === 'archived' ? (
         <Banner tone="info">
           {brand.mergedIntoId === null
-            ? t('archived')
-            : t('merged', { name: brand.mergedIntoName ?? tb('merged-into') })}
+            ? t(canEdit ? 'archived-restore' : 'archived')
+            : t.rich(
+                // A proposal that was never approved had no page on the site.
+                brand.proposedBySellerId !== null && brand.approvedBy === null
+                  ? 'merged-proposal'
+                  : 'merged',
+                {
+                  name: brand.mergedIntoName ?? t('another-brand'),
+                  link: (chunks) => (
+                    <a
+                      className="text-link underline"
+                      href={brandPath(brand.mergedIntoId ?? brand.id)}
+                    >
+                      {chunks}
+                    </a>
+                  ),
+                },
+              )}
         </Banner>
       ) : null}
       {brand === null && createdId === null && fromName !== null ? (
         <Banner tone="info">{tb('unlinked.from-name', { name: fromName.name })}</Banner>
       ) : null}
-      {createdId === null ? null : <Banner tone="info">{t('created-spellings-left')}</Banner>}
+      {createdId === null ? null : <Banner tone="info">{t('created-rest-left')}</Banner>}
       {problem === null ? null : (
         <Banner tone="critical">
           <p className="m-0">{tr(problem.key)}</p>
@@ -503,9 +658,13 @@ export function BrandPage({
                     sellers: brand.sellerCount,
                   })}
                 </span>
-                <span aria-hidden="true">·</span>
-                <span>{t('ready.short', { done: readyDone, total: ready.length })}</span>
-                {readyDone < ready.length ? (
+                {brand.status === 'archived' ? null : (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span>{t('ready.short', { done: readyDone, total: ready.length })}</span>
+                  </>
+                )}
+                {brand.status !== 'archived' && readyDone < ready.length ? (
                   <a
                     className="text-link underline"
                     href={`#${READY_ID}`}
@@ -529,7 +688,16 @@ export function BrandPage({
               className="rounded-lg border border-line bg-surface p-4 sm:p-5"
             >
               {/* Every tab stays mounted (hidden when not on show), so moving loses nothing. */}
-              <div hidden={tab !== 'details'}>
+              <div hidden={tab !== 'details'} className="flex flex-col gap-5">
+                {brand?.status === 'draft' ? (
+                  <SimilarBrandsCard
+                    brandId={brand.id}
+                    reloadKey={reloadKey}
+                    canEdit={canEdit}
+                    dirty={dirty}
+                    onUse={(target) => setDialog({ kind: 'merge', targetId: target.id })}
+                  />
+                ) : null}
                 <BrandDetailsTab
                   {...tabProps}
                   slugEditable={slugEditable}
@@ -545,10 +713,31 @@ export function BrandPage({
                 />
               </div>
               <div hidden={tab !== 'translations'}>
-                <BrandTranslationsTab {...tabProps} />
+                <BrandTranslationsTab
+                  {...tabProps}
+                  rows={rows}
+                  languagesFailed={languages === null}
+                  languagesLoading={languagesLoading}
+                  onRetryLanguages={() => void retry()}
+                  stored={stored}
+                  source={source}
+                  sourceChangedAt={brand?.summaryChangedAt ?? null}
+                  zone={zone}
+                  editing={editing}
+                  onEditing={setEditing}
+                  onType={(code, summary) =>
+                    setTexts(code, (current) => withText(current, baseline, code, summary))
+                  }
+                  onConfirm={(code) => setTexts(code, (current) => confirmText(current, code))}
+                  staleCount={staleCount}
+                  dirty={dirty}
+                  saving={busy}
+                  saveLabel={saveLabel}
+                  onDiscard={discard}
+                />
               </div>
               <div hidden={tab !== 'seo'}>
-                <BrandSeoTab form={form} storefrontOrigin={storefrontOrigin} />
+                <BrandSeoTab {...tabProps} saved={baseline} storefrontOrigin={storefrontOrigin} />
               </div>
               <div hidden={tab !== 'spellings'}>
                 <BrandSpellingsTab
@@ -568,35 +757,39 @@ export function BrandPage({
                   <BrandHistory
                     brandId={brand.id}
                     proposedBySellerName={brand.proposedBySellerName}
-                    reloadKey={`${brand.version}:${brand.updatedAt}`}
+                    reloadKey={reloadKey}
                     zone={zone}
+                    merges={mergeItems}
+                    onUndo={canEdit ? undo : undefined}
                   />
                 </div>
               )}
             </div>
           </div>
           {brand === null ? null : (
-            <BrandSummary brand={brand} form={form} zone={zone} onTab={open} />
+            <BrandSummary
+              brand={brand}
+              form={form}
+              translations={translations}
+              sourceLanguage={
+                languages === null || sourceRow === null ? '' : englishNameOf(sourceRow)
+              }
+              zone={zone}
+              canEdit={canEdit}
+              merges={merges.state}
+              onUndo={undo}
+              onRetryMerges={merges.retry}
+              onOpen={open}
+            />
           )}
         </div>
         {editable ? (
           <FormSaveBar
             dirty={dirty}
             saving={busy}
-            saveLabel={creating ? tf('create') : tf('save')}
+            saveLabel={saveLabel}
             {...(creating ? { emptySummary: t('new-unsaved') } : {})}
-            onDiscard={() => {
-              if (creating) {
-                window.location.assign(BRANDS_PATH);
-                return;
-              }
-              setForm(baseline);
-              setErrors({});
-              setProblem(null);
-              setTyped('');
-              setTypedError(null);
-              setSpellingsRefused(false);
-            }}
+            onDiscard={discard}
           />
         ) : null}
       </form>
@@ -612,15 +805,41 @@ export function BrandPage({
         />
       ) : null}
       {brand !== null && dialog?.kind === 'merge' ? (
-        <BrandBulkDialog
-          kind="merge"
-          rows={[rowOf(brand)]}
-          fromPage
+        <BrandMergeDialog
+          rows={[brand]}
+          initialTargetId={dialog.targetId ?? ''}
           csrfToken={csrfToken}
           onClose={() => setDialog(null)}
-          onFinished={() => {
-            setDialog(null);
-            router.refresh();
+          onFinished={() => router.refresh()}
+        />
+      ) : null}
+      {brand !== null && dialog?.kind === 'archive' ? (
+        <BrandArchiveDialog
+          rows={[brand]}
+          csrfToken={csrfToken}
+          onClose={() => setDialog(null)}
+          onDone={() => toast.success(tb('done.archive', { count: 1, name: brand.name }))}
+          onFinished={() => router.refresh()}
+        />
+      ) : null}
+      {brand !== null && dialog?.kind === 'restore' ? (
+        <BrandRestoreDialog
+          brand={brand}
+          csrfToken={csrfToken}
+          onClose={() => setDialog(null)}
+          onStale={stale}
+          onDone={stale}
+        />
+      ) : null}
+      {dialog?.kind === 'undo' ? (
+        <BrandUndoDialog
+          merge={dialog.merge}
+          csrfToken={csrfToken}
+          zone={zone}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            stale();
+            merges.retry();
           }}
         />
       ) : null}

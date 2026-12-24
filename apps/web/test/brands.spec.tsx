@@ -385,3 +385,31 @@ describe('the brand 404', () => {
     expect(screen.getByRole('link', { name: 'All brands' })).toHaveAttribute('href', '/brands');
   });
 });
+
+describe('the description language and the header focus (brands upgrade PR 3.3)', () => {
+  const show = (over: Partial<Brand>, locale = 'en') =>
+    renderIn(<BrandPage page={pageOf({ brand: { ...BRAND, ...over } })} />, locale).container;
+
+  it('lays a text out in its own language and names it when it is not the page language', () => {
+    const own = show({ summary: 'Acme از سیدنی', summaryLocale: 'fa' }, 'fa');
+    expect(own.querySelector('.br-summary span')).toHaveAttribute('dir', 'rtl');
+    expect(own.querySelector('.br-summary span')?.hasAttribute('lang')).toBe(false);
+    cleanup();
+    const source = show({ summaryLocale: 'en' }, 'fa');
+    expect(source.querySelector('.br-summary span')).toHaveAttribute('dir', 'ltr');
+    expect(source.querySelector('.br-summary span')).toHaveAttribute('lang', 'en');
+    cleanup();
+    expect(show({}).querySelector('.br-summary span')).toHaveAttribute('dir', 'auto');
+  });
+
+  it('cuts the header around the focus point, and from the centre without one', () => {
+    const position = (header: Brand['header']) => {
+      const img = show({ header }).querySelector<HTMLImageElement>('.br-cover img');
+      const found = img?.style.objectPosition;
+      cleanup();
+      return found;
+    };
+    expect(position({ ...IMAGE, focus: { x: 0, y: 100 } })).toBe('0% 100%');
+    expect(position(IMAGE)).toBe('');
+  });
+});

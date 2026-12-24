@@ -186,7 +186,13 @@ export class PublicStorefrontController {
     description: 'The entity id of the page; none for home.',
   })
   @ApiQuery({ name: 'device', enum: ['desktop', 'mobile'] })
-  @ApiQuery({ name: 'area', required: false, description: 'The delivery area the buyer chose.' })
+  @ApiQuery({
+    name: 'area',
+    required: false,
+    description:
+      'The service area code of the place the buyer chose (`GET shipping/delivery-area`), never a ' +
+      'postcode. Without it only popups for every area are answered.',
+  })
   @ApiQuery({
     name: 'language',
     required: false,

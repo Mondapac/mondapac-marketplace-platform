@@ -78,6 +78,8 @@ export const SELLER_IMAGE_TAKEN_DOWN = 'seller.image-taken-down';
 export const SELLER_PRICE_HOLD_DECIDED = 'seller.price-hold-decided';
 /** A brand the seller proposed was approved, turned down or joined with a listed brand. */
 export const SELLER_BRAND_PROPOSAL_DECIDED = 'seller.brand-proposal-decided';
+/** A decided brand proposal waits for a decision again (brands upgrade PR 2.3). The brand id only. */
+export const SELLER_BRAND_PROPOSAL_REOPENED = 'seller.brand-proposal-reopened';
 /** The seller's access was approved or reinstated. */
 export const SELLER_ACCESS_CHANGED = 'seller.access-changed';
 /** A payment of the seller's order was disputed; its money is on hold (package 8b). Ids only. */
@@ -156,6 +158,7 @@ export type SellerNoticeKind =
   | typeof SELLER_IMAGE_TAKEN_DOWN
   | typeof SELLER_PRICE_HOLD_DECIDED
   | typeof SELLER_BRAND_PROPOSAL_DECIDED
+  | typeof SELLER_BRAND_PROPOSAL_REOPENED
   | typeof SELLER_ACCESS_CHANGED
   | typeof SELLER_ORDER_ANSWER_SOON
   | typeof SELLER_ORDER_DISPUTED
@@ -182,6 +185,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_IMAGE_TAKEN_DOWN,
   SELLER_PRICE_HOLD_DECIDED,
   SELLER_BRAND_PROPOSAL_DECIDED,
+  SELLER_BRAND_PROPOSAL_REOPENED,
   SELLER_ACCESS_CHANGED,
   SELLER_ORDER_ANSWER_SOON,
   SELLER_ORDER_DISPUTED,
@@ -576,6 +580,7 @@ const PARAM_SHAPES: Readonly<
     ids: ['brandId'],
     enums: { outcome: BRAND_PROPOSAL_DECISIONS },
   },
+  [SELLER_BRAND_PROPOSAL_REOPENED]: { ids: ['brandId'], enums: {} },
   [SELLER_ACCESS_CHANGED]: { ids: [], enums: { change: ACCESS_CHANGES } },
   [SELLER_ORDER_ANSWER_SOON]: { ids: ['sellerOrderId'], enums: {} },
   [SELLER_ORDER_DISPUTED]: { ids: ['sellerOrderId', 'orderId'], enums: {} },

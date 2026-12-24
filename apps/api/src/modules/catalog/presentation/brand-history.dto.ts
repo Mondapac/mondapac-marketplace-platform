@@ -45,6 +45,7 @@ export class BrandHistoryItemBody {
       'merge-dismissed',
       'merged-into',
       'merge-undone',
+      'restored',
     ],
   })
   action!: string;
@@ -54,7 +55,16 @@ export class BrandHistoryItemBody {
   status!: BrandHistoryStatusBody | null;
   @ApiProperty({
     type: [String],
-    enum: ['name', 'slug', 'summary', 'originCountry', 'pictures'],
+    enum: [
+      'name',
+      'slug',
+      'summary',
+      'originCountry',
+      'pictures',
+      'seo',
+      'headerFocus',
+      'translations',
+    ],
     description: 'The parts an edit changed; empty for any other action.',
   })
   changed!: string[];
@@ -64,7 +74,8 @@ export class BrandHistoryItemBody {
     description:
       'merged: sourceCount, productsMoved, aliasesAdded; aliases-changed: added, removed, ' +
       'productsLinked; merge-dismissed: groupSize; merged-into: productsMoved; merge-undone: ' +
-      'productsBack, productsKept; empty otherwise.',
+      'productsBack, productsKept; archived: productsUnlinked, spellingsFreed; restored: ' +
+      'spellingsBack; empty otherwise.',
   })
   counts!: Record<string, number>;
   @ApiProperty({ nullable: true, type: Boolean, description: 'archived: a reason was given.' })

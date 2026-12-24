@@ -34,6 +34,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ADMIN_PRODUCT_BRAND_STATES } from '../application/use-cases/admin-products-list.use-case';
 import { AdminProductsBulk } from '../application/use-cases/admin-products-bulk.use-case';
 import {
   AdminProductsExport,
@@ -142,7 +143,7 @@ export class AdminProductBulkController {
       'comma-separated optional columns in the order shown (code, offers, updated, type, scope, ' +
       'seller, created); product, product code, category and status are always there. The ' +
       `products are \`ids\` (comma-separated, at most 200) or the selector keys of the list ` +
-      `(view, q, scope, status, categoryId, typeCode, sellerId), at most ${EXPORT_MAX_ROWS}. ` +
+      `(view, q, scope, status, categoryId, typeCode, sellerId, brandId, brandState, brandTextKey), at most ${EXPORT_MAX_ROWS}. ` +
       'The file streams as an attachment. CSV: a text cell that starts with = + - @ is written with a ' +
       'leading quote. XLSX: every cell is a string value, never a formula, so nothing is prefixed.',
   })
@@ -162,6 +163,8 @@ export class AdminProductBulkController {
   @ApiQuery({ name: 'typeCode', required: false })
   @ApiQuery({ name: 'sellerId', required: false })
   @ApiQuery({ name: 'brandId', required: false })
+  @ApiQuery({ name: 'brandState', required: false, enum: ADMIN_PRODUCT_BRAND_STATES })
+  @ApiQuery({ name: 'brandTextKey', required: false })
   @ApiQuery({ name: 'photo', required: false, description: 'needs-attention' })
   @ApiOkResponse({
     description:

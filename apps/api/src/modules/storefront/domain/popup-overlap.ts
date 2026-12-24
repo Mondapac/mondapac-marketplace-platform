@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import {
-  AREAS_SERVED,
+  isOldArea,
   UNSERVED_PAGE_SCOPES,
   type PopupPage,
   type PopupTargeting,
@@ -49,9 +49,16 @@ const covers = (outer: PopupPage, inner: PopupPage, parents: CategoryParents): b
   );
 };
 
+/** Whether one buyer can be in both lists of areas; an empty list is every area. */
+function areasMeet(a: readonly string[], b: readonly string[]): boolean {
+  const live = (areas: readonly string[]) => areas.filter((area) => !isOldArea(area));
+  if (a.length === 0) return b.length === 0 || live(b).length > 0;
+  return b.length === 0 ? live(a).length > 0 : live(a).some((area) => b.includes(area));
+}
+
 /**
- * The pages where both popups can be shown to the same buyer (empty: they never meet). Pages and
- * delivery areas the buyer site does not serve yet do not count: nothing is shown there.
+ * The pages where both popups can be shown to the same buyer (empty: they never meet). Pages the
+ * buyer site does not serve yet, and areas no buyer is in, do not count: nothing is shown there.
  */
 export function sharedPages(
   a: PopupTargeting,
@@ -59,10 +66,7 @@ export function sharedPages(
   parents: CategoryParents,
 ): readonly PopupPage[] {
   if (a.devices !== 'all' && b.devices !== 'all' && a.devices !== b.devices) return [];
-  if (!AREAS_SERVED && (a.areas.length > 0 || b.areas.length > 0)) return [];
-  if (a.areas.length > 0 && b.areas.length > 0 && !a.areas.some((id) => b.areas.includes(id))) {
-    return [];
-  }
+  if (!areasMeet(a.areas, b.areas)) return [];
   const found: PopupPage[] = [];
   for (const left of a.pages) {
     for (const right of b.pages) {

@@ -115,7 +115,8 @@ export function Popover({
   }, [open]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
+    // A list opened from a field in the panel closes first: it has used the key.
+    if (event.key === 'Escape' && !event.defaultPrevented) {
       event.stopPropagation();
       close();
     }
@@ -154,6 +155,8 @@ export function Popover({
               ref={panel}
               id={panelId}
               role="dialog"
+              // The lists of its search selects open inside it: a press in them is not outside.
+              data-list-host=""
               aria-label={label}
               tabIndex={-1}
               onKeyDown={onKeyDown}

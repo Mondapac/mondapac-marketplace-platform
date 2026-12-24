@@ -502,7 +502,8 @@ export async function loadBrands(): Promise<BrandIndex> {
 /**
  * A brand page's read, or undefined when there is no such active brand; for a merged brand, where
  * it went. `GET catalog/brands/:slug`
- * gives the brand and its live product count in the buyer's Market, and `GET
+ * gives the brand (its short description in every published language; the request's is picked here)
+ * and its live product count in the buyer's Market, and `GET
  * search/products?brand=<slug>` one page of its products: the short list of 8 under the header, or,
  * with `all`, page `page` of 24. Only the catalog module's own not-found means "no such brand"; a
  * bare 404 is a missing route and throws like any other failure. A failed products read does not
@@ -521,10 +522,11 @@ export async function loadBrand(
   const size = all ? list.pageSize : BRAND_PREVIEW_SIZE;
   const span = all ? list.span : 1;
   const shown = all ? page : 1;
-  const [answer, products, images] = await Promise.all([
+  const [answer, products, images, locale] = await Promise.all([
     apiGet<unknown>(brandReadPath(slug), { share: keepBrandAnswer }),
     loadBrandProducts(slug, shown, size, span),
     brandImages(),
+    getLocale(),
   ]);
   if (answer.kind === 'off') return sampleBrandPage(slug, shown, size, all, span);
   if (answer.kind === 'failed') {
@@ -533,7 +535,7 @@ export async function loadBrand(
   }
   const move = brandMoveOf(answer.body, slug);
   if (move !== null) return move;
-  const brand = brandOf(answer.body, images);
+  const brand = brandOf(answer.body, images, locale);
   if (brand === null) throw new BrandReadFailed('brand');
   return brandPageOf(brand, products, all);
 }

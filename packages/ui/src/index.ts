@@ -148,6 +148,7 @@ export {
   SEARCH_THRESHOLD,
   type SearchSelectLabels,
   type SearchSelectMultiProps,
+  type SearchSelectFixed,
   type SearchSelectOption,
   type SearchSelectProps,
   type SearchSelectSingleProps,
@@ -635,6 +636,7 @@ export {
 } from './list/list-sort-panel.tsx';
 export {
   ListFilterPanel,
+  type ListFilterControl,
   type ListFilterField,
   type ListFilterLabels,
   type ListFilterPanelProps,

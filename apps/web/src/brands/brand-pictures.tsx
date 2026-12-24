@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { BrandImage } from '../storefront/types.ts';
+import type { Brand, BrandImage } from '../storefront/types.ts';
 
 // The brand's own pictures on the buyer site. A picture that fails to load (the file went away, the
 // API is down) must not leave a broken-image box: the logo falls back to the monogram tile and the
@@ -65,8 +65,12 @@ export function BrandLogo({
   );
 }
 
-/** The header picture of a brand page; the neutral bar (mist) when there is none or it fails. */
-export function BrandHeaderPicture({ image }: { readonly image: BrandImage | undefined }) {
+/**
+ * The header picture of a brand page; the neutral bar (mist) when there is none or it fails. The
+ * bar cuts the picture to its own shape, narrower on a phone, around the admin's focus point
+ * (percent from the left and the top, in every language).
+ */
+export function BrandHeaderPicture({ image }: { readonly image: Brand['header'] }) {
   const [failed, setFailed] = useState(false);
   const markFailed = () => setFailed(true);
   const ref = useFailedBeforeHydration(markFailed);
@@ -80,6 +84,11 @@ export function BrandHeaderPicture({ image }: { readonly image: BrandImage | und
           width={image.width}
           height={image.height}
           alt=""
+          style={
+            image.focus === undefined
+              ? undefined
+              : { objectPosition: `${image.focus.x}% ${image.focus.y}%` }
+          }
           decoding="async"
           onError={markFailed}
         />

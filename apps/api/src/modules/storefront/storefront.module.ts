@@ -35,6 +35,8 @@ import {
   type SeoManageProbe,
 } from './application/ports/seo-environment';
 import { SEO_SETTINGS_REPOSITORY } from './application/ports/seo-settings.repository';
+import { CheckStorefrontShowcaseRead } from './application/use-cases/check-showcase-read.use-case';
+import { CheckStorefrontSliderRead } from './application/use-cases/check-slider-read.use-case';
 import { CheckStorefrontSeoManage } from './application/use-cases/check-seo-manage.use-case';
 import { RestoreStorefrontSeoSettings } from './application/use-cases/restore-seo-settings.use-case';
 import { SetStorefrontProtectedSeoSettings } from './application/use-cases/set-protected-seo-settings.use-case';
@@ -168,11 +170,17 @@ import { PAGE_TRANSLATIONS } from './application/ports/page-translations';
 import { PAGE_SEEDS } from './application/ports/page-seeds';
 import { SLIDE_REPOSITORY } from './application/ports/slide.repository';
 import { POPUP_OFFERS } from './application/ports/popup-offers';
+import { BRAND_CONTENT_USES, type BrandContentUsesRegistry } from '../catalog';
+import { MoveStorefrontBrandReferences } from './application/use-cases/move-brand-references.use-case';
+import { ViewBrandContentUses } from './application/use-cases/view-brand-content-uses.use-case';
+import { BRAND_REFERENCE_STORE } from './application/ports/brand-reference.store';
+import { brandMergeSubscriptions } from './presentation/subscribers/brand-merge.subscriptions';
 import { POPUP_STATS } from './application/ports/popup-stats';
 import { SITE_OFFERS } from './application/ports/site-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
 import { MARKET_ZONES } from './application/ports/market-zones';
+import { SERVICE_AREA_READER } from '../../platform/market-config/service-area-reader';
 import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   AppearanceLookDependencies,
@@ -182,6 +190,7 @@ import type {
   PublicMegaMenuDependencies,
   PublicSiteMenuDependencies,
   SliderDependencies,
+  BrandReferenceDependencies,
   PopupSettingsDependencies,
   PublishedPopupDependencies,
   SearchSettingsDependencies,
@@ -323,6 +332,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['brands', BRAND_TARGETS],
   ['claimTerms', SHOWCASE_CLAIM_TERMS],
   ['targets', SLIDE_TARGETS],
+  ['areas', SERVICE_AREA_READER],
   ['offers', POPUP_OFFERS],
   ['siteOffers', SITE_OFFERS],
   ['terms', POPUP_TERMS],
@@ -609,6 +619,38 @@ const SLIDER_PORTS: readonly [keyof SliderDependencies, InjectionToken][] = [
   ['siteTargets', SITE_TARGETS],
   ['zones', MARKET_ZONES],
 ];
+
+const BRAND_REFERENCE_PORTS: readonly [keyof BrandReferenceDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+  ['ids', ID_GENERATOR],
+  ['outbox', OUTBOX_WRITER],
+  ['sliders', SLIDER_STORE],
+  ['showcases', SHOWCASE_REPOSITORY],
+  ['menuSettings', MEGA_MENU_SETTINGS_STORE],
+  ['brandReferences', BRAND_REFERENCE_STORE],
+];
+
+/** The use cases that follow catalog's brand merges share their own dependency object (PR 2.2). */
+function brandReferenceUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: BrandReferenceDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...BRAND_REFERENCE_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          BRAND_REFERENCE_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as BrandReferenceDependencies,
+      ),
+  };
+}
+
+/** Storefront's answer in catalog's registry: catalog cannot import storefront (a module cycle). */
+const BRAND_CONTENT_USES_REGISTRATION = Symbol('STOREFRONT_BRAND_CONTENT_USES_REGISTRATION');
 
 /** The slider use cases share their own dependency object (CMS › Sliders). */
 function sliderUseCaseProvider<U>(
@@ -1060,6 +1102,56 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       [SyncStorefrontSliderTexts],
       (sync: SyncStorefrontSliderTexts) => sliderTextsSubscriptions(sync),
     ),
+    brandReferenceUseCaseProvider(MoveStorefrontBrandReferences),
+    registerSubscriptionsFrom(
+      'storefront',
+      [MoveStorefrontBrandReferences],
+      (move: MoveStorefrontBrandReferences) => brandMergeSubscriptions(move),
+    ),
+    ...[CheckStorefrontSliderRead, CheckStorefrontShowcaseRead].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new type(gate),
+    })),
+    {
+      provide: ViewBrandContentUses,
+      inject: [
+        USE_CASE_GATE,
+        CheckStorefrontSliderRead,
+        CheckStorefrontShowcaseRead,
+        UNIT_OF_WORK,
+        SLIDER_STORE,
+        SHOWCASE_REPOSITORY,
+        MEGA_MENU_SETTINGS_STORE,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        sliderRead: CheckStorefrontSliderRead,
+        showcaseRead: CheckStorefrontShowcaseRead,
+        unitOfWork: BrandReferenceDependencies['unitOfWork'],
+        sliders: BrandReferenceDependencies['sliders'],
+        showcases: BrandReferenceDependencies['showcases'],
+        menuSettings: BrandReferenceDependencies['menuSettings'],
+      ) =>
+        new ViewBrandContentUses(
+          gate,
+          { unitOfWork, sliders, showcases, menuSettings },
+          { sliders: sliderRead, showcases: showcaseRead },
+        ),
+    },
+    {
+      provide: BRAND_CONTENT_USES_REGISTRATION,
+      inject: [BRAND_CONTENT_USES, ViewBrandContentUses],
+      useFactory: (registry: BrandContentUsesRegistry, view: ViewBrandContentUses) => {
+        registry.register({
+          usesOf: async (context, input) => {
+            const uses = await view.execute(context, input);
+            return uses.ok ? uses.value : null;
+          },
+        });
+        return true;
+      },
+    },
     registerJobsFrom(
       'storefront',
       [CheckStorefrontSliderHealth],

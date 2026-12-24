@@ -173,6 +173,7 @@ describe.each([
       blockedWords: { termsFor: () => [] },
       slides,
       targets,
+      areas: undefined as never,
       links: setLinks,
       slideImages: new MemorySlideImageStore(),
       imageProcessor: undefined as never,

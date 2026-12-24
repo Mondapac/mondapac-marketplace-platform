@@ -2,15 +2,19 @@ import {
   ALIAS_MAX,
   ALT_MAX,
   NAME_MAX,
+  SEO_DESCRIPTION_MAX,
+  SEO_TITLE_MAX,
   SUMMARY_MAX,
   type BrandDetail,
+  type BrandFocus,
   type BrandPicture,
 } from './types.ts';
+import { textsBodyOf, textsOf, type BrandTexts, type SavedSource } from './brand-texts.ts';
 
 // The brand page's form as state, the request bodies it makes and the checks that run before a
 // request is sent (the API checks the same things and answers `validation.failed` with
-// `details.fields`). The pictures are uploaded when chosen and only named here; the other
-// spellings are saved by their own route after the content.
+// `details.fields`). The pictures are uploaded when chosen and only named here. One request saves
+// every part that changed (`pageBodyOf`); a new brand is created with its content first.
 
 export interface BrandFormState {
   readonly name: string;
@@ -21,7 +25,15 @@ export interface BrandFormState {
   readonly logoAlt: string;
   readonly header: BrandPicture | null;
   readonly aliases: readonly string[];
+  /** The translations of the short description, by language code. */
+  readonly texts: BrandTexts;
+  readonly seoTitle: string;
+  readonly seoDescription: string;
+  readonly noindex: boolean;
+  readonly headerFocus: BrandFocus;
 }
+
+export const CENTRE: BrandFocus = { x: 50, y: 50 };
 
 export const EMPTY_FORM: BrandFormState = {
   name: '',
@@ -32,6 +44,11 @@ export const EMPTY_FORM: BrandFormState = {
   logoAlt: '',
   header: null,
   aliases: [],
+  texts: {},
+  seoTitle: '',
+  seoDescription: '',
+  noindex: false,
+  headerFocus: CENTRE,
 };
 
 export const formOf = (brand: BrandDetail): BrandFormState => ({
@@ -43,13 +60,34 @@ export const formOf = (brand: BrandDetail): BrandFormState => ({
   logoAlt: brand.logoAlt ?? '',
   header: brand.header,
   aliases: brand.aliases,
+  texts: textsOf(brand.texts),
+  seoTitle: brand.seo.title ?? '',
+  seoDescription: brand.seo.description ?? '',
+  noindex: brand.seo.noindex,
+  headerFocus: brand.headerFocus,
 });
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
+/** Letters of another script than English: the search texts are English only, as the API checks. */
+const NON_ENGLISH = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+
+/** A translation is the field `texts.<language code>`. */
+export type TextField = `texts.${string}`;
 export type FieldName =
-  'name' | 'slug' | 'summary' | 'originCountry' | 'logo' | 'logoAlt' | 'header';
+  | 'name'
+  | 'slug'
+  | 'summary'
+  | 'originCountry'
+  | 'logo'
+  | 'logoAlt'
+  | 'header'
+  | 'headerFocus'
+  | 'seoTitle'
+  | 'seoDescription'
+  | TextField;
+export const textField = (locale: string): TextField => `texts.${locale}`;
 export type FieldErrors = Partial<Record<FieldName, string>>;
 
 /** Message keys under `brands.form.error` by field; empty when the form can be sent. */
@@ -67,6 +105,16 @@ export function checkForm(form: BrandFormState, slugEditable: boolean): FieldErr
   }
   if (form.logo !== null && form.logoAlt.trim() === '') errors.logoAlt = 'alt-required';
   if (form.logoAlt.trim().length > ALT_MAX) errors.logoAlt = 'alt-long';
+  for (const [locale, text] of Object.entries(form.texts)) {
+    if (text.summary.trim().length > SUMMARY_MAX) errors[textField(locale)] = 'summary-long';
+  }
+  for (const [field, value, max] of [
+    ['seoTitle', form.seoTitle, SEO_TITLE_MAX],
+    ['seoDescription', form.seoDescription, SEO_DESCRIPTION_MAX],
+  ] as const) {
+    if (value.trim().length > max) errors[field] = 'seo-long';
+    else if (NON_ENGLISH.test(value)) errors[field] = 'english-only';
+  }
   return errors;
 }
 
@@ -88,7 +136,7 @@ export function bodyOf(form: BrandFormState, slugEditable: boolean): Record<stri
   };
 }
 
-/** The parts of the content the brand route saves (everything but the other spellings). */
+/** The `content` part: the brand's own fields and its pictures. */
 export function sameContent(a: BrandFormState, b: BrandFormState): boolean {
   return (
     a.name === b.name &&
@@ -99,6 +147,42 @@ export function sameContent(a: BrandFormState, b: BrandFormState): boolean {
     a.logoAlt === b.logoAlt &&
     a.header?.imageId === b.header?.imageId
   );
+}
+
+export const sameSeo = (a: BrandFormState, b: BrandFormState): boolean =>
+  a.seoTitle === b.seoTitle && a.seoDescription === b.seoDescription && a.noindex === b.noindex;
+
+export const sameFocus = (a: BrandFormState, b: BrandFormState): boolean =>
+  a.headerFocus.x === b.headerFocus.x && a.headerFocus.y === b.headerFocus.y;
+
+/**
+ * The body of the page's one save (`PUT …/{id}/page`): the version seen and only the parts that
+ * changed; null when nothing did. All of it is saved or nothing.
+ */
+export function pageBodyOf(
+  form: BrandFormState,
+  saved: BrandFormState,
+  slugEditable: boolean,
+  version: number,
+  source: SavedSource | null,
+): Record<string, unknown> | null {
+  const texts = textsBodyOf(form, saved, source);
+  const parts = {
+    ...(sameContent(form, saved) ? {} : { content: bodyOf(form, slugEditable) }),
+    ...(texts.length === 0 ? {} : { texts }),
+    ...(sameSeo(form, saved)
+      ? {}
+      : {
+          seo: {
+            title: orNull(form.seoTitle),
+            description: orNull(form.seoDescription),
+            noindex: form.noindex,
+          },
+        }),
+    ...(sameFocus(form, saved) ? {} : { headerFocus: form.headerFocus }),
+    ...(sameAliases(form.aliases, saved.aliases) ? {} : { aliases: form.aliases }),
+  };
+  return Object.keys(parts).length === 0 ? null : { version, ...parts };
 }
 
 /** Two spellings are the same apart from case and runs of spaces (as the API compares them). */
@@ -132,7 +216,8 @@ export function addAlias(
 }
 
 /**
- * The API's refused paths as form fields; an unknown path is dropped. A path refused for a word
+ * The API's refused paths as form fields; an unknown path is dropped. The page save nests them
+ * (`content.name`, `texts.fa.summary`, `seo.title`), create does not. A path refused for a word
  * that is not allowed says so (`blocked-term`, unified blocked words phase 4).
  */
 export function fieldsOf(paths: readonly string[], blocked: readonly string[] = []): FieldErrors {
@@ -144,10 +229,16 @@ export function fieldsOf(paths: readonly string[], blocked: readonly string[] = 
     logoImageId: 'logo',
     logoAlt: 'logoAlt',
     headerImageId: 'header',
+    headerFocus: 'headerFocus',
+    'headerFocus.x': 'headerFocus',
+    'headerFocus.y': 'headerFocus',
+    'seo.title': 'seoTitle',
+    'seo.description': 'seoDescription',
   };
   const out: FieldErrors = {};
   for (const path of paths) {
-    const field = FIELD[path];
+    const text = /^texts\.([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\./.exec(path)?.[1];
+    const field = text === undefined ? FIELD[path.replace(/^content\./, '')] : textField(text);
     if (field !== undefined) out[field] = blocked.includes(path) ? 'blocked-term' : 'refused';
   }
   return out;

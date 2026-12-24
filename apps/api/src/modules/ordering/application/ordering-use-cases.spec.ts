@@ -4717,6 +4717,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     it('sends each paid seller order to the ledger through the worker, once, and retries a refusal', async () => {
       const record = () => new RecordLedger(gate, deps).execute(system, {});
       const order = await placed();
+      // Seller B's part was placed without a delivery quote, so its fee is its own.
+      const at = orders.rows.get(order.id)!;
+      orders.rows.set(order.id, {
+        ...at,
+        sellerOrders: at.sellerOrders.map((s) =>
+          s.sellerId === SELLER_A ? s : { ...s, shipping: 700n, deliveryQuote: null },
+        ),
+      });
 
       // Not paid yet: nothing goes to the ledger.
       expect(await record()).toEqual(ok({ recorded: 0, failed: [], stuck: [] }));
@@ -4735,8 +4743,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         orderId: order.id,
         sellerId: SELLER_A,
         currency,
-        shipping: 500n,
+        // The platform's carrier delivers (a frozen quote): the fee is not the seller's.
+        shipping: 0n,
       });
+      expect(sellerA).toMatchObject({ shipping: 500n });
+      expect(sellerA.deliveryQuote).not.toBeNull();
+      expect(commission.recorded.find((r) => r.sellerId !== SELLER_A)?.shipping).toBe(700n);
       expect(sent.paidAt.equals(stored.confirmedAt!)).toBe(true);
       expect(
         sent.lines.map((l) => [l.lineAmount, l.taxInclusive, l.taxRateBps, l.commissionRateBps]),

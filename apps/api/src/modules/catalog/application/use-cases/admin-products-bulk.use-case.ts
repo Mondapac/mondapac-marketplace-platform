@@ -100,6 +100,8 @@ const SELECTOR_KEYS = new Set([
   'typeCode',
   'sellerId',
   'brandId',
+  'brandState',
+  'brandTextKey',
   'includeSubcategories',
   'photo',
 ]);

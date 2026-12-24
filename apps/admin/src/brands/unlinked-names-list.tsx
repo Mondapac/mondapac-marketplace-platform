@@ -14,6 +14,7 @@ import {
   UNLINKED_TABS,
   brandPath,
   newBrandFromName,
+  typedProductsHref,
   type UnlinkedNameRow,
 } from './types.ts';
 
@@ -35,7 +36,8 @@ const SPELLINGS_SHOWN = 3;
  * Open and Ignored; search; filter «only from several sellers»; sort by products, sellers, name or
  * spellings; column picker; export; saved filters; bulk Ignore and Stop ignoring on the ticked rows.
  * The Closest brand cell offers «Link to {brand}» at once; the row menu has Link to…, Create
- * brand… (the new brand page with this name, linked after the save), Ignore or Stop ignoring.
+ * brand… (the new brand page with this name, linked after the save), View products (the Products list
+ * filtered by this name), Ignore or Stop ignoring.
  */
 export function UnlinkedNamesList({
   paging,
@@ -76,6 +78,11 @@ export function UnlinkedNamesList({
           onSelect: () => window.location.assign(newBrandFromName(row.name, row.nameKey)),
         });
       }
+      items.push({
+        id: 'products',
+        label: tl('actions.products'),
+        onSelect: () => window.location.assign(typedProductsHref(row)),
+      });
       if (row.closestBrand !== null) {
         const closest = row.closestBrand;
         items.push({

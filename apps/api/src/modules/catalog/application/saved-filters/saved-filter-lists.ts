@@ -30,6 +30,8 @@ export interface ProductsFilterPayload {
     readonly typeCode?: string;
     readonly sellerId?: string;
     readonly brandId?: string;
+    readonly brandState?: string;
+    readonly brandTextKey?: string;
     readonly photo?: string;
   };
   readonly sort: (typeof ADMIN_PRODUCT_SORTS)[number];
@@ -55,6 +57,8 @@ const FILTER_KEYS = [
   'typeCode',
   'sellerId',
   'brandId',
+  'brandState',
+  'brandTextKey',
   'photo',
 ] as const;
 
@@ -100,6 +104,8 @@ function parseProductsPayload(raw: unknown): Result<ProductsFilterPayload, Valid
       ...(f.typeCode === null ? {} : { typeCode: f.typeCode }),
       ...(f.sellerId === null ? {} : { sellerId: f.sellerId }),
       ...(f.brandId === null ? {} : { brandId: f.brandId }),
+      ...(f.brandState === null ? {} : { brandState: f.brandState }),
+      ...(f.brandTextKey === null ? {} : { brandTextKey: f.brandTextKey }),
       ...(f.photo === null ? {} : { photo: f.photo }),
     },
     sort,
