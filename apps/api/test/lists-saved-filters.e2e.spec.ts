@@ -247,6 +247,19 @@ const PHASE4_LISTS = [
       direction: 'desc',
     },
   },
+  {
+    listKey: 'admin.promotions.promotions',
+    viewKey: 'promotions.promotion.view',
+    shareKey: 'promotions.promotion.manage',
+    payload: {
+      v: 1,
+      view: 'active',
+      q: 'eid',
+      filters: { owner: 'PLATFORM', budget: 'warning' },
+      sort: 'ends',
+      direction: 'asc',
+    },
+  },
 ] as const;
 
 const fakes = new IdentityFakes();

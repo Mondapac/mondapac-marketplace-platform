@@ -18,6 +18,7 @@ export const PROMOTIONS_STATUS: Readonly<Record<string, number>> = Object.freeze
   'promotions.not-editable': 409,
   'promotions.too-many-active': 409,
   'promotions.referral-not-eligible': 409,
+  'batch.too-large': 413,
   'access.unavailable': 503,
   'promotions.unavailable': 503,
 });
@@ -90,6 +91,12 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  if (typeof error.max === 'number') {
+    return fail(status, error.code, {
+      max: error.max,
+      ...(typeof error.total === 'number' ? { total: error.total } : {}),
+    });
+  }
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
   }

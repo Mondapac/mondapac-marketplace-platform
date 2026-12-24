@@ -1228,6 +1228,45 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         ),
       );
       expect(hidden.ok && hidden.value.records.map((r) => r.id)).toContain(spent);
+      // The super list's parts: the Status filter beside the tab, chosen ids and running budgets.
+      const listed = await inUnit(async () => {
+        const base = {
+          text: tag,
+          types: [],
+          owner: null,
+          funding: null,
+          hideBudget: false,
+          criterion: null,
+          reviewPromotionIds: [],
+          sort: 'CREATED' as const,
+          descending: true,
+          offset: 0,
+          limit: 10,
+        };
+        const found = async (search: object) =>
+          (await deps.promotions.search(market, { ...base, ...search }, clock.now())).records.map(
+            (r) => r.id,
+          );
+        return {
+          both: await found({ criterion: 'PAUSED', shown: 'BUDGET_USED_UP' }),
+          shown: await found({ shown: 'BUDGET_USED_UP' }),
+          chosen: await found({ onlyIds: [ended, paused], shown: 'PAUSED' }),
+          none: await found({ onlyIds: [] }),
+          counts: await deps.promotions.countByCriterion(
+            market,
+            { ...base, shown: 'PAUSED' },
+            clock.now(),
+          ),
+          budgets: await deps.promotions.runningBudgets(market, clock.now()),
+        };
+      });
+      if (!listed.ok) throw new Error('super list reads');
+      expect(listed.value).toMatchObject({ both: [], shown: [spent], chosen: [paused], none: [] });
+      expect(listed.value.counts.get('ALL')).toBe(1);
+      expect(listed.value.counts.get('ACTIVE')).toBe(0);
+      const budgets = new Map(listed.value.budgets.map((one) => [one.id, one]));
+      expect(budgets.get(spent)).toMatchObject({ budgetMinor: 5000n, spentMinor: 5000n });
+      for (const gone of [scheduled, ended, paused]) expect(budgets.has(gone)).toBe(false);
       const open = await make(CountPromotionReviews).execute(admin, {});
       expect(open.ok && open.value.open).toBeGreaterThanOrEqual(0);
     });

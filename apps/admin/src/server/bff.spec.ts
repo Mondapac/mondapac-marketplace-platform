@@ -3445,7 +3445,10 @@ describe('relay of the storefront sliders', () => {
     ] as Record<string, string>[]) {
       expect(await query(bad)).toEqual({ status: 400, sent: null });
     }
-    expect((await send('GET', `${list}/${id}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
+    // One promotion by its id is the Promotions page's own read; the list's keys do not cross to it.
+    expect((await send('GET', `${list}/${id}?owner=PLATFORM&type=CART_DISCOUNT`)).address).toBe(
+      `http://api.test/${list}/${id}`,
+    );
     expect((await send('POST', `${list}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
   });
 });
@@ -7791,5 +7794,67 @@ describe('relay of the courier invoice lists', () => {
   it('drops a value a list does not know, and has no other path', async () => {
     expect((await get(`${LIST}?view=mine&pageSize=101&x=1`)).url).toBe(`http://api.test/${LIST}`);
     expect((await get(`${LIST}/${ID}/file`)).status).toBe(404);
+  });
+});
+
+describe('relay of the Promotions list and page (marketing plan PR 0.3)', () => {
+  const id = '01990000-0000-7000-8000-0000000000a1';
+  const list = 'promotions/admin/list';
+  const one = `promotions/admin/promotions/${id}`;
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    [
+      'GET',
+      `${list}?view=needs-review&q=honey&type=CART_CODE&owner=SELLER&funding=CO_FUNDED&status=BUDGET_USED_UP&budget=warning&sort=ends&direction=asc&page=2&pageSize=25&paging=pages`,
+    ],
+    ['GET', `${list}/counts?q=honey&budget=warning`],
+    ['GET', `${list}/export?format=xlsx&columns=type%2Cbudget&ids=${id}%2C${id}`],
+    ['GET', one],
+    ['GET', `${one}/activity?limit=20&after=${id}`],
+    ['GET', `${one}/credits?limit=25&cursor=abc`],
+    ['GET', `${one}/sellers`],
+    ['GET', `${one}/batch-codes`],
+    ['POST', `${one}/pause`],
+    ['POST', `${one}/resume`],
+    ['PUT', `${one}/budget`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    `${list}?status=LIVE`,
+    `${list}?budget=low`,
+    `${list}/counts?type=GIFT`,
+    `${list}/export?format=csv&ids=all`,
+    `${list}/export?format=csv&columns=secret`,
+    `${list}/export?format=pdf`,
+  ])('refuses %s instead of answering more than was asked', async (target) => {
+    expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
+  });
+
+  it.each([
+    ['DELETE', one],
+    ['PATCH', one],
+    ['POST', `${one}/budget`],
+    ['POST', 'promotions/admin/promotions/all/pause'],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
   });
 });

@@ -642,6 +642,28 @@ flash units left, and platform money only where the Market's GST ruling is confi
 discount for every store is left out (it says nothing about one store). It never answers a promotion,
 a reward, a budget or a funding split.
 
+## Admin Promotions list and page (marketing plan PR 0.3, 2026-12-24)
+
+- Menu: Marketing › Promotions (`/promotions`, `apps/admin/src/promotions`), for
+  `promotions.promotion.view`. The other marketing subjects become pages of their own in that group.
+- Super list routes, all read only: `GET promotions/admin/list`, `/counts` and `/export`
+  (`promotion-list-flow.ts`). Saved filters: list key `admin.promotions.promotions`, shared by a
+  holder of `promotions.promotion.manage` (no new permission).
+- One route for both roles. Without `promotions.promotion.manage` a row has `money: null`, a spent
+  budget reads as Active, and the review tab, the money filters and the money columns of the file
+  are refused (403). A viewer has no page of a promotion, as that page shows money.
+- Budget warning (plan R3): `BUDGET_WARNING_PERCENT` is 80. `budgetUse` is `{percent, level}` with
+  `ok`, `warning` or `used-up`. The counts answer `budgetWarnings`: running promotions of the whole
+  Market at 80% or more, whatever the filters; `budget=warning` lists exactly those.
+- The counts also answer `testMode` (the Market has no GST ruling), for the note above the list.
+- `GET promotions/admin/promotions/:id` also answers `displayStatus` and `seller` (id and store
+  name; the name is null when it cannot be read).
+- Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
+  the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
+  opt-ins; the dialog says so before saving.
+- Left for the next parts: New promotion, Edit, Duplicate and Generate more codes (PR 0.4), Approve
+  and Reject with the review queue (PR 0.5). Their places are marked in the code.
+
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
 
 - **What was wrong.** Checkout has quoted and redeemed under the buyer's own context since package

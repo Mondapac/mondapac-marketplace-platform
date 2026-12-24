@@ -170,24 +170,53 @@ export class MemoryPromotions implements PromotionRepository {
       if (search.owner === 'PLATFORM' && r.ownerSellerId !== null) return false;
       if (search.owner === 'SELLER' && r.ownerSellerId === null) return false;
       if (search.funding !== null && r.funding !== search.funding) return false;
-      if (criterion === null) return true;
-      if (criterion === 'NEEDS_REVIEW') return search.reviewPromotionIds.includes(r.id);
-      const shown = displayStatusOf(
-        {
-          type: r.type,
-          status: r.status,
-          startsAt: r.startsAt,
-          endsAt: r.endsAt,
-          budgetMinor: r.budgetMinor,
-          spentMinor: this.usage.get(r.id)?.spentMinor ?? 0n,
-        },
-        now,
-      );
-      return (
-        shown === criterion ||
-        (search.hideBudget && criterion === 'ACTIVE' && shown === 'BUDGET_USED_UP')
+      if (search.onlyIds != null && !search.onlyIds.includes(r.id)) return false;
+      return [criterion, search.shown ?? null].every(
+        (one) => one === null || this.shows(search, now, one, r),
       );
     };
+  }
+  private shows(
+    search: PromotionSearch,
+    now: Temporal.Instant,
+    criterion: StatusCriterion,
+    r: PromotionRecord,
+  ): boolean {
+    if (criterion === 'NEEDS_REVIEW') return search.reviewPromotionIds.includes(r.id);
+    const shown = displayStatusOf(
+      {
+        type: r.type,
+        status: r.status,
+        startsAt: r.startsAt,
+        endsAt: r.endsAt,
+        budgetMinor: r.budgetMinor,
+        spentMinor: this.usage.get(r.id)?.spentMinor ?? 0n,
+      },
+      now,
+    );
+    return (
+      shown === criterion ||
+      (search.hideBudget && criterion === 'ACTIVE' && shown === 'BUDGET_USED_UP')
+    );
+  }
+  runningBudgets(_market: MarketContext, now: Temporal.Instant) {
+    return Promise.resolve(
+      [...this.records.values()].flatMap((r) =>
+        r.budgetMinor === null ||
+        r.status !== 'ACTIVE' ||
+        r.startsAt.epochMilliseconds > now.epochMilliseconds ||
+        (r.endsAt !== null && r.endsAt.epochMilliseconds <= now.epochMilliseconds)
+          ? []
+          : [
+              {
+                id: r.id,
+                type: r.type,
+                budgetMinor: r.budgetMinor,
+                spentMinor: this.usage.get(r.id)?.spentMinor ?? 0n,
+              },
+            ],
+      ),
+    );
   }
   search(_market: MarketContext, search: PromotionSearch, now: Temporal.Instant) {
     const key = (r: PromotionRecord): number | string =>

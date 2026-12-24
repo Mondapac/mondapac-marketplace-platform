@@ -8,7 +8,7 @@ import { REDEMPTION_STATUSES, RELEASE_REASONS } from '../domain/redemption';
 import type { AppliedReferral } from '../application/use-cases/apply-referral-code.use-case';
 import type { MyReferralView } from '../application/use-cases/view-my-referral.use-case';
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
-import { DISPLAY_STATUSES } from '../domain/display-status';
+import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES } from '../domain/promotion';
 import type { CampaignMembers } from '../application/use-cases/view-campaign-members.use-case';
 import type { PromotionsPage } from '../application/use-cases/list-promotions.use-case';
@@ -19,6 +19,7 @@ import type { ReviewItem } from '../application/use-cases/list-promotion-reviews
 import type { SettingsView } from '../application/use-cases/view-promotions-settings.use-case';
 import type { PromotionUsageView } from '../application/use-cases/list-promotions.use-case';
 import type { PromotionView } from '../application/use-cases/list-promotions-full.use-case';
+import type { PromotionDetailView } from '../application/use-cases/view-promotion.use-case';
 import type { OwnPromotionView } from '../application/use-cases/list-own-promotions.use-case';
 import type { SellerCampaignView } from '../application/use-cases/list-seller-campaigns.use-case';
 import type { SellerPayoutPreviewView } from '../application/use-cases/preview-seller-payout.use-case';
@@ -161,7 +162,16 @@ export class UsageBody {
   @ApiProperty({ type: String }) platformShareMinor!: string;
 }
 
+export class BudgetUseBody {
+  @ApiProperty({ description: 'Whole percent of the budget spent, rounded down, at most 100.' })
+  percent!: number;
+  @ApiProperty({ enum: [...BUDGET_LEVELS], description: 'warning from 80 percent.' })
+  level!: string;
+}
+
 export class PromotionBody extends PromotionCommonBody {
+  @ApiProperty({ nullable: true, type: BudgetUseBody, description: 'Null without a budget.' })
+  budgetUse!: BudgetUseBody | null;
   @ApiProperty({ nullable: true, type: Number }) platformSplitBps!: number | null;
   @ApiProperty() specialCampaign!: boolean;
   @ApiProperty() priorApproved!: boolean;
@@ -191,6 +201,23 @@ export class PromotionRowBody extends PromotionBody {
   })
   displayStatus!: string;
 }
+
+export class PromotionOwnerBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null when it cannot be read.' })
+  storeName!: string | null;
+}
+
+/** The admin page of one promotion: a list row with the name of the store that owns it. */
+export class PromotionDetailBody extends PromotionRowBody {
+  @ApiProperty({
+    nullable: true,
+    type: PromotionOwnerBody,
+    description: "Null: the platform's own.",
+  })
+  seller!: PromotionOwnerBody | null;
+}
+
 export class PromotionUsageRowBody extends PromotionUsageBody {
   @ApiProperty({ enum: [...DISPLAY_STATUSES] }) displayStatus!: string;
 }
@@ -664,6 +691,7 @@ export const usageBody = (view: PromotionUsageView): PromotionUsageBody => ({
 
 export const promotionBody = (view: PromotionView): PromotionBody => ({
   ...common(view),
+  budgetUse: budgetUseOf(view.budgetMinor, view.usage.spentMinor),
   platformSplitBps: view.platformSplitBps,
   specialCampaign: view.specialCampaign,
   priorApproved: view.priorApproved,
@@ -677,6 +705,12 @@ export const promotionBody = (view: PromotionView): PromotionBody => ({
     sellerShareMinor: minor(view.usage.sellerShareMinor),
     platformShareMinor: minor(view.usage.platformShareMinor),
   },
+});
+
+export const promotionDetailBody = (view: PromotionDetailView): PromotionDetailBody => ({
+  ...promotionBody(view),
+  displayStatus: view.displayStatus,
+  seller: view.seller,
 });
 
 export const ownBody = (view: OwnPromotionView): OwnPromotionBody => ({

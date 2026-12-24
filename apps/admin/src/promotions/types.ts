@@ -1,0 +1,186 @@
+// What the panel reads of the promotions routes (apps/api promotions, marketing plan PR 0.3): the
+// super list, its counts and the page of one promotion with its tabs. Amounts are digit strings of
+// minor units with the promotion's own currency; instants are ISO strings.
+
+/** Sees the list: names, dates and how often a promotion was used, no money. */
+export const PROMOTIONS_VIEW = 'promotions.promotion.view';
+/** Sees the money, opens a promotion's page, pauses and resumes, and changes a platform budget. */
+export const PROMOTIONS_MANAGE = 'promotions.promotion.manage';
+
+/** The list route; its counts and its file are below it. */
+export const PROMOTIONS_LIST_PATH = 'promotions/admin/list';
+/** The key of the list's saved filters in the shared registry. */
+export const PROMOTIONS_SAVED_KEY = 'admin.promotions.promotions';
+/** Where the Market's promotions are switched on. */
+export const PROMOTIONS_SETTINGS_HREF = '/settings/promotions';
+export const PROMOTIONS_HREF = '/promotions';
+export const promotionHref = (id: string): string => `${PROMOTIONS_HREF}/${encodeURIComponent(id)}`;
+export const promotionPath = (id: string): string =>
+  `promotions/admin/promotions/${encodeURIComponent(id)}`;
+
+export const PROMOTION_TYPES = [
+  'SELLER_SALE',
+  'CART_DISCOUNT',
+  'CART_CODE',
+  'FREE_SHIPPING',
+  'CO_FUNDED_CAMPAIGN',
+  'TIERED_CART',
+  'BUY_X_GET_Y',
+  'MULTI_BUY',
+  'BUNDLE',
+  'FLASH_SALE',
+  'BATCH_CODE',
+  'CUSTOMER_GROUP',
+  'STORE_FOLLOWER',
+  'REFERRAL',
+  'CASHBACK',
+] as const;
+export type PromotionType = (typeof PROMOTION_TYPES)[number];
+
+export const FUNDINGS = ['PLATFORM', 'SELLER', 'CO_FUNDED'] as const;
+export type Funding = (typeof FUNDINGS)[number];
+
+export const PROMOTION_STATUSES = [
+  'ACTIVE',
+  'SCHEDULED',
+  'PAUSED',
+  'PENDING_APPROVAL',
+  'REJECTED',
+  'ENDED',
+  'BUDGET_USED_UP',
+] as const;
+export type PromotionStatus = (typeof PROMOTION_STATUSES)[number];
+export type PausedBy = 'ADMIN' | 'SELLER';
+
+export interface BudgetUse {
+  /** Whole percent of the budget spent, at most 100. */
+  readonly percent: number;
+  /** `warning` from the share of a budget where a promotion asks for attention. */
+  readonly level: 'ok' | 'warning' | 'used-up';
+}
+
+export interface PromotionOwner {
+  readonly id: string;
+  /** Null when the name cannot be read. */
+  readonly storeName: string | null;
+}
+
+export interface PromotionRow {
+  readonly id: string;
+  readonly name: string;
+  readonly code: string | null;
+  readonly type: PromotionType;
+  readonly status: PromotionStatus;
+  readonly pausedBy: PausedBy | null;
+  readonly testMode: boolean;
+  /** Null: the platform's own. */
+  readonly seller: PromotionOwner | null;
+  readonly startsAt: string;
+  readonly endsAt: string | null;
+  readonly usesCount: number;
+  readonly createdAt: string;
+  /** Null for a viewer. */
+  readonly money: {
+    readonly funding: Funding;
+    readonly currency: string;
+    readonly budgetMinor: string | null;
+    readonly spentMinor: string;
+    readonly budgetUse: BudgetUse | null;
+  } | null;
+}
+
+export interface PromotionCounts {
+  readonly counts: Readonly<Record<string, number>>;
+  /** Running promotions of the Market near the end of their budget; null for a viewer. */
+  readonly budgetWarnings: number | null;
+  /** The platform pays for nothing yet: its promotions run in test mode. */
+  readonly testMode: boolean;
+}
+
+export interface Reward {
+  readonly kind: 'PERCENT' | 'FIXED';
+  readonly bps: number | null;
+  readonly amountMinor: string | null;
+}
+
+export interface PromotionDetail {
+  readonly id: string;
+  readonly type: PromotionType;
+  readonly name: string;
+  readonly code: string | null;
+  readonly displayStatus: PromotionStatus;
+  readonly pausedBy: PausedBy | null;
+  readonly testMode: boolean;
+  readonly funding: Funding;
+  readonly platformSplitBps: number | null;
+  readonly seller: PromotionOwner | null;
+  readonly combinable: boolean;
+  readonly startsAt: string;
+  readonly endsAt: string | null;
+  readonly createdAt: string;
+  readonly currency: string;
+  readonly reward: Reward;
+  readonly minSpendMinor: string | null;
+  readonly capMinor: string | null;
+  readonly maxPerOrderMinor: string | null;
+  readonly budgetMinor: string | null;
+  readonly budgetUse: BudgetUse | null;
+  readonly maxTotalUses: number | null;
+  readonly maxUsesPerCustomer: number | null;
+  /** Empty is any product, any seller, any delivery zone. */
+  readonly productIds: readonly string[];
+  readonly sellerIds: readonly string[];
+  readonly zones: readonly string[];
+  readonly tiers: readonly { readonly thresholdMinor: string; readonly reward: Reward }[];
+  readonly buyQty: number | null;
+  readonly getQty: number | null;
+  readonly groupQty: number | null;
+  readonly bundleItems: readonly { readonly productId: string; readonly quantity: number }[];
+  readonly maxRepeatsPerOrder: number | null;
+  readonly flash: { readonly unitLimit: number; readonly timeZone: string } | null;
+  readonly segment: {
+    readonly kind: 'RETURNING_CUSTOMER' | 'DELIVERY_ZONE' | 'MANUAL_GROUP' | 'SELLER_EXCLUSIVE';
+    readonly minDaysSinceLastOrder: number | null;
+    readonly groupId: string | null;
+  } | null;
+  readonly refereeRewardMinor: string | null;
+  readonly usage: {
+    readonly usesCount: number;
+    readonly spentMinor: string;
+    readonly sellerShareMinor: string;
+    readonly platformShareMinor: string;
+  };
+}
+
+/** What a command needs to know of a promotion, from a row or from its page. */
+export interface PromotionTarget {
+  readonly id: string;
+  readonly name: string;
+  readonly status: PromotionStatus;
+  readonly owner: 'platform' | 'seller';
+}
+export const targetOfRow = (row: PromotionRow): PromotionTarget => ({
+  id: row.id,
+  name: row.name,
+  status: row.status,
+  owner: row.seller === null ? 'platform' : 'seller',
+});
+
+/** What the budget dialog needs. */
+export interface BudgetTarget {
+  readonly id: string;
+  readonly name: string;
+  readonly currency: string;
+  readonly budgetMinor: string | null;
+  readonly spentMinor: string;
+  /** Sellers share the cost: a higher budget asks them to join again. */
+  readonly shared: boolean;
+}
+
+/** Live or about to be: only these can be paused. */
+export const canPause = (status: PromotionStatus): boolean =>
+  status === 'ACTIVE' || status === 'SCHEDULED' || status === 'BUDGET_USED_UP';
+export const canResume = (status: PromotionStatus): boolean => status === 'PAUSED';
+/** The platform sets the budget of its own promotions; a seller sets its own. */
+export const canChangeBudget = (status: PromotionStatus, seller: PromotionOwner | null): boolean =>
+  seller === null && status !== 'REJECTED' && status !== 'ENDED';
