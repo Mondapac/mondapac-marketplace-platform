@@ -41,12 +41,12 @@ class FakeRedis {
   }
 }
 
-function setUp() {
+function setUp(firstConnection: () => Promise<void> = () => Promise.resolve()) {
   const fake = new FakeRedis();
   const clock = new FixedClock(Temporal.Instant.from('2026-11-26T10:00:00Z'));
   const connection = {
     client: fake,
-    firstConnection: () => Promise.resolve(),
+    firstConnection,
   } as unknown as Pick<RateLimitRedis, 'client' | 'firstConnection'>;
   const counters = new RedisRateLimitCounters(connection, clock, 'rl:unit');
   return { fake, clock, counters };
@@ -78,6 +78,31 @@ describe('RedisRateLimitCounters (ADR-0054)', () => {
       `rl:unit:default:${KEY}`,
       `rl:unit:public-media:${KEY}`,
     ]);
+    expect(counters.stats()).toEqual({ state: 'redis', fallbackRequests: 0 });
+  });
+
+  it('starts the first connection itself and counts in Redis once it is ready', async () => {
+    let ready = (): void => undefined;
+    const firstConnection = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          ready = () => {
+            fake.status = 'ready';
+            resolve();
+          };
+        }),
+    );
+    const { fake, counters } = setUp(firstConnection);
+    // The client connects lazily: nothing but the first count opens the connection.
+    fake.status = 'wait';
+
+    const counting = counters.consume('default', KEY);
+    expect(firstConnection).toHaveBeenCalledTimes(1);
+    expect(fake.calls).toBe(0);
+    ready();
+
+    await expect(counting).resolves.toMatchObject({ count: 1 });
+    expect(fake.calls).toBe(1);
     expect(counters.stats()).toEqual({ state: 'redis', fallbackRequests: 0 });
   });
 

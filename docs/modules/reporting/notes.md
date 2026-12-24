@@ -217,7 +217,9 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   is complete (the day after the backfill's window end), null before it starts.
 - **Names** come after the reads, from their owners: store names through `readAdminStoreNames`, order
   references through `ORDERING_REPORTING_FACADE.sellerOrderReferences` (key `ordering.order.view`).
-  A refusal or a failure leaves them null; the figures still answer. Nothing is stored.
+  A refusal or a failure leaves them null; the figures still answer. Nothing is stored. An admin
+  without the sellers key sees public store names only, so a store not approved yet has no name on the
+  screen and in the export.
 - **`GET reporting/admin/delivery-report/export`** (`breakdown=day|courier|state|method|store`, default
   `day`; `format=csv|xlsx`): needs `reporting.marketplace-report.export` too. Every store is listed,
   and the deliveries left out have columns of their own. Audited as
