@@ -108,6 +108,7 @@ describe('admin product revision review over HTTP (integration)', () => {
   let app: NestExpressApplication;
   const apps = new SharedTestApps();
   let clock: FixedClock;
+  let unitOfWork: FakeUnitOfWork;
   let products: Map<string, ProductState>;
   let revisions: Map<string, StoredRevision>;
   let offers: Map<string, Offer>;
@@ -158,7 +159,7 @@ describe('admin product revision review over HTTP (integration)', () => {
           .overrideProvider(CLOCK)
           .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
-          .useValue(new FakeUnitOfWork())
+          .useValue(current(() => unitOfWork))
           .overrideProvider(OUTBOX_WRITER)
           .useValue({
             append: (_c: CallContext, pending: readonly PendingEvent[]) => {
@@ -533,8 +534,27 @@ describe('admin product revision review over HTTP (integration)', () => {
   const changesPath = (productId = PRODUCT, revisionId = REVISION) =>
     `/products/${productId}/revisions/${revisionId}/request-changes`;
 
+  async function bootDocs() {
+    ({ app } = await apps.get('docs', {
+      env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
+      panelOrigins: true,
+      override: (builder) =>
+        fakes
+          .override(builder)
+          .overrideProvider(CLOCK)
+          .useValue(current(() => clock)),
+    }));
+  }
+
+  // The first start of a file also loads the application's code: it gets the hook's time, so no
+  // test pays for it.
+  beforeAll(async () => {
+    clock = new FixedClock(START);
+    await bootDocs();
+  });
   beforeEach(() => {
     fakes.reset();
+    unitOfWork = new FakeUnitOfWork();
     clock = new FixedClock(START);
     products = new Map();
     revisions = new Map();
@@ -553,15 +573,7 @@ describe('admin product revision review over HTTP (integration)', () => {
   afterAll(() => apps.close());
 
   it('documents the three routes and their error codes in OpenAPI', async () => {
-    ({ app } = await apps.get('docs', {
-      env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
-      panelOrigins: true,
-      override: (builder) =>
-        fakes
-          .override(builder)
-          .overrideProvider(CLOCK)
-          .useValue(current(() => clock)),
-    }));
+    await bootDocs();
     const document = (await http().get('/docs-json').expect(200)).body as {
       paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
     };

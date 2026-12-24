@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-fleet-fee-booking",
+  "area": "orders",
+  "title": "Tie a reported fleet fee to its booking",
+  "desc": "A fee a fleet reports names the seller order, not the booking. When the same fleet had an order twice, a fee billed for one booking replaces the reported fees of that reason for both. Store the booking on shipping.fleet_fees and match by it.",
+  "src": "Delivery cost report PR 3.3 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "The same fleet is rebooked for one order and both bookings have fees",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -7441,7 +7441,7 @@ describe('relay of the Deliveries list and its file (delivery cost report)', () 
   const LIST = 'reporting/admin/deliveries';
   const FILTER =
     'tab=loss&search=Cedar&deliveryMethod=same_day&fleet=zoom2u&courier=uber_direct&state=QLD' +
-    '&freeDelivery=threshold&costStatus=estimate&sellerId=0190a000-0000-7000-8000-0000000000b1' +
+    '&freeDelivery=threshold&costStatus=known&sellerId=0190a000-0000-7000-8000-0000000000b1' +
     '&from=2026-12-01&to=2026-12-24';
   const ID = '0190a000-0000-7000-8000-000000000001';
   const ask = async (target: string, query: string) => {
@@ -7455,10 +7455,13 @@ describe('relay of the Deliveries list and its file (delivery cost report)', () 
 
   it.each([
     [LIST, `page=2&pageSize=25&sort=result&direction=asc&${FILTER}`],
-    [LIST, `cursor=1763300000000.${ID}&limit=25&courier=not-recorded&state=not-recorded`],
+    [
+      LIST,
+      `cursor=1763300000000.${ID}&limit=25&courier=not-recorded&state=not-recorded&costStatus=confirmed`,
+    ],
     [
       `${LIST}/export`,
-      `format=xlsx&columns=reference,courierCost,result&ids=${Array(200).fill(ID).join()}&zone=Australia/Brisbane&${FILTER}`,
+      `format=xlsx&columns=reference,courierPrice,otherInvoiceCharges,courierCost,result&ids=${Array(200).fill(ID).join()}&zone=Australia/Brisbane&${FILTER}`,
     ],
   ])('relays %s whole', async (target, query) => {
     const { status, sent } = await ask(target, query);
@@ -7472,7 +7475,7 @@ describe('relay of the Deliveries list and its file (delivery cost report)', () 
 
   it.each([
     [LIST, 'tab=ready'],
-    [LIST, 'costStatus=confirmed'],
+    [LIST, 'costStatus=settled'],
     [LIST, 'from=yesterday'],
     [LIST, 'sort=total'],
     [`${LIST}/export`, 'courier=bike'],

@@ -6,14 +6,16 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
 
 /**
  * How far the cost of a delivery is known:
+ * - `confirmed`: the courier billed the trip, or its cancel, on a confirmed invoice;
  * - `estimate`: from the quote or the booked price; the courier's invoice may still differ;
  * - `unknown`: a courier's price could not be read, or a fleet never answered a booking or a cancel;
  * - `waiting`: no courier has it yet, or the courier cancelled and no other one has it;
  * - `not-counted`: closed before a courier was booked, so there was no delivery;
  * - `not-recorded`: placed before quotes were kept, so nobody can tell what it cost.
- * Only `estimate` has a cost and a result: any other number would look better than it may be.
+ * Only the first two have a cost and a result: any other number would look better than it may be.
  */
 export const DELIVERY_COST_STATUSES = [
+  'confirmed',
   'estimate',
   'unknown',
   'waiting',
@@ -21,6 +23,16 @@ export const DELIVERY_COST_STATUSES = [
   'not-recorded',
 ] as const;
 export type DeliveryCostStatus = (typeof DELIVERY_COST_STATUSES)[number];
+
+/** The statuses with a courier price, a cost and a result: the ones the report adds up. */
+export const TOLD_COST_STATUSES = [
+  'confirmed',
+  'estimate',
+] as const satisfies readonly DeliveryCostStatus[];
+export type ToldCostStatus = (typeof TOLD_COST_STATUSES)[number];
+
+export const isToldCost = (status: DeliveryCostStatus): status is ToldCostStatus =>
+  (TOLD_COST_STATUSES as readonly DeliveryCostStatus[]).includes(status);
 
 /** The statuses that a later booking or answer settles: the nightly reconcile reads them again. */
 export const UNSETTLED_COST_STATUSES = [
@@ -60,9 +72,23 @@ export interface DeliveryCostSource {
   readonly booking: { readonly fleet: string; readonly progress: CourierProgress } | null;
   /** The fleet booked instead of the quoted one; a null price could not be read. */
   readonly fallback: { readonly fleet: string; readonly price: Money | null } | null;
+  /** Fleet fees, each once: as reported, or as a confirmed invoice billed them. */
   readonly fees: Money | null;
+  /** What confirmed courier invoices billed for it; null when none did. */
+  readonly invoiced: InvoicedCost | null;
   /** Delivery money the seller ledger credited to the store by mistake and still holds. */
   readonly creditedByMistake: Money | null;
+}
+
+export interface InvoicedCost {
+  /** The trip as billed by the last courier; null while no confirmed invoice has it. */
+  readonly price: Money | null;
+  /** The last courier billed a cancel. */
+  readonly cancelBilled: boolean;
+  /** Adjustments and the trip of a replaced courier; below zero for money given back. */
+  readonly other: Money;
+  /** Charges in dispute: billed, and part of no cost. */
+  readonly disputed: { readonly charges: number; readonly amount: Money };
 }
 
 export type DeliveryStage =
@@ -90,25 +116,41 @@ export interface DeliveryCost {
   readonly bookedPrice: bigint | null;
   readonly fees: bigint;
   readonly creditedByMistake: bigint;
-  /** The courier's price that counts: 0 when the courier was cancelled. Null unless `estimate`. */
+  /** The other counted charges of its invoices, signed ({@link InvoicedCost.other}). */
+  readonly invoiceOther: bigint;
+  /** Its charges in dispute, whatever the status: never in the cost. */
+  readonly disputedCharges: number;
+  readonly disputedAmount: bigint;
+  /**
+   * The courier's price expected before its invoice: 0 when the courier was cancelled, the billed
+   * price when nothing told what to expect. Null unless the cost is told.
+   */
+  readonly courierEstimate: bigint | null;
+  /** The courier's price that counts: billed, else the estimate. Null unless the cost is told. */
   readonly courierPrice: bigint | null;
-  /** `courierPrice` plus `fees`. Null unless `estimate`. */
+  /** `courierPrice` plus `fees` plus `invoiceOther`. Null unless the cost is told. */
   readonly cost: bigint | null;
   /**
    * `buyerPaid` less `cost` less `creditedByMistake`: a gross margin before tax, negative when the
-   * platform lost money. Null unless `estimate`.
+   * platform lost money. Null unless the cost is told.
    */
   readonly result: bigint | null;
 }
 
-/** The amount in the delivery's own currency, never negative; anything else is refused. */
-function amountOf(value: Money | null, currency: string, what: string): bigint {
+/** The amount in the delivery's own currency; another currency is refused. */
+function signedAmountOf(value: Money | null, currency: string, what: string): bigint {
   if (value === null) return 0n;
   if (value.currency !== currency) {
     throw new RangeError(`reporting: ${what} in ${value.currency} on a delivery in ${currency}`);
   }
-  if (value.amount < 0n) throw new RangeError(`reporting: ${what} is below zero`);
   return value.amount;
+}
+
+/** The same, never negative. */
+function amountOf(value: Money | null, currency: string, what: string): bigint {
+  const amount = signedAmountOf(value, currency, what);
+  if (amount < 0n) throw new RangeError(`reporting: ${what} is below zero`);
+  return amount;
 }
 
 /**
@@ -116,8 +158,10 @@ function amountOf(value: Money | null, currency: string, what: string): bigint {
  *
  * - The courier's price is the booked price of the fallback fleet when there was one, even when it
  *   is cheaper than the quote; else the quote.
- * - A courier cancelled after it was booked costs its fees only, and only once the part is closed:
- *   an open part waits for another courier.
+ * - Once a confirmed invoice bills the trip, the billed price replaces that estimate, also where the
+ *   estimate is unknown. The other charges it bills are added whether or not it bills the trip.
+ * - A courier cancelled after it was booked costs its fees only (and its trip, if it billed one), and
+ *   only once the part is closed: an open part waits for another courier.
  * - Shipping's live booking tells whether a courier has it now; ordering's note of a problem counts
  *   only where shipping holds no booking (an order rebooked after a cancel has a new courier).
  * - A part closed before a courier was booked is not counted, also when it was cancelled with a
@@ -126,7 +170,11 @@ function amountOf(value: Money | null, currency: string, what: string): bigint {
  * Throws `RangeError` on an amount in another currency and on a negative amount.
  */
 export function deliveryCostOf(source: DeliveryCostSource): DeliveryCost {
-  const { currency, booking, fallback } = source;
+  const { currency, booking, fallback, invoiced } = source;
+  const billed =
+    invoiced === null || invoiced.price === null
+      ? null
+      : amountOf(invoiced.price, currency, 'a billed price');
   const figures = {
     buyerPaid: source.price - source.discount - source.refunded,
     bookedFleet: fallback?.fleet ?? booking?.fleet ?? null,
@@ -136,10 +184,18 @@ export function deliveryCostOf(source: DeliveryCostSource): DeliveryCost {
         : amountOf(fallback.price, currency, 'a booked price'),
     fees: amountOf(source.fees, currency, 'fleet fees'),
     creditedByMistake: amountOf(source.creditedByMistake, currency, 'a delivery credit'),
+    invoiceOther: signedAmountOf(invoiced?.other ?? null, currency, 'an invoice charge'),
+    disputedCharges: invoiced?.disputed.charges ?? 0,
+    disputedAmount: signedAmountOf(
+      invoiced?.disputed.amount ?? null,
+      currency,
+      'a disputed charge',
+    ),
   };
-  const without = (status: Exclude<DeliveryCostStatus, 'estimate'>): DeliveryCost => ({
+  const without = (status: Exclude<DeliveryCostStatus, ToldCostStatus>): DeliveryCost => ({
     ...figures,
     status,
+    courierEstimate: null,
     courierPrice: null,
     cost: null,
     result: null,
@@ -149,15 +205,20 @@ export function deliveryCostOf(source: DeliveryCostSource): DeliveryCost {
   const delivered = source.stage === 'delivered';
   const toShip = !delivered && source.stage !== 'shipped';
   const problem = delivered ? null : source.attention;
+  // The invoice answers what the fleet did not: it billed the trip, or the cancel of a closed part.
+  const cancelBilled = invoiced?.cancelBilled === true && source.closed;
   // The fleet never answered a cancel, or a booking that shipping therefore does not hold.
   if (
     toShip &&
+    billed === null &&
+    !cancelBilled &&
     (problem === 'cancel-unknown' || (problem === 'carrier-unknown' && booking === null))
   ) {
     return without('unknown');
   }
-  // A picked-up parcel, a booking or a fallback proves a courier that ordering did not note.
-  const booked = source.courierBooked || !toShip || booking !== null || fallback !== null;
+  // A picked-up parcel, a booking, a fallback or a charge proves a courier that ordering did not note.
+  const booked =
+    source.courierBooked || !toShip || booking !== null || fallback !== null || invoiced !== null;
   if (!booked) return without(source.closed ? 'not-counted' : 'waiting');
 
   const lostCourier =
@@ -166,15 +227,19 @@ export function deliveryCostOf(source: DeliveryCostSource): DeliveryCost {
       : !delivered && booking.progress === 'cancelled';
   if (lostCourier && !source.closed) return without('waiting');
   const courierGone = lostCourier || (toShip && source.closed);
-  let courierPrice = 0n;
+  let courierEstimate = 0n;
   if (!courierGone) {
-    if (fallback !== null && figures.bookedPrice === null) return without('unknown');
-    courierPrice = figures.bookedPrice ?? source.quote.amount;
+    const unreadable = fallback !== null && figures.bookedPrice === null;
+    if (unreadable && billed === null) return without('unknown');
+    courierEstimate =
+      unreadable && billed !== null ? billed : (figures.bookedPrice ?? source.quote.amount);
   }
-  const cost = courierPrice + figures.fees;
+  const courierPrice = billed ?? courierEstimate;
+  const cost = courierPrice + figures.fees + figures.invoiceOther;
   return {
     ...figures,
-    status: 'estimate',
+    status: billed !== null || (courierGone && cancelBilled) ? 'confirmed' : 'estimate',
+    courierEstimate,
     courierPrice,
     cost,
     result: figures.buyerPaid - cost - figures.creditedByMistake,

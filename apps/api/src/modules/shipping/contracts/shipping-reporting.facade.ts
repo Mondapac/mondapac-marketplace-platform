@@ -1,6 +1,7 @@
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CarrierProgress } from '../domain/carrier-booking';
+import type { InvoicedDelivery } from '../domain/courier-invoice-cost';
 
 /** The most quotes, and the most pickup sellers, one {@link ShippingReportingFacade} call takes. */
 export const MAX_REPORT_REGIONS = 100;
@@ -8,8 +9,11 @@ export const MAX_REPORT_REGIONS = 100;
 /** The most seller orders one delivery costs call answers; more is refused. */
 export const MAX_REPORT_DELIVERIES = 100;
 
-/** The most seller orders one page of changed deliveries holds. */
+/** The most seller orders one page of changed deliveries, or of an invoice's deliveries, holds. */
 export const MAX_REPORT_DELIVERY_CHANGES = 500;
+
+/** The most courier invoices one call answers, and one page of changed invoices holds. */
+export const MAX_REPORT_INVOICES = 100;
 
 export type ShippingReportingFailure =
   AccessDenied | { readonly code: 'validation.failed' } | { readonly code: 'shipping.unavailable' };
@@ -38,8 +42,34 @@ export interface DeliveryReportCosts {
    * fallback: the quote frozen on the seller order is the price.
    */
   readonly fallback: { readonly fleet: string; readonly price: Money | null } | null;
-  /** The sum of the fees fleets reported (cancel, waiting, return, other); null when none. */
+  /**
+   * The sum of the courier fees (cancel, waiting, return, other), as the fleets reported or, once a
+   * confirmed invoice counts one, as it billed it: never both. Null when none.
+   */
   readonly fees: Money | null;
+  /** What confirmed courier invoices billed for it (PR 3.3); null when none did. */
+  readonly invoiced: InvoicedDelivery | null;
+}
+
+export type { InvoicedDelivery };
+
+/** One courier invoice that was confirmed, whether or not it was voided since (PR 3.3). */
+export interface CourierInvoiceReport {
+  readonly invoiceId: Id<'CourierInvoice'>;
+  readonly fleet: string;
+  /** The day on the invoice (`YYYY-MM-DD`). */
+  readonly issuedOn: string;
+  /**
+   * Its charges in dispute for a delivery the platform does not know: no delivery can carry them.
+   * None once they are closed or the invoice is voided.
+   */
+  readonly unplaced: { readonly charges: number; readonly amount: Money };
+}
+
+export interface CourierInvoicesPage {
+  readonly items: readonly Id<'CourierInvoice'>[];
+  /** The id to pass as `after` for the next page; null on the last page. */
+  readonly next: string | null;
 }
 
 /** A half-open window `[from, to)`. */
@@ -77,9 +107,9 @@ export interface ShippingReportingFacade {
   ): Promise<Result<DeliveryRegions, ShippingReportingFailure>>;
 
   /**
-   * The courier booking, the fallback price and the fleet fees of each seller order (at most
-   * {@link MAX_REPORT_DELIVERIES}). One with none of the three, unknown or of another Market is
-   * absent.
+   * The courier booking, the fallback price, the fleet fees and what confirmed courier invoices
+   * billed, of each seller order (at most {@link MAX_REPORT_DELIVERIES}). One with none of them,
+   * unknown or of another Market is absent.
    */
   deliveryReportCosts(
     context: CallContext,
@@ -88,7 +118,8 @@ export interface ShippingReportingFacade {
 
   /**
    * The seller orders whose courier side changed in the window: a booking made, moved on, cancelled
-   * or replaced, a fallback recorded or rewritten, a fleet fee recorded. By seller order id after
+   * or replaced, a fallback recorded or rewritten, a fleet fee recorded, a courier invoice that bills
+   * it confirmed, voided after that, or a dispute of it settled. By seller order id after
    * `after`, at most `limit` (1 to {@link MAX_REPORT_DELIVERY_CHANGES}), each once. For reporting's
    * nightly reconcile: ordering does not see most of these changes, and a fee has no event.
    */
@@ -100,6 +131,41 @@ export interface ShippingReportingFacade {
       readonly limit: number;
     },
   ): Promise<Result<DeliveryChangesPage, ShippingReportingFailure>>;
+
+  /**
+   * The courier invoices of these ids (at most {@link MAX_REPORT_INVOICES}) that were ever confirmed;
+   * an open one, one voided before it was confirmed, an unknown one and another Market's are absent.
+   */
+  courierInvoices(
+    context: CallContext,
+    request: { readonly invoiceIds: readonly string[] },
+  ): Promise<Result<readonly CourierInvoiceReport[], ShippingReportingFailure>>;
+
+  /**
+   * The seller orders a courier invoice bills, each once, by id after `after`, at most `limit` (1 to
+   * {@link MAX_REPORT_DELIVERY_CHANGES}). Empty for an invoice {@link courierInvoices} does not answer.
+   */
+  courierInvoiceDeliveries(
+    context: CallContext,
+    request: {
+      readonly invoiceId: string;
+      readonly after: string | null;
+      readonly limit: number;
+    },
+  ): Promise<Result<DeliveryChangesPage, ShippingReportingFailure>>;
+
+  /**
+   * The courier invoices confirmed, voided after that, or with a dispute settled in the window, by id
+   * after `after`, at most `limit` (1 to {@link MAX_REPORT_INVOICES}). For the nightly reconcile.
+   */
+  courierInvoicesChanged(
+    context: CallContext,
+    request: {
+      readonly window: DeliveryChangesWindow;
+      readonly after: string | null;
+      readonly limit: number;
+    },
+  ): Promise<Result<CourierInvoicesPage, ShippingReportingFailure>>;
 }
 
 /** Nest token of the {@link ShippingReportingFacade}, provided and exported by `ShippingModule`. */

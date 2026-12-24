@@ -75,6 +75,11 @@ export interface DeliveryReport {
     readonly creditedByMistake: string;
     readonly freeDeliveries: number;
     readonly resultWithoutFreeDelivery: string;
+    /** Adjustments and replaced couriers on confirmed invoices; negative is money back. */
+    readonly otherInvoiceCharges: string;
+    /** Of `deliveries`: the cost comes from a confirmed courier invoice, or is still an estimate. */
+    readonly confirmedDeliveries: number;
+    readonly estimatedDeliveries: number;
   };
   readonly previous: RowFigures;
   readonly changes: Readonly<
@@ -87,6 +92,8 @@ export interface DeliveryReport {
     readonly notRecorded: number;
     readonly notCounted: number;
   };
+  /** Charges in dispute on confirmed courier invoices, in no amount. */
+  readonly billedNotCounted: { readonly charges: number; readonly amount: string };
   /** Whether the older deliveries are all in, and the first day that is complete. */
   readonly history: { readonly finished: boolean; readonly completeFrom: string | null };
   readonly daily: readonly {

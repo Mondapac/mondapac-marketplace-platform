@@ -1,4 +1,4 @@
-import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -16,6 +16,7 @@ import {
 } from '../../src/modules/reporting/domain/delivery-cost';
 import { marketDayOf } from '../../src/modules/reporting/domain/facts';
 import { PrismaBackfillProgressStore } from '../../src/modules/reporting/infrastructure/prisma-backfill-progress-store';
+import { PrismaCourierInvoiceStore } from '../../src/modules/reporting/infrastructure/prisma-courier-invoice-store';
 import { PrismaDeliveryCostStore } from '../../src/modules/reporting/infrastructure/prisma-delivery-cost-store';
 import { PrismaDeliveryReportReader } from '../../src/modules/reporting/infrastructure/prisma-delivery-report-reader';
 import { deliveryReportBody } from '../../src/modules/reporting/presentation/delivery-report.dto';
@@ -91,6 +92,7 @@ describe.each(TEST_MARKETS)('the delivery cost report in market %s (database)', 
       booking: { fleet: 'uber_direct', progress: 'delivered' },
       fallback: null,
       fees: null,
+      invoiced: null,
       creditedByMistake: null,
       ...over,
     };
@@ -329,17 +331,113 @@ describe.each(TEST_MARKETS)('the delivery cost report in market %s (database)', 
     expect(body.daily).toHaveLength(2);
   });
 
+  it('tells confirmed costs from estimates, explains the difference and shows what is disputed', async () => {
+    const day = `${year + 2}-02-01`;
+    const paidAt = at(day);
+    const none = { charges: 0, amount: minor(0n) };
+    await put({ paidAt });
+    // Billed 300 more than the quote, and 100 given back.
+    const dearer = await put({
+      paidAt,
+      invoiced: {
+        price: minor(1300n),
+        cancelBilled: false,
+        other: minor(-100n),
+        disputed: { charges: 1, amount: minor(450n) },
+      },
+    });
+    // Cancelled, yet the courier billed the trip.
+    await put({
+      paidAt,
+      stage: 'cancelled',
+      closed: true,
+      refunded: 1200n,
+      booking: { fleet: 'uber_direct', progress: 'cancelled' },
+      invoiced: { price: minor(1000n), cancelBilled: false, other: minor(0n), disputed: none },
+    });
+    // No cost yet, but a charge in dispute.
+    await put({
+      paidAt,
+      booking: { fleet: 'uber_direct', progress: 'cancelled' },
+      stage: 'ready',
+      invoiced: {
+        price: null,
+        cancelBilled: false,
+        other: minor(0n),
+        disputed: { charges: 1, amount: minor(50n) },
+      },
+    });
+    const invoice = (issuedOn: string, charges: number, amount: bigint) => ({
+      source: {
+        invoiceId: ids.next<'CourierInvoice'>(),
+        fleet: 'zoom2u',
+        issuedOn: issuedOn as never,
+        unplaced: { charges, amount: minor(amount) },
+      },
+      readAt: NOW,
+    });
+    const invoices = new PrismaCourierInvoiceStore(db.service, () => NOW);
+    await db.unitOfWork.run(market, async () => {
+      await invoices.put(market, [
+        invoice(day, 2, 700n),
+        invoice(day, 0, 0n),
+        invoice(`${year + 2}-02-02`, 1, 9_000n),
+      ]);
+      return ok(null);
+    });
+
+    const period = { from: day, to: day } as never;
+    const later = { ...deps, clock: new FixedClock(at(`${year + 2}-02-03`)) };
+    const read = await new ViewDeliveryReport(openGate(), { ...later, labels }).execute(admin, {
+      period,
+    });
+    if (!read.ok) throw new Error(read.error.code);
+    const body = deliveryReportBody(read.value);
+    expect(body).toMatchObject({
+      totals: {
+        deliveries: 3,
+        confirmedDeliveries: 2,
+        estimatedDeliveries: 1,
+        courierPrice: '3300',
+        otherInvoiceCharges: '-100',
+        courierCost: '3200',
+        result: '-800',
+      },
+      notInResult: { waiting: 1 },
+      billedNotCounted: { charges: 4, amount: '1200' },
+    });
+    expect(body.bridge).toEqual([
+      { row: 'margin', amount: '600' },
+      { row: 'refunded', amount: '-1200' },
+      { row: 'courier-cancelled', amount: '1000' },
+      { row: 'invoice-difference', amount: '-1200' },
+    ]);
+    expect(
+      body.biggestLosses.find((loss) => loss.sellerOrderId === dearer.sellerOrderId),
+    ).toBeUndefined();
+    expect(body.biggestLosses.map((loss) => loss.reasons)).toEqual([
+      ['refunded', 'invoice-difference'],
+    ]);
+    const card = await new ViewMarketplaceDeliveryCosts(openGate(), later).execute(admin, {
+      period,
+    });
+    expect(card.ok && card.value.summary).toEqual(read.value.summary);
+  });
+
   it('reads where the backfill of older deliveries stands', async () => {
     const reader = new PrismaDeliveryReportReader(db.service);
     const progress = new PrismaBackfillProgressStore(db.service, () => NOW);
-    const read = await db.unitOfWork.run(market, async () => {
-      // Another spec of this database may have started it already.
-      const started = await progress.startOwn(market, 'delivery-costs', NOW);
-      return ok([await reader.backfill(market), started] as const);
+    let seen: unknown;
+    const undone = await db.unitOfWork.run<never, { readonly code: 'undone' }>(market, async () => {
+      // Another spec of this database may have started it already. If not, this start is rolled
+      // back: that spec counts on starting it itself, on its own clock.
+      const { until, finishedAt } = await progress.startOwn(market, 'delivery-costs', NOW);
+      seen = [await reader.backfill(market), { until, finished: finishedAt !== null }];
+      return err({ code: 'undone' });
     });
-    if (!read.ok) throw new Error('unit failed');
-    const [found, started] = read.value;
-    expect(found).toEqual({ until: started.until, finished: started.finishedAt !== null });
+    expect(undone.ok).toBe(false);
+    const [found, started] = seen as [unknown, unknown];
+    expect(found).toEqual(started);
   });
 
   it('refuses a seller before any read', async () => {

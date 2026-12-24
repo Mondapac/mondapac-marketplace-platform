@@ -92,6 +92,8 @@ describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code)
     fees: 0n,
     creditedByMistake: 0n,
     costStatus: 'estimate',
+    courierPrice: 1000n,
+    invoiceOther: 0n,
     cost: 1000n,
     result: -1000n,
   };
@@ -290,6 +292,8 @@ describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code)
             fallback: null,
             fees: amount('0'),
             creditedByMistake: amount('0'),
+            courierPrice: amount('1000'),
+            otherInvoiceCharges: amount('0'),
             courierCost: amount('1000'),
             result: amount('-1000'),
             wentOverCap: true,

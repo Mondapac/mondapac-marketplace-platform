@@ -16,7 +16,7 @@ import { ViewConversation } from '../src/modules/assistant/application/use-cases
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // The buyer assistant's conversation route over HTTP: the real guards and controller; the two use
@@ -53,6 +53,7 @@ function framesOf(text: string): [string, unknown][] {
 
 describe.each(TEST_MARKETS)('the assistant conversation over HTTP in market %s', (code) => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let next: unknown;
   let calls: { name: string; actor: string; input: Record<string, unknown> }[];
@@ -67,12 +68,12 @@ describe.each(TEST_MARKETS)('the assistant conversation over HTTP in market %s',
   });
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(SendMessage)
           .useValue(stub('account'))
           .overrideProvider(SendGuestMessage)
@@ -156,9 +157,7 @@ describe.each(TEST_MARKETS)('the assistant conversation over HTTP in market %s',
     calls = [];
     next = reply(null);
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  afterAll(() => apps.close());
 
   it('answers a guest over an event stream and sets the assistant cookie for a new token', async () => {
     await boot();

@@ -31,7 +31,7 @@ import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sess
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // The cart routes over HTTP: the real guards, controller and use cases; the cart store and the
@@ -113,6 +113,7 @@ class MemoryCarts implements CartRepository {
 
 describe('cart routes over HTTP', () => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let carts: MemoryCarts;
   let saved: InMemorySavedItems;
   let counters: InMemoryRateCounters;
@@ -187,22 +188,22 @@ describe('cart routes over HTTP', () => {
         return Promise.resolve(includedTax === null ? null : money(includedTax, currency));
       },
     };
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get(code, {
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(CART_REPOSITORY)
-          .useValue(carts)
+          .useValue(current(() => carts))
           .overrideProvider(RATE_COUNTER_REPOSITORY)
-          .useValue(counters)
+          .useValue(current(() => counters))
           .overrideProvider(LINE_FACTS_SOURCE)
           .useValue(facts)
           .overrideProvider(CART_TAX_SOURCE)
           .useValue(tax)
           .overrideProvider(SAVED_ITEM_REPOSITORY)
-          .useValue(saved),
+          .useValue(current(() => saved)),
     }));
   }
 
@@ -275,9 +276,7 @@ describe('cart routes over HTTP', () => {
     includedTax = 273n;
     taxAsked = [];
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  afterAll(() => apps.close());
 
   it('maps every refusal code of the use cases to its exact status', () => {
     expect(CART_STATUS).toEqual({

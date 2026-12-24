@@ -71,8 +71,5 @@ export function rowsHref(
   return `/delivery-costs?${params.toString()}`;
 }
 
-/**
- * The deliveries that are in the report's amounts: the ones whose courier cost is known. A new
- * cost status that joins the amounts (a cost confirmed by the courier's invoice) must join here.
- */
-export const IN_RESULT = { costStatus: 'estimate' } as const;
+/** The deliveries in the report's amounts: a courier cost that is confirmed or an estimate. */
+export const IN_RESULT = { costStatus: 'known' } as const;

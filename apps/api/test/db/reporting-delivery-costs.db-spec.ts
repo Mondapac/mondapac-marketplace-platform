@@ -5,6 +5,10 @@ import type { DeliveryCredit } from '../../src/modules/commission-payouts';
 import type { DeliveryReportFacts, OrderingReportingFacade } from '../../src/modules/ordering';
 import { DeliveryCostRecorder } from '../../src/modules/reporting/application/delivery-cost-recorder';
 import {
+  syncCourierInvoices,
+  type CourierInvoicesDependencies,
+} from '../../src/modules/reporting/application/courier-invoices-sync';
+import {
   backfillDeliveryCosts,
   type DeliveryBackfillDependencies,
   type DeliveryCostsRequest,
@@ -12,11 +16,19 @@ import {
 import { ReportingFactConflict } from '../../src/modules/reporting/application/ports/fact-store';
 import { BackfillDeliveryCosts } from '../../src/modules/reporting/application/use-cases/backfill-delivery-costs.use-case';
 import { ReconcileDeliveryCosts } from '../../src/modules/reporting/application/use-cases/reconcile-delivery-costs.use-case';
+import { RecordCourierInvoice } from '../../src/modules/reporting/application/use-cases/record-courier-invoice.use-case';
+import { SyncCourierInvoices } from '../../src/modules/reporting/application/use-cases/sync-courier-invoices.use-case';
 import { RecordDeliveryCosts } from '../../src/modules/reporting/application/use-cases/record-delivery-costs.use-case';
+import { FacadeCourierInvoiceSources } from '../../src/modules/reporting/infrastructure/facade-courier-invoice-sources';
 import { FacadeDeliveryCostSources } from '../../src/modules/reporting/infrastructure/facade-delivery-cost-sources';
 import { PrismaBackfillProgressStore } from '../../src/modules/reporting/infrastructure/prisma-backfill-progress-store';
+import { PrismaCourierInvoiceStore } from '../../src/modules/reporting/infrastructure/prisma-courier-invoice-store';
 import { PrismaDeliveryCostStore } from '../../src/modules/reporting/infrastructure/prisma-delivery-cost-store';
-import type { DeliveryReportCosts, ShippingReportingFacade } from '../../src/modules/shipping';
+import type {
+  CourierInvoiceReport,
+  DeliveryReportCosts,
+  ShippingReportingFacade,
+} from '../../src/modules/shipping';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import { expectSystemOnly, openGate } from '../support/system-only-denial';
@@ -56,13 +68,17 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
     currencyOf: (target: MarketContext) => CURRENCIES[target.marketId] as string,
   };
   let db: Persistence;
-  let deps: DeliveryBackfillDependencies;
+  let deps: DeliveryBackfillDependencies & CourierInvoicesDependencies;
 
   // What each owner holds, by seller order id: the owners' side of the facades.
   const facts = new Map<string, DeliveryReportFacts>();
   const costs = new Map<string, DeliveryReportCosts>();
   const credits = new Map<string, DeliveryCredit>();
   const regions = new Map<string, string>();
+  /** Confirmed courier invoices and the seller orders on them. */
+  const invoices = new Map<string, CourierInvoiceReport>();
+  const billed = new Map<string, string[]>();
+  let changedInvoices: string[] = [];
   const changed = { orders: [] as string[], couriers: [] as string[], refunds: [] as string[] };
   let history: string[] = [];
   const asked = { credits: [] as string[], windows: [] as { from: unknown; to: unknown }[] };
@@ -139,6 +155,27 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       ),
     deliveriesChanged: (_context: CallContext, request: { after: string | null; limit: number }) =>
       Promise.resolve(ok(page(changed.couriers, request.after, request.limit))),
+    courierInvoices: (_context: CallContext, request: { invoiceIds: readonly string[] }) =>
+      Promise.resolve(
+        failing === 'shipping'
+          ? err({ code: 'shipping.unavailable' })
+          : ok(request.invoiceIds.flatMap((id) => invoices.get(id) ?? [])),
+      ),
+    courierInvoiceDeliveries: (
+      _context: CallContext,
+      request: { invoiceId: string; after: string | null; limit: number },
+    ) => {
+      const sellerOrderIds = billed.get(request.invoiceId);
+      return Promise.resolve(
+        sellerOrderIds === undefined
+          ? err({ code: 'shipping.unavailable' })
+          : ok(page(sellerOrderIds, request.after, request.limit)),
+      );
+    },
+    courierInvoicesChanged: (
+      _context: CallContext,
+      request: { after: string | null; limit: number },
+    ) => Promise.resolve(ok(page(changedInvoices, request.after, request.limit))),
   } as unknown as ShippingReportingFacade;
   const ledger = {
     deliveryCredits: (_context: CallContext, request: { sellerOrderIds: readonly string[] }) => {
@@ -162,11 +199,14 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       recorder: new DeliveryCostRecorder({ store, zone }),
       clock,
       progress: new PrismaBackfillProgressStore(db.service, now),
+      invoiceSources: new FacadeCourierInvoiceSources(shipping),
+      invoiceStore: new PrismaCourierInvoiceStore(db.service, now),
     };
   });
   afterAll(() => db.close());
   beforeEach(() => {
-    for (const map of [facts, costs, credits, regions]) map.clear();
+    for (const map of [facts, costs, credits, regions, invoices, billed]) map.clear();
+    changedInvoices = [];
     Object.assign(changed, { orders: [], couriers: [], refunds: [] });
     history = [];
     asked.credits = [];
@@ -212,6 +252,7 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       booking: { fleet: 'uber_direct', progress: 'booked' },
       fallback: null,
       fees: null,
+      invoiced: null,
       ...over,
     });
 
@@ -277,8 +318,12 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       quoteAmount: 1000n,
       marginAmount: 200n,
       bookedPriceAmount: null,
+      courierEstimateAmount: null,
       courierPriceAmount: null,
       feesAmount: 0n,
+      invoiceOtherAmount: 0n,
+      disputedCharges: 0,
+      disputedAmount: 0n,
       creditedByMistakeAmount: 0n,
       costStatus: 'waiting',
       costAmount: null,
@@ -563,6 +608,247 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
     });
   });
 
+  describe('a confirmed courier invoice', () => {
+    const NOTHING = { charges: 0, amount: minor(0n) };
+    const bill = (id: string, price: bigint | null, disputed = NOTHING) =>
+      booked(id, {
+        invoiced: {
+          price: price === null ? null : minor(price),
+          cancelBilled: false,
+          other: minor(0n),
+          disputed,
+        },
+      });
+    const issued = (sellerOrderIds: string[], unplaced = NOTHING) => {
+      const invoiceId = ids.next<'CourierInvoice'>();
+      invoices.set(invoiceId, {
+        invoiceId,
+        fleet: 'uber_direct',
+        issuedOn: '2032-05-08',
+        unplaced,
+      });
+      billed.set(invoiceId, sellerOrderIds);
+      return invoiceId;
+    };
+    const tell = (invoiceId: string, eventId = ids.next<'event'>()) =>
+      new RecordCourierInvoice(openGate(), deps).execute(system(), {
+        delivery: issueDelivery(
+          { eventId, subscriber: 'reporting.courier-invoice-confirmed', attempt: 1 },
+          market,
+          () => clock.now(),
+        ),
+        invoiceId,
+      });
+    const sync = (limits?: { maxPages: number; budgetMs: number }) =>
+      limits === undefined
+        ? new SyncCourierInvoices(openGate(), deps).execute(system(), {})
+        : syncCourierInvoices(deps, system(), limits);
+    const invoiceRow = async (invoiceId: string) => {
+      const read = await db.unitOfWork.run(
+        market,
+        async () =>
+          ok(
+            await db.service.tx(market).reportingCourierInvoice.findFirst({
+              where: { marketId: market.marketId, invoiceId },
+            }),
+          ),
+        { readOnly: true },
+      );
+      return read.ok ? read.value : null;
+    };
+
+    it('confirms the cost of its deliveries, and a Void returns them to the estimate', async () => {
+      const [dearer, disputed] = [placed(), placed()] as const;
+      for (const o of [dearer, disputed]) {
+        booked(o.sellerOrderId);
+        await record(o.sellerOrderId);
+      }
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      bill(dearer.sellerOrderId, 1300n);
+      bill(disputed.sellerOrderId, null, { charges: 1, amount: minor(1500n) });
+      const invoiceId = issued([dearer.sellerOrderId, disputed.sellerOrderId], {
+        charges: 2,
+        amount: minor(700n),
+      });
+      const eventId = ids.next<'event'>();
+      expect(await tell(invoiceId, eventId)).toEqual(ok({ handled: true }));
+      // The event only asks: the deliveries are read by the job, in pages.
+      expect((await rowOf(dearer.sellerOrderId))?.costStatus).toBe('estimate');
+      expect(await invoiceRow(invoiceId)).toMatchObject({
+        tenantId: market.tenantId,
+        fleet: 'uber_direct',
+        currency,
+        issuedOn: new Date('2032-05-08T00:00:00Z'),
+        unplacedCharges: 2,
+        unplacedAmount: 700n,
+        syncFinishedAt: null,
+      });
+      expect(await sync()).toEqual(
+        ok({ deliveries: 2, failedFacts: 0, pages: 1, invoicesFinished: 1 }),
+      );
+      expect(await rowOf(dearer.sellerOrderId)).toMatchObject({
+        costStatus: 'confirmed',
+        courierEstimateAmount: 1000n,
+        courierPriceAmount: 1300n,
+        costAmount: 1300n,
+        resultAmount: -100n,
+      });
+      expect(await rowOf(disputed.sellerOrderId)).toMatchObject({
+        costStatus: 'estimate',
+        disputedCharges: 1,
+        disputedAmount: 1500n,
+        costAmount: 1000n,
+      });
+      // The same event again asks for nothing.
+      expect(await tell(invoiceId, eventId)).toEqual(ok({ handled: false }));
+      expect(await sync()).toMatchObject({ value: { pages: 0 } });
+
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      booked(dearer.sellerOrderId);
+      booked(disputed.sellerOrderId);
+      invoices.set(invoiceId, { ...invoices.get(invoiceId)!, unplaced: NOTHING });
+      expect(await tell(invoiceId)).toEqual(ok({ handled: true }));
+      expect(await sync()).toMatchObject({ value: { deliveries: 2, invoicesFinished: 1 } });
+      expect(await rowOf(dearer.sellerOrderId)).toMatchObject({
+        costStatus: 'estimate',
+        courierPriceAmount: 1000n,
+        resultAmount: 200n,
+      });
+      expect(await rowOf(disputed.sellerOrderId)).toMatchObject({
+        disputedCharges: 0,
+        disputedAmount: 0n,
+      });
+      expect(await invoiceRow(invoiceId)).toMatchObject({ unplacedCharges: 0, unplacedAmount: 0n });
+    });
+
+    it('goes on from the last page, starts again when asked again, and passes a refusal over', async () => {
+      const orders = Array.from({ length: 101 }, () => placed());
+      const all = orders.map((o) => o.sellerOrderId).sort();
+      for (const id of all) bill(id, 1100n);
+      const bad = facts.get(all[2]!)!;
+      facts.set(bad.sellerOrderId, { ...bad, refunded: -1n });
+      const invoiceId = issued(all);
+      await tell(invoiceId);
+      const one = { maxPages: 1, budgetMs: 60_000 };
+      expect(await sync(one)).toEqual(
+        ok({ deliveries: 99, failedFacts: 1, pages: 1, invoicesFinished: 0 }),
+      );
+      expect(await rowOf(all[100]!)).toBeNull();
+      expect(await invoiceRow(invoiceId)).toMatchObject({ syncAfter: all[99], syncFailedFacts: 1 });
+      const stale = await db.unitOfWork.run(
+        market,
+        async () => ok(await deps.invoiceStore.pending(market, 1)),
+        { readOnly: true },
+      );
+      if (!stale.ok) throw new Error('unit failed');
+
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      await tell(invoiceId);
+      // A run that read the cursor before the second event cannot move the new one on.
+      const moved = await db.unitOfWork.run(market, async () =>
+        ok(
+          await deps.invoiceStore.advance(market, stale.value[0]!, {
+            after: all[100]!,
+            failedFacts: 0,
+            finished: true,
+          }),
+        ),
+      );
+      expect(moved).toEqual(ok(false));
+      expect(await sync()).toEqual(
+        ok({ deliveries: 100, failedFacts: 1, pages: 2, invoicesFinished: 1 }),
+      );
+      expect((await rowOf(all[100]!))?.costStatus).toBe('confirmed');
+      expect((await invoiceRow(invoiceId))?.syncFinishedAt).not.toBeNull();
+    });
+
+    it('passes an invoice that fails over, so the ones behind it are read in the same run', async () => {
+      const [stuck, behind] = [placed(), placed()] as const;
+      for (const o of [stuck, behind]) bill(o.sellerOrderId, 1100n);
+      const first = issued([stuck.sellerOrderId]);
+      await tell(first);
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      const second = issued([behind.sellerOrderId]);
+      await tell(second);
+      billed.delete(first);
+      const run = await sync();
+      expect(!run.ok && run.error.code).toBe('reporting.source-unavailable');
+      expect((await rowOf(behind.sellerOrderId))?.costStatus).toBe('confirmed');
+      expect((await invoiceRow(second))?.syncFinishedAt).not.toBeNull();
+      expect(await invoiceRow(first)).toMatchObject({ syncAfter: null, syncFinishedAt: null });
+      // The next run tries it again.
+      billed.set(first, [stuck.sellerOrderId]);
+      expect(await sync()).toEqual(
+        ok({ deliveries: 1, failedFacts: 0, pages: 1, invoicesFinished: 1 }),
+      );
+      expect((await rowOf(stuck.sellerOrderId))?.costStatus).toBe('confirmed');
+    });
+
+    it('is retried while shipping cannot answer, and refuses a malformed id or a changed invoice', async () => {
+      const invoiceId = issued([]);
+      failing = 'shipping';
+      const failed = await tell(invoiceId);
+      expect(!failed.ok && failed.error.code).toBe('reporting.source-unavailable');
+      failing = null;
+      const unknown = await tell(ids.next());
+      expect(!unknown.ok && unknown.error.code).toBe('reporting.source-unavailable');
+      const malformed = await tell('nope');
+      expect(!malformed.ok && malformed.error.code).toBe('validation.failed');
+      expect(await tell(invoiceId)).toEqual(ok({ handled: true }));
+      // No delivery on it: the next run finishes it.
+      expect(await sync()).toMatchObject({ value: { deliveries: 0, invoicesFinished: 1 } });
+      invoices.set(invoiceId, { ...invoices.get(invoiceId)!, issuedOn: '2032-05-09' });
+      await expect(tell(invoiceId)).rejects.toThrow(ReportingFactConflict);
+    });
+
+    it('is recorded by the nightly reconcile too, never with an older read', async () => {
+      const invoiceId = issued([], { charges: 1, amount: minor(90n) });
+      changedInvoices = [invoiceId];
+      const done = await reconcile();
+      expect(done).toMatchObject({ ok: true, value: { invoices: 1 } });
+      expect(await invoiceRow(invoiceId)).toMatchObject({ unplacedCharges: 1 });
+      expect((await invoiceRow(invoiceId))?.syncFinishedAt).not.toBeNull();
+      const readAt = clock.now().subtract({ minutes: 1 });
+      await db.unitOfWork.run(market, async () => {
+        await deps.invoiceStore.put(market, [
+          {
+            source: {
+              ...invoices.get(invoiceId)!,
+              issuedOn: '2032-05-08' as never,
+              unplaced: NOTHING,
+            },
+            readAt,
+          },
+        ]);
+        return ok(null);
+      });
+      expect(await invoiceRow(invoiceId)).toMatchObject({
+        unplacedCharges: 1,
+        unplacedAmount: 90n,
+      });
+    });
+
+    it('admits only the system actor', async () => {
+      await expectSystemOnly(code, (context) =>
+        new SyncCourierInvoices(openGate(), deps).execute(context, {}),
+      );
+      await expectSystemOnly(code, (context) =>
+        new RecordCourierInvoice(openGate(), deps).execute(context, {
+          delivery: issueDelivery(
+            {
+              eventId: ids.next<'event'>(),
+              subscriber: 'reporting.courier-invoice-confirmed',
+              attempt: 1,
+            },
+            market,
+            () => clock.now(),
+          ),
+          invoiceId: ids.next(),
+        }),
+      );
+    });
+  });
+
   describe('the backfill', () => {
     const limits = { maxPages: 1, budgetMs: 60_000 };
     const run = () => backfillDeliveryCosts(deps, system(), limits);
@@ -615,6 +901,10 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       { costStatus: 'unknown' },
       { costStatus: 'waiting', costAmount: null, resultAmount: null },
       { resultAmount: null },
+      // Only a confirmed cost may differ from the price expected.
+      { courierPriceAmount: 1100n, costAmount: 1100n, resultAmount: 100n },
+      { invoiceOtherAmount: 5n },
+      { disputedAmount: 5n },
       { quoteAmount: null },
       { freeDeliveryReason: 'offer' },
       { quotedFleet: 'Uber Direct' },

@@ -600,6 +600,20 @@
         "v": 1,
         "tab": "all",
         "filters": {
+          "costStatus": "known"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
+          "costStatus": "confirmed"
+        }
+      },
+      {
+        "v": 1,
+        "tab": "all",
+        "filters": {
           "costStatus": "estimate"
         }
       },

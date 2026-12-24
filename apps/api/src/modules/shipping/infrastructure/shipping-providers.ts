@@ -42,6 +42,10 @@ import {
   type DeliveryQuoteRepository,
 } from '../application/ports/delivery-quote.repository';
 import {
+  COURIER_INVOICE_REPORT_READER,
+  type CourierInvoiceReportReader,
+} from '../application/ports/courier-invoice-report.reader';
+import {
   DELIVERY_CHANGES_READER,
   type DeliveryChangesReader,
 } from '../application/ports/delivery-changes.reader';
@@ -67,6 +71,7 @@ import { PICKUP_DIRECTORY, type PickupDirectory } from '../application/ports/pic
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { SHIPPING_POLICY, type ShippingPolicy } from '../application/ports/shipping-policy';
 import { CircuitBreaker } from './circuit-breaker';
+import { PrismaCourierInvoiceReportReader } from './prisma-courier-invoice-report.reader';
 import { PrismaDeliveryChangesReader } from './prisma-delivery-changes.reader';
 import { ConfigCarrierPolicy } from './config-carrier-policy';
 import { ConfigShippingPolicy } from './config-shipping-policy';
@@ -108,6 +113,12 @@ export const shippingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DeliveryQuoteRepository =>
       new PrismaDeliveryQuoteRepository(prisma),
+  },
+  {
+    provide: COURIER_INVOICE_REPORT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CourierInvoiceReportReader =>
+      new PrismaCourierInvoiceReportReader(prisma),
   },
   {
     provide: DELIVERY_CHANGES_READER,

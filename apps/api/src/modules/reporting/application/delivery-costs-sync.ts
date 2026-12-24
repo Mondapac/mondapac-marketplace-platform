@@ -134,7 +134,7 @@ export async function recordDeliveryCostsFromEvent(
   );
 }
 
-interface PageCounts {
+export interface PageCounts {
   readonly deliveries: number;
   /** Deliveries the recorder or the database refused: logged by id and passed over. */
   readonly refused: number;
@@ -188,7 +188,7 @@ async function attempt(
  * {@link WRITE_BATCH}. A batch that fails is written again one by one, so a refused delivery does
  * not hold the good ones back; what still fails is logged by id and counted.
  */
-async function recordPage(
+export async function recordPage(
   deps: DeliveryCostsDependencies,
   context: CallContext,
   sellerOrderIds: readonly string[],
@@ -231,7 +231,7 @@ async function recordPage(
 }
 
 /** Whether a page's cursor moves on from `after`: one that does not would never end. */
-const movesOn = (next: string | null, after: string | null): boolean =>
+export const movesOn = (next: string | null, after: string | null): boolean =>
   next === null || after === null || next > after;
 
 /** The names the logs carry (the jobs' names). */

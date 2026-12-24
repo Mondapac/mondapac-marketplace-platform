@@ -41,7 +41,7 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The reviews routes over HTTP: the real guards and controllers; the use cases are stubs, so this
@@ -96,6 +96,7 @@ it('maps every refusal code of the reviews routes to its exact status', () => {
 
 describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let next: unknown;
   let calls: { name: string; input: unknown }[];
@@ -113,7 +114,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
   const PHOTO = '0193f1c2-0000-7000-8000-00000000e0a1';
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       panelOrigins: true,
       override: (builder) =>
         [
@@ -148,7 +149,10 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
           ['remove-mod-photo', RemoveReviewPhotoAsModerator],
         ].reduce(
           (b, [name, type]) => b.overrideProvider(type as never).useValue(stub(name as string)),
-          fakes.override(builder).overrideProvider(CLOCK).useValue(clock),
+          fakes
+            .override(builder)
+            .overrideProvider(CLOCK)
+            .useValue(current(() => clock)),
         ),
     }));
     for (const [accountId, population, label] of [
@@ -299,9 +303,7 @@ describe.each(TEST_MARKETS)('reviews over HTTP in market %s', (code) => {
     calls = [];
     next = ok({});
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  afterAll(() => apps.close());
 
   describe('the moderator queue', () => {
     const REVIEW_ID = id<'ProductReview'>(0xe101);

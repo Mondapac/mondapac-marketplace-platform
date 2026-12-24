@@ -20,7 +20,8 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp, type LogLine } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The PLATFORM product routes over HTTP (catalog design 4.2, 8.2; slice 6): the real guards,
@@ -50,6 +51,7 @@ let clock: FixedClock;
 
 describe('platform product routes over HTTP (integration, slice 6)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   let stored: Product[];
   let schemaSeeded: boolean;
@@ -59,15 +61,15 @@ describe('platform product routes over HTTP (integration, slice 6)', () => {
   let offerTotals: Record<string, { sellerCount: number; offerCount: number }>;
   const http = () => request(app.getHttpServer());
 
-  async function boot(env: Record<string, string> = {}) {
-    ({ app, logLines } = await createTestApp({
-      env: { LOG_LEVEL: 'info', ...env },
+  async function boot(docs = false) {
+    ({ app, logLines } = await apps.get(docs ? 'docs' : 'default', {
+      env: { LOG_LEVEL: 'info', ...(docs ? { API_DOCS_ENABLED: 'true' } : {}) },
       panelOrigins: true,
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(PRODUCT_REPOSITORY)
           .useValue({
             nextProductCode: () =>
@@ -178,6 +180,12 @@ describe('platform product routes over HTTP (integration, slice 6)', () => {
       .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...headers })
       .send(body as object);
 
+  // The first start of a file also loads the application's code: it gets the hook's time, so no
+  // test pays for it.
+  beforeAll(async () => {
+    clock = new FixedClock(START);
+    await boot(true);
+  });
   beforeEach(() => {
     fakes.reset();
     clock = new FixedClock(START);
@@ -187,12 +195,10 @@ describe('platform product routes over HTTP (integration, slice 6)', () => {
     saveResult = ok({ variantIds: [], refusedFields: [], variantNotices: [] });
     submitResult = ok({ revisionId: PRODUCT, revisionNo: 1, published: true });
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('documents the three routes and their error codes in OpenAPI', async () => {
-    await boot({ API_DOCS_ENABLED: 'true' });
+    await boot(true);
     const document = (await http().get('/docs-json').expect(200)).body as {
       paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
     };

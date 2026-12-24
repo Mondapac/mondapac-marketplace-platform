@@ -82,6 +82,7 @@ function CostCell({
   const t = useTranslations('delivery-costs');
   const locale = useLocale();
   const money = column === 'result' ? costs.result : costs.courierCost;
+  const told = (['confirmed', 'estimate'] as const).find((value) => value === costs.status);
   if (money === null) {
     const reason = NO_RESULT_STATUSES.find((value) => value === costs.status);
     return reason === undefined ? (
@@ -107,11 +108,11 @@ function CostCell({
   return (
     <span className="inline-flex flex-col items-start lg:items-end">
       <MoneyCell money={money} />
-      {costs.status === 'estimate' ? (
-        <span className="text-xs text-fg-muted" title={t('estimate-title')}>
-          {t('estimate')}
+      {told === undefined ? null : (
+        <span className="text-xs text-fg-muted" title={t(`${told}-title`)}>
+          {t(`cost-status.${told}`)}
         </span>
-      ) : null}
+      )}
     </span>
   );
 }
@@ -186,6 +187,20 @@ export function DeliveryCostsTable({
         ) : (
           <MoneyCell money={fallback.absorbed} zeroWord={none} />
         );
+      case 'courier-price':
+        return costs.courierPrice === null ? (
+          <CostCell costs={costs} column="courier-cost" />
+        ) : (
+          <MoneyCell money={costs.courierPrice} />
+        );
+      case 'other-invoice-charges': {
+        const { amount, currency } = costs.otherInvoiceCharges;
+        return amount === '0' ? (
+          <EmptyWord>{none}</EmptyWord>
+        ) : (
+          signedMinor(amount, currency, locale)
+        );
+      }
       case 'fees':
         return <MoneyCell money={costs.fees} zeroWord={none} />;
       case 'credited-by-mistake':

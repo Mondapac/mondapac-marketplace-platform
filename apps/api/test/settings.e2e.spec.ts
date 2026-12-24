@@ -23,7 +23,7 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { ViewAiGatewaySettings } from '../src/modules/settings/application/use-cases/view-ai-gateway-settings.use-case';
 import { ChangeAiGatewayLimits } from '../src/modules/settings/application/use-cases/change-ai-gateway-limits.use-case';
 import { ChangeAiGatewayEmergencyStop } from '../src/modules/settings/application/use-cases/change-ai-gateway-emergency-stop.use-case';
@@ -109,6 +109,7 @@ it('maps every refusal code of the settings routes to its exact status', () => {
 
 describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let next: unknown;
   let calls: { name: string; input: unknown }[];
@@ -125,13 +126,13 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
   });
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       panelOrigins: true,
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(ViewListPagingSetting)
           .useValue(stub('view'))
           .overrideProvider(ChangeListPagingSetting)
@@ -317,9 +318,7 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
     actorKinds = [];
     next = ok(LIST);
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  afterAll(() => apps.close());
 
   it('lets an admin read the settings and change one, passing the body to the use case', async () => {
     await boot();

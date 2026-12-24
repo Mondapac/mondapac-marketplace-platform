@@ -5,7 +5,11 @@ import type {
   DeliveryListReader,
   DeliveryListScope,
 } from '../application/ports/delivery-list-reader';
-import type { DeliveryStage, FreeDeliveryReason } from '../domain/delivery-cost';
+import {
+  TOLD_COST_STATUSES,
+  type DeliveryStage,
+  type FreeDeliveryReason,
+} from '../domain/delivery-cost';
 import {
   NOT_RECORDED,
   TAB_STAGES,
@@ -41,6 +45,8 @@ const SELECT = {
   feesAmount: true,
   creditedByMistakeAmount: true,
   costStatus: true,
+  courierPriceAmount: true,
+  invoiceOtherAmount: true,
   costAmount: true,
   resultAmount: true,
 } as const;
@@ -64,6 +70,11 @@ const freeDeliveryWhere = (reason: NonNullable<DeliveryListFilter['freeDelivery'
   discountAmount: { gt: 0n },
   freeDeliveryReason: reason === NOT_RECORDED ? null : reason,
 });
+
+function costStatusWhere(status: DeliveryListFilter['costStatus']): object {
+  if (status === null) return {};
+  return { costStatus: status === 'known' ? { in: [...TOLD_COST_STATUSES] } : status };
+}
 
 const marketWhere = (market: MarketContext, currency: string) => ({
   marketId: market.marketId,
@@ -96,7 +107,7 @@ function whereOf(market: MarketContext, { currency, filter }: DeliveryListScope)
     ...(filter.state === null
       ? {}
       : { deliveryState: filter.state === NOT_RECORDED ? null : filter.state }),
-    ...(filter.costStatus === null ? {} : { costStatus: filter.costStatus }),
+    ...costStatusWhere(filter.costStatus),
     ...(filter.sellerId === null ? {} : { sellerId: filter.sellerId }),
     AND: and,
   };
@@ -236,6 +247,8 @@ export class PrismaDeliveryListReader implements DeliveryListReader {
       fees: row.feesAmount,
       creditedByMistake: row.creditedByMistakeAmount,
       costStatus: costStatusOf(row.costStatus),
+      courierPrice: row.courierPriceAmount,
+      invoiceOther: row.invoiceOtherAmount,
       cost: row.costAmount,
       result: row.resultAmount,
     }));

@@ -46,7 +46,7 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The promotions routes over HTTP: the real guards and controllers; the use cases are stubs, so
@@ -88,6 +88,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
 
 describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let next: unknown;
   let calls: { name: string; input: unknown }[];
@@ -143,12 +144,15 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
   ] as const;
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       panelOrigins: true,
       override: (builder) =>
         USE_CASES.reduce(
           (b, [name, type]) => b.overrideProvider(type as never).useValue(stub(name)),
-          fakes.override(builder).overrideProvider(CLOCK).useValue(clock),
+          fakes
+            .override(builder)
+            .overrideProvider(CLOCK)
+            .useValue(current(() => clock)),
         ),
     }));
     for (const [accountId, population, label] of [
@@ -299,9 +303,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     actors = [];
     next = ok({ status: 'active', updatedAt: START });
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  afterAll(() => apps.close());
 
   it('lets an admin read and set the switch, and refuses a stray field, no CSRF and a non-JSON body', async () => {
     await boot();

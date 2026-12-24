@@ -441,7 +441,10 @@ const LISTS: readonly SavedFilterListDefinition[] = [
         ['courier', [...COURIERS, 'not-recorded']],
         ['state', /^(?:[A-Z0-9]{1,3}|not-recorded)$/],
         ['freeDelivery', ['threshold', 'offer', 'both', 'not-recorded']],
-        ['costStatus', ['estimate', 'unknown', 'waiting', 'not-counted', 'not-recorded']],
+        [
+          'costStatus',
+          ['known', 'confirmed', 'estimate', 'unknown', 'waiting', 'not-counted', 'not-recorded'],
+        ],
         ['paid', DATE_PRESETS],
       ],
       sorts: ['paid', 'result', 'courier-cost', 'buyer-paid', 'fleet-price', 'margin'],

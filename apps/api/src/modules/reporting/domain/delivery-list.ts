@@ -1,5 +1,10 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
-import type { DeliveryCostStatus, DeliveryStage, FreeDeliveryReason } from './delivery-cost';
+import {
+  DELIVERY_COST_STATUSES,
+  type DeliveryCostStatus,
+  type DeliveryStage,
+  type FreeDeliveryReason,
+} from './delivery-cost';
 import type { MarketDay } from './facts';
 
 // The Deliveries list of the delivery cost page (PR 2.3; a super list): one row per paid courier
@@ -39,6 +44,12 @@ export const DELIVERY_LIST_METHODS = ['instant', 'same_day', 'scheduled'] as con
 
 /** Asks for the rows without the value: an unknown state or courier, a discount without its reason. */
 export const NOT_RECORDED = 'not-recorded';
+/**
+ * `known` asks for every delivery with a cost, confirmed or an estimate: the ones in the amounts of
+ * the report, so a figure of it opens exactly its rows.
+ */
+export const COST_STATUS_FILTERS = ['known', ...DELIVERY_COST_STATUSES] as const;
+
 export const FREE_DELIVERY_FILTERS = ['threshold', 'offer', 'both', NOT_RECORDED] as const;
 
 /** The stages of the tabs that are a set of stages. */
@@ -81,7 +92,7 @@ export interface DeliveryListFilter {
   readonly courier: string | null;
   readonly state: string | null;
   readonly freeDelivery: (typeof FREE_DELIVERY_FILTERS)[number] | null;
-  readonly costStatus: DeliveryCostStatus | null;
+  readonly costStatus: (typeof COST_STATUS_FILTERS)[number] | null;
   readonly sellerId: Id<'Seller'> | null;
   /** Market days of the payment, both included. */
   readonly from: MarketDay | null;
@@ -112,6 +123,9 @@ export interface DeliveryRecord {
   readonly fees: bigint;
   readonly creditedByMistake: bigint;
   readonly costStatus: DeliveryCostStatus;
+  /** Billed on a confirmed courier invoice, else the estimate; null without a cost. */
+  readonly courierPrice: bigint | null;
+  readonly invoiceOther: bigint;
   readonly cost: bigint | null;
   readonly result: bigint | null;
 }
@@ -129,7 +143,7 @@ export interface DeliveryTabCounts {
 
 /** What the platform paid for one delivery: `shipping.carrier-delivery.view` only. */
 export interface DeliveryRowCosts {
-  /** Only `estimate` has a cost and a result. */
+  /** Only `confirmed` and `estimate` have a cost and a result. */
   readonly status: DeliveryCostStatus;
   /** The courier that has, or last had, the delivery; else the quoted one. */
   readonly courier: string | null;
@@ -147,6 +161,11 @@ export interface DeliveryRowCosts {
   readonly fees: Money;
   /** Delivery money an old order credited to the store by mistake. */
   readonly creditedByMistake: Money;
+  /** The price that counts: billed on a confirmed courier invoice, else the estimate. */
+  readonly courierPrice: Money | null;
+  /** Adjustments and a replaced courier on confirmed invoices; negative is money back. */
+  readonly otherInvoiceCharges: Money;
+  /** `courierPrice` plus `fees` plus `otherInvoiceCharges`. */
   readonly courierCost: Money | null;
   readonly result: Money | null;
 }
@@ -171,6 +190,8 @@ export function rowCostsOf(record: DeliveryRecord): DeliveryRowCosts {
           },
     fees: money(record.fees),
     creditedByMistake: money(record.creditedByMistake),
+    courierPrice: orNull(record.courierPrice),
+    otherInvoiceCharges: money(record.invoiceOther),
     courierCost: orNull(record.cost),
     result: orNull(record.result),
   };

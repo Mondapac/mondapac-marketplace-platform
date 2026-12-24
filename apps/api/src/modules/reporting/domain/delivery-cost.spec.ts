@@ -1,6 +1,6 @@
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
-import { deliveryCostOf, type DeliveryCostSource } from './delivery-cost';
+import { deliveryCostOf, type DeliveryCostSource, type InvoicedCost } from './delivery-cost';
 
 const id = <T extends string>(n: number) => `0190c000-0000-7000-8000-00000000000${n}` as Id<T>;
 
@@ -25,10 +25,18 @@ const source = (over: Partial<DeliveryCostSource> = {}): DeliveryCostSource => (
   booking: { fleet: 'fleet_a', progress: 'delivered' },
   fallback: null,
   fees: null,
+  invoiced: null,
   creditedByMistake: null,
   ...over,
 });
 const aud = (amount: bigint) => money(amount, 'AUD');
+const invoiced = (over: Partial<InvoicedCost> = {}): InvoicedCost => ({
+  price: null,
+  cancelBilled: false,
+  other: aud(0n),
+  disputed: { charges: 0, amount: aud(0n) },
+  ...over,
+});
 const open = { stage: 'ready', booking: null, courierBooked: false } as const;
 
 describe('deliveryCostOf', () => {
@@ -40,6 +48,10 @@ describe('deliveryCostOf', () => {
       bookedPrice: null,
       fees: 0n,
       creditedByMistake: 0n,
+      invoiceOther: 0n,
+      disputedCharges: 0,
+      disputedAmount: 0n,
+      courierEstimate: 1000n,
       courierPrice: 1000n,
       cost: 1000n,
       result: 200n,
@@ -203,10 +215,101 @@ describe('deliveryCostOf', () => {
     });
   });
 
+  describe('with a confirmed courier invoice', () => {
+    it('takes the billed price instead of the estimate, and keeps the estimate beside it', () => {
+      expect(
+        deliveryCostOf(source({ invoiced: invoiced({ price: aud(1300n) }), fees: aud(50n) })),
+      ).toMatchObject({
+        status: 'confirmed',
+        courierEstimate: 1000n,
+        courierPrice: 1300n,
+        cost: 1350n,
+        result: -150n,
+      });
+    });
+
+    it('adds the other charges to an estimate too, which stays one until the trip is billed', () => {
+      expect(deliveryCostOf(source({ invoiced: invoiced({ other: aud(-300n) }) }))).toMatchObject({
+        status: 'estimate',
+        courierPrice: 1000n,
+        invoiceOther: -300n,
+        cost: 700n,
+        result: 500n,
+      });
+    });
+
+    it('never adds a charge in dispute, and reports it whatever the status', () => {
+      const disputed = { charges: 2, amount: aud(900n) };
+      for (const over of [{}, { quote: null }]) {
+        const cost = deliveryCostOf(source({ ...over, invoiced: invoiced({ disputed }) }));
+        expect(cost).toMatchObject({ disputedCharges: 2, disputedAmount: 900n });
+        expect(cost.cost).toBe(over.quote === null ? null : 1000n);
+      }
+    });
+
+    it('settles a price that could not be read, with no difference to explain', () => {
+      expect(
+        deliveryCostOf(
+          source({
+            fallback: { fleet: 'b', price: null },
+            invoiced: invoiced({ price: aud(1400n) }),
+          }),
+        ),
+      ).toMatchObject({ status: 'confirmed', courierEstimate: 1400n, cost: 1400n });
+    });
+
+    const cancelled = {
+      stage: 'cancelled',
+      closed: true,
+      booking: { fleet: 'fleet_a', progress: 'cancelled' },
+    } as const;
+
+    it('confirms a cancelled courier by its cancel charge, or by a trip it billed all the same', () => {
+      expect(
+        deliveryCostOf(
+          source({
+            ...cancelled,
+            fees: aud(400n),
+            invoiced: invoiced({ cancelBilled: true }),
+          }),
+        ),
+      ).toMatchObject({ status: 'confirmed', courierEstimate: 0n, courierPrice: 0n, cost: 400n });
+      expect(
+        deliveryCostOf(source({ ...cancelled, invoiced: invoiced({ price: aud(1000n) }) })),
+      ).toMatchObject({ status: 'confirmed', courierEstimate: 0n, courierPrice: 1000n });
+    });
+
+    it('settles a cancel the fleet never answered, only once the part is closed', () => {
+      const unanswered = {
+        attention: 'cancel-unknown',
+        booking: { fleet: 'fleet_a', progress: 'booked' },
+        invoiced: invoiced({ cancelBilled: true }),
+      } as const;
+      expect(
+        deliveryCostOf(source({ ...unanswered, stage: 'cancelled', closed: true })).status,
+      ).toBe('confirmed');
+      expect(deliveryCostOf(source({ ...unanswered, stage: 'ready' })).status).toBe('unknown');
+    });
+
+    it('still waits for the next courier while the part is open', () => {
+      expect(
+        deliveryCostOf(
+          source({
+            stage: 'ready',
+            booking: { fleet: 'fleet_a', progress: 'cancelled' },
+            invoiced: invoiced({ cancelBilled: true }),
+          }),
+        ).status,
+      ).toBe('waiting');
+    });
+  });
+
   it.each([
     ['a booked price', { fallback: { fleet: 'b', price: money(1n, 'JPY') } }],
     ['fees', { fees: money(1n, 'JPY') }],
     ['a credit', { creditedByMistake: money(1n, 'JPY') }],
+    ['an invoice', { invoiced: invoiced({ price: money(1n, 'JPY') }) }],
+    ['a billed price below zero', { invoiced: invoiced({ price: aud(-1n) }) }],
     ['more returned than credited', { creditedByMistake: aud(-1n) }],
   ])('refuses %s it cannot add up', (_name, over) => {
     expect(() => deliveryCostOf(source(over))).toThrow(RangeError);

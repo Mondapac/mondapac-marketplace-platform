@@ -8,6 +8,7 @@ import {
   type CarrierProgress,
 } from '../../src/modules/shipping/domain/carrier-booking';
 import { PrismaCarrierBookingRepository } from '../../src/modules/shipping/infrastructure/prisma-carrier-booking.repository';
+import { PrismaCourierInvoiceReportReader } from '../../src/modules/shipping/infrastructure/prisma-courier-invoice-report.reader';
 import { PrismaDeliveryChangesReader } from '../../src/modules/shipping/infrastructure/prisma-delivery-changes.reader';
 import { PrismaFleetLedgerRepository } from '../../src/modules/shipping/infrastructure/prisma-fleet-ledger.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -127,6 +128,9 @@ describe.each(TEST_MARKETS)(
       });
       expect([...answer.fees.keys()].sort()).toEqual([withBoth, feesOnly].sort());
       expect(answer.fees.get(withBoth)).toEqual(minor(200));
+      expect(answer.feesByReason.get(withBoth)).toEqual([
+        { fleet: 'uber_direct', reason: 'waiting', amount: minor(200) },
+      ]);
       expect(answer.fees.get(feesOnly)).toEqual(minor(75));
     });
 
@@ -146,6 +150,7 @@ describe.each(TEST_MARKETS)(
           unitOfWork: db.unitOfWork,
           bookings: bookings(),
           ledger,
+          invoiceReports: new PrismaCourierInvoiceReportReader(db.service),
         });
       const costs = async (
         sellerOrderIds: readonly Id<'SellerOrder'>[],
@@ -225,6 +230,7 @@ describe.each(TEST_MARKETS)(
                 booking: { fleet: 'uber_direct', progress: 'booked' },
                 fallback: null,
                 fees: null,
+                invoiced: null,
               },
             ],
             [
@@ -233,6 +239,7 @@ describe.each(TEST_MARKETS)(
                 booking: { fleet: 'mondapac_drive', progress: 'booked' },
                 fallback: { fleet: 'mondapac_drive', price: minor(800) },
                 fees: null,
+                invoiced: null,
               },
             ],
             [
@@ -241,6 +248,7 @@ describe.each(TEST_MARKETS)(
                 booking: { fleet: 'mondapac_drive', progress: 'booked' },
                 fallback: { fleet: 'mondapac_drive', price: null },
                 fees: null,
+                invoiced: null,
               },
             ],
             [
@@ -249,6 +257,7 @@ describe.each(TEST_MARKETS)(
                 booking: { fleet: 'uber_direct', progress: 'cancelled' },
                 fallback: null,
                 fees: minor(200),
+                invoiced: null,
               },
             ],
           ]),

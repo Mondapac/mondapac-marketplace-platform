@@ -41,9 +41,10 @@ is stored anywhere in reporting.
 `delivery_costs` (migration `20261225060500_reporting_delivery_costs`, delivery cost report): what a
 courier delivery brought in and what it cost. The rule and the meaning of `cost_status` are in the
 module notes; the CHECKs hold what must always be true:
-- `buyer_paid = price - discount - refunded`; for an `estimate`, `cost = courier_price + fees` and
-  `result = buyer_paid - cost - credited_by_mistake`; for any other status the three are null, so an
-  unknown cost can never be read as 0. The report may therefore sum the columns.
+- `buyer_paid = price - discount - refunded`; for a `confirmed` cost or an `estimate`,
+  `cost = courier_price + fees + invoice_other` and
+  `result = buyer_paid - cost - credited_by_mistake`; for any other status the figures are null, so an
+  unknown cost can never be read as 0. An `estimate` has `courier_price = courier_estimate`. The report may therefore sum the columns.
 - The quote (`quoted_fleet`, `quote_amount`, `margin_amount`) is whole or absent, and absent exactly
   for `not-recorded`. A discount reason only with a discount.
 - Fleets are checked by form only: the list of fleets is shipping's.
@@ -57,6 +58,15 @@ module notes; the CHECKs hold what must always be true:
 - One row is about 300 bytes; a few hundred MB at 1 million deliveries, indexes included. It is
   written about six times while the order is open, then rarely; no HOT updates for `result_amount`
   (indexed), which is fine at this rate.
+
+`courier_invoices` (migration `20261225090000_reporting_confirmed_courier_costs`, delivery cost
+report, PR 3.3): one row per courier invoice that was ever confirmed, with its charges in dispute for
+no known delivery (`unplaced_*`, on `issued_on`) and the cursor of the job that reads its deliveries
+again (`sync_*`; `sync_finished_at` null = still to do). No invoice number, reference or line. A few
+rows a week per fleet, so the job's look for unfinished ones needs no index of its own. Application
+role: SELECT, INSERT and column UPDATE on the figures and the cursor. The same migration adds
+`courier_estimate_amount`, `invoice_other_amount`, `disputed_charges` and `disputed_amount` to
+`delivery_costs` and fills the first from `courier_price_amount`.
 
 `daily_engagement` (migration `20261125020000_reporting_daily_engagement`, dashboards v2 phase 2):
 four counts per Market day (`viewed_count`, `carted_count`, `checkout_count`, `paid_count`) of

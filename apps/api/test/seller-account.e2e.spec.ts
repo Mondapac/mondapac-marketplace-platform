@@ -11,7 +11,8 @@ import { SellerSessionSummary } from '../src/modules/identity/presentation/selle
 import { RandomLinkTokens } from '../src/modules/identity/infrastructure/links/random-link-tokens';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { realPermissionRegistry } from './support/permission-registry';
-import { createTestApp, type LogLine } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // Seller sign-up, email confirmation, limited sign-in, session, status and sign-out over HTTP
@@ -89,6 +90,7 @@ const cookieOf = (setCookie: unknown): string => {
 type OwnSessionsBody = { items: { current: boolean; device: string | null }[] };
 describe('seller accounts over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   const http = () => request(app.getHttpServer());
   const post = (
@@ -103,7 +105,7 @@ describe('seller accounts over HTTP (integration)', () => {
       .send(body as object);
 
   async function boot() {
-    ({ app, logLines } = await createTestApp({
+    ({ app, logLines } = await apps.get('default', {
       env: { LOG_LEVEL: 'info' },
       // Seller routes need the seller panel's origin on the list (identity design 6.4).
       panelOrigins: true,
@@ -153,9 +155,7 @@ describe('seller accounts over HTTP (integration)', () => {
   }
 
   beforeEach(() => fakes.reset());
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('logs outcomes with the correlation id, never the email, the name, the password or the token', async () => {
     await boot();

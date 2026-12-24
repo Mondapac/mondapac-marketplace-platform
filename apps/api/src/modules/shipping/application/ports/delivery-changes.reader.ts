@@ -7,8 +7,8 @@ import type { DeliveryChangesWindow } from '../../contracts/shipping-reporting.f
  */
 export interface DeliveryChangesReader {
   /**
-   * The seller orders with a booking, a fallback or a fleet fee written in the window, each once, by
-   * id after `after`, at most `limit`.
+   * The seller orders with a booking, a fallback or a fleet fee written in the window, or billed on an
+   * invoice confirmed, voided after that or settled in it, each once, by id after `after`, at most `limit`.
    */
   changedIn(
     market: MarketContext,

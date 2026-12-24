@@ -31,6 +31,10 @@ import { LEDGER_FACT_STORE, type LedgerFactStore } from '../application/ports/le
 import { LEDGER_KPI_READER, type LedgerKpiReader } from '../application/ports/ledger-kpi-reader';
 import { DeliveryCostRecorder } from '../application/delivery-cost-recorder';
 import {
+  COURIER_INVOICE_STORE,
+  type CourierInvoiceStore,
+} from '../application/ports/courier-invoice-store';
+import {
   DELIVERY_COST_STORE,
   type DeliveryCostStore,
 } from '../application/ports/delivery-cost-store';
@@ -44,6 +48,7 @@ import {
 } from '../application/ports/delivery-list-reader';
 import { PrismaDeliveryListReader } from './prisma-delivery-list-reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report-reader';
+import { PrismaCourierInvoiceStore } from './prisma-courier-invoice-store';
 import { PrismaDeliveryCostStore } from './prisma-delivery-cost-store';
 import { PrismaLedgerFactStore } from './prisma-ledger-fact-store';
 import { PrismaLedgerKpiReader } from './prisma-ledger-kpi-reader';
@@ -70,6 +75,12 @@ export const reportingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, CLOCK],
     useFactory: (prisma: PrismaService, clock: Clock): RollupStore =>
       new PrismaRollupStore(prisma, () => clock.now()),
+  },
+  {
+    provide: COURIER_INVOICE_STORE,
+    inject: [PrismaService, CLOCK],
+    useFactory: (prisma: PrismaService, clock: Clock): CourierInvoiceStore =>
+      new PrismaCourierInvoiceStore(prisma, () => clock.now()),
   },
   {
     provide: DELIVERY_COST_STORE,
