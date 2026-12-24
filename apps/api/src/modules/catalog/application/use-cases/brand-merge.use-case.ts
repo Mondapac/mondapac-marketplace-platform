@@ -4,9 +4,11 @@ import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shar
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT } from '../../contracts/permissions';
 import { BrandMergedAudit, BrandMergedIntoAudit } from '../../domain/audit';
+import { BrandMerged } from '../../domain/events';
 import {
   aliasForMergedName,
   BRAND_NAME_MAX,
@@ -70,6 +72,7 @@ export interface BrandMergeDependencies {
   readonly merges: BrandMergeStore;
   readonly clock: Clock;
   readonly audit: AuditWriter;
+  readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
 }
 
@@ -102,6 +105,8 @@ export const BRAND_MERGE_NOTICE_DELAY_MINUTES = 15;
  * Brands are shared by every Market but a unit sees one Market's products, so a merge moves this
  * Market's products only. The source stays archived with `mergedIntoId` set, and the same merge run
  * again by an admin of another Market moves that Market's products (a repeat changes nothing else).
+ * A new run publishes `catalog.brand-merged.v1` (PR 2.2): the site's sliders, showcases and brand
+ * page menus that name the source follow it.
  * The target must be active; a source may be a draft or active brand. The merge queue rows of the
  * sources are resolved as merged. One unit.
  */
@@ -215,7 +220,7 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
                 }
                 if (run === null) {
                   run = this.#newRun(open.id, accountId, now, false);
-                  await merges.addRun(market, run);
+                  await this.#addRun(context, run, sourceId, targetId.value);
                   await merges.saveMerge(
                     market,
                     { ...open, openRuns: open.openRuns + 1, version: open.version + 1 },
@@ -255,7 +260,7 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
                 version: 1,
               });
               run = this.#newRun(id, accountId, now, proposal);
-              await merges.addRun(market, run);
+              await this.#addRun(context, run, sourceId, targetId.value);
             }
 
             let productsMoved: number;
@@ -343,6 +348,24 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
       if (error instanceof StaleAggregateError) return err({ code: 'conflict.stale' });
       throw error;
     }
+  }
+
+  /** Stores a new run and tells the Market's other modules, in the open unit. */
+  async #addRun(
+    context: CallContext,
+    run: BrandMergeRun,
+    sourceBrandId: Id<'Brand'>,
+    targetBrandId: Id<'Brand'>,
+  ): Promise<void> {
+    await this.deps.merges.addRun(context.market, run);
+    await this.deps.outbox.append(context, [
+      BrandMerged.record({
+        aggregateId: run.id,
+        aggregateVersion: run.version,
+        occurredAt: run.mergedAt,
+        payload: { mergeId: run.mergeId, sourceBrandId, targetBrandId },
+      }),
+    ]);
   }
 
   #newRun(

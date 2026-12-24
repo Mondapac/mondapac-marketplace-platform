@@ -22,6 +22,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT, CATALOG_BRAND_READ } from '../../contracts/permissions';
+import type { BrandContentUse, BrandContentUses } from '../../contracts/brand-content-uses';
 import { PurgeBrandMergeMoves } from './purge-brand-merge-moves.use-case';
 import { SendBrandMergeNotices } from './send-brand-merge-notices.use-case';
 import { BrandArchive } from './brand-archive.use-case';
@@ -64,6 +65,9 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
   let merges: MemoryBrandMerges;
   let audits: AuditEntry[];
   let outbox: RecordingOutbox;
+  /** What the site's content answers; null: it cannot be read. */
+  let content: ReadonlyMap<string, BrandContentUse> | null;
+  let asked: { targetId: string; brandIds: readonly string[] }[];
   let granted: string[];
   let clock: FixedClock;
   let ids: SequenceIdGenerator;
@@ -95,13 +99,24 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
       ),
   };
 
+  const contentUses: BrandContentUses = {
+    usesOf: (_c, input) => {
+      asked.push(input);
+      return Promise.resolve(content);
+    },
+  };
+  const eventsOf = (...types: string[]) =>
+    outbox.appended.filter((event) => types.includes(event.type));
+  const notices = () => eventsOf('catalog.brand-proposal-decided.v1');
+  const mergeEvents = () => eventsOf('catalog.brand-merged.v1', 'catalog.brand-merge-undone.v1');
+
   const build = () => {
     const gate = createUseCaseGate(markets, check);
-    const deps = { unitOfWork, brands, merges, clock, audit };
+    const deps = { unitOfWork, brands, merges, clock, audit, outbox };
     return {
       merge: new BrandMerge(gate, { ...deps, ids }),
-      undo: new BrandMergeUndo(gate, { ...deps, outbox }),
-      impact: new BrandMergeImpact(gate, { unitOfWork, brands, merges }),
+      undo: new BrandMergeUndo(gate, deps),
+      impact: new BrandMergeImpact(gate, { unitOfWork, brands, merges, contentUses }),
       list: new BrandMerges(gate, { unitOfWork, brands, merges, clock, actors }),
       notices: new SendBrandMergeNotices(gate, { unitOfWork, brands, merges, clock, outbox }),
       purge: new PurgeBrandMergeMoves(gate, { unitOfWork, merges, clock }),
@@ -116,6 +131,8 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     merges = new MemoryBrandMerges(brands);
     audits = [];
     outbox = new RecordingOutbox();
+    content = new Map();
+    asked = [];
     granted = [CATALOG_BRAND_EDIT.key, CATALOG_BRAND_READ.key];
     clock = new FixedClock(T0);
     ids = new SequenceIdGenerator(clock);
@@ -277,7 +294,7 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     const merged = await use.merge.execute(context(), { brandId: B, sourceBrandIds: [P] });
     if (!merged.ok) throw new Error(merged.error.code);
     expect(merged.value.merged[0]).toMatchObject({ productsLinked: 3 });
-    expect(outbox.appended).toHaveLength(0);
+    expect(notices()).toHaveLength(0);
 
     const system = testCallContext(market, 'system');
     clock.advance(Temporal.Duration.from({ minutes: 14 }));
@@ -295,7 +312,7 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
       ok: true,
       value: { sent: 0, skipped: 0 },
     });
-    expect(outbox.appended).toHaveLength(0);
+    expect(notices()).toHaveLength(0);
 
     // Merged again and left alone: the notice goes out once its time comes.
     const again = await use.merge.execute(context(), { brandId: B, sourceBrandIds: [P] });
@@ -305,7 +322,7 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
       ok: true,
       value: { sent: 1, skipped: 0 },
     });
-    expect(outbox.appended.map((event) => [event.type, event.payload])).toEqual([
+    expect(notices().map((event) => [event.type, event.payload])).toEqual([
       ['catalog.brand-proposal-decided.v1', { brandId: P, sellerId: SELLER, outcome: 'merged' }],
     ]);
     expect(await use.notices.execute(system, {})).toEqual({
@@ -409,7 +426,19 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
         refusal: null,
         repeat: false,
       },
-      { id: P, refusal: 'brand.merge-source-archived', spellings: [], redirect: null },
+      {
+        id: P,
+        refusal: 'brand.merge-source-archived',
+        spellings: [],
+        redirect: null,
+        content: {
+          sliderCount: 0,
+          sliders: [],
+          showcaseCount: 0,
+          showcases: [],
+          menuPage: false,
+        },
+      },
     ]);
     expect(answer.value.totals).toEqual({
       products: 11,
@@ -417,6 +446,7 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
       spellings: 2,
       duplicatesClosed: 2,
       redirects: 1,
+      content: { sliders: 0, showcases: 0, menuPages: 0 },
     });
     expect(answer.value.undoDays).toBe(30);
     expect(brands.brands.get(A)?.status).toBe('active');
@@ -425,6 +455,73 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     expect(!bad.ok && bad.error.code).toBe('validation.failed');
     const notActive = await build().impact.execute(context(), { brandId: P, sourceBrandIds: A });
     expect(!notActive.ok && notActive.error.code).toBe('brand.merge-target-not-active');
+  });
+
+  it('tells the content once per run, and again when it is undone (PR 2.2)', async () => {
+    brands.productCounts.set(`${other}:${A}`, 5);
+    const mergeId = await mergeAIntoB();
+    // A repeat in this Market moves only products; the other Market's first run is its own.
+    await mergeAIntoB();
+    await mergeAIntoB(otherMarket);
+    await build().undo.execute(context(), { mergeId });
+    const run = merges.runs.get(`${code}:${mergeId}`)!;
+    const otherRun = merges.runs.get(`${other}:${mergeId}`)!;
+    const payload = { mergeId, sourceBrandId: A, targetBrandId: B };
+    expect(
+      mergeEvents().map((e) => [e.type, e.aggregateId, e.aggregateVersion, e.payload]),
+    ).toEqual([
+      ['catalog.brand-merged.v1', run.id, 1, payload],
+      ['catalog.brand-merged.v1', otherRun.id, 1, payload],
+      ['catalog.brand-merge-undone.v1', run.id, run.version, payload],
+    ]);
+    expect(run.version).toBeGreaterThan(1);
+  });
+
+  it('shows the content that would follow, each item once in the totals (PR 2.2)', async () => {
+    const home = { id: 's1', name: 'Home top' };
+    const brandsRow = { id: 'v1', name: 'Brands' };
+    content = new Map([
+      [A, { sliders: [home], showcases: [brandsRow], menuPage: true }],
+      [C, { sliders: [home], showcases: [], menuPage: true }],
+    ]);
+    const input = { brandId: B, sourceBrandIds: `${A},${C}` };
+    const answer = await build().impact.execute(context(), input);
+    if (!answer.ok) throw new Error(answer.error.code);
+    expect(asked).toEqual([{ targetId: B, brandIds: [A, C] }]);
+    expect(answer.value.sources.map((source) => source.content)).toEqual([
+      { sliderCount: 1, sliders: [home], showcaseCount: 1, showcases: [brandsRow], menuPage: true },
+      { sliderCount: 1, sliders: [home], showcaseCount: 0, showcases: [], menuPage: true },
+    ]);
+    expect(answer.value.totals.content).toEqual({ sliders: 1, showcases: 1, menuPages: 1 });
+
+    // Without the key for sliders their names do not come: only the counts, still each item once.
+    const hidden = { ...home, name: null };
+    content = new Map([
+      [A, { sliders: [hidden], showcases: [brandsRow], menuPage: true }],
+      [C, { sliders: [hidden], showcases: [], menuPage: true }],
+    ]);
+    const counted = await build().impact.execute(context(), input);
+    if (!counted.ok) throw new Error(counted.error.code);
+    expect(counted.value.sources.map((source) => source.content)).toEqual([
+      { sliderCount: 1, sliders: [], showcaseCount: 1, showcases: [brandsRow], menuPage: true },
+      { sliderCount: 1, sliders: [], showcaseCount: 0, showcases: [], menuPage: true },
+    ]);
+    expect(counted.value.totals.content).toEqual({ sliders: 1, showcases: 1, menuPages: 1 });
+    asked = [];
+
+    content = null;
+    const unknown = await build().impact.execute(context(), input);
+    if (!unknown.ok) throw new Error(unknown.error.code);
+    expect(unknown.value.sources.map((source) => source.content)).toEqual([null, null]);
+    expect(unknown.value.totals).toMatchObject({ products: 11, content: null });
+
+    // Merged here already: its content has moved, so only a Market with no run yet would ask.
+    await mergeAIntoB();
+    asked = [];
+    await build().impact.execute(context(), { brandId: B, sourceBrandIds: A });
+    expect(asked).toEqual([]);
+    await build().impact.execute(contextOf(otherMarket), { brandId: B, sourceBrandIds: A });
+    expect(asked).toEqual([{ targetId: B, brandIds: [A] }]);
   });
 
   it('needs catalog.brand.edit to undo and catalog.brand.read to preview', async () => {

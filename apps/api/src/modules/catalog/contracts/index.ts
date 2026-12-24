@@ -61,6 +61,9 @@ export {
   BRAND_PROPOSAL_OUTCOMES,
   // Brands upgrade PR 2.3: ... and of a proposal that waits for a decision again.
   BrandProposalReopened,
+  // Brands upgrade PR 2.2: storefront's sliders, showcases and brand page menus follow a merge.
+  BrandMerged,
+  BrandMergeUndone,
   // Diet and allergen DA2 part 3: search re-indexes a product's Offers when its review is decided.
   DietReviewDecided,
   DIET_REVIEW_OUTCOMES,
@@ -98,3 +101,11 @@ export {
   type OfferReviewQueueFailure,
   type OfferReviewQueueSnapshot,
 } from './catalog-work-queue.facade';
+// What of the site's content names a brand (the merge impact box): storefront registers itself.
+export {
+  BRAND_CONTENT_USES,
+  type BrandContentItem,
+  type BrandContentUse,
+  type BrandContentUses,
+  type BrandContentUsesRegistry,
+} from './brand-content-uses';

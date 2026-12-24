@@ -56,7 +56,7 @@ const LINK_PAGE_ROWS = 500;
 const LINK_SCAN_ROWS = 20_000;
 /** Products unlinked per statement when a brand is archived. */
 const UNLINK_PAGE_ROWS = 500;
-/** Brand ids looked up per statement when the release job tells archived brands apart. */
+/** Archived brands read per statement by the release job. */
 const BRAND_ID_PAGE = 1000;
 
 export class PrismaBrandRepository implements BrandRepository {
@@ -414,39 +414,49 @@ export class PrismaBrandRepository implements BrandRepository {
     return count;
   }
 
-  async unlinkProducts(market: MarketContext, brandId: Id<'Brand'>): Promise<number> {
+  async unlinkProducts(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    limit: number,
+  ): Promise<number> {
     let unlinked = 0;
-    for (;;) {
-      const count = await this.#unlinkPage(market, [brandId], UNLINK_PAGE_ROWS);
+    while (unlinked < limit) {
+      const page = Math.min(UNLINK_PAGE_ROWS, limit - unlinked);
+      const count = await this.#unlinkPage(market, [brandId], page);
       unlinked += count;
-      if (count < UNLINK_PAGE_ROWS) return unlinked;
+      if (count < page) break;
     }
+    return unlinked;
   }
 
   async releaseArchivedProducts(market: MarketContext, limit: number): Promise<number> {
     const tx = this.prisma.tx(market);
-    // Products name their brand by a plain column (no relation to filter by): the brands in use
-    // first, then which of them are archived without a merge.
-    const used = await tx.catalogProduct.groupBy({
-      by: ['brandId'],
-      where: { marketId: market.marketId, brandId: { not: null } },
-      orderBy: { brandId: 'asc' },
-    });
-    const ids = used.flatMap((row) => (row.brandId === null ? [] : [row.brandId]));
-    const archived: string[] = [];
-    for (let at = 0; at < ids.length; at += BRAND_ID_PAGE) {
-      const rows = await tx.catalogBrand.findMany({
+    // The archived brands first (a small set), then their products by the (market_id, brand_id)
+    // index: this Market's other products are never read.
+    let released = 0;
+    let after: string | null = null;
+    while (released < limit) {
+      const page: { id: string }[] = await tx.catalogBrand.findMany({
         where: {
-          id: { in: ids.slice(at, at + BRAND_ID_PAGE) },
           status: 'archived',
           mergedIntoId: null,
+          ...(after === null ? {} : { id: { gt: after } }),
         },
+        orderBy: { id: 'asc' },
+        take: BRAND_ID_PAGE,
         select: { id: true },
       });
-      archived.push(...rows.map((row) => row.id));
+      const last = page.at(-1);
+      if (last === undefined) break;
+      after = last.id;
+      released += await this.#unlinkPage(
+        market,
+        page.map((row) => row.id),
+        limit - released,
+      );
+      if (page.length < BRAND_ID_PAGE) break;
     }
-    if (archived.length === 0) return 0;
-    return this.#unlinkPage(market, archived.slice(0, BRAND_ID_PAGE), limit);
+    return released;
   }
 
   /** Clears the brand of at most `limit` of this Market's products that point at these brands. */

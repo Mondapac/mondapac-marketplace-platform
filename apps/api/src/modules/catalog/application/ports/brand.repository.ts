@@ -129,11 +129,11 @@ export interface BrandRepository {
   ): Promise<number>;
 
   /**
-   * Leaves this Market's products of a brand without a brand (`brand_id` null); their brand text
-   * stays, so the published ones show under Unlinked names. In pages, in the open unit. The number
-   * of products.
+   * Leaves at most `limit` of this Market's products of a brand without a brand (`brand_id` null);
+   * their brand text stays, so the published ones show under Unlinked names. In pages, in the open
+   * unit. The number of products.
    */
-  unlinkProducts(market: MarketContext, brandId: Id<'Brand'>): Promise<number>;
+  unlinkProducts(market: MarketContext, brandId: Id<'Brand'>, limit: number): Promise<number>;
 
   /**
    * Unlinks at most `limit` of this Market's products that point at a brand archived without a

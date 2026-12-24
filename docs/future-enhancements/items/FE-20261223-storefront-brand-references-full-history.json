@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-brand-references-full-history",
+  "area": "content",
+  "title": "اسلایدر یا ویترینی که سقف نسخه‌هایش پر است و برندش ادغام می‌شود",
+  "desc": "اسلایدر و ویترین حداکثر ۵۰۰ نسخه دارند. اگر سقف پر باشد، ادغام برند نمی‌تواند نسخهٔ تازه بسازد و ارجاع به برند قدیم می‌ماند؛ فقط در log و audit (skippedCount) ثبت می‌شود. بعداً: هشدار در پنل برای این مورد.",
+  "src": "PR 2.2 ارتقای برندها؛ docs/modules/storefront/storefront.md بخش Brand references",
+  "date": "2026-12-23",
+  "trig": "اولین skippedCount بزرگ‌تر از صفر در audit",
+  "prio": "پایین",
+  "status": "موکول"
+}

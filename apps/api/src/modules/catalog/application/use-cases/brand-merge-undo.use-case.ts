@@ -2,12 +2,13 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
-import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT } from '../../contracts/permissions';
 import { BrandMergeUndoneAudit } from '../../domain/audit';
+import { BrandMergeUndone } from '../../domain/events';
 import type { BrandRefusal } from '../../domain/brand';
 import { publishProposalReopened } from '../brands/brand-proposal-decision';
 import { takenSpelling } from '../brands/brand-spellings';
@@ -76,6 +77,7 @@ const UNDO_TIMEOUT_MS = 30_000;
  *   since with another text stays, and is counted as kept); products a proposal merge linked lose
  *   the brand again;
  * - this Market's run is marked undone; a held seller notice is cancelled;
+ *   `catalog.brand-merge-undone.v1` tells the site's content to return to the source (PR 2.2);
  * - when no other Market's run is left open, the shared brands are put back: the source returns to
  *   its prior status (a proposal to draft, a live brand to active), its own spellings go back to it,
  *   the spelling made of its name leaves the target, and the Duplicates rows the merge resolved
@@ -196,6 +198,18 @@ export class BrandMergeUndo extends UseCase<
             },
             run.version,
           );
+          await this.deps.outbox.append(context, [
+            BrandMergeUndone.record({
+              aggregateId: run.id,
+              aggregateVersion: run.version + 1,
+              occurredAt: now,
+              payload: {
+                mergeId,
+                sourceBrandId: merge.sourceBrandId,
+                targetBrandId: merge.targetBrandId,
+              },
+            }),
+          ]);
 
           const openRuns = Math.max(0, merge.openRuns - 1);
           const last = openRuns === 0;
