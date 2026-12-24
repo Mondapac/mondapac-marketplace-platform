@@ -199,6 +199,10 @@ call the same API; only the amount of data is smaller. It runs the `admin`, `cat
 and `products` packs. It needs no Stripe key, and the `orders` and `content` packs are not part of
 it: `--only orders` with the profile stops with an error instead of quietly building less.
 
+Because CI never sends the content pack to a running API, `apps/api/test/ops-data.spec.ts` runs that
+pack (full scenario and pilot profile) against a stand-in and checks every body it sends with the
+API's own parsers. A new required field in a slider, page, menu or post turns that test red.
+
 The `ops-data-smoke` job of `.github/workflows/ci.yml` runs it on every pull request, on the
 job's own PostgreSQL, a Mailpit container, and the built API and worker (`MAIL_CATCHER_URL`,
 `OBJECT_STORE_*` and `CATALOG_SEED_JOBS_OFF` as above). A change to the API that the loader no

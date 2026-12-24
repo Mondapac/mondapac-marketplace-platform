@@ -18,7 +18,28 @@ import {
   isPlainBusinessText,
   isValidAbn,
 } from '../src/modules/settings/domain/definitions';
-import { RESERVED_SLUGS } from '../src/modules/storefront/domain/templates';
+import { parsePostContent, type PostKind } from '../src/modules/blog/domain/content';
+import { parsePostSlug } from '../src/modules/blog/domain/slug';
+import { parseCategory } from '../src/modules/blog/domain/taxonomy';
+import { parseNewPage } from '../src/modules/storefront/domain/page-settings';
+import {
+  addPlacement,
+  publishProblems,
+  type AddInput,
+  type Placements,
+} from '../src/modules/storefront/domain/placements';
+import { parseSearchSettings } from '../src/modules/storefront/domain/search-settings';
+import { parseSiteMenu, type SiteMenu } from '../src/modules/storefront/domain/site-menu';
+import {
+  missingForSliderPublish,
+  parseSlider,
+  parseSliderName,
+} from '../src/modules/storefront/domain/sliders';
+import {
+  RESERVED_SLUGS,
+  SYSTEM_PAGES,
+  templateOf,
+} from '../src/modules/storefront/domain/templates';
 
 // scripts/ops-data (the operational test data loader, phase 2): the guards that keep it off any
 // production system, and the invariants of the AU scenario's catalog structure. The strict local
@@ -1279,5 +1300,149 @@ describe('the ops-data pilot profile (the first launch)', () => {
       console.log(none, newestReplaced(d).directory.endsWith('2026-02'));
     `);
     expect(answer.out.trim()).toBe('none true');
+  });
+});
+
+describe('the ops-data content pack against the storefront and blog rules', () => {
+  // Runs the real content pack against a stand-in API that has nothing yet and records every
+  // write, then checks each body with the parser the API itself uses. A field the API starts to
+  // require (a slide's `show`, slider PR 3.1) turns this red, not the next build of a database:
+  // the ci profile leaves the content pack out.
+  interface Write {
+    method: string;
+    path: string;
+    body: Record<string, unknown>;
+  }
+
+  const record = (scenario: string): Write[] => {
+    const answer = run(`
+      import { contentPack } from './scripts/ops-data/packs/content.mjs';
+      import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+      import { pilotProfile } from './scripts/ops-data/scenarios/AU/pilot.mjs';
+      const scenario = ${scenario};
+      let last = 0;
+      const id = () => '01890000-0000-7000-8000-' + String((last += 1)).padStart(12, '0');
+      const writes = [];
+      const updatedAt = '2026-01-01T00:00:00Z';
+      const reads = [
+        [/^\\/storefront\\/admin\\/sliders$/, () => ({ items: [] })],
+        [/^\\/storefront\\/admin\\/pages$/, () => ({ pages: [] })],
+        [/^\\/storefront\\/admin\\/pages\\/[^/]+$/, () => ({
+          published: null, slots: [], draft: { versionNo: 1, updatedAt, placements: {} },
+        })],
+        [/^\\/storefront\\/admin\\/site-menus\\/[^/]+$/, () => ({
+          version: 0, published: null, defaults: { shortcuts: [] },
+        })],
+        [/^\\/storefront\\/admin\\/search-settings$/, () => ({ version: 0, document: { popular: [] } })],
+        [/^\\/blog\\/admin\\/taxonomy$/, () => ({ categories: [] })],
+        [/^\\/blog\\/admin\\/posts\\?/, () => ({ items: [], hasMore: false })],
+      ];
+      const ok = async (method, path, body) => {
+        if (method === 'GET') {
+          const read = reads.find(([pattern]) => pattern.test(path));
+          if (read === undefined) throw new Error('the stand-in API has no answer for ' + path);
+          return read[1]();
+        }
+        const { data, ...rest } = body;
+        writes.push({ method, path, body: rest });
+        return { id: id(), version: 1, publishedVersion: null, status: 'published', featured: false };
+      };
+      const session = {
+        ok,
+        request: async (...call) => ({ status: 200, body: await ok(...call) }),
+      };
+      const known = (idName) => new Proxy({}, { get: () => ({ [idName]: id() }) });
+      await contentPack({
+        admin: session,
+        reviewer: session,
+        scenario,
+        categoryIds: new Map(scenario.catalog.categories.map((c) => [c.slug, id()])),
+        state: { products: known('productId'), sellers: known('sellerId') },
+        log: () => {},
+      });
+      console.log(JSON.stringify(writes));
+    `);
+    if (answer.status !== 0) throw new Error(answer.out);
+    return JSON.parse(answer.out) as Write[];
+  };
+
+  /** What the API would refuse, by write. A write no rule below knows counts as a problem. */
+  const problemsOf = (writes: Write[]): string[] => {
+    const found: string[] = [];
+    const templates = new Map([['home', SYSTEM_PAGES.get('home')!.templateKey]]);
+    const placements = new Map<string, Placements>();
+    let menus = 0;
+    for (const [index, { method, path: route, body }] of writes.entries()) {
+      const problems: { path: string; code: string }[] = [];
+      const at = `${method} ${route}`;
+      const page =
+        /^\/storefront\/admin\/pages\/([^/]+)\/(?:slots\/([^/]+)\/modules|publish)$/.exec(route);
+      const menu = /^\/storefront\/admin\/site-menus\/(left|browse)\/draft$/.exec(route);
+      if (at === 'POST /storefront/admin/sliders') {
+        parseSliderName(problems, 'name', body.name);
+      } else if (/^PUT \/storefront\/admin\/sliders\/[^/]+\/draft$/.test(at)) {
+        const document = parseSlider(problems, 'document', body.document);
+        if (document !== null) problems.push(...missingForSliderPublish(document));
+      } else if (at === 'POST /storefront/admin/pages') {
+        const parsed = parseNewPage(body);
+        if (!parsed.ok) problems.push(...parsed.problems);
+      } else if (page !== null) {
+        const [, id, slot] = page;
+        const template = templateOf(templates.get(id!) ?? 'info-page');
+        const current = placements.get(id!) ?? {};
+        if (slot === undefined) {
+          problems.push(...publishProblems(template, current, null));
+        } else {
+          const added = addPlacement(
+            template,
+            current,
+            slot,
+            body as unknown as AddInput,
+            `placement-${index}`,
+          );
+          if (added.ok) placements.set(id!, added.value);
+          else problems.push({ path: slot, code: JSON.stringify(added.error) });
+        }
+      } else if (menu !== null) {
+        menus += 1;
+        parseSiteMenu(problems, 'document', menu[1] as SiteMenu, body.document);
+      } else if (at === 'PUT /storefront/admin/search-settings') {
+        parseSearchSettings(problems, 'document', body.document);
+      } else if (at === 'POST /blog/admin/taxonomy/categories') {
+        const markets = { defaultLocale: 'en', supportedLocales: ['en'] };
+        problems.push(...parseCategory(body, markets, { slug: 'required' }).problems);
+      } else if (at === 'POST /blog/admin/posts') {
+        parsePostSlug(problems, 'slug', body.slug);
+        const rules = {
+          kind: body.kind as PostKind,
+          ownerType: 'platform' as const,
+          timeZone: 'Australia/Brisbane',
+        };
+        problems.push(...parsePostContent(body.content, rules).problems);
+      } else if (
+        !/^POST \/storefront\/admin\/(sliders|site-menus)\/[^/]+\/publish$/.test(at) &&
+        at !== 'POST /blog/admin/media' &&
+        !/^PUT \/blog\/admin\/posts\/[^/]+\/featured$/.test(at)
+      ) {
+        problems.push({ path: '', code: 'no rule checks this write' });
+      }
+      found.push(...problems.map((entry) => `${at} ${entry.path}: ${entry.code}`));
+    }
+    if (menus !== 2) found.push(`${menus} menus instead of 2`);
+    return found;
+  };
+
+  it('sends only bodies the API accepts, in the full scenario', () => {
+    const writes = record('SCENARIO');
+    expect(problemsOf(writes)).toEqual([]);
+    expect(writes.some((write) => write.path === '/blog/admin/posts')).toBe(true);
+  });
+
+  it('sends only bodies the API accepts, in the pilot profile', () => {
+    const writes = record(
+      `pilotProfile(SCENARIO, { adminEmail: 'launch-admin@mondapac.example' })`,
+    );
+    expect(problemsOf(writes)).toEqual([]);
+    expect(writes.some((write) => write.path.endsWith('/draft'))).toBe(true);
   });
 });
