@@ -4,6 +4,8 @@
 export {
   MEMBERSHIPS_FACADE,
   type BuyerLevel,
+  type BuyerPlans,
+  type BuyersOnPlan,
   type EntitlementGrant,
   type EntitlementSource,
   type LevelProgress,

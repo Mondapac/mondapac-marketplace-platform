@@ -18,18 +18,23 @@ import {
   NotificationsModule,
   type CustomerRemindersFacade,
 } from '../notifications';
+import { MEMBERSHIPS_FACADE, MembershipsModule, type MembershipsFacade } from '../memberships';
 import { CUSTOMER_REVIEWS_FACADE, ReviewsModule, type CustomerReviewsFacade } from '../reviews';
+import { WALLET_FACADE, WalletModule, type WalletFacade } from '../wallet';
 import { CUSTOMER_SECTION_PEERS } from './application/ports/customer-section-peers';
+import { CUSTOMER_STANDING_PEERS } from './application/ports/customer-standing-peers';
 import { RecordCustomerTimeline } from './application/use-cases/record-customer-timeline.use-case';
 import { customerConsentTimelineSubscriptions } from './presentation/subscribers/customer-consent-timeline.subscriptions';
 import { customerReviewTimelineSubscriptions } from './presentation/subscribers/customer-review-timeline.subscriptions';
 import type { LateBoundSectionPeers } from './infrastructure/late-bound-section-peers';
+import type { LateBoundStandingPeers } from './infrastructure/late-bound-standing-peers';
 import { CustomersModule } from './customers.module';
 
 /**
  * Binds the customer page's sections (customers management phase 2b) to the modules that own
  * their data: identity, cart, notifications, engagement, legal, assistant and reviews (whose
- * events it also copies onto the author's timeline, as it does legal's consent events). A module of its own
+ * events it also copies onto the author's timeline, as it does legal's consent events), and the club
+ * and store credit columns of the Customers list to memberships and wallet. A module of its own
  * because several owners reach `ordering`, which imports `customers`: `CustomersModule` provides
  * the section use cases with peers that refuse (fail closed) until this module binds the real
  * facades at start. Registered beside the other customers binding modules in `modules/index.ts`;
@@ -45,6 +50,8 @@ import { CustomersModule } from './customers.module';
     LegalModule,
     AssistantModule,
     ReviewsModule,
+    MembershipsModule,
+    WalletModule,
   ],
   providers: [
     // Phase 2b, part 3: reviews' events onto the author's timeline (the author through reviews).
@@ -70,6 +77,9 @@ export class CustomersSectionsModule implements OnModuleInit {
     @Inject(CUSTOMER_CONVERSATIONS_FACADE)
     private readonly conversations: CustomerConversationsFacade,
     @Inject(CUSTOMER_REVIEWS_FACADE) private readonly reviews: CustomerReviewsFacade,
+    @Inject(CUSTOMER_STANDING_PEERS) private readonly standing: LateBoundStandingPeers,
+    @Inject(MEMBERSHIPS_FACADE) private readonly memberships: MembershipsFacade,
+    @Inject(WALLET_FACADE) private readonly wallet: WalletFacade,
   ) {}
 
   onModuleInit(): void {
@@ -82,5 +92,6 @@ export class CustomersSectionsModule implements OnModuleInit {
       conversations: this.conversations,
       reviews: this.reviews,
     });
+    this.standing.bind({ club: this.memberships, credit: this.wallet });
   }
 }

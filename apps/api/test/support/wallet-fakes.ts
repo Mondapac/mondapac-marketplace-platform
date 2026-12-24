@@ -107,6 +107,28 @@ export class MemoryWallet implements WalletRepository {
       heldMinor: b?.heldMinor ?? 0n,
     });
   }
+  availableOf(_m: MarketContext, customers: readonly Id<'Account'>[]) {
+    return Promise.resolve(
+      new Map(
+        [...this.accounts.values()].flatMap(({ id, customer }) =>
+          customer !== null && customers.includes(customer as Id<'Account'>)
+            ? [[customer, this.balances.get(id)?.availableMinor ?? 0n] as const]
+            : [],
+        ),
+      ),
+    );
+  }
+  customersWithCredit(_m: MarketContext, limit: number) {
+    return Promise.resolve(
+      [...this.accounts.values()]
+        .flatMap(({ id, customer }) =>
+          customer !== null && (this.balances.get(id)?.availableMinor ?? 0n) > 0n
+            ? [customer as Id<'Account'>]
+            : [],
+        )
+        .slice(0, limit),
+    );
+  }
   saveBalance(_m: MarketContext, balance: BalanceRecord) {
     if (balance.availableMinor < 0n || balance.heldMinor < 0n) throw new Error('CHECK balances');
     this.balances.set(balance.walletAccountId, { ...balance });
