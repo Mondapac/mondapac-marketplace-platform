@@ -20,7 +20,12 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BrandPageQuery } from '../ports/brand.reader';
-import { BRAND_EXPORT_MAX_IDS, BRAND_EXPORT_MAX_ROWS, BrandExport } from './brand-export.use-case';
+import {
+  BRAND_EXPORT_MAX_IDS,
+  BRAND_EXPORT_MAX_PROPOSALS,
+  BRAND_EXPORT_MAX_ROWS,
+  BrandExport,
+} from './brand-export.use-case';
 
 // `brand.export` in memory, on both Market fixtures: the access rule, the closed query, the filter
 // shared with the list (status, q, sort, direction), the selected ids, the cap and both formats.
@@ -202,6 +207,27 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
     expect(header).toMatch(/,Similar$/);
     expect(draft).toMatch(/,Draft Brands \+1$/);
     expect(active).toMatch(/,$/);
+  });
+
+  it('refuses the similar column, and only it, for more proposals than one export compares', async () => {
+    const { useCase, brands } = setup();
+    for (let n = 0; n <= BRAND_EXPORT_MAX_PROPOSALS; n += 1) {
+      brands.seed(brandState(brandId(1000 + n), `Proposal ${n}`, { status: 'draft' }));
+    }
+    const spellings = jest.spyOn(brands, 'activeSpellings');
+    const refused = await useCase.execute(contextOf('admin'), {
+      status: 'draft',
+      columns: 'similar',
+    });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'batch.too-large', max: BRAND_EXPORT_MAX_PROPOSALS },
+    });
+    expect(!refused.ok && 'total' in refused.error && refused.error.total).toBeGreaterThan(
+      BRAND_EXPORT_MAX_PROPOSALS,
+    );
+    expect(spellings).not.toHaveBeenCalled();
+    expect((await useCase.execute(contextOf('admin'), { status: 'draft' })).ok).toBe(true);
   });
 
   it('exports only the brands of the origin country and creation window the list filter names', async () => {

@@ -16,8 +16,13 @@ import {
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
 import type { BrandState, BrandStatus } from '../../domain/brand';
-import type { SimilarBrand } from '../../domain/brand-similarity';
-import { proposalsAmong, similarBrandsOf, similarSummaryOf } from '../brands/brand-similar';
+import type { BrandSpellings } from '../../domain/brand-similarity';
+import {
+  proposalsAmong,
+  similarBrandsAmong,
+  similarSummaryOf,
+  spellingsToCompare,
+} from '../brands/brand-similar';
 import { brandTranslationCounts } from '../brands/brand-texts';
 import {
   BRAND_FILTER_KEYS,
@@ -40,6 +45,8 @@ export { EXPORT_FORMATS } from '../../../../platform/list-export';
 export const BRAND_EXPORT_MAX_ROWS = LIST_EXPORT_MAX_ROWS;
 /** The most selected brands one export names (`ids`), the bulk limit of the super lists. */
 export const BRAND_EXPORT_MAX_IDS = 200;
+/** The most proposals one export compares for `similar`: two full pages of the list. */
+export const BRAND_EXPORT_MAX_PROPOSALS = 200;
 /** The optional columns, in the order the column picker may name them. */
 export const BRAND_EXPORT_COLUMNS = [
   'id',
@@ -113,7 +120,8 @@ export interface BrandExportDependencies {
  * filter matches (`status`, `originCountry`, `createdFrom`, `createdTo`, `q` or its older name
  * `search`, `sort`, `direction`; the same reading
  * as `brand.list`), at most {@link BRAND_EXPORT_MAX_ROWS} (more is `batch.too-large` with the
- * total). Rule: the key `catalog.brand.read` and the admin population, as the list. One read-only
+ * total); with `similar`, at most {@link BRAND_EXPORT_MAX_PROPOSALS} of them may be proposals (more is
+ * `batch.too-large` with that max and the number of proposals). Rule: the key `catalog.brand.read` and the admin population, as the list. One read-only
  * unit before the first byte; CSV text cells a spreadsheet would run as a formula get a leading
  * quote, XLSX cells are all string values (the shared export writer).
  */
@@ -208,10 +216,12 @@ export class BrandExport extends UseCase<BrandExportInput, BrandExportOutput, Br
                 rows.map((row) => row.id),
               )
             : new Map();
-        const similarOf = async (rows: readonly BrandState[]): Promise<ExportRead['similar']> =>
-          columns.value.includes('similar')
-            ? (await similarBrandsOf(deps.brandReader, market, proposalsAmong(rows))).byBrand
-            : new Map();
+        const spellingsOf = async (compared: ExportRead['compared']) =>
+          compared.length > BRAND_EXPORT_MAX_PROPOSALS
+            ? []
+            : spellingsToCompare(deps.brandReader, market, compared);
+        const comparedOf = (rows: readonly BrandState[]): ExportRead['compared'] =>
+          columns.value.includes('similar') ? proposalsAmong(rows) : [];
         if (ids !== null) {
           const found = await deps.brandReader.byIds(market, ids);
           const byId = new Map(found.map((row) => [row.id as string, row]));
@@ -219,10 +229,12 @@ export class BrandExport extends UseCase<BrandExportInput, BrandExportOutput, Br
             const row = byId.get(id);
             return row === undefined ? [] : [row];
           });
+          const compared = comparedOf(rows);
           return ok({
             rows,
             texts: await marksOf(rows),
-            similar: await similarOf(rows),
+            compared,
+            spellings: await spellingsOf(compared),
             total: rows.length,
           });
         }
@@ -239,10 +251,12 @@ export class BrandExport extends UseCase<BrandExportInput, BrandExportOutput, Br
             ? await deps.brandReader.count(market, filter)
             : rows.length;
         // A read that is refused as too large needs neither column.
+        const compared = total > BRAND_EXPORT_MAX_ROWS ? [] : comparedOf(rows);
         return ok({
           rows,
           texts: total > BRAND_EXPORT_MAX_ROWS ? new Map() : await marksOf(rows),
-          similar: total > BRAND_EXPORT_MAX_ROWS ? new Map() : await similarOf(rows),
+          compared,
+          spellings: await spellingsOf(compared),
           total,
         });
       },
@@ -254,6 +268,16 @@ export class BrandExport extends UseCase<BrandExportInput, BrandExportOutput, Br
     }
     const size = checkExportSize(unit.value.rows.length, unit.value.total);
     if (!size.ok) return size;
+    const { compared } = unit.value;
+    if (compared.length > BRAND_EXPORT_MAX_PROPOSALS) {
+      return err({
+        code: 'batch.too-large',
+        max: BRAND_EXPORT_MAX_PROPOSALS,
+        total: compared.length,
+      });
+    }
+    const similar = await similarBrandsAmong(unit.value.spellings, compared);
+    if (similar.capped) this.#logger.warn({ msg: 'catalog.similar-brands-capped' });
 
     const writable = deps.policy.locales(market).supported;
     return ok(
@@ -272,7 +296,7 @@ export class BrandExport extends UseCase<BrandExportInput, BrandExportOutput, Br
             return `${done} of ${total}`;
           },
           similar: (row) => {
-            const summary = similarSummaryOf(unit.value.similar.get(row.id));
+            const summary = similarSummaryOf(similar.byBrand.get(row.id));
             if (summary === null) return '';
             return summary.others === 0 ? summary.name : `${summary.name} +${summary.others}`;
           },
@@ -283,11 +307,13 @@ export class BrandExport extends UseCase<BrandExportInput, BrandExportOutput, Br
   }
 }
 
-/** The brands of the file, with their translations and similar brands when asked for. */
+/** The brands of the file, with what the optional columns need when asked for. */
 interface ExportRead {
   readonly rows: readonly BrandState[];
   readonly texts: ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>;
-  readonly similar: ReadonlyMap<Id<'Brand'>, readonly SimilarBrand[]>;
+  /** The proposals to compare for the `similar` column; none without it. */
+  readonly compared: readonly BrandState[];
+  readonly spellings: readonly BrandSpellings[];
   readonly total: number;
 }
 
