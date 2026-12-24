@@ -787,13 +787,13 @@
   { "name": "inventory.retire-sell-units", "rule": "system" },
   { "name": "languages.end-language-preview", "rule": "anonymous" },
   { "name": "languages.read-catalogue-version", "rule": "anonymous" },
-  { "name": "languages.read-language-preview", "rule": "anonymous" },
-  { "name": "languages.read-mail-catalogue", "rule": "system" },
   {
     "name": "languages.read-content-languages",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "languages.read-language-preview", "rule": "anonymous" },
+  { "name": "languages.read-mail-catalogue", "rule": "system" },
   { "name": "languages.read-market-languages", "rule": "anonymous" },
   { "name": "languages.read-page-texts", "rule": "anonymous" },
   { "name": "languages.read-translation-catalogue", "rule": "anonymous" },
