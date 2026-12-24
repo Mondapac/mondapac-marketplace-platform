@@ -52,6 +52,33 @@ describe('redemption domain', () => {
     expect(kindOfKey('0199-x')).toEqual({ kind: 'PROMOTION', promotionId: '0199-x' });
   });
 
+  it('leaves the reason of a delivery discount out of the comparison', () => {
+    const withReason = (reason: 'threshold' | 'both'): CalculationOutput => ({
+      ...output([]),
+      shipping: [
+        {
+          shippingId: 'sh',
+          gross: 800n,
+          discount: 800n,
+          net: 0n,
+          reason,
+          allocations: [
+            {
+              promotionId: 'free-shipping:BNE',
+              layer: 'SHIPPING',
+              amount: 800n,
+              sellerShare: 0n,
+              platformShare: 800n,
+            },
+          ],
+        },
+      ],
+    });
+    const summary = summaryOf(withReason('threshold'));
+    expect(summary.shipping[0]).not.toHaveProperty('reason');
+    expect(sameDiscounts(summary, summaryOf(withReason('both')))).toBe(true);
+  });
+
   it('takes the budget month in the Market zone, not in UTC', () => {
     // 31 Oct 14:30 UTC is already 1 Nov in Brisbane (UTC+10) and still 31 Oct in New York.
     const at = Temporal.Instant.from('2026-10-31T14:30:00Z');

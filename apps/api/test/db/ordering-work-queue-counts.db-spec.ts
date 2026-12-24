@@ -97,6 +97,7 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
           shipping: 0n,
           discount: 0n,
           shippingDiscount: 0n,
+          freeDeliveryReason: null,
           shippingTaxRateBps: null,
           shippingTax: null,
           shippingTaxInclusive: null,

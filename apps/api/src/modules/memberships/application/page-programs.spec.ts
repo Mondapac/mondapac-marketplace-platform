@@ -13,12 +13,14 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ProgramStatus } from '../domain/programs';
-import { plainContent, type VersionContent } from '../domain/version-content';
+import { plainContent, type PlanOffer, type VersionContent } from '../domain/version-content';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { facadeOf } from '../../../../test/support/memberships-facade';
+import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
+import { PurchaseLedger } from './testing/purchase-ledger';
 
 // What the store's pages may know of a program (build PR 1.4), in both Market fixtures: the public
 // sees live versions of a program that is on and nothing else; drafts need an admin who may read
@@ -75,6 +77,8 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
       unitOfWork: new FakeUnitOfWork(),
       memberships: new InMemoryMemberships(),
       planBuilder: builder,
+      members: new InMemoryMembers(),
+      purchases: new PurchaseLedger(),
       marketFacts,
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
@@ -112,7 +116,12 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
   const plan = async (
     n: number,
     versions: readonly VersionContent[],
-    more: { readonly retired?: boolean; readonly isDefault?: boolean } = {},
+    more: {
+      readonly retired?: boolean;
+      readonly isDefault?: boolean;
+      /** Of the live version, the last one. */
+      readonly offers?: readonly PlanOffer[];
+    } = {},
   ): Promise<Id<'MembershipPlan'>> => {
     const planId = id<'MembershipPlan'>(0x100 + n);
     await builder.addPlan(market, {
@@ -132,8 +141,11 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
         planId,
         number: index + 1,
         content,
+        offers: index === versions.length - 1 ? (more.offers ?? []) : [],
         publishedAt: T0,
         publishedBy: null,
+        reason: null,
+        appliesToMembers: false,
       });
     }
     return planId;
@@ -155,14 +167,13 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
     facadeOf(gate, deps).previewProgram(anyone(), admin, PROGRAM, 'en');
 
   it('answers the live version of each plan, in rank order, with its offers', async () => {
-    const second = await plan(2, [plainContent('Old name', []), plainContent('Pro', [])]);
-    const first = await plan(1, [plainContent('Start', [])], { isDefault: true });
     const price = money(3900n, currency);
     // The stored offer also says how many members it takes, which the public never reads.
     const stored = { amountMinor: 3900, currency };
-    builder.offers.set(id(0x1000 + 2 * 16 + 1), [
-      { kind: 'fee', price: stored, months: 1, trialDays: 30, capacity: 50 },
-    ]);
+    const second = await plan(2, [plainContent('Old name', []), plainContent('Pro', [])], {
+      offers: [{ kind: 'fee', price: stored, months: 1, trialDays: 30, capacity: 50 }],
+    });
+    const first = await plan(1, [plainContent('Start', [])], { isDefault: true });
     const answer = await read();
     expect(answer).toEqual({
       id: PROGRAM,

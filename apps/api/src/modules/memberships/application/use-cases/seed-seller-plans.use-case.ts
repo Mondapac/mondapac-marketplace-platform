@@ -9,7 +9,7 @@ import { benefitsOfRows, sameBenefits, withNewerRows } from '../../domain/seller
 import { plainContent } from '../../domain/version-content';
 import { publishBenefits } from '../live-plans';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import type { MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
 
 export interface SeedSellerPlansResult {
   /** Plans this run made with their version 1; 0 when the Market had its program. */
@@ -109,6 +109,9 @@ export class SeedSellerPlans extends UseCase<
           content: plainContent(plan.name, benefitsOfRows(plan.code, rows)),
           publishedAt: now,
           publishedBy: null,
+          offers: [],
+          reason: null,
+          appliesToMembers: false,
         }));
       // The program is new in this unit, so nothing can hold these keys: commit nothing.
       if (!written) throw new Error('memberships.seed-seller-plans: a new plan was not written');

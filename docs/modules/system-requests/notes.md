@@ -120,6 +120,11 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
   once the Market has journals is `changed-since`. A switch to `paused` or `frozen` is a stop and
   opens no request; a revert never lifts a stop (restoring `active` over `paused` or `frozen` is
   `not-permitted`, and the request stays open).
+- **memberships** (area money): `memberships.plan-publish` (subject = plan id) and
+  `memberships.program-status` (subject = program id), only for programs that are on or being turned
+  on. A revert publishes the version before as a new version, cancels a schedule that has not started,
+  or turns the program off again; a plan's first version cannot be taken back (`gone`). Details:
+  `docs/modules/memberships/notes.md`, "Publishing".
 - **catalog** (area `catalogue`, on by default, risk medium): field edits of existing PLATFORM
   catalogue structure. Three kinds, each with the id of the record as subject:
   `catalog.category-details` (names, short descriptions, keywords per locale, SEO, show in menu),

@@ -19,8 +19,8 @@ const sameName = (a: string, b: string): boolean =>
 /**
  * «Restore…» of an archived brand (never of a merged one: only Undo brings that back). It says
  * where the brand goes (live again, or back to Proposed when it was never approved). A refusal
- * because another brand took the name or a spelling names that brand and links to it. The success
- * toast counts the typed names that wait under Unlinked names, with Open.
+ * because another brand took the name or a spelling names that brand, links to it and, when it is
+ * live, offers to merge this brand into it. The success toast counts the typed names that wait under Unlinked names, with Open.
  */
 export function BrandRestoreDialog({
   brand,
@@ -28,12 +28,15 @@ export function BrandRestoreDialog({
   onClose,
   onDone,
   onStale,
+  onMerge,
 }: {
   readonly brand: BrandRow;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onDone: () => void;
   readonly onStale: () => void;
+  /** Opens the merge dialog with the brand that took the name or spelling picked. */
+  readonly onMerge: (targetId: string) => void;
 }) {
   const t = useTranslations('brands.restore');
   const tr = useTranslations();
@@ -60,7 +63,8 @@ export function BrandRestoreDialog({
     onDone();
   }
 
-  const [other] = problem?.others ?? [];
+  // Two brands may share a name: a live one, when there is one, can take this brand.
+  const other = problem?.others.find(({ live }) => live) ?? problem?.others[0];
   const taken = problem?.alias ?? null;
   return (
     <Dialog
@@ -90,6 +94,7 @@ export function BrandRestoreDialog({
           <Banner tone="critical" title={t('refused')}>
             <p className="m-0">
               {t.rich(sameName(taken, other.name) ? 'taken-name' : 'taken-spelling', {
+                merge: other.live ? 'yes' : 'no',
                 taken,
                 other: other.name,
                 link: (chunks) => (
@@ -99,6 +104,11 @@ export function BrandRestoreDialog({
                 ),
               })}
             </p>
+            {other.live ? (
+              <Button className="mt-2" variant="secondary" onClick={() => onMerge(other.id)}>
+                {t('merge', { other: other.name })}
+              </Button>
+            ) : null}
           </Banner>
         ) : (
           <Banner tone="critical">{tr(problem.key)}</Banner>

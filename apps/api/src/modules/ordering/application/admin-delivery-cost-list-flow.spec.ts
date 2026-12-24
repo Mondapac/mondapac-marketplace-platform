@@ -146,6 +146,8 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
     buyerPaid: money(1300),
     total: money(5000),
     refunded: money(0),
+    courierBooked: true,
+    deliveryAttention: null,
     costOverCap: false,
     ...overrides,
   });
@@ -213,6 +215,7 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
     };
     await bad({ tab: 'nope' }, 'tab', 'value');
     await bad({ sort: 'total' }, 'sort', 'value');
+    await bad({ sort: 'buyer-paid' }, 'sort', 'value');
     await bad({ deliveryMethod: 'pickup' }, 'deliveryMethod', 'value');
     await bad({ fleet: 'Not A Fleet' }, 'fleet', 'format');
     await bad({ sellerId: 'x' }, 'sellerId', 'format');
@@ -270,8 +273,9 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
     const [first] = result.value.rows;
     expect(first?.storeName).toBe('Store One');
     expect(first?.extra?.absorbed).toEqual(money(400));
-    // 300 margin - 400 absorbed - 100 fees: the platform lost money on this delivery.
+    // 1300 paid - 1400 for the booked fleet - 100 fees: the platform lost money on this delivery.
     expect(first?.net).toEqual(money(-200));
+    expect(first?.netStatus).toBe('known');
     expect(first?.stage).toBe('to-prepare');
     expect(first?.actions).toEqual(['view-order']);
     expect(result.value.costsAvailable).toBe(true);
@@ -296,6 +300,20 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
     expect(result.value.rows[0]?.net).toEqual(row.margin);
   });
 
+  it('says why a row has no net, and never a zero', async () => {
+    const { list, reader, context } = setup();
+    reader.records = [
+      record({ courierBooked: false }),
+      record({ courierBooked: false, cancelledAt: T0, buyerPaid: money(0) }),
+    ];
+    const result = await list.execute(context, {});
+    if (!result.ok) throw new Error('refused');
+    expect(result.value.rows.map((row) => [row.net, row.netStatus])).toEqual([
+      [null, 'waiting'],
+      [null, 'not-counted'],
+    ]);
+  });
+
   it('never fails the list when shipping is refused or down', async () => {
     const { list, reader, costReader, context } = setup();
     reader.records = [record()];
@@ -307,6 +325,7 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery cost list in market %s', (c
     expect(denied.value.rows[0]).toMatchObject({
       extra: null,
       net: null,
+      netStatus: null,
       fleetPrice: null,
       margin: null,
     });
@@ -367,17 +386,105 @@ describe('deliveryNet', () => {
     overCap: false,
     feesPaid: null,
   };
-  it('is the margin less what was absorbed and the fees', () => {
-    expect(deliveryNet(m(300), none)).toEqual(m(300));
-    expect(deliveryNet(m(300), { ...none, absorbed: m(100), feesPaid: m(50) })).toEqual(m(150));
+  type Facts = Parameters<typeof deliveryNet>[0];
+  /** A delivered part: the buyer paid 1300, the fleet quoted 1000. */
+  const part = (over: Partial<Facts> = {}): Facts => ({
+    buyerPaid: m(1300),
+    fleetPrice: m(1000),
+    fulfilment: 'delivered',
+    cancelledAt: null,
+    total: m(5000),
+    refunded: m(0),
+    courierBooked: true,
+    deliveryAttention: null,
+    ...over,
   });
-  it('is unknown when a fallback happened but what it absorbed is unknown', () => {
-    const fallback = { ...none, fallbackFleet: 'uber_direct', feesPaid: m(50) };
-    expect(deliveryNet(m(300), fallback)).toBeNull();
-    expect(deliveryNet(m(300), { ...fallback, absorbed: m(0) })).toEqual(m(250));
+  const known = (amount: number) => ({ status: 'known', amount: m(amount) });
+  const no = (status: string) => ({ status, amount: null });
+  const fallback = (price: number | null, absorbed: number | null): DeliveryCostExtra => ({
+    ...none,
+    fallbackFleet: 'zoom2u',
+    bookedPrice: price === null ? null : m(price),
+    absorbed: absorbed === null ? null : m(absorbed),
   });
-  it('is unknown without shipping, and never mixes currencies', () => {
-    expect(deliveryNet(m(300), null)).toBeNull();
-    expect(deliveryNet(m(300), { ...none, absorbed: m(100, 'JPY') })).toBeNull();
+
+  it('is what the buyer paid less the quote and the fees', () => {
+    expect(deliveryNet(part(), none)).toEqual(known(300));
+    expect(deliveryNet(part(), { ...none, feesPaid: m(50) })).toEqual(known(250));
+  });
+
+  it('is a loss of the whole courier cost when delivery was free or was given back', () => {
+    expect(deliveryNet(part({ buyerPaid: m(0) }), none)).toEqual(known(-1000));
+    expect(deliveryNet(part({ buyerPaid: m(800) }), none)).toEqual(known(-200));
+  });
+
+  it("uses the booked fleet's own price, dearer or cheaper than the quote", () => {
+    expect(deliveryNet(part(), fallback(1400, 400))).toEqual(known(-100));
+    // The stored difference stops at zero; the saving is still counted.
+    expect(deliveryNet(part(), fallback(700, 0))).toEqual(known(600));
+  });
+
+  it('is unknown when the price of the booked fleet could not be read', () => {
+    expect(deliveryNet(part(), { ...fallback(null, null), feesPaid: m(50) })).toEqual(
+      no('unknown'),
+    );
+  });
+
+  it('waits while no courier is booked', () => {
+    const open = part({ fulfilment: 'to-ship', courierBooked: false });
+    expect(deliveryNet(open, none)).toEqual(no('waiting'));
+    expect(deliveryNet({ ...open, deliveryAttention: 'no-carrier' }, none)).toEqual(no('waiting'));
+    expect(deliveryNet({ ...open, courierBooked: true }, none)).toEqual(known(300));
+  });
+
+  it('knows a courier was booked from the parcel or the fallback when the note was missed', () => {
+    const missed = part({ courierBooked: false });
+    expect(deliveryNet(missed, none)).toEqual(known(300));
+    expect(deliveryNet({ ...missed, fulfilment: 'shipped' }, none)).toEqual(known(300));
+    expect(deliveryNet({ ...missed, fulfilment: 'to-ship' }, fallback(1200, 200))).toEqual(
+      known(100),
+    );
+  });
+
+  it.each([
+    ['cancelled', { cancelledAt: T0 }],
+    ['refunded in full', { refunded: m(5000) }],
+  ])('does not count a part %s before a courier was booked', (_name, closed) => {
+    const row = part({ fulfilment: 'to-ship', courierBooked: false, buyerPaid: m(0), ...closed });
+    expect(deliveryNet(row, none)).toEqual(no('not-counted'));
+  });
+
+  it('costs only the fees when the part was cancelled after a courier was booked', () => {
+    const row = part({ fulfilment: 'to-ship', cancelledAt: T0, buyerPaid: m(0) });
+    expect(deliveryNet(row, none)).toEqual(known(0));
+    expect(deliveryNet(row, { ...none, feesPaid: m(450) })).toEqual(known(-450));
+    expect(deliveryNet(row, { ...fallback(1400, 400), feesPaid: m(450) })).toEqual(known(-450));
+  });
+
+  it('keeps the whole cost when the money went back after the parcel left', () => {
+    const row = part({ fulfilment: 'shipped', refunded: m(5000), buyerPaid: m(0) });
+    expect(deliveryNet(row, none)).toEqual(known(-1000));
+  });
+
+  it('waits for another courier when the fleet cancelled, and costs the fees once closed', () => {
+    const gone = part({ fulfilment: 'to-ship', deliveryAttention: 'carrier-cancelled' });
+    expect(deliveryNet(gone, none)).toEqual(no('waiting'));
+    expect(deliveryNet({ ...gone, deliveryAttention: 'no-carrier' }, none)).toEqual(no('waiting'));
+    const closed = { ...gone, refunded: m(5000), buyerPaid: m(0) };
+    expect(deliveryNet(closed, { ...none, feesPaid: m(200) })).toEqual(known(-200));
+  });
+
+  it.each(['carrier-unknown', 'cancel-unknown'] as const)(
+    'is unknown when the fleet never answered (%s)',
+    (deliveryAttention) => {
+      const row = part({ fulfilment: 'to-ship', cancelledAt: T0, deliveryAttention });
+      expect(deliveryNet(row, none)).toEqual(no('unknown'));
+      expect(deliveryNet(part({ deliveryAttention }), none)).toEqual(known(300));
+    },
+  );
+
+  it('is not available without shipping, and never mixes currencies', () => {
+    expect(deliveryNet(part(), null)).toBeNull();
+    expect(deliveryNet(part(), { ...none, feesPaid: m(100, 'JPY') })).toEqual(no('unknown'));
   });
 });

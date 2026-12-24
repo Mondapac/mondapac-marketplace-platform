@@ -6,7 +6,7 @@ import { withBenefit, withNewerRows } from '../domain/seller-plan-benefits';
 import type { BenefitUse } from '../domain/version-content';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import type { PlanEntitlementRecord } from './ports/memberships.repository';
-import type { LivePlan } from './ports/plan-builder.repository';
+import type { LivePlan, LiveVersion } from './ports/plan-builder.repository';
 
 // The live versions of the seller plans (ADR-0063): the read behind the entitlement answer, and the
 // publish behind today's page while both sets of tables are written.
@@ -30,9 +30,9 @@ export async function livePlanFor(
 export function planRefOf(
   deps: MembershipsDependencies,
   market: MarketContext,
-  plan: LivePlan,
+  plan: Pick<LivePlan, 'id' | 'key'> & { readonly version: LiveVersion | null },
 ): PlanRef {
-  const names = plan.version.content.presentation?.names;
+  const names = plan.version?.content.presentation?.names;
   return {
     id: plan.id,
     key: plan.key,
@@ -49,17 +49,17 @@ export async function publishBenefits(
   at: Temporal.Instant,
   by: Id<'Account'> | null,
 ): Promise<number | null> {
-  // Offers are fixed with their version and this path cannot carry them over. No seller plan has
-  // one before phase 5, when today's page is gone (build PR 0.4).
-  if (live.version.offers.length > 0) return null;
   const number = live.version.number + 1;
   const added = await deps.planBuilder.addPublishedVersion(market, {
     id: deps.ids.next<'MembershipPlanVersion'>(),
     planId: live.id,
     number,
     content: { ...live.version.content, benefits },
+    offers: live.version.offers,
     publishedAt: at,
     publishedBy: by,
+    reason: null,
+    appliesToMembers: false,
   });
   return added ? number : null;
 }

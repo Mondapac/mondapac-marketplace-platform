@@ -1309,6 +1309,40 @@ describe('relay allowlist for seller decisions', () => {
     expect(fetcher.mock.calls.length).toBe(calls);
   });
 
+  it('relays the plan builder on its exact methods, and no publish or program switch', async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
+    const send = (method: string, path: string) =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/memberships/admin/${path}`, {
+          method,
+          headers: sameOrigin,
+        }),
+        `memberships/admin/${path}`.split('/'),
+        fetcher,
+      );
+    expect((await send('POST', 'programs')).status).toBe(200);
+    expect((await send('GET', `programs/${ID}`)).status).toBe(200);
+    expect((await send('POST', `programs/${ID}/plans`)).status).toBe(200);
+    expect((await send('PUT', `plans/${ID}/draft`)).status).toBe(200);
+    const calls = fetcher.mock.calls.length;
+    for (const [method, path] of [
+      ['GET', 'programs/not-a-uuid'],
+      ['PUT', `programs/${ID}`],
+      ['DELETE', `programs/${ID}`],
+      ['POST', `programs/${ID}/status`],
+      ['GET', `programs/${ID}/plans`],
+      ['POST', 'programs/not-a-uuid/plans'],
+      ['PUT', 'plans/pro/draft'],
+      ['POST', `plans/${ID}/draft`],
+      ['DELETE', `plans/${ID}/draft`],
+      ['POST', `plans/${ID}/publish`],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(404);
+    }
+    expect(fetcher.mock.calls.length).toBe(calls);
+  });
+
   it('relays the refund caps on their exact methods, with only the seller id and version in a query', async () => {
     const caps = 'ordering/admin/refund-limits';
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
@@ -7326,6 +7360,30 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
     const turnOff = 'languages/admin/languages/fa/turn-off';
     expect((await relay(config, send(turnOff, large), path(turnOff), upstream)).status).toBe(413);
     expect(upstream).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('relay of a courier invoice file', () => {
+  const target = 'shipping/admin/courier-invoices/file-columns';
+  const file = (bytes: number) => JSON.stringify({ fleet: 'uber_direct', data: 'A'.repeat(bytes) });
+
+  it('carries a 5 MiB file as base64 and nothing larger', async () => {
+    const upstream = upstreamOk();
+    const send = (body: string) =>
+      relay(config, post(target, sameOrigin, body), target.split('/'), upstream);
+    expect((await send(file(7 * 1024 * 1024))).status).toBe(200);
+    expect((await send(file(7_300 * 1024))).status).toBe(413);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${target}`);
+  });
+
+  it('is a same-origin POST of that one path', async () => {
+    const upstream = upstreamOk();
+    const other = 'shipping/admin/courier-invoices/file-columns/extra';
+    expect((await relay(config, post(other), other.split('/'), upstream)).status).toBe(404);
+    const foreign = post(target, { host: 'admin.localhost:3002' });
+    expect((await relay(config, foreign, target.split('/'), upstream)).status).toBe(403);
+    expect(upstream).not.toHaveBeenCalled();
   });
 });
 

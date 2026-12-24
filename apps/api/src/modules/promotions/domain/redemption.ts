@@ -71,7 +71,9 @@ export function budgetMonthOf(at: Temporal.Instant, timeZone: string): string {
 /**
  * The discounts of a quote in a form two quotes can be compared by: per promotion, per line and per
  * shipping charge, each with its funding split, sorted. What checkout stored on the order must be
- * exactly what the redemption writes, so this is the contract between the two.
+ * exactly what the redemption writes, so this is the contract between the two. The reason of a
+ * delivery discount is left out on purpose: it is a label for reports, and a changed label with the
+ * same amounts must never cancel an order.
  */
 export interface DiscountSummary {
   readonly applied: readonly {

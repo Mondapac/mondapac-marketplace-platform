@@ -719,6 +719,279 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
       expect(out.totals.shippingDiscount).toBe(800n);
     });
 
+    describe('the reason of a delivery discount', () => {
+      // The free delivery amount has its own key; every other promotion is an offer.
+      const threshold = { ...free, id: 'free-shipping:Z1' };
+      const offer = { ...free, id: '0199-offer', minSpend: 1000n };
+      const reasons = (
+        goods: bigint,
+        promotions: CalculationPromotion[],
+        over: Partial<CalculationInput> = {},
+      ) =>
+        run(market, {
+          lines: [line('l1', 's1', goods)],
+          shipping: [charge('sh', 800n)],
+          promotions,
+          ...over,
+        }).shipping.map((s) => [s.discount, s.reason]);
+
+      it('is null without a delivery discount', () => {
+        expect(reasons(999n, [threshold, offer])).toEqual([[0n, null]]);
+        expect(reasons(6000n, [])).toEqual([[0n, null]]);
+        expect(reasons(6000n, [threshold], { shipping: [charge('sh', 0n)] })).toEqual([[0n, null]]);
+      });
+
+      it('names the free delivery amount, or the offer when the goods are below it', () => {
+        expect(reasons(5000n, [threshold])).toEqual([[800n, 'threshold']]);
+        expect(reasons(4999n, [threshold, offer])).toEqual([[800n, 'offer']]);
+      });
+
+      it('names an entered code as an offer, and never one that was not entered', () => {
+        const code = { ...offer, code: 'SHIP' };
+        expect(reasons(2000n, [threshold, code], { code: 'SHIP' })).toEqual([[800n, 'offer']]);
+        expect(reasons(6000n, [threshold, code])).toEqual([[800n, 'threshold']]);
+      });
+
+      it('is both when each alone gives the discount, whichever id pays for it', () => {
+        expect(reasons(6000n, [threshold, offer])).toEqual([[800n, 'both']]);
+        // This id sorts after the free delivery amount's, so the threshold pays.
+        expect(reasons(6000n, [threshold, { ...offer, id: 'zz-offer' }])).toEqual([[800n, 'both']]);
+      });
+
+      it('leaves out an offer that alone gives less than the discount', () => {
+        const cheaper = { ...offer, reward: { kind: 'FIXED', amount: 300n } } as const;
+        expect(reasons(6000n, [threshold, cheaper])).toEqual([[800n, 'threshold']]);
+        expect(reasons(2000n, [threshold, cheaper])).toEqual([[300n, 'offer']]);
+        const spent = { ...offer, id: 'zz-offer', budgetRemaining: 100n };
+        expect(reasons(6000n, [threshold, spent])).toEqual([[800n, 'threshold']]);
+      });
+
+      it('is told for each delivery of the order on its own', () => {
+        const perSeller = { ...threshold, perSellerMinSpend: new Map([['s1', 3000n]]) };
+        const out = run(market, {
+          lines: [line('l1', 's1', 3000n), line('l2', 's2', 100n), line('l3', 's3', 100n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 700n, 's2'), charge('c', 600n, 's3')],
+          promotions: [perSeller, { ...offer, sellerIds: ['s2'] }],
+        });
+        expect(out.shipping.map((s) => [s.shippingId, s.reason])).toEqual([
+          ['a', 'threshold'],
+          ['b', 'offer'],
+          ['c', null],
+        ]);
+      });
+
+      it('names only the offer when it is used alone (not combinable)', () => {
+        const alone = { ...offer, combinable: false };
+        expect(reasons(4999n, [threshold, alone])).toEqual([[800n, 'offer']]);
+        // A tie goes to the combinable stack, where the offer is not a candidate.
+        expect(reasons(6000n, [threshold, alone])).toEqual([[800n, 'threshold']]);
+      });
+    });
+
+    describe('offers with a cap or a budget', () => {
+      const threshold = { ...free, id: 'free-shipping:Z1' };
+      // The id sorts before the free delivery amount's, so a tie would go to this offer.
+      const capped = { ...free, id: '0199-offer', minSpend: 1000n, capAmount: 500n };
+      const deliveries = (out: CalculationOutput) =>
+        out.shipping.map((s) => [
+          s.shippingId,
+          s.discount,
+          s.reason,
+          s.allocations.map((a) => a.promotionId),
+        ]);
+
+      it.each([
+        ['a cap', { capAmount: 500n }],
+        ['a limit per order', { capAmount: null, maxPerOrder: 500n }],
+        ['a budget that is nearly spent', { capAmount: null, budgetRemaining: 500n }],
+        ['a budget that is spent', { capAmount: null, budgetRemaining: 0n }],
+      ])('never takes the place of free delivery: %s', (_name, limit) => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 6000n)],
+          shipping: [charge('sh', 800n)],
+          promotions: [threshold, { ...capped, ...limit }],
+        });
+        expect(deliveries(out)).toEqual([['sh', 800n, 'threshold', ['free-shipping:Z1']]]);
+        expect(out.totals.payable).toBe(6000n);
+      });
+
+      it('answers an entered code as not applied when free delivery is worth more', () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 6000n)],
+          shipping: [charge('sh', 800n)],
+          promotions: [threshold, { ...capped, code: 'SHIP' }],
+          code: 'SHIP',
+        });
+        expect(out.totals.shippingNet).toBe(0n);
+        expect(out.code).toBe('NOT_APPLIED');
+      });
+
+      it('still pays below the free delivery amount, up to its cap', () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 4999n)],
+          shipping: [charge('sh', 800n)],
+          promotions: [threshold, capped],
+        });
+        expect(deliveries(out)).toEqual([['sh', 500n, 'offer', ['0199-offer']]]);
+      });
+
+      it('names both when the cap is exactly the delivery price', () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 6000n)],
+          shipping: [charge('sh', 800n)],
+          promotions: [threshold, { ...capped, capAmount: 800n }],
+        });
+        expect(out.shipping.map((s) => [s.discount, s.reason])).toEqual([[800n, 'both']]);
+      });
+
+      it('loses to a smaller offer that gives more after the cap', () => {
+        const plain = { ...free, id: 'zz-offer', reward: { kind: 'FIXED', amount: 600n } } as const;
+        const out = run(market, {
+          lines: [line('l1', 's1', 6000n)],
+          shipping: [charge('sh', 800n)],
+          promotions: [capped, plain],
+        });
+        expect(deliveries(out)).toEqual([['sh', 600n, 'offer', ['zz-offer']]]);
+      });
+
+      it('frees every delivery of an order of several sellers that reaches the amount', () => {
+        // One cap covers one delivery but not both: before, both went to the offer and were cut.
+        const out = run(market, {
+          lines: [line('l1', 's1', 3000n), line('l2', 's2', 3000n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 700n, 's2')],
+          promotions: [threshold, { ...capped, capAmount: 800n }],
+        });
+        expect(out.shipping.map((s) => s.discount)).toEqual([800n, 700n]);
+        expect(out.totals.shippingNet).toBe(0n);
+      });
+
+      it('shares the cap over the deliveries that only the offer pays for', () => {
+        const out = run(market, {
+          lines: [line('l1', 's1', 600n), line('l2', 's2', 600n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 200n, 's2')],
+          promotions: [threshold, capped],
+        });
+        expect(deliveries(out)).toEqual([
+          ['a', 400n, 'offer', ['0199-offer']],
+          ['b', 100n, 'offer', ['0199-offer']],
+        ]);
+      });
+
+      it('keeps the cap for the seller whose delivery is not free already', () => {
+        const perSeller = { ...threshold, perSellerMinSpend: new Map([['s1', 3000n]]) };
+        const out = run(market, {
+          lines: [line('l1', 's1', 3000n), line('l2', 's2', 100n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 700n, 's2')],
+          promotions: [perSeller, { ...capped, capAmount: 700n }],
+        });
+        expect(deliveries(out)).toEqual([
+          ['a', 800n, 'threshold', ['free-shipping:Z1']],
+          ['b', 700n, 'offer', ['0199-offer']],
+        ]);
+      });
+
+      it('gives a delivery the smaller offer when the cap is worth more on another', () => {
+        // Alone, 'a' would take the capped offer (800 of 800) over 500; together that leaves 'b'
+        // nothing (800 in all), while 500 for 'a' and the cap for 'b' give 1300.
+        const plain = {
+          ...free,
+          id: 'zz-offer',
+          sellerIds: ['s1'],
+          reward: { kind: 'FIXED', amount: 500n },
+        } as const;
+        const out = run(market, {
+          lines: [line('l1', 's1', 6000n), line('l2', 's2', 100n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 800n, 's2')],
+          promotions: [{ ...capped, capAmount: 800n }, plain],
+        });
+        expect(out.shipping.map((s) => s.discount)).toEqual([500n, 800n]);
+      });
+
+      it('gives the most any choice of one offer per delivery can give, in any input order', () => {
+        let seed = 20261224;
+        const next = (n: number) => {
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          return Math.floor((seed / 2147483648) * n);
+        };
+        for (let round = 0; round < 300; round++) {
+          const shipping = Array.from({ length: 1 + next(4) }, (_, i) =>
+            charge(`c${i}`, BigInt(next(9) * 100), `s${i}`),
+          );
+          const promotions = Array.from({ length: 1 + next(3) }, (_, i) =>
+            promo({
+              id: i === 0 ? 'free-shipping:Z1' : `${next(2) === 0 ? 'a' : 'z'}-offer-${i}`,
+              type: 'FREE_SHIPPING',
+              layer: 'SHIPPING',
+              reward:
+                next(2) === 0
+                  ? { kind: 'PERCENT', bps: 10000 }
+                  : { kind: 'FIXED', amount: BigInt(100 + next(7) * 100) },
+              capAmount: i > 0 && next(3) > 0 ? BigInt(next(12) * 100) : null,
+              sellerIds: next(2) === 0 ? null : shipping.slice(next(2)).map((c) => c.sellerId!),
+            }),
+          );
+          const gives = (p: CalculationPromotion, c: ShippingCharge): bigint => {
+            if (p.sellerIds !== null && !p.sellerIds.includes(c.sellerId!)) return 0n;
+            const wanted = p.reward.kind === 'PERCENT' ? c.amount : p.reward.amount;
+            return wanted < c.amount ? wanted : c.amount;
+          };
+          // Every choice of one offer per delivery, each offer held to its cap.
+          const best = (index: number, used: readonly bigint[]): bigint => {
+            if (index === shipping.length) {
+              return used.reduce((sum, amount, i) => {
+                const cap = promotions[i]!.capAmount;
+                return sum + (cap !== null && cap < amount ? cap : amount);
+              }, 0n);
+            }
+            return promotions
+              .map((p, i) =>
+                best(
+                  index + 1,
+                  used.map((amount, j) => (i === j ? amount + gives(p, shipping[index]!) : amount)),
+                ),
+              )
+              .reduce((a, b) => (a > b ? a : b));
+          };
+          const lines = shipping.map((c, i) => line(`l${i}`, c.sellerId!, 100n));
+          const out = run(market, { lines, shipping, promotions });
+          expect(out.totals.shippingDiscount).toBe(
+            best(
+              0,
+              promotions.map(() => 0n),
+            ),
+          );
+          for (const applied of out.applied) {
+            const cap = promotions.find((p) => p.id === applied.promotionId)!.capAmount;
+            if (cap !== null) expect(applied.amount <= cap).toBe(true);
+          }
+          const reversed = run(market, {
+            lines,
+            shipping: [...shipping].reverse(),
+            promotions: [...promotions].reverse(),
+          });
+          expect(reversed).toEqual(out);
+        }
+      });
+
+      it('never gives less than the unlimited offer on the largest order, with more choices than it keeps', () => {
+        const shipping = Array.from({ length: 50 }, (_, i) =>
+          charge(`c${String(i).padStart(2, '0')}`, BigInt(701 + i * 37), `s${i}`),
+        );
+        const cheaper = { ...threshold, reward: { kind: 'FIXED', amount: 600n } } as const;
+        const offers = Array.from({ length: 8 }, (_, i) => ({
+          ...capped,
+          id: `offer-${i}`,
+          capAmount: BigInt(3001 + i * 997),
+        }));
+        const out = run(market, {
+          lines: [line('l1', 's1', 6000n)],
+          shipping,
+          promotions: [cheaper, ...offers],
+        });
+        expect(out.totals.shippingDiscount >= 50n * 600n).toBe(true);
+      });
+    });
+
     describe('per seller', () => {
       // s1 has its own number (30.00); s2 uses the default (50.00 = minSpend).
       const perSeller = {
@@ -2081,6 +2354,7 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
         expect(out.totals.sellerShare).toBe(sellerShare);
         expect(out.totals.platformShare).toBe(platformShare);
         for (const s of out.shipping) {
+          expect(s.reason === null).toBe(s.discount === 0n);
           expect(s.net).toBeGreaterThanOrEqual(0n);
           expect(s.discount + s.net).toBe(s.gross);
         }

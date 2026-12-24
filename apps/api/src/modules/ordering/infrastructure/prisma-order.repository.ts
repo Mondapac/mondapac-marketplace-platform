@@ -26,6 +26,7 @@ import { isOrderReferenceCode } from '../domain/order-reference';
 import type {
   CancelKind,
   CancelReason,
+  FreeDeliveryReason,
   Fulfilment,
   LedgerState,
   OrderLine,
@@ -83,6 +84,7 @@ interface OrderRow {
     readonly shippingAmount: bigint;
     readonly discountAmount: bigint;
     readonly shippingDiscountAmount: bigint;
+    readonly freeDeliveryReason: string | null;
     readonly shippingTaxRateBps: number | null;
     readonly shippingTaxAmount: bigint | null;
     readonly shippingTaxInclusive: boolean | null;
@@ -152,6 +154,7 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
   shipping: s.shippingAmount,
   discount: s.discountAmount,
   shippingDiscount: s.shippingDiscountAmount,
+  freeDeliveryReason: s.freeDeliveryReason as FreeDeliveryReason | null,
   shippingTaxRateBps: s.shippingTaxRateBps,
   shippingTax: s.shippingTaxAmount,
   shippingTaxInclusive: s.shippingTaxInclusive,
@@ -428,6 +431,7 @@ export class PrismaOrderRepository implements OrderRepository {
         shippingAmount: s.shipping,
         discountAmount: s.discount,
         shippingDiscountAmount: s.shippingDiscount,
+        freeDeliveryReason: s.freeDeliveryReason,
         shippingTaxRateBps: s.shippingTaxRateBps,
         shippingTaxAmount: s.shippingTax,
         shippingTaxInclusive: s.shippingTaxInclusive,

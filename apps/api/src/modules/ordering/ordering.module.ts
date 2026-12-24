@@ -252,6 +252,11 @@ import { SellerViewCounterOrders } from './application/use-cases/seller-view-cou
 import { WaitingOrderCounts } from './application/use-cases/waiting-order-counts.use-case';
 import { SellerViewWaitingOrders } from './application/use-cases/seller-view-waiting-orders.use-case';
 import { REPORTING_CHANGES_READER } from './application/ports/reporting-changes.reader';
+import {
+  DELIVERY_REPORT_READER,
+  type DeliveryReportReader,
+} from './application/ports/delivery-report.reader';
+import { DeliveryReportFactsQuery } from './application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
 import type { ReportingChangesDependencies } from './application/reporting-changes';
 import { RefundsSucceededQuery } from './application/use-cases/refunds-succeeded.use-case';
@@ -1363,6 +1368,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ) => new type(gate, { unitOfWork, changes }),
     })),
     {
+      provide: DeliveryReportFactsQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ReportingChangesDependencies['unitOfWork'],
+        deliveries: DeliveryReportReader,
+      ) => new DeliveryReportFactsQuery(gate, { unitOfWork, deliveries }),
+    },
+    {
       provide: ORDERING_REPORTING_FACADE,
       inject: [
         SellerOrderReportFactsQuery,
@@ -1370,6 +1384,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         SellerOrdersChangedQuery,
         RefundsSucceededQuery,
         CheckoutsStartedQuery,
+        DeliveryReportFactsQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1377,6 +1392,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerOrders: SellerOrdersChangedQuery,
         refunds: RefundsSucceededQuery,
         checkouts: CheckoutsStartedQuery,
+        deliveries: DeliveryReportFactsQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1384,6 +1400,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           sellerOrders,
           refunds,
           checkouts,
+          deliveries,
         ),
     },
     {

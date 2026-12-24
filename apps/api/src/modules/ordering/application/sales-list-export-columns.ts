@@ -362,7 +362,7 @@ export const DELIVERY_COST_EXPORT_COLUMNS: readonly Column<DeliveryCostRow>[] = 
   {
     key: 'net',
     fixed: false,
-    headers: moneyHeaders('Net (margin less absorbed and fees)'),
+    headers: moneyHeaders('Net (buyer paid less courier cost)'),
     cells: (row) => moneyCells(row.net),
   },
   {

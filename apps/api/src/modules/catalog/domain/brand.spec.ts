@@ -460,6 +460,36 @@ describe('Brand merge rules', () => {
     });
   });
 
+  it('takes an archived source whose name or spelling the target took, and Undo leaves it archived', () => {
+    const archived = active(1).archive({ now: T1, reason: 'Closed' });
+    if (!archived.ok) throw new Error('archive');
+    const merged = archived.value.mergeInto({
+      target: target().state,
+      takenByTarget: true,
+      now: T1,
+    });
+    if (!merged.ok) throw new Error(merged.error.code);
+    expect(merged.value.state).toMatchObject({
+      status: 'archived',
+      mergedIntoId: brandId(2),
+      archiveReason: 'Closed',
+    });
+    const undone = merged.value.undoMerge({
+      targetId: brandId(2),
+      priorStatus: 'archived',
+      now: T1,
+    });
+    expect(undone.ok && undone.value.state).toMatchObject({
+      status: 'archived',
+      mergedIntoId: null,
+      archiveReason: 'Closed',
+    });
+    // Merged already: what a third brand took changes nothing.
+    expect(
+      merged.value.mergeInto({ target: target(3).state, takenByTarget: true, now: T1 }),
+    ).toEqual({ ok: false, error: { code: 'brand.merge-source-archived' } });
+  });
+
   it('keeps the source name as an alias unless the target already has that spelling', () => {
     expect(aliasForMergedName('ACME', 'Acme Foods')).toBe('ACME');
     expect(aliasForMergedName('ACME', 'Acme')).toBeNull();

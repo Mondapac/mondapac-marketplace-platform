@@ -2314,7 +2314,7 @@ Feature sets is its own page in the admin Catalogue menu, right after Attributes
 
 ## Admin Brands management v2, phase 1: the list (19 Dec 2026)
 
-Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five phases, one at a time.
+Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five phases, one at a time. The brands upgrade (24 Dec 2026, sections «Admin Brands upgrade» below) changed parts of these screens and rules; where the two differ, the upgrade holds.
 
 - `GET /catalog/admin/brands` rows now carry `productCount` (published products of the request's Market), `sellerCount` (distinct owner sellers of those products), `aliasCount`, `proposedBySellerName` (the store name from sellers; null when unknown) and `mergedIntoName`. New sort `products` (the counts are read once and the brands ordered in the reader, at most 20,000 brands; ties by name then id; the `onlyWithoutProducts` filter excludes the ids of the Market's brands that have a published product, fine while brands are in the thousands, to be replaced by an anti-join if the list grows past about 20,000). New switch filters `onlyWithoutLogo`, `onlyWithoutProducts` (no published product in the Market) and `onlyProposedBySellers`; the export reads the same filter.
 - `POST /catalog/admin/brands/bulk` (`catalog.brand.edit`): `approve`, `turn-down` (drafts only), `archive` (optional reason), `merge` (into `targetBrandId`, an active brand) and `set-origin` (country code or null). Rows are `items` (`{ id, version }`, 1 to 50) or a `selector` (the list filter and `q`, at least one condition, else `validation.failed` at `selector`/`required`; at most 50 matches, else `batch.too-large`). Each row runs the single use case in its own unit with its own audit row; a changed or wrong-state row is skipped, never forced. The answer is the shared bulk-decide shape (`counts`, `results`).
@@ -2325,7 +2325,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 - `/catalog/brands` is one super list with one view row (Active, Proposed, Archived, All), columns Brand, Products (a link to `/catalog/products?brandId=…`), Sellers, Aliases, Origin (country name), Status and Updated, the filters Origin country, Created, Logo (missing), Products (none published) and Proposed by (a seller), and the sort Products. Header buttons: Duplicates (n), New brand… and Bulk action (Approve, Turn down, Archive, Merge into…, Set origin country…, Export). The row menu has Open, View on site, View products, Approve…, Merge into… and Archive… or Turn down…. «Unlinked names» comes with phase 3.
 - The possible duplicates moved to their own page, `/catalog/brands/duplicates` (the old tab row is gone). The old «Merge into this…» dialog was replaced by the bulk Merge into… (tick the brands, pick the brand to keep).
-- The admin Products list takes `brandId` from a link (view All, a removable chip with the brand's name); it is not a panel condition.
+- The admin Products list takes `brandId` from a link (view All, a removable chip with the brand's name). Since brands upgrade PR 4.3 the filter panel has a Brand field too.
 
 ## Admin Brands management v2, phase 2: the brand page API (19 Dec 2026)
 
@@ -2337,6 +2337,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ### Admin Brands management v2, phase 2: the brand page screen
 
+- Since the brands upgrade the page has tabs (PR 1.1) and one save for all of them, `PUT …/{id}/page` (PR 3.1, 3.2); this section describes the page as phase 2 made it.
 - `/catalog/brands/new` and `/catalog/brands/{id}` replace the small New brand / Open dialog. Cards Details (name, page address, short description, country of origin from a list), Logo and header (upload, preview, Replace, Remove; logo description required with a logo) and Other spellings (chips with remove, Add; up to 20), with Products (published products and sellers, View products) and Status (status, proposed by, merged into, created, last changed) at the side. One Save bar saves the content (create or edit with the version seen), then the other spellings (`PUT …/aliases`); a toast tells how many published products were linked. A spelling another brand holds names that brand with a link to its page.
 - The header has View on site, Merge into… and Archive… for a live brand, and Approve… and Turn down… for a proposal; they wait while there are unsaved changes. The address is editable only for a new brand or a proposal; renaming a live brand says the address stays. Read-only without `catalog.brand.edit` and for an archived brand. The History card comes with phase 5.
 - In the list, the brand name links to its page for every reader, and the row menu's Open goes there too; New brand is a link.
@@ -2375,7 +2376,14 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 - Job `catalog.release-archived-brand-products` (hourly, per hosted Market, 500 a unit, at most 20,000 a run): clears the brand of products that point at a brand archived without a merge. Its first run releases the products orphaned before this PR; later it covers what an archive cannot reach: the other Markets, and a publish at the same moment. Products of a merged brand are left: merging it again in their Market moves them. Count them before a deploy with the query in `docs/modules/catalog/notes.md`.
 - Undo of a merge whose target was archived since: the source takes its spellings back from the target's set-aside ones; the products already lost the brand and count as kept.
 - The admin Archive dialog (PR 2.5) reads `archive-impact` and asks when there are products: move them (a merge) or `products: "unlink"`. Turn down always sends `"unlink"`, as its words say.
-- Deferred (register): merging an archived brand into the brand that took its name, FE-20261223-brands-merge-archived.
+- A refused Restore can end in a merge into the brand that took the name or a spelling: see «what the design left».
+
+## Admin Brands upgrade, what the design left (24 Dec 2026)
+
+- **Merge of an archived brand.** A brand archived without a merge may be a merge source only for a target that took its name or one of its set-aside spellings (the case in which Restore is refused); for any other target it stays `brand.merge-source-archived`. Its name and the set-aside spellings that no third brand holds become spellings of the target, and this Market's published products without a brand that typed one of them are linked (at most 1,000 at once). The source stays archived with its archive reason and its set-aside spellings; no seller is told.
+- The merge record keeps `source_prior_status = 'archived'` (migration `20261225041500_catalog_brand_merge_archived_source` widens the CHECK), so Undo leaves the brand archived and takes the new spellings off the target. `GET …/{id}/merges` answers `sourcePriorStatus`.
+- `merge-impact` answers `productsLinked` per source and in total: the published products without a brand that the merge would link, for a proposal or an archived brand. The total counts each product once.
+- `GET /catalog/admin/brands/{id}` answers three more parts for the request's Market. `aliasProducts`: per spelling, the published products of the brand that typed it. `unlinkedNames`: for a live brand, the open Unlinked names whose name key is that of the brand's name or a spelling, the most used first. `unbrandedProductCount`: for a proposal, the products without a brand that its approval would link; null otherwise. `productsLinked` and `unbrandedProductCount` follow the link itself: they count every product that was ever published, so a withdrawn one too, while `aliasProducts` and `unlinkedNames` count only products that are published now.
 
 ## Admin Brands upgrade, PR 3.1: a short description per language, search texts, focus point, one page save (24 Dec 2026)
 
@@ -2394,7 +2402,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ## Admin Brands upgrade, PR 4.1: similar brands, products without a brand (24 Dec 2026)
 
-- Spec: the brands upgrade design v3, sections 7 and 8. No migration, no new permission key, no `pg_trgm`. The admin screens are PR 4.2 (similar; it adds the route `similar` to the admin relay, `apps/admin/src/server/bff.ts`) and 4.3 (Products filter; the relay lets its query keys through only then).
+- Spec: the brands upgrade design v3, sections 7 and 8. No migration, no new permission key, no `pg_trgm`. The admin screens are PR 4.2 (similar) and 4.3 (Products filter); both are in `docs/modules/catalog/notes.md`.
 - What is similar (`domain/brand-similarity.ts`): the name of the brand against the name and the other spellings of every active brand, the brand itself left out. Four reasons, the nearest first:
   - `same-name`: the same letters and digits apart from case, accents, Arabic vowel marks, the Arabic or Persian form of yeh and kaf, spaces and punctuation ("&" reads as "and");
   - `close-spelling`: one or two letters added, left out, changed or swapped (`lettersApart` 1 or 2; none under 4 letters, one from 4, two from 8, by the shorter of the two);
@@ -2421,7 +2429,7 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 
 ## Admin Brands management v2, phase 5: the brand History card (19 Dec 2026)
 
-- `GET /catalog/admin/brands/{id}/history` (`catalog.brand.read`, admin; use case `catalog.brand-history`): the brand's changes in the request's Market, newest first, read through catalog's own audit reader (`PersistenceModule.auditTrailReaderFor('catalog')`) from the eight brand actions (created, proposed, edited, approved, archived, merged, aliases-changed, merge-dismissed). Keyset paged: `after` = the last row id (`next`), `limit` 1 to 50 (default 20); an unknown cursor is `validation.failed` (`after`, `unknown`).
+- `GET /catalog/admin/brands/{id}/history` (`catalog.brand.read`, admin; use case `catalog.brand-history`): the brand's changes in the request's Market, newest first, read through catalog's own audit reader (`PersistenceModule.auditTrailReaderFor('catalog')`) from the brand actions: created, proposed, edited, approved, archived, merged, aliases-changed, merge-dismissed and, since the brands upgrade, merged-into, merge-undone and restored (11; one read takes at most 12). Keyset paged: `after` = the last row id (`next`), `limit` 1 to 50 (default 20); an unknown cursor is `validation.failed` (`after`, `unknown`).
 - Each item carries codes, flags and counts only, because the audit rows hold no text: `status` before and after, `changed` (the parts an edit changed: name, slug, summary, originCountry, pictures), `counts` (merge: sourceCount, productsMoved, aliasesAdded; aliases: added, removed, productsLinked; dismissed: groupSize), `reasonGiven` (archive), `proposedBySeller` (approval). Admins are named through identity's change-actors rule (null for a former admin); a proposal is `seller` and the page names the store from the brand's own Proposed by; a job is `system`. Identity failing is `access.unavailable` (never a guess).
 - The brand page shows the History card in its side column (`apps/admin/src/brands/brand-history.tsx`, shared `RevisionFactsList` and `useKeysetPages`), ten changes a page with Show older, read again after a save; the time is relative ("2 days ago") with the exact time in the page's zone as the hint. An archive of a proposal reads "Turned down".
 - Deferred (register): the old and new text of a change (needs a brand revisions table), FE-20261219-brands-history-text-values; the changes of other Markets of a shared brand, FE-20261219-brands-history-all-markets. Since the brands upgrade PR 2.1 a merge also writes `catalog.brand.merged-into` on each source, and an Undo writes `catalog.brand.merge-undone` on both brands (FE-20261219-brands-history-merged-source, done); the card reads twelve actions at most (`MAX_AUDIT_TRAIL_ACTIONS` 12).

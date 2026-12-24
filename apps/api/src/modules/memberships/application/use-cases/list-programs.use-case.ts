@@ -2,7 +2,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { MEMBERSHIPS_PLAN_VIEW } from '../../contracts/permissions';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import type { MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
 import { listPrograms, type ProgramView } from '../plan-builder-flow';
 
 /** `memberships.list-programs`: the programs of the Market with their plans (ADR-0063). Rule `permissions [memberships.plan.view]` (protected). */

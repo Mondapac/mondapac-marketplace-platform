@@ -656,6 +656,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'memberships/admin/plans/pro/entitlements/catalog.photo-studio',
     'memberships/admin/plans/business/entitlements/catalog.photo-studio',
     'memberships/admin/overrides',
+    // A new membership program, off and without members (memberships, plan builder; protected key
+    // memberships.plan.draft).
+    'memberships/admin/programs',
     // A restore of an earlier AI Gateway setting (settings; protected key
     // settings.ai-gateway.manage; every restore asks a fresh two-step code).
     'settings/admin/ai-gateway/revert',
@@ -758,6 +761,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'blog/admin/media',
     // A new fleet-selection model (shipping).
     'shipping/admin/fleet-selection/models',
+    // The columns of a fleet's invoice file, for the mapping step (shipping): the file as base64.
+    'shipping/admin/courier-invoices/file-columns',
     // A new tax strategy, and the choice of the active one (tax; protected key).
     'tax/admin/strategies',
     'tax/admin/strategies/active',
@@ -882,6 +887,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // access away) (memberships, M1; protected key memberships.plan.manage).
     'memberships/admin/sellers/:id/plan',
     'memberships/admin/overrides/:id/end',
+    // A plan added to a program, as a draft (memberships, plan builder; protected key
+    // memberships.plan.draft).
+    'memberships/admin/programs/:id/plans',
     // Acknowledge or resolve a security alert (security); the body carries the version seen.
     'security/admin/alerts/:id/acknowledge',
     'security/admin/alerts/:id/resolve',
@@ -1216,6 +1224,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // A plan's draft saved as a whole at the version seen; it reaches no member (memberships, plan
+    // builder; protected key memberships.plan.draft).
+    'memberships/admin/plans/:id/draft',
     // A slider's draft saved as a whole, and its name for admins (storefront).
     'storefront/admin/sliders/:id/draft',
     'storefront/admin/sliders/:id/name',
@@ -1390,6 +1401,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One seller's membership: plan, what it gets now and its open overrides (memberships, M1),
     // read again by the seller page card after a change.
     'memberships/admin/sellers/:id',
+    // One membership program with its plans and drafts, read again after a stale save
+    // (memberships, plan builder).
+    'memberships/admin/programs/:id',
     // One AI evaluation run of the Market, with its capabilities and samples (settings).
     'settings/admin/ai-models/evaluations/:id',
     // One held edit of a live Offer with its live values, a seller's review standing and flags
@@ -3127,7 +3141,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     shippedTo: ISO_INSTANT,
   },
   'ordering/admin/delivery-costs': {
-    sort: /^(paid|buyer-paid|fleet-price|margin)$/,
+    sort: /^(paid|fleet-price|margin)$/,
     direction: /^(asc|desc)$/,
     tab: /^(all|cost-over-cap|in-progress|delivered|cancelled)$/,
     deliveryMethod: /^(instant|same_day|scheduled)$/,
@@ -5055,6 +5069,10 @@ const GROUP_MEMBERS_PATH = /^customers\/admin\/groups\/[0-9a-f-]{36}\/members\/(
 const LEGAL_SIGN_OFF_PATH = /^languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs$/;
 const MAX_SIGN_OFF_BODY_BYTES = 7_200 * 1024;
 
+/** A fleet's invoice file (shipping): at most 5 MiB as base64, the same cap as the API's route. */
+const COURIER_INVOICE_FILE_PATH = 'shipping/admin/courier-invoices/file-columns';
+const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
+
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === UPLOAD_PATH) return MAX_UPLOAD_BODY_BYTES;
@@ -5084,6 +5102,9 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && target === COURIER_INVOICE_FILE_PATH) {
+    return MAX_COURIER_INVOICE_BODY_BYTES;
+  }
   if (method === 'POST' && BLOCKED_WORDS_IMPORT_PATH.test(target)) {
     return MAX_BLOCKED_WORDS_IMPORT_BODY_BYTES;
   }

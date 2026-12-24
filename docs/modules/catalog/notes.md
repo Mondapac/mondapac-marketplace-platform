@@ -113,10 +113,53 @@ is `validation.failed` on `reason`). It is used when an admin turns a seller's p
 retires a live brand. The text is stored on the brand (`catalog.brands.archive_reason`, CHECK:
 only on an archived row) for the proposing seller's notice; the audit row `catalog.brand.archived`
 records only `reasonGiven` (audit rows and events carry no text, ADR-0009 decision 6). No decision
-reads it; a merge never sets it. It is not in the brand answers yet: the notice slice reads it.
+reads it; a merge never sets it and a Restore clears it. The seller of a proposal reads it in the
+decision mail and beside the proposal in the seller panel; the admin brand answers do not carry it.
 
 Any panel that shows the archive reason (the seller's notice, an admin view) must render it as plain
 text, never as HTML: no `dangerouslySetInnerHTML`, no Markdown, no auto-linking.
+
+## Brands upgrade: overview (Dec 2026)
+
+Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`), after
+Brands v2. 13 PRs; the last code reached main on 24 Dec 2026 (`b1b91763`). The API rules are in
+`docs/design/domain/catalog.md` («Admin Brands upgrade, PR …»); the sections below hold what the code
+does not say by itself.
+
+| Subject | PRs | Where |
+| --- | --- | --- |
+| Brand page with tabs, list logos and quick chips | 1.1 (#2175) | «admin brand page and list» below |
+| Merge records, impact, 30-day Undo, held seller notice | 2.1 (#2184), 2.5 (#2201) | domain doc; «merge preview, Undo…» below |
+| Sliders, showcases and mega menus follow a merge | 2.2 (#2190) | domain doc; `docs/modules/storefront/storefront.md`, «Brand references follow a merge» |
+| Archive with products, Restore, orphan release | 2.3 (#2204), 2.5 (#2201) | domain doc; two sections below |
+| Address of a merged brand on the site | 2.4 (#2191) | «the address of a merged brand» below |
+| Description per language, search texts, focus point, one save | 3.1 (#2196), 3.2 (#2203), 3.3 (#2200) | domain doc; three sections below |
+| Similar brands of a proposal | 4.1 (#2207), 4.2 (#2211) | domain doc; two sections below |
+| Products by brand, or without one | 4.1 (#2207), 4.3 (#2213) | domain doc; «products without a brand in the admin» below |
+| Merge of an archived brand, counts of spellings and proposals | #2225 | domain doc; «what the design left» below |
+
+Owner decisions (23 Dec 2026): the admin chooses what happens to the products of an archived brand;
+the brand name stays one text and only the short description is per language; the languages come from
+Settings › Languages, never from a list in the code.
+
+Background jobs: `catalog.send-brand-merge-notices` (every minute), `catalog.purge-brand-merge-moves`
+(every 6 hours) and `catalog.release-archived-brand-products` (hourly).
+
+First deploy: five migrations, in this order: `20261224081000_catalog_brand_merges`,
+`20261225020210_storefront_brand_references`, `20261225020220_catalog_brand_archived_aliases`,
+`20261225020230_catalog_brand_texts`, `20261225041500_catalog_brand_merge_archived_source`. Count
+the orphaned products first (query in the next section): the first run of the release job clears them.
+
+What the design left out of these PRs came after them (#2225, «what the design left» below).
+
+Found while writing this:
+
+- The site's sitemap lists no brand pages, with or without «Hide from search engines»
+  (`FE-20261224-brands-sitemap`).
+
+The other deferred items are named in the sections below and, for content, in `storefront.md`; the
+full list is `docs/future-enhancements` (`*-brands-*`, `*-storefront-brand-references-*`,
+`FE-20261223-storefront-restore-version-merged-brand`, `FE-20261223-blog-linked-brand-merge`).
 
 ## Brands upgrade: archive with products and Restore (PR 2.3, Dec 2026)
 
@@ -132,8 +175,8 @@ SELECT p.market_id, count(*) AS orphans, count(DISTINCT p.brand_id) AS brands
  GROUP BY p.market_id;
 ```
 
-Deferred: merging an archived brand (not merged before) into the brand that took its name; today the
-admin removes the spelling there and restores, `FE-20261223-brands-merge-archived`.
+An archived brand whose name or spelling another brand took can be merged into that brand
+(«what the design left», below).
 
 ## Brands upgrade: texts per language and one page save (PR 3.1, Dec 2026)
 
@@ -193,9 +236,8 @@ Admin only, on the API of PR 3.1. In `apps/admin/src/brands`:
   brands: move them (opens the merge dialog) or leave them without a brand (`products: "unlink"`).
   With none it sends no choice, so a brand that got products meanwhile is skipped and named.
 - Restore… is on the page and the row menu of an archived brand that was not merged. When another
-  brand has the name or a spelling, the refusal names that brand and links to it. The design's «or
-  merge this brand into it» is not offered: an archived brand cannot be a source yet
-  (`FE-20261223-brands-merge-archived`).
+  brand has the name or a spelling, the refusal names that brand, links to it and, when it is live,
+  offers «Merge into …», which opens the merge dialog with that brand picked.
 
 ## Brands upgrade: similar brands in the review of a proposal (PR 4.2, Dec 2026)
 
@@ -205,9 +247,8 @@ Admin only, on the API of PR 4.1. In `apps/admin/src/brands`:
   `GET …/{id}/similar`): the logo, the published products and why each brand is similar. «Use this
   brand…» opens the one merge dialog with that brand picked (`initialTargetId`); it waits while the
   page has unsaved changes. A reader sees the brands without the button.
-- The merge preview (`merge-impact`) does not count the products without a brand that a proposal's
-  merge links (`linkUnbranded`), so for a proposal «What happens» says so in words, in place of «No
-  products in this Market move».
+- The merge preview (`merge-impact`) counts the products without a brand that a proposal's merge
+  links (`productsLinked`); «What happens» says how many.
 - Turn down, single and bulk, has three ready reasons (`turn-down-reason.tsx`). The reason goes to
   the seller word for word, in the decision mail (`domain/brand-proposal-mail.ts`) and beside the
   proposal in the seller panel, so the ready texts are written to the seller.
@@ -244,13 +285,13 @@ The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 3.3
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);
-14 PRs, this one admin only, no API change.
+this PR is admin only, no API change.
 
 - The brand page (`apps/admin/src/brands/brand-page.tsx`) is a one-row header (small logo, name,
   status; View on site, the status's main button, More: Archive…, Copy link; on a phone View on
   site or Approve… and ⋯) over six tabs, one file each: `brand-page-details.tsx`,
   `brand-page-logo.tsx`, `brand-page-translations.tsx` (the short description is the source text,
-  English for today's brands), `brand-page-seo.tsx` (preview of the automatic search text),
+  English for today's brands), `brand-page-seo.tsx` (both got their full content in PR 3.2),
   `brand-page-spellings.tsx`, and History (`brand-history.tsx`). The side column is
   `brand-page-summary.tsx` (preview, products, status, «Ready for the site»). Tab ids, the
   field-to-tab map, dirty and error marks and the ready list are in `brand-page-tabs.ts`; later
@@ -315,6 +356,19 @@ Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgr
 - Kit: `SearchSelect` has `fixed` choices (never filtered, never picked by Enter unless the arrows
   went there), `ListFilterField` a `control` of its own, and a `Popover` hosts the lists of the
   search selects in it, so a press in one no longer closes the panel.
+
+## Brands upgrade: what the design left (Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, what the design left»).
+
+- `archivedSourceSpellings` (`application/brands/brand-spellings.ts`) is the one place that decides
+  whether an archived brand may be merged into a target; the merge and its preview both use it.
+- The archived source keeps its rows in `brand_archived_aliases`: the target gets new alias rows, and
+  Undo removes only those. So after an Undo the brand can be restored as before.
+- The Spellings tab shows the products per saved spelling of a live brand, names the similar names
+  still under Unlinked names with a link, and for an archived brand lists `archivedAliases`.
+- The Status card of a proposal says how many products use its name (`unbrandedProductCount`).
+- Shots: `apps/admin/test/brands-shots/gaps-shots.mjs`.
 
 ## Saved filters of the phase 2 lists
 

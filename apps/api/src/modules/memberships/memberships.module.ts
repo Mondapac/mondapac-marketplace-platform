@@ -9,6 +9,10 @@ import {
   USE_CASE_GATE,
   type UseCaseGate,
 } from '../../platform/authz';
+import {
+  createSystemChangeRegistrar,
+  SYSTEM_REQUEST_RECORDER,
+} from '../../platform/change-review/change-review';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
@@ -17,30 +21,60 @@ import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
 import type { CountingDependencies } from './application/counting/counting-dependencies';
 import type { MembershipsDependencies } from './application/memberships-dependencies';
+import { MEMBERS_REPOSITORY } from './application/ports/members.repository';
 import { COUNTED_ORDERS_REPOSITORY } from './application/ports/counted-orders.repository';
 import { COUNTING_PEERS } from './application/ports/delivered-purchases';
 import { MEMBERSHIPS_REPOSITORY } from './application/ports/memberships.repository';
 import { MARKET_FACTS } from './application/ports/market-facts';
+import { PLAN_SCHEDULES_REPOSITORY } from './application/ports/plan-schedules.repository';
+import {
+  MEMBERSHIPS_REVIEW_AREA,
+  PLAN_PUBLISH_SUBJECT_KIND,
+  PROGRAM_STATUS_SUBJECT_KIND,
+} from './application/publishing/plan-review';
+import {
+  PlanPublishReverter,
+  ProgramStatusReverter,
+} from './application/publishing/plan-reverters';
+import type { PublishingDependencies } from './application/publishing/publishing-dependencies';
 import { PLAN_BUILDER_REPOSITORY } from './application/ports/plan-builder.repository';
+import { PURCHASE_FACTS } from './application/ports/purchase-facts';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { ChangePlanEntitlement } from './application/use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use-case';
 import { CountClubOrder } from './application/use-cases/count-club-order.use-case';
 import { EndOverride } from './application/use-cases/end-override.use-case';
+import { EvaluateBuyer } from './application/use-cases/evaluate-buyer.use-case';
 import { ForgetClubBuyer } from './application/use-cases/forget-club-buyer.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './application/use-cases/list-open-overrides.use-case';
 import { ListProgramChoices } from './application/use-cases/list-program-choices.use-case';
+import { MoveSellerPlans } from './application/use-cases/move-seller-plans.use-case';
+import { ReadBuyerLevel } from './application/use-cases/read-buyer-level.use-case';
+import { ReadMemberBenefits } from './application/use-cases/read-member-benefits.use-case';
+import { ReadOwnBuyerLevel } from './application/use-cases/read-own-buyer-level.use-case';
 import { ReadOwnEntitlements } from './application/use-cases/read-own-entitlements.use-case';
+import { ReadOwnMemberBenefits } from './application/use-cases/read-own-member-benefits.use-case';
 import { ReadPreviewProgram } from './application/use-cases/read-preview-program.use-case';
 import { ReadPublicProgram } from './application/use-cases/read-public-program.use-case';
 import { ReadSellerEntitlements } from './application/use-cases/read-seller-entitlements.use-case';
 import { ReconcileClubOrders } from './application/use-cases/reconcile-club-orders.use-case';
+import { ReviewMembers } from './application/use-cases/review-members.use-case';
+import { SeedBuyerClub } from './application/use-cases/seed-buyer-club.use-case';
 import { SeedSellerPlans } from './application/use-cases/seed-seller-plans.use-case';
 import { CreatePlan } from './application/use-cases/create-plan.use-case';
 import { CreateProgram } from './application/use-cases/create-program.use-case';
 import { ListPrograms } from './application/use-cases/list-programs.use-case';
 import { SavePlanDraft } from './application/use-cases/save-plan-draft.use-case';
+import { CancelPlanSchedule } from './application/use-cases/cancel-plan-schedule.use-case';
+import { ChangeProgramStatus } from './application/use-cases/change-program-status.use-case';
+import { CheckPlanPublish } from './application/use-cases/check-plan-publish.use-case';
+import { ComparePlanVersions } from './application/use-cases/compare-plan-versions.use-case';
+import { EstimatePlan } from './application/use-cases/estimate-plan.use-case';
+import { ListPlanVersions } from './application/use-cases/list-plan-versions.use-case';
+import { PublishPlan } from './application/use-cases/publish-plan.use-case';
+import { RestorePlanVersion } from './application/use-cases/restore-plan-version.use-case';
+import { RunPlanSchedules } from './application/use-cases/run-plan-schedules.use-case';
 import { ViewPlanLibrary } from './application/use-cases/view-plan-library.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
@@ -54,9 +88,13 @@ import { MEMBERSHIPS_PERMISSIONS } from './contracts/permissions';
 import { MEMBERSHIPS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MEMBERSHIPS_AUDIT_ACTIONS } from './domain/audit';
 import { membershipsProviders } from './infrastructure/memberships-providers';
+import { runPlanSchedulesJob } from './presentation/jobs/run-plan-schedules.job';
+import { reviewMembersJob } from './presentation/jobs/review-members.job';
+import { seedBuyerClubJob } from './presentation/jobs/seed-buyer-club.job';
 import { seedSellerPlansJob } from './presentation/jobs/seed-seller-plans.job';
 import { AdminMembershipsController } from './presentation/memberships.controller';
 import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
+import { AdminPlanPublishingController } from './presentation/plan-publishing.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MembershipsDependencies) => U;
@@ -65,6 +103,8 @@ const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['memberships', MEMBERSHIPS_REPOSITORY],
   ['planBuilder', PLAN_BUILDER_REPOSITORY],
+  ['members', MEMBERS_REPOSITORY],
+  ['purchases', PURCHASE_FACTS],
   ['marketFacts', MARKET_FACTS],
   ['sellers', SELLER_DIRECTORY],
   ['audit', AUDIT_WRITER],
@@ -74,35 +114,70 @@ const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['clock', CLOCK],
 ];
 
-/** The order counting use cases (`application/counting`), each on the same ports. */
+const portsOf = (values: readonly unknown[]): MembershipsDependencies =>
+  Object.fromEntries(
+    PORTS.map(([name], index) => [name, values[index]]),
+  ) as unknown as MembershipsDependencies;
+
+/** The order counting use cases (`application/counting`): the shared ports and the counting's own. */
 function countingUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: CountingDependencies) => U,
 ): FactoryProvider<U> {
   return {
     provide: type,
-    inject: [USE_CASE_GATE, UNIT_OF_WORK, COUNTED_ORDERS_REPOSITORY, COUNTING_PEERS, CLOCK],
+    inject: [
+      USE_CASE_GATE,
+      COUNTED_ORDERS_REPOSITORY,
+      COUNTING_PEERS,
+      ...PORTS.map(([, token]) => token),
+    ],
     useFactory: (
       gate: UseCaseGate,
-      unitOfWork: CountingDependencies['unitOfWork'],
       counted: CountingDependencies['counted'],
       peers: CountingDependencies['peers'],
-      clock: CountingDependencies['clock'],
-    ) => new type(gate, { unitOfWork, counted, peers, clock }),
+      ...values: unknown[]
+    ) => new type(gate, { ...portsOf(values), counted, peers }),
   };
 }
+
+const PUBLISHING_PORTS: readonly InjectionToken[] = [
+  PLAN_SCHEDULES_REPOSITORY,
+  SYSTEM_REQUEST_RECORDER,
+  ...PORTS.map(([, token]) => token),
+];
+
+const publishingPortsOf = ([
+  schedules,
+  review,
+  ...values
+]: readonly unknown[]): PublishingDependencies => ({
+  ...portsOf(values),
+  schedules: schedules as PublishingDependencies['schedules'],
+  review: review as PublishingDependencies['review'],
+});
+
+/** The publishing use cases (`application/publishing`): the shared ports and publishing's own. */
+function publishingUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PublishingDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PUBLISHING_PORTS],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(gate, publishingPortsOf(values)),
+  };
+}
+
+const PLAN_PUBLISH_REVERTER = Symbol('memberships.PLAN_PUBLISH_REVERTER');
+const PROGRAM_STATUS_REVERTER = Symbol('memberships.PROGRAM_STATUS_REVERTER');
+const MEMBERSHIPS_SYSTEM_CHANGES = createSystemChangeRegistrar('memberships');
 
 /** Every memberships use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   return {
     provide: type,
     inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token)],
-    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-      new type(
-        gate,
-        Object.fromEntries(
-          PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as MembershipsDependencies,
-      ),
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) => new type(gate, portsOf(values)),
   };
 }
 
@@ -110,7 +185,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Memberships: M1 without payments (seller assistant build phase M) and the plan builder's store
  * (ADR-0063). Programs, plans and their versions are data; what a plan gives is its live version. The
  * three seller plans of M1 are moved to it per Market by a worker job, and today's admin page writes
- * both sets of tables. The plan an admin put a seller on and the admin overrides are rows, each
+ * both sets of tables. Who is on a plan, and why, is decided by the evaluator over the member's ways
+ * in (`domain/evaluation`); the buyer club is seeded as drafts and off. The plan an admin put a seller on and the admin overrides are rows, each
  * change audited. Other modules ask {@link MEMBERSHIPS_FACADE} "what is this seller entitled to";
  * the answer fails closed. The store's pages read the public parts of a program there too (build PR
  * 1.4). memberships imports sellers only (store names). It publishes no events
@@ -118,7 +194,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 @Module({
   imports: [SellersModule],
-  controllers: [AdminMembershipsController, AdminPlanBuilderController],
+  controllers: [
+    AdminMembershipsController,
+    AdminPlanBuilderController,
+    AdminPlanPublishingController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('memberships'),
     registerAuditActions('memberships', MEMBERSHIPS_AUDIT_ACTIONS),
@@ -139,6 +219,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadPreviewProgram,
       ListProgramChoices,
       SeedSellerPlans,
+      MoveSellerPlans,
+      SeedBuyerClub,
+      EvaluateBuyer,
+      ReviewMembers,
+      ReadOwnBuyerLevel,
+      ReadBuyerLevel,
+      ReadOwnMemberBenefits,
+      ReadMemberBenefits,
       CreatePlan,
       CreateProgram,
       ListPrograms,
@@ -146,20 +234,86 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewPlanLibrary,
       ViewProgram,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
-    registerJobsFrom('memberships', [SeedSellerPlans], (seed: SeedSellerPlans) => [
-      seedSellerPlansJob(seed),
-    ]),
+    publishingUseCaseProvider(CancelPlanSchedule),
+    publishingUseCaseProvider(ChangeProgramStatus),
+    publishingUseCaseProvider(CheckPlanPublish),
+    publishingUseCaseProvider(ComparePlanVersions),
+    publishingUseCaseProvider(EstimatePlan),
+    publishingUseCaseProvider(ListPlanVersions),
+    publishingUseCaseProvider(PublishPlan),
+    publishingUseCaseProvider(RestorePlanVersion),
+    publishingUseCaseProvider(RunPlanSchedules),
+    {
+      provide: PLAN_PUBLISH_REVERTER,
+      inject: [...PUBLISHING_PORTS],
+      useFactory: (...values: unknown[]) => new PlanPublishReverter(publishingPortsOf(values)),
+    },
+    {
+      provide: PROGRAM_STATUS_REVERTER,
+      inject: [...PUBLISHING_PORTS],
+      useFactory: (...values: unknown[]) => new ProgramStatusReverter(publishingPortsOf(values)),
+    },
+    MEMBERSHIPS_SYSTEM_CHANGES.reverter(
+      PLAN_PUBLISH_SUBJECT_KIND,
+      MEMBERSHIPS_REVIEW_AREA,
+      PLAN_PUBLISH_REVERTER,
+    ),
+    MEMBERSHIPS_SYSTEM_CHANGES.reverter(
+      PROGRAM_STATUS_SUBJECT_KIND,
+      MEMBERSHIPS_REVIEW_AREA,
+      PROGRAM_STATUS_REVERTER,
+    ),
+    registerJobsFrom(
+      'memberships',
+      [SeedSellerPlans, MoveSellerPlans, SeedBuyerClub, ReviewMembers, RunPlanSchedules],
+      (
+        seed: SeedSellerPlans,
+        move: MoveSellerPlans,
+        club: SeedBuyerClub,
+        review: ReviewMembers,
+        schedules: RunPlanSchedules,
+      ) => [
+        seedSellerPlansJob(seed, move),
+        seedBuyerClubJob(club),
+        reviewMembersJob(review),
+        runPlanSchedulesJob(schedules),
+      ],
+    ),
     {
       provide: MEMBERSHIPS_FACADE,
       inject: [
         ReadOwnEntitlements,
         ReadSellerEntitlements,
+        ReadOwnBuyerLevel,
+        ReadBuyerLevel,
+        ReadOwnMemberBenefits,
+        ReadMemberBenefits,
         ReadPublicProgram,
         ReadPreviewProgram,
         ListProgramChoices,
       ],
-      useFactory: (...useCases: ConstructorParameters<typeof MembershipsFacadeImplementation>) =>
-        new MembershipsFacadeImplementation(...useCases),
+      useFactory: (
+        own: ReadOwnEntitlements,
+        ofSeller: ReadSellerEntitlements,
+        ownLevel: ReadOwnBuyerLevel,
+        levelOf: ReadBuyerLevel,
+        ownBenefits: ReadOwnMemberBenefits,
+        benefitsOf: ReadMemberBenefits,
+        program: ReadPublicProgram,
+        preview: ReadPreviewProgram,
+        choices: ListProgramChoices,
+      ) =>
+        new MembershipsFacadeImplementation({
+          own,
+          ofSeller,
+          ownLevel,
+          levelOf,
+          ownBenefits,
+          benefitsOf,
+          program,
+          preview,
+          choices,
+        }),
     },
     // The buyer club's order counting: runs whether or not the club is on.
     countingUseCaseProvider(CountClubOrder),
