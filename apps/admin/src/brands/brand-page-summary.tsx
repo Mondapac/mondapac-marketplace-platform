@@ -1,8 +1,10 @@
 'use client';
 
-import { Card, Icon, LinkButton } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { Button, Card, Icon, LinkButton, LoadError } from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { dayInZone } from '../shared/format.ts';
 import { When } from '../shared/when.tsx';
+import { useReturnableText } from './brand-undo-dialog.tsx';
 import type { BrandFormState } from './brand-form.ts';
 import { readyItems, type ReadyItem } from './brand-page-tabs.ts';
 import {
@@ -10,8 +12,10 @@ import {
   previewUrl,
   productsHref,
   type BrandDetail,
+  type BrandMerge,
   type BrandTranslationCounts,
 } from './types.ts';
+import { stands, type BrandMergesState } from './use-brand-merges.ts';
 
 const initialsOf = (name: string): string =>
   name
@@ -20,6 +24,125 @@ const initialsOf = (name: string): string =>
     .slice(0, 2)
     .map((word) => (Array.from(word.replace(/[^\p{L}\p{N}]/gu, ''))[0] ?? '').toUpperCase())
     .join('');
+
+/** The merges into this brand that the Status card names; the rest are in History. */
+const STATUS_MERGES = 3;
+
+/**
+ * The merge part of the Status card (brands upgrade 2.5). On a brand that was merged away: who
+ * merged it and when, until when Undo is there and how many products can come back, or why Undo is
+ * not offered. On a brand others were merged into: the newest of them that can still be undone.
+ */
+function MergeStatus({
+  brand,
+  merges,
+  canEdit,
+  zone,
+  onUndo,
+  onRetry,
+}: {
+  readonly brand: BrandDetail;
+  readonly merges: BrandMergesState;
+  readonly canEdit: boolean;
+  readonly zone: string;
+  readonly onUndo: (merge: BrandMerge) => void;
+  readonly onRetry: () => void;
+}) {
+  const t = useTranslations('brands.undo');
+  const th = useTranslations('brands.history');
+  const tl = useTranslations('load');
+  const locale = useLocale();
+  const returnable = useReturnableText();
+  const day = (iso: string) => dayInZone(iso, locale, zone);
+  const undoButton = (merge: BrandMerge) =>
+    canEdit ? (
+      <Button
+        className="self-start"
+        size="sm"
+        variant="secondary"
+        aria-label={t('open-for', { name: merge.source.name })}
+        onClick={() => onUndo(merge)}
+      >
+        {t('open')}
+      </Button>
+    ) : null;
+
+  if (merges.kind === 'loading') return null;
+  if (brand.mergedIntoId === null) {
+    if (merges.kind === 'failed') return null;
+    const open = merges.items.filter((merge) => merge.role === 'target' && merge.canUndo);
+    if (open.length === 0) return null;
+    return (
+      <div className="flex flex-col gap-3 border-t border-line pt-3 text-sm">
+        <h4 className="m-0 text-sm font-semibold">{t('merged-in')}</h4>
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {open.slice(0, STATUS_MERGES).map((merge) => (
+            <li key={merge.mergeId} className="flex flex-col gap-1">
+              <a className="wrap-anywhere text-link underline" href={brandPath(merge.source.id)}>
+                {merge.source.name}
+              </a>
+              <span className="text-fg-muted">
+                {t('until', { date: day(merge.here?.undoUntil ?? merge.mergedAt) })}
+              </span>
+              {undoButton(merge)}
+            </li>
+          ))}
+        </ul>
+        {open.length > STATUS_MERGES ? (
+          <p className="m-0 text-fg-muted">
+            {t('more-in-history', { count: open.length - STATUS_MERGES })}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+  if (merges.kind === 'failed') {
+    return (
+      <LoadError
+        className="flex flex-col items-start gap-2 text-sm"
+        message={t('load-failed')}
+        retryLabel={tl('retry')}
+        onRetry={onRetry}
+      />
+    );
+  }
+  const merge = merges.items.find((item) => item.role === 'source' && item.undoneAt === null);
+  if (merge === undefined) return <p className="m-0 text-sm text-fg-muted">{t('no-record')}</p>;
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-3 text-sm">
+      <p className="m-0">
+        {t('merged-by', {
+          name: merge.mergedBy.displayName ?? th('who.former'),
+          date: day(merge.here?.mergedAt ?? merge.mergedAt),
+        })}
+      </p>
+      {merge.canUndo ? (
+        <>
+          <p className="m-0 font-semibold">
+            {t('until', { date: day(merge.here?.undoUntil ?? merge.mergedAt) })}
+          </p>
+          <p className="m-0">{returnable(merge)}</p>
+          {undoButton(merge)}
+        </>
+      ) : merge.undoBlockedBy !== null ? (
+        <p className="m-0">
+          {t.rich('blocked', {
+            name: merge.target.name,
+            link: (chunks) => (
+              <a className="text-link underline" href={brandPath(merge.target.id)}>
+                {chunks}
+              </a>
+            ),
+          })}
+        </p>
+      ) : (
+        <p className="m-0 text-fg-muted">
+          {t(stands(merge) ? 'expired' : merge.here === null ? 'not-here' : 'undone-here')}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** The id of the «Ready for the site» card, for the phone line's «See what's missing». */
 export const READY_ID = 'brand-ready';
@@ -36,6 +159,10 @@ export function BrandSummary({
   translations,
   sourceLanguage,
   zone,
+  canEdit,
+  merges,
+  onUndo,
+  onRetryMerges,
   onOpen,
 }: {
   readonly brand: BrandDetail;
@@ -45,6 +172,10 @@ export function BrandSummary({
   /** The English name of the source language, or empty when it is not known. */
   readonly sourceLanguage: string;
   readonly zone: string;
+  readonly canEdit: boolean;
+  readonly merges: BrandMergesState;
+  readonly onUndo: (merge: BrandMerge) => void;
+  readonly onRetryMerges: () => void;
   /** Opens the tab and the field that complete a line. */
   readonly onOpen: (item: ReadyItem) => void;
 }) {
@@ -114,10 +245,10 @@ export function BrandSummary({
           )}
           {brand.mergedIntoId === null ? null : (
             <>
-              <dt className="text-fg-muted">{tb('merged-into')}</dt>
+              <dt className="text-fg-muted">{t('status.merged-into')}</dt>
               <dd className="m-0 break-words">
                 <a className="text-link underline" href={brandPath(brand.mergedIntoId)}>
-                  {brand.mergedIntoName ?? tb('merged-into')}
+                  {brand.mergedIntoName ?? t('another-brand')}
                 </a>
               </dd>
             </>
@@ -131,39 +262,50 @@ export function BrandSummary({
             <When iso={brand.updatedAt} missing={tb('not-set')} zone={zone} />
           </dd>
         </dl>
+        <MergeStatus
+          brand={brand}
+          merges={merges}
+          canEdit={canEdit}
+          zone={zone}
+          onUndo={onUndo}
+          onRetry={onRetryMerges}
+        />
       </Card>
-      <div id={READY_ID} tabIndex={-1} className="outline-none">
-        <Card title={t('ready.title')}>
-          <p className="m-0 text-sm text-fg-muted">
-            {t('ready.count', { done, total: items.length })}
-          </p>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {items.map((item) => (
-              <li key={item.id} className="flex items-start gap-2 text-sm max-lg:items-center">
-                {item.done ? (
-                  <Icon name="check" className="mt-0.5 size-4 shrink-0 text-success-fg" />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="mx-0.5 mt-1 size-3 shrink-0 max-lg:mt-0 rounded-full border-2 border-fg-muted"
-                  />
-                )}
-                {item.done ? (
-                  <span>{t(`ready.done.${item.id}`, words)}</span>
-                ) : (
-                  <button
-                    type="button"
-                    className="min-h-6 text-start text-link underline max-lg:min-h-11"
-                    onClick={() => onOpen(item)}
-                  >
-                    {t(`ready.missing.${item.id}`, words)}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+      {/* An archived brand is not on the site and cannot be changed: nothing to complete. */}
+      {brand.status === 'archived' ? null : (
+        <div id={READY_ID} tabIndex={-1} className="outline-none">
+          <Card title={t('ready.title')}>
+            <p className="m-0 text-sm text-fg-muted">
+              {t('ready.count', { done, total: items.length })}
+            </p>
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {items.map((item) => (
+                <li key={item.id} className="flex items-start gap-2 text-sm max-lg:items-center">
+                  {item.done ? (
+                    <Icon name="check" className="mt-0.5 size-4 shrink-0 text-success-fg" />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="mx-0.5 mt-1 size-3 shrink-0 max-lg:mt-0 rounded-full border-2 border-fg-muted"
+                    />
+                  )}
+                  {item.done ? (
+                    <span>{t(`ready.done.${item.id}`, words)}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="min-h-6 text-start text-link underline max-lg:min-h-11"
+                      onClick={() => onOpen(item)}
+                    >
+                      {t(`ready.missing.${item.id}`, words)}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

@@ -81,6 +81,7 @@ function serve(routes: Record<string, ApiResult<unknown>> = {}) {
     if (path.includes('/history?')) {
       return Promise.resolve(ok({ items: [], next: null }) as never);
     }
+    if (path.endsWith('/merges')) return Promise.resolve(ok({ items: [] }) as never);
     const answer = routes[`${method} ${path}`];
     if (answer === undefined) throw new Error(`unexpected call ${method} ${path}`);
     return Promise.resolve(answer as never);

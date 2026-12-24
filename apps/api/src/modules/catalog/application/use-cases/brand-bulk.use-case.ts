@@ -60,8 +60,14 @@ const KEYS = [
 const SELECTOR_KEYS = [...BRAND_FILTER_KEYS, 'q'] as const;
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
-/** The bulk answer; a merge also lists the merge records it made, for the Undo of them all. */
-export type BrandBulkOutput = BulkDecideOutput & { readonly mergeIds?: readonly string[] };
+/**
+ * The bulk answer; a merge also lists the merge records it made, for the Undo of them all, and how
+ * many products moved or were linked in all.
+ */
+export type BrandBulkOutput = BulkDecideOutput & {
+  readonly mergeIds?: readonly string[];
+  readonly productsMoved?: number;
+};
 
 /**
  * `brand.bulk` (admin Brands list, Bulk action): `approve`, `turn-down` (archive a seller
@@ -148,17 +154,23 @@ export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefus
 
     // The merge records of a bulk merge, so one Undo can take them all back (brands upgrade 2.1).
     const mergeIds: string[] = [];
+    let productsMoved = 0;
     const done = await runBulkDecide(rows.value, async (item) => {
       const state = states.get(item.id);
       if (state === undefined) return err({ code: 'brand.not-found' });
       const answer = await this.#decide(context, action, item, state, params.value);
       if (answer.ok && action === 'merge') {
         const merged = (answer.value as BrandMergeOutput).merged;
-        for (const row of merged) if (row.mergeId !== null) mergeIds.push(row.mergeId);
+        for (const row of merged) {
+          if (row.mergeId !== null) mergeIds.push(row.mergeId);
+          productsMoved += row.productsMoved + row.productsLinked;
+        }
       }
       return answer;
     });
-    return ok(action === 'merge' ? { action, ...done, mergeIds } : { action, ...done });
+    return ok(
+      action === 'merge' ? { action, ...done, mergeIds, productsMoved } : { action, ...done },
+    );
   }
 
   #decide(

@@ -1,21 +1,12 @@
 'use client';
 
-import { Badge, Banner, Button, Dialog, EmptyState, toast } from '@mondapac/ui';
+import { Badge, Banner, Button, EmptyState, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { brandProblemOf } from './brand-errors.ts';
 import { callApi } from '../api/client.ts';
-import { ShowcaseBrandField as BrandPickerField } from '../content/showcases/showcase-brand-field.tsx';
-import {
-  API_BRANDS,
-  API_QUEUE,
-  brandPath,
-  previewUrl,
-  type MergeBody,
-  type QueueBrand,
-  type QueueGroup,
-} from './types.ts';
-import { useBrandCall } from './use-brand-call.ts';
+import { BrandMergeDialog } from './brand-merge-dialog.tsx';
+import { API_QUEUE, brandPath, previewUrl, type QueueBrand, type QueueGroup } from './types.ts';
 
 /** Two letters for a brand without a logo (the Brands list's monogram). */
 const initialsOf = (name: string): string =>
@@ -35,9 +26,9 @@ export function defaultTarget(group: QueueGroup): string {
 
 /**
  * The merge queue: groups of brands whose names look like one brand. Each group offers the merge
- * into one live brand (behind a confirmation) or keeps the brands apart. Nothing merges by itself.
- * The brand to keep is picked with the panel's shared brand picker: the group's live brand with
- * the most products first, or any other live brand.
+ * into one live brand or keeps the brands apart. Nothing merges by itself. Merge… opens the panel's
+ * one merge dialog (picker, «What happens», Undo in the toast) with the group's live brand that has
+ * the most products as the brand to keep; any other live brand can be picked there.
  */
 export function MergeQueue({
   groups,
@@ -83,31 +74,11 @@ function GroupCard({
   const t = useTranslations('brands.queue');
   const tr = useTranslations();
   const ts = useTranslations('brands.status');
-  const [targetId, setTargetId] = useState(defaultTarget(group));
-  const [confirming, setConfirming] = useState(false);
+  const [merging, setMerging] = useState(false);
   const [keepProblem, setKeepProblem] = useState<string | null>(null);
   const [keeping, setKeeping] = useState(false);
-  const merge = useBrandCall(csrfToken);
 
-  const [targetName, setTargetName] = useState<string | null>(null);
-  const inGroup = group.brands.find((brand) => brand.id === targetId);
-  const target =
-    targetId === '' ? undefined : { name: inGroup?.name ?? targetName ?? '', id: targetId };
-  const sources = group.brands.filter(
-    (brand) => brand.id !== targetId && brand.status !== 'archived',
-  );
-  const products = sources.reduce((sum, brand) => sum + brand.productCount, 0);
-
-  async function doMerge() {
-    const answer = await merge.run<MergeBody>('POST', `${API_BRANDS}/${targetId}/merge`, {
-      sourceBrandIds: sources.map((brand) => brand.id),
-    });
-    if (!answer.ok) return;
-    toast.success(
-      t('merged', { count: sources.length, name: target?.name ?? '', moved: products }),
-    );
-    onSettled();
-  }
+  const live = group.brands.filter((brand) => brand.status !== 'archived');
 
   async function keepApart() {
     if (keeping) return;
@@ -174,7 +145,6 @@ function GroupCard({
     </li>
   );
 
-  const problem = merge.problem;
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
       <h3 className="text-base font-semibold text-fg">{t('title')}</h3>
@@ -185,30 +155,9 @@ function GroupCard({
       ) : (
         <div className="mt-3 flex flex-col gap-3">
           {keepProblem === null ? null : <Banner tone="critical">{tr(keepProblem)}</Banner>}
-          <div className="w-full sm:w-80">
-            <BrandPickerField
-              label={t('target')}
-              help={t('target-help')}
-              ids={targetId === '' ? [] : [targetId]}
-              max={1}
-              ordered={false}
-              disabled={merge.pending}
-              onChange={(ids, nameOf) => {
-                const next = ids[0] ?? '';
-                setTargetId(next);
-                setTargetName(next === '' ? null : nameOf(next));
-              }}
-            />
-          </div>
           <div className="flex flex-wrap gap-3">
-            <Button
-              disabled={targetId === '' || sources.length === 0}
-              onClick={() => {
-                merge.clear();
-                setConfirming(true);
-              }}
-            >
-              {t('merge', { count: sources.length, name: target?.name ?? '' })}
+            <Button disabled={live.length === 0} onClick={() => setMerging(true)}>
+              {t('merge')}
             </Button>
             <Button
               variant="secondary"
@@ -222,41 +171,15 @@ function GroupCard({
           <p className="text-sm text-fg-muted">{t('alias-note')}</p>
         </div>
       )}
-      {confirming && target !== undefined ? (
-        <Dialog
-          open
-          title={t('confirm-title', { name: target.name })}
-          onClose={() => setConfirming(false)}
-          actions={
-            <>
-              <Button
-                variant="secondary"
-                disabled={merge.pending}
-                onClick={() => setConfirming(false)}
-              >
-                {t('cancel')}
-              </Button>
-              {problem?.reload === true ? (
-                <Button onClick={onSettled}>{tr('brands.form.reload')}</Button>
-              ) : (
-                <Button
-                  loading={merge.pending}
-                  disabled={merge.pending}
-                  onClick={() => void doMerge()}
-                >
-                  {t('confirm-yes', { count: sources.length })}
-                </Button>
-              )}
-            </>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            {problem === null ? null : <Banner tone="critical">{tr(problem.key)}</Banner>}
-            <p>
-              {t('confirm-body', { count: sources.length, name: target.name, moved: products })}
-            </p>
-          </div>
-        </Dialog>
+      {merging ? (
+        <BrandMergeDialog
+          rows={live}
+          initialTargetId={defaultTarget(group)}
+          keepOne
+          csrfToken={csrfToken}
+          onClose={() => setMerging(false)}
+          onFinished={onSettled}
+        />
       ) : null}
     </section>
   );

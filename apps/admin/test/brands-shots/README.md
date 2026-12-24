@@ -26,3 +26,8 @@ Brands upgrade PR 3.2 (the Translations tab and its editor, Search (SEO), the po
 picture, the list's Translations column and «Missing text in» filter): after the build, run
 
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/texts-shots.mjs <out-dir>
+
+Brands upgrade PR 2.5 (the merge dialog with «What happens», the toast with Undo, a merged and an
+archived brand's page, the Undo, Archive and Restore dialogs): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/undo-shots.mjs <out-dir>

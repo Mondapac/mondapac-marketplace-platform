@@ -16,7 +16,7 @@ export interface BulkCounts {
   readonly skipped: number;
   readonly failed: number;
 }
-interface BulkAnswer {
+export interface BulkAnswer {
   readonly action: string;
   readonly counts: BulkCounts;
   /** One entry per row: what happened and, when it was not decided, a stable reason code. */
@@ -56,6 +56,8 @@ export function BulkDecideDialog({
   showNote = true,
   sendAction = true,
   doneTitle,
+  confirmInstead,
+  onAnswer,
   csrfToken,
   onClose,
   onFinished,
@@ -98,6 +100,13 @@ export function BulkDecideDialog({
   readonly sendAction?: boolean;
   /** The answer's title from its counts ("2 approved, 1 skipped"); default "Decision made". */
   readonly doneTitle?: (counts: BulkCounts) => string;
+  /** What the confirm button does instead of the request (it opens another dialog). */
+  readonly confirmInstead?: () => void;
+  /**
+   * Told the answer of the request. True closes the dialog at once (`onClose`), for a decision
+   * that says its outcome in a toast; otherwise the counts are told here, as by default.
+   */
+  readonly onAnswer?: (answer: BulkAnswer) => boolean;
   readonly csrfToken: string;
   /** Closed without a decision, or after the answer was read. */
   readonly onClose: () => void;
@@ -116,6 +125,10 @@ export function BulkDecideDialog({
 
   async function submit() {
     if (busy.current || !ready) return;
+    if (confirmInstead !== undefined) {
+      confirmInstead();
+      return;
+    }
     busy.current = true;
     setPending(true);
     setProblem(null);
@@ -132,6 +145,11 @@ export function BulkDecideDialog({
     busy.current = false;
     setPending(false);
     if (result.ok) {
+      if (onAnswer?.(result.body) === true) {
+        onFinished();
+        onClose();
+        return;
+      }
       const reasons = new Map<string, number>();
       for (const entry of result.body.results ?? []) {
         if (entry.outcome !== 'done' && entry.reason !== undefined) {

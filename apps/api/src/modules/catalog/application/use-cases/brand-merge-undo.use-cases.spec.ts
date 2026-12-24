@@ -457,6 +457,19 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
 
     const bad = await build().impact.execute(context(), { brandId: B, sourceBrandIds: '' });
     expect(!bad.ok && bad.error.code).toBe('validation.failed');
+    // As many sources as one bulk merge takes (50), and no more.
+    const list = (count: number) =>
+      Array.from(
+        { length: count },
+        (_, i) => `0190a000-0000-7000-8000-${String(i).padStart(12, '0')}`,
+      );
+    const many = await build().impact.execute(context(), { brandId: B, sourceBrandIds: list(51) });
+    expect(!many.ok && many.error).toMatchObject({
+      code: 'validation.failed',
+      fields: [{ path: 'sourceBrandIds', code: 'too-many' }],
+    });
+    const bulk = await build().impact.execute(context(), { brandId: B, sourceBrandIds: list(50) });
+    expect(!bulk.ok && bulk.error.code).toBe('brand.not-found');
     const notActive = await build().impact.execute(context(), { brandId: P, sourceBrandIds: A });
     expect(!notActive.ok && notActive.error.code).toBe('brand.merge-target-not-active');
   });

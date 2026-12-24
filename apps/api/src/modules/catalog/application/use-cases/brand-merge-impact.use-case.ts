@@ -11,9 +11,10 @@ import type {
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
 import { aliasForMergedName, sameBrandSpelling } from '../../domain/brand';
 import { brandIdOf, invalid, type ValidationFailure } from '../brands/brand-views';
+import { BULK_DECIDE_MAX } from '../lists/bulk-decide';
 import type { BrandMergeStore } from '../ports/brand-merge.store';
 import type { BrandRepository } from '../ports/brand.repository';
-import { BRAND_MERGE_UNDO_DAYS, MAX_MERGE_SOURCES } from './brand-merge.use-case';
+import { BRAND_MERGE_UNDO_DAYS } from './brand-merge.use-case';
 
 export interface BrandMergeImpactInput {
   /** The target: the brand that keeps the products. */
@@ -321,7 +322,7 @@ export class BrandMergeImpact extends UseCase<
   }
 }
 
-/** The sources from an array or a comma-separated query value: 1 to 10 distinct brand ids. */
+/** The sources from an array or a comma-separated query value: 1 to 50 distinct brand ids (a bulk merge). */
 function parseSourceList(raw: unknown): Result<Id<'Brand'>[], ValidationFailure> {
   const list =
     typeof raw === 'string'
@@ -333,7 +334,7 @@ function parseSourceList(raw: unknown): Result<Id<'Brand'>[], ValidationFailure>
   if (list.length === 0 || (list.length === 1 && list[0] === '')) {
     return invalid('sourceBrandIds', 'required');
   }
-  if (list.length > MAX_MERGE_SOURCES) return invalid('sourceBrandIds', 'too-many');
+  if (list.length > BULK_DECIDE_MAX) return invalid('sourceBrandIds', 'too-many');
   const ids: Id<'Brand'>[] = [];
   for (const [index, item] of list.entries()) {
     const parsed = brandIdOf(item, `sourceBrandIds.${index}`);
