@@ -344,7 +344,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // 40-key cap of a seeded role (role-seed-budget.ts), so the Platform Administrator grants it
     // role by role until the Viewer design is widened (Storefront settings, Appearance tab).
     // `storefront.search-settings.view` is left out for the same reason (Site search settings).
+    // `shipping.courier-invoice.view` is left out as finance data: what a fleet bills the platform
+    // (delivery cost report, phase 3; the owner's decision of 2026-12-24).
     const DECRYPTING_VIEW_KEYS = [
+      'shipping.courier-invoice.view',
       'storefront.appearance.view',
       'storefront.search-settings.view',
       'identity.customer-sign-in.view',

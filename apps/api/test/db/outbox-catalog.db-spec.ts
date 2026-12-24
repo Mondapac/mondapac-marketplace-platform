@@ -569,6 +569,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX carrier_bookings_live_seller_order_key ON shipping.carrier_bookings USING btree (market_id, seller_order_id) WHERE (superseded_at IS NULL)',
   'shipping.carrier_bookings_market_id_fleet_polled_at_open_idx':
     "CREATE INDEX carrier_bookings_market_id_fleet_polled_at_open_idx ON shipping.carrier_bookings USING btree (market_id, fleet, polled_at NULLS FIRST, created_at) WHERE (progress = ANY (ARRAY['booked'::text, 'picked-up'::text]))",
+  // Courier invoices (delivery cost report, phase 3): a delivery's charge of one kind counts once
+  // across every invoice, and a fleet's invoice number is taken once until that invoice is voided.
+  'shipping.courier_invoice_lines_counted_once_key':
+    "CREATE UNIQUE INDEX courier_invoice_lines_counted_once_key ON shipping.courier_invoice_lines USING btree (market_id, booking_id, kind) WHERE (counts AND (kind <> ALL (ARRAY['adjustment'::text, 'other'::text])))",
+  'shipping.courier_invoices_number_live_key':
+    "CREATE UNIQUE INDEX courier_invoices_number_live_key ON shipping.courier_invoices USING btree (market_id, fleet, lower((number)::text)) WHERE (status <> 'voided'::text)",
   'sellers.seller_files_market_id_identifier_index_idx':
     'CREATE INDEX seller_files_market_id_identifier_index_idx ON sellers.seller_files USING btree (market_id, identifier_index) WHERE (identifier_index IS NOT NULL)',
   // ADR-0060 phase 4 (docs/design/data/sellers.md, sellers follow their postcode): sellers by

@@ -469,6 +469,34 @@ export function isLegalSignOffUploadRequest(
   );
 }
 
+/**
+ * A fleet's invoice file (delivery cost report, phase 3): reading its columns
+ * (`POST /shipping/admin/courier-invoices/file-columns`) and adding the invoice
+ * (`POST /shipping/admin/courier-invoices`), a base64 file of at most 5 MiB each.
+ */
+const COURIER_INVOICE_UPLOAD_PATH =
+  /^\/shipping\/admin\/courier-invoices(?:\/file-columns)?\/?(?:\?.*)?$/;
+/** A 5 MiB file in base64 (6.7 MiB) plus the mapping. */
+export const COURIER_INVOICE_BODY_LIMIT = '7200kb';
+
+/** The same cheap pre-filter as the lawyer sign-off: an admin session cookie and the CSRF header. */
+export function isCourierInvoiceUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !COURIER_INVOICE_UPLOAD_PATH.test(url)) {
+    return false;
+  }
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
 // The attribute import's check and run (attributes package A9) take the same body: a base64 file of
 // at most 10 MiB, read as bytes; their controller parses the JSON itself. Only these two routes.
 const ATTRIBUTE_IMPORT_UPLOAD_PATH =
@@ -678,6 +706,12 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('raw', {
     type: (request) => isLegalSignOffUploadRequest(request.method, request.url, request.headers),
     limit: LEGAL_SIGN_OFF_BODY_LIMIT,
+    inflate: false,
+  });
+  // A fleet's invoice file, only for a request that carries an admin session cookie and the CSRF header.
+  app.useBodyParser('raw', {
+    type: (request) => isCourierInvoiceUploadRequest(request.method, request.url, request.headers),
+    limit: COURIER_INVOICE_BODY_LIMIT,
     inflate: false,
   });
   // An admin's slide image takes up to two such pictures in one body (file storage pilot F9), only

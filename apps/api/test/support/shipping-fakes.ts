@@ -8,12 +8,14 @@ import type {
   CarrierQuoteRequest,
   CarrierStop,
 } from '../../src/modules/shipping/application/ports/carrier-gateway';
+import type { CourierInvoiceLayoutRepository } from '../../src/modules/shipping/application/ports/courier-invoice-layout.repository';
 import type { DeliveryQuoteRepository } from '../../src/modules/shipping/application/ports/delivery-quote.repository';
 import type {
   DeliveryFallbackRecord,
   FleetFeeRecord,
   FleetLedgerRepository,
 } from '../../src/modules/shipping/application/ports/fleet-ledger.repository';
+import type { CourierInvoiceLayout } from '../../src/modules/shipping/domain/courier-invoice';
 import {
   isFresh,
   matchesScope,
@@ -462,5 +464,22 @@ export class MemoryFleetLedger implements FleetLedgerRepository {
     if (first === undefined) return Promise.resolve(null);
     const total = mine.reduce((sum, fee) => sum + fee.amount.amount, 0n);
     return Promise.resolve(money(total, first.amount.currency));
+  }
+}
+
+/** The remembered layouts of invoice files, in memory: one per Market, fleet and header row. */
+export class MemoryInvoiceLayouts implements CourierInvoiceLayoutRepository {
+  readonly rows = new Map<string, CourierInvoiceLayout>();
+  ofFleet(m: MarketContext, fleet: FleetCode) {
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(([key]) => key.startsWith(`${m.marketId}|${fleet}|`))
+        .map(([, layout]) => layout)
+        .sort((a, b) => b.updatedAt.epochMilliseconds - a.updatedAt.epochMilliseconds),
+    );
+  }
+  save(m: MarketContext, layout: CourierInvoiceLayout) {
+    this.rows.set(`${m.marketId}|${layout.fleet}|${layout.fingerprint}`, layout);
+    return Promise.resolve();
   }
 }
