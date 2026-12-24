@@ -68,6 +68,68 @@ const views = [
       await page.getByText('Someone else saved').waitFor();
     },
   ],
+  [
+    'publish',
+    's=plan',
+    async (page) => {
+      await click(page, 'button', 'Publish');
+      await page.getByText('Changes from version 3').waitFor();
+    },
+    true,
+  ],
+  [
+    'publish-end',
+    's=plan',
+    async (page) => {
+      await click(page, 'button', 'Publish');
+      await page.getByLabel('Go back to version 3 later').check();
+      await page.getByLabel('Reason').scrollIntoViewIfNeeded();
+    },
+    true,
+  ],
+  [
+    'publish-blocked',
+    's=plan&blocked=1',
+    async (page) => {
+      await click(page, 'button', 'Publish');
+      await page.getByText('This cannot go live yet').waitFor();
+    },
+    true,
+  ],
+  [
+    'versions',
+    's=plan',
+    async (page) => {
+      await click(page, 'button', 'Versions');
+      await page.getByText('Winter offer').waitFor();
+    },
+    true,
+  ],
+  [
+    'compare',
+    's=plan',
+    async (page) => {
+      await click(page, 'button', 'Versions');
+      await click(page, 'button', 'Compare version 2');
+      await page.getByText('Worse for members').waitFor();
+    },
+    true,
+  ],
+  ['schedule', 's=plan&schedule=1'],
+  [
+    'estimate',
+    's=plan&tab=review',
+    async (page) => {
+      await type(page, 'Members on the plan', '100');
+      await type(page, 'Orders a month, all together', '150');
+      await type(page, 'Average order ($)', '100');
+      await type(page, 'Cost of one delivery ($)', '12');
+      await type(page, 'Commission (%)', '15');
+      await click(page, 'button', 'Estimate');
+      await page.getByText('Our share is below zero').waitFor();
+    },
+  ],
+  ['program-on', 's=program', (page) => click(page, 'switch', 'Program is on'), true],
 ];
 const only = process.env.ONLY?.split(',');
 for (const scheme of ['light', 'dark']) {

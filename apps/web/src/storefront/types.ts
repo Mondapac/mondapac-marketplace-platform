@@ -306,6 +306,78 @@ export interface SliderView {
   readonly slides: readonly SliderSlide[];
 }
 
+/** How a plan is bought or given; `price` is tax included, absent for an invite. */
+export interface PlanOffer {
+  readonly kind: 'pass' | 'fee' | 'invite';
+  readonly price?: Money;
+  readonly months: number;
+  readonly trialDays: number;
+}
+
+/** A benefit of a plan that is in force, by its key in the benefit library. */
+export type PlanBenefit =
+  | {
+      readonly key: 'assistant.seller';
+      readonly messages: number;
+      readonly files: number;
+      readonly rows: number;
+      readonly features: readonly ('price-list' | 'bulk-edit' | 'today' | 'photo-pdf')[];
+    }
+  | {
+      readonly key: 'catalog.photo-studio';
+      readonly mode: 'automatic' | 'manual';
+      readonly cutouts: number;
+    }
+  | { readonly key: 'commission.rate'; readonly rateBps: number };
+
+/** A plan as anyone may read it, checked in ./plan-source.ts. */
+export interface PlanView {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly tone: 'neutral' | 'bronze' | 'silver' | 'gold' | 'brand';
+  /** The plan a member has without doing anything. */
+  readonly isDefault: boolean;
+  readonly offers: readonly PlanOffer[];
+  readonly benefits: readonly PlanBenefit[];
+}
+
+/** The plan modules of a page (./plan-source.ts). */
+export type PlanSection =
+  | {
+      readonly kind: 'plan-cards';
+      readonly title?: string;
+      readonly audience: 'buyer' | 'seller';
+      readonly plans: readonly PlanView[];
+      readonly featured?: string;
+      /** The most benefit lines a card shows; absent: all. */
+      readonly benefitLimit?: number;
+      readonly cta?: string;
+    }
+  | {
+      readonly kind: 'plan-comparison';
+      readonly title?: string;
+      readonly plans: readonly PlanView[];
+      /** The benefit keys an admin chose, in order; absent: all. */
+      readonly rows?: readonly string[];
+      readonly onlyDifferences: boolean;
+    }
+  | {
+      readonly kind: 'plan-calculator';
+      readonly title?: string;
+      readonly currency: string;
+      /** Monthly sales, in whole units of the currency. */
+      readonly start: number;
+      readonly max: number;
+      readonly plans: readonly {
+        readonly id: string;
+        readonly name: string;
+        /** Minor units a month. */
+        readonly fee: number;
+        readonly rateBps: number;
+      }[];
+    };
+
 /** One section of the admin-editable middle of the home page (handoffs/storefront.md). */
 export type HomeSection = HomeSectionBody & {
   /** The placement id of the module this section was drawn from; set only on a page with a layout. */
@@ -334,6 +406,8 @@ type HomeSectionBody =
   | { readonly kind: 'text'; readonly section: InfoSection }
   /** The questions module (faq). */
   | { readonly kind: 'faq'; readonly faq: InfoFaq; readonly columns?: 2 }
+  /** The plans of a membership program: cards, comparison or calculator. */
+  | PlanSection
   /** The brand header of a brand page. */
   | { readonly kind: 'brand'; readonly header: BrandHeader }
   /**

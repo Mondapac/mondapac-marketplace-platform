@@ -1,7 +1,8 @@
 // Answers of the plan builder routes (apps/api memberships plan-builder.controller.ts, ADR-0063).
 // Reading needs the protected `memberships.plan.view`; adding a program or a plan and saving a
 // draft need the protected `memberships.plan.draft` and ask no two-step code: nothing reaches a
-// member before a publish (build PR 0.4). Plain module, no browser code.
+// member before a publish. Publishing, scheduling and turning a program on or off need the protected
+// `memberships.plan.manage` and a fresh two-step code. Plain module, no browser code.
 
 export const PLAN_DRAFT_PERMISSION = 'memberships.plan.draft';
 
@@ -14,6 +15,7 @@ export const planHref = (programId: string, planId: string) =>
   `${programHref(programId)}/plans/${encodeURIComponent(planId)}`;
 
 export const PROGRAMS_API_PATH = 'memberships/admin/programs';
+export const planVersionsApiPath = (planId: string) => `memberships/admin/plans/${planId}/versions`;
 export const LIBRARY_API_PATH = 'memberships/admin/library';
 export const programApiPath = (programId: string) =>
   `${PROGRAMS_API_PATH}/${encodeURIComponent(programId)}`;
@@ -153,6 +155,8 @@ interface ProgramFields {
   readonly audience: Audience;
   readonly timeZone: string;
   readonly status: ProgramStatus;
+  /** Sent back when the program is turned on or off. */
+  readonly version: number;
 }
 export interface Program extends ProgramFields {
   readonly plans: readonly BuilderPlan[];
@@ -171,6 +175,114 @@ export interface ProgramSummary extends ProgramFields {
 }
 export interface Programs {
   readonly programs: readonly ProgramSummary[];
+}
+
+/** One difference between two versions (`version-changes.ts` of the API). */
+export interface VersionChange {
+  readonly part: string;
+  /** The field, the benefit's key or the kind of offer; null for a whole condition tree. */
+  readonly key: string | null;
+  /** null: the version does not have it. */
+  readonly before: unknown;
+  readonly after: unknown;
+  readonly better: boolean;
+  readonly worse: boolean;
+}
+
+/** Why a version should not or may not go live. */
+export interface PlanConflict {
+  readonly code: string;
+  readonly blocking: boolean;
+  readonly planId: string | null;
+  readonly otherPlanId?: string;
+  readonly path?: string;
+}
+
+export interface PlanSchedule {
+  readonly id: string;
+  /** `scheduled` waits for its start; `live` waits for its return. */
+  readonly state: string;
+  readonly startsAt: string;
+  readonly endsAt: string | null;
+  /** The version it goes back to. */
+  readonly baseNumber: number | null;
+  readonly publishedNumber: number | null;
+  readonly reason: string;
+  readonly applyNowToMembers: boolean;
+  readonly versionId: string;
+}
+
+export interface PublishCheck {
+  readonly draftVersion: number;
+  readonly baseNumber: number | null;
+  readonly draftIsOld: boolean;
+  readonly conflicts: readonly PlanConflict[];
+  readonly changes: readonly VersionChange[];
+  readonly members: number;
+  /** Everyone without another plan is on it too: the default plan of a program that is on. */
+  readonly everyoneElse: boolean;
+  /** null: it may start now. */
+  readonly earliestStart: string | null;
+  readonly timeZone: string;
+  readonly canApplyToMembers: boolean;
+  readonly reviewed: boolean;
+  readonly schedule: PlanSchedule | null;
+}
+
+export interface SystemRequestRef {
+  readonly id: string;
+  readonly number: number;
+}
+export interface PublishResult {
+  /** null: it waits for its start. */
+  readonly publishedNumber: number | null;
+  readonly schedule: PlanSchedule | null;
+  readonly request: SystemRequestRef | null;
+}
+
+export interface PlanVersions {
+  readonly planId: string;
+  readonly programId: string;
+  readonly liveNumber: number | null;
+  readonly draftId: string | null;
+  /** 0: no draft. */
+  readonly draftVersion: number;
+  /** Newest first, 50 at most. */
+  readonly versions: readonly {
+    readonly id: string;
+    readonly number: number;
+    readonly publishedAt: string;
+    readonly reason: string | null;
+    readonly applyNowToMembers: boolean;
+  }[];
+  readonly schedule: PlanSchedule | null;
+}
+
+export interface EstimateAssumptions {
+  readonly members: number;
+  readonly ordersPerMonth: number;
+  readonly averageOrderMinor: number;
+  readonly deliveryCostMinor: number;
+  readonly commissionBps: number;
+}
+export interface PlanEstimate {
+  readonly commissionMinor: number;
+  readonly deliveryMinor: number;
+  readonly creditMinor: number;
+  readonly couponsMinor: number;
+  readonly resultMinor: number;
+}
+export interface EstimateAnswer {
+  readonly currency: string;
+  readonly draft: PlanEstimate | null;
+  readonly live: PlanEstimate | null;
+}
+
+export interface ProgramStatusAnswer {
+  readonly id: string;
+  readonly status: ProgramStatus;
+  readonly version: number;
+  readonly request: SystemRequestRef | null;
 }
 
 /** One record a `refs` field may name. */

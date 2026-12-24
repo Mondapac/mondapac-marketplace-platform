@@ -35,6 +35,7 @@ import { ViewStorefrontMegaMenu } from '../use-cases/view-mega-menu.use-case';
 import { MemoryMegaMenuSettingsStore } from './memory-mega-menu-settings-store';
 import { MemoryMegaMenuStore } from './memory-mega-menu-store';
 import type { MegaMenuAdminView, MegaMenuListView, MenuPageChoicesView } from './mega-menu-flow';
+import { fakePlanPages } from '../fake-plan-pages';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-12-23T00:00:00Z');
@@ -467,6 +468,23 @@ describe.each([
     ]) {
       expect((await refusal(denied)).code).toBe('access.denied');
     }
+  });
+
+  it('knows a plan page as open only while a program on it is live', async () => {
+    const plan = fakePlanPages();
+    plan.state.onAsk = () => expect(units.open).toBe(0);
+    deps = plan.into(deps);
+    const { id: menuId } = await value(create());
+    await value(save(menuId, 1, menu(link('club', { kind: 'info-page', key: 'club' }))));
+    const facts = async () => [
+      (await value(view(menuId))).linkStatus['club'],
+      (
+        await value<MenuPageChoicesView>(run(ListStorefrontLinkPages, editor, { q: '/club' }))
+      ).items.map((page) => [page.ref, page.title, page.live]),
+    ];
+    expect(await facts()).toEqual(['page-not-live', [['info-page:club', 'Buyer club', false]]]);
+    plan.state.live = true;
+    expect(await facts()).toEqual(['live', [['info-page:club', 'Buyer club', true]]]);
   });
 
   it('leaves names out when identity cannot answer, and never serves a damaged version', async () => {

@@ -15,8 +15,12 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { MEMBERSHIPS_AUDIT_ACTIONS } from '../domain/audit';
-import { parseAssistantSeller, type AssistantSellerEntitlement } from '../domain/entitlements';
-import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
+import {
+  parseAssistantSeller,
+  type AssistantSellerEntitlement,
+  type EntitlementKey,
+} from '../domain/entitlements';
+import { SELLER_PLAN_CODES, SELLER_PLANS, type SellerPlanCode } from '../domain/plans';
 import { parseReason } from '../domain/reason';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
 import { facadeOf } from '../../../../test/support/memberships-facade';
@@ -25,7 +29,6 @@ import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { PurchaseLedger } from './testing/purchase-ledger';
-import { ChangePlanEntitlement } from './use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './use-cases/change-seller-plan.use-case';
 import { EndOverride } from './use-cases/end-override.use-case';
 import { GrantOverride } from './use-cases/grant-override.use-case';
@@ -244,18 +247,25 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
   });
 
   const viewPlans = (context = admin()) => new ViewPlans(gate, deps).execute(context, {});
-  const setPlan = (
-    plan: unknown,
-    expectedVersion: unknown,
-    value: unknown = PRO_VALUE,
-    context = admin(),
-  ) =>
-    new ChangePlanEntitlement(gate, deps).execute(context, {
-      plan,
-      entitlementKey: 'assistant.seller',
-      expectedVersion,
+  /** What a publish leaves in the table for a plan (`go-live.ts`): its first row for the key. */
+  const setRow = async (
+    planCode: SellerPlanCode,
+    entitlementKey: EntitlementKey,
+    value: unknown,
+  ) => {
+    const row = {
+      id: deps.ids.next<'PlanEntitlement'>(),
+      planCode,
+      entitlementKey,
       value,
-    });
+      version: 1,
+      updatedAt: clock.now(),
+      updatedBy: ADMIN,
+    };
+    expect(await store.addPlanEntitlement(market, row)).toBe(true);
+  };
+  const setPlan = (planCode: SellerPlanCode, value: unknown = PRO_VALUE) =>
+    setRow(planCode, 'assistant.seller', value);
   const putOnPlan = (
     plan: unknown,
     expectedVersion: unknown,
@@ -307,115 +317,21 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       );
     });
 
-    it('sets a plan from version 0 with a fresh code, audits it, then changes it at version 1', async () => {
-      const first = await setPlan('pro', 0);
-      expect(first).toEqual({
-        ok: true,
-        value: {
-          entitlementKey: 'assistant.seller',
-          value: PRO_VALUE,
-          isDefault: false,
-          version: 1,
-          updatedAt: T0,
-          updatedBy: ADMIN,
-        },
-      });
-      expect(spent).toEqual(['memberships.plan.change']);
-      const second = await setPlan('pro', 1, { ...PRO_VALUE, messagesPerMonth: 400 });
-      expect(second.ok && second.value.version).toBe(2);
-      expect(audit.rows.map((r) => [r.action, r.before, r.after])).toEqual([
-        [
-          'memberships.plan-entitlement.changed',
-          {
-            enabled: null,
-            messagesPerMonth: null,
-            filesPerMonth: null,
-            rowsPerFile: null,
-            dailySpendCapMicroUsd: null,
-          },
-          { plan: 'pro', entitlementKey: 'assistant.seller', ...PRO_VALUE, version: 1 },
-        ],
-        [
-          'memberships.plan-entitlement.changed',
-          {
-            enabled: true,
-            messagesPerMonth: 300,
-            filesPerMonth: 20,
-            rowsPerFile: 500,
-            dailySpendCapMicroUsd: 500_000,
-          },
-          {
-            plan: 'pro',
-            entitlementKey: 'assistant.seller',
-            ...PRO_VALUE,
-            messagesPerMonth: 400,
-            version: 2,
-          },
-        ],
-      ]);
+    it('answers the row of a plan with its version and who changed it', async () => {
+      await setPlan('pro');
       const view = await viewPlans();
-      expect(
-        view.ok && view.value.plans.find((p) => p.code === 'pro')!.entitlements[0],
-      ).toMatchObject({
-        value: { messagesPerMonth: 400 },
-        version: 2,
-      });
-    });
-
-    it('refuses a stale version without spending a code', async () => {
-      await setPlan('pro', 0);
-      spent.length = 0;
-      expect(await setPlan('pro', 0)).toEqual(err({ code: 'memberships.conflict' }));
-      expect(await setPlan('business', 1)).toEqual(err({ code: 'memberships.conflict' }));
-      expect(spent).toEqual([]);
-    });
-
-    it('refuses without a fresh two-step code and writes nothing', async () => {
-      proofLeft = false;
-      expect(await setPlan('pro', 0)).toEqual(
-        err({ code: 'second-factor.required', actionKey: 'memberships.plan.change' }),
-      );
-      expect(store.plans).toEqual([]);
-      expect(audit.rows).toEqual([]);
-    });
-
-    it('refuses an unknown plan, key or version and a bad value, all at once', async () => {
-      const result = await new ChangePlanEntitlement(gate, deps).execute(admin(), {
-        plan: 'gold',
-        entitlementKey: 'assistant.buyer',
-        expectedVersion: -1,
+      expect(view.ok && view.value.plans.find((p) => p.code === 'pro')!.entitlements[0]).toEqual({
+        entitlementKey: 'assistant.seller',
         value: PRO_VALUE,
+        isDefault: false,
+        version: 1,
+        updatedAt: T0,
+        updatedBy: ADMIN,
       });
-      expect(result).toEqual(
-        err({
-          code: 'validation.failed',
-          fields: [
-            { path: 'plan', code: 'value' },
-            { path: 'entitlementKey', code: 'value' },
-            { path: 'expectedVersion', code: 'type' },
-          ],
-        }),
-      );
-      expect(await setPlan('pro', 0, { ...PRO_VALUE, rowsPerFile: 5000 })).toEqual(
-        err({ code: 'validation.failed', fields: [{ path: 'value.rowsPerFile', code: 'range' }] }),
-      );
-    });
-
-    it('refuses a seller, a customer and an admin acting as a seller', async () => {
-      expect(await setPlan('pro', 0, PRO_VALUE, as('seller'))).toEqual(
-        err({ code: 'access.denied' }),
-      );
-      expect(await setPlan('pro', 0, PRO_VALUE, as('customer'))).toEqual(
-        err({ code: 'access.denied' }),
-      );
-      expect(await setPlan('pro', 0, PRO_VALUE, actingAs(admin()))).toEqual(
-        err({ code: 'access.denied' }),
-      );
-      expect(spent).toEqual([]);
     });
 
     it("never shows another Market's plan values", async () => {
-      await setPlan('pro', 0);
+      await setPlan('pro');
       const view = await viewPlans(as('admin', SELLER, other));
       expect(view.ok && view.value.plans.every((p) => p.entitlements[0]!.version === 0)).toBe(true);
     });
@@ -449,6 +365,15 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       ]);
       const back = await putOnPlan('starter', 1, SELLER, 'Pilot over');
       expect(back.ok && back.value).toMatchObject({ plan: 'starter', planVersion: 2 });
+    });
+
+    it('refuses a seller, a customer and an admin acting as a seller', async () => {
+      for (const context of [as('seller'), as('customer'), actingAs(admin())]) {
+        expect(await putOnPlan('pro', 0, SELLER, 'Pilot', context)).toEqual(
+          err({ code: 'access.denied' }),
+        );
+      }
+      expect(spent).toEqual([]);
     });
 
     it('refuses the plan the seller is already on, a stale version and an unknown seller', async () => {
@@ -547,7 +472,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     });
 
     it("follows the seller's plan, and an open override wins until it ends", async () => {
-      await setPlan('pro', 0);
+      await setPlan('pro');
       await putOnPlan('pro', 0);
       expect(await facade().ownEntitlements(as('seller'))).toEqual({
         sellerId: SELLER,
@@ -573,7 +498,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     });
 
     it('gives a Starter seller the assistant only through an override (the pilot)', async () => {
-      await setPlan('pro', 0);
+      await setPlan('pro');
       expect((await facade().ownEntitlements(as('seller')))?.assistantSeller).toBeNull();
       await grant();
       expect((await facade().ownEntitlements(as('seller')))?.assistantSeller?.source.kind).toBe(
@@ -586,7 +511,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     });
 
     it('reads enabled: false, an unparsable stored value and another Market as no assistant', async () => {
-      await setPlan('starter', 0, { ...PRO_VALUE, enabled: false });
+      await setPlan('starter', { ...PRO_VALUE, enabled: false });
       expect((await facade().ownEntitlements(as('seller')))?.assistantSeller).toBeNull();
       store.plans[0] = { ...store.plans[0]!, value: { enabled: true } };
       expect((await facade().ownEntitlements(as('seller')))?.assistantSeller).toBeNull();
@@ -597,7 +522,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     });
 
     it('fails closed when the store cannot be read', async () => {
-      await setPlan('starter', 0);
+      await setPlan('starter');
       store.broken = true;
       expect(await facade().ownEntitlements(as('seller'))).toEqual({
         sellerId: SELLER,
@@ -616,7 +541,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     });
 
     it('answers null to an admin or a customer, and the empty answer to a request actor asking for a seller', async () => {
-      await setPlan('starter', 0);
+      await setPlan('starter');
       expect(await facade().ownEntitlements(admin())).toBeNull();
       expect(await facade().ownEntitlements(as('customer'))).toBeNull();
       // sellerEntitlements is for the system actor only.
@@ -637,65 +562,14 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       whenLimitReached: 'no-cutout',
       ...overrides,
     });
-    const setPhoto = (plan: string, expectedVersion: number, value: unknown = photoValue()) =>
-      new ChangePlanEntitlement(gate, deps).execute(admin(), {
-        plan,
-        entitlementKey: 'catalog.photo-studio',
-        expectedVersion,
-        value,
-      });
-
-    it('changes a plan from its default at version 0, audited with the default as before', async () => {
-      const set = await setPhoto('starter', 0);
-      expect(set).toEqual({
-        ok: true,
-        value: {
-          entitlementKey: 'catalog.photo-studio',
-          value: photoValue(),
-          isDefault: false,
-          version: 1,
-          updatedAt: T0,
-          updatedBy: ADMIN,
-        },
-      });
-      expect(spent).toEqual(['memberships.plan.change']);
-      expect(audit.rows.map((r) => [r.action, r.before, r.after])).toEqual([
-        [
-          'memberships.plan-photo-studio.changed',
-          { cutoutMode: 'manual', cutoutsPerMonth: 30, whenLimitReached: 'no-cutout' },
-          { plan: 'starter', ...photoValue(), version: 1 },
-        ],
-      ]);
+    it('gives what the row of the plan says, apart from the assistant', async () => {
+      await setRow('starter', 'catalog.photo-studio', photoValue());
       expect((await facade().ownEntitlements(as('seller')))?.photoStudio).toEqual({
         value: photoValue(),
         source: { kind: 'plan' },
       });
       // The assistant of the plan is untouched (still off).
       expect((await facade().ownEntitlements(as('seller')))?.assistantSeller).toBeNull();
-    });
-
-    it('refuses a bad value: unknown mode, a count out of range, another limit rule, extra fields', async () => {
-      const refused = await setPhoto('pro', 0, {
-        cutoutMode: 'always',
-        cutoutsPerMonth: 100_001,
-        whenLimitReached: 'manual',
-        extra: true,
-      });
-      expect(refused).toEqual({
-        ok: false,
-        error: {
-          code: 'validation.failed',
-          fields: [
-            { path: 'value.extra', code: 'unknown-field' },
-            { path: 'value.cutoutMode', code: 'value' },
-            { path: 'value.cutoutsPerMonth', code: 'range' },
-            { path: 'value.whenLimitReached', code: 'value' },
-          ],
-        },
-      });
-      expect(spent).toEqual([]);
-      // An assistant value under the photo studio key is refused too.
-      expect((await setPhoto('pro', 0, PRO_VALUE)).ok).toBe(false);
     });
 
     it('gives one seller its own photo studio through an override, apart from the assistant', async () => {
@@ -725,7 +599,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     });
 
     it('reads an unparsable stored row as no background removal (fail closed)', async () => {
-      await setPhoto('starter', 0);
+      await setRow('starter', 'catalog.photo-studio', photoValue());
       const index = store.plans.findIndex((r) => r.entitlementKey === 'catalog.photo-studio');
       store.plans[index] = { ...store.plans[index]!, value: { cutoutMode: 'automatic' } };
       expect((await facade().ownEntitlements(as('seller')))?.photoStudio).toBeNull();

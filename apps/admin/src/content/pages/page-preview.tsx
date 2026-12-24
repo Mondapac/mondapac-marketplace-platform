@@ -77,13 +77,15 @@ export function framesIn(url: string, frameOrigin: string | null): boolean {
 
 /**
  * The pages the buyer site's preview route draws (the API decides too): landing pages, the home
- * page and the information pages. Other system pages draw a list (a category, search) and have no
- * preview yet; the plan pages get theirs with their drawing (registry `notDrawnYet`, membership PR
- * 1.5): their link would open an error on the site today.
+ * page, the information pages and the plan pages. Other system pages draw a list (a category,
+ * search) and have no preview yet.
  */
 export const canPreviewPage = (page: PageDetail): boolean =>
   page.status !== 'archived' &&
-  (page.kind === 'dynamic' || page.systemKey === 'home' || page.templateKey === 'system.info');
+  (page.kind === 'dynamic' ||
+    page.systemKey === 'home' ||
+    page.templateKey === 'system.info' ||
+    page.templateKey === 'system.membership');
 
 /** The versions there are to preview: the draft (when there is one) and what buyers see. */
 export function previewVersions(page: PageDetail): PreviewVersion[] {

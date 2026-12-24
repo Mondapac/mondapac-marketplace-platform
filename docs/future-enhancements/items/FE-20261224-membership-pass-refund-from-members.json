@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-pass-refund-from-members",
+  "area": "users",
+  "title": "Refund a pass from the member's row",
+  "desc": "The design's row menu has refund pass; passes are not sold yet, so the menu has no such action.",
+  "src": "Membership build PR 1.2 (Members list, 24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "membership phase that sells Gold Pass",
+  "prio": "پایین",
+  "status": "موکول"
+}

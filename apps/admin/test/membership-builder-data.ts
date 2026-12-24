@@ -7,6 +7,10 @@ import type {
   Program,
   Programs,
   RefLists,
+  EstimateAnswer,
+  PlanSchedule,
+  PlanVersions,
+  PublishCheck,
 } from '../src/memberships/builder/types.ts';
 
 // Sample programs for the specs and the screenshots (test/membership-builder-shots): the start
@@ -273,6 +277,7 @@ export const BUYER_CLUB: Program = {
   audience: 'buyer',
   timeZone: 'Australia/Brisbane',
   status: 'off',
+  version: 1,
   plans: [
     plan(
       0x13,
@@ -361,4 +366,87 @@ export const PROGRAMS: Programs = {
       hasDraft: each.draft !== null,
     })),
   })),
+};
+
+/** Answers of the publish routes, for the Gold plan. */
+export const PLAN_SCHEDULE: PlanSchedule = {
+  id: uuid(0x90),
+  state: 'scheduled',
+  startsAt: '2027-01-31T14:00:00.000Z',
+  endsAt: '2027-02-28T14:00:00.000Z',
+  baseNumber: 3,
+  publishedNumber: null,
+  reason: 'February',
+  applyNowToMembers: false,
+  versionId: uuid(0x91),
+};
+export const PUBLISH_CHECK: PublishCheck = {
+  draftVersion: 4,
+  baseNumber: 3,
+  draftIsOld: false,
+  conflicts: [],
+  changes: [
+    {
+      part: 'benefits',
+      key: 'delivery.free',
+      before: { minimum: aud(7_900), perMonth: 8 },
+      after: { minimum: aud(6_900), perMonth: 8 },
+      better: true,
+      worse: false,
+    },
+    { part: 'lifeCycle', key: 'graceDays', before: 14, after: 7, better: false, worse: true },
+  ],
+  members: 58,
+  everyoneElse: false,
+  earliestStart: '2027-01-23T05:10:00Z',
+  timeZone: 'Australia/Brisbane',
+  canApplyToMembers: false,
+  reviewed: true,
+  schedule: null,
+};
+export const BLOCKED_CHECK: PublishCheck = {
+  ...PUBLISH_CHECK,
+  draftIsOld: true,
+  earliestStart: null,
+  conflicts: [
+    { code: 'benefit-planned', blocking: true, planId: uuid(0x13), path: 'benefits.0' },
+    { code: 'offer-planned', blocking: true, planId: uuid(0x13), path: 'offers.0' },
+    { code: 'unreachable', blocking: false, planId: uuid(0x12) },
+  ],
+};
+export const PLAN_VERSIONS: PlanVersions = {
+  planId: uuid(0x13),
+  programId: uuid(1),
+  liveNumber: 3,
+  draftId: uuid(0x80),
+  draftVersion: 4,
+  versions: [
+    [3, 'Winter offer'],
+    [2, 'Free delivery from $79 instead of $89'],
+    [1, null],
+  ].map(([number, reason]) => ({
+    id: uuid(0x80 + Number(number)),
+    number: Number(number),
+    publishedAt: `2026-${12 - 3 + Number(number)}-01T00:00:00.000Z`,
+    reason: reason as string | null,
+    applyNowToMembers: false,
+  })),
+  schedule: null,
+};
+export const ESTIMATE: EstimateAnswer = {
+  currency: 'AUD',
+  draft: {
+    commissionMinor: 225_000,
+    deliveryMinor: 180_000,
+    creditMinor: 10_714,
+    couponsMinor: 50_000,
+    resultMinor: -15_714,
+  },
+  live: {
+    commissionMinor: 225_000,
+    deliveryMinor: 180_000,
+    creditMinor: 10_714,
+    couponsMinor: 0,
+    resultMinor: 34_286,
+  },
 };

@@ -27,6 +27,7 @@ import type { MegaMenuSettingsRecord } from '../ports/mega-menu-settings.store';
 import type { MegaMenuStamp } from '../ports/mega-menu.store';
 import type { MenuBrand, MenuSeller } from '../ports/menu-targets';
 import type { MegaMenuDependencies } from '../storefront-dependencies';
+import { openPages } from '../plan-pages';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 import { menuTextsChanged, change, failed, menuIdOf, namesOf } from './mega-menu-flow';
 import type { MegaMenuFailure, MenuActorView } from './mega-menu-flow';
@@ -272,7 +273,8 @@ async function labelsOf(
           { readOnly: true },
         );
   if (own !== null && !own.ok) throw new Error('storefront.menu-page-labels');
-  const pages = own === null ? null : own.value;
+  const pages =
+    own === null ? null : { ...own.value, info: await openPages(deps, context, own.value.info) };
   // The owners are asked outside any unit.
   const [categories, sellers, brands] = await Promise.all([
     asksCategories ? deps.menuTargets.categories(context) : [],

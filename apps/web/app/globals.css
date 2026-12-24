@@ -16468,3 +16468,222 @@ button.login {
     display: none;
   }
 }
+
+/* The plan modules (membership build PR 1.5): cards, comparison and calculator. */
+.plans {
+  min-width: 0;
+}
+.plan-cards,
+.plan-costs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-card,
+.plan-costs li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 18px 16px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+  overflow-wrap: anywhere;
+}
+.plan-card {
+  border-top: 4px solid var(--sf-line);
+}
+.plan-card.plan-bronze {
+  border-top-color: var(--sf-warn-ink);
+}
+.plan-card.plan-silver {
+  border-top-color: var(--sf-slate);
+}
+.plan-card.plan-gold {
+  border-top-color: var(--sf-saffron);
+}
+.plan-card.plan-brand {
+  border-top-color: var(--sf-teal);
+}
+.plan-card.plan-featured,
+.plan-costs li.is-lowest {
+  border-color: var(--sf-teal);
+  box-shadow: 0 0 0 1px var(--sf-teal);
+}
+.plan-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.plan-top h3 {
+  min-width: 0;
+  font-size: calc(18px * var(--fs));
+  font-weight: 800;
+}
+.plan-flag {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-mist);
+  color: var(--sf-ink);
+  font-size: calc(13px * var(--fs));
+  font-weight: 700;
+}
+.plan-card p {
+  margin: 0;
+}
+.plan-price b,
+.plan-costs strong {
+  font-size: calc(24px * var(--fs));
+  font-weight: 800;
+}
+.plan-price small {
+  display: block;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.plan-start,
+.plan-costs small,
+.plan-note {
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+}
+.plan-benefits {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-benefits li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.plan-benefits .ico,
+.plan-yes .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--sf-teal);
+}
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 0;
+}
+.plan-scroll {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+}
+.plan-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.plan-scroll th,
+.plan-scroll td {
+  min-width: 110px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--sf-line);
+  text-align: start;
+  vertical-align: top;
+}
+.plan-scroll tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.plan-scroll thead th {
+  background: var(--sf-mist-soft);
+  font-weight: 800;
+}
+.plan-scroll tbody th {
+  font-weight: 600;
+}
+.plan-pick {
+  display: none;
+}
+.plan-calc label {
+  font-weight: 700;
+}
+.plan-sales {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.plan-sales input[type='number'] {
+  width: 150px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--sf-slate);
+  border-radius: var(--sf-radius-card);
+}
+.plan-sales input[type='range'] {
+  flex: 1 1 200px;
+  min-height: 44px;
+  accent-color: var(--sf-teal);
+}
+.plan-note {
+  margin: 12px 0 0;
+}
+@media (max-width: 699.98px) {
+  .is-ready .plan-pick {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .plan-pick label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    font-weight: 600;
+  }
+  .plan-pick select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid var(--sf-slate);
+    border-radius: var(--sf-radius-card);
+    background: var(--sf-white);
+  }
+  .is-ready .plan-scroll table,
+  .is-ready .plan-scroll thead,
+  .is-ready .plan-scroll tbody {
+    display: block;
+  }
+  .is-ready .plan-scroll tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid var(--sf-line);
+  }
+  .is-ready .plan-scroll tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .is-ready .plan-scroll th,
+  .is-ready .plan-scroll td {
+    min-width: 0;
+    border-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+  .is-ready .plan-scroll tbody th {
+    grid-column: 1 / -1;
+    padding-bottom: 0;
+    color: var(--sf-slate);
+  }
+  .is-ready .plan-scroll thead th:first-child,
+  .is-ready .plan-scroll [data-off] {
+    display: none;
+  }
+}

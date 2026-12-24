@@ -67,6 +67,8 @@ const PAGE_TITLES: Readonly<Record<string, string>> = {
   'seller-guidelines': 'Seller guidelines',
   'seller-terms': 'Seller terms',
   'review-policy': 'Review policy',
+  club: 'Buyer club',
+  'sell-plans': 'Seller plans',
 };
 
 export interface MenuFixedPage {

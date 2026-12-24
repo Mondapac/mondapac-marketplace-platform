@@ -70,6 +70,7 @@ import { libraryImageOf } from '../slide-images/slide-image';
 import type { SliderDependencies } from '../storefront-dependencies';
 import { sliderTextsChanged } from './slider-events';
 import { targetCatalogFacts, targetPageFacts } from '../target-facts';
+import { limitToOpen, openTargetPages, withOpenPages } from '../plan-pages';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 import type {
   SliderActorView,
@@ -400,7 +401,8 @@ export async function readSliderEntries(
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    const { rows, targets, off, shownOn, tall, pages } = read.value;
+    const { rows, targets, off, shownOn, tall } = read.value;
+    const pages = await withOpenPages(deps, context, read.value.pages);
     const [owners, names, offers] = await Promise.all([
       ownerFacts(deps, context, targets),
       namesOf(
@@ -528,10 +530,11 @@ export async function viewSlider(
       { readOnly: true },
     );
     if (!read.ok) return read;
-    const { slider, latest, published, live, document, targets, off, shownOnPage, tall, pages } =
+    const { slider, latest, published, live, document, targets, off, shownOnPage, tall } =
       read.value;
     const draftBy = latest?.changedBy ?? slider.updatedBy;
     const submitted = isSubmitted(slider) ? slider : null;
+    const pages = await withOpenPages(deps, context, read.value.pages);
     const [owners, names, offers] = await Promise.all([
       ownerFacts(deps, context, targets),
       namesOf(deps, context, [
@@ -1043,6 +1046,7 @@ export async function publishSlider(
   if (!expected.ok) return expected;
   const market = context.market;
   let owners: OwnerFacts;
+  let openPlans: Awaited<ReturnType<typeof openTargetPages>>;
   let claims: Problems | null;
   let offers: OfferAnswers;
   try {
@@ -1054,6 +1058,7 @@ export async function publishSlider(
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
     const document = read.value?.document ?? EMPTY_SLIDER;
+    openPlans = await openTargetPages(deps, context, sliderTargets(document));
     [owners, claims, offers] = await Promise.all([
       ownerFacts(deps, context, sliderTargets(document)),
       claimProblems(deps, context, document),
@@ -1074,7 +1079,10 @@ export async function publishSlider(
         return err({ code: 'storefront.nothing-to-publish' });
       }
       const document = latest.document;
-      const pages = await targetPageFacts(deps, market, sliderTargets(document));
+      const pages = limitToOpen(
+        await targetPageFacts(deps, market, sliderTargets(document)),
+        openPlans,
+      );
       const links = linksOf(document, { ...pages, ...owners });
       const off = (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF;
       const stops = [...missingForSliderPublish(document), ...(claims ?? [])];
@@ -1327,12 +1335,14 @@ export async function switchSliderSlide(
   const ask = async (document: SliderDocument) => {
     const slide = slideIn(document);
     const target = slide?.target ?? null;
+    const targets = target === null ? [] : [target];
+    const openPlans = await openTargetPages(deps, context, targets);
     const [owners, claims, offers] = await Promise.all([
-      ownerFacts(deps, context, target === null ? [] : [target]),
+      ownerFacts(deps, context, targets),
       claimProblems(deps, context, document),
       offerAnswers(deps, context, [slide === null ? null : { ...document, slides: [slide] }]),
     ]);
-    return { owners, claims, offers };
+    return { owners, openPlans, claims, offers };
   };
   let asked: {
     readonly version: number | null;
@@ -1369,7 +1379,10 @@ export async function switchSliderSlide(
         const refused = askedRefusal(slider, asked.version, asked.answer.claims);
         if (refused !== null) return err(refused);
         if (slide.target !== null) {
-          const pages = await targetPageFacts(deps, market, [slide.target]);
+          const pages = limitToOpen(
+            await targetPageFacts(deps, market, [slide.target]),
+            asked.answer.openPlans,
+          );
           const link = sliderLinkStatus(slide.target, { ...pages, ...asked.answer.owners });
           if (link === 'unknown') return err({ code: 'access.unavailable' });
           if (link !== 'live') return err({ code: 'storefront.slider-slide-link' });
