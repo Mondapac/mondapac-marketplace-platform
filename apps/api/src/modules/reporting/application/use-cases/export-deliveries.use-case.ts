@@ -20,7 +20,8 @@ export type { DeliveryExportFailure };
 
 /**
  * `reporting.export-deliveries` (delivery cost report, PR 2.3): the Deliveries list as a file, with
- * the list's own keys and rules. Not audited, like the other list exports of the Sales pages.
+ * the list's own keys and rules. Audited (format, row count, whether the
+ * buyer column was in it; never a value), because one file can hold 10,000 buyers' emails.
  */
 export class ExportDeliveries extends UseCase<
   Readonly<Record<string, unknown>>,

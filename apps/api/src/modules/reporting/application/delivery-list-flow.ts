@@ -219,16 +219,19 @@ export async function deliveryRowsOf(
   return { rows, complete: labels.complete };
 }
 
-/** Runs one read in a read-only unit; a store failure is `access.unavailable`, logged by its class. */
+/** Runs one read in a read-only unit (or the export's audit row in a writing one); a store failure is `access.unavailable`, logged by its class. */
 export async function readDeliveries<T>(
   deps: DeliveryListDependencies,
   context: CallContext,
   read: () => Promise<T>,
+  mode: { readonly readOnly: boolean } = { readOnly: true },
 ): Promise<Result<T, { readonly code: 'access.unavailable' }>> {
   try {
-    const unit = await deps.unitOfWork.run<T, never>(context.market, async () => ok(await read()), {
-      readOnly: true,
-    });
+    const unit = await deps.unitOfWork.run<T, never>(
+      context.market,
+      async () => ok(await read()),
+      mode,
+    );
     return unit.ok ? unit : err({ code: 'access.unavailable' });
   } catch (error) {
     logger.warn({
