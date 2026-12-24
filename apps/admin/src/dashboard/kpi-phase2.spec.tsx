@@ -368,7 +368,10 @@ describe('the phase 2 admin cards', () => {
       within(region('Searches with no results')).getByText(/at least 10 shoppers searched it/),
     ).toBeTruthy();
     expect(within(region('Orders by state')).getByText('Not enough data yet')).toBeTruthy();
-    expect(within(region('Discount cost')).getByText(/2 so far/)).toBeTruthy();
+    // The hint gives the rule, not the count: a figure from fewer than 5 orders is not shown.
+    expect(
+      within(region('Discount cost')).getByText('Shown once 5 or more orders used a discount.'),
+    ).toBeTruthy();
     expect(screen.getByText('Not enough data yet: fewer than 5 carts.')).toBeTruthy();
     expect(screen.queryByText('$0.00')).toBeNull();
   });

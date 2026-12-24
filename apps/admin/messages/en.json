@@ -770,7 +770,7 @@
         "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
-        "not-enough-hint": "Shown once {minimum} or more orders used a discount; {orders} so far.",
+        "not-enough-hint": "Shown once {minimum} or more orders used a discount.",
         "held": "Held back",
         "action": "View discounts",
         "of-gmv": "{share} of GMV",

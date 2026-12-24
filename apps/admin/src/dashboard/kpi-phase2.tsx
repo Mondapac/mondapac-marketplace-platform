@@ -646,7 +646,6 @@ export function DiscountCostCard({
                 : {
                     hint: t('discounts.not-enough-hint', {
                       minimum: k.minimum ?? 5,
-                      orders: k.orders,
                     }),
                   })}
             />,

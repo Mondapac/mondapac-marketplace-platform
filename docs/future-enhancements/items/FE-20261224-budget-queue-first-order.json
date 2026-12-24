@@ -2,7 +2,7 @@
   "id": "FE-20261224-budget-queue-first-order",
   "area": "admin",
   "title": "Budget row of the work queue: show the first-order discount where it leads",
-  "desc": "The work-queue row for promotion budgets near their limit also counts the first-order discount's monthly budget, which is a Market setting. The row opens the Promotions list filtered by budget, where that discount has no row, so the count can be one more than the list shows. Link that case to Settings > Promotions, or show a line above the list.",
+  "desc": "The work-queue row for promotion budgets near their limit also counts the first-order discount's monthly budget, which is a Market setting. The row opens the Promotions list filtered by budget, where that discount has no row, so the count can be one more than the list shows. Link that case to Settings > Promotions, or show a line above the list. In the same change: the queue asks for promotions.promotion.manage and the list for promotions.promotion.view, so a role with manage alone gets the row and then a no-access page; leave the link out without the view key.",
   "src": "Marketing plan PR 0.9 (Analytics > Marketing cards); docs/modules/dashboard/notes.md",
   "date": "2026-12-24",
   "trig": "Before the first-order discount is switched on in a Market",

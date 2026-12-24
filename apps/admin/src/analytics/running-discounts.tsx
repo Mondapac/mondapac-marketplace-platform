@@ -265,9 +265,11 @@ export function RunningDiscountsCard({
           <DashboardCard
             {...frame}
             scope={joined(
-              rows.length < total
-                ? t('scope-some', { shown: rows.length, total })
-                : t('scope', { total }),
+              total === 0
+                ? null
+                : rows.length < total
+                  ? t('scope-some', { shown: rows.length, total })
+                  : t('scope', { total }),
               range(running.value),
             )}
             {...(canOpenPromotions

@@ -48,7 +48,8 @@ function Orders({ orders }: { readonly orders: NewBuyersKpis['orders'] }) {
   );
 }
 
-/** The share of an earlier group of new buyers that came back; the group's days are always named. */
+/** The share of an earlier group of new buyers that came back; the group's days are always named.
+ * A share of 1 to 4 buyers is held back like their count. */
 function BoughtAgain({ again }: { readonly again: BoughtAgainKpi }) {
   const t = useTranslations('analytics.marketing');
   const locale = useLocale();
@@ -60,7 +61,7 @@ function BoughtAgain({ again }: { readonly again: BoughtAgainKpi }) {
         to: kpiDayLabel(again.group.to, locale),
       })}
     >
-      {again.status === 'available' ? (
+      {again.status === 'available' && !tooFew(again.boughtAgain) ? (
         <span className={FIGURE}>{kpiRate(again.rateBp, locale)}</span>
       ) : (
         <span className={WORDS}>

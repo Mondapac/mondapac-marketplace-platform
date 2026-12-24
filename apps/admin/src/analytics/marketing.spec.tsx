@@ -234,6 +234,17 @@ describe('the New buyers card', () => {
     expect(text('New buyers')).toContain('41 older orders are not in the bar');
   });
 
+  it.each([
+    [4, 'Not enough data yet', '2.3%'],
+    [0, '0%', 'Not enough data yet'],
+  ])('with %i buyers who bought again says %s', (boughtAgain, shown, absent) => {
+    const rateBp = boughtAgain === 0 ? 0 : 233;
+    if (BUYERS.boughtAgain.status !== 'available') throw new Error('fixture');
+    buyers({ ...BUYERS, boughtAgain: { ...BUYERS.boughtAgain, boughtAgain, rateBp } });
+    expect(text('New buyers')).toContain(shown);
+    expect(text('New buyers')).not.toContain(absent);
+  });
+
   it('holds back a first-order discount used by fewer than five', () => {
     buyers({
       ...BUYERS,
@@ -355,5 +366,6 @@ describe('the Running discounts and campaigns card', () => {
   it('says that nothing runs', () => {
     page(answer(NOTHING));
     expect(text(TITLES[2])).toContain('No discount is running now.');
+    expect(text(TITLES[2])).not.toContain('0 running');
   });
 });
