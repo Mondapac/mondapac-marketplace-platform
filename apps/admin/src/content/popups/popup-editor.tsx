@@ -453,6 +453,7 @@ export function PopupEditor({
               rowErrors={rowErrors}
               disabled={!editable}
               categories={categories}
+              csrfToken={csrfToken}
               changePages={changePages}
             />
             <PopupTimingSection

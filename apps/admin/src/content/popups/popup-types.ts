@@ -69,12 +69,6 @@ export const SCOPES_WITH_ID: readonly PopupPageScope[] = [
   'landing',
 ];
 
-/**
- * The page scopes the buyer site does not show a popup on yet (apps/api storefront
- * `UNSERVED_PAGE_SCOPES`, popup upgrade Y5): the editor offers them disabled with the reason, and
- * approval refuses them. Popup upgrade PR 4.1 empties this list.
- */
-export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landing'];
 /** Whether the buyer site uses delivery areas yet (apps/api `AREAS_SERVED`; PR 4.2 turns it on). */
 export const AREAS_SERVED: boolean = false;
 

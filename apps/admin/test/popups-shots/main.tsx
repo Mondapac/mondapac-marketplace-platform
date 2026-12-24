@@ -289,7 +289,7 @@ const library = () => ({
   })),
   nextBefore: uuid(208),
 });
-/** Aimed at the home page, two categories and a product, all picked by name; the button at one too. */
+/** Aimed at the home page, two categories, a product, a store and a landing page, all picked by name; the button at one too. */
 const where = (): PopupDetail => {
   const base = detail('draft');
   const draft = base.draft!;
@@ -310,18 +310,17 @@ const where = (): PopupDetail => {
           page('category', uuid(6), true),
           page('category', uuid(3)),
           page('product', uuid(100)),
+          page('seller', uuid(61)),
+          page('landing', uuid(50)),
         ],
       },
     },
   };
 };
-/** An old draft aimed at a store and an area, which the site does not show yet. */
+/** An old draft aimed at an area, which the site does not show yet. */
 const unserved = (): PopupDetail => {
   const base = where();
-  const pages: PopupPage[] = [
-    { scope: 'home', scopeId: null, includeSubcategories: false },
-    { scope: 'seller', scopeId: uuid(61), includeSubcategories: false },
-  ];
+  const pages: PopupPage[] = [{ scope: 'home', scopeId: null, includeSubcategories: false }];
   const targeting = { ...base.draft!.targeting!, areas: [uuid(71)], pages };
   return { ...base, draft: { ...base.draft!, targeting }, attention: ['target-not-served'] };
 };
