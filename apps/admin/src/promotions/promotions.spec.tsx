@@ -33,6 +33,7 @@ const row = (n: string, patch: Partial<PromotionRow> = {}): PromotionRow => ({
   pausedBy: null,
   testMode: false,
   seller: null,
+  openReviewId: null,
   startsAt: '2026-11-01T00:00:00Z',
   endsAt: '2026-11-30T00:00:00Z',
   usesCount: 1204,
@@ -116,6 +117,7 @@ const list = (manager = true, canOpenSellers = true) =>
     <PromotionsView
       manager={manager}
       canOpenSellers={canOpenSellers}
+      canOpenProducts
       csrfToken="csrf-1"
       paging="pages"
       accountId="acc-1"
@@ -312,6 +314,8 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   funding: 'PLATFORM',
   platformSplitBps: null,
   seller: null,
+  openReviewId: null,
+  rejection: null,
   combinable: true,
   startsAt: '2026-11-01T00:00:00Z',
   endsAt: null,
@@ -351,7 +355,7 @@ const page = (promotion: PromotionDetail, tab?: string) =>
     <PromotionPage
       initial={promotion}
       initialTab={tab}
-      gates={{ sellers: true, customers: true, orders: true }}
+      gates={{ sellers: true, customers: true, orders: true, products: true }}
       csrfToken="csrf-1"
       zone={ZONE}
     />,

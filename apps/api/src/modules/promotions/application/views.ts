@@ -11,6 +11,7 @@ import type {
   SegmentKind,
   TierDraft,
 } from '../domain/promotion';
+import type { ReviewRejection } from '../domain/review-rejection';
 import type { UsageRecord } from './ports/promotion.repository';
 
 // What the use cases answer. Amounts stay bigint here; the presentation layer writes them as digit
@@ -80,6 +81,10 @@ export interface PromotionDetailView extends PromotionView {
   readonly displayStatus: DisplayStatus;
   /** Null: the platform's own. The store name is null when it cannot be read. */
   readonly seller: { readonly id: Id<'Seller'>; readonly storeName: string | null } | null;
+  /** The entry of the review queue that waits for a decision on it, if there is one. */
+  readonly openReviewId: Id<'PromotionReview'> | null;
+  /** Why an admin rejected it; null when it was not, or before reasons were kept. */
+  readonly rejection: ReviewRejection | null;
 }
 
 /** A seller's view of its own promotion: its own money, never the platform's share. */
@@ -90,6 +95,13 @@ export interface OwnPromotionView extends Common {
   readonly budgetMinor: bigint | null;
   readonly usesCount: number;
   readonly spentMinor: bigint;
+  /** Why an admin rejected it, in the admin's words too; null when it was not. */
+  readonly rejection: ReviewRejection | null;
+}
+
+/** One of the seller's own promotions as its page shows it: what its state reads as now. */
+export interface OwnPromotionDetailView extends OwnPromotionView {
+  readonly displayStatus: DisplayStatus;
 }
 
 const ZERO_USAGE: UsageRecord = {
@@ -167,6 +179,7 @@ export const promotionViewOf = (
 export const ownViewOf = (
   record: PromotionRecord,
   usage: UsageRecord | undefined,
+  rejection: ReviewRejection | null = null,
 ): OwnPromotionView => ({
   ...common(record),
   pausedBy: record.pausedBy,
@@ -176,4 +189,5 @@ export const ownViewOf = (
   usesCount: (usage ?? ZERO_USAGE).usesCount,
   // A seller-funded promotion's spend is the seller's own money.
   spentMinor: (usage ?? ZERO_USAGE).spentMinor,
+  rejection,
 });

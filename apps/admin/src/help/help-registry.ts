@@ -222,7 +222,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     {
       slug: 't-review',
       routes: ['/review'],
-      tabs: [{ label: 'Product revisions' }, { label: 'Offers' }],
+      tabs: [{ label: 'Product revisions' }, { label: 'Offers' }, { label: 'Promotions' }],
     },
     {
       slug: 't-catalog-categories',

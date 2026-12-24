@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 
-/** The width (and the height) of the box, read with a ResizeObserver; a callback ref follows the box when it remounts. */
+/**
+ * The width of the box, then its height, read with a ResizeObserver; a callback ref follows the box
+ * when it remounts. Both are 0 until it is measured.
+ */
 export function useWidth() {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);

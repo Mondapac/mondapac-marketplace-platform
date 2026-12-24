@@ -87,6 +87,13 @@ export function instantOfZoned(text: string, zone: string): string | null {
   return first === undefined ? null : new Date(first).toISOString().replace('.000Z', 'Z');
 }
 
+/** An instant as `datetime-local` text on the clock of a zone ("2026-10-20T01:00"), or '' if bad. */
+export function localOfInstant(iso: string, zone: string): string {
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms) || !isKnownZone(zone)) return '';
+  return new Date(wallMs(ms, zone)).toISOString().slice(0, 16);
+}
+
 /**
  * The zone's short name at that instant in the Market locale ("AEST"). Where Intl has no
  * abbreviation and answers an offset ("GMT+10", "UTC+4"), the IANA id is used instead, so the

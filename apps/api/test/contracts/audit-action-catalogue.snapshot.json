@@ -3201,7 +3201,7 @@
       "visibility": "enumOf(me|everyone)"
     },
     "after": {
-      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|admin.sellers.activity-requests|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.memberships.members|admin.customers.deletion-requests|admin.blog.posts|admin.blog.tags|admin.storefront.pages|admin.storefront.popups|admin.storefront.showcases|admin.storefront.sliders|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.attribute-changes|admin.catalog.category-changes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.unlinked-brand-names|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|admin.catalog.diet-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words|admin.shipping.courier-invoices|admin.shipping.courier-invoice-lines|admin.promotions.promotions|admin.marketing.campaigns)",
+      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|admin.sellers.activity-requests|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.memberships.members|admin.customers.deletion-requests|admin.blog.posts|admin.blog.tags|admin.storefront.pages|admin.storefront.popups|admin.storefront.showcases|admin.storefront.sliders|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.attribute-changes|admin.catalog.category-changes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.unlinked-brand-names|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|admin.catalog.diet-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words|admin.shipping.courier-invoices|admin.shipping.courier-invoice-lines|admin.promotions.promotions|admin.promotions.reviews|seller.promotions.promotions|admin.marketing.campaigns)",
       "ownedByActor": "boolean",
       "renamed": "boolean",
       "visibility": "enumOf(me|everyone)"
@@ -3213,7 +3213,7 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|admin.sellers.activity-requests|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.memberships.members|admin.customers.deletion-requests|admin.blog.posts|admin.blog.tags|admin.storefront.pages|admin.storefront.popups|admin.storefront.showcases|admin.storefront.sliders|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.attribute-changes|admin.catalog.category-changes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.unlinked-brand-names|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|admin.catalog.diet-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words|admin.shipping.courier-invoices|admin.shipping.courier-invoice-lines|admin.promotions.promotions|admin.marketing.campaigns)",
+      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|admin.sellers.activity-requests|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.memberships.members|admin.customers.deletion-requests|admin.blog.posts|admin.blog.tags|admin.storefront.pages|admin.storefront.popups|admin.storefront.showcases|admin.storefront.sliders|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.attribute-changes|admin.catalog.category-changes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.unlinked-brand-names|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|admin.catalog.diet-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words|admin.shipping.courier-invoices|admin.shipping.courier-invoice-lines|admin.promotions.promotions|admin.promotions.reviews|seller.promotions.promotions|admin.marketing.campaigns)",
       "visibility": "enumOf(me|everyone)"
     },
     "after": {
@@ -3227,7 +3227,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|admin.sellers.activity-requests|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.memberships.members|admin.customers.deletion-requests|admin.blog.posts|admin.blog.tags|admin.storefront.pages|admin.storefront.popups|admin.storefront.showcases|admin.storefront.sliders|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.attribute-changes|admin.catalog.category-changes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.unlinked-brand-names|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|admin.catalog.diet-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words|admin.shipping.courier-invoices|admin.shipping.courier-invoice-lines|admin.promotions.promotions|admin.marketing.campaigns)",
+      "listKey": "enumOf(admin.catalog.products|seller.catalog.products|admin.ordering.orders|seller.ordering.orders|admin.ordering.shipments|admin.ordering.pickups|admin.ordering.delivery-costs|admin.ordering.refunds|admin.ordering.documents|admin.system-requests.requests|admin.certification.issuer-requests|admin.certification.review-queue|admin.sellers.health-queue|admin.sellers.list|admin.sellers.seller-activity|admin.sellers.activity-requests|seller.reviews.list|admin.commission-payouts.payouts|admin.commission-payouts.disputes|admin.commission-payouts.seller-ledger|admin.commission-payouts.seller-holds|admin.payments.connected-accounts|admin.wallet.credit-requests|admin.memberships.members|admin.customers.deletion-requests|admin.blog.posts|admin.blog.tags|admin.storefront.pages|admin.storefront.popups|admin.storefront.showcases|admin.storefront.sliders|admin.assistant.insights|admin.catalog.variants|admin.catalog.variant-requests|admin.catalog.attributes|admin.catalog.attribute-changes|admin.catalog.category-changes|admin.catalog.products-missing-details|admin.catalog.attribute-suggestions|admin.catalog.brands|admin.catalog.unlinked-brand-names|admin.catalog.business-activities|admin.catalog.tags|admin.catalog.tag-suggestions|admin.catalog.category-proposals|admin.catalog.review-queue|admin.catalog.offer-changes|admin.catalog.offer-post-reviews|admin.catalog.diet-reviews|seller.catalog.attribute-suggestions|seller.catalog.topic-suggestions|seller.commission-payouts.payouts|admin.reviews.moderation|admin.security.alerts|admin.pricing.price-holds|admin.languages.translations|admin.settings.blocked-words|admin.shipping.courier-invoices|admin.shipping.courier-invoice-lines|admin.promotions.promotions|admin.promotions.reviews|seller.promotions.promotions|admin.marketing.campaigns)",
       "visibility": "enumOf(me|everyone)"
     }
   },
@@ -3291,6 +3291,18 @@
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)",
       "zoneCount": "integer"
+    }
+  },
+  {
+    "action": "marketing.campaign.ended",
+    "targetType": "marketing.campaign",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "endsAt": "instant"
+    },
+    "after": {
+      "endsAt": "instant"
     }
   },
   {
@@ -4418,6 +4430,20 @@
     }
   },
   {
+    "action": "promotions.promotion.stopped-for-budget",
+    "targetType": "promotions.promotion",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": {
+      "status": "enumOf(pending-approval|active|paused|rejected)"
+    },
+    "after": {
+      "campaignId": "id",
+      "pausedBy": "enumOf(admin|seller)",
+      "status": "enumOf(pending-approval|active|paused|rejected)"
+    }
+  },
+  {
     "action": "promotions.promotion.resumed",
     "targetType": "promotions.promotion",
     "targetId": "id",
@@ -4440,7 +4466,8 @@
     "after": {
       "decision": "enumOf(approved|rejected)",
       "promotionId": "id",
-      "promotionStatus": "enumOf(pending-approval|active|paused|rejected)"
+      "promotionStatus": "enumOf(pending-approval|active|paused|rejected)",
+      "rejectionReason": "optional(enumOf(misleading|discount-too-high|wrong-products|name-or-text|other))"
     }
   },
   {
@@ -7081,10 +7108,10 @@
     "targetId": "enumOf(admin-alerts-urgent)",
     "actors": ["authenticated"],
     "before": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert), max 18)"
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 19)"
     },
     "after": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert), max 18)",
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 19)",
       "version": "integer"
     }
   }

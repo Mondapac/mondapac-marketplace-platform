@@ -77,6 +77,7 @@ describe('own Offer list query', () => {
         pageSize: 25,
         paging: 'pages',
         offerIds: null,
+        productIds: null,
       },
     });
   });
@@ -92,6 +93,19 @@ describe('own Offer list query', () => {
     expect(parseOfferListQuery({ offerIds: 5 })).toEqual(fields('offerIds', 'type'));
     const many = Array.from({ length: 101 }, () => a).join(',');
     expect(parseOfferListQuery({ offerIds: many }).ok).toBe(false);
+  });
+
+  it('narrows to the Offers on named products by the same rules', () => {
+    const a = '018f3a2e-7b1c-7d4e-8a9b-0c1d2e3f4a5b';
+    const b = '018f3a2e-7b1c-7d4e-8a9b-0c1d2e3f4a5c';
+    expect(parseOfferListQuery({ productIds: `${a},${b}` })).toMatchObject({
+      ok: true,
+      value: { offerIds: null, productIds: [a, b] },
+    });
+    expect(parseOfferListQuery({ productIds: 'nope' })).toEqual(fields('productIds', 'format'));
+    expect(parseOfferListQuery({ productIds: [a] })).toEqual(fields('productIds', 'type'));
+    const many = Array.from({ length: 101 }, () => a).join(',');
+    expect(parseOfferListQuery({ productIds: many })).toEqual(fields('productIds', 'range'));
   });
 
   it('sorts a SKU from A to Z by default and trims the search text', () => {

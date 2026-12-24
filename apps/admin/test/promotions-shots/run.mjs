@@ -47,6 +47,21 @@ const views = [
   ['page-seller', 'seller', 'Rule', async () => undefined, true],
   ['page-sellers-tab', 'campaign', 'Kuraby Fresh Halal', async () => undefined, true],
   ['page-activity', 'activity', 'Budget changed', async () => undefined, true],
+  ['reviews', 'reviews', 'Organic honey 20% off', async () => undefined, true],
+  ['reviews-empty', 'reviews-empty', 'Nothing to review', async () => undefined, true],
+  ['review-panel', 'reviews', 'Organic honey 20% off', review('Organic honey 20% off'), false],
+  ['review-panel-live', 'reviews', 'Organic honey 20% off', review('Buy 2 bread, 3rd free'), false],
+  ['review-changed', 'reviews', 'Organic honey 20% off', changed, false],
+  [
+    'review-decided',
+    'reviews-decided',
+    'Organic honey 20% off',
+    review('Organic honey 20% off'),
+    false,
+  ],
+  ['review-reject', 'reviews', 'Organic honey 20% off', reject, false],
+  ['review-bulk', 'reviews', 'Organic honey 20% off', bulk, false],
+  ['page-rejected', 'rejected', 'Rule', async () => undefined, true],
   ['new-dialog', 'list', 'Local Produce Week', newDialog, false],
   ['form-code', 'form&type=CART_CODE', 'Try a cart', filled, true],
   ['form-errors', 'form&type=CART_CODE', 'Try a cart', create, true],
@@ -58,6 +73,31 @@ const views = [
   ['form-edit', 'edit', 'Try a cart', async () => undefined, true],
   ['codes', 'codes', 'Single-use codes', generate, false],
 ];
+function review(name) {
+  return async (page) => {
+    await page.getByRole('button', { name: `Review ${name}` }).click();
+    await page.getByRole('dialog').getByText('Rule').waitFor();
+  };
+}
+async function changed(page) {
+  await review('Organic honey 20% off')(page);
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('button', { name: 'Reload' }).waitFor();
+}
+async function reject(page) {
+  await review('Organic honey 20% off')(page);
+  await page.getByRole('button', { name: 'Reject…' }).click();
+  await page.getByRole('radio', { name: 'Other' }).check({ force: true });
+  await page.getByRole('button', { name: 'Reject promotion' }).click();
+}
+async function bulk(page) {
+  await page
+    .getByRole('checkbox', { name: /Organic honey/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Bulk action' }).click();
+  await page.getByRole('menuitem', { name: 'Approve…' }).click();
+}
 async function newDialog(page) {
   await page.getByRole('button', { name: 'New promotion' }).click();
 }

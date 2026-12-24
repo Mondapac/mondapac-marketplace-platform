@@ -20,6 +20,7 @@ const XL_SPAN = {
   4: 'xl:col-span-4',
   6: 'xl:col-span-6',
   8: 'xl:col-span-8',
+  9: 'xl:col-span-9',
   12: 'xl:col-span-12',
 } as const;
 
