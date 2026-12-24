@@ -1,4 +1,4 @@
--- Reverses 20261225020240_catalog_brand_merge_archived_source (docs/design/data/catalog.md 8.3).
+-- Reverses 20261225041500_catalog_brand_merge_archived_source (docs/design/data/catalog.md 8.3).
 -- Development and CI only: a merge of an archived brand is kept as a merge of an active one, so its
 -- Undo would bring the brand back live.
 UPDATE "catalog"."brand_merges" SET "source_prior_status" = 'active'

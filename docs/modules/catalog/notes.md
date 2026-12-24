@@ -147,7 +147,7 @@ Background jobs: `catalog.send-brand-merge-notices` (every minute), `catalog.pur
 
 First deploy: five migrations, in this order: `20261224081000_catalog_brand_merges`,
 `20261225020210_storefront_brand_references`, `20261225020220_catalog_brand_archived_aliases`,
-`20261225020230_catalog_brand_texts`, `20261225020240_catalog_brand_merge_archived_source`. Count
+`20261225020230_catalog_brand_texts`, `20261225041500_catalog_brand_merge_archived_source`. Count
 the orphaned products first (query in the next section): the first run of the release job clears them.
 
 What the design left out of these PRs came after them (#2225, «what the design left» below).
