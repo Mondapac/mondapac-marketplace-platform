@@ -364,10 +364,11 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     const context = as('customer', accountId);
     return {
       orders,
-      answer: (code: string) =>
-        new CheckoutSummaryOf(gate, ordering).execute(context, { addressId, code }),
-      summary: async () => {
-        const read = await new CheckoutSummaryOf(gate, ordering).execute(context, { addressId });
+      summary: async (code: string | null = null) => {
+        const read = await new CheckoutSummaryOf(gate, ordering).execute(context, {
+          addressId,
+          code,
+        });
         if (!read.ok) throw new Error(`summary failed: ${JSON.stringify(read.error)}`);
         return read.value;
       },
@@ -464,10 +465,14 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     };
     /** The discount the buyer's checkout shows with the code entered, or the refusal it answers. */
     const answerTo = async (accountId: Id<'Account'>, entered: string) => {
-      const read = await checkoutOf(accountId).answer(entered);
-      return read.ok ? read.value.itemDiscount.amount : read.error;
+      const { itemDiscount, discounts, code } = await checkoutOf(accountId).summary(entered);
+      return code?.status === 'applied' ? itemDiscount.amount : { code, discounts };
     };
-    const NOT_APPLIED = { code: 'ordering.discount-code-not-applied' };
+    // One answer for every code this buyer cannot use: that the code is a group's is never said.
+    const NOT_USABLE = {
+      code: { status: 'refused', reason: 'not-usable', remaining: null },
+      discounts: [],
+    };
 
     it('give a member the discount at checkout and in the order, and only when entered', async () => {
       const member = await buyer();
@@ -486,8 +491,15 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       const archived = await codesFor(await groupOf([outsider], T0));
       const others = await codesFor(await groupOf([member]));
       for (const entered of ['NOSUCHCODE22', ...others, ...archived]) {
-        expect(await answerTo(outsider, entered)).toEqual(NOT_APPLIED);
-        expect(await checkoutOf(outsider).pay(entered)).toEqual({ ok: false, error: NOT_APPLIED });
+        expect(await answerTo(outsider, entered)).toEqual(NOT_USABLE);
+        expect(await checkoutOf(outsider).pay(entered)).toEqual({
+          ok: false,
+          error: {
+            code: 'ordering.discount-code-not-applied',
+            reason: 'not-usable',
+            remaining: null,
+          },
+        });
       }
     });
 
@@ -495,12 +507,12 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       const member = await buyer();
       const entered = await codesFor(await groupOf([member]));
       groupsDown = true;
-      for (const one of entered) expect(await answerTo(member, one)).toEqual(NOT_APPLIED);
+      for (const one of entered) expect(await answerTo(member, one)).toEqual(NOT_USABLE);
       groupsDown = false;
       confirmed = false;
       const ruling = own.settings(market)!.rules.gstRulingConfirmed;
       for (const one of entered) {
-        expect(await answerTo(member, one)).toEqual(ruling ? 1000n : NOT_APPLIED);
+        expect(await answerTo(member, one)).toEqual(ruling ? 1000n : NOT_USABLE);
       }
     });
   });
