@@ -1,4 +1,4 @@
--- Reverses 20261225119000_promotions_goods_targets. It refuses while a promotion that names a
+-- Reverses 20261225130100_promotions_goods_targets. It refuses while a promotion that names a
 -- category, a brand or a collection is stored: without its targets such a promotion would mean "any
 -- product". Give those promotions products, or remove them, first.
 SET lock_timeout = '5s';
