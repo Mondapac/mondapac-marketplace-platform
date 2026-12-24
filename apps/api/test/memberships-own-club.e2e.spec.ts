@@ -38,6 +38,7 @@ describe('the own club card over HTTP (integration)', () => {
   const tokens = new RandomSessionTokens();
   const builder = new InMemoryPlanBuilder();
   const ledger = new PurchaseLedger();
+  const members = new InMemoryMembers();
   let app: NestExpressApplication;
 
   beforeAll(async () => {
@@ -50,7 +51,7 @@ describe('the own club card over HTTP (integration)', () => {
           .overrideProvider(PLAN_BUILDER_REPOSITORY)
           .useValue(builder)
           .overrideProvider(MEMBERS_REPOSITORY)
-          .useValue(new InMemoryMembers())
+          .useValue(members)
           .overrideProvider(PURCHASE_FACTS)
           .useValue(ledger),
     }));
@@ -95,9 +96,10 @@ describe('the own club card over HTTP (integration)', () => {
     );
     return { cookie: `__Host-session-${population}-${code}=${issued.token}` };
   }
-  const read = (headers: Record<string, string> = {}) =>
+  const read = (headers: Record<string, string> = {}, query: Record<string, string> = {}) =>
     request(app.getHttpServer())
       .get('/memberships/me/club')
+      .query(query)
       .set({ 'x-market-id': code, ...headers });
 
   it('is a 404 while the club is off', async () => {
@@ -137,6 +139,34 @@ describe('the own club card over HTTP (integration)', () => {
     await read().expect(401);
     const admin = await read(signedIn('admin'));
     expect([401, 403]).toContain(admin.status);
+  });
+
+  it('never answers with the card of another buyer', async () => {
+    const gold = builder.plans.find(({ key }) => key === 'gold')!;
+    const buyer = signedIn('customer');
+    const accountId = id<'Account'>(seeded);
+    await members.addSource(market, {
+      id: id<'MembershipSource'>(950),
+      memberId: accountId,
+      programId: gold.programId,
+      planId: gold.id,
+      planVersionId: null,
+      kind: 'admin',
+      startsAt: START,
+      endsAt: START.add({ hours: 240 }),
+      reason: 'Sorry',
+      createdAt: START,
+      createdBy: id<'Account'>(999),
+    });
+    const plan = { key: 'gold' };
+    expect((await read(buyer).expect(200)).body).toMatchObject({ club: { plan } });
+    const other = await read(signedIn('customer'), { accountId, memberId: accountId });
+    expect(other.body).not.toMatchObject({ club: { plan } });
+    // No route takes the id of a buyer.
+    await request(app.getHttpServer())
+      .get(`/memberships/${accountId}/club`)
+      .set({ 'x-market-id': code, ...signedIn('customer') })
+      .expect(404);
   });
 
   it('says unknown, not a level, when the purchases cannot be read', async () => {
