@@ -7,4 +7,5 @@ export {
   MARKETING_PERMISSIONS,
 } from './permissions';
 export { MARKETING_CAMPAIGN_BUDGET_STEP_UP, MARKETING_STEP_UP_ACTIONS } from './step-up';
+export { CampaignBudgetAlerted } from '../domain/events';
 export { MARKETING_AUDIT_ACTIONS } from '../domain/audit';

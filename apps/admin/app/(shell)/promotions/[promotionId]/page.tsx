@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { SELLERS_VIEW } from '../../../../src/promotions-settings/types.ts';
 import { VIEW_PERMISSION as CUSTOMERS_VIEW } from '../../../../src/customers/types.ts';
+import { VIEW_PERMISSION } from '../../../../src/catalog/types.ts';
 import { PromotionPage } from '../../../../src/promotions/promotion-page.tsx';
 import {
   PROMOTIONS_MANAGE,
@@ -59,6 +60,7 @@ export default async function PromotionDetailPage({
         initialTab={typeof tab === 'string' ? tab : undefined}
         gates={{
           sellers: permissionKeys.includes(SELLERS_VIEW),
+          products: permissionKeys.includes(VIEW_PERMISSION),
           customers: permissionKeys.includes(CUSTOMERS_VIEW),
           orders: permissionKeys.includes('ordering.order.view'),
         }}

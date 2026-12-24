@@ -11,11 +11,14 @@ import type {
   CampaignOffers,
   CampaignOfferView,
 } from '../../src/modules/marketing/application/ports/campaign-offers';
+import type { OfferSpend } from '../../src/modules/marketing/application/ports/offer-spend';
+import { CheckCampaignBudgets } from '../../src/modules/marketing/application/use-cases/check-campaign-budgets.use-case';
 import { ConfirmOccasionDates } from '../../src/modules/marketing/application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from '../../src/modules/marketing/application/use-cases/count-campaigns.use-case';
 import { CreateCampaign } from '../../src/modules/marketing/application/use-cases/create-campaign.use-case';
 import { DeleteCampaign } from '../../src/modules/marketing/application/use-cases/delete-campaign.use-case';
 import { EditCampaign } from '../../src/modules/marketing/application/use-cases/edit-campaign.use-case';
+import { EndCampaign } from '../../src/modules/marketing/application/use-cases/end-campaign.use-case';
 import { ExportCampaigns } from '../../src/modules/marketing/application/use-cases/export-campaigns.use-case';
 import { ListCampaigns } from '../../src/modules/marketing/application/use-cases/list-campaigns.use-case';
 import { ScheduleCampaign } from '../../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
@@ -25,6 +28,7 @@ import { ViewCampaign } from '../../src/modules/marketing/application/use-cases/
 import { ViewMarketingCalendar } from '../../src/modules/marketing/application/use-cases/view-marketing-calendar.use-case';
 import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
 import type { CampaignRecord } from '../../src/modules/marketing/domain/campaign';
+import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructure/config-marketing-policy';
 import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
 import { PrismaOccasionDatesRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion-dates.repository';
@@ -34,6 +38,7 @@ import { ExceljsSheetWriter } from '../../src/platform/list-export/exceljs-sheet
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { FakeStepUp } from '../support/promotions-fakes';
+import { RecordingModuleOutbox } from '../support/recording-module-outbox';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -64,6 +69,24 @@ class FakeOffers implements CampaignOffers {
       return offer === undefined ? [] : [[id, offer] as const];
     });
     return Promise.resolve(ok(new Map(found)));
+  }
+}
+
+/** Promotions as the budget check meets them. */
+class FakeSpend implements OfferSpend {
+  readonly paid = new Map<Id<'Promotion'>, bigint>();
+  readonly stops: (readonly Id<'Promotion'>[])[] = [];
+  refuse: 'off' | 'unavailable' | null = null;
+  /** Runs between the reading of promotions and the writing of the campaign. */
+  meanwhile: () => Promise<unknown> = () => Promise.resolve();
+  async platformSpentOf(_context: CallContext, ids: readonly Id<'Promotion'>[]) {
+    if (this.refuse !== null) return { ok: false as const, error: this.refuse };
+    await this.meanwhile();
+    return ok(new Map(ids.flatMap((id) => (this.paid.has(id) ? [[id, this.paid.get(id)!]] : []))));
+  }
+  stop(_context: CallContext, _campaign: Id<'Campaign'>, ids: readonly Id<'Promotion'>[]) {
+    this.stops.push(ids);
+    return Promise.resolve(ok(ids.length));
   }
 }
 
@@ -422,7 +445,6 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
         parts: {
           state: 'read',
           notReady: 1,
-          platformSpentMinor: 2000n,
           // Linked together, so their order is not defined.
           items: expect.arrayContaining([
             expect.objectContaining({ promotionId: ready, issues: [] }),
@@ -458,6 +480,253 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       const view = await make(ViewCampaign).execute(admin, { campaignId: campaign.id });
       expect(view).toMatchObject({ ok: true, value: { parts: { state: refuse, count: 0 } } });
     }
+  });
+
+  // ---- the budget while it runs --------------------------------------------------------------
+
+  describe('the budget check', () => {
+    const START = Temporal.Instant.from('2027-02-07T14:00:00Z');
+    let spend: FakeSpend;
+    let outbox: RecordingModuleOutbox;
+    beforeEach(() => {
+      spend = new FakeSpend();
+      outbox = new RecordingModuleOutbox(MARKETING_EVENTS);
+    });
+    afterEach(() => clock.set(NOW));
+    const system = testCallContext(market, 'system', 'marketing-budget-1');
+    const check = async (at: Temporal.Instant = START) => {
+      clock.set(at);
+      const { unitOfWork, campaigns } = deps;
+      const use = new CheckCampaignBudgets(gate, {
+        unitOfWork,
+        campaigns,
+        spend,
+        outbox,
+        ids,
+        clock,
+      });
+      const result = await use.execute(system, undefined);
+      if (!result.ok) throw new Error('the check was refused');
+      return result.value;
+    };
+    const withOffers = async (budgetMinor: string | null, promotionIds: Id<'Promotion'>[]) => {
+      const campaign = await created({ budgetMinor });
+      const linked = await make(SetCampaignPromotions).execute(admin, {
+        ...target(campaign),
+        promotionIds,
+      });
+      if (!linked.ok) throw new Error(linked.error.code);
+      const plan = await make(ScheduleCampaign).execute(admin, target(linked.value));
+      if (!plan.ok) throw new Error(plan.error.code);
+      return plan.value;
+    };
+    const stored = async (campaign: CampaignRecord) => {
+      const view = await make(ViewCampaign).execute(admin, { campaignId: campaign.id });
+      if (!view.ok) throw new Error(view.error.code);
+      return view.value;
+    };
+    const alertsOf = (campaign: CampaignRecord) =>
+      outbox.events
+        .filter((event) => event.payload['campaignId'] === campaign.id)
+        .map((event) => event.payload['alert']);
+
+    it('counts what the platform pays from the start, warns once at 80% and stops at the budget', async () => {
+      const [one, two] = [offer(), offer()];
+      const campaign = await withOffers('1000', [one, two]);
+      // Spent before the campaign, so not the campaign's.
+      spend.paid.set(one, 5000n).set(two, 0n);
+      await check(START.subtract({ minutes: 5 }));
+      expect((await stored(campaign)).campaign.spend.checkedAt).toBeNull();
+      await check();
+      expect((await stored(campaign)).campaign.spend).toEqual({
+        minor: 0n,
+        level: 'OK',
+        checkedAt: START,
+      });
+      spend.paid.set(one, 5700n).set(two, 100n);
+      await check();
+      await check();
+      const near = await stored(campaign);
+      // The check leaves the version alone, so an open form is not refused.
+      expect(near.campaign).toMatchObject({
+        version: campaign.version,
+        spend: { minor: 800n, level: 'NEAR' },
+      });
+      expect(near.parts).toMatchObject({
+        items: expect.arrayContaining([
+          expect.objectContaining({ promotionId: one, countedMinor: 700n }),
+          expect.objectContaining({ promotionId: two, countedMinor: 100n }),
+        ]) as unknown,
+      });
+      expect(alertsOf(campaign)).toEqual(['near-limit']);
+      expect(spend.stops).toEqual([]);
+
+      spend.paid.set(two, 300n);
+      await check();
+      // Started again by an admin without a higher budget: paused again, told once.
+      await check();
+      expect(alertsOf(campaign)).toEqual(['near-limit', 'used-up']);
+      expect(spend.stops.map((stop) => [...stop].sort())).toEqual([
+        [one, two].sort(),
+        [one, two].sort(),
+      ]);
+      expect((await stored(campaign)).campaign.spend).toMatchObject({
+        minor: 1000n,
+        level: 'USED_UP',
+      });
+
+      // A higher budget lets it run, and is warned about again.
+      const now = await stored(campaign);
+      const raised = await make(EditCampaign).execute(admin, {
+        ...target(now.campaign),
+        terms: terms({ budgetMinor: '1100' }),
+      });
+      expect(codeOf(raised)).toBe('ok');
+      spend.stops.length = 0;
+      await check();
+      expect(spend.stops).toEqual([]);
+      expect((await stored(campaign)).campaign.spend.level).toBe('NEAR');
+    });
+
+    it('keeps what a removed offer had spent, and counts a refund down', async () => {
+      const [stays, leaves] = [offer(), offer()];
+      const campaign = await withOffers('100000', [stays, leaves]);
+      spend.paid.set(stays, 0n).set(leaves, 0n);
+      await check();
+      spend.paid.set(stays, 400n).set(leaves, 250n);
+      await check();
+      const removed = await make(SetCampaignPromotions).execute(admin, {
+        ...target(campaign),
+        promotionIds: [stays],
+      });
+      expect(codeOf(removed)).toBe('ok');
+      spend.paid.set(leaves, 9000n).set(stays, 300n);
+      await check();
+      expect((await stored(campaign)).campaign.spend.minor).toBe(550n);
+    });
+
+    it('follows a campaign with no limit without stopping it, and an ended one down for a day', async () => {
+      const promotion = offer();
+      const campaign = await withOffers('1000', [promotion]);
+      stepUp.fresh = true;
+      const open = await withOffers(null, [offer()]);
+      spend.paid.set(promotion, 0n);
+      await check();
+      spend.paid.set(promotion, 700n);
+      await check();
+      const day = Temporal.Instant.from('2027-02-10T00:00:00Z');
+      clock.set(day);
+      const ended = await make(EndCampaign).execute(admin, target(campaign));
+      expect(ended).toMatchObject({ ok: true, value: { endsAt: day } });
+      expect(codeOf(await make(EndCampaign).execute(admin, target(campaign)))).toBe(
+        'marketing.changed',
+      );
+      spend.paid.set(promotion, 5000n);
+      await check(day.add({ hours: 23 }));
+      // What the promotion spends after the end is its own: not counted, not told, not stopped.
+      expect((await stored(campaign)).campaign.spend).toMatchObject({ minor: 700n, level: 'OK' });
+      expect(alertsOf(campaign)).toEqual([]);
+      expect(spend.stops).toEqual([]);
+      // A refund still counts, until a day after the end.
+      spend.paid.set(promotion, 600n);
+      await check(day.add({ hours: 23 }));
+      expect((await stored(campaign)).campaign.spend.minor).toBe(600n);
+      spend.paid.set(promotion, 100n);
+      await check(day.add({ hours: 25 }));
+      expect((await stored(campaign)).campaign.spend.minor).toBe(600n);
+      expect((await stored(open)).campaign.spend).toMatchObject({ level: 'OK' });
+      expect(alertsOf(open)).toEqual([]);
+    });
+
+    it('writes nothing over a change made meanwhile, nor while promotions cannot be read', async () => {
+      const promotion = offer();
+      const campaign = await withOffers('1000', [promotion]);
+      spend.paid.set(promotion, 0n);
+      await check();
+      spend.paid.set(promotion, 900n);
+      for (const refuse of ['off', 'unavailable'] as const) {
+        spend.refuse = refuse;
+        await check();
+      }
+      spend.refuse = null;
+      expect((await stored(campaign)).campaign.spend.minor).toBe(0n);
+      let edits = 0;
+      spend.meanwhile = async () => {
+        if (edits++ > 0) return;
+        const edit = { ...target(campaign), terms: terms({ budgetMinor: '5000' }) };
+        expect(codeOf(await make(EditCampaign).execute(admin, edit))).toBe('ok');
+      };
+      // The first campaign read triggers the edit; only this one's version moved.
+      await check();
+      expect(alertsOf(campaign)).toEqual([]);
+      await check();
+      expect((await stored(campaign)).campaign.spend).toMatchObject({ minor: 900n, level: 'OK' });
+      expect(alertsOf(campaign)).toEqual([]);
+    });
+
+    it('stops nothing when the budget was raised since it was read, and names what failed', async () => {
+      const promotion = offer();
+      const campaign = await withOffers('1000', [promotion]);
+      spend.paid.set(promotion, 0n);
+      await check();
+      spend.paid.set(promotion, 1200n);
+      let edits = 0;
+      spend.meanwhile = async () => {
+        if (edits++ > 0) return;
+        const edit = { ...target(campaign), terms: terms({ budgetMinor: '5000' }) };
+        expect(codeOf(await make(EditCampaign).execute(admin, edit))).toBe('ok');
+      };
+      await check();
+      await check();
+      expect(spend.stops).toEqual([]);
+      expect((await stored(campaign)).campaign.spend).toMatchObject({ minor: 1200n, level: 'OK' });
+      spend.meanwhile = () => {
+        throw new Error('stopped', { cause: new RangeError('secret') });
+      };
+      const { failed } = await check();
+      expect(failed).toContainEqual({ campaignId: campaign.id, error: 'RangeError' });
+    });
+
+    it('is the system actor alone, and only a running campaign can be ended', async () => {
+      const { unitOfWork, campaigns } = deps;
+      const use = new CheckCampaignBudgets(
+        createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
+        {
+          unitOfWork,
+          campaigns,
+          spend,
+          outbox,
+          ids,
+          clock,
+        },
+      );
+      expect(await use.execute(admin, undefined)).toMatchObject({ ok: false });
+      for (const campaign of [await created(), await planned()]) {
+        expect(codeOf(await make(EndCampaign).execute(admin, target(campaign)))).toBe(
+          'marketing.invalid-state',
+        );
+      }
+    });
+  });
+
+  it('keeps the occasion it has when its template leaves Market config', async () => {
+    const occasion = { key: first!.key, year: 2027 };
+    const campaign = await created({ occasion });
+    const bare = {
+      ...deps,
+      policy: {
+        settings: (context: Parameters<typeof deps.policy.settings>[0]) => ({
+          ...deps.policy.settings(context)!,
+          occasions: [],
+        }),
+      },
+    };
+    const edit = (change: object) =>
+      new EditCampaign(gate, bare).execute(admin, { ...target(campaign), terms: terms(change) });
+    expect(codeOf(await edit({ occasion: { key: second!.key, year: 2027 } }))).toBe(
+      'validation.failed',
+    );
+    expect(await edit({ occasion })).toMatchObject({ ok: true, value: { occasion } });
   });
 
   // ---- the list -----------------------------------------------------------------------------
