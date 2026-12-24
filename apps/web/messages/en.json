@@ -2865,6 +2865,7 @@
     "calculator": "Which plan costs you least?",
     "sales": "Your sales in a month ({currency})",
     "lowest": "Lowest cost",
+    "lowest-named": "Lowest cost: {plans}",
     "cost": "{amount} a month",
     "cost-parts": "{fee} fee and {rate} commission",
     "calculator-note": "Commission is on the item price without GST."

@@ -307,6 +307,8 @@ describe('plan calculator', () => {
       ['Pro', 'A$204.00 a month', false],
       ['Business', 'A$299.00 a month', false],
     ]);
+    // A screen reader hears the cheapest plan when it changes, not every amount.
+    expect(screen.getByRole('status').textContent).toBe('Lowest cost: Starter');
     const input = screen.getByRole('spinbutton');
     fireEvent.change(input, { target: { value: '10000' } });
     expect(costs().map(([, cost, lowest]) => [cost, lowest])).toEqual([
@@ -314,6 +316,7 @@ describe('plan calculator', () => {
       ['A$1,689.00 a month', false],
       ['A$1,649.00 a month', true],
     ]);
+    expect(screen.getByRole('status').textContent).toBe('Lowest cost: Business');
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.blur(input);
     expect((input as HTMLInputElement).value).toBe('10000');
@@ -523,4 +526,29 @@ describe('the conditions of a plan', () => {
       expect(section('plan-cards', [BRONZE, plan])).toEqual({ kind: 'failed' });
     }
   });
+});
+
+describe('the seller sign-up page', () => {
+  it.each([true, false])(
+    'links to the seller plans only while that page is open (%s)',
+    async (live) => {
+      const { SellPage } = await import('../src/sell/sell-page.tsx');
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          {await SellPage({
+            setup: {
+              passwordMinLength: 15,
+              passwordMaxLength: 128,
+              serviceArea: null,
+              businessIdentifier: 'ABN',
+              sellerSignInUrl: 'https://seller.example.test',
+            },
+            plansLive: live,
+          })}
+        </NextIntlClientProvider>,
+      );
+      const link = screen.queryByRole('link', { name: 'Compare seller plans' });
+      expect(link?.getAttribute('href')).toBe(live ? '/sell/plans' : undefined);
+    },
+  );
 });

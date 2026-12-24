@@ -1385,7 +1385,9 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   is bought there. Cards and table are drawn on the server and read without JavaScript; with it, a
   phone picks two plans to compare.
 - **Calculator**: only for a seller program, and only while every plan carries `commission.rate`
-  (`{rateBps}`) in the public answer and a fee that can be told. No plan does today, so nothing is
+  (`{rateBps}`) in the public answer and a fee that can be told. The default plan without an offer counts as
+  no fee: everyone is on it and nothing can charge for it; any other plan without an offer has no fee
+  to tell, so the calculator is not drawn. No plan does today, so nothing is
   drawn on `/sell/plans`. The buyer calculator waits for the benefits of a pass
   (`FE-20261224-plan-calculator-buyers`).
 - **My membership** is not drawn yet: it reuses the member card of build PR 1.3. It is the one entry
