@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { useActivityName } from './activity-name.ts';
 import { textIn } from './conditions.ts';
 import type { ActivityOption, DiffEntry, TypeContent } from './types.ts';
@@ -56,7 +57,7 @@ export function useDiffWords(
 
   const label = (path: string): string | undefined => {
     const [head = '', key = '', part = '', ...rest] = path.split('.');
-    const locale = path.slice(head.length + 1);
+    const locale = languageName(path.slice(head.length + 1));
     switch (head) {
       case 'names':
         return td('locale-name-in', { locale });
@@ -77,10 +78,10 @@ export function useDiffWords(
           return t('change.requirement-choice', {
             name,
             choice: choice(key, rest[0] ?? ''),
-            locale: rest[1] ?? '',
+            locale: languageName(rest[1] ?? ''),
           });
         return part === 'title' || part === 'help'
-          ? t(`change.requirement-${part}`, { name, locale: rest[0] ?? '' })
+          ? t(`change.requirement-${part}`, { name, locale: languageName(rest[0] ?? '') })
           : undefined;
       }
       case 'requirement-order':

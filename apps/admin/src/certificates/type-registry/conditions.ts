@@ -1,3 +1,4 @@
+import { languageName } from '../../business-activities/activity-form.ts';
 import type { ConditionLimits, TypeContent, TypeRequirement, TypeReviewCheck } from './types.ts';
 
 // The conditions of a certificate type (certificate structure PR 1.2): who can apply, what a seller
@@ -247,12 +248,15 @@ function requirementChanges(
       was: string,
       is: string,
       waits = false,
-      values: Record<string, string> = {},
+      values: { readonly locale?: string } = {},
     ) => {
       if (was !== is)
         out.push({
           key: `requirement-${now.key}-${part}${values.locale ?? ''}`,
-          label: words.label(part, { name, ...values }),
+          label: words.label(part, {
+            name,
+            ...(values.locale === undefined ? {} : { locale: languageName(values.locale) }),
+          }),
           before: was === '' ? NONE : was,
           after: is === '' ? NONE : is,
           waits,
@@ -324,7 +328,7 @@ export function conditionChanges(
     if (before !== after)
       out.push({
         key: `guide-${locale}`,
-        label: words.label('guide', { locale }),
+        label: words.label('guide', { locale: languageName(locale) }),
         before: before === '' ? NONE : before,
         after: after === '' ? NONE : after,
         waits: false,

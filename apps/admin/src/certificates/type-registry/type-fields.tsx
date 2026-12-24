@@ -3,6 +3,7 @@
 import { IconChoiceGrid, Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { sealArt } from '@mondapac/ui/seal-art';
 import { useTranslations } from 'next-intl';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { SealGlyph } from '../../shared/seal-glyph.tsx';
 import { useEffect, useRef, type ReactNode } from 'react';
 
@@ -179,7 +180,9 @@ export function WordingFields({
           className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"
         >
           <legend className="px-1 text-base font-semibold">
-            {isNew ? tf('wording', { locale: code }) : td('locale', { locale: code })}
+            {isNew
+              ? tf('wording', { locale: languageName(code) })
+              : td('locale', { locale: languageName(code) })}
           </legend>
           <TextField
             label={isNew ? tf('name') : td('locale-name')}

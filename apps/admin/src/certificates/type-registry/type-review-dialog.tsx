@@ -3,10 +3,11 @@
 import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { ConditionsLines } from './conditions-view.tsx';
 import type { TypeProblem } from './errors.ts';
 import { ImpactLine, useImpactCount } from './impact-count.tsx';
-import { TypeIssueList } from './issue-list.tsx';
+import { SaveProblem } from './issue-list.tsx';
 import { TEXT_ARTWORK, type RulesDraft } from './type-fields.tsx';
 import type { ActivityOption, TypeContent } from './types.ts';
 
@@ -70,7 +71,6 @@ export function TypeReviewDialog({
   readonly onSend: () => void;
 }) {
   const t = useTranslations('certificates.types.review');
-  const tr = useTranslations();
   const back = useRef<HTMLButtonElement>(null);
   const line = useSettingsLine();
   const impact = useImpactCount(csrfToken, summary.code, summary.termsByLocale);
@@ -94,10 +94,6 @@ export function TypeReviewDialog({
       }
     >
       <div className="flex flex-col gap-3">
-        <div aria-live="polite" className="flex flex-col gap-2">
-          {problem === null ? null : <Banner tone="critical">{tr(problem.key)}</Banner>}
-          <TypeIssueList problem={problem} sent={summary.content} />
-        </div>
         <p className="font-medium wrap-anywhere">
           <span dir="ltr">{summary.code}</span>
           {' · '}
@@ -112,7 +108,7 @@ export function TypeReviewDialog({
         </p>
         {Object.entries(summary.termsByLocale).map(([locale, terms]) => (
           <p key={locale} className="text-sm wrap-anywhere">
-            {t('terms', { locale })}{' '}
+            {t('terms', { locale: languageName(locale) })}{' '}
             <span lang={locale} dir="auto">
               {terms.length === 0 ? t('terms-none') : terms.join(', ')}
             </span>
@@ -121,6 +117,7 @@ export function TypeReviewDialog({
         <ConditionsLines content={summary.content} activities={activities} />
         <ImpactLine state={impact} context="send" />
         <Banner tone="info">{t('second-admin')}</Banner>
+        <SaveProblem problem={problem} sent={summary.content} />
       </div>
     </Dialog>
   );

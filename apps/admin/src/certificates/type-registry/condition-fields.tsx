@@ -12,6 +12,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { useActivityName } from './activity-name.ts';
 import {
   conditionProblems,
@@ -49,6 +50,7 @@ export function useConditionErrors(
           days: limits.minDaysLeftMax,
           count: limits.reminderDays,
           reminderMax: limits.reminderDaysMax,
+          n: draft.reviewChecks.findIndex((check) => field === `check-${check.key}`) + 1,
         } as never,
       ),
     ]),
@@ -138,7 +140,9 @@ export function ConditionFields({
         kindName(requirement.kind),
         t(requirement.required ? 'required' : 'optional-answer'),
       ].join(' · '),
-      ...(missing.length === 0 ? {} : { note: t('missing-in', { list: missing.join(', ') }) }),
+      ...(missing.length === 0
+        ? {}
+        : { note: t('missing-in', { list: missing.map(languageName).join(', ') }) }),
     };
   };
   const reorder = <T extends { readonly key: string }>(list: readonly T[], keys: string[]): T[] =>
@@ -185,7 +189,7 @@ export function ConditionFields({
                 label={t('language')}
                 value={language}
                 onChange={(event) => setLanguage(event.target.value)}
-                options={locales.map((locale) => ({ value: locale, label: locale }))}
+                options={locales.map((locale) => ({ value: locale, label: languageName(locale) }))}
               />
             </div>
           ) : (

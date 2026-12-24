@@ -1,6 +1,7 @@
 import { Badge, Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { ConditionsView } from './conditions-view.tsx';
 import { TypeActions, TypeProposalCard } from './type-actions.tsx';
 import { TypeCreationCard } from './type-creation.tsx';
@@ -190,7 +191,17 @@ export function TypeDetailView({
           </Row>
         ) : null}
       </dl>
-      <ConditionsView content={content} activities={activities} />
+      <ConditionsView
+        content={content}
+        activities={activities}
+        previewOf={
+          type.status === 'proposed'
+            ? 'proposed'
+            : type.pendingRevision === null
+              ? 'published'
+              : 'published-waiting'
+        }
+      />
       {locales.map(([code, text]) => (
         <section
           key={code}
@@ -199,7 +210,7 @@ export function TypeDetailView({
           className="flex flex-col gap-2 rounded-lg border border-line bg-surface p-4"
         >
           <h3 id={`type-locale-${code}`} className="text-base font-semibold" lang={locale}>
-            {t('locale', { locale: code })}
+            {t('locale', { locale: languageName(code) })}
           </h3>
           <dl className="flex flex-col gap-2">
             <Row label={t('locale-name')}>{text.name ?? t('none')}</Row>

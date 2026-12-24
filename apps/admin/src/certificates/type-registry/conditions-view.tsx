@@ -1,9 +1,10 @@
 import { Badge } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { useActivityName } from './activity-name.ts';
 import { conditionsOf, fixedRows, titleOf } from './conditions.ts';
-import { SellerPreviewButton } from './seller-preview.tsx';
+import { SellerPreviewButton, type PreviewOf } from './seller-preview.tsx';
 import type { ActivityOption, TypeContent } from './types.ts';
 
 function Line({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -100,7 +101,10 @@ function Card({
 export function ConditionsView({
   content,
   activities,
+  previewOf,
 }: {
+  /** What the shown revision is, so the preview says what a seller sees of it. */
+  readonly previewOf: PreviewOf;
   readonly content: TypeContent;
   readonly activities: readonly ActivityOption[] | null;
 }) {
@@ -129,7 +133,7 @@ export function ConditionsView({
   /** Texts of one language in its own direction, under the language's code when there are several. */
   const inLanguage = (locale: string, children: ReactNode) => (
     <div key={locale} className="flex flex-col">
-      {several ? <span className="text-sm text-fg-muted">{locale}</span> : null}
+      {several ? <span className="text-sm text-fg-muted">{languageName(locale)}</span> : null}
       <div lang={locale} dir="auto" className="whitespace-pre-line wrap-anywhere">
         {children}
       </div>
@@ -144,6 +148,7 @@ export function ConditionsView({
         aside={
           locales.length === 0 ? null : (
             <SellerPreviewButton
+              of={previewOf}
               type={{
                 mode,
                 issuer,

@@ -63,6 +63,16 @@ const allShots = [
     view: 'new',
     before: async (page) => {
       await fill(page);
+      await page.getByLabel(/Guide for the seller/).fill('Send every page of the certificate.');
+      await page.getByRole('switch', { name: 'Needs an expiry date' }).click();
+      await page.getByLabel(/Longest validity/).fill('12');
+      await page.getByLabel(/Fewest days left/).fill('30');
+      await page.getByRole('button', { name: 'Add check' }).click();
+      await page.getByLabel('What to check').fill('The scope covers what the seller sells.');
+      await page.getByRole('button', { name: 'Add requirement' }).click();
+      await page.getByLabel('Title').fill('Farm or facility on the certificate');
+      await page.getByLabel('Answer type').selectOption('short-text');
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
       await page.getByRole('button', { name: 'Review', exact: true }).click();
       await page.getByText(/37 published texts/).waitFor();
     },
@@ -72,6 +82,47 @@ const allShots = [
   { name: 'n4-proposed-other', view: 'proposed-other' },
   { name: 'c1-edit', view: 'edit' },
   { name: 'c2-detail', view: 'detail' },
+  {
+    name: 'c7-detail-preview',
+    view: 'detail',
+    before: async (page) => {
+      await page.getByRole('button', { name: 'Preview as seller' }).click();
+    },
+    viewportOnly: true,
+  },
+  {
+    name: 'c8-refused',
+    view: 'edit',
+    before: async (page) => {
+      await page.route('**/api/certification/admin/types/*/revisions', (route) =>
+        route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            statusCode: 422,
+            code: 'type.revision-invalid',
+            details: {
+              issues: [{ path: 'content', code: 'type.review-check-text-invalid', check: 0 }],
+            },
+          }),
+        }),
+      );
+      await page.getByLabel(/Longest validity/).fill('24');
+      await page.getByLabel(/Fewest days left/).fill('60');
+      await page.getByLabel(/Reminder days/).fill('60, 30');
+      await page.getByLabel('Name', { exact: true }).first().fill('Halal food');
+      await page.getByLabel('Claim terms', { exact: true }).first().fill('halal food');
+      await page.getByRole('button', { name: 'Review changes' }).click();
+      await page.getByRole('button', { name: 'Save the change' }).click();
+      const why = page.getByText(/^Check 1:/);
+      await why.waitFor();
+      await page.waitForTimeout(100);
+      const text = await why.boundingBox();
+      const save = await page.getByRole('button', { name: 'Save the change' }).boundingBox();
+      console.log('refusal in view:', text.y > 0 && text.y + text.height <= save.y);
+    },
+    viewportOnly: true,
+  },
   {
     name: 'c3-requirement',
     view: 'edit',

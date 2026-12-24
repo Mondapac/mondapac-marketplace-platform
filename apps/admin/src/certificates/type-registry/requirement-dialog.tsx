@@ -9,10 +9,12 @@ import {
   SwitchRow,
   TextAreaField,
   TextField,
+  useConfirm,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { newKey, type RequirementDraft } from './conditions.ts';
 import { REQUIREMENT_KINDS, type ConditionLimits } from './types.ts';
 
@@ -57,6 +59,7 @@ export function RequirementDialog({
 }) {
   const t = useTranslations('certificates.types.conditions');
   const removal = useConfirmRemove();
+  const leaving = useConfirm();
   const body = useRef<HTMLDivElement>(null);
   const rows = useRef(requirement?.choices.length ?? 0);
   const emptyChoice = (): ChoiceDraft => ({ key: null, row: (rows.current += 1), labels: {} });
@@ -132,6 +135,22 @@ export function RequirementDialog({
     });
   }
 
+  const now = JSON.stringify({ kind, required, texts, choices });
+  const [opened] = useState(now);
+  function leave() {
+    if (now === opened) {
+      onClose();
+      return;
+    }
+    leaving.ask({
+      title: t('dialog.leave.title'),
+      body: <p className="m-0">{t('dialog.leave.body')}</p>,
+      confirmLabel: t('dialog.leave.confirm'),
+      cancelLabel: t('dialog.leave.stay'),
+      onConfirm: onClose,
+    });
+  }
+
   const text = texts[language] ?? { title: '', help: '' };
   const setText = (patch: Partial<typeof text>) =>
     setTexts((current) => ({
@@ -151,7 +170,8 @@ export function RequirementDialog({
       open
       size="form"
       title={t(requirement === null ? 'dialog.add-title' : 'dialog.edit-title')}
-      onClose={onClose}
+      // Escape and a click outside are easy to do by accident; Cancel is not.
+      onClose={leave}
       actions={
         <>
           <Button variant="secondary" onClick={onClose}>
@@ -172,17 +192,18 @@ export function RequirementDialog({
         }}
       >
         {removal.dialog}
+        {leaving.dialog}
         <Banner tone="info">{t('dialog.privacy')}</Banner>
         {locales.length > 1 ? (
           <Select
             label={t('language')}
             value={language}
             onChange={(event) => setLanguage(event.target.value)}
-            options={locales.map((locale) => ({ value: locale, label: locale }))}
+            options={locales.map((locale) => ({ value: locale, label: languageName(locale) }))}
             help={
               badLanguages.length === 0
                 ? t('dialog.languages-done')
-                : t('dialog.languages-missing', { list: badLanguages.join(', ') })
+                : t('dialog.languages-missing', { list: badLanguages.map(languageName).join(', ') })
             }
           />
         ) : null}

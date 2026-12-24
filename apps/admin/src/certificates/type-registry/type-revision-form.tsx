@@ -12,6 +12,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { ConditionFields, useConditionErrors } from './condition-fields.tsx';
 import { useActivityName } from './activity-name.ts';
 import {
@@ -21,7 +22,7 @@ import {
   guideOf,
   type ConditionsDraft,
 } from './conditions.ts';
-import { TypeIssueList } from './issue-list.tsx';
+import { SaveProblem } from './issue-list.tsx';
 import {
   API_TYPES,
   DEFAULT_CONDITION_LIMITS,
@@ -183,7 +184,7 @@ function changesOf(
     if ((was?.name ?? '') !== text.name.trim())
       out.push({
         key: `name-${code}`,
-        label: label('locale-name-in', { locale: code }),
+        label: label('locale-name-in', { locale: languageName(code) }),
         before: was?.name ?? '-',
         after: text.name.trim(),
         waits: false,
@@ -191,7 +192,7 @@ function changesOf(
     if ((was?.customerDescription ?? '') !== text.description.trim())
       out.push({
         key: `description-${code}`,
-        label: label('locale-description-in', { locale: code }),
+        label: label('locale-description-in', { locale: languageName(code) }),
         before: was?.customerDescription ?? '-',
         after: text.description.trim(),
         waits: false,
@@ -203,7 +204,7 @@ function changesOf(
     if (added.length > 0 || removed.length > 0)
       out.push({
         key: `terms-${code}`,
-        label: label('locale-terms-in', { locale: code }),
+        label: label('locale-terms-in', { locale: languageName(code) }),
         before: removed.length === 0 ? '-' : removed.join(', '),
         after: added.length === 0 ? '-' : added.join(', '),
         // A new spelling of the same words is no removal.
@@ -363,7 +364,7 @@ export function TypeRevisionForm({
     event.preventDefault();
     setShown(true);
     if (failed) setFocusKey((key) => key + 1);
-    if (failed || changes.length === 0) return;
+    if (failed || blocked || changes.length === 0) return;
     setConfirming(true);
   }
 
@@ -461,8 +462,11 @@ export function TypeRevisionForm({
       <SaveBar
         count={count}
         summary={tr('settings.bar.summary', { count })}
-        errorCount={errorCount}
-        errorsSummary={tr('settings.bar.errors', { count: errorCount })}
+        // While another change waits the API refuses every save, so there is nothing to review.
+        errorCount={blocked ? Math.max(errorCount, 1) : errorCount}
+        errorsSummary={
+          blocked ? t('blocked-short') : tr('settings.bar.errors', { count: errorCount })
+        }
         labels={{
           region: tr('settings.bar.region'),
           discard: tr('settings.bar.discard'),
@@ -512,12 +516,6 @@ export function TypeRevisionForm({
           }
         >
           <div className="flex flex-col gap-3">
-            <div aria-live="polite" className="flex flex-col gap-2">
-              {call.problem === null ? null : (
-                <Banner tone="critical">{tr(call.problem.key)}</Banner>
-              )}
-              <TypeIssueList problem={call.problem} sent={contentOf(published, draft, limits)} />
-            </div>
             <p>{t('confirm.body')}</p>
             <ul className="flex flex-col gap-2">
               {changes.map((change) => (
@@ -542,6 +540,7 @@ export function TypeRevisionForm({
                   ? t('confirm.at-once')
                   : t('confirm.second-admin', { count: waiting.length })}
             </Banner>
+            <SaveProblem problem={call.problem} sent={contentOf(published, draft, limits)} />
           </div>
         </Dialog>
       ) : null}

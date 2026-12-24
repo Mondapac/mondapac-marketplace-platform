@@ -1,12 +1,15 @@
 'use client';
 
+import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useRef } from 'react';
+import { languageName } from '../../business-activities/activity-form.ts';
 import type { TypeProblem } from './errors.ts';
 import { titleOf } from './conditions.ts';
 import type { TypeContent } from './types.ts';
 
 /** Why a save of a type was refused, each with the requirement, check and language it is about. */
-export function TypeIssueList({
+function TypeIssueList({
   problem,
   sent,
 }: {
@@ -25,7 +28,7 @@ export function TypeIssueList({
       const where = [
         requirement === undefined ? null : titleOf(requirement, locale),
         issue.check === undefined ? null : t('issue-check', { n: issue.check + 1 }),
-        issue.locale ?? null,
+        issue.locale === undefined ? null : languageName(issue.locale),
       ].filter((part) => part !== null);
       const text = t(`issue.${issue.key}` as never);
       return where.length === 0 ? text : t('issue-at', { where: where.join(', '), issue: text });
@@ -40,5 +43,32 @@ export function TypeIssueList({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * A refused save, at the end of a confirm dialog, beside the button that was pressed. The list of
+ * changes above it can be longer than the screen, so it is also brought into view.
+ */
+export function SaveProblem({
+  problem,
+  sent,
+}: {
+  readonly problem: TypeProblem | null;
+  readonly sent: TypeContent;
+}) {
+  const t = useTranslations();
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The dialog itself scrolls and its buttons stick to its bottom, over its text: only its very
+    // end is sure to be clear of them (scrollIntoView does not know about the buttons).
+    const dialog = box.current?.closest('dialog');
+    if (problem !== null && dialog) dialog.scrollTop = dialog.scrollHeight;
+  }, [problem]);
+  return (
+    <div ref={box} aria-live="polite" className="flex flex-col gap-2">
+      {problem === null ? null : <Banner tone="critical">{t(problem.key as never)}</Banner>}
+      <TypeIssueList problem={problem} sent={sent} />
+    </div>
   );
 }

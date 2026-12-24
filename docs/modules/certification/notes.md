@@ -234,6 +234,8 @@ and the limits of the two sections above. Code: `apps/admin/src/certificates/typ
 - `diff-words.ts` puts the paths of the difference in words. A new path shows as it is until added.
 - `Preview as seller` shows the draft on the screen. The seller's own page is PR 1.4 and must read
   the same. The review checks are never in it.
+- A refused save shows at the end of the confirm dialog and is scrolled to (`SaveProblem`): the
+  list of changes above it can be longer than the screen.
 - Activity names need `catalog.business-activity.read`. Without it, or when catalog does not answer,
   the saved activities stay and cannot be changed.
 - A save of a type can be up to 60 KB through the panel's relay (it was 16 KB, too little for the

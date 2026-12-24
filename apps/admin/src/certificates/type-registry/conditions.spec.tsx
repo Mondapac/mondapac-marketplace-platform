@@ -242,6 +242,12 @@ describe('conditions in the change form', () => {
   it('warns at the top when an earlier change still waits', () => {
     edit(detail({}, { pendingRevision: proposal([]) }));
     expect(screen.getByText(/You can't save another change until it is answered/)).toBeTruthy();
+    type(/Longest validity/, '6');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Review changes' }).disabled).toBe(
+      true,
+    );
+    fireEvent.submit(document.querySelector('form')!);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('adds a requirement with its choices, and Enter in the dialog never sends the page', async () => {
@@ -311,7 +317,7 @@ describe('conditions in the change form', () => {
     );
     click('Add requirement');
     const dialog = screen.getByRole('dialog', { name: 'Add requirement' });
-    expect(within(dialog).getByText('Still to write: en-AU, ar')).toBeTruthy();
+    expect(within(dialog).getByText('Still to write: Australian English, Arabic')).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Site' } });
     fireEvent.change(within(dialog).getByLabelText('Answer type'), { target: { value: 'date' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
@@ -330,6 +336,7 @@ describe('conditions in the change form', () => {
     click('Review changes');
     const summary = screen.getByRole('alert', { name: 'Problems with the form' });
     expect(within(summary).getAllByRole('link')).toHaveLength(2);
+    expect(within(summary).getByRole('link', { name: /^Check 2: / })).toBeTruthy();
     fireEvent.click(within(summary).getByRole('link', { name: /up to 6 different numbers/ }));
     expect(document.activeElement).toBe(screen.getByLabelText(/Reminder days/));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -379,12 +386,42 @@ describe('conditions in the change form', () => {
         },
       },
     });
+    const seen: Element[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      seen.push(this);
+    };
     edit();
     type(/Longest validity/, '6');
     const dialog = review();
+    Object.defineProperty(dialog, 'scrollHeight', { value: 900 });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save the change' }));
-    expect(await within(dialog).findByText(/^Contact at the issuer, en-AU: .*word/)).toBeTruthy();
+    expect(
+      await within(dialog).findByText(/^Contact at the issuer, Australian English: .*word/),
+    ).toBeTruthy();
     expect(within(dialog).getByText(/^Check 1: The text is empty/)).toBeTruthy();
+    // After the list of changes, beside Save, and brought into view: the list can be long.
+    const box = within(dialog)
+      .getByText(/The API refused the change/)
+      .closest('[aria-live]')!;
+    const last = within(dialog).getByText('Longest validity (months)');
+    expect(last.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dialog.scrollTop).toBe(900);
+  });
+
+  it('asks before Escape throws away what was written for a requirement', async () => {
+    edit();
+    click('Add requirement');
+    const open = () => screen.queryByRole('dialog', { name: 'Add requirement' });
+    const escape = () => fireEvent(open()!, new Event('cancel', { cancelable: true }));
+    escape();
+    expect(open()).toBeNull();
+    click('Add requirement');
+    fireEvent.change(within(open()!).getByLabelText('Title'), { target: { value: 'Site' } });
+    escape();
+    expect(open()).toBeTruthy();
+    await agree('Discard');
+    expect(open()).toBeNull();
+    expect(screen.getByText('2 of 12')).toBeTruthy();
   });
 
   it('previews the draft as a seller reads it, without the review checks', () => {
@@ -397,6 +434,7 @@ describe('conditions in the change form', () => {
     expect(dialog.getByText('Butcher')).toBeTruthy();
     expect(dialog.getByText('At least 30 days left when you apply')).toBeTruthy();
     expect(dialog.queryByText(/The logo matches/)).toBeNull();
+    expect(dialog.getByText(/includes changes you haven't saved/)).toBeTruthy();
   });
 });
 
@@ -493,6 +531,18 @@ describe('conditions on the page of a type', () => {
       expect(screen.getByText(shown), shown).toBeTruthy();
   });
 
+  it.each([
+    [{}, /^This is what a seller reads before applying\.$/],
+    [{ pendingRevision: proposal([]) }, /The change that waits for a second admin isn't in it/],
+    [{ status: 'proposed' as const }, /once this type is approved/],
+  ])('says in the preview which version it shows', (over, note) => {
+    wrap(<TypeDetailView type={detail({}, over)} name="Halal" canEdit={false} csrfToken="c" />);
+    click('Preview as seller');
+    const dialog = within(screen.getByRole('dialog', { name: 'Preview as seller' }));
+    expect(dialog.getByText(note)).toBeTruthy();
+    expect(dialog.queryByText(/haven't saved/)).toBeNull();
+  });
+
   it('puts every line of a waiting change in words, with no key or id', () => {
     const line = (
       path: string,
@@ -531,13 +581,13 @@ describe('conditions on the page of a type', () => {
     for (const shown of [
       'Required or optional: Slaughter site',
       'Requirement: Stunning method',
-      'Choice No stunning of Stunning method (en-AU)',
+      'Choice No stunning of Stunning method (Australian English)',
       'Contact at the issuer, Slaughter site',
       'All sellers',
       'Sellers with the activity Butcher',
       'No limit',
       'Extra review check',
-      'Guide for the seller (en-AU)',
+      'Guide for the seller (Australian English)',
     ])
       expect(words).toContain(shown);
     expect(words).not.toMatch(/requirements\.|eligibleActivities|0190a000|reviewChecks/);

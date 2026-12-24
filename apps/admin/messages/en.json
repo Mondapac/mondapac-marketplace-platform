@@ -3570,7 +3570,8 @@
         },
         "blocked": "A change or a reactivation of this type is waiting for a second admin. You can't save another change until it is answered.",
         "issue-at": "{where}: {issue}",
-        "issue-check": "Check {n}"
+        "issue-check": "Check {n}",
+        "blocked-short": "waiting for a second admin"
       },
       "actions": {
         "deactivate": "Deactivate",
@@ -3917,11 +3918,11 @@
         "check-text": "What to check",
         "check-add": "Add check",
         "problem": {
-          "max-validity": "Enter whole months from 1 to {months}, or leave it empty.",
-          "min-days": "Enter whole days from 1 to {days}, or leave it empty.",
-          "min-days-exceeds": "The days left can't be more than the longest validity.",
-          "reminders": "Enter up to {count} different numbers from 1 to {reminderMax}, with commas between them.",
-          "check": "Write what to check, or remove this check."
+          "max-validity": "Longest validity: enter whole months from 1 to {months}, or leave it empty.",
+          "min-days": "Fewest days left: enter whole days from 1 to {days}, or leave it empty.",
+          "min-days-exceeds": "Fewest days left: it can't be more than the longest validity.",
+          "reminders": "Reminder days: enter up to {count} different numbers from 1 to {reminderMax}, with commas between them.",
+          "check": "Check {n}: write what to check, or remove it."
         },
         "dialog": {
           "add-title": "Add requirement",
@@ -3952,13 +3953,24 @@
             "choices": "Add at least {min} choices.",
             "choice": "Enter a label, or remove this choice.",
             "choice-same": "Another choice has this label."
+          },
+          "leave": {
+            "title": "Discard your changes?",
+            "body": "What you wrote for this requirement will be lost.",
+            "stay": "Keep editing",
+            "confirm": "Discard"
           }
         },
         "preview": {
           "open": "Preview as seller",
           "title": "Preview as seller",
           "close": "Close",
-          "note": "This is what a seller reads before applying. It includes changes you haven't saved.",
+          "note": {
+            "draft": "This is what a seller reads before applying. It includes changes you haven't saved.",
+            "published": "This is what a seller reads before applying.",
+            "published-waiting": "This is what a seller reads before applying now. The change that waits for a second admin isn't in it.",
+            "proposed": "This is what a seller will read before applying, once this type is approved."
+          },
           "no-name": "No name yet",
           "need": "What you need",
           "min-days": "At least {days, plural, one {# day} other {# days}} left when you apply",

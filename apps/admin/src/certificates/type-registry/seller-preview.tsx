@@ -3,7 +3,11 @@
 import { Badge, Button, Dialog, Select } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import { languageName } from '../../business-activities/activity-form.ts';
 import { textIn, type FixedRow, type RequirementDraft } from './conditions.ts';
+
+/** What the preview shows; each has its own line under the title (`preview.note`). */
+export type PreviewOf = 'draft' | 'published' | 'published-waiting' | 'proposed';
 
 export interface SellerPreviewType {
   readonly mode: string;
@@ -29,14 +33,16 @@ function Part({ title, children }: { readonly title: string; readonly children: 
 }
 
 /**
- * "Preview as seller": what a seller reads before applying (design sample 6), from the draft on the
- * screen, saved or not. The extra review checks are not in it: a seller never sees them.
+ * "Preview as seller": what a seller reads before applying (design sample 6): the draft of a form,
+ * saved or not, or the revision a type's page shows. The extra review checks are not in it: a seller never sees them.
  */
 export function SellerPreviewButton({
+  of = 'draft',
   type,
   locales,
   language: firstLanguage,
 }: {
+  readonly of?: PreviewOf;
   readonly type: SellerPreviewType;
   readonly locales: readonly string[];
   readonly language: string;
@@ -50,6 +56,7 @@ export function SellerPreviewButton({
       </Button>
       {open ? (
         <SellerPreview
+          of={of}
           type={type}
           locales={locales}
           firstLanguage={firstLanguage}
@@ -61,11 +68,13 @@ export function SellerPreviewButton({
 }
 
 function SellerPreview({
+  of,
   type,
   locales,
   firstLanguage,
   onClose,
 }: {
+  readonly of: PreviewOf;
   readonly type: SellerPreviewType;
   readonly locales: readonly string[];
   readonly firstLanguage: string;
@@ -93,13 +102,13 @@ function SellerPreview({
       }
     >
       <div className="flex flex-col gap-4 text-sm">
-        <p className="m-0 text-fg-muted">{t('preview.note')}</p>
+        <p className="m-0 text-fg-muted">{t(`preview.note.${of}`)}</p>
         {locales.length > 1 ? (
           <Select
             label={t('language')}
             value={language}
             onChange={(event) => setLanguage(event.target.value)}
-            options={locales.map((locale) => ({ value: locale, label: locale }))}
+            options={locales.map((locale) => ({ value: locale, label: languageName(locale) }))}
           />
         ) : null}
         <div className="flex flex-col gap-1">
