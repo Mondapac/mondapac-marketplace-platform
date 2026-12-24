@@ -5,10 +5,13 @@ import { distinctSellerDays } from '../domain/rollup';
 import type { LedgerFactStore } from './ports/ledger-fact-store';
 import type { LedgerSourceEntry } from './ports/ledger-sources';
 import type { MarketZone } from './ports/market-zone';
+import type { OrderNetRevenueRecorder } from './order-net-revenue-recorder';
 
 export interface LedgerRecorderDependencies {
   readonly store: LedgerFactStore;
   readonly zone: MarketZone;
+  /** Adds the net revenue of the orders up again (net revenue, PR 2.1). */
+  readonly orders: Pick<OrderNetRevenueRecorder, 'refreshSellerOrders'>;
 }
 
 /**
@@ -20,7 +23,8 @@ export interface LedgerRecorderDependencies {
  * Idempotent: a ledger row never changes, so a fact stored already is left as it is and a row read
  * again that differs is a conflict (`ReportingLedgerConflict`). It refuses, before writing, a row
  * in another currency than the Market's and a malformed row (`RangeError`). It then rebuilds the
- * rollup of every seller day the rows fall on, in a fixed order (day, then seller).
+ * rollup of every seller day the rows fall on, in a fixed order (day, then seller), and last the net
+ * revenue of the orders.
  */
 export class LedgerRecorder {
   constructor(private readonly deps: LedgerRecorderDependencies) {}
@@ -48,6 +52,9 @@ export class LedgerRecorder {
       const day = await this.deps.store.loadSellerDay(market, key);
       await this.deps.store.replaceSellerDay(market, key, rollUpLedgerDay(day));
     }
+    await this.deps.orders.refreshSellerOrders(market, [
+      ...new Set(facts.map((fact) => fact.sellerOrderId)),
+    ]);
     return facts.length;
   }
 }
