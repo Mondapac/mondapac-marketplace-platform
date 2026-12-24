@@ -308,6 +308,31 @@ orders (existing reads). `GET reporting/seller/net-earnings?period=` is new: ses
 key `commission-payouts.earnings.view`, `ready:false` with `netEarnings:null` until ready, money as
 a minor-unit string. Screenshots: `apps/seller/test/dashboard-shots` (not part of CI).
 
+### Slim seller dashboard, step one (seller panel upgrade 0.6)
+
+This replaces the seller parts of the sections above where they differ. The page answers two
+questions: what needs doing now, and how sales go.
+
+- Gone from the page, with their reads: Store health (it lives on Performance), Recent orders (it
+  lives on Orders) and Quick actions (all of them are in the menu).
+- One order for the phone, reading and Tab: notices, today's tasks, period and Export, headline
+  figures, sales chart, monthly goal, then top categories and stock watch. It is the order in the
+  page: below `xl` (1280 px) nothing is moved, because beside the menu a third of a narrower page
+  is too tight for the tasks and the goal. From `xl`, `order` puts the period on the title's row, the tasks beside the chart and the goal under them (`apps/seller/src/dashboard/layout.ts`).
+- Top categories and Stock watch stay in the last row beside the goal until their new places are
+  ready (FE-20261224-seller-dashboard-step-two). The spans follow the cards a member's keys allow,
+  so an absent card leaves no hole, and the chart takes the height of the card beside it
+  (`LineAreaChart` `fill`).
+- No task waiting: the card is one short row (`data-tasks-clear`); the goal then moves up beside the
+  chart. A task that could not be read counts as waiting, so it is never hidden behind that row.
+- The health notice shows only for a scored `at-risk` or `unhealthy` store. A new store, too little
+  data or a failed read shows nothing. `sellers/own-health` needs no key and is read with the
+  notices, not with the figures, so a member without the orders key sees it too, and neither it nor
+  the other notices wait for each other.
+- A member whose role has no figures and no stock watch reads "Your role has no figures here" with a
+  button to the first menu section they may open (the menu's own rule; Performance only when there
+  is nothing else).
+
 ### Orders by state (dashboards v2, phase 2, PR 1)
 
 `GET dashboard/admin/kpis` gains the section `ordersByState` (key `ordering.order.view`, null without

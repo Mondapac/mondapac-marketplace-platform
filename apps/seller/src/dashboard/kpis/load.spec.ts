@@ -30,15 +30,14 @@ describe('startSellerKpis', () => {
     expect(mocks.get).not.toHaveBeenCalled();
   });
 
-  it('asks for the period, the own health and the public category tree', async () => {
+  it('asks for the period and the public category tree', async () => {
     const sources = startSellerKpis(
       session(['ordering.seller-order.view']),
       { id: 'month' },
       TODAY,
     );
-    await Promise.all([sources?.kpis, sources?.health, sources?.categories]);
+    await Promise.all([sources?.kpis, sources?.categories]);
     expect(mocks.get).toHaveBeenCalledWith('reporting/seller/kpis?period=month');
-    expect(mocks.get).toHaveBeenCalledWith('sellers/own-health');
     expect(mocks.get).toHaveBeenCalledWith('catalog/categories', { anonymous: true });
   });
 
@@ -65,12 +64,11 @@ describe('startSellerKpis', () => {
     );
     expect(sources?.kpis).toBeNull();
     expect(sources?.categories).toBeNull();
-    await Promise.all([sources?.netEarnings, sources?.nextPayout, sources?.health]);
+    await Promise.all([sources?.netEarnings, sources?.nextPayout]);
     const paths = mocks.get.mock.calls.map((call) => call[0] as string).sort();
     expect(paths).toEqual([
       'commission-payouts/seller/payouts/next',
       'reporting/seller/net-earnings?period=30d',
-      'sellers/own-health',
     ]);
   });
 
@@ -129,7 +127,7 @@ describe('startSellerKpis', () => {
       { id: 'custom', from: '2024-01-01', to: '2026-11-23' },
       TODAY,
     );
-    await sources?.health;
+    await sources?.nextPayout;
     expect(sources?.refused).toBe(true);
     expect(sources?.kpis).toBeNull();
     expect(sources?.categories).toBeNull();

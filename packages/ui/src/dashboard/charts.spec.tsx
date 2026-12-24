@@ -111,6 +111,29 @@ describe('StatCard delta and sparkline', () => {
 });
 
 describe('LineAreaChart', () => {
+  it('takes the height its card has left when it fills, never less than its own', () => {
+    const box = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get');
+    const drawn = (fill: boolean, left: number) => {
+      box.mockReturnValue(left);
+      const { container, unmount } = render(
+        <LineAreaChart
+          title="Sales"
+          points={pts}
+          seriesLabel="This period"
+          formatValue={money}
+          labels={labels}
+          fill={fill}
+        />,
+      );
+      const height = container.querySelector('[data-chart="line"]')?.getAttribute('height');
+      unmount();
+      return height;
+    };
+    expect(drawn(true, 480)).toBe('480');
+    expect(drawn(true, 100)).toBe('240');
+    expect(drawn(false, 480)).toBe('240');
+    box.mockRestore();
+  });
   const chart = (compare = true) => (
     <LineAreaChart
       title="GMV"

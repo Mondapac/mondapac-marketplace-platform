@@ -37,7 +37,16 @@ const browser = await chromium.launch();
 const views = [
   ['seller-dashboard', 'full', [1280, 768, 375, 360]],
   ['seller-dashboard-withheld', 'withheld', [1280]],
-  ['seller-needs-action-clear', 'na-clear', [1280, 375]],
+  // No task waits: one short row, the goal beside the chart, no hole.
+  ['seller-needs-action-clear', 'na-clear', [1280, 768, 375]],
+  // The health notice of a store at risk and an unhealthy one.
+  ['seller-dashboard-at-risk', 'at-risk', [1280, 375]],
+  ['seller-dashboard-unhealthy', 'unhealthy', [1280]],
+  // Members with fewer keys: no stock watch, only the earnings, no card at all.
+  ['seller-dashboard-no-stock', 'no-stock', [1280]],
+  ['seller-dashboard-earnings-only', 'earnings-only', [1280]],
+  ['seller-dashboard-no-figures', 'no-figures', [1280]],
+  ['seller-dashboard-no-figures-clear', 'no-figures-clear', [1280, 375]],
   ['seller-dashboard-sparse', 'sparse', [1280]],
   ['seller-dashboard-empty', 'empty', [1280]],
   ['seller-dashboard-custom', 'custom', [1280, 768, 375, 360]],

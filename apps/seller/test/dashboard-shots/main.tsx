@@ -121,11 +121,12 @@ kpis.sellerGoal =
     : scenario === 'goal-failed'
       ? { status: 'error' }
       : { status: 'ok', goal };
+// The store's health shows only as a notice (scenarios `at-risk`, `unhealthy`).
 const health = {
   current: {
     day: dayStr(0),
     kind: 'scored' as const,
-    band: 'healthy' as const,
+    band: scenario === 'at-risk' || scenario === 'unhealthy' ? scenario : ('healthy' as const),
     score: 86,
     lowestMetric: 'late-ready',
     formulaVersion: 'v1',
@@ -167,7 +168,7 @@ const tasks = {
   panel: 'seller',
   generatedAt: NOW,
   queues:
-    scenario === 'na-clear'
+    scenario === 'na-clear' || scenario === 'no-figures-clear'
       ? clearTasks
       : [
           q('ordering.late-orders', 'critical', 2, 2, 1),
@@ -178,86 +179,58 @@ const tasks = {
           q('reviews.unanswered', 'review', 6, 0, 48),
         ],
 } as unknown as WorkQueueAnswer;
-const order = (n: number, f: string, total: string) => ({
-  sellerOrderId: ID(0xa7f0 + n),
-  orderId: ID(500 + n),
-  paidAt: ago(n * 5),
-  subtotal: { amount: total, currency: 'AUD' },
-  shipping: { amount: '0', currency: 'AUD' },
-  discount: { amount: '0', currency: 'AUD' },
-  shippingDiscount: { amount: '0', currency: 'AUD' },
-  total: { amount: total, currency: 'AUD' },
-  fulfilment: f,
-  carrier: null,
-  trackingRef: null,
-  shippedAt: null,
-  deliveredAt: null,
-  deliveryMethod: 'instant',
-  deliveryWindowStart: null,
-  deliveryWindowEnd: null,
-  readyAt: null,
-  acceptedAt: '2026-05-01T09:00:00.000Z',
-  acceptBy: null,
-  stage: 'preparing',
-  cancelKind: null,
-  rejectReason: null,
-  deliveryAttention: null,
-  lines: [],
-});
+// Members with fewer keys: only the earnings cards, or no card at all.
+const noFigures = scenario === 'no-figures' || scenario === 'no-figures-clear';
 const data = {
-  tasks: ok(tasks),
-  orders: ok({
-    sellerOrders: [
-      order(2, 'to-ship', '8410'),
-      order(3, 'delivered', '4200'),
-      order(4, 'delivered', '11960'),
-      order(5, 'delivered', '6345'),
-    ],
-    nextCursor: null,
-  }),
+  tasks: scenario === 'no-figures' ? null : ok(tasks),
+  certificates: null,
+  health: ok(health),
   payout: null,
   sources: null,
-  lowStock: ok({
-    items: [
-      {
-        offerId: ID(1),
-        variantId: ID(2),
-        status: 'out',
-        onlyLeft: null,
-        changedAt: ago(4),
-        productName: 'Lamb shoulder, halal',
-        variantLabel: '1 kg',
-      },
-      {
-        offerId: ID(3),
-        variantId: ID(4),
-        status: 'low',
-        onlyLeft: 4,
-        changedAt: ago(9),
-        productName: 'Chicken thigh fillets',
-        variantLabel: null,
-      },
-      {
-        offerId: ID(5),
-        variantId: ID(6),
-        status: 'low',
-        onlyLeft: 7,
-        changedAt: ago(20),
-        productName: 'Beef mince',
-        variantLabel: '500 g',
-      },
-      {
-        offerId: ID(7),
-        variantId: ID(8),
-        status: 'low',
-        onlyLeft: 9,
-        changedAt: ago(30),
-        productName: 'Merguez sausages',
-        variantLabel: '500 g',
-      },
-    ],
-    nextCursor: null,
-  }),
+  lowStock:
+    noFigures || scenario === 'no-stock'
+      ? null
+      : ok({
+          items: [
+            {
+              offerId: ID(1),
+              variantId: ID(2),
+              status: 'out',
+              onlyLeft: null,
+              changedAt: ago(4),
+              productName: 'Lamb shoulder, halal',
+              variantLabel: '1 kg',
+            },
+            {
+              offerId: ID(3),
+              variantId: ID(4),
+              status: 'low',
+              onlyLeft: 4,
+              changedAt: ago(9),
+              productName: 'Chicken thigh fillets',
+              variantLabel: null,
+            },
+            {
+              offerId: ID(5),
+              variantId: ID(6),
+              status: 'low',
+              onlyLeft: 7,
+              changedAt: ago(20),
+              productName: 'Beef mince',
+              variantLabel: '500 g',
+            },
+            {
+              offerId: ID(7),
+              variantId: ID(8),
+              status: 'low',
+              onlyLeft: 9,
+              changedAt: ago(30),
+              productName: 'Merguez sausages',
+              variantLabel: '500 g',
+            },
+          ],
+          nextCursor: null,
+        }),
 } as unknown as SellerDashboardData;
 const tree = {
   categories: [
@@ -271,7 +244,6 @@ const sources: SellerKpiSources = {
   refused: false,
   kpis: ok(kpis),
   categories: tree,
-  health: ok(health),
   netEarnings: ok({
     range: kpis.period.current,
     timezone: 'Australia/Brisbane',
@@ -325,14 +297,18 @@ const refused: SellerKpiSources = {
   categories: null,
   netEarnings: null,
 };
-const pick =
-  scenario === 'sparse'
-    ? sparse
-    : scenario === 'empty' || scenario === 'custom-empty'
-      ? empty
-      : scenario === 'custom-bad'
-        ? refused
-        : sources;
+const earningsOnly: SellerKpiSources = { ...sources, kpis: null, categories: null };
+const pick = noFigures
+  ? null
+  : scenario === 'earnings-only'
+    ? earningsOnly
+    : scenario === 'sparse'
+      ? sparse
+      : scenario === 'empty' || scenario === 'custom-empty'
+        ? empty
+        : scenario === 'custom-bad'
+          ? refused
+          : sources;
 
 // The denied toast: the report download answers 403.
 if (scenario === 'denied') {
@@ -346,13 +322,17 @@ createRoot(document.getElementById('root')!).render(
       <SellerDashboard
         title="Dashboard"
         data={data}
-        permissionKeys={[
-          'ordering.seller-order.view',
-          'commission-payouts.earnings.view',
-          'inventory.stock.view',
-          'catalog.own-product.view',
-          'reporting.seller-report.export',
-        ]}
+        permissionKeys={
+          noFigures
+            ? ['catalog.own-product.view']
+            : [
+                'ordering.seller-order.view',
+                'commission-payouts.earnings.view',
+                'inventory.stock.view',
+                'catalog.own-product.view',
+                'reporting.seller-report.export',
+              ]
+        }
         kpis={pick}
         selection={selection}
         today="2026-11-23"
