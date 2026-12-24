@@ -1,14 +1,10 @@
-'use client';
-
 import { DashboardGrid, DashboardSlot, GridItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { PERIOD_KEY } from '../dashboard/kpi-format.ts';
 import type { Source } from '../dashboard/kpi-parts.tsx';
-import { validateRange, type KpiSelection } from '../dashboard/kpi-range.ts';
-import { KPI_PERIODS } from '../dashboard/kpi-types.ts';
+import type { KpiSelection } from '../dashboard/kpi-range.ts';
 import { InvalidRangeNote } from '../dashboard/kpis.tsx';
-import { PeriodSwitch } from '../dashboard/period-switch.tsx';
+import { AnalyticsPeriod } from './analytics-period.tsx';
 import { analyticsHref, type AnalyticsPageId } from './pages.ts';
 
 /**
@@ -37,30 +33,19 @@ export function AnalyticsFrame({
   readonly children: ReactNode;
 }) {
   const t = useTranslations();
-  const period = useTranslations('dashboard.kpis.period');
   const title = t(`nav.analytics.${pageId}`);
   return (
     <section
       aria-label={t('analytics.page-name', { page: title })}
       className="flex min-w-0 flex-col gap-4"
     >
-      <PeriodSwitch
+      <AnalyticsPeriod
+        pageId={pageId}
         title={title}
-        label={period('label')}
-        options={[...KPI_PERIODS, 'custom' as const].map((id) => ({
-          id,
-          label: period(PERIOD_KEY[id] as 'today'),
-        }))}
         selection={selection}
         today={today}
         zone={zone}
-        fields={
-          selection.id === 'custom'
-            ? validateRange({ from: selection.from, to: selection.to, today })
-            : []
-        }
         canExport={canExport}
-        hrefOf={(next) => analyticsHref(pageId, next)}
       >
         <DashboardGrid>
           <InvalidRangeNote source={source} backHref={analyticsHref(pageId, { id: '30d' })} />
@@ -75,7 +60,7 @@ export function AnalyticsFrame({
           </DashboardSlot>
           {children}
         </DashboardGrid>
-      </PeriodSwitch>
+      </AnalyticsPeriod>
     </section>
   );
 }
