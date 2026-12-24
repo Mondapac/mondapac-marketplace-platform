@@ -2,7 +2,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { declaredPermissionScopes, sellerOwnerKeys } from './declared-permissions.ts';
+import {
+  declaredPermissionScopes,
+  keyLikeStrings,
+  sellerOwnerKeys,
+} from './declared-permissions.ts';
 
 // Every permission key the seller panel names must be one a seller can hold. The API never puts a
 // platform key (or one it does not declare) in a seller's session, so a control that asks for one is
@@ -39,6 +43,8 @@ describe('seller panel permission keys', () => {
     expect(scopes.get('identity.team-member.invite')).toBe('seller');
     expect(scopes.size).toBeGreaterThan(200);
     expect(sellerOwnerKeys().length).toBeGreaterThan(30);
+    // A key declared in a form this reader does not know would otherwise be missed in silence.
+    expect(keyLikeStrings().filter((key) => !scopes.has(key))).toEqual([]);
   });
 
   it('names no platform key anywhere', () => {

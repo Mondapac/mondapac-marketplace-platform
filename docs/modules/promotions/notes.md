@@ -78,6 +78,8 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
   hold, so no seller saw the two cards. `apps/seller/test/permission-keys.spec.ts` now fails when the
   seller panel names a key that is not a seller key of the API.
+  Later (FE-20261224-seller-perks-intro-by-card): the page's intro speaks of the discount and the
+  cashback also to a member who sees only the commission card.
 - A Viewer reads usage counts only (`promotions.promotion.view`); budget, caps and spend need
   `promotions.promotion.manage`.
 

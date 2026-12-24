@@ -10,12 +10,23 @@ const MODULES = resolve(dirname(fileURLToPath(import.meta.url)), '../../api/src/
 const DEFINED = /\bkey:\s*'([a-z0-9.-]+)',\s*scope:\s*'(platform|seller)'/g;
 const HELPER = /\b(platform|seller)\(\s*'([a-z0-9.-]+)'/g;
 
+const KEY_LIKE = /'([a-z][a-z0-9-]*\.[a-z0-9-]+\.[a-z0-9-]+)'/g;
+
+function permissionFiles(): string[] {
+  return readdirSync(MODULES)
+    .map((module) => join(MODULES, module, 'contracts', 'permissions.ts'))
+    .filter((file) => existsSync(file))
+    .map((file) => readFileSync(file, 'utf8'));
+}
+
+/** Every string shaped like a key in those files, so a key declared in a new form is noticed. */
+export function keyLikeStrings(): string[] {
+  return permissionFiles().flatMap((text) => [...text.matchAll(KEY_LIKE)].map(([, key]) => key!));
+}
+
 export function declaredPermissionScopes(): ReadonlyMap<string, 'platform' | 'seller'> {
   const scopes = new Map<string, 'platform' | 'seller'>();
-  for (const module of readdirSync(MODULES)) {
-    const file = join(MODULES, module, 'contracts', 'permissions.ts');
-    if (!existsSync(file)) continue;
-    const text = readFileSync(file, 'utf8');
+  for (const text of permissionFiles()) {
     for (const [, key, scope] of text.matchAll(DEFINED)) {
       scopes.set(key!, scope as 'platform' | 'seller');
     }
