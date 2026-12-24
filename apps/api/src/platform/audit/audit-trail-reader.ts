@@ -51,7 +51,7 @@ export interface AuditTrailScope {
 }
 
 /** The most actions one {@link AuditTrailScope} may name. */
-export const MAX_AUDIT_TRAIL_ACTIONS = 8;
+export const MAX_AUDIT_TRAIL_ACTIONS = 12;
 
 /** The largest page one read returns. */
 export const MAX_AUDIT_TRAIL_PAGE = 100;

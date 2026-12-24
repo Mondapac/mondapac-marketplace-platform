@@ -7,7 +7,7 @@ import type { ProductDetail } from './types.ts';
 type Query = Record<string, string | string[] | undefined>;
 
 /** The query of the request, written back as it came (`?v=` and the rest survive a redirect). */
-function queryString(query: Query): string {
+export function queryString(query: Query): string {
   const out = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value === undefined) continue;

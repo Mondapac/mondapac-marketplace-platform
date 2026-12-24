@@ -255,8 +255,8 @@ export class PrismaBrandRepository implements BrandRepository {
     brandId: Id<'Brand'>,
     spellings: readonly string[],
     limit: number,
-  ): Promise<{ readonly linked: number; readonly more: boolean }> {
-    if (spellings.length === 0) return { linked: 0, more: false };
+  ): Promise<{ readonly linked: number; readonly more: boolean; readonly ids: readonly string[] }> {
+    if (spellings.length === 0) return { linked: 0, more: false, ids: [] };
     const tx = this.prisma.tx(market);
     // The JSON filter narrows the rows: a published `brand` text that contains the longest word of
     // a spelling, any case (the stored text is as typed, so its spaces may differ). The exact match,
@@ -319,12 +319,19 @@ export class PrismaBrandRepository implements BrandRepository {
       }
       after = page[page.length - 1]!.id;
     }
-    if (ids.length === 0) return { linked: 0, more };
-    const { count } = await tx.catalogProduct.updateMany({
+    if (ids.length === 0) return { linked: 0, more, ids: [] };
+    // Only the rows still without a brand change; read back which, so the caller knows them.
+    const still = await tx.catalogProduct.findMany({
       where: { marketId: market.marketId, id: { in: ids }, brandId: null },
+      select: { id: true },
+    });
+    const linkedIds = still.map((row) => row.id);
+    if (linkedIds.length === 0) return { linked: 0, more, ids: [] };
+    const { count } = await tx.catalogProduct.updateMany({
+      where: { marketId: market.marketId, id: { in: linkedIds }, brandId: null },
       data: { brandId },
     });
-    return { linked: count, more };
+    return { linked: count, more, ids: linkedIds };
   }
 
   async moveAliases(market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {
