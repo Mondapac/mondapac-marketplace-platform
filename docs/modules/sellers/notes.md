@@ -41,3 +41,29 @@ to every fresh product of that seller's own (`effectiveMayContain` in catalog's
   per call; an unknown or unapproved seller is absent, so catalog adds nothing for it).
 - Not built here: the seller panel page (DA3) and the buyer wording (DA4). A code that the
   Market's own allergen list does not carry is kept but shown only where the Market lists it.
+
+## Certificates on the store page (panel-site links PR 4, 2026-12-23)
+
+`GET sellers/stores/:slug` gains `certifications: { code, name, description }[] | null` and an
+optional `locale`. The list `GET sellers/stores` does not carry it.
+
+- **What it says.** The active certification types with `THIRD_PARTY_DOCUMENT` (CERT-24: never a
+  self-declared one) the seller holds a valid certificate of now, by certification's
+  `sellerValidCertificateTypes`, the measure the store directory and `evaluateClaims` share. An
+  expired, withdrawn or only submitted certificate gives nothing. It is about the store, never about
+  a product: a product label is still decided by `evaluateClaims` alone.
+- **What it never says.** No certificate number, file, certifier, date or review state.
+- **`[]` and `null`.** `[]` is "none". `null` is "could not be read" (a refusal, a fault or more than
+  1.5 seconds): the store page still answers, and the buyer site hides the Certificates tab.
+- **Language.** The asked locale, then its base language, then the Market's default locale, then any
+  language the type has. A malformed `locale` is 400 `validation.failed`. The buyer site sends it
+  only for a language other than its default, so the default read keeps one entry with the proxy's
+  existence check in the page-read cache.
+- **Wiring.** Port `StoreCertificateLabels`, late-bound in `SellersModule` and bound to
+  certification by `SellerStoreProfileModule` (certification imports sellers).
+- **Asked for, not always there.** `PublishedStoreRead` reads the labels only when its input has
+  `certificates`. The facade's `publishedStore`, which the buyer assistant uses, does not ask, so no
+  certification data reaches a model through it (ADR-0019 R1).
+- **Deploy order.** API first, then web: an older API refuses the `locale` query with 400. Without the
+  field the web shows no tab.
+- **Later.** FE-20261223-storefront-store-certificate-details: certifier and expiry on this tab.

@@ -1127,20 +1127,17 @@ export interface DeliveryLocatorSource {
 }
 
 /**
- * A certificate the platform approved for a seller, as the seller page's Certificates tab shows it.
- * Contract of the seller read: it returns only certificates that are approved and in date today, so
- * the page shows each one as "Approved and in date" without its own date check (CERT-*).
+ * A certification type the store holds a valid certificate of, as the seller page shows it. Contract
+ * of the seller read: only types whose certificate the platform reviewed and that is valid now, so
+ * the page makes no date check of its own (CERT-*). It is about the store, never about a product.
  */
 export interface SellerCertificate {
   /** The certification type's code (CERT-*); the label it allows comes from evaluateClaim only. */
   readonly type: string;
   /** Display name of the type, e.g. "Halal". */
   readonly name: string;
-  readonly certifier: string;
-  readonly number: string;
-  /** ISO dates (YYYY-MM-DD). */
-  readonly validUntil: string;
-  readonly checkedOn: string;
+  /** What the type means, in the platform's own words: plain text. Absent when it has none. */
+  readonly description?: string;
 }
 
 /** A product on the seller page; `listedAt` (an ISO date) orders the Newest sort. */
