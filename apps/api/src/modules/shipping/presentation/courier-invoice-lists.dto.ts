@@ -27,6 +27,10 @@ export class CourierInvoiceBody {
   @ApiProperty() version!: number;
   @ApiProperty() createdAt!: string;
   @ApiProperty() createdBy!: string;
+  @ApiProperty(nullable('When it was confirmed; kept by a later void')) confirmedAt!: string | null;
+  @ApiProperty(nullable('The admin who confirmed it')) confirmedBy!: string | null;
+  @ApiProperty(nullable('When it was voided')) voidedAt!: string | null;
+  @ApiProperty(nullable('The admin who voided it')) voidedBy!: string | null;
 }
 
 export const invoiceBody = (invoice: CourierInvoice): CourierInvoiceBody => ({
@@ -50,6 +54,10 @@ export const invoiceBody = (invoice: CourierInvoice): CourierInvoiceBody => ({
   version: invoice.version,
   createdAt: invoice.createdAt.toString(),
   createdBy: invoice.createdBy,
+  confirmedAt: invoice.confirmedAt?.toString() ?? null,
+  confirmedBy: invoice.confirmedBy,
+  voidedAt: invoice.voidedAt?.toString() ?? null,
+  voidedBy: invoice.voidedBy,
 });
 
 export class CourierInvoiceLineBody {
@@ -70,8 +78,12 @@ export class CourierInvoiceLineBody {
   @ApiProperty(nullable('MP-XXXX-XXXX-1')) sellerOrderReference!: string | null;
   @ApiProperty(nullable('Null when nothing was expected or it is not known'))
   estimateMinor!: string | null;
-  @ApiProperty({ enum: ['accepted', 'disputed'], nullable: true, type: String })
+  @ApiProperty({ enum: ['accepted', 'disputed', 'closed'], nullable: true, type: String })
   decision!: string | null;
+  @ApiProperty(nullable('When it was decided')) decidedAt!: string | null;
+  @ApiProperty(nullable('The admin who decided it')) decidedBy!: string | null;
+  @ApiProperty(nullable('The kind the file gave, once an admin named another one'))
+  fileKind!: string | null;
 }
 
 export const lineBody = (line: CourierInvoiceLine): CourierInvoiceLineBody => ({
@@ -88,6 +100,9 @@ export const lineBody = (line: CourierInvoiceLine): CourierInvoiceLineBody => ({
   sellerOrderReference: line.sellerOrderReference,
   estimateMinor: line.estimateMinor?.toString() ?? null,
   decision: line.decision,
+  decidedAt: line.decidedAt?.toString() ?? null,
+  decidedBy: line.decidedBy,
+  fileKind: line.fileKind,
 });
 
 const COUNTS = { type: Object, description: 'The rows of each tab, whatever the filter' };
@@ -115,6 +130,8 @@ export class CourierInvoiceDetailBody extends CourierInvoiceBody {
   @ApiProperty({ type: Object, description: 'The lines of each tab' })
   counts!: Readonly<Record<string, number>>;
   @ApiProperty({ description: 'Problem lines with a decision' }) decidedCount!: number;
+  @ApiProperty({ description: 'Disputed lines nobody settled yet' }) disputedCount!: number;
+  @ApiProperty(nullable('What the admin wrote when voiding it')) voidReason!: string | null;
   @ApiProperty({
     type: Number,
     nullable: true,
@@ -129,5 +146,7 @@ export const detailBody = (detail: CourierInvoiceDetail): CourierInvoiceDetailBo
   ...invoiceBody(detail.invoice),
   counts: detail.counts,
   decidedCount: detail.decidedCount,
+  disputedCount: detail.disputedCount,
+  voidReason: detail.invoice.voidReason,
   notOnInvoiceCount: detail.notOnInvoiceCount,
 });

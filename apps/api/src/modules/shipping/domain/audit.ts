@@ -205,8 +205,56 @@ export const CourierInvoiceAdded = defineAuditAction({
   },
 });
 
+/** The changed lines an audit row names; a larger bulk choice is told by its counts. */
+export const MAX_AUDITED_LINE_IDS = 50;
+
+/** An admin decided on lines of a fleet's invoice, one or in bulk (ids of the first ones, counts). */
+export const CourierInvoiceLinesDecided = defineAuditAction({
+  action: 'shipping.courier-invoice.lines-decided',
+  targetType: COURIER_INVOICE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    action: auditField.enumOf(['accept', 'dispute', 'set-kind', 'undo', 'close'] as const),
+    /** With `set-kind` only. */
+    kind: auditField.optional(
+      auditField.enumOf(['waiting', 'return', 'cancel', 'adjustment', 'other'] as const),
+    ),
+    changedCount: auditField.integer(),
+    skippedCount: auditField.integer(),
+    undecidedCount: auditField.integer(),
+    lineIds: auditField.listOf(auditField.id(), MAX_AUDITED_LINE_IDS),
+  },
+});
+
+/** An admin confirmed a fleet's invoice: how many of its lines count as a cost from now on. */
+export const CourierInvoiceConfirmed = defineAuditAction({
+  action: 'shipping.courier-invoice.confirmed',
+  targetType: COURIER_INVOICE_TARGET,
+  actors: ['authenticated'],
+  after: {
+    lineCount: auditField.integer(),
+    countedCount: auditField.integer(),
+    disputedCount: auditField.integer(),
+    version: auditField.integer(),
+  },
+});
+
+const INVOICE_STATUS_FIELD = auditField.enumOf(['open', 'confirmed', 'voided'] as const);
+
+/** An admin voided a fleet's invoice. The reason they wrote stays on the invoice, not here. */
+export const CourierInvoiceVoided = defineAuditAction({
+  action: 'shipping.courier-invoice.voided',
+  targetType: COURIER_INVOICE_TARGET,
+  actors: ['authenticated'],
+  before: { status: INVOICE_STATUS_FIELD },
+  after: { status: INVOICE_STATUS_FIELD, version: auditField.integer() },
+});
+
 export const SHIPPING_AUDIT_ACTIONS = [
   CourierInvoiceAdded,
+  CourierInvoiceLinesDecided,
+  CourierInvoiceConfirmed,
+  CourierInvoiceVoided,
   DeliverySettingsChanged,
   SellerDeliveryMethodsSet,
   DeliverySettingsReverted,

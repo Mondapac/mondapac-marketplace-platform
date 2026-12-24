@@ -7566,7 +7566,7 @@ describe('relay of the courier invoice lists', () => {
     `${LIST}/export?format=xlsx&columns=issued%2Cto-decide&ids=${ID}&view=confirmed&sort=issued`,
     `${LIST}/${ID}`,
     `${LIST}/${ID}/lines?view=price-different&q=MP-7K3D&kind=delivery&decision=none&sort=billed&direction=desc&page=1&pageSize=25&paging=prev-next`,
-    `${LIST}/${ID}/lines/export?format=csv&columns=gst&view=problems&decision=disputed`,
+    `${LIST}/${ID}/lines/export?format=csv&columns=gst&view=problems&decision=closed`,
   ])('passes %s whole', async (path) => {
     expect(await get(path)).toEqual({ status: 200, url: `http://api.test/${path}` });
   });
@@ -7582,6 +7582,23 @@ describe('relay of the courier invoice lists', () => {
           { status: 400, url: undefined },
         ]);
       }
+    },
+  );
+
+  it.each(['lines/decisions', 'confirm', 'void'])(
+    'passes a same-origin POST of %s',
+    async (path) => {
+      const target = `${LIST}/${ID}/${path}`;
+      const upstream = upstreamOk();
+      const send = (to: string, headers: Record<string, string> = sameOrigin) =>
+        relay(config, post(to, headers, JSON.stringify({ version: 1 })), to.split('/'), upstream);
+      expect((await send(target)).status).toBe(200);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${target}`);
+      expect((await send(target, { host: 'admin.localhost:3002' })).status).toBe(403);
+      expect((await send(`${target}/x`)).status).toBe(404);
+      expect((await send(`${LIST}/x/${path}`)).status).toBe(404);
+      expect((await get(target)).status).toBe(404);
+      expect(upstream).toHaveBeenCalledTimes(1);
     },
   );
 

@@ -1446,6 +1446,27 @@
     }
   },
   {
+    "type": "shipping.courier-invoice-confirmed.v1",
+    "aggregateType": "courier-invoice",
+    "fields": {
+      "invoiceId": "id"
+    }
+  },
+  {
+    "type": "shipping.courier-invoice-dispute-settled.v1",
+    "aggregateType": "courier-invoice",
+    "fields": {
+      "invoiceId": "id"
+    }
+  },
+  {
+    "type": "shipping.courier-invoice-voided.v1",
+    "aggregateType": "courier-invoice",
+    "fields": {
+      "invoiceId": "id"
+    }
+  },
+  {
     "type": "catalog.platform-category-changed.v1",
     "aggregateType": "platform-category",
     "fields": {

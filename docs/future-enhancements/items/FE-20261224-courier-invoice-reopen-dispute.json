@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-courier-invoice-reopen-dispute",
+  "area": "orders",
+  "title": "Reopen a closed or accepted dispute of a confirmed courier invoice",
+  "desc": "After Confirm a disputed line can be accepted or closed once. Changing that later (a wrong click, or the courier answering again) needs the whole invoice voided and added again. Add a reopen action with a two-step code and the dispute-settled event.",
+  "src": "Delivery cost report, PR 3.2",
+  "date": "2026-12-24",
+  "trig": "when an admin has to void a confirmed invoice only to correct a settled dispute",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -13,6 +13,7 @@ import { PROMOTIONS_STEP_UP_ACTIONS } from '../../src/modules/promotions/contrac
 import { REVIEWS_STEP_UP_ACTIONS } from '../../src/modules/reviews/contracts/step-up';
 import { SELLERS_STEP_UP_ACTIONS } from '../../src/modules/sellers/contracts/step-up';
 import * as SETTINGS_STEP_UP from '../../src/modules/settings/contracts/step-up';
+import { SHIPPING_STEP_UP_ACTIONS } from '../../src/modules/shipping/contracts/step-up';
 import { SYSTEM_REQUESTS_STEP_UP_ACTIONS } from '../../src/modules/system-requests/contracts/step-up';
 import { WALLET_STEP_UP_ACTIONS } from '../../src/modules/wallet/contracts/step-up';
 
@@ -37,6 +38,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'assistant.seller-settings.change', // setSellerAssistantSettings: every change but switching off
   'catalog.photo-cutout.change', // setPhotoCutout: every change but switching the cutout off
   'catalog.photo-studio.change', // setPhotoStudioSettings: every change but switching the studio off
+  'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
 ];
 
@@ -78,6 +80,7 @@ describe('step-up enforcement contract', () => {
     ...REVIEWS_STEP_UP_ACTIONS,
     ...SELLERS_STEP_UP_ACTIONS,
     ...SETTINGS_STEP_UP.SETTINGS_STEP_UP_ACTIONS,
+    ...SHIPPING_STEP_UP_ACTIONS,
     ...SYSTEM_REQUESTS_STEP_UP_ACTIONS,
     ...WALLET_STEP_UP_ACTIONS,
   ].map((action) => action.key);

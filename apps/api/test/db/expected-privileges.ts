@@ -1751,9 +1751,34 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Shipping, the real-time carrier (SHP-02/03): a booking is stored once the carrier confirms
     // it and only its progress moves; a carrier webhook event is taken once by its id; shipping
     // writes `shipping.carrier-delivery-progressed.v1` and ordering records each one it handled.
-    // Courier invoices: insert-only until PR 3.2 adds the decisions; a layout is written over.
-    'shipping.courier_invoices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
-    'shipping.courier_invoice_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Courier invoices: only what the decisions, Confirm and Void change; a layout is written over.
+    'shipping.courier_invoices': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'confirmed_at',
+        'confirmed_by',
+        'status',
+        'undecided_count',
+        'updated_at',
+        'updated_by',
+        'version',
+        'void_reason',
+        'voided_at',
+        'voided_by',
+      ],
+    },
+    'shipping.courier_invoice_lines': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'counts',
+        'decided_at',
+        'decided_by',
+        'decision',
+        'file_kind',
+        'kind',
+        'result',
+      ],
+    },
     'shipping.courier_invoice_layouts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['mapping', 'updated_at', 'updated_by'],

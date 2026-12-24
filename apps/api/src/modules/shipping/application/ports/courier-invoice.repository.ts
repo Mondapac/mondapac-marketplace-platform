@@ -1,5 +1,9 @@
 import type { Id, MarketContext, Money, Temporal } from '@mondapac/shared-kernel';
-import type { CourierInvoice, CourierInvoiceLine } from '../../domain/courier-invoice';
+import type {
+  CourierInvoice,
+  CourierInvoiceLine,
+  InvoiceLineResult,
+} from '../../domain/courier-invoice';
 import type { FleetCode } from '../../domain/fleet';
 
 /** A booking of the fleet as its invoice is checked against it. */
@@ -52,7 +56,10 @@ export interface CourierInvoiceRepository {
     sellerOrderIds: readonly Id<'SellerOrder'>[],
   ): Promise<ReadonlyMap<Id<'SellerOrder'>, InvoiceFallback>>;
 
-  /** The charges of these bookings on invoices that are not voided, without the disputed ones. */
+  /**
+   * The charges of these bookings that stand on invoices that are not voided. A disputed or closed
+   * line holds no charge, and neither does one that is `already-billed` itself.
+   */
   chargesOf(
     market: MarketContext,
     bookingIds: readonly Id<'CarrierBooking'>[],
@@ -63,6 +70,41 @@ export interface CourierInvoiceRepository {
     invoice: CourierInvoice,
     lines: readonly CourierInvoiceLine[],
   ): Promise<void>;
+
+  /** Writes what a decision changes on these lines of the invoice. */
+  saveDecisions(
+    market: MarketContext,
+    invoiceId: Id<'CourierInvoice'>,
+    lines: readonly DecidedLine[],
+  ): Promise<void>;
+
+  /** Writes the state of the invoice; false when it is no longer at `fromVersion`. */
+  saveState(market: MarketContext, invoice: CourierInvoice, fromVersion: number): Promise<boolean>;
+
+  /**
+   * Confirm: the matched and accepted charges of the invoice count from now on. A charge another
+   * invoice counts already would break the unique index: ask {@link countedElsewhere} first.
+   */
+  startCounting(market: MarketContext, invoiceId: Id<'CourierInvoice'>): Promise<void>;
+
+  /** Void: nothing of the invoice counts any more. */
+  stopCounting(market: MarketContext, invoiceId: Id<'CourierInvoice'>): Promise<void>;
+
+  /** The once-per-delivery charges of these bookings that another invoice counts. */
+  countedElsewhere(
+    market: MarketContext,
+    invoiceId: Id<'CourierInvoice'>,
+    bookingIds: readonly Id<'CarrierBooking'>[],
+  ): Promise<ReadonlySet<ChargeKey>>;
+}
+
+/** The columns of a line a decision may change. */
+export interface DecidedLine extends Pick<
+  CourierInvoiceLine,
+  'id' | 'kind' | 'fileKind' | 'decision' | 'decidedAt' | 'decidedBy'
+> {
+  readonly result: InvoiceLineResult;
+  readonly counts: boolean;
 }
 
 export const COURIER_INVOICE_REPOSITORY = Symbol('COURIER_INVOICE_REPOSITORY');
