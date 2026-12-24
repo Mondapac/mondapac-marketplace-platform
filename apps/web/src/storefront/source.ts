@@ -60,6 +60,7 @@ import type { ContactInput } from '../help/contact-rules.ts';
 import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
+import { localeParam } from '../i18n/locale.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
@@ -407,8 +408,12 @@ export async function loadSeller(
 ): Promise<SellerShop | undefined> {
   // No sample or real store has any other slug; nothing else reaches the API path.
   if (slug.length > 50 || !STORE_SLUG.test(slug)) return undefined;
-  // Shared with the proxy's existence check through the page-read cache: one API read per view.
-  const answer = await apiGet<unknown>(`sellers/stores/${encodeURIComponent(slug)}`, {
+  // Shared with the proxy's existence check through the page-read cache: one API read per view. The
+  // certificate names come in the page's language; the default language adds no query, so the path
+  // (the cache key) stays the proxy's, and another language never shares an entry with it.
+  const language = localeParam(await getLocale());
+  const path = `sellers/stores/${encodeURIComponent(slug)}`;
+  const answer = await apiGet<unknown>(language === '' ? path : `${path}?${language}`, {
     share: keepStoreAnswer,
   });
   if (answer.kind === 'off') return sampleSeller(slug);

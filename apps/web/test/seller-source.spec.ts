@@ -12,6 +12,8 @@ const reads = vi.hoisted(() => ({
   paths: [] as string[],
   /** Whether the request carries the Market's session cookie, and what the buyer's reads answer. */
   session: false,
+  /** The page's locale, with the extension the site adds (src/i18n/request.ts). */
+  locale: 'en-u-ca-gregory-nu-latn',
   mine: [] as ApiRead<unknown>[],
   minePaths: [] as string[],
 }));
@@ -30,6 +32,7 @@ vi.mock('../src/storefront/session.ts', () => ({
   },
 }));
 vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve(reads.locale),
   getTranslations: () =>
     Promise.resolve(Object.assign((code: string) => `name of ${code}`, { has: () => true })),
 }));
@@ -46,6 +49,7 @@ beforeEach(() => {
   reads.answers = [];
   reads.paths = [];
   reads.session = false;
+  reads.locale = 'en-u-ca-gregory-nu-latn';
   reads.mine = [];
   reads.minePaths = [];
 });
@@ -62,6 +66,22 @@ describe('seller page read', () => {
     expect(shop?.name).toBe('Store kedron');
     expect(shop?.location).toBe('name of greater-brisbane');
     expect(shop !== undefined && 'deliveryFee' in shop).toBe(false);
+  });
+
+  it("asks in the page's language, and with no query for the default one", async () => {
+    reads.locale = 'fa-u-ca-gregory-nu-latn';
+    reads.answers = [
+      {
+        kind: 'ok',
+        body: {
+          ...store('kedron'),
+          certifications: [{ code: 'halal', name: 'حلال', description: null }],
+        },
+      },
+    ];
+    const shop = await loadSeller('kedron');
+    expect(reads.paths[0]).toBe('sellers/stores/kedron?locale=fa');
+    expect(shop?.certificates).toEqual([{ type: 'halal', name: 'حلال' }]);
   });
 
   it("answers no store for the module's not-found and a malformed slug, without a read", async () => {

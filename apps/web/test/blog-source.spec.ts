@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { localeParam } from '../src/i18n/locale.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import type { ProductDetail } from '../src/storefront/types.ts';
 
@@ -45,7 +46,6 @@ const {
   loadBlogTag,
   loadLinkedPosts,
   loadPostProducts,
-  localeParam,
   shelfCardOf,
 } = await import('../src/blog/blog-source.ts');
 
