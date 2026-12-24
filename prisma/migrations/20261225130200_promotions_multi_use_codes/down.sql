@@ -1,4 +1,4 @@
--- Reverses 20261225120000_promotions_multi_use_codes. The uses that hold go back to the code
+-- Reverses 20261225130200_promotions_multi_use_codes. The uses that hold go back to the code
 -- (used_at, redeemed_order_id); the released ones stay in the redemptions only.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';

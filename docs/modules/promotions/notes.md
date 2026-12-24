@@ -763,7 +763,7 @@ a reward, a budget or a funding split.
 
 ## Codes used several times and codes for a group (marketing phase 1, PR 1.1, 2026-12-24)
 
-Migration `20261225120000_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
+Migration `20261225130200_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
 platform's money, so no Market pays them before `gstRulingConfirmed`. There is no panel page yet.
 
 - **How often a generated code may be used.** `POST .../batch-codes` takes `maxUses` (1 to 1000) and

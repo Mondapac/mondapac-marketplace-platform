@@ -3,12 +3,12 @@ import { Client } from 'pg';
 import { applyMigrationsBefore, migrationSql } from './migration-support';
 import { migrationDatabaseUrl } from './test-database';
 
-// Migration 20261225120000_promotions_multi_use_codes on rows that exist already: the codes made
+// Migration 20261225130200_promotions_multi_use_codes on rows that exist already: the codes made
 // before it keep their meaning (one order each), the uses there were become rows of
 // promotion_code_uses, and its down brings the old columns back. The spec applies to a database of
 // its own every earlier migration, then this one.
 
-const MIGRATION = '20261225120000_promotions_multi_use_codes';
+const MIGRATION = '20261225130200_promotions_multi_use_codes';
 
 describe('promotions code uses migration (database integration)', () => {
   const name = `codeuses_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
