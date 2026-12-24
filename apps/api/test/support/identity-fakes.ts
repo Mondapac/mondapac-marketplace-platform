@@ -3,6 +3,11 @@ import {
   type AgentAccessReader,
 } from '../../src/modules/identity/application/ports/agent-access.reader';
 import {
+  TEAM_ACCESS_REPOSITORY,
+  type TeamAccessRepository,
+  type TeamAccessStep,
+} from '../../src/modules/identity/application/ports/team-access.repository';
+import {
   AGENT_ACCESS_WRITER,
   AgentAccessPopulationError,
   type AgentAccessWriter,
@@ -222,6 +227,8 @@ export class IdentityFakes {
   >();
   readonly memberships = new Map<string, SellerMembershipState>();
   readonly roles = new Map<string, RoleState>();
+  /** The team access revisions stores reached (`identity.seller_team_access`), oldest first. */
+  readonly teamAccessSteps: (TeamAccessStep & { readonly marketId: string })[] = [];
   readonly assignments = new Map<string, RoleAssignmentState>();
   /** Second factors by account id (slice 7). */
   readonly factors = new Map<string, SecondFactorState>();
@@ -307,6 +314,7 @@ export class IdentityFakes {
     this.agentAccess.clear();
     this.memberships.clear();
     this.roles.clear();
+    this.teamAccessSteps.length = 0;
     this.assignments.clear();
     this.subjectKeys.clear();
     this.factors.clear();
@@ -1096,12 +1104,35 @@ export class IdentityFakes {
     },
   };
 
+  readonly teamAccessRepository: TeamAccessRepository = {
+    revisionOf: (market, sellerId) =>
+      Promise.resolve(
+        Math.max(
+          0,
+          ...this.teamAccessSteps
+            .filter((s) => s.marketId === market.marketId && s.sellerId === sellerId)
+            .map((s) => s.revision),
+        ),
+      ),
+    add: (market, step) => {
+      const exists = this.teamAccessSteps.some(
+        (s) =>
+          s.marketId === market.marketId &&
+          s.sellerId === step.sellerId &&
+          s.revision === step.revision,
+      );
+      if (!exists) this.teamAccessSteps.push({ ...step, marketId: market.marketId });
+      return Promise.resolve(!exists);
+    },
+  };
+
   /**
    * The grant read over the fake roles and assignments, as `PrismaRoleGrantReader` answers it:
-   * each account's assigned role with its scope, kind, seller and stored keys.
+   * each account's assigned role with its scope, kind, seller and stored keys, and the additions
+   * the store of its active membership has reached.
    */
   readonly grantReader: RoleGrantReader = {
-    grantsOf: (market, accountIds) => {
+    grantsOf: async (market, accountIds) => {
       const grants = new Map<Id<'Account'>, RoleGrant>();
       for (const accountId of accountIds) {
         const assignment = [...this.assignments.values()].find(
@@ -1109,15 +1140,29 @@ export class IdentityFakes {
         );
         const role = assignment === undefined ? undefined : this.roles.get(assignment.roleId);
         if (role === undefined || role.marketId !== market.marketId) continue;
+        const sellerId = [...this.memberships.values()].find(
+          (m) =>
+            m.marketId === market.marketId && m.accountId === accountId && m.state === 'active',
+        )?.sellerId;
+        const reached =
+          sellerId === undefined ? 0 : await this.teamAccessRepository.revisionOf(market, sellerId);
         grants.set(accountId, {
           roleId: role.id,
           kind: role.kind,
           scope: role.scope,
           sellerId: role.sellerId,
-          storedKeys: role.kind === 'system' ? [] : role.permissionKeys,
+          storedKeys:
+            role.kind === 'system'
+              ? []
+              : [
+                  ...role.permissionKeys,
+                  ...(role.additions ?? [])
+                    .filter((addition) => addition.revision <= reached)
+                    .map((addition) => addition.key),
+                ],
         });
       }
-      return Promise.resolve(grants);
+      return grants;
     },
   };
 
@@ -2300,6 +2345,8 @@ export class IdentityFakes {
       .useValue(this.decisionRepository)
       .overrideProvider(SELLER_MEMBERSHIP_REPOSITORY)
       .useValue(this.membershipRepository)
+      .overrideProvider(TEAM_ACCESS_REPOSITORY)
+      .useValue(this.teamAccessRepository)
       .overrideProvider(ROLE_REPOSITORY)
       .useValue(this.roleRepository)
       .overrideProvider(ROLE_ASSIGNMENT_REPOSITORY)

@@ -19,6 +19,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The team list (query: `after`) and the roles the team screens offer.
     'identity/seller/team',
     'identity/seller/roles',
+    // "Update team access": what the shop's ready-made roles would gain (the owner only).
+    'identity/seller/team-access-update',
     'sellers/my-file',
     'sellers/own-zone',
     // The seller's own health (Performance page): the card, the trend and the Refresh state.
@@ -241,6 +243,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/seller/second-factor/reset/confirm',
     'identity/seller/sign-out',
     'identity/seller/team/invitations',
+    // The owner's one confirmation of "Update team access"; body `{revision}`.
+    'identity/seller/team-access-update',
     // A code for one guarded action (`second-factor.required`); the panel then repeats the request.
     'identity/seller/step-up/verify',
     // Anonymous: the one-time token of the invitation link is in the body.

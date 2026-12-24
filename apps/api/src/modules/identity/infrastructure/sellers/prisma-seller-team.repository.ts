@@ -7,9 +7,14 @@ import type {
   RoleRepository,
   SellerMembershipRepository,
 } from '../../application/ports/seller-team.repository';
+import type {
+  TeamAccessRepository,
+  TeamAccessStep,
+} from '../../application/ports/team-access.repository';
 import {
   Role,
   RoleAssignment,
+  type RoleAddition,
   type RoleEdit,
   type RoleKind,
   type RoleScope,
@@ -178,7 +183,11 @@ type RoleRow = {
   createdAt: Date;
 };
 
-function restoreRole(row: RoleRow, permissionKeys: readonly string[]): Role {
+function restoreRole(
+  row: RoleRow,
+  permissionKeys: readonly string[],
+  additions: readonly RoleAddition[],
+): Role {
   // The aggregate re-checks scope, kind, seed, seller and keys (RoleInvariantError).
   return Role.restore({
     id: row.id as Id<'Role'>,
@@ -190,6 +199,7 @@ function restoreRole(row: RoleRow, permissionKeys: readonly string[]): Role {
     sellerId: row.sellerId as Id<'Seller'> | null,
     name: row.name,
     permissionKeys,
+    additions,
     version: row.version,
     createdAt: toInstant(row.createdAt),
   });
@@ -385,11 +395,12 @@ export class PrismaRoleRepository implements RoleRepository {
     });
     if (count !== 1) return false;
     await this.addKeys(market, state.id, state.permissionKeys);
+    await this.addAdditions(market, state.id, role.additions);
     return true;
   }
 
   async applySeed(market: MarketContext, upgrade: SeedUpgrade): Promise<void> {
-    const { role, addedKeys, removedKeys } = upgrade;
+    const { role, addedKeys, removedKeys, offered, withdrawnKeys } = upgrade;
     const state = role.state;
     const expected = role.persistedVersion;
     if (expected === null) throw new Error('applySeed: the role was never stored');
@@ -410,6 +421,56 @@ export class PrismaRoleRepository implements RoleRepository {
         },
       });
     }
+    // An addition row is never updated: one that waits for a later revision is replaced.
+    if (withdrawnKeys.length > 0) {
+      await this.prisma.tx(market).identityRoleAccessAddition.deleteMany({
+        where: {
+          marketId: market.marketId,
+          roleId: state.id,
+          permissionKey: { in: [...withdrawnKeys] },
+        },
+      });
+    }
+    await this.addAdditions(market, state.id, offered);
+  }
+
+  private async addAdditions(
+    market: MarketContext,
+    roleId: Id<'Role'>,
+    additions: readonly RoleAddition[],
+  ): Promise<void> {
+    if (additions.length === 0) return;
+    await this.prisma.tx(market).identityRoleAccessAddition.createMany({
+      data: additions.map(({ key, revision }) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        roleId,
+        permissionKey: key,
+        revision,
+      })),
+    });
+  }
+
+  /** The additions of these roles; only a default seller role can have any, so others cost none. */
+  private async additionsOf(
+    market: MarketContext,
+    rows: readonly RoleRow[],
+  ): Promise<ReadonlyMap<string, readonly RoleAddition[]>> {
+    const byRole = new Map<string, RoleAddition[]>();
+    const ids = rows
+      .filter((row) => row.scope === 'seller' && row.kind === 'default')
+      .map((row) => row.id);
+    if (ids.length === 0) return byRole;
+    const additions = await this.prisma.tx(market).identityRoleAccessAddition.findMany({
+      where: { marketId: market.marketId, roleId: { in: ids } },
+      select: { roleId: true, permissionKey: true, revision: true },
+    });
+    for (const { roleId, permissionKey, revision } of additions) {
+      const list = byRole.get(roleId) ?? [];
+      list.push({ key: permissionKey, revision });
+      byRole.set(roleId, list);
+    }
+    return byRole;
   }
 
   private async addKeys(
@@ -442,20 +503,49 @@ export class PrismaRoleRepository implements RoleRepository {
       list.push(key.permissionKey);
       byRole.set(key.roleId, list);
     }
-    return rows.map((row) => restoreRole(row, byRole.get(row.id) ?? []));
+    const additions = await this.additionsOf(market, rows);
+    return rows.map((row) =>
+      restoreRole(row, byRole.get(row.id) ?? [], additions.get(row.id) ?? []),
+    );
   }
 
   private async withKeys(market: MarketContext, row: RoleRow | null): Promise<Role | null> {
-    if (row === null) return null;
-    const keys = await this.prisma.tx(market).identityRolePermission.findMany({
-      where: { marketId: market.marketId, roleId: row.id },
-      select: { permissionKey: true },
-      orderBy: { permissionKey: 'asc' },
+    return row === null ? null : ((await this.withKeysOf(market, [row]))[0] ?? null);
+  }
+}
+
+/**
+ * {@link TeamAccessRepository} on `identity.seller_team_access`: insert and select only, one row per
+ * revision a store reached, so who confirmed what and when is never overwritten.
+ */
+export class PrismaTeamAccessRepository implements TeamAccessRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async revisionOf(market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {
+    const row = await this.prisma.tx(market).identitySellerTeamAccess.findFirst({
+      where: { marketId: market.marketId, sellerId },
+      select: { revision: true },
+      orderBy: { revision: 'desc' },
     });
-    return restoreRole(
-      row,
-      keys.map((k) => k.permissionKey),
-    );
+    return row?.revision ?? 0;
+  }
+
+  async add(market: MarketContext, step: TeamAccessStep): Promise<boolean> {
+    // `ON CONFLICT DO NOTHING`: of two confirmations at once, one writes the row.
+    const { count } = await this.prisma.tx(market).identitySellerTeamAccess.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          sellerId: step.sellerId,
+          revision: step.revision,
+          confirmedByAccountId: step.confirmedBy,
+          reachedAt: toDate(step.reachedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
   }
 }
 

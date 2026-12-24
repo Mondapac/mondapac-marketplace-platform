@@ -1,4 +1,4 @@
-import type { RoleScope } from '../../domain/role';
+import type { RoleAddition, RoleScope } from '../../domain/role';
 
 /**
  * One role of the checked-in seed (identity design 5.6): a stable code, a translation key for
@@ -15,6 +15,14 @@ export interface SeededRole {
   /** The translation key of the role's name: never stored, never in an event. */
   readonly nameKey: string;
   readonly permissionKeys: readonly string[];
+  /**
+   * Keys a default seller role gained after stores already used it: they never go into
+   * `permissionKeys`, because that widens every current member at once (R15). Each names the team
+   * access revision a store must have reached. A released revision is closed: a later addition
+   * takes the next number, so a store that confirmed one never receives a key its owner did not
+   * read (test/contracts/role-seed.contract.spec.ts).
+   */
+  readonly additions?: readonly RoleAddition[];
 }
 
 /** The seed of every scope, read by the seed routine (5.6). */

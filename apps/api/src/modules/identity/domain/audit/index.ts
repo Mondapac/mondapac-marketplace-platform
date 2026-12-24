@@ -69,6 +69,35 @@ export const RoleSeedApplied = defineAuditAction({
 });
 
 /**
+ * The seed changed the keys a default seller role offers to stores that must confirm them first
+ * (seller panel upgrade 0.3; Hassan R15). Target: the role. Written in the unit of the change. No
+ * member gains a key by it: a store's own confirmation is {@link TeamAccessConfirmedAudit}.
+ */
+export const RoleAdditionsSeeded = defineAuditAction({
+  action: 'identity.role.additions-seeded',
+  targetType: 'identity.role',
+  actors: ['system'],
+  after: {
+    seedVersion: auditField.integer(),
+    offeredKeys: auditField.listOf(auditField.permissionKey(), MAX_SEED_KEYS_PER_ROW),
+    withdrawnKeys: auditField.listOf(auditField.permissionKey(), MAX_SEED_KEYS_PER_ROW),
+  },
+});
+
+/**
+ * The Seller Owner confirmed "Update team access": from now on the store's members hold the keys
+ * their default roles offer up to `after.revision`. Target: the seller. The keys of a revision are
+ * those of the role seed snapshot (test/contracts/role-seed.snapshot.json), which never change.
+ */
+export const TeamAccessConfirmedAudit = defineAuditAction({
+  action: 'identity.team-access.confirmed',
+  targetType: 'identity.seller-access',
+  actors: ['authenticated'],
+  before: { revision: auditField.integer() },
+  after: { revision: auditField.integer() },
+});
+
+/**
  * The most keys a custom role may hold (slice 10): the cap of a seeded role
  * ({@link MAX_SEED_KEYS_PER_ROW}), so every row below lists at most this many keys, and the
  * role editor also keeps them within the same byte budget (`seedKeysCost`), so the worst row fits
@@ -903,6 +932,8 @@ export const SellerOwnerEmailRevealedAudit = defineAuditAction({
 export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   RoleSeeded,
   RoleSeedApplied,
+  RoleAdditionsSeeded,
+  TeamAccessConfirmedAudit,
   RoleCreatedAudit,
   RoleUpdatedAudit,
   RoleDeletedAudit,

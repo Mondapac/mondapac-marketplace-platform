@@ -2775,6 +2775,18 @@
     }
   },
   {
+    "action": "identity.role.additions-seeded",
+    "targetType": "identity.role",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "offeredKeys": "listOf(permissionKey, max 40)",
+      "seedVersion": "integer",
+      "withdrawnKeys": "listOf(permissionKey, max 40)"
+    }
+  },
+  {
     "action": "identity.role.created",
     "targetType": "identity.role",
     "targetId": "id",
@@ -6981,6 +6993,18 @@
     "after": {
       "accountId": "id",
       "boundSubjectId": "id"
+    }
+  },
+  {
+    "action": "identity.team-access.confirmed",
+    "targetType": "identity.seller-access",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "revision": "integer"
+    },
+    "after": {
+      "revision": "integer"
     }
   },
   {
