@@ -12,7 +12,8 @@ import {
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { RATE_LIMIT_COUNTERS } from '../src/platform/rate-limit/rate-limit-counters';
 import { IdentityFakes } from './support/identity-fakes';
-import { createTestApp, type LogLine } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // POST /engagement/blocks over HTTP (personalization 1d-3, part B), with the real guards,
@@ -43,6 +44,7 @@ const event = (overrides: Record<string, unknown> = {}) => ({
 
 describe('block counts over HTTP', () => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   let counts: InMemoryBlockCounts;
   let served: FakeServedPlacements;
@@ -60,19 +62,21 @@ describe('block counts over HTTP', () => {
     };
   };
 
+  let frozen: ReturnType<typeof frozenWindow>;
+
   async function boot(code: string, options: { frozenWindow?: boolean } = {}) {
-    ({ app, logLines } = await createTestApp({
+    ({ app, logLines } = await apps.get(options.frozenWindow ? 'frozen-window' : 'default', {
       override: (builder) => {
         const configured = fakes
           .override(builder)
           .overrideProvider(CLOCK)
           .useValue(new FixedClock(START))
           .overrideProvider(BLOCK_COUNT_REPOSITORY)
-          .useValue(counts)
+          .useValue(current(() => counts))
           .overrideProvider(SERVED_PLACEMENTS)
-          .useValue(served);
+          .useValue(current(() => served));
         return options.frozenWindow
-          ? configured.overrideProvider(RATE_LIMIT_COUNTERS).useValue(frozenWindow())
+          ? configured.overrideProvider(RATE_LIMIT_COUNTERS).useValue(current(() => frozen))
           : configured;
       },
     }));
@@ -83,11 +87,9 @@ describe('block counts over HTTP', () => {
     fakes.reset();
     counts = new InMemoryBlockCounts();
     served = new FakeServedPlacements();
+    frozen = frozenWindow();
   });
-  afterEach(async () => {
-    await app?.close();
-    app = undefined;
-  });
+  afterAll(() => apps.close());
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
     const base = { 'x-market-id': code };

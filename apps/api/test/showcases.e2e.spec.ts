@@ -10,7 +10,7 @@ import { Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { RATE_LIMIT_CLASS } from '../src/platform/rate-limit/rate-limit.decorator';
 import { PersonalShowcaseController } from '../src/modules/search/presentation/personal-showcase.controller';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // The showcase routes over HTTP (showcases phase 1 PR 3): GET /search/showcases with the real
@@ -30,6 +30,7 @@ const ENDS = '2026-12-23T00:00:00Z';
 describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
   const currency = code === 'AU' ? 'AUD' : 'JPY';
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let calls: { route: string; actor: string; input: unknown }[];
   const next: Record<string, unknown> = {};
   const get = (path: string) => request(app.getHttpServer()).get(path).set({ 'x-market-id': code });
@@ -106,6 +107,7 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
   };
   const NOW = '2026-12-22T07:30:00Z';
 
+  // The first start of a file also loads the application's code, so the hook has the time CI gives.
   beforeEach(async () => {
     calls = [];
     next.list = ok({
@@ -119,7 +121,7 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
       timeZone: 'Australia/Brisbane',
       showcase: { ...VIEW, source: { kind: 'recently-viewed' }, personal: true },
     });
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         builder
           .overrideProvider(ListShowcases)
@@ -131,10 +133,8 @@ describe.each(TEST_MARKETS)('showcases over HTTP in market %s', (code) => {
           .overrideProvider(ListPersonalShowcaseGuest)
           .useValue(stub('personal')),
     }));
-  });
-  afterEach(async () => {
-    await app.close();
-  });
+  }, 30_000);
+  afterAll(() => apps.close());
 
   it('answers a visitor with no session, field by field, not cacheable', async () => {
     const response = await get(`/search/showcases?ids=${SHOWCASE}&category=${CATEGORY}`);

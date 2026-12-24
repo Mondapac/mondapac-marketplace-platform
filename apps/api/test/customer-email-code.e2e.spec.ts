@@ -17,7 +17,8 @@ import {
 } from '../src/platform/rate-limit/rate-limit-counters';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { logsContain, loggedText } from './support/log-text';
-import { createTestApp, type LogLine } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from './support/test-config';
 
 // Sign-in with an emailed code over HTTP (buyer sign-in redesign phase 1, design v3 sections 3
@@ -79,29 +80,34 @@ function seed(code: string, overrides: Partial<AccountState> = {}): Id<'Account'
 
 describe('customer sign-in with an emailed code over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   const http = () => request(app.getHttpServer());
 
   /** `withoutRouteLimit`: the per-origin route limit off, to reach the per-address counters. */
   async function boot(options: { readonly withoutRouteLimit?: boolean } = {}) {
-    ({ app, logLines } = await createTestApp({
-      env: { LOG_LEVEL: 'info' },
-      override: (builder) => {
-        const built = fakes.override(builder).overrideProvider(CLOCK).useValue(clock);
-        return options.withoutRouteLimit === true
-          ? built.overrideProvider(RATE_LIMIT_COUNTERS).useValue(UNLIMITED)
-          : built;
+    ({ app, logLines } = await apps.get(
+      options.withoutRouteLimit === true ? 'without-route-limit' : 'default',
+      {
+        env: { LOG_LEVEL: 'info' },
+        override: (builder) => {
+          const built = fakes
+            .override(builder)
+            .overrideProvider(CLOCK)
+            .useValue(current(() => clock));
+          return options.withoutRouteLimit === true
+            ? built.overrideProvider(RATE_LIMIT_COUNTERS).useValue(UNLIMITED)
+            : built;
+        },
       },
-    }));
+    ));
   }
 
   beforeEach(() => {
     fakes.reset();
     clock = new FixedClock(START);
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   /** "Continue": the response and this browser's code cookie pair (or the one it sent). */
   async function start(code: string, email: string, cookie?: string) {

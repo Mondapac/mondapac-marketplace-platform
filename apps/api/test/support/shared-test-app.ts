@@ -18,6 +18,9 @@ import { MemoryRateLimitCounters } from './memory-rate-limit-counters';
  * the storefront briefs, the store directory, area names and Market languages, and the carriers'
  * circuit breakers. A file whose tests reach one of those with changing answers boots its own
  * application per test (`createTestApp`), or replaces the provider that holds the state.
+ *
+ * The applications of a file live side by side until the file ends, so code that keeps state for the
+ * whole process (a module-level variable, a global) is shared between its variants.
  */
 export class SharedTestApps {
   readonly #booted = new Map<

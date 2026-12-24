@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { err, ok } from '@mondapac/shared-kernel';
 import request from 'supertest';
 import { PublicFoodFactsQuery } from '../src/modules/catalog/application/use-cases/public-food-facts.use-case';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // GET /catalog/food-facts over HTTP (diet and allergen plan section 9, DA4) with the real guards and
@@ -14,6 +14,7 @@ const B = '01940000-0000-7000-8000-00000000000b';
 
 describe.each(TEST_MARKETS)('food facts over HTTP in market %s', (code) => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let calls: { actor: string; market: string; input: unknown }[];
   let answer: unknown;
   const facts = {
@@ -50,10 +51,11 @@ describe.each(TEST_MARKETS)('food facts over HTTP in market %s', (code) => {
       .get(path)
       .set({ 'x-market-id': code, ...headers });
 
+  // The first start of a file also loads the application's code, so the hook has the time CI gives.
   beforeEach(async () => {
     calls = [];
     answer = ok(facts);
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         builder.overrideProvider(PublicFoodFactsQuery).useValue({
           execute: (
@@ -65,10 +67,8 @@ describe.each(TEST_MARKETS)('food facts over HTTP in market %s', (code) => {
           },
         }),
     }));
-  });
-  afterEach(async () => {
-    await app.close();
-  });
+  }, 30_000);
+  afterAll(() => apps.close());
 
   it('answers a visitor with no session, not cacheable, in the request Market', async () => {
     const response = await get(`/catalog/food-facts?offerIds=${A},${B}`, {

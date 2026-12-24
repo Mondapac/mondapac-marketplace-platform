@@ -19,7 +19,8 @@ import { OUTBOX_WRITER, type OutboxWriter } from '../src/platform/events/outbox-
 import { UNIT_OF_WORK, type UnitOfWork } from '../src/platform/unit-of-work/unit-of-work';
 import { noRunOnce } from './support/fake-run-once';
 import { IdentityFakes } from './support/identity-fakes';
-import { createTestApp, type LogLine } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // Customer sign-up over HTTP (identity design 5.2, 6.4, 6.7, 6.8; slice 1d). The database
@@ -103,6 +104,7 @@ const override = (builder: TestingModuleBuilder) =>
 
 describe('POST /identity/customer/sign-up (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   const signUp = (market: string, body: unknown, headers: Record<string, string> = {}) =>
     request(app.getHttpServer())
@@ -110,10 +112,16 @@ describe('POST /identity/customer/sign-up (integration)', () => {
       .set({ 'x-market-id': market, ...headers })
       .send(body as object);
 
-  async function boot(env: Record<string, string> = {}) {
-    ({ app, logLines } = await createTestApp({ env: { LOG_LEVEL: 'info', ...env }, override }));
+  async function boot(docs = false) {
+    ({ app, logLines } = await apps.get(docs ? 'docs' : 'default', {
+      env: { LOG_LEVEL: 'info', ...(docs ? { API_DOCS_ENABLED: 'true' } : {}) },
+      override,
+    }));
   }
 
+  // The first start of a file also loads the application's code: it gets the hook's time, so no
+  // test pays for it.
+  beforeAll(() => boot(true));
   beforeEach(() => {
     state.accounts.clear();
     state.events.length = 0;
@@ -122,9 +130,7 @@ describe('POST /identity/customer/sign-up (integration)', () => {
     mailCounters.reset();
   });
 
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('logs the outcome with the correlation id, never the email or the password', async () => {
     await boot();
@@ -349,7 +355,7 @@ describe('POST /identity/customer/sign-up (integration)', () => {
   });
 
   it('is in the OpenAPI document with the x-market-id header and its answers', async () => {
-    await boot({ API_DOCS_ENABLED: 'true' });
+    await boot(true);
 
     const response = await request(app.getHttpServer()).get('/docs-json').expect(200);
 

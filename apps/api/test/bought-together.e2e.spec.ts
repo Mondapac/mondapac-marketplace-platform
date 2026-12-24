@@ -9,7 +9,7 @@ import { SHELF_DOCUMENTS_READER } from '../src/modules/search/application/ports/
 import { SHELF_SOURCES } from '../src/modules/search/application/ports/shelf-sources';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // GET /search/bought-together over HTTP (personalization 1d-2), with the real guards, controller
@@ -42,6 +42,7 @@ const offersOf = (body: unknown) =>
 
 describe('bought together over HTTP', () => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let documents: OfferHit[];
   let partners: Id<'Offer'>[] | null;
   let hidden: Set<Id<'Offer'>>;
@@ -50,7 +51,7 @@ describe('bought together over HTTP', () => {
   const http = () => request(app!.getHttpServer());
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         fakes
           .override(builder)
@@ -93,10 +94,7 @@ describe('bought together over HTTP', () => {
     hidden = new Set();
     checkFails = false;
   });
-  afterEach(async () => {
-    await app?.close();
-    app = undefined;
-  });
+  afterAll(() => apps.close());
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
     const base = { 'x-market-id': code };

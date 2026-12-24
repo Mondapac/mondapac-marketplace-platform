@@ -20,7 +20,7 @@ import { SHELF_SOURCES } from '../src/modules/search/application/ports/shelf-sou
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // The personal shelves over HTTP (personalization 1d-1): GET /engagement/recommendations/
@@ -60,6 +60,7 @@ const sessionTokens = new RandomSessionTokens();
 
 describe('personal shelves over HTTP', () => {
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let events: InMemoryBehaviourEvents;
   let settings: InMemoryPersonalizationSettings;
   let clock: FixedClock;
@@ -70,16 +71,16 @@ describe('personal shelves over HTTP', () => {
   const http = () => request(app!.getHttpServer());
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(BEHAVIOUR_EVENT_REPOSITORY)
-          .useValue(events)
+          .useValue(current(() => events))
           .overrideProvider(PERSONALIZATION_SETTING_REPOSITORY)
-          .useValue(settings)
+          .useValue(current(() => settings))
           .overrideProvider(CERTIFIED_CATEGORIES_READER)
           .useValue({ categoryIds: () => Promise.resolve(certified) })
           .overrideProvider(SHELF_SOURCES)
@@ -173,7 +174,7 @@ describe('personal shelves over HTTP', () => {
     return cookie;
   }
 
-  beforeEach(() => {
+  const freshFakes = () => {
     fakes.reset();
     clock = new FixedClock(START);
     events = new InMemoryBehaviourEvents();
@@ -183,10 +184,15 @@ describe('personal shelves over HTTP', () => {
     // Best sellers in rank order: 1 grocery, 2 meat, 3 grocery, 4 halal meat.
     documents = [hit(1, [GROCERY]), hit(2, [MEAT]), hit(3, [GROCERY]), hit(4, [MEAT, HALAL])];
     ranked = [1, 2, 3, 4].map(offer);
+  };
+  // The first start of a file also loads the application's code: it gets the hook's time, so no
+  // test pays for it.
+  beforeAll(async () => {
+    freshFakes();
+    await boot();
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  beforeEach(freshFakes);
+  afterAll(() => apps.close());
 
   const view = (n: number) => ({ kind: 'product-viewed', productId: product(n) });
   const viewCategory = (categoryId: Id<'Category'>) => ({ kind: 'category-viewed', categoryId });
@@ -319,17 +325,16 @@ describe('personal shelves over HTTP', () => {
         await boot();
         const cookie = await guestWithViews(code, [view(1)]);
         // A visibility that throws is a failed check.
-        await app!.close();
-        ({ app } = await createTestApp({
+        ({ app } = await apps.get('check-unavailable', {
           override: (builder) =>
             fakes
               .override(builder)
               .overrideProvider(CLOCK)
-              .useValue(clock)
+              .useValue(current(() => clock))
               .overrideProvider(BEHAVIOUR_EVENT_REPOSITORY)
-              .useValue(events)
+              .useValue(current(() => events))
               .overrideProvider(PERSONALIZATION_SETTING_REPOSITORY)
-              .useValue(settings)
+              .useValue(current(() => settings))
               .overrideProvider(PUBLIC_VISIBILITY)
               .useValue({ visible: () => Promise.resolve(null) })
               .overrideProvider(SHELF_DOCUMENTS_READER)

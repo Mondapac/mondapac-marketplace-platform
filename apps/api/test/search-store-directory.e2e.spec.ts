@@ -11,7 +11,7 @@ import { ListStoreDirectory } from '../src/modules/search/application/use-cases/
 import type { DirectoryPage } from '../src/modules/search/domain/store-directory';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // GET /search/stores/directory over HTTP (storefront sellers page filters, phases 1 and 3): the real
@@ -71,6 +71,7 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
   const pageOf = () => directoryPageOf(currency);
 
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let next: unknown;
   let calls: { actor: string; market: string; input: unknown }[];
   const get = (query: string, headers: Record<string, string> = {}) =>
@@ -78,10 +79,11 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
       .get(`/search/stores/directory${query}`)
       .set({ 'x-market-id': code, ...headers });
 
+  // The first start of a file also loads the application's code, so the hook has the time CI gives.
   beforeEach(async () => {
     calls = [];
     next = ok(pageOf());
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         builder.overrideProvider(ListStoreDirectory).useValue({
           execute: (
@@ -93,10 +95,8 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
           },
         }),
     }));
-  });
-  afterEach(async () => {
-    await app.close();
-  });
+  }, 30_000);
+  afterAll(() => apps.close());
 
   it('answers a visitor with no session, in the request Market, with the allow-listed JSON', async () => {
     const response = await get(
@@ -225,12 +225,11 @@ describe.each(TEST_MARKETS)('store directory over HTTP in market %s', (code) => 
 
 describe.each(TEST_MARKETS)('store directory with the real use case in market %s', (code) => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   beforeEach(async () => {
-    ({ app } = await createTestApp({}));
-  });
-  afterEach(async () => {
-    await app.close();
-  });
+    ({ app } = await apps.get('real', {}));
+  }, 30_000);
+  afterAll(() => apps.close());
 
   it('refuses a bad filter value as 400 validation.failed, before any read', async () => {
     const response = await request(app.getHttpServer())
@@ -264,11 +263,12 @@ describe.each(TEST_MARKETS)("the customer's own store directory in market %s", (
   const fakes = new IdentityFakes();
   const PATH = '/search/stores/directory/me';
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let next: unknown;
   let calls: { actor: unknown; input: unknown }[];
 
   const boot = async (stubbed: boolean) => {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get(stubbed ? 'stubbed' : 'real', {
       override: (builder) => {
         const base = fakes
           .override(builder)
@@ -329,9 +329,7 @@ describe.each(TEST_MARKETS)("the customer's own store directory in market %s", (
     const page = directoryPageOf(code === 'AU' ? 'AUD' : 'JPY');
     next = ok({ ...page, facets: { ...page.facets, following: 1 } });
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('answers 401 without a session, not cacheable', async () => {
     await boot(false);
