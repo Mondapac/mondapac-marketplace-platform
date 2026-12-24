@@ -6,14 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { HomeSections } from '../src/home/home-sections.tsx';
 import { planCosts } from '../src/plans/plan-costs.ts';
-import type { ApiRead } from '../src/storefront/api.ts';
 import { homeFrom } from '../src/storefront/home-source.ts';
 import { planNotesOf, planProgramsOf, planSectionOf } from '../src/storefront/plan-source.ts';
 import type { HomeSection, PlanSection } from '../src/storefront/types.ts';
 
 // Membership build PR 1.5: `/club` and `/sell/plans` with their cards, comparison and calculator.
 
-const answers = vi.hoisted(() => ({ page: null as unknown, asked: [] as string[] }));
+const answers = vi.hoisted((): { page: unknown; asked: string[] } => ({ page: null, asked: [] }));
 vi.mock('server-only', () => ({}));
 vi.mock('../src/storefront/api.ts', async (original) => ({
   ...(await original<object>()),
@@ -128,7 +127,7 @@ const body = (
 });
 const sectionsOf = (page: unknown) =>
   homeFrom({
-    page: { kind: 'ok', body: page } as ApiRead<unknown>,
+    page: { kind: 'ok', body: page },
     tree: { kind: 'ok', body: null },
     shelves: new Map(),
   }).sections;
@@ -244,8 +243,8 @@ describe('plan comparison', () => {
         .slice(1)
         .filter((cell) => cell.dataset.off === undefined)
         .map((cell) => cell.textContent);
-    const first = screen.getByLabelText('First plan') as HTMLSelectElement;
-    const second = screen.getByLabelText('Second plan') as HTMLSelectElement;
+    const first = screen.getByLabelText<HTMLSelectElement>('First plan');
+    const second = screen.getByLabelText<HTMLSelectElement>('Second plan');
     expect(shown()).toEqual(['Starter', 'Pro']);
     fireEvent.change(second, { target: { value: '2' } });
     expect(shown()).toEqual(['Starter', 'Business']);
@@ -301,7 +300,7 @@ describe('plan calculator', () => {
         .map((item) => [
           item.querySelector('b')!.textContent,
           item.querySelector('strong')!.textContent,
-          item.textContent!.includes('Lowest cost'),
+          item.textContent.includes('Lowest cost'),
         ]);
     expect(costs()).toEqual([
       ['Starter', 'A$180.00 a month', true],

@@ -71,7 +71,7 @@ export function fakePlanPages() {
       deps: D,
     ): D & { planPrograms: PlanPrograms } => ({
       ...deps,
-      pages: { ...deps.pages, ...pages } as PageRepository,
+      pages: { ...deps.pages, ...pages },
       planPrograms,
     }),
   };
