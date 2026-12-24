@@ -99,6 +99,28 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   their own keys; without the key the ids show and cannot be changed.
 - Library reads every program to say where a piece is used (at most 50, a handful in practice).
 
+## Plans on the pages of the store (build PR 1.4)
+
+- The facade gives storefront three reads (`application/page-programs-flow.ts`): `publicProgram`
+  (anyone; the program is on, live versions only), `previewProgram` (drafts and programs that are off,
+  only for an admin session that holds `memberships.plan.view` now; anyone else gets the public
+  answer) and `programChoices` (admins; names only). An admin who edits pages without
+  `memberships.plan.view` therefore sees the names of programs that are off and of draft plans, on
+  purpose: a page is prepared before its program opens. No price, value or date is in it. None
+  of the three carries a member count. Off, retired, another Market or a fault: null.
+- `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
+  when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
+  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
+  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
+  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
+  `FE-20261224-plan-conditions-in-words`.
+- A benefit is public only when it works: today the two entitlement keys. When the library has states,
+  replace the key check with `state = available`. The daily AI spend cap of a seller is never
+  answered.
+- A plan without an offer is not the same as a free plan: PR 1.5 must not write "Free" from an empty
+  `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as soon as
+  the page is published and drawn.
+
 ## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
 
 Counts from the first real order, whether or not the club is on. Nothing shows it yet: PR 0.2's

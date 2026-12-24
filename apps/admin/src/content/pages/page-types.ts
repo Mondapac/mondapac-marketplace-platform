@@ -143,6 +143,14 @@ export const listedPages = (pages: readonly PageSummary[]): readonly PageSummary
 export const isOfferedTemplate = (templateKey: string): boolean =>
   !(templateKey in STOREFRONT_MODULES.notOffered);
 
+/**
+ * Whether Add module may offer a module on a page: one the buyer site does not draw yet is offered
+ * only on a page the site does not have yet either, so no live page ever gets a gap.
+ */
+export const isDrawnOn = (templateKey: string, module: string): boolean =>
+  !(module in STOREFRONT_MODULES.notDrawnYet.modules) ||
+  templateKey in STOREFRONT_MODULES.notDrawnYet.pages;
+
 // The page editor: one page as `GET storefront/admin/pages/:page` answers it (storefront.dto.ts
 // `PageDetailBody`), and the routes of its draft changes.
 
@@ -212,6 +220,16 @@ export interface PageDetail extends PageSummary {
   readonly layoutRules?: LayoutRules | null;
   /** Module texts of the draft with a blocked word: a warning, the draft is saved all the same. */
   readonly blockedFields: readonly {
+    readonly slot: string;
+    readonly placementId: string;
+    readonly module: string;
+    readonly path: string;
+  }[];
+  /**
+   * Texts of the draft that state a price or a percentage, on a page that shows plans (membership
+   * plan section 13): the number does not follow the plan. A warning. Absent: an older API.
+   */
+  readonly priceFields?: readonly {
     readonly slot: string;
     readonly placementId: string;
     readonly module: string;
@@ -349,9 +367,10 @@ export interface PageListPage {
 
 /**
  * The templates the list can filter by: the four an admin creates a landing page from, and the
- * information pages of the footer (the other system pages each have a template of their own).
+ * information pages of the footer and the plan pages (the other system pages each have a template
+ * of their own).
  */
-export const LIST_TEMPLATES = ['system.info', ...DYNAMIC_TEMPLATES] as const;
+export const LIST_TEMPLATES = ['system.info', 'system.membership', ...DYNAMIC_TEMPLATES] as const;
 
 /** Whether a page has a buyer-site address that can be opened as it stands (no `:parameter`). */
 export const hasFixedAddress = (page: Pick<PageSummary, 'path'>): boolean =>

@@ -7,6 +7,9 @@ export {
   type EntitlementSource,
   type MembershipsFacade,
   type PlanRef,
+  type PreviewProgram,
+  type ProgramChoice,
+  type PublicProgram,
   type SellerEntitlements,
 } from './memberships.facade';
 export {
@@ -30,6 +33,7 @@ export {
   type EntitlementKey,
   type PhotoStudioEntitlement,
 } from '../domain/entitlements';
+export type { PublicBenefit, PublicOffer, PublicPlan } from '../domain/public-plans';
 export {
   DEFAULT_SELLER_PLAN,
   SELLER_PLAN_CODES,

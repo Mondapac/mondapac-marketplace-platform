@@ -67,6 +67,8 @@ import { RestoreStorefrontPageVersion } from './use-cases/restore-page-version.u
 import { NameStorefrontPageVersion } from './use-cases/name-page-version.use-case';
 import { DiscardStorefrontPageDraft } from './use-cases/discard-page-draft.use-case';
 import { sliderProblems } from './slider/slider-placements';
+import type { PageProgram, PlanProgramChoice } from '../domain/plan-modules';
+import { ListStorefrontPlanPrograms } from './use-cases/list-plan-programs.use-case';
 import { UpdateStorefrontModule } from './use-cases/update-module.use-case';
 import { UpdateStorefrontPageSettings } from './use-cases/update-page-settings.use-case';
 import { ViewStorefrontCatalogue } from './use-cases/view-catalogue.use-case';
@@ -95,6 +97,7 @@ const ADMIN = id<'Account'>(0xad);
 const ADMIN_TWO = id<'Account'>(0xae);
 /** A platform admin who also holds the showcase keys (page editor 1.2: page and showcases at once). */
 const PUBLISHER = id<'Account'>(0xaf);
+const IMAGE = { ref: 'campaign-default', alt: 'Gifts' };
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
 const EDITOR_KEYS = [
   STOREFRONT_PAGE_READ.key,
@@ -2924,6 +2927,214 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
             run(SaveStorefrontPageLayout, admin, { page: 'home', body: { name: 'Home' } }),
           ),
         ).toEqual({ code: 'storefront.page-not-found' });
+      });
+    });
+  });
+
+  describe('pages that show plans (membership PR 1.4)', () => {
+    const CLUB = id<'Program'>(0xc1);
+    const SELLING = id<'Program'>(0xc2);
+    const GOLD = id<'Plan'>(0xc3);
+    const choice = (programId: string, audience: 'buyer' | 'seller'): PlanProgramChoice => ({
+      id: programId,
+      name: audience,
+      audience,
+      status: 'off',
+      plans: [{ id: GOLD, name: 'Gold', published: false }],
+      benefits: [],
+    });
+    const liveProgram = (programId: string): PageProgram => ({
+      id: programId,
+      audience: 'buyer',
+      plans: [
+        {
+          id: GOLD,
+          name: 'Gold',
+          description: null,
+          tone: 'gold',
+          isDefault: false,
+          offers: [
+            {
+              kind: 'pass',
+              price: { amount: '9900', currency: code === 'AU' ? 'AUD' : 'ZZD' },
+              months: 12,
+              trialDays: 0,
+            },
+          ],
+          benefits: [],
+        },
+      ],
+    });
+    let choices: readonly PlanProgramChoice[] | null;
+    let live: Map<string, PageProgram>;
+    beforeEach(() => {
+      choices = [choice(CLUB, 'buyer'), choice(SELLING, 'seller')];
+      live = new Map();
+      deps = {
+        ...deps,
+        planPrograms: {
+          choices: () => Promise.resolve(choices),
+          live: (_context, programId) => Promise.resolve(live.get(programId) ?? null),
+          preview: () => Promise.resolve(null),
+        },
+      };
+    });
+    const detail = (page: string) =>
+      value<PageDetailView>(run(ViewStorefrontPage, admin, { page }));
+    const setup = async (page: string, programId: string) => {
+      const { draft } = await detail(page);
+      for (const [slot, entries] of Object.entries(draft.placements)) {
+        for (const entry of entries) {
+          await value(
+            run(UpdateStorefrontModule, editor, {
+              page,
+              slot,
+              placementId: entry.id,
+              body: { config: { ...entry.config, programId } },
+            }),
+          );
+        }
+      }
+    };
+    const answer = (key: string) => run(ViewPublishedStorefrontPage, buyer, { key });
+    const NOT_FOUND = { ok: false, error: { code: 'storefront.page-not-found' } };
+
+    it('starts both pages for the admin and says "not found" to buyers until they are published', async () => {
+      for (const key of ['club', 'sell-plans']) {
+        expect((await detail(key)).draft.placements.main!.map((entry) => entry.module)).toEqual([
+          'plan-cards',
+          'plan-comparison',
+          'plan-calculator',
+        ]);
+        expect(await answer(key)).toMatchObject(NOT_FOUND);
+      }
+    });
+
+    it('publishes only with a program in every plan module', async () => {
+      const [cards] = (await detail('club')).draft.placements.main!;
+      const update = (config: unknown) =>
+        run(UpdateStorefrontModule, editor, {
+          page: 'club',
+          slot: 'main',
+          placementId: cards!.id,
+          body: { config },
+        });
+      await value(update({ programId: CLUB, planIds: [GOLD] }));
+      expect(await errorOf(publish(admin, 'club'))).toMatchObject({
+        code: 'validation.failed',
+        fields: [
+          { path: 'slots.main[1]', code: 'needs-program' },
+          { path: 'slots.main[2]', code: 'needs-program' },
+        ],
+      });
+      expect(await errorOf(update({ programId: id<'Program'>(0xff) }))).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'config.programId', code: 'not-found' }],
+      });
+      expect(await errorOf(update({ programId: CLUB, price: '99' }))).toMatchObject({
+        code: 'validation.failed',
+      });
+      choices = null;
+      expect(await errorOf(update({ programId: CLUB }))).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'config.programId', code: 'unavailable' }],
+      });
+    });
+
+    it('refuses My membership with a seller program', async () => {
+      const add = (programId: string) =>
+        run(AddStorefrontModule, editor, {
+          page: 'club',
+          slot: 'main',
+          body: { module: 'my-membership', config: { programId } },
+        });
+      expect(await errorOf(add(SELLING))).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'config.programId', code: 'needs-buyer-program' }],
+      });
+      await value(add(CLUB));
+    });
+
+    it('refuses to publish a program that was retired after it was chosen', async () => {
+      await setup('club', CLUB);
+      choices = [choice(SELLING, 'seller')];
+      expect(await errorOf(publish(admin, 'club'))).toMatchObject({
+        code: 'validation.failed',
+        fields: [{ path: 'slots.main[0].programId', code: 'not-found' }, {}, {}],
+      });
+      choices = null;
+      expect(await errorOf(publish(admin, 'club'))).toMatchObject({
+        fields: [{ path: 'slots', code: 'programs-unavailable' }],
+      });
+    });
+
+    it('is found only while its program is live, with the numbers beside the modules', async () => {
+      await setup('club', CLUB);
+      await value(publish(admin, 'club'));
+      expect(await answer('club')).toMatchObject(NOT_FOUND);
+
+      live.set(CLUB, liveProgram(CLUB));
+      const { page } = await value<{
+        page: { slots: { modules: { config: object }[] }[]; programs: PageProgram[] };
+      }>(answer('club'));
+      expect(page.programs).toEqual([liveProgram(CLUB)]);
+      const modules = page.slots.flatMap((slot) => slot.modules);
+      expect(modules).toHaveLength(3);
+      expect(JSON.stringify(modules)).not.toContain('amount');
+
+      live.set(CLUB, { ...liveProgram(CLUB), plans: [] });
+      expect(await answer('club')).toMatchObject(NOT_FOUND);
+    });
+
+    it('drops only the plan module from a landing page whose program is off', async () => {
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      const add = (body: unknown) =>
+        value(run(AddStorefrontModule, editor, { page: created.id, slot: 'main', body }));
+      await add(shelf);
+      await add({ module: 'plan-cards', config: { programId: CLUB } });
+      await value(publish(admin, created.id!));
+      const modules = async () => {
+        const read = await value<{ page: { slots: { modules: { module: string }[] }[] } }>(
+          landing(newPage.slug),
+        );
+        return read.page.slots.flatMap((slot) => slot.modules.map((entry) => entry.module));
+      };
+      expect(await modules()).not.toContain('plan-cards');
+      expect(await modules()).toContain('product-shelf');
+      live.set(CLUB, liveProgram(CLUB));
+      expect(await modules()).toContain('plan-cards');
+    });
+
+    it('warns about a price in free text beside plans, and saves and publishes it all the same', async () => {
+      await setup('club', CLUB);
+      await value(
+        run(AddStorefrontModule, editor, {
+          page: 'club',
+          slot: 'main',
+          body: { module: 'banner', config: { title: 'Gold for A$99', image: IMAGE } },
+        }),
+      );
+      const { priceFields, draft } = await detail('club');
+      const banner = draft.placements.main!.find((entry) => entry.module === 'banner')!;
+      expect(priceFields).toEqual([
+        { slot: 'main', placementId: banner.id, module: 'banner', path: 'title' },
+      ]);
+      await value(publish(admin, 'club'));
+      // The same words on a page without plans are nobody's business.
+      await value(
+        run(AddStorefrontModule, editor, {
+          page: 'home',
+          slot: 'main',
+          body: { module: 'banner', config: { title: 'Dates for A$9', image: IMAGE } },
+        }),
+      );
+      expect((await detail('home')).priceFields).toEqual([]);
+    });
+
+    it('names the programs for an admin who may read pages, and nobody else', async () => {
+      expect(await value(run(ListStorefrontPlanPrograms, editor, {}))).toEqual(choices);
+      expect(await errorOf(run(ListStorefrontPlanPrograms, buyer, {}))).toMatchObject({
+        code: 'access.unauthenticated',
       });
     });
   });

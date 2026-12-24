@@ -7016,7 +7016,8 @@
           "done": "File downloaded",
           "too-large": "More than {max} pages match. Narrow the filter and export again.",
           "unavailable": "The file could not be made. Try again in a moment."
-        }
+        },
+        "template-membership": "Plan page"
       },
       "new": {
         "title": "New page",
@@ -7364,7 +7365,20 @@
           "columns-help": "Two columns show only in a section as wide as the page.",
           "align": "Text alignment",
           "backdrop": "Background picture",
-          "tone-help": "A colour of the site, never a free one."
+          "tone-help": "A colour of the site, never a free one.",
+          "programId": "Program",
+          "planIds": "Plans",
+          "featuredPlanId": "Recommended plan",
+          "rows": "Rows",
+          "benefitCount": "Benefits on each card",
+          "benefitCount-help": "From {min} to {max}. Leave it empty to show all.",
+          "show": "Show",
+          "signedOutText": "Text for people who are not signed in",
+          "signedInText": "Text for signed-in members",
+          "start": "Number at the start",
+          "start-help": "Orders for a buyer program, monthly sales for a seller program.",
+          "max": "Highest number",
+          "max-help": "The most a visitor can choose in the calculator."
         },
         "option": {
           "icon": {
@@ -7440,6 +7454,10 @@
           "columns": {
             "1": "One column",
             "2": "Two columns"
+          },
+          "show": {
+            "all": "Every row",
+            "differences": "Only what differs between plans"
           }
         },
         "module": {
@@ -7455,7 +7473,11 @@
           "faq": "FAQ",
           "brand-header": "Brand header",
           "product-spotlight": "Product spotlight",
-          "tiles": "Tiles"
+          "tiles": "Tiles",
+          "plan-cards": "Plan cards",
+          "plan-comparison": "Plan comparison",
+          "my-membership": "My membership",
+          "plan-calculator": "Plan calculator"
         },
         "slot": {
           "hero": "Hero",
@@ -7660,6 +7682,42 @@
             "denied": "You don’t have permission to upload pictures.",
             "other": "The picture could not be uploaded. Try again."
           }
+        },
+        "summary-no-program": "No program chosen yet",
+        "plans": {
+          "loading": "Loading programs",
+          "failed": "The programs could not be loaded.",
+          "retry": "Try again",
+          "program": "Program",
+          "program-choose": "Choose a program",
+          "program-gone": "A program that is no longer available",
+          "program-off": "{name} (off)",
+          "program-help": "Prices, rates and benefits come from this program. They are never typed here.",
+          "program-off-help": "This program is off. Buyers see this module once the program is switched on.",
+          "program-none": "There is no program yet. Make one in the plan builder first.",
+          "program-none-buyer": "There is no buyer program yet. Make one in the plan builder first.",
+          "plans": "Plans",
+          "plans-help": "Tick the plans to show and set their order. Tick none to show every plan.",
+          "plans-none": "This program has no plan yet.",
+          "plan-gone": "A plan that is no longer available",
+          "plan-unpublished": "Not published. Buyers don’t see it yet.",
+          "featured": "Recommended plan",
+          "featured-none": "None",
+          "featured-help": "Its card stands out from the others.",
+          "rows": "Rows",
+          "rows-help": "Tick the benefits to compare. Tick none to compare them all.",
+          "rows-none": "This program has no benefit to compare yet.",
+          "benefit": {
+            "assistant-seller": "Seller assistant",
+            "catalog-photo-studio": "Photo studio"
+          },
+          "error-not-found": "This is no longer available. Choose another one.",
+          "error-needs-buyer-program": "Choose a buyer program for this module.",
+          "error-unavailable": "The programs could not be checked. Try again.",
+          "error-required": "Choose a program first.",
+          "error-other": "This value is not accepted.",
+          "price-title": "A price or percentage is typed in the text",
+          "price-body": "This number will not change when the plan changes. Prices, rates and benefits already come from the program, so it is safer to take it out of the text."
         }
       },
       "settings": {
@@ -7851,7 +7909,12 @@
         "waiting-keep": "Keep the schedule",
         "waiting-keep-help": "The scheduled version still goes live at its time, over what you publish now.",
         "waiting-cancel": "Cancel the schedule",
-        "waiting-required": "Choose what happens to the schedule."
+        "waiting-required": "Choose what happens to the schedule.",
+        "error-needs-program": "A plan module has no program. Choose one in its settings, then publish.",
+        "error-needs-buyer-program": "My membership needs a buyer program. Choose one in its settings, then publish.",
+        "error-programs-unavailable": "The programs could not be checked. Try again.",
+        "error-too-many-programs": "This page shows more than 4 programs. Remove one, then publish.",
+        "error-plan-gone": "A plan module shows a program or plan that is no longer available. Choose another one in its settings, then publish."
       },
       "schedule": {
         "waiting": "Scheduled: draft v{version} goes live on {when}.",

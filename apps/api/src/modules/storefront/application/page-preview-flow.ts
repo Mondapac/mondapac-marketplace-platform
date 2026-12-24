@@ -18,6 +18,7 @@ import {
 } from '../domain/page-preview';
 import { parseStoredSettings } from '../domain/page-settings';
 import { readContent, servedLayout } from '../domain/layout';
+import { previewPrograms } from './page-programs';
 import { servedSlots, type ServedSlot } from '../domain/placements';
 import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseStatusOf } from '../domain/showcases';
 import { isLegalPage, NAVIGATION_KEY, templateOf } from '../domain/templates';
@@ -197,7 +198,10 @@ export async function startPagePreview(
 }
 
 /** The previewed version as the public answer shapes a page: the draft's own settings applied. */
-function pageViewOf(page: PageRecord, version: VersionRecord): Omit<PagePreviewPage, 'sliders'> {
+function pageViewOf(
+  page: PageRecord,
+  version: VersionRecord,
+): Omit<PagePreviewPage, 'sliders' | 'programs'> {
   const template = templateOf(page.templateKey);
   const pending = version.state === 'draft' ? parseStoredSettings(version.settings, page) : null;
   const title = pending?.title ?? page.title;
@@ -340,7 +344,7 @@ export async function redeemPagePreview(
   }
   const read = await deps.unitOfWork.run<
     | (Omit<PagePreviewRead, 'page' | 'sliderNotes'> & {
-        readonly page: Omit<PagePreviewPage, 'sliders'>;
+        readonly page: Omit<PagePreviewPage, 'sliders' | 'programs'>;
         readonly sliders: PageSliders;
       })
     | null,
@@ -380,11 +384,15 @@ export async function redeemPagePreview(
   }
   // After the unit: catalog and sellers are asked about the links (units do not nest).
   const { sliders: placed, page, ...rest } = value;
-  const sliders = await drawPageSliders(deps, context, placed, null);
+  const holder = { accountId: link.adminAccountId, sessionId: link.adminSessionId };
+  const [sliders, programs] = await Promise.all([
+    drawPageSliders(deps, context, placed, null),
+    previewPrograms(deps, context, holder, page.slots),
+  ]);
   log(context, 'redeem', 'redeemed');
   return ok({
     ...rest,
-    page: { ...page, sliders },
+    page: { ...page, sliders, programs },
     sliderNotes: sliderNotesOf(placed, new Set(sliders.map((slider) => slider.id))),
   });
 }

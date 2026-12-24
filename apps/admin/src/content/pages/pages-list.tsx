@@ -74,6 +74,7 @@ export function PagesList({
   const templateLabel = useCallback(
     (key: string): string => {
       if (key === 'system.info') return tl('template-info');
+      if (key === 'system.membership') return tl('template-membership');
       if (key.startsWith('system.')) return t('template.system');
       return isKnownTemplate(key) ? t(`template.${key}`) : key;
     },

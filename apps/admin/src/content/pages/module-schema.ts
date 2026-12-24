@@ -4,6 +4,8 @@
 // does not offer (the chosen categories of the category circles, the product of a spotlight, the
 // ids of a manual shelf) is kept exactly as it is.
 
+import type { PlanFieldKind } from './plan-fields.tsx';
+
 export const INFO_ICONS = ['delivery', 'tax', 'certified', 'support', 'returns', 'local'] as const;
 /** v1 offers three shelf sources; another source already on a module stays and can be kept. */
 export const SHELF_SOURCES_V1 = ['bestsellers', 'specials', 'linked'] as const;
@@ -19,7 +21,15 @@ export type FieldSpec =
       /** Which shape a picture is drawn in: it decides which upload the picture takes. */
       readonly shape?: 'wide' | 'wide-phone' | 'tall';
     }
-  | { readonly kind: 'int'; readonly key: string; readonly min: number; readonly max: number }
+  | {
+      readonly kind: 'int';
+      readonly key: string;
+      readonly min: number;
+      readonly max: number;
+      readonly optional?: true;
+    }
+  /** A part of the plan builder: see plan-fields.tsx. */
+  | { readonly kind: PlanFieldKind; readonly key: string; readonly buyersOnly?: true }
   | {
       readonly kind: 'choice';
       readonly key: string;
@@ -143,6 +153,32 @@ export const MODULE_SCHEMAS: Readonly<Record<string, readonly FieldSpec[]>> = {
   'product-spotlight': [
     { kind: 'text', key: 'heading', max: 120, optional: true },
     { kind: 'spans', key: 'body', optional: true },
+  ],
+  'plan-cards': [
+    { kind: 'text', key: 'title', max: 80, optional: true },
+    { kind: 'program', key: 'programId' },
+    { kind: 'plans', key: 'planIds' },
+    { kind: 'featured-plan', key: 'featuredPlanId' },
+    { kind: 'int', key: 'benefitCount', min: 1, max: 12, optional: true },
+    { kind: 'text', key: 'ctaLabel', max: 40, optional: true },
+  ],
+  'plan-comparison': [
+    { kind: 'text', key: 'title', max: 80, optional: true },
+    { kind: 'program', key: 'programId' },
+    { kind: 'benefit-rows', key: 'rows' },
+    { kind: 'choice', key: 'show', options: ['all', 'differences'], default: 'all' },
+  ],
+  'my-membership': [
+    { kind: 'text', key: 'title', max: 80, optional: true },
+    { kind: 'program', key: 'programId', buyersOnly: true },
+    { kind: 'text', key: 'signedOutText', max: 200, optional: true },
+    { kind: 'text', key: 'signedInText', max: 200, optional: true },
+  ],
+  'plan-calculator': [
+    { kind: 'text', key: 'title', max: 80, optional: true },
+    { kind: 'program', key: 'programId' },
+    { kind: 'int', key: 'start', min: 0, max: 1_000_000, optional: true },
+    { kind: 'int', key: 'max', min: 1, max: 1_000_000, optional: true },
   ],
 };
 

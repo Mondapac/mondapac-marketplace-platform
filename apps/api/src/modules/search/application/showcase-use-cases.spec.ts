@@ -1669,6 +1669,7 @@ describe.each([
       slots: [],
       layout: null,
       sliders: [],
+      programs: [],
     };
     const SLIDER_NOTES = [
       {

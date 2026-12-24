@@ -4,6 +4,7 @@ import type { PageSummaryView } from '../application/use-cases/list-pages.use-ca
 import type { PageListPage } from '../application/use-cases/list-page-rows.use-case';
 import type { CatalogueView } from '../application/use-cases/view-catalogue.use-case';
 import type { PageDetailView } from '../application/use-cases/view-page.use-case';
+import type { KnownPrograms } from '../application/use-cases/list-plan-programs.use-case';
 import type { PublishedAnswer } from '../application/use-cases/view-published-page.use-case';
 import type { PendingSettings } from '../domain/page-settings';
 import type { Placements } from '../domain/placements';
@@ -115,6 +116,12 @@ export class PageDetailBody extends PageSummaryBody {
   blockedFields!: object[];
   @ApiProperty({
     type: [Object],
+    description:
+      'Module texts of the draft that state a price or a percentage, on a page that shows plans: { slot, placementId, module, path }. Such a number does not follow the plan. A warning only.',
+  })
+  priceFields!: object[];
+  @ApiProperty({
+    type: [Object],
     description: '{ id, versionNo, state, createdAt, publishedAt }, newest first.',
   })
   versions!: object[];
@@ -148,7 +155,7 @@ export class PublishedBody {
     type: Object,
     required: false,
     description:
-      'kind page: { id (the page id; null: defaults, never published), kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], layout (null: draw the slots as one column; else { <slot>: [{ id, preset, width, background, spacing, title, seeAll, showOn, onPhones, columns: [{ modules: [placementId] }] }] }, shown sections only), language (system pages: the language the texts are in when translated, null: as written), sliders: [{ id, view (hero, peek, cards), display: { height, indicator, autoplay, seconds, cardsPerView, cardShape }, heading: { title, href } or null (peek and cards; href null when See all does not open now), slides: [{ id, style, textSide, background, image: { ref, alt, desktopUrl, ..., focus: { x, y }, phone: { ref, alt, focus, mobileUrl, ... } or null } or null, label, headline, text, buttonLabel, href, sponsored, offer, device (all, phone, desktop: the screens that draw it) }] }] (what the slider modules name, live slides only; a slider with none is absent) }',
+      'kind page: { id (the page id; null: defaults, never published), kind, key, slug, templateKey, title, seo, linked, versionNo (null: defaults), publishedAt, slots: [{ key, kind, width, modules: [{ id, module, config }] }], layout (null: draw the slots as one column; else { <slot>: [{ id, preset, width, background, spacing, title, seeAll, showOn, onPhones, columns: [{ modules: [placementId] }] }] }, shown sections only), language (system pages: the language the texts are in when translated, null: as written), sliders: [{ id, view (hero, peek, cards), display: { height, indicator, autoplay, seconds, cardsPerView, cardShape }, heading: { title, href } or null (peek and cards; href null when See all does not open now), slides: [{ id, style, textSide, background, image: { ref, alt, desktopUrl, ..., focus: { x, y }, phone: { ref, alt, focus, mobileUrl, ... } or null } or null, label, headline, text, buttonLabel, href, sponsored, offer, device (all, phone, desktop: the screens that draw it) }] }] (what the slider modules name, live slides only; a slider with none is absent), programs: [{ id, audience (buyer, seller), plans: [{ id, name, description, tone, isDefault, offers: [{ kind (pass, fee, invite), price: { amount, currency } or null, months, trialDays }], benefits: [{ key, value }] }] }] (what the plan modules name, live programs and working benefits only; a module whose program is not live is left out) }',
   })
   page?: object;
   @ApiProperty({ required: false, description: 'kind redirect: the site path to go to.' })
@@ -455,6 +462,7 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
           maxSectionsBySlot: { ...view.layoutRules.maxSectionsBySlot },
         },
   blockedFields: view.blockedFields.map((field) => ({ ...field })),
+  priceFields: view.priceFields.map((field) => ({ ...field })),
   versions: view.versions.map((version) => ({
     id: version.id,
     versionNo: version.versionNo,
@@ -488,6 +496,26 @@ export const detailBody = (view: PageDetailView): PageDetailBody => ({
           showcaseIds: [...view.schedule.showcaseIds],
           createdAt: view.schedule.createdAt.toString(),
         },
+});
+
+/** The programs an admin may put on a page. */
+export class PlanProgramsBody {
+  @ApiProperty({
+    type: [Object],
+    nullable: true,
+    description:
+      '{ id, name, audience (buyer, seller), status (off, on), plans: [{ id, name, published }], benefits: [key] }; null: the plans cannot be read now.',
+  })
+  programs!: object[] | null;
+}
+
+export const planProgramsBody = (programs: KnownPrograms): PlanProgramsBody => ({
+  programs:
+    programs?.map((program) => ({
+      ...program,
+      plans: program.plans.map((plan) => ({ ...plan })),
+      benefits: [...program.benefits],
+    })) ?? null,
 });
 
 export const catalogueBody = (view: CatalogueView): CatalogueBody => ({

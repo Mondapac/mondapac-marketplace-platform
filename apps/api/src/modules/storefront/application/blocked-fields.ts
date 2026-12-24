@@ -21,6 +21,10 @@ const NOT_TEXT = new Set([
   'imageRef',
   'categoryId',
   'sellerId',
+  'programId',
+  'planIds',
+  'featuredPlanId',
+  'rows',
 ]);
 
 /** The path of every field of `texts` that holds a blocked word, in the order given. */

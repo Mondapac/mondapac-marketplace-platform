@@ -17,13 +17,11 @@ import { ENTITLEMENT_KEYS } from '../domain/entitlements';
 import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
 import { plainContent } from '../domain/version-content';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
-import { MembershipsFacadeImplementation } from '../presentation/memberships.facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
+import { facadeOf } from '../../../../test/support/memberships-facade';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { ChangePlanEntitlement } from './use-cases/change-plan-entitlement.use-case';
-import { ReadOwnEntitlements } from './use-cases/read-own-entitlements.use-case';
-import { ReadSellerEntitlements } from './use-cases/read-seller-entitlements.use-case';
 import { SeedSellerPlans } from './use-cases/seed-seller-plans.use-case';
 
 // Moving the three seller plans to the plan builder (ADR-0063 decision 6) changes no seller's
@@ -91,16 +89,14 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
           return Promise.resolve();
         },
       },
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp: {
         consume: () => Promise.resolve(ok({ sessionId: id<'Session'>(0x61), verifiedAt: T0 })),
       },
       ids: new SequenceIdGenerator(clock),
       clock,
     };
-    const facade = new MembershipsFacadeImplementation(
-      new ReadOwnEntitlements(gate, deps),
-      new ReadSellerEntitlements(gate, deps),
-    );
+    const facade = facadeOf(gate, deps);
     return {
       clock,
       store,

@@ -161,6 +161,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/pages/counts',
     'storefront/admin/pages/export',
     'storefront/admin/catalogue',
+    // The programs, plans and benefits a page's plan modules may name (storefront.page.read).
+    'storefront/admin/plan-programs',
     // The saved page layouts "New page" lists (storefront.page.read; page editor PR 3.1).
     'storefront/admin/page-layouts',
     // The Market's wallet switch, and the admin credit requests (query: `status`, `cursor`, `limit`).

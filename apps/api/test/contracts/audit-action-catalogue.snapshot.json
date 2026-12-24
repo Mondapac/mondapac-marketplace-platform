@@ -4924,7 +4924,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "module": "optional(enumOf(banner|category-circles|sellers-near-you|product-shelf|info-strip|text-block|image-text|faq|brand-header|product-spotlight|nav-link|nav-category|showcase|tiles|slider))",
+      "module": "optional(enumOf(banner|category-circles|sellers-near-you|product-shelf|info-strip|text-block|image-text|faq|brand-header|product-spotlight|nav-link|nav-category|showcase|tiles|slider|plan-cards|plan-comparison|my-membership|plan-calculator))",
       "operation": "enumOf(add|update|remove|reorder|restore|replace|layout|name|discard)",
       "placementCount": "integer",
       "versionNo": "integer"
@@ -4949,7 +4949,7 @@
     "after": {
       "linkedType": "optional(enumOf(category|product|seller))",
       "start": "optional(enumOf(blank|arrangement|copy|saved))",
-      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.locked|system.navigation)"
+      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.membership|system.locked|system.navigation)"
     }
   },
   {
@@ -5282,7 +5282,7 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.locked|system.navigation)"
+      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.membership|system.locked|system.navigation)"
     },
     "after": null
   },
@@ -5294,7 +5294,7 @@
     "before": null,
     "after": {
       "moduleCount": "integer",
-      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.locked|system.navigation)"
+      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.membership|system.locked|system.navigation)"
     }
   },
   {
