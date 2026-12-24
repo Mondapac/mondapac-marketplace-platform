@@ -3,7 +3,10 @@ import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { marketToday, selectionOf } from '../../../src/dashboard/kpi-range.ts';
 import { DeliveryCostsList } from '../../../src/sales/delivery-costs/delivery-costs-list.tsx';
-import { VIEW_PERMISSION } from '../../../src/sales/delivery-costs/delivery-costs-types.ts';
+import {
+  COSTS_PERMISSION,
+  VIEW_PERMISSION,
+} from '../../../src/sales/delivery-costs/delivery-costs-types.ts';
 import {
   INVOICE_MANAGE_PERMISSION,
   INVOICE_VIEW_PERMISSION,
@@ -53,6 +56,7 @@ export default async function DeliveryCostsPage({
     list: keys.includes(VIEW_PERMISSION),
     invoices: keys.includes(INVOICE_VIEW_PERMISSION),
   };
+  const canSeeCosts = keys.includes(COSTS_PERMISSION);
   const params = await searchParams;
   const view = viewOf(params, may);
   const selection = selectionOf(params, DEFAULT_REPORT_PERIOD);
@@ -106,6 +110,7 @@ export default async function DeliveryCostsPage({
           zone={zone}
           canExport={keys.includes(REPORT_EXPORT_PERMISSION)}
           canOpenOrders={may.list}
+          canOpenRows={may.list && canSeeCosts}
           tabs={tabs}
         />
       </AdminShell>
@@ -137,8 +142,9 @@ export default async function DeliveryCostsPage({
           marketId={marketId}
           csrfToken={session.csrfToken}
           zone={zone}
-          sellerId={view.sellerId}
-          tab={view.tab}
+          marketZone={session.marketTimezone}
+          canSeeCosts={canSeeCosts}
+          link={view.link}
         />
       )}
     </AdminShell>

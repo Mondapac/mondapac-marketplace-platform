@@ -93,7 +93,7 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
           const used = taken(row.key);
           const field = fields.find((entry) => entry.id === row.field);
           return (
-            <li key={row.key} className="flex flex-wrap items-center gap-2 [&_label]:sr-only">
+            <li key={row.key} className="flex flex-wrap items-start gap-2 [&_label]:sr-only">
               <div className="min-w-32 basis-full sm:basis-0 sm:flex-1">
                 <Select
                   label={labels.field}
@@ -105,7 +105,9 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
                     .map((field) => ({ value: field.id, label: field.label }))}
                 />
               </div>
-              <span className="text-sm text-fg-muted">{labels.is}</span>
+              <span className="flex h-(--mp-size-control) items-center text-sm text-fg-muted">
+                {labels.is}
+              </span>
               <div className="min-w-32 flex-1">
                 {field?.control === undefined ? (
                   <Select

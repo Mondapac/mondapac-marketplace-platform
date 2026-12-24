@@ -1,16 +1,25 @@
-// The admin Delivery costs list: the answer of GET ordering/admin/delivery-costs (apps/api
-// admin-delivery-cost-list.dto.ts) and the list's own state. One row per paid seller order with a
-// courier quote: what the buyer paid, what the fleet quoted, the platform's margin, and (from
-// shipping, advisory) what the platform paid beyond the quote.
+// The Deliveries tab of Delivery costs: the answer of GET reporting/admin/deliveries (apps/api
+// reporting/presentation/deliveries.dto.ts) and the list's own state. One row per paid courier
+// seller order, from the figures the report adds up: what the buyer paid and, for who may see it
+// (`costs`), what the courier cost and the result.
 
 import type { Money } from '../../orders/types.ts';
 import type { OrderCustomer } from '../../orders/types.ts';
+import { isMarketDay } from '../../dashboard/kpi-range.ts';
 import { isDatePreset, type DatePreset } from '../date-presets.ts';
 
 export const VIEW_PERMISSION = 'ordering.order.view';
+/** What the platform pays: the cost columns, the tab Loss and the filters by a cost. */
+export const COSTS_PERMISSION = 'shipping.carrier-delivery.view';
 
-/** Cost over cap first: those are the rows an admin has to look at. */
-export const TABS = ['cost-over-cap', 'in-progress', 'delivered', 'cancelled', 'all'] as const;
+export const TABS = [
+  'all',
+  'loss',
+  'cost-over-cap',
+  'in-progress',
+  'delivered',
+  'cancelled',
+] as const;
 export type Tab = (typeof TABS)[number];
 
 export const DELIVERY_METHODS = ['instant', 'same_day', 'scheduled'] as const;
@@ -27,10 +36,28 @@ export const FLEETS = [
 ] as const;
 export type Fleet = (typeof FLEETS)[number];
 
-export const SORTS = ['paid', 'fleet-price', 'margin'] as const;
+/** Asks for the rows without the value: an unknown courier or state, a discount without a reason. */
+export const NOT_RECORDED = 'not-recorded';
+export const FREE_DELIVERY = ['threshold', 'offer', 'both', NOT_RECORDED] as const;
+export const COST_STATUSES = [
+  'estimate',
+  'waiting',
+  'unknown',
+  'not-counted',
+  NOT_RECORDED,
+] as const;
+
+export const SORTS = [
+  'paid',
+  'result',
+  'courier-cost',
+  'buyer-paid',
+  'fleet-price',
+  'margin',
+] as const;
 export type Sort = (typeof SORTS)[number];
 /** The sorts that rank by figures needing shipping's key (the API ignores them without it). */
-export const COST_SORTS: readonly Sort[] = ['fleet-price', 'margin'];
+export const COST_SORTS: readonly Sort[] = ['result', 'courier-cost', 'fleet-price', 'margin'];
 export type Direction = 'asc' | 'desc';
 /** Every sort starts with the highest or newest first. */
 export const defaultDirection = (): Direction => 'desc';
@@ -45,60 +72,79 @@ export const STAGES = [
   'refunded',
 ] as const;
 
-/** The reasons a row has no net, each with its own words. */
-export const NO_NET_STATUSES = ['waiting', 'not-counted', 'unknown'] as const;
+/** The reasons a row has no courier cost and no result, each with its own words. */
+export const NO_RESULT_STATUSES = ['waiting', 'not-counted', 'unknown', NOT_RECORDED] as const;
 
 /** The row actions the API names; one it does not know is ignored. */
 export const ROW_ACTIONS = ['view-order'] as const;
 
-export interface DeliveryCostExtra {
-  readonly fallbackFleet: string | null;
-  readonly bookedPrice: Money | null;
-  readonly absorbed: Money | null;
-  readonly capMinor: number | null;
-  readonly overCap: boolean;
-  readonly feesPaid: Money | null;
+/** What the platform paid for one delivery. */
+export interface DeliveryCosts {
+  /** Only `estimate` has a courier cost and a result. */
+  readonly status: string;
+  /** The booked courier, else the quoted one. */
+  readonly courier: string | null;
+  /** The quote at placement and the platform's margin on it; null on an order older than quotes. */
+  readonly fleetPrice: Money | null;
+  readonly margin: Money | null;
+  /** The courier booked instead of the quoted one. */
+  readonly fallback: {
+    readonly fleet: string;
+    readonly price: Money | null;
+    readonly absorbed: Money | null;
+  } | null;
+  readonly fees: Money;
+  readonly creditedByMistake: Money;
+  /** Null: not known, never zero. */
+  readonly courierCost: Money | null;
+  /** Buyer paid less the courier's cost; below zero for a loss. */
+  readonly result: Money | null;
+  readonly wentOverCap: boolean | null;
 }
 
 export interface DeliveryCostRow {
   readonly sellerOrderId: string;
   readonly orderId: string;
-  readonly reference: string;
+  /** Null when ordering did not answer. */
+  readonly reference: string | null;
   readonly sellerId: string;
   /** Seller text. */
   readonly storeName: string | null;
-  readonly accountId: string;
+  readonly accountId: string | null;
   /** Personal data; null without the customer key or when the lookup failed. */
   readonly customer: OrderCustomer | null;
   readonly paidAt: string;
   readonly deliveryMethod: string;
+  readonly state: string | null;
   readonly stage: string;
-  readonly fleet: string;
-  /** Null without shipping's key (`costsAvailable` false): hidden, never zero. */
-  readonly fleetPrice: Money | null;
-  readonly margin: Money | null;
+  /** The fleet quoted at placement; null on an order older than quotes. */
+  readonly fleet: string | null;
+  /** Before free delivery and refunds. */
+  readonly deliveryPrice: Money;
+  readonly freeDelivery: Money;
+  readonly freeDeliveryReason: string | null;
+  readonly refunded: Money;
   /** The delivery price less free delivery and less what refunds gave back for delivery. */
   readonly buyerPaid: Money;
-  readonly costOverCap: boolean;
-  /** Null when `costsAvailable` is false. */
-  readonly extra: DeliveryCostExtra | null;
-  /** Buyer paid less the courier's cost; null unless `netStatus` is `known`. */
-  readonly net: Money | null;
-  /** Why there is no net (one of `NO_NET_STATUSES`), or `known`; null when `costsAvailable` is false. */
-  readonly netStatus: string | null;
+  readonly costOverCap: boolean | null;
+  /** Null when `costsAvailable` is false: hidden, never zero. */
+  readonly costs: DeliveryCosts | null;
   readonly actions: readonly string[];
 }
 
 export interface DeliveryCostCounts {
   readonly all: number;
-  readonly costOverCap: number;
+  /** Null without the costs key. */
+  readonly loss: number | null;
+  /** Null when it could not be read. */
+  readonly costOverCap: number | null;
   readonly inProgress: number;
   readonly delivered: number;
   readonly cancelled: number;
 }
 
 export interface DeliveryCostsPage {
-  readonly deliveryCosts: readonly DeliveryCostRow[];
+  readonly deliveries: readonly DeliveryCostRow[];
   readonly counts: DeliveryCostCounts;
   /** Null on a Previous and next page. */
   readonly total: number | null;
@@ -107,13 +153,19 @@ export interface DeliveryCostsPage {
   readonly nextCursor: string | null;
   readonly searchCapped: boolean;
   readonly searchScope: 'customers-and-stores' | 'stores' | null;
-  /** False when shipping's side could not be read: every `extra` and `net` is null. */
+  /** False without the costs key: every `costs` is null. */
   readonly costsAvailable: boolean;
+  /** The Market's region codes, for the state filter. */
+  readonly states: readonly string[];
+  /** Whether the older deliveries are all in the list, and the first day that is complete. */
+  readonly history: { readonly finished: boolean; readonly completeFrom: string | null };
 }
 
 /** The count a tab shows. */
-export const tabCount = (counts: DeliveryCostCounts, tab: Tab): number => {
+export const tabCount = (counts: DeliveryCostCounts, tab: Tab): number | null => {
   switch (tab) {
+    case 'loss':
+      return counts.loss;
     case 'cost-over-cap':
       return counts.costOverCap;
     case 'in-progress':
@@ -129,30 +181,71 @@ export const tabCount = (counts: DeliveryCostCounts, tab: Tab): number => {
 
 /** The tab the page opens on: Cost over cap when something is flagged, else All. */
 export const startTab = (counts: DeliveryCostCounts): Tab =>
-  counts.costOverCap > 0 ? 'cost-over-cap' : 'all';
+  (counts.costOverCap ?? 0) > 0 ? 'cost-over-cap' : 'all';
 
-export const FILTER_FIELDS = ['deliveryMethod', 'fleet', 'paid'] as const;
+export const FILTER_FIELDS = [
+  'deliveryMethod',
+  'courier',
+  'fleet',
+  'state',
+  'freeDelivery',
+  'costStatus',
+  'paid',
+] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
+/** The filters that would tell a cost by the rows they leave: they need the costs key. */
+export const COST_FILTERS: readonly FilterField[] = ['courier', 'costStatus'];
+
+/** Market days, both included; a side that is '' is open. */
+export interface DayRange {
+  readonly from: string;
+  readonly to: string;
+}
+/** A custom paid range as one filter value (`2026-11-24..2026-12-23`). */
+export type PaidDays = `${string}..${string}`;
+
+export const paidDays = ({ from, to }: DayRange): PaidDays | undefined =>
+  from === '' && to === '' ? undefined : `${from}..${to}`;
+
+/** The days of a custom range, or null for a preset or anything that is not a range. */
+export function daysOf(value: string | undefined): DayRange | null {
+  const [from, to, ...rest] = value?.split('..') ?? [];
+  if (from === undefined || to === undefined || rest.length > 0) return null;
+  if ((from === '' && to === '') || (from !== '' && to !== '' && from > to)) return null;
+  return [from, to].every((day) => day === '' || isMarketDay(day)) ? { from, to } : null;
+}
 
 /** The conditions of the filter panel; each is one value. */
 export interface Filters {
   readonly deliveryMethod?: DeliveryMethod;
+  readonly courier?: Fleet | typeof NOT_RECORDED;
   readonly fleet?: Fleet;
-  readonly paid?: DatePreset;
+  readonly state?: string;
+  readonly freeDelivery?: (typeof FREE_DELIVERY)[number];
+  readonly costStatus?: (typeof COST_STATUSES)[number];
+  readonly paid?: DatePreset | PaidDays;
 }
 
 export const filterCount = (filters: Filters): number => Object.keys(filters).length;
 
-/** The filters a panel answer holds: only a known value of a known field. */
-export function filtersOf(values: Readonly<Record<string, string>>): Filters {
-  const next: { deliveryMethod?: DeliveryMethod; fleet?: Fleet; paid?: DatePreset } = {};
-  const method = DELIVERY_METHODS.find((value) => value === values['deliveryMethod']);
-  if (method !== undefined) next.deliveryMethod = method;
-  const fleet = FLEETS.find((value) => value === values['fleet']);
-  if (fleet !== undefined) next.fleet = fleet;
-  const paid = values['paid'];
-  if (isDatePreset(paid)) next.paid = paid;
-  return next;
+const VALUES: Readonly<Record<FilterField, (value: string) => boolean>> = {
+  deliveryMethod: (value) => DELIVERY_METHODS.some((known) => known === value),
+  courier: (value) => value === NOT_RECORDED || FLEETS.some((known) => known === value),
+  fleet: (value) => FLEETS.some((known) => known === value),
+  state: (value) => value === NOT_RECORDED || /^[A-Z0-9]{1,3}$/.test(value),
+  freeDelivery: (value) => FREE_DELIVERY.some((known) => known === value),
+  costStatus: (value) => COST_STATUSES.some((known) => known === value),
+  paid: (value) => isDatePreset(value) || daysOf(value) !== null,
+};
+
+/** The filters a panel answer, a saved filter or a link holds: only a known value of a known field. */
+export function filtersOf(values: Readonly<Record<string, string | undefined>>): Filters {
+  return Object.fromEntries(
+    FILTER_FIELDS.flatMap((field) => {
+      const value = values[field];
+      return value !== undefined && VALUES[field](value) ? [[field, value]] : [];
+    }),
+  );
 }
 
 export interface Query {
@@ -180,3 +273,7 @@ export const DEFAULT_QUERY: Query = {
   page: 1,
   cursors: [],
 };
+
+/** What only the costs key may ask for. The sort is not here: without the key it is not used. */
+export const needsCosts = ({ tab, filters }: Pick<Query, 'tab' | 'filters'>): boolean =>
+  tab === 'loss' || COST_FILTERS.some((field) => filters[field] !== undefined);

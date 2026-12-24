@@ -18,6 +18,8 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { marketToday } from '../../dashboard/kpi-range.ts';
+import { kpiDayLabel, longDay } from '../../dashboard/kpi-format.ts';
 import { numberFormat } from '../../shared/intl.ts';
 import { shortId } from '../../shared/short-id.ts';
 import {
@@ -28,6 +30,7 @@ import {
   stepStack,
   type ListPagingMode,
 } from '../cursor-paging.ts';
+import { isDatePreset } from '../date-presets.ts';
 import { SalesSavedViews } from '../sales-saved-views.tsx';
 import { useSavedFilters } from '../sales-saved.ts';
 import { SEARCH_MAX, SEARCH_MIN, routeSearch } from '../search-route.ts';
@@ -43,34 +46,45 @@ import { DeliveryCostsColumnsPanel } from './delivery-costs-columns-panel.tsx';
 import { DeliveryCostsFilterPanel } from './delivery-costs-filter-panel.tsx';
 import { queryString } from './delivery-costs-query.ts';
 import { useDeliveryCostRowActions } from './delivery-costs-row-actions.tsx';
-import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './delivery-costs-saved.ts';
+import {
+  LIST_KEY,
+  payloadOf,
+  queryOf,
+  savableFilters,
+  type SavedPayload,
+} from './delivery-costs-saved.ts';
 import { DeliveryCostsSortPanel } from './delivery-costs-sort-panel.tsx';
 import { DeliveryCostsTable } from './delivery-costs-table.tsx';
 import {
-  DEFAULT_QUERY,
+  COST_FILTERS,
   COST_SORTS,
+  DEFAULT_QUERY,
   FILTER_FIELDS,
   TABS,
+  daysOf,
   filterCount,
+  needsCosts,
   startTab,
   tabCount,
   type DeliveryCostCounts,
   type DeliveryCostsPage,
+  type FilterField,
   type Filters,
   type Query,
   type Tab,
 } from './delivery-costs-types.ts';
+import { NO_LINK, staleLinkParams, type ListLink } from './list-link.ts';
 
 /** Rows that can be ticked one by one; "Select all matching" has no such limit. */
 const SELECTION_MAX = 200;
 const OPEN_ENDED = Number.MAX_SAFE_INTEGER;
 
-type Failure = 'denied' | 'search-unavailable' | 'refused' | 'unavailable';
+type Failure = 'denied' | 'costs-denied' | 'search-unavailable' | 'refused' | 'unavailable';
 
-function failureOf(status: number, code: string): Failure {
-  if (status === 403) return 'denied';
+function failureOf(status: number, code: string, asked: Query): Failure {
+  if (status === 403) return needsCosts(asked) ? 'costs-denied' : 'denied';
   if (code === 'validation.failed') return 'refused';
-  if (status === 503 && code === 'ordering.search-unavailable') return 'search-unavailable';
+  if (status === 503 && code === 'reporting.search-unavailable') return 'search-unavailable';
   return 'unavailable';
 }
 
@@ -90,13 +104,14 @@ const searchOf = (current: Query): string => current.q;
 const withSearch = (current: Query, text: string): Query =>
   routeSearch(text).kind === 'too-short' ? current : { ...current, q: text, cursors: [] };
 
-/** The `?sellerId=` of a link is only a start: removing its chip should not come back on reload. */
-function forgetSellerInUrl() {
+/** Takes out of the address what the list no longer shows; null for a saved filter. */
+function forgetInUrl(query: Query | null) {
   try {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('sellerId')) return;
-    url.searchParams.delete('sellerId');
-    // The link opened this tab by naming a seller; without one, a reload would open the report.
+    const stale = staleLinkParams(url.searchParams, query);
+    if (stale.length === 0) return;
+    for (const name of stale) url.searchParams.delete(name);
+    // Without a tab, or a seller to name the list, a reload would open the report.
     if (!url.searchParams.has('tab')) url.searchParams.set('tab', 'deliveries');
     window.history.replaceState(window.history.state, '', url);
   } catch {
@@ -105,10 +120,10 @@ function forgetSellerInUrl() {
 }
 
 /**
- * The admin Delivery costs list (Fulfilment > Delivery costs; a super list): tabs with their
- * counts (Cost over cap first), one search box, the filter, sort and column panels with their
- * chips, then one page of deliveries with what the platform paid beyond the fleet's quote. It
- * follows the Market's List paging setting. Rows can be selected; the one bulk action is Export.
+ * The admin Delivery costs list (Fulfilment > Delivery costs, tab Deliveries; a super list): tabs
+ * with their counts, one search box, the filter, sort and column panels with their
+ * chips, then one page of deliveries with what the buyer paid, what the courier cost and the
+ * result. It follows the Market's List paging setting. Rows can be selected; the one bulk action is Export.
  * Saved filters (the generic lists routes) add tabs after the built-in ones.
  */
 export function DeliveryCostsList({
@@ -116,20 +131,23 @@ export function DeliveryCostsList({
   accountId,
   marketId,
   zone,
-  sellerId = null,
-  tab = null,
+  marketZone,
+  canSeeCosts,
+  link = NO_LINK,
   csrfToken = '',
 }: {
   /** The Market's "List paging" setting, Previous and next when it could not be read. */
   readonly paging: ListPagingMode;
   readonly accountId: string;
   readonly marketId: string;
-  /** The IANA zone of the table's times and of the date presets (ADR-0005). */
+  /** The IANA zone of the table's times (ADR-0005). */
   readonly zone: string;
-  /** One seller's deliveries, from a link; shown as a chip that can be removed. */
-  readonly sellerId?: string | null;
-  /** The tab a link opens; the first with something to look at when none. */
-  readonly tab?: Tab | null;
+  /** The Market's IANA zone: the Paid filter is in Market days, as in the report. */
+  readonly marketZone: string;
+  /** The session holds the costs key: the cost columns, the tab Loss and the filters by a cost. */
+  readonly canSeeCosts: boolean;
+  /** The tab and conditions of the address; each condition is a chip that can be removed. */
+  readonly link?: ListLink;
   readonly csrfToken?: string;
 }) {
   const t = useTranslations('delivery-costs');
@@ -150,8 +168,7 @@ export function DeliveryCostsList({
     forgetSaved,
     reset,
   } = useSuperListQuery<Query>({
-    defaultQuery:
-      tab === null ? { ...DEFAULT_QUERY, sellerId } : { ...DEFAULT_QUERY, sellerId, tab },
+    defaultQuery: { ...DEFAULT_QUERY, ...link.query, tab: link.query.tab ?? DEFAULT_QUERY.tab },
     forView,
     withView,
     searchOf,
@@ -162,7 +179,7 @@ export function DeliveryCostsList({
 
   // With no link the page opens on Cost over cap when something is flagged, else on All. The first
   // load (All) carries the counts that decide it, so its rows are never shown on the way.
-  const starting = useRef(tab === null && sellerId === null);
+  const starting = useRef(Object.keys(link.query).length === 0);
   const openViewNow = useRef(openView);
   openViewNow.current = openView;
 
@@ -193,13 +210,19 @@ export function DeliveryCostsList({
   // The date presets are read at each load, on the clock of the list's zone.
   const load = useCallback(
     async (asked: Query) => {
-      const request = queryString(asked, { paging, zone, now: new Date() });
+      const request = queryString(asked, { paging, marketZone, now: new Date() });
       const ticket = ++latest.current;
+      // A link or a saved filter can ask for what needs the costs key: the answer is known.
+      if (!canSeeCosts && needsCosts(asked)) {
+        setLoading(false);
+        setFailure('costs-denied');
+        return;
+      }
       setLoading(true);
       setFailure(null);
       const result = await callApi<DeliveryCostsPage>(
         'GET',
-        `ordering/admin/delivery-costs?${request}`,
+        `reporting/admin/deliveries?${request}`,
       );
       if (ticket !== latest.current) return;
       if (result.ok && starting.current) {
@@ -222,13 +245,13 @@ export function DeliveryCostsList({
         if (code === 'validation.failed') {
           console.warn('delivery-costs.list-refused', details?.fields ?? []);
         }
-        setFailure(failureOf(status, code));
+        setFailure(failureOf(status, code, asked));
         return;
       }
       setAnswer(result.body);
       setCounts(result.body.counts);
     },
-    [paging, zone],
+    [paging, marketZone, canSeeCosts],
   );
 
   // A saved filter is a tab of its own: it does not narrow the counts of the built-in tabs.
@@ -236,10 +259,10 @@ export function DeliveryCostsList({
     savedId,
     live: liveCounts,
     load: async () => {
-      const request = queryString(DEFAULT_QUERY, { paging, zone, now: new Date() });
+      const request = queryString(DEFAULT_QUERY, { paging, marketZone, now: new Date() });
       const result = await callApi<DeliveryCostsPage>(
         'GET',
-        `ordering/admin/delivery-costs?${request}`,
+        `reporting/admin/deliveries?${request}`,
       );
       return result.ok ? result.body.counts : null;
     },
@@ -252,6 +275,11 @@ export function DeliveryCostsList({
     void load(queryNow.current);
   }, [load, queryKey]);
 
+  // A link is only a start: what the admin changed since does not come back on a reload.
+  useEffect(() => {
+    forgetInUrl(savedId === null ? queryNow.current : null);
+  }, [queryKey, savedId]);
+
   // A new tab, search, filter or sort is another list: the selection does not follow it.
   const listKey = JSON.stringify([
     query.tab,
@@ -261,7 +289,7 @@ export function DeliveryCostsList({
     query.sort,
     query.direction,
   ]);
-  const rows = answer?.deliveryCosts;
+  const rows = answer?.deliveries;
   const pageIds = useMemo(() => rows?.map((row) => row.sellerOrderId) ?? [], [rows]);
   const selection = useRowSelection(pageIds, SELECTION_MAX, listKey);
   const status = useListLoading(loading, answer !== null);
@@ -285,7 +313,7 @@ export function DeliveryCostsList({
 
   // A page past the end goes back to the last one that has rows.
   useEffect(() => {
-    if (answer === null || loading || failure !== null || answer.deliveryCosts.length > 0) return;
+    if (answer === null || loading || failure !== null || answer.deliveries.length > 0) return;
     if (mode === 'pages' && answer.page !== null && answer.page > 1) {
       const last = Math.max(1, Math.ceil((answer.total ?? 0) / answer.pageSize));
       goToPage(Math.min(last, answer.page - 1));
@@ -305,23 +333,50 @@ export function DeliveryCostsList({
   };
   const clearAll = () => {
     reset({ q: '', filters: {}, sellerId: null, cursors: [] });
-    forgetSellerInUrl();
   };
-  const withoutFilter = (field: (typeof FILTER_FIELDS)[number]): Filters =>
+  const withoutFilter = (field: FilterField): Filters =>
     Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== field));
 
-  const filterValue = (field: (typeof FILTER_FIELDS)[number]): string | null => {
-    const value = query.filters[field];
-    if (value === undefined) return null;
+  const today = marketToday(marketZone);
+  /** "24 Nov"; with its year when it is not this one. */
+  const day = (value: string) =>
+    (value.slice(0, 4) === today.slice(0, 4) ? kpiDayLabel : longDay)(value, locale);
+  const filterValue = (field: FilterField): string | null => {
+    const { filters } = query;
     switch (field) {
       case 'deliveryMethod':
-        return to(`delivery-method.${value}`);
-      case 'fleet':
-        return t(`fleet.${value}`);
-      case 'paid':
-        return ts(`date-preset.${value}`);
+        return filters.deliveryMethod === undefined
+          ? null
+          : to(`delivery-method.${filters.deliveryMethod}`);
+      case 'courier':
+      case 'fleet': {
+        const fleet = filters[field];
+        if (fleet === undefined) return null;
+        return fleet === 'not-recorded' ? t('not-recorded') : t(`fleet.${fleet}`);
+      }
+      case 'state':
+        return filters.state === undefined
+          ? null
+          : filters.state === 'not-recorded'
+            ? t('not-recorded')
+            : filters.state;
+      case 'freeDelivery':
+        return filters.freeDelivery === undefined ? null : t(`free-reason.${filters.freeDelivery}`);
+      case 'costStatus':
+        return filters.costStatus === undefined ? null : t(`cost-status.${filters.costStatus}`);
+      case 'paid': {
+        const { paid } = filters;
+        if (paid === undefined) return null;
+        if (isDatePreset(paid)) return ts(`date-preset.${paid}`);
+        const { from, to: last } = daysOf(paid) ?? { from: '', to: '' };
+        if (last === '') return t('filter.days-from', { from: day(from) });
+        if (from === '') return t('filter.days-to', { to: day(last) });
+        return from === last ? day(from) : t('filter.days', { from: day(from), to: day(last) });
+      }
     }
   };
+  /** A custom range of days is on, which a saved filter does not keep. */
+  const unsavedDays = query.filters.paid !== undefined && !isDatePreset(query.filters.paid);
   const route = routeSearch(query.q);
   const chips = [
     ...(route.kind === 'q' || route.kind === 'search'
@@ -357,13 +412,12 @@ export function DeliveryCostsList({
             }),
             onRemove: () => {
               change({ sellerId: null });
-              forgetSellerInUrl();
             },
           },
         ]),
   ].map((chip) => ({ ...chip, removeLabel: ts('chip-remove', { filter: chip.label }) }));
   const filtered = chips.length > 0;
-  const canSave = saved !== null && savedId === null && filtered;
+  const canSave = saved !== null && savedId === null && chips.length > (unsavedDays ? 1 : 0);
   // Without shipping's key the API ranks a cost sort by the newest payment instead: say so.
   const fellBack = answer?.costsAvailable === false && COST_SORTS.includes(query.sort);
   const shownSort = fellBack ? 'paid' : query.sort;
@@ -374,13 +428,12 @@ export function DeliveryCostsList({
   );
   const summary = [
     t(`tab.${query.tab}`),
-    ...chips
-      .filter((chip) => (FILTER_FIELDS as readonly string[]).includes(chip.key))
-      .map((chip) => chip.label),
+    ...chips.filter((chip) => chip.key in savableFilters(query.filters)).map((chip) => chip.label),
     ...(paging === 'pages' &&
     (query.sort !== DEFAULT_QUERY.sort || query.direction !== DEFAULT_QUERY.direction)
       ? [ts('saved.summary-sort', { field: `${sortField}, ${sortOrder}` })]
       : []),
+    ...(unsavedDays ? [t('filter.days-not-saved')] : []),
   ].join(' · ');
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
@@ -424,7 +477,7 @@ export function DeliveryCostsList({
   const skeleton = status.skeleton && failure === null;
   const firstLoadError = answer === null && failure === 'unavailable';
   const searchDown = failure === 'search-unavailable';
-  const shown = answer?.deliveryCosts ?? [];
+  const shown = answer?.deliveries ?? [];
   const wholePageTicked =
     shown.length > 0 &&
     !selection.allMatching &&
@@ -434,8 +487,37 @@ export function DeliveryCostsList({
       ? (answer?.total ?? 0) > shown.length
       : answer?.nextCursor !== null || query.cursors.length > 0;
   const start = (page - 1) * PAGE_SIZE;
+  const seesCosts = canSeeCosts && answer?.costsAvailable !== false;
+  // Without the cost figures those columns would be a wall of "Unavailable": the banner says why.
+  const shownColumns = seesCosts
+    ? columns
+    : columns.filter((column) => !COST_COLUMNS.includes(column));
 
-  const table = searchDown ? (
+  const costsDenied = failure === 'costs-denied';
+  const { finished = true, completeFrom = null } = answer?.history ?? {};
+
+  const table = costsDenied ? (
+    <Banner tone="info">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span>{t('costs-denied')}</span>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            change({
+              ...(query.tab === 'loss' ? { tab: 'all' as const } : {}),
+              filters: Object.fromEntries(
+                Object.entries(query.filters).filter(
+                  ([field]) => !(COST_FILTERS as readonly string[]).includes(field),
+                ),
+              ),
+            })
+          }
+        >
+          {t('costs-denied-action')}
+        </Button>
+      </div>
+    </Banner>
+  ) : searchDown ? (
     <Banner tone="critical">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span>{t('error.search-unavailable')}</span>
@@ -448,6 +530,15 @@ export function DeliveryCostsList({
     <div className="flex flex-col gap-4">
       {answer !== null && !answer.costsAvailable && failure === null ? (
         <Banner tone="info">{t('costs-unavailable')}</Banner>
+      ) : null}
+      {!finished && failure === null ? (
+        <Banner tone="attention" title={t('report.history.title')}>
+          <p>
+            {completeFrom === null
+              ? t('history-not-started')
+              : t('history-from', { day: longDay(completeFrom, locale) })}
+          </p>
+        </Banner>
       ) : null}
       {mode === 'pages' && (answer?.total ?? 0) > MAX_PAGED_ROWS ? (
         <Banner tone="info">{t('too-many', { limit: number(MAX_PAGED_ROWS) })}</Banner>
@@ -477,14 +568,8 @@ export function DeliveryCostsList({
       <div ref={listTop} tabIndex={-1} className="outline-none">
         <DeliveryCostsTable
           rows={shown}
-          // Without the cost figures those columns would be a wall of "Unavailable": the banner says why.
-          columns={
-            answer?.costsAvailable === false
-              ? columns.filter((column) => !COST_COLUMNS.includes(column))
-              : columns
-          }
+          columns={shownColumns}
           zone={zone}
-          costsAvailable={answer?.costsAvailable === true}
           empty={empty}
           skeletonRows={skeleton ? listSkeletonRowCount(PAGE_SIZE) : undefined}
           // Rows kept after a failed refresh belong to another list than the query: no actions.
@@ -504,7 +589,8 @@ export function DeliveryCostsList({
             query={query}
             paging={paging}
             zone={zone}
-            columns={columns}
+            marketZone={marketZone}
+            columns={shownColumns}
           />
         ),
       }}
@@ -518,11 +604,18 @@ export function DeliveryCostsList({
           else openSavedTab(id, queryOf(filter.payload, paging));
         },
         items: [
-          ...TABS.map((view) => ({
-            id: view,
-            label: `${t(`tab.${view}`)}${counts === null ? '' : ` (${number(tabCount(counts, view))})`}`,
-            ...(t.has(`tab-title.${view}`) ? { title: t(`tab-title.${view}`) } : {}),
-          })),
+          // Loss stays while a link has it open, so that the tab on show is always in the row.
+          ...TABS.filter((view) => view !== 'loss' || canSeeCosts || query.tab === 'loss').map(
+            (view) => {
+              // A count that could not be read is left out, never shown as zero.
+              const count = counts === null ? null : tabCount(counts, view);
+              return {
+                id: view,
+                label: `${t(`tab.${view}`)}${count === null ? '' : ` (${number(count)})`}`,
+                ...(t.has(`tab-title.${view}`) ? { title: t(`tab-title.${view}`) } : {}),
+              };
+            },
+          ),
           ...(saved?.items ?? []).map((item) => ({ id: item.id, label: item.name })),
         ],
         manage:
@@ -557,6 +650,9 @@ export function DeliveryCostsList({
         panel: (close) => (
           <DeliveryCostsFilterPanel
             filters={query.filters}
+            states={answer?.states ?? []}
+            today={today}
+            costsAvailable={seesCosts}
             onApply={(filters) => change({ filters })}
             close={close}
           />
@@ -571,7 +667,7 @@ export function DeliveryCostsList({
                   sort={query.sort}
                   direction={query.direction}
                   onChange={(sort, direction) => change({ sort, direction })}
-                  costsAvailable={answer?.costsAvailable !== false}
+                  costsAvailable={seesCosts}
                 />
               ),
             },
@@ -601,7 +697,7 @@ export function DeliveryCostsList({
           : null
       }
       failure={
-        failure === null || searchDown
+        failure === null || searchDown || costsDenied
           ? null
           : failure === 'refused'
             ? { message: t('error.refused') }
@@ -615,7 +711,7 @@ export function DeliveryCostsList({
       status={status}
       loadingLabel={t('loading')}
       slowLabel={tl('slow')}
-      ready={answer !== null || searchDown}
+      ready={answer !== null || searchDown || costsDenied}
       dialogs={
         saved === null ? undefined : (
           <SalesSavedViews
@@ -639,7 +735,7 @@ export function DeliveryCostsList({
       }
       table={table}
       pagination={
-        answer !== null && answer.deliveryCosts.length > 0 && failure === null
+        answer !== null && answer.deliveries.length > 0 && failure === null
           ? {
               mode,
               page,
@@ -648,13 +744,13 @@ export function DeliveryCostsList({
               total:
                 mode === 'pages'
                   ? Math.min(answer.total ?? 0, MAX_PAGED_ROWS)
-                  : openTotal(page, answer.deliveryCosts.length, answer.nextCursor !== null),
+                  : openTotal(page, answer.deliveries.length, answer.nextCursor !== null),
               maxRows: mode === 'pages' ? MAX_PAGED_ROWS : OPEN_ENDED,
               range:
                 mode === 'pages' && answer.total !== null
                   ? to('range', {
                       from: number(start + 1),
-                      to: number(start + answer.deliveryCosts.length),
+                      to: number(start + answer.deliveries.length),
                       total: number(answer.total),
                     })
                   : '',

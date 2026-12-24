@@ -26,7 +26,7 @@ import { historyOf } from './delivery-report-flow';
 import type { DeliveryListReader, DeliveryListScope } from './ports/delivery-list-reader';
 import type { DeliveryListLabels } from './ports/delivery-report-labels';
 import type { DeliveryReportReader } from './ports/delivery-report-reader';
-import type { MarketZone } from './ports/market-zone';
+import type { MarketRegions, MarketZone } from './ports/market-zone';
 
 const logger = new Logger('DeliveryList');
 
@@ -36,6 +36,7 @@ export interface DeliveryListDependencies {
   readonly report: Pick<DeliveryReportReader, 'backfill'>;
   readonly labels: DeliveryListLabels;
   readonly zone: MarketZone;
+  readonly regions: MarketRegions;
   /** Answers whether the caller holds `shipping.carrier-delivery.view`. */
   readonly costsProbe: PermissionProbe;
 }
@@ -85,6 +86,8 @@ export interface DeliveryListPage {
   readonly searchCapped: boolean;
   readonly searchScope: 'customers-and-stores' | 'stores' | null;
   readonly costsAvailable: boolean;
+  /** The states the filter `state` can name in this Market. */
+  readonly states: readonly string[];
   /** Whether the older deliveries are all here, as in the report. */
   readonly history: DeliveryHistory;
 }
@@ -319,6 +322,7 @@ export async function listDeliveries(
     searchCapped,
     searchScope,
     costsAvailable: costs,
+    states: deps.regions.regionsOf(market),
     history: historyOf(backfill, zone),
   });
 }

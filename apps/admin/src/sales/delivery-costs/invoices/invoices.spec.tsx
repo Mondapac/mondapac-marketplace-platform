@@ -376,6 +376,27 @@ describe('the check page', () => {
     await waitFor(() => expect(asked('GET', `${ONE}/lines?`).length).toBe(before + 1));
   });
 
+  it('says when the figures could not be read again, and reads them on Try again', async () => {
+    let down = false;
+    serve((method, path) => {
+      if (method === 'POST') return ok({ undecidedCount: 9, changedCount: 1, skipped: [] });
+      return down && path === ONE ? refused('network', 0) : undefined;
+    });
+    check();
+    await rowOf('MP-7K3D-9QX1-1');
+    expect(screen.queryByText(/could not be updated/)).toBeNull();
+
+    down = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Dispute: MP-7K3D-9QX1-1' }));
+    const banner = (await screen.findByText(/could not be updated/)).closest('[role="alert"]');
+    // The figures read before stay on the page.
+    expect(screen.getByRole('heading', { level: 1, name: DETAIL.number })).toBeTruthy();
+
+    down = false;
+    fireEvent.click(within(banner as HTMLElement).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(/could not be updated/)).toBeNull());
+  });
+
   it('is read-only without the manage key', async () => {
     check({ canManage: false, canOpenOrders: false });
     const row = within(await rowOf('MP-7K3D-9QX1-1'));
@@ -444,7 +465,7 @@ describe('Add invoice', () => {
         'Uber Direct · 153 rows. We remember this for the next Uber Direct file.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Column 6')).toBeTruthy();
+    expect(screen.getByText('Column 6 (no heading)')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Check invoice' }));
     expect(screen.getByText('Choose the column with the amount.')).toBeTruthy();
     type('Use Delivery ID as', 'courierReference');

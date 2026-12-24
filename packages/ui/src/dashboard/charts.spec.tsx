@@ -141,6 +141,25 @@ describe('LineAreaChart', () => {
     expect(container.textContent).toContain('Paid: A$');
     expect(container.textContent).toContain('Cost: A$');
   });
+  it('marks a period of one day with a dot for each measure', () => {
+    const { container } = render(
+      <LineAreaChart
+        title="Paid and cost"
+        points={pts.slice(0, 1)}
+        compare={prev.slice(0, 1)}
+        compareAs="measure"
+        seriesLabel="Paid"
+        compareLabel="Cost"
+        formatValue={money}
+        labels={labels}
+      />,
+    );
+    // One point makes no line: without its dot a measure would not be on the chart at all.
+    expect(container.querySelectorAll('circle.fill-chart-cat-5')).toHaveLength(1);
+    expect(container.querySelectorAll('circle')).toHaveLength(2);
+    expect(container.querySelector('[data-chart-gap]')).toBeNull();
+    expect(container.innerHTML).not.toContain('NaN');
+  });
   it('draws the current line and a dashed compare line with a legend', () => {
     const { container } = render(chart());
     expect(screen.getByRole('img', { name: 'GMV' })).toBeTruthy();

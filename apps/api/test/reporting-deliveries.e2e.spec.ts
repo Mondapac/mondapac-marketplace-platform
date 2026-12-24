@@ -305,6 +305,7 @@ describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code)
       searchCapped: false,
       searchScope: null,
       costsAvailable: true,
+      states: code === 'AU' ? ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'] : ['ZA', 'ZB'],
       history: { finished: false, completeFrom: '2026-11-25' },
     });
     expect(reads).toMatchObject([

@@ -10,18 +10,21 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { formatMoney } from '../../pricing/format.ts';
 import { known } from '../../sellers/format.ts';
 import { FallbackId } from '../../orders/fallback-id.tsx';
+import { shortId } from '../../shared/short-id.ts';
 import { EmptyWord, MoneyCell, OrderLink, StoreCell, TimeCell } from '../cells.tsx';
 import { CustomerCell } from '../customer-cell.tsx';
 import { MONEY_COLUMNS, type OptionalColumn } from './delivery-costs-columns.ts';
+import { signedMinor } from './report/report-format.ts';
 import {
   DELIVERY_METHODS,
   FLEETS,
-  NO_NET_STATUSES,
+  FREE_DELIVERY,
+  NO_RESULT_STATUSES,
   STAGES,
   type DeliveryCostRow,
+  type DeliveryCosts,
 } from './delivery-costs-types.ts';
 
 const STAGE_TONE: Record<string, BadgeTone> = {
@@ -59,48 +62,56 @@ function StageCell({ row }: { readonly row: DeliveryCostRow }) {
   );
 }
 
-/** The platform's net on the delivery; a loss is said in words and marked, not by colour alone. */
-function NetCell({
-  row,
-  available,
+/** A muted word for a value that is not there; `title` says why. */
+function Word({ text, title }: { readonly text: string; readonly title?: string }) {
+  return (
+    <EmptyWord>
+      <span title={title}>{text}</span>
+    </EmptyWord>
+  );
+}
+
+/** What the courier cost, or the result: the amount, or the words for why there is none. */
+function CostCell({
+  costs,
+  column,
 }: {
-  readonly row: DeliveryCostRow;
-  readonly available: boolean;
+  readonly costs: DeliveryCosts;
+  readonly column: 'courier-cost' | 'result';
 }) {
   const t = useTranslations('delivery-costs');
   const locale = useLocale();
-  const reason = NO_NET_STATUSES.find((value) => value === row.netStatus);
-  if (available && row.net === null && reason !== undefined) {
-    return (
-      <EmptyWord>
-        <span className="whitespace-nowrap" title={t(`no-net-title.${reason}`)}>
-          {t(`no-net.${reason}`)}
-        </span>
-      </EmptyWord>
+  const money = column === 'result' ? costs.result : costs.courierCost;
+  if (money === null) {
+    const reason = NO_RESULT_STATUSES.find((value) => value === costs.status);
+    return reason === undefined ? (
+      <Word text={t('not-available')} title={t('not-available-title')} />
+    ) : (
+      <Word
+        text={t(`${column === 'result' ? 'no-result' : 'no-cost'}.${reason}`)}
+        title={t(`no-result-title.${reason}`)}
+      />
     );
   }
-  if (!available || row.net === null) {
+  if (column === 'result') {
+    // A loss is said in words and marked, not by the sign or a colour alone.
     return (
-      <EmptyWord>
-        <span className="whitespace-nowrap" title={t('not-available-title')}>
-          {t('not-available')}
+      <span className="inline-flex flex-col items-start gap-1 lg:items-end">
+        <span className="font-medium whitespace-nowrap tabular-nums">
+          {signedMinor(money.amount, money.currency, locale)}
         </span>
-      </EmptyWord>
-    );
-  }
-  // The net can be below zero (the platform lost money): `formatMoney` takes magnitudes only, so
-  // the sign is written here, as a real minus, and the loss is also said in words.
-  const loss = row.net.amount.startsWith('-');
-  return (
-    <span className="inline-flex flex-col items-end gap-1">
-      <span className="font-medium whitespace-nowrap tabular-nums">
-        {loss ? '\u2212' : ''}
-        {formatMoney(
-          { ...row.net, amount: loss ? row.net.amount.slice(1) : row.net.amount },
-          locale,
-        )}
+        {money.amount.startsWith('-') ? <Badge tone="critical">{t('loss')}</Badge> : null}
       </span>
-      {loss ? <Badge tone="critical">{t('loss')}</Badge> : null}
+    );
+  }
+  return (
+    <span className="inline-flex flex-col items-start lg:items-end">
+      <MoneyCell money={money} />
+      {costs.status === 'estimate' ? (
+        <span className="text-xs text-fg-muted" title={t('estimate-title')}>
+          {t('estimate')}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -109,14 +120,12 @@ function NetCell({
  * The deliveries of one page, from one column definition (`SuperTable`): a box to select the row,
  * the order reference, the stage, then the columns the admin chose in their order, and the row
  * Actions menu last. From 1024 px a table; below it each delivery is a card with labelled lines.
- * The fallback, absorbed, fees and net columns come from shipping: when `costsAvailable` is false
- * they say "Not available" and never a zero.
+ * A value that is missing is said in words, never as a zero.
  */
 export function DeliveryCostsTable({
   rows,
   columns,
   zone,
-  costsAvailable,
   selection,
   empty,
   skeletonRows,
@@ -125,8 +134,6 @@ export function DeliveryCostsTable({
   readonly rows: readonly DeliveryCostRow[];
   readonly columns: readonly OptionalColumn[];
   readonly zone: string;
-  /** False when shipping's side of the page could not be read. */
-  readonly costsAvailable: boolean;
   readonly selection: RowSelectionState;
   readonly empty?: ReactNode;
   /** The first load: this many skeleton rows in place of `rows` and `empty`. */
@@ -135,65 +142,97 @@ export function DeliveryCostsTable({
 }) {
   const t = useTranslations('delivery-costs');
   const to = useTranslations('orders');
+  const locale = useLocale();
   const fleetName = useFleetName();
-  const unavailable = (
-    <EmptyWord>
-      <span className="whitespace-nowrap" title={t('not-available-title')}>
-        {t('not-available')}
-      </span>
-    </EmptyWord>
-  );
-  /** Shipping's money: not available without shipping's side, none when nothing was paid beyond. */
-  const extraMoney = (row: DeliveryCostRow, value: 'absorbed' | 'feesPaid'): ReactNode => {
-    if (!costsAvailable || row.extra === null) return unavailable;
-    const money = row.extra[value];
-    return money === null ? (
-      <EmptyWord>{t('none')}</EmptyWord>
-    ) : (
-      <MoneyCell money={money} zeroWord={t('none')} />
-    );
+  const unavailable = <Word text={t('not-available')} title={t('not-available-title')} />;
+  const notRecorded = <Word text={t('not-recorded')} />;
+  const none = t('none');
+  /** The columns that need the costs key; without the figures they say so, never a zero. */
+  const costContent = (column: OptionalColumn, costs: DeliveryCosts | null): ReactNode => {
+    if (costs === null) return unavailable;
+    const { fallback } = costs;
+    switch (column) {
+      case 'courier':
+        return costs.courier === null ? (
+          notRecorded
+        ) : (
+          <span className="break-words">{fleetName(costs.courier)}</span>
+        );
+      case 'courier-cost':
+      case 'result':
+        return <CostCell costs={costs} column={column} />;
+      case 'fleet-price':
+        return costs.fleetPrice === null ? notRecorded : <MoneyCell money={costs.fleetPrice} />;
+      case 'margin':
+        return costs.margin === null
+          ? notRecorded
+          : signedMinor(costs.margin.amount, costs.margin.currency, locale);
+      case 'fallback':
+        if (fallback === null) return <EmptyWord>{t('no-fallback')}</EmptyWord>;
+        return (
+          <div className="flex min-w-0 flex-col items-start gap-1">
+            <span className="break-words">{fleetName(fallback.fleet)}</span>
+            {fallback.price === null ? (
+              <EmptyWord>{t('price-unreadable')}</EmptyWord>
+            ) : (
+              <MoneyCell money={fallback.price} />
+            )}
+          </div>
+        );
+      case 'absorbed':
+        if (fallback === null) return <EmptyWord>{none}</EmptyWord>;
+        return fallback.absorbed === null ? (
+          <Word text={t('no-result.unknown')} title={t('no-result-title.unknown')} />
+        ) : (
+          <MoneyCell money={fallback.absorbed} zeroWord={none} />
+        );
+      case 'fees':
+        return <MoneyCell money={costs.fees} zeroWord={none} />;
+      case 'credited-by-mistake':
+        return <MoneyCell money={costs.creditedByMistake} zeroWord={none} />;
+      default:
+        return null;
+    }
   };
   const content = (column: OptionalColumn, row: DeliveryCostRow): ReactNode => {
     switch (column) {
       case 'store':
         return <StoreCell storeName={row.storeName} sellerId={row.sellerId} />;
       case 'customer':
-        return <CustomerCell customer={row.customer} accountId={row.accountId} />;
+        return row.customer === null && row.accountId === null ? (
+          <Word text={t('not-available')} />
+        ) : (
+          <CustomerCell customer={row.customer} accountId={row.accountId ?? ''} />
+        );
       case 'paid':
         return <TimeCell at={row.paidAt} zone={zone} />;
       case 'delivery':
         return to(`delivery-method.${known(row.deliveryMethod, DELIVERY_METHODS)}`);
+      case 'state':
+        return row.state ?? notRecorded;
       case 'fleet':
-        return <span className="break-words">{fleetName(row.fleet)}</span>;
-      case 'fleet-price':
-        return row.fleetPrice === null ? unavailable : <MoneyCell money={row.fleetPrice} />;
-      case 'margin':
-        return row.margin === null ? unavailable : <MoneyCell money={row.margin} />;
+        return row.fleet === null ? (
+          notRecorded
+        ) : (
+          <span className="break-words">{fleetName(row.fleet)}</span>
+        );
+      case 'delivery-price':
+        return <MoneyCell money={row.deliveryPrice} />;
+      case 'free-delivery':
+        return <MoneyCell money={row.freeDelivery} zeroWord={none} />;
+      case 'free-delivery-reason': {
+        if (/^0+$/.test(row.freeDelivery.amount)) return <EmptyWord>{none}</EmptyWord>;
+        const reason = FREE_DELIVERY.find((value) => value === row.freeDeliveryReason);
+        return reason === undefined ? notRecorded : t(`free-reason.${reason}`);
+      }
+      case 'refunded':
+        return <MoneyCell money={row.refunded} zeroWord={none} />;
       case 'buyer-paid':
         return <MoneyCell money={row.buyerPaid} />;
-      case 'fallback': {
-        if (!costsAvailable || row.extra === null) return unavailable;
-        const extra = row.extra;
-        if (extra.fallbackFleet === null) return <EmptyWord>{t('no-fallback')}</EmptyWord>;
-        return (
-          <div className="flex min-w-0 flex-col items-start gap-1">
-            <span className="break-words">{fleetName(extra.fallbackFleet)}</span>
-            {extra.bookedPrice === null ? (
-              <EmptyWord>{t('price-unreadable')}</EmptyWord>
-            ) : (
-              <MoneyCell money={extra.bookedPrice} />
-            )}
-          </div>
-        );
-      }
-      case 'absorbed':
-        return extraMoney(row, 'absorbed');
-      case 'fees':
-        return extraMoney(row, 'feesPaid');
-      case 'net':
-        return <NetCell row={row} available={costsAvailable} />;
       case 'seller-order':
-        return <FallbackId id={row.sellerOrderId} label={row.reference} />;
+        return <FallbackId id={row.sellerOrderId} label={shortId(row.sellerOrderId)} />;
+      default:
+        return costContent(column, row.costs);
     }
   };
 
@@ -202,57 +241,61 @@ export function DeliveryCostsTable({
       id: 'order',
       header: t('col.order'),
       primary: true,
-      cell: (row) => <OrderLink orderId={row.orderId} reference={row.reference} />,
+      cell: (row) => (
+        <OrderLink orderId={row.orderId} reference={row.reference ?? shortId(row.orderId)} short />
+      ),
     },
     { id: 'stage', header: t('col.stage'), corner: true, cell: (row) => <StageCell row={row} /> },
     ...columns.map((column): SuperColumn<DeliveryCostRow> => ({
       id: column,
       header: t(`col.${column}`),
       numeric: MONEY_COLUMNS.includes(column),
-      // A store name keeps a readable width when the money columns are crowded.
+      // A store name keeps a readable width when the money columns are crowded, and the name of a
+      // money column goes on two lines before its amounts push the next column out of sight.
       ...(column === 'store' ? { headClassName: 'lg:min-w-28' } : {}),
+      ...(MONEY_COLUMNS.includes(column) ? { headClassName: 'lg:whitespace-normal' } : {}),
       ...(column === 'paid' ? { skeleton: 'date' as const } : {}),
       cell: (row) => content(column, row),
     })),
   ];
 
   return (
-    <SuperTable<DeliveryCostRow>
-      caption={t('title')}
-      rows={rows}
-      rowId={(row) => row.sellerOrderId}
-      rowName={(row) => t('row-name', { id: row.reference })}
-      columns={defs}
-      rowLink={{
-        href: (row) => `/orders/${encodeURIComponent(row.orderId)}`,
-        primaryHasLink: true,
-      }}
-      selection={{
-        state: selection,
-        labels: {
-          page: t('select.page'),
-          pageShort: t('select.page-short'),
-          row: (name) => t('select.row', { name }),
-        },
-      }}
-      actions={{
-        header: t('actions.header'),
-        label: (name) => t('actions.for', { name }),
-        items: actions,
-      }}
-      empty={empty}
-      {...(skeletonRows === undefined ? {} : { skeletonRows })}
-      // The money columns are narrow, so the table gets the width of its columns and no more:
-      // seven fit a 1280 px screen without a sideways scroll, with or without the cost figures.
-      minWidthClass={
-        columns.length > 9
-          ? 'lg:min-w-480'
-          : columns.length > 7
-            ? 'lg:min-w-320'
-            : columns.length > 4
-              ? 'lg:min-w-240'
+    // Ten columns, seven of them amounts: with less space between them Result, the last one, stays
+    // in sight on a 1280 px screen beside the menu.
+    <div className="lg:[&_td]:px-2 lg:[&_th]:px-2">
+      <SuperTable<DeliveryCostRow>
+        caption={t('title')}
+        rows={rows}
+        rowId={(row) => row.sellerOrderId}
+        rowName={(row) => t('row-name', { id: row.reference ?? shortId(row.orderId) })}
+        columns={defs}
+        rowLink={{
+          href: (row) => `/orders/${encodeURIComponent(row.orderId)}`,
+          primaryHasLink: true,
+        }}
+        selection={{
+          state: selection,
+          labels: {
+            page: t('select.page'),
+            pageShort: t('select.page-short'),
+            row: (name) => t('select.row', { name }),
+          },
+        }}
+        actions={{
+          header: t('actions.header'),
+          label: (name) => t('actions.for', { name }),
+          items: actions,
+        }}
+        empty={empty}
+        {...(skeletonRows === undefined ? {} : { skeletonRows })}
+        minWidthClass={
+          columns.length > 12
+            ? 'lg:min-w-480'
+            : columns.length > 8
+              ? 'lg:min-w-320'
               : 'lg:min-w-240'
-      }
-    />
+        }
+      />
+    </div>
   );
 }

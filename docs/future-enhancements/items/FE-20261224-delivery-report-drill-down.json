@@ -2,10 +2,10 @@
   "id": "FE-20261224-delivery-report-drill-down",
   "area": "admin",
   "title": "Delivery cost report: open the deliveries behind a figure",
-  "desc": "The counts of deliveries waiting for a courier or with an unknown cost, and the rows of the Breakdown table, are plain text, and View deliveries opens the list without the report's days. They become links once the Deliveries list can filter by cost status, courier, state and a custom paid range.",
+  "desc": "The counts of deliveries waiting for a courier or with an unknown cost, and the rows of the Breakdown table, are plain text, and View deliveries opens the list without the report's days. They become links once the Deliveries list can filter by cost status, courier, state and a custom paid range. Done in PR 2.4 (24 Dec 2026): the counts, the breakdown rows, the free delivery reasons, the days of the chart and View deliveries open their rows.",
   "src": "Delivery cost report PR 2.1 (docs/modules/reporting/notes.md)",
   "date": "2026-12-24",
   "trig": "PR 2.4 adds those filters to the Deliveries list",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

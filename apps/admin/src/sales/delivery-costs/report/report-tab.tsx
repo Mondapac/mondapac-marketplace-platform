@@ -119,6 +119,7 @@ export function ReportTab({
   zone,
   canExport,
   canOpenOrders,
+  canOpenRows,
   tabs,
 }: {
   readonly title: string;
@@ -129,6 +130,7 @@ export function ReportTab({
   readonly zone: string;
   readonly canExport: boolean;
   readonly canOpenOrders: boolean;
+  readonly canOpenRows: boolean;
   readonly tabs: ReactNode;
 }) {
   const t = useTranslations('delivery-costs');
@@ -167,6 +169,7 @@ export function ReportTab({
                 report={result.value}
                 selection={selection}
                 canOpenOrders={canOpenOrders}
+                canOpenRows={canOpenRows}
               />
             );
           }}
