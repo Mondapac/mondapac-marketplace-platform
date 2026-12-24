@@ -30128,6 +30128,20 @@
             "text": "Offers waiting for their first publication, oldest first.",
             "points": [],
             "related": []
+          },
+          {
+            "label": "Promotions",
+            "text": "Discounts that sellers create or change, longest waiting first. Open one to see its rule, products and seller, then approve it or reject it with a reason.",
+            "points": [
+              "“Not live until approved” means buyers do not get the discount yet. “Live now” means they do.",
+              "A rejected promotion cannot be started again. The seller sees your reason and note."
+            ],
+            "related": [
+              {
+                "label": "Promotions",
+                "href": "/promotions"
+              }
+            ]
           }
         ]
       },
@@ -34564,7 +34578,8 @@
           "done": "File downloaded",
           "too-large": "More than {max} promotions match. Narrow the filter and export again.",
           "unavailable": "The file could not be made. Try again in a moment."
-        }
+        },
+        "no-access": "You do not have access to the review of promotions."
       }
     }
   }
