@@ -206,7 +206,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     clock,
   });
   const BANK_DATE = T0.add({ hours: 24 * 7 });
-  const leadDays = markets.get(market.marketId)!.commissionPayouts!.sellerDisputeLeadDays;
+  const leadDays = markets.get(market.marketId).commissionPayouts!.sellerDisputeLeadDays;
   /** The end of the day, in `zone`, the Market's lead days before the bank's date. */
   const ownDeadline = (zone: string) =>
     BANK_DATE.toZonedDateTimeISO(zone)
