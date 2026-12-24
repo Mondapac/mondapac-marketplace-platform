@@ -1213,7 +1213,9 @@ export class ActivityChangeBody {
 export class ActivityItemBody {
   @ApiProperty({ format: 'uuid', description: 'Also the cursor of the next page.' }) id!: string;
   @ApiProperty({ format: 'date-time' }) at!: string;
-  @ApiProperty({ enum: ['created', 'edited', 'paused', 'resumed', 'budget-changed'] })
+  @ApiProperty({
+    enum: ['created', 'edited', 'paused', 'stopped-for-budget', 'resumed', 'budget-changed'],
+  })
   kind!: string;
   @ApiProperty({ nullable: true, type: String }) byDisplayName!: string | null;
   @ApiProperty({ enum: ['member', 'platform', 'system'] }) byKind!: string;

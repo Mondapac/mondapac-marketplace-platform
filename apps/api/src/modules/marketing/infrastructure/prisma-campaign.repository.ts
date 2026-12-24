@@ -3,10 +3,13 @@ import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   CampaignCriteria,
+  CampaignLink,
   CampaignRepository,
   CampaignRow,
   CampaignWindow,
+  WatchedCampaign,
 } from '../application/ports/campaign.repository';
+import type { BudgetLevel } from '../domain/budget';
 import type {
   CampaignGoal,
   CampaignKind,
@@ -34,13 +37,25 @@ const toRecord = (row: Row): CampaignRecord => ({
   currency: row.currency,
   zones: row.zones,
   status: row.status as CampaignStatus,
+  spend: {
+    minor: row.spentMinor,
+    level: row.budgetLevel as BudgetLevel,
+    checkedAt: row.spentCheckedAt === null ? null : fromDate(row.spentCheckedAt),
+  },
   version: row.version,
   createdByAccountId: row.createdByAccountId as Id<'Account'>,
   createdAt: fromDate(row.createdAt),
   updatedAt: fromDate(row.updatedAt),
 });
 
-/** The columns a change may write. */
+type LinkRow = Prisma.MarketingCampaignPromotionGetPayload<object>;
+const toLink = (row: LinkRow): CampaignLink => ({
+  promotionId: row.promotionId as Id<'Promotion'>,
+  fromMinor: row.spentFromMinor,
+  spentMinor: row.spentMinor,
+});
+
+/** The columns a change may write; the spend is the budget check's. */
 const editable = (campaign: CampaignRecord) => ({
   name: campaign.name,
   goal: campaign.goal,
@@ -202,16 +217,12 @@ export class PrismaCampaignRepository implements CampaignRepository {
     return rows.map(toRecord);
   }
 
-  async promotionIdsOf(
-    market: MarketContext,
-    id: Id<'Campaign'>,
-  ): Promise<readonly Id<'Promotion'>[]> {
+  async linksOf(market: MarketContext, id: Id<'Campaign'>): Promise<readonly CampaignLink[]> {
     const rows = await this.prisma.tx(market).marketingCampaignPromotion.findMany({
       where: { marketId: market.marketId, campaignId: id },
       orderBy: [{ addedAt: 'asc' }, { promotionId: 'asc' }],
-      select: { promotionId: true },
     });
-    return rows.map((row) => row.promotionId as Id<'Promotion'>);
+    return rows.map(toLink);
   }
 
   async changePromotions(
@@ -219,15 +230,23 @@ export class PrismaCampaignRepository implements CampaignRepository {
     id: Id<'Campaign'>,
     change: Parameters<CampaignRepository['changePromotions']>[2],
   ): Promise<boolean> {
-    const links = this.prisma.tx(market).marketingCampaignPromotion;
+    const tx = this.prisma.tx(market);
+    const links = tx.marketingCampaignPromotion;
     if (change.removed.length > 0) {
-      await links.deleteMany({
-        where: {
-          marketId: market.marketId,
-          campaignId: id,
-          promotionId: { in: [...change.removed] },
-        },
-      });
+      const where = {
+        marketId: market.marketId,
+        campaignId: id,
+        promotionId: { in: [...change.removed] },
+      };
+      const { _sum } = await links.aggregate({ where, _sum: { spentMinor: true } });
+      await links.deleteMany({ where });
+      // The caller's unit already holds the campaign's row, so no budget check writes between.
+      if (_sum.spentMinor !== null && _sum.spentMinor > 0n) {
+        await tx.marketingCampaign.updateMany({
+          where: { marketId: market.marketId, id },
+          data: { spentUnlinkedMinor: { increment: _sum.spentMinor } },
+        });
+      }
     }
     if (change.added.length === 0) return true;
     // ON CONFLICT DO NOTHING: a promotion of another campaign is counted, not an aborted unit.
@@ -243,5 +262,54 @@ export class PrismaCampaignRepository implements CampaignRepository {
       skipDuplicates: true,
     });
     return count === change.added.length;
+  }
+
+  async watched(
+    market: MarketContext,
+    window: Parameters<CampaignRepository['watched']>[1],
+    limit: number,
+  ): Promise<readonly WatchedCampaign[]> {
+    const rows = await this.prisma.tx(market).marketingCampaign.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'PLANNED',
+        startsAt: { lte: toDate(window.startedBy) },
+        endsAt: { gt: toDate(window.endsAfter) },
+        ...(window.after === null ? {} : { id: { gt: window.after } }),
+      },
+      include: { promotions: { orderBy: { promotionId: 'asc' } } },
+      orderBy: { id: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => ({
+      campaign: toRecord(row),
+      unlinkedMinor: row.spentUnlinkedMinor,
+      links: row.promotions.map(toLink),
+    }));
+  }
+
+  async recordSpend(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+    version: number,
+    reading: Parameters<CampaignRepository['recordSpend']>[3],
+  ): Promise<boolean> {
+    const tx = this.prisma.tx(market);
+    const { count } = await tx.marketingCampaign.updateMany({
+      where: { marketId: market.marketId, id, version },
+      data: {
+        spentMinor: reading.spentMinor,
+        budgetLevel: reading.level,
+        spentCheckedAt: toDate(reading.at),
+      },
+    });
+    if (count !== 1) return false;
+    for (const link of reading.links) {
+      await tx.marketingCampaignPromotion.updateMany({
+        where: { marketId: market.marketId, campaignId: id, promotionId: link.promotionId },
+        data: { spentFromMinor: link.fromMinor, spentMinor: link.spentMinor },
+      });
+    }
+    return true;
   }
 }

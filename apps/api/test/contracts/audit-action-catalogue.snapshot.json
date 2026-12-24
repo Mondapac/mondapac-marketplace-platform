@@ -3294,6 +3294,18 @@
     }
   },
   {
+    "action": "marketing.campaign.ended",
+    "targetType": "marketing.campaign",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "endsAt": "instant"
+    },
+    "after": {
+      "endsAt": "instant"
+    }
+  },
+  {
     "action": "marketing.campaign.promotions-changed",
     "targetType": "marketing.campaign",
     "targetId": "id",
@@ -4413,6 +4425,20 @@
       "status": "enumOf(pending-approval|active|paused|rejected)"
     },
     "after": {
+      "pausedBy": "enumOf(admin|seller)",
+      "status": "enumOf(pending-approval|active|paused|rejected)"
+    }
+  },
+  {
+    "action": "promotions.promotion.stopped-for-budget",
+    "targetType": "promotions.promotion",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": {
+      "status": "enumOf(pending-approval|active|paused|rejected)"
+    },
+    "after": {
+      "campaignId": "id",
       "pausedBy": "enumOf(admin|seller)",
       "status": "enumOf(pending-approval|active|paused|rejected)"
     }
@@ -7082,10 +7108,10 @@
     "targetId": "enumOf(admin-alerts-urgent)",
     "actors": ["authenticated"],
     "before": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert), max 18)"
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 19)"
     },
     "after": {
-      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert), max 18)",
+      "kinds": "listOf(enumOf(seller-refund-limit-reached|assistant-spend-cap-reached|ai-in-house-rolled-back|language-turned-off|page-schedule-alert|push-delivery-failing|system-request-overdue|offer-queue-backlog|price-hold-opened|delivery-fallback-over-cap|seller-review-alert|review-reported|review-held|seller-file-submitted|seller-certificate-submitted|product-revision-submitted|platform-import-finished|slider-alert|campaign-budget-alert), max 19)",
       "version": "integer"
     }
   }

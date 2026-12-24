@@ -78,6 +78,16 @@ export const CampaignUnscheduled = defineAuditAction({
   after: { status },
 });
 
+/** An admin ended a running campaign now. Its promotions go on by their own terms. */
+export const CampaignEnded = defineAuditAction({
+  action: 'marketing.campaign.ended',
+  targetType: CAMPAIGN_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { endsAt: auditField.instant() },
+  after: { endsAt: auditField.instant() },
+});
+
 export const CampaignDeleted = defineAuditAction({
   action: 'marketing.campaign.deleted',
   targetType: CAMPAIGN_TARGET,
@@ -124,6 +134,7 @@ export const MARKETING_AUDIT_ACTIONS = [
   CampaignEdited,
   CampaignScheduled,
   CampaignUnscheduled,
+  CampaignEnded,
   CampaignDeleted,
   CampaignPromotionsChanged,
   OccasionDatesConfirmed,
