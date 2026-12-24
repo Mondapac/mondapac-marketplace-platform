@@ -9,7 +9,7 @@ const world = vi.hoisted(() => ({
   api: true,
   session: {},
   /** Answers by path; a path without one gives the default. */
-  reads: {} as Record<string, unknown>,
+  reads: new Map<string, unknown>(),
   asked: [] as string[],
 }));
 
@@ -29,7 +29,7 @@ vi.mock('../src/delivery/map-config.ts', async (actual) => ({
 vi.mock('../src/storefront/session.ts', () => ({
   sessionGet: (path: string) => {
     world.asked.push(path);
-    if (path in world.reads) return Promise.resolve(world.reads[path]);
+    if (world.reads.has(path)) return Promise.resolve(world.reads.get(path));
     return Promise.resolve({
       kind: 'ok',
       body: path === 'identity/customer/session' ? world.session : { items: [] },
@@ -50,7 +50,7 @@ const { loadAccount, loadAccountOrder, loadClosedStore, loadDeliveryLocator } =
 beforeEach(() => {
   world.api = true;
   world.session = {};
-  world.reads = {};
+  world.reads.clear();
   world.asked = [];
 });
 
@@ -118,19 +118,17 @@ describe('with the API on', () => {
       return read === null || read === 'sample' ? read : read.parts[0].pickupAddress;
     };
 
-    world.reads = {
-      [path]: order('pickup'),
-      [addresses]: {
-        kind: 'ok',
-        body: { pickupAddresses: [{ sellerId, lines: ['12 Sample Street'] }] },
-      },
-    };
+    world.reads.set(path, order('pickup'));
+    world.reads.set(addresses, {
+      kind: 'ok',
+      body: { pickupAddresses: [{ sellerId, lines: ['12 Sample Street'] }] },
+    });
     expect(await shown()).toEqual(['12 Sample Street']);
     // The order still shows when only the address fails.
-    world.reads[addresses] = { kind: 'unavailable' };
+    world.reads.set(addresses, { kind: 'unavailable' });
     expect(await shown()).toBeNull();
     world.asked = [];
-    world.reads[path] = order('instant');
+    world.reads.set(path, order('instant'));
     expect(await shown()).toBeUndefined();
     expect(world.asked).not.toContain(addresses);
   });

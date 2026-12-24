@@ -96,7 +96,7 @@ describe.each(TEST_MARKETS)('FacadePickupAddresses in market %s', (code) => {
     asked = [];
     const without = new FacadePickupAddresses(
       { buyerPickupAddress: () => Promise.reject(new Error('never asked')) },
-      { get: (marketId) => ({ ...registry.get(marketId), sellers: undefined }) as MarketConfig },
+      { get: (marketId) => ({ ...registry.get(marketId), sellers: undefined }) },
     );
     expect(await without.linesOf(context, REQUEST)).toBeNull();
     expect(asked).toEqual([]);
