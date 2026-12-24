@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-brand-spelling",
+  "area": "seller",
+  "title": "One spelling of the brand in the seller panel",
+  "desc": "About 65 texts of apps/seller/messages/en.json write MondaPac and others write Mondapac, the brand's spelling. The Exclusive perks texts are fixed; change the rest in one pass with their tests.",
+  "src": "Seller panel upgrade PR 0.1 (UX review)",
+  "date": "2026-12-24",
+  "trig": "In a quiet moment with few open PRs on the seller messages, before launch",
+  "prio": "پایین",
+  "status": "موکول"
+}
