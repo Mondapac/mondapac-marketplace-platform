@@ -578,6 +578,7 @@ describe('the page of a merged or archived brand', () => {
       }),
     });
     expect(screen.getByText('This brand is archived. Restore it to change it.')).toBeTruthy();
+    expect(screen.queryByText('The address of a live brand does not change.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Restore…' }));
     const dialog = screen.getByRole('dialog', { name: 'Restore Al-Noor Foods?' });
     expect(within(dialog).getByText(/will be active again/)).toBeTruthy();
@@ -612,6 +613,7 @@ describe('the page of a merged or archived brand', () => {
     const yes = within(dialog).getByRole('button', { name: 'Restore brand' });
     fireEvent.click(yes);
     expect(await within(dialog).findByText(/is now a spelling of/)).toBeTruthy();
+    expect(within(dialog).queryByText(/goes back to Proposed/)).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Cedar House' }).getAttribute('href')).toBe(
       `/catalog/brands/${id(7)}`,
     );

@@ -103,8 +103,13 @@ export function BrandRestoreDialog({
         ) : (
           <Banner tone="critical">{tr(problem.key)}</Banner>
         )}
-        <p className="m-0">{t(proposal ? 'body-proposed' : 'body', { name: brand.name })}</p>
-        <p className="m-0">{t('products')}</p>
+        {/* Under «Can't restore» a promise of what Restore brings back would contradict it. */}
+        {taken !== null ? null : (
+          <>
+            <p className="m-0">{t(proposal ? 'body-proposed' : 'body', { name: brand.name })}</p>
+            <p className="m-0">{t('products')}</p>
+          </>
+        )}
       </div>
     </Dialog>
   );
