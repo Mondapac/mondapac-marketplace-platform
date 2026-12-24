@@ -361,6 +361,8 @@ stays: it does not scroll.
 - Versions stored before 2.2 are read with the focus in the centre and no phone picture (`readStoredSlider`); the
   editor must send both keys. The public answer gives `image.focus` and `image.phone` (`{ ref, alt, focus }` with
   its paths). The phone picture is kept in `slider_images` like the others.
+- The panel's relay lets a library picture through in its two small sizes only, `desktop-small` and
+  `mobile-small` (the phone picture), for its own Market.
 - The admin preview draws the focus and, on Phone, the phone picture. A ready-made picture is cut there as on the
   site, and has its important point too. Screens: `test/sliders-shots` (`#phone`,
   `crop`, `crop-phone`, `crop-small`, `panel-focus`).
