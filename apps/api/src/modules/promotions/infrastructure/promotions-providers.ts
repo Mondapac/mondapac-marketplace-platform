@@ -19,6 +19,7 @@ import {
 } from './facade-customer-order-history';
 import { PRICING_FACADE, type PricingFacade } from '../../pricing';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { TAX_FACADE, type TaxFacade } from '../../tax';
 import { WALLET_FACADE, type WalletFacade } from '../../wallet';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -69,8 +70,10 @@ import {
 import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/seller-activity';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
+import { FacadeGoodsGroups } from './facade-goods-groups';
 import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
+import { GOODS_GROUPS, type GoodsGroups } from '../application/ports/goods-groups';
 import { SELLER_COMMISSION, type SellerCommission } from '../application/ports/seller-commission';
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
@@ -216,6 +219,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: SELLER_CATALOGUE,
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): SellerCatalogue => new FacadeSellerCatalogue(catalog),
+  },
+  {
+    provide: GOODS_GROUPS,
+    inject: [CATALOG_FACADE, STOREFRONT_FACADE],
+    useFactory: (catalog: CatalogFacade, storefront: StorefrontFacade): GoodsGroups =>
+      new FacadeGoodsGroups(catalog, storefront),
   },
   // Phase 3. The last-order read is `customers`' facade (customers phase 1); the reads no module
   // publishes yet are fail-closed adapters; store follows are `engagement`'s facade (phase 3) (see their file).

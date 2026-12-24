@@ -265,6 +265,24 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(foreign).toEqual([]);
     });
 
+    it('stores every kind of target the domain knows, and no other', async () => {
+      const promotion = promotionSql();
+      expect(await attempt(promotion)).toBe('allowed');
+      const target = (kind: string) =>
+        state(
+          sql.query(
+            `INSERT INTO promotions.promotion_targets
+               (market_id, tenant_id, promotion_id, kind, value)
+             VALUES ($1, 'default', $2, $3, $4)`,
+            [mk, promotion[1][0], kind, ids.next<'Product'>()],
+          ),
+        );
+      for (const kind of ['PRODUCT', 'CATEGORY', 'BRAND', 'COLLECTION', 'SELLER', 'ZONE']) {
+        expect(await target(kind)).toBe('allowed');
+      }
+      expect(await target('PAGE')).toBe(CHECK);
+    });
+
     it('accepts the shapes the domain makes and refuses the ones it must not', async () => {
       const seller = ids.next<'Seller'>();
       expect(await attempt(promotionSql())).toBe('allowed');

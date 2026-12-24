@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../src/platform/authz';
+import type {
+  CatalogGroups,
+  GoodsGroups,
+} from '../../src/modules/promotions/application/ports/goods-groups';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
 import type {
   BatchCodeCount,
@@ -1022,6 +1026,32 @@ export class FakeCustomerOrderHistory implements CustomerOrderHistory {
   }
 }
 
+/** Which goods the categories, brands and collections of a test stand for; `broken` is unknown. */
+export class FakeGoodsGroups implements GoodsGroups {
+  readonly products = new Map<string, CatalogGroups>();
+  readonly lists = new Map<string, readonly string[]>();
+  broken = false;
+  throws = false;
+  catalogReads = 0;
+  collectionReads = 0;
+  #answer<V>(value: ReadonlyMap<string, V>): Promise<Known<ReadonlyMap<string, V>>> {
+    if (this.throws) return Promise.reject(new Error('catalog unreachable'));
+    return Promise.resolve(this.broken ? { known: false } : { known: true, value });
+  }
+  catalogGroups(_context: CallContext, productIds: readonly Id<'Product'>[]) {
+    this.catalogReads += 1;
+    return this.#answer(
+      new Map([...this.products].filter(([id]) => (productIds as readonly string[]).includes(id))),
+    );
+  }
+  collections(_context: CallContext, collectionIds: readonly Id<'StorefrontShowcase'>[]) {
+    this.collectionReads += 1;
+    return this.#answer(
+      new Map([...this.lists].filter(([id]) => (collectionIds as readonly string[]).includes(id))),
+    );
+  }
+}
+
 /** Which sellers a customer follows: unknown until a test says otherwise. */
 /** Manual customer groups as the quote reads them: unknown unless a test puts the customer in. */
 /** Whose exclusive customer each account is; `broken` answers unknown, `throws` rejects. */
@@ -1610,6 +1640,7 @@ export function phase3Fakes() {
   payoutAnchors.sellerOf = (sellerOrderId) => orderFacts.orders.get(sellerOrderId)?.sellerId;
   return {
     ...NO_ACTIVITY,
+    goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),
     groupMembership: new FakeGroupMembership(),

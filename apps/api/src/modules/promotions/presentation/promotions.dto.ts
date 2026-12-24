@@ -109,6 +109,19 @@ class PromotionCommonBody {
   @ApiProperty({ nullable: true, type: Number }) maxTotalUses!: number | null;
   @ApiProperty({ nullable: true, type: Number }) maxUsesPerCustomer!: number | null;
   @ApiProperty({ type: [String], description: 'Empty is any product.' }) productIds!: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'Categories, each with every category below it. A promotion names one kind of goods: ' +
+      'products, categories, brands or collections.',
+  })
+  categoryIds!: string[];
+  @ApiProperty({ type: [String], description: 'Brands.' }) brandIds!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Showcases with hand-picked products: their published list.',
+  })
+  collectionIds!: string[];
   @ApiProperty({ type: [String], description: 'Empty is any seller.' }) sellerIds!: string[];
   @ApiProperty({ type: [String], description: 'Empty is any delivery zone.' }) zones!: string[];
   @ApiProperty({ type: [TierBody], description: 'TIERED_CART only, lowest threshold first.' })
@@ -359,6 +372,21 @@ export class PromotionRequest {
   budgetMinor?: string;
   @ApiProperty({ required: false }) minSpendMinor?: string;
   @ApiProperty({ required: false, type: [String] }) productIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description:
+      'Categories, each with every category below it. A promotion names one kind of goods: ' +
+      'products, categories, brands or collections.',
+  })
+  categoryIds?: string[];
+  @ApiProperty({ required: false, type: [String], description: 'Brands.' }) brandIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'Showcases with hand-picked products (admin; not for a co-funded campaign).',
+  })
+  collectionIds?: string[];
   @ApiProperty({ required: false, type: [String] }) sellerIds?: string[];
   @ApiProperty({ required: false, type: [String] }) zones?: string[];
 }
@@ -419,10 +447,15 @@ export class SellerCampaignBody {
   @ApiProperty({
     type: Object,
     description:
-      '`{ scope: "ALL" | "LISTED", count }`: ALL has no count; LISTED counts the campaign products ' +
-      'the seller sells (null when unknown).',
+      '`{ scope: "ALL" | "LISTED" | "CATEGORIES" | "BRANDS", count, groupIds }`: LISTED counts the ' +
+      'campaign products the seller sells (null when unknown); CATEGORIES and BRANDS name them in ' +
+      "`groupIds` (the seller's products there, now and later).",
   })
-  eligible!: { scope: 'ALL' | 'LISTED'; count: number | null };
+  eligible!: {
+    scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
+    count: number | null;
+    groupIds: string[];
+  };
 }
 
 export class SellerCampaignsBody {
@@ -639,6 +672,14 @@ export class QuoteRequestBody {
   promotion?: PromotionRequest;
   @ApiProperty({
     required: false,
+    type: [String],
+    description:
+      "Products of the cart that count as goods of the unsaved promotion's categories, brands or " +
+      'collections; read only with `promotion`.',
+  })
+  insideProductIds?: string[];
+  @ApiProperty({
+    required: false,
     format: 'uuid',
     description: 'With `promotion`: the saved promotion it replaces (what it spent still counts).',
   })
@@ -712,6 +753,9 @@ function common(view: Common) {
     maxTotalUses: view.maxTotalUses,
     maxUsesPerCustomer: view.maxUsesPerCustomer,
     productIds: [...view.productIds],
+    categoryIds: [...view.categoryIds],
+    brandIds: [...view.brandIds],
+    collectionIds: [...view.collectionIds],
     sellerIds: [...view.sellerIds],
     zones: [...view.zones],
     tiers: view.tiers.map((tier) => ({
@@ -798,7 +842,11 @@ export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody
   currency: view.currency,
   optedIn: view.optedIn,
   optedInAt: isoOrNull(view.optedInAt),
-  eligible: { scope: view.eligible.scope, count: view.eligible.count },
+  eligible: {
+    scope: view.eligible.scope,
+    count: view.eligible.count,
+    groupIds: [...view.eligible.groupIds],
+  },
 });
 
 export const sellerPayoutPreviewBody = (

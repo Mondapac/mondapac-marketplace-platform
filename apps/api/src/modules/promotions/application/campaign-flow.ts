@@ -8,6 +8,7 @@ import { ownSaleSplit } from '../domain/seller-payout';
 import { wasPriceEligible } from '../domain/was-price';
 import { sellerCaller } from './caller';
 import type { FieldIssue, PromotionsFailure } from './failures';
+import { factsInside } from './goods-facts';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { promotionsForCart } from './quote-flow';
@@ -37,10 +38,15 @@ export interface SellerCampaignView {
   readonly optedInAt: Temporal.Instant | null;
   /**
    * Which of the seller's products the campaign covers: `ALL` (no product is excluded; `count` is
-   * null) or `LISTED` (the campaign names products; `count` is how many of them the seller sells,
-   * null when that could not be read).
+   * null), `LISTED` (the campaign names products; `count` is how many of them the seller sells,
+   * null when that could not be read), or `CATEGORIES` / `BRANDS` (the seller's products in the
+   * ones of `groupIds`, now and later; `count` is null).
    */
-  readonly eligible: { readonly scope: 'ALL' | 'LISTED'; readonly count: number | null };
+  readonly eligible: {
+    readonly scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
+    readonly count: number | null;
+    readonly groupIds: readonly string[];
+  };
 }
 
 function campaignView(
@@ -67,11 +73,23 @@ function campaignView(
     currency: record.currency,
     optedIn: optedInAt !== null,
     optedInAt,
-    eligible:
-      record.productIds.length === 0
-        ? { scope: 'ALL', count: null }
-        : { scope: 'LISTED', count: soldCount },
+    eligible: eligibleOf(record, soldCount),
   };
+}
+
+function eligibleOf(
+  record: PromotionRecord,
+  soldCount: number | null,
+): SellerCampaignView['eligible'] {
+  if (record.categoryIds.length > 0) {
+    return { scope: 'CATEGORIES', count: null, groupIds: record.categoryIds };
+  }
+  if (record.brandIds.length > 0) {
+    return { scope: 'BRANDS', count: null, groupIds: record.brandIds };
+  }
+  return record.productIds.length > 0
+    ? { scope: 'LISTED', count: soldCount, groupIds: [] }
+    : { scope: 'ALL', count: null, groupIds: [] };
 }
 
 /** `promotions.list-seller-campaigns`: the open co-funded campaigns, split by opted in or not. */
@@ -289,6 +307,7 @@ export async function previewSellerPayout(
     // seller share limit and the commission limit are the ones a real order meets. A campaign
     // that would not apply (platform money before the tax ruling, a minimum spend the price does
     // not reach) gives no discount, as it would at checkout.
+    const productId = record.productIds[0] ?? deps.ids.next<'Product'>();
     const promotions = promotionsForCart({
       records: [record],
       usage: new Map(),
@@ -298,6 +317,7 @@ export async function previewSellerPayout(
       thresholds: new Map(),
       zones: [],
       testMode: record.testMode,
+      goods: factsInside(record, [productId]),
     });
     const calculated = calculateDiscounts({
       currency: settings.currency,
@@ -305,7 +325,7 @@ export async function previewSellerPayout(
         {
           id: 'preview',
           sellerId: seller.sellerId,
-          productId: record.productIds[0] ?? deps.ids.next<'Product'>(),
+          productId,
           unitPrice: price.value,
           quantity: 1,
         },

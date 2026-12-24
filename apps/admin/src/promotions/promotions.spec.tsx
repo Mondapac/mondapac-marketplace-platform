@@ -327,6 +327,9 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [],
+  categoryIds: [],
+  brandIds: [],
+  collectionIds: [],
   sellerIds: [],
   zones: [],
   tiers: [],
@@ -466,6 +469,7 @@ describe('the page of one promotion', () => {
             changes: [
               { field: 'rewardBps', before: 1000, after: 1500 },
               { field: 'combinable', before: false, after: true },
+              { field: 'goodsTarget', before: null, after: 'category' },
             ],
           },
         ],
@@ -477,6 +481,7 @@ describe('the page of one promotion', () => {
     expect(screen.getByText(/^Ali R\. · 3 Nov 2026/)).toBeTruthy();
     expect(screen.getByText('Percentage: 10% → 15%')).toBeTruthy();
     expect(screen.getByText('Combines with other discounts: No → Yes')).toBeTruthy();
+    expect(screen.getByText('Applies to: Any product → Categories')).toBeTruthy();
   });
 
   it('counts single-use codes, and pages the credits of a referral', async () => {

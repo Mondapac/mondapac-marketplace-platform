@@ -714,6 +714,19 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       ).status,
     ).toBe(201);
     expect(calls.map((c) => c.input)).toEqual([tiered, flash, { ...flash, ...others }]);
+    const groups = {
+      categoryIds: [id<'Category'>(0x2001)],
+      brandIds: [id<'Brand'>(0x2002)],
+      collectionIds: [id<'StorefrontShowcase'>(0x2003)],
+    };
+    next = ok({ ...PROMOTION_VIEW, ...groups });
+    const aimed = await call('admin', 'post', '/promotions/admin/promotions', admin1, {
+      ...tiered,
+      ...groups,
+    });
+    expect(aimed.status).toBe(201);
+    expect(aimed.body).toMatchObject(groups);
+    expect(calls.at(-1)?.input).toEqual({ ...tiered, ...groups });
     const stray = await call('admin', 'post', '/promotions/admin/promotions', admin1, {
       ...tiered,
       tierBonus: 1,
@@ -986,7 +999,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     // With a draft: the body goes to the use case whole, the answer names the draft.
     const draft = { promotionId: PROMOTION, limitedByCommission: true, commissionRateBps: 1500 };
     next = ok({ ...(next as { value: object }).value, draft });
-    const tried = { ...body, promotion: { type: 'CART_DISCOUNT' }, promotionId: PROMOTION };
+    const tried = {
+      ...body,
+      promotion: { type: 'CART_DISCOUNT' },
+      promotionId: PROMOTION,
+      insideProductIds: [PROMOTION],
+    };
     const second = await call('admin', 'post', '/promotions/admin/preview-quote', admin(), tried);
     expect(second.body).toMatchObject({ draft });
     expect(calls.at(-1)).toEqual({ name: 'preview', input: tried });
@@ -1302,7 +1320,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       currency: 'AUD',
       optedIn: false,
       optedInAt: null,
-      eligible: { scope: 'LISTED', count: 2 },
+      eligible: { scope: 'LISTED', count: 2, groupIds: [] },
     };
     const PREVIEW = {
       currency: 'AUD',
@@ -1334,7 +1352,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(body.available[0]).toMatchObject({
         id: PROMOTION,
         sellerPaysBps: 500,
-        eligible: { scope: 'LISTED', count: 2 },
+        eligible: { scope: 'LISTED', count: 2, groupIds: [] },
       });
       expect(body.available[0]).not.toHaveProperty('budgetMinor');
       expect(calls.map((c) => c.name)).toEqual(['list-campaigns']);

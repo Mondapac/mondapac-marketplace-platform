@@ -165,6 +165,9 @@ const PROMOTION_FIELDS = [
   'budgetMinor',
   'minSpendMinor',
   'productIds',
+  'categoryIds',
+  'brandIds',
+  'collectionIds',
   'sellerIds',
   'zones',
   'tiers',
@@ -1184,6 +1187,7 @@ export class AdminPromotionsController {
       'customer',
       'promotion',
       'promotionId',
+      'insideProductIds',
     ]);
     const result = await this.preview.execute(context, body);
     return quoteBody(settle(this.#logger, 'promotions.preview-route', context, result, 'read'));

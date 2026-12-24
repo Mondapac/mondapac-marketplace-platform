@@ -67,6 +67,7 @@ import { PROMOTIONS_POLICY } from './application/ports/promotions-policy';
 import { REDEMPTION_REPOSITORY } from './application/ports/redemption.repository';
 import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.repository';
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
+import { GOODS_GROUPS } from './application/ports/goods-groups';
 import { SELLER_CATALOGUE } from './application/ports/seller-catalogue';
 import { SELLER_COMMISSION } from './application/ports/seller-commission';
 import {
@@ -198,6 +199,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['priceHistory', PRICE_HISTORY],
   ['sellerCommission', SELLER_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
+  ['goodsGroups', GOODS_GROUPS],
   ['orderHistory', CUSTOMER_ORDER_HISTORY],
   ['storeFollows', STORE_FOLLOWS],
   ['groupMembership', CUSTOMER_GROUP_MEMBERSHIP],

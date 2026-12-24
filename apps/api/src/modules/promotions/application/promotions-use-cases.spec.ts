@@ -1393,7 +1393,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(view.started).toBe(true);
       expect(view.sellerPaysBps).toBe(1000);
       expect(view.platformPaysBps).toBe(500);
-      expect(view.eligible).toEqual({ scope: 'ALL', count: null });
+      expect(view.eligible).toEqual({ scope: 'ALL', count: null, groupIds: [] });
       expect(view).not.toHaveProperty('budgetMinor');
       expect(view).not.toHaveProperty('usage');
     });
@@ -1408,7 +1408,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       const joined = result.value.find((view) => view.id === id1)!;
       expect(joined.optedIn).toBe(true);
       expect(joined.optedInAt).not.toBeNull();
-      expect(joined.eligible).toEqual({ scope: 'LISTED', count: 2 });
+      expect(joined.eligible).toEqual({ scope: 'LISTED', count: 2, groupIds: [] });
       expect(result.value.find((view) => view.id === id2)!.optedIn).toBe(false);
       // The other seller did not join anything.
       const other = await list(seller(SELLER_2, SELLER_2_ACCOUNT));
@@ -1419,7 +1419,11 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       await create({ productIds: [product(1)] });
       catalogue().sells = null;
       const result = await list();
-      expect(result.ok && result.value[0]!.eligible).toEqual({ scope: 'LISTED', count: null });
+      expect(result.ok && result.value[0]!.eligible).toEqual({
+        scope: 'LISTED',
+        count: null,
+        groupIds: [],
+      });
     });
 
     it('lists a campaign with no end, and says "not started" before it starts', async () => {

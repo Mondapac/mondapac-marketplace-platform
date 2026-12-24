@@ -55,6 +55,16 @@ const views = [
   ['form-group', 'form&type=CUSTOMER_GROUP', 'Try a cart', async () => undefined, true],
   ['form-delivery', 'form&type=FREE_SHIPPING', 'Try a cart', async () => undefined, true],
   ['form-flash', 'form&type=FLASH_SALE', 'Try a cart', async () => undefined, true],
+  ['form-category', 'form&type=CART_CODE', 'Try a cart', goods('Categories', 'Spices'), true],
+  ['form-brand', 'form&type=CART_DISCOUNT', 'Try a cart', goods('Brands', 'Zar'), true],
+  [
+    'form-collection',
+    'form&type=CART_DISCOUNT',
+    'Try a cart',
+    goods('Collections', 'Ramadan picks'),
+    true,
+  ],
+  ['form-goods-open', 'form&type=CART_DISCOUNT', 'Try a cart', goods('Categories'), false],
   ['form-edit', 'edit', 'Try a cart', async () => undefined, true],
   ['codes', 'codes', 'Single-use codes', generate, false],
 ];
@@ -69,6 +79,16 @@ async function filled(page) {
   await field(page, 'Total budget (AUD)').fill('2000');
   await page.getByRole('button', { name: 'Try this cart' }).click();
   await page.getByText('Buyer pays').waitFor();
+}
+function goods(kind, pick) {
+  return async (page) => {
+    await field(page, 'Percentage off (%)').fill('10');
+    await page.getByRole('combobox', { name: 'Applies to' }).selectOption({ label: kind });
+    await page.getByRole('combobox', { name: `Add to ${kind}` }).click();
+    if (pick === undefined) return;
+    await page.getByRole('option', { name: pick }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+  };
 }
 async function create(page) {
   await page.getByRole('button', { name: 'Create promotion' }).click();

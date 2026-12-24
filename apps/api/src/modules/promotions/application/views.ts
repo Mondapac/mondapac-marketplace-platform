@@ -1,6 +1,7 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { Reward } from '../domain/calculation/types';
 import type { DisplayStatus } from '../domain/display-status';
+import type { GoodsTargets } from '../domain/goods-target';
 import type {
   BundleItemDraft,
   Funding,
@@ -16,7 +17,7 @@ import type { UsageRecord } from './ports/promotion.repository';
 // What the use cases answer. Amounts stay bigint here; the presentation layer writes them as digit
 // strings (ADR-0007). A Viewer's view carries usage counts only.
 
-interface Common {
+interface Common extends GoodsTargets {
   readonly id: Id<'Promotion'>;
   readonly type: CreatableType;
   readonly status: PromotionStatus;
@@ -33,7 +34,6 @@ interface Common {
   readonly minSpendMinor: bigint | null;
   readonly maxTotalUses: number | null;
   readonly maxUsesPerCustomer: number | null;
-  readonly productIds: readonly Id<'Product'>[];
   readonly sellerIds: readonly Id<'Seller'>[];
   readonly zones: readonly string[];
   /** TIERED_CART: lowest threshold first; empty for any other type. */
@@ -118,6 +118,9 @@ function common(record: PromotionRecord): Common {
     maxTotalUses: record.maxTotalUses,
     maxUsesPerCustomer: record.maxUsesPerCustomer,
     productIds: record.productIds,
+    categoryIds: record.categoryIds,
+    brandIds: record.brandIds,
+    collectionIds: record.collectionIds,
     sellerIds: record.sellerIds,
     zones: record.zones,
     tiers: record.tiers,

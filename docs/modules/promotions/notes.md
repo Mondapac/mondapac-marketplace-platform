@@ -737,3 +737,35 @@ a reward, a budget or a funding split.
   does not wait for it. The buyer sees an amount, never the group, the promotion or its name.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
+
+## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
+
+- A promotion is for any product, or for one kind of goods: products, categories (50 at most),
+  brands (50) or collections (10). `sellerIds` stays a second condition on top. The kinds live in
+  `domain/goods-target.ts`; they are stored as rows of `promotion_targets` (`CATEGORY`, `BRAND`,
+  `COLLECTION`), and two kinds on one promotion answer `one-kind-only`.
+- A category covers everything under it. A merged category or brand keeps working: its products
+  are found under the one that took it. A product added later is covered by itself.
+- A collection is a published product showcase whose products are picked by hand (source `chosen`),
+  not archived. The published version counts, not a newer draft. The showcase's own dates and pause
+  do not: the promotion has its own. Publishing another list changes the promotion too.
+- Not allowed (`not-allowed`): any group on a bundle, free delivery, referral or cashback; a
+  collection on a seller's promotion or on a campaign that sellers join.
+- Facts are read through facades: `CatalogFacade.productGroups` and
+  `StorefrontFacade.handPickedProducts`, each with an anonymous and a `system` use case, because
+  checkout quotes under the buyer's context and jobs under the system's. They are read outside the
+  unit, and only when a live promotion names a group (`application/goods-facts.ts`).
+- Fail closed: a fact that cannot be read means the product is not covered, so the cart is priced
+  without that promotion. The redemption reads the facts again; a product that left the group
+  answers `promotions.quote-changed`.
+- Category and brand ids are not checked when a promotion is saved, like product ids: an unknown one
+  covers nothing. Collections are checked at create, edit and preview (`collectionIds.N`,
+  `not-hand-picked`), and `promotions.unavailable` when storefront cannot answer.
+- `POST promotions/admin/preview-quote` takes `insideProductIds`: the products of the test cart that
+  stand for the chosen group. The admin form sends one.
+- A change of the goods of a joint campaign asks its sellers to join again. A seller sees
+  `eligible.scope` `CATEGORIES` or `BRANDS` with `groupIds`; `count` is null then.
+- The sellers page says nothing about an offer on a group ("has an offer" would need the products of
+  every store): `FE-20261224-store-offers-goods-groups`.
+- The audit log keeps the kind of goods (`goodsTarget`), never which ones.
+- The seller panel (PR 0.6) can use `categoryIds` and `brandIds` as they are.

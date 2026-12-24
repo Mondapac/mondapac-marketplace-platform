@@ -2,6 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { StoreOffer } from '../contracts/promotions.facade';
 import { budgetUsedUp } from '../domain/display-status';
+import { namesGoodsGroup } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
@@ -12,7 +13,9 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 // delivery-zone limit, live and not used up, and platform money only where the quote would give it.
 // A platform discount for every store says nothing about one store, so only one aimed at chosen
 // sellers (or a campaign the seller opted in to) counts. The caller says "has offers", never which:
-// a seller's own promotion is not advertised by the platform (see offer-flow).
+// a seller's own promotion is not advertised by the platform (see offer-flow). An offer on a
+// category, a brand or a collection is left out: whether the store sells such goods is not asked
+// here, and a store must never be shown with an offer it does not have.
 
 const STORE_OFFER_TYPES: readonly PromotionRecord['type'][] = [
   'SELLER_SALE',
@@ -44,6 +47,7 @@ export async function listStoreOffers(
           !record.testMode &&
           record.currency === settings.currency &&
           record.zones.length === 0 &&
+          !namesGoodsGroup(record) &&
           (record.funding === 'SELLER' || settings.rules.gstRulingConfirmed) &&
           (record.ownerSellerId !== null ||
             record.sellerIds.length > 0 ||
