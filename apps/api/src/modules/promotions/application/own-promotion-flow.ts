@@ -54,7 +54,8 @@ export async function viewOwn(
         [record],
         await deps.promotions.usageOf(context.market, [record.id]),
       );
-      const view = ownViewOf(record, usage.get(record.id));
+      const rejections = await deps.reviews.rejectionsOf(context.market, [record.id]);
+      const view = ownViewOf(record, usage.get(record.id), rejections.get(record.id) ?? null);
       return ok({
         ...view,
         displayStatus: displayStatusOf({ ...record, spentMinor: view.spentMinor }, now),

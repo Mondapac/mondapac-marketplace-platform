@@ -75,6 +75,7 @@ const saved: DiscountDetail = {
   code: 'SPRING15',
   displayStatus: 'ACTIVE',
   pausedBy: null,
+  rejection: null,
   combinable: true,
   startsAt: NOW,
   endsAt: null,

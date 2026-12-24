@@ -11432,7 +11432,8 @@
       "tabs": "Review queue",
       "tab": {
         "revision": "Product revisions",
-        "offer": "Offers"
+        "offer": "Offers",
+        "promotion": "Promotions"
       },
       "tab-count": "{tab} ({count})",
       "no-access": "You don't have access to the review queue.",
@@ -30512,6 +30513,20 @@
             "text": "Offers waiting for their first publication, oldest first.",
             "points": [],
             "related": []
+          },
+          {
+            "label": "Promotions",
+            "text": "Discounts that sellers create or change, longest waiting first. Open one to see its rule, products and seller, then approve it or reject it with a reason.",
+            "points": [
+              "“Not live until approved” means buyers do not get the discount yet. “Live now” means they do.",
+              "A rejected promotion cannot be started again. The seller sees your reason and note."
+            ],
+            "related": [
+              {
+                "label": "Promotions",
+                "href": "/promotions"
+              }
+            ]
           }
         ]
       },
@@ -34472,7 +34487,8 @@
         "budget": "Change budget…",
         "seller": "Open seller",
         "edit": "Edit",
-        "duplicate": "Duplicate"
+        "duplicate": "Duplicate",
+        "review": "Review…"
       },
       "bulk": {
         "button": "Bulk action",
@@ -34588,7 +34604,11 @@
       "no-end": "No end",
       "created": "Created",
       "edit": "Edit",
-      "duplicate": "Duplicate"
+      "duplicate": "Duplicate",
+      "review": "Review…",
+      "rejected": "Rejected: {reason}",
+      "rejected-note": "Note to the seller: {note}",
+      "rejected-no-note": "The seller got no note."
     },
     "rule": {
       "off": "{amount} off",
@@ -34983,6 +35003,211 @@
         "pays": "Buyer pays",
         "platform": "Mondapac pays",
         "sellers": "Sellers pay"
+      }
+    },
+    "review": {
+      "reason": {
+        "NEW_SELLER": "New seller",
+        "HIGH_DISCOUNT": "High discount",
+        "POST_REVIEW": "After-the-fact check"
+      },
+      "live": {
+        "PENDING_APPROVAL": "Not live until approved",
+        "ACTIVE": "Live now",
+        "SCHEDULED": "Goes live on its start date"
+      },
+      "status": {
+        "OPEN": "Waiting",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected"
+      },
+      "rejection": {
+        "MISLEADING": "Misleading discount or price",
+        "DISCOUNT_TOO_HIGH": "Discount too high",
+        "WRONG_PRODUCTS": "Wrong products",
+        "NAME_OR_TEXT": "Name or text not allowed",
+        "OTHER": "Other"
+      },
+      "done": {
+        "approve": "Approved “{name}”.",
+        "reject": "Rejected “{name}”."
+      },
+      "reject": {
+        "title": "Reject “{name}”?",
+        "body": "Carts stop getting this promotion and the seller cannot start it again. The seller can create a new one. Orders already placed keep their discount.",
+        "reason": "Why?",
+        "reason-required": "Choose a reason.",
+        "note": "Note to the seller",
+        "optional": "optional",
+        "note-help": "The seller reads the reason and this note beside the promotion.",
+        "note-required": "Write a note: “Other” alone tells the seller nothing.",
+        "note-long": "Use at most {max} characters.",
+        "counter": "{count} / {max}",
+        "action": "Reject promotion"
+      },
+      "bulk": {
+        "title": "Approve {count, plural, one {# promotion} other {# promotions}}?",
+        "body": "Promotions that wait for approval go live within their dates. Ones that are live already stay live.",
+        "left-out": "{count, plural, one {# ticked promotion was decided already and is left out.} other {# ticked promotions were decided already and are left out.}}",
+        "none": "None of the ticked promotions waits for a decision.",
+        "action": "Approve now",
+        "cancel": "Cancel",
+        "close": "Close",
+        "more": "and {count} more",
+        "result": "{done, plural, =0 {Nothing was approved.} one {# promotion was approved.} other {# promotions were approved.}} {failed, plural, =0 {} one {# could not be approved. The seller may have changed it: review it on its own.} other {# could not be approved. The sellers may have changed them: review them one by one.}}",
+        "other-pages": "{count, plural, one {# promotion ticked on another page is not included.} other {# promotions ticked on other pages are not included.}} Only the ticked rows of the page you see are approved."
+      },
+      "panel": {
+        "title": "Review promotion",
+        "close": "Close",
+        "loading": "Loading the promotion",
+        "failed": "This promotion can’t be loaded right now. Try again in a minute.",
+        "retry": "Try again",
+        "gone": "This entry is not in the review queue any more. Close this panel and reload the list.",
+        "open": "Open the promotion page",
+        "why": {
+          "NEW_SELLER": "This seller is new here, so its discounts wait for approval before they go live.",
+          "HIGH_DISCOUNT": "The discount is above the share of the price that needs approval, so it waits before it goes live.",
+          "POST_REVIEW": "This promotion did not need approval first. Check that the discount is fair and the products are right."
+        },
+        "decided": {
+          "APPROVED": "Approved {at}.",
+          "REJECTED": "Rejected {at}."
+        },
+        "approve": "Approve",
+        "reject": "Reject…",
+        "changed": "The seller changed this promotion, or someone decided it, while you were looking. Reload to see the new version.",
+        "paused": "Paused “{name}”. The review stays open.",
+        "products": "{count, plural, =0 {Products} one {# product} other {# products}}",
+        "products-all": "The discount covers every product of this store.",
+        "products-more": "Show all {count, number}",
+        "product-unnamed": "Product {id} (no published name)",
+        "seller": "Seller",
+        "store": "Store",
+        "sells-since": "Sells here since",
+        "approved-before": "Promotions approved before",
+        "rejected-before": "Promotions rejected before",
+        "history": "Latest promotions of this seller",
+        "history-none": "This is the seller’s first promotion.",
+        "unknown": "Not known"
+      },
+      "list": {
+        "title": "Promotions",
+        "tabs": "Promotion review views",
+        "tab": {
+          "open": "Waiting",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "all": "All"
+        },
+        "search": {
+          "label": "Search promotions to review",
+          "placeholder": "Promotion name or code"
+        },
+        "filter": {
+          "title": "Filter reviews",
+          "name": {
+            "reason": "Why it’s here",
+            "type": "Type",
+            "seller": "Seller"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "opened": "Waiting since",
+            "starts": "Start",
+            "decided": "Decided"
+          },
+          "opened": {
+            "first": "Oldest first",
+            "second": "Newest first"
+          },
+          "starts": {
+            "first": "Soonest first",
+            "second": "Latest first"
+          },
+          "decided": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "promotion": "Promotion",
+          "seller": "Seller",
+          "type": "Type",
+          "discount": "Discount",
+          "reason": "Why it’s here",
+          "status": "Decision",
+          "starts": "Starts",
+          "opened": "Waiting",
+          "decided": "Decided"
+        },
+        "chip-search": "Search: {text}",
+        "loading": "Loading promotions",
+        "match": "{count, plural, one {# promotion matches} other {# promotions match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} promotions match. Add a search to see the rest.",
+        "row-name": "{name}",
+        "row-detail": "{type} · {count, plural, =0 {all products} one {# product} other {# products}}",
+        "open-named": "Review {name}",
+        "seller-unnamed": "Unnamed store",
+        "error": {
+          "unavailable": "The promotions to review can’t be loaded right now. Try again in a minute.",
+          "refused": "The search cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "Nothing to review",
+          "body": "Promotions that sellers create or change show here.",
+          "no-match": "No promotions match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all promotions on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# promotion selected} other {# promotions selected}}",
+          "all": "{count, plural, one {The # matching promotion is selected} other {All # matching promotions are selected}}",
+          "all-open": "All matching promotions are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}",
+          "review": "Review…",
+          "view": "Open promotion",
+          "seller": "Open seller"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# promotion selected} other {# promotions selected}}",
+          "all-open": "All matching promotions selected",
+          "export": "Export…",
+          "approve": "Approve…"
+        },
+        "export": {
+          "title": "Export promotion reviews",
+          "body": "The file holds every promotion the current view, search and filters match, with the columns you see, in the list’s order.",
+          "body-selected": "{count, plural, one {The file holds the # promotion you ticked} other {The file holds the # promotions you ticked}}, with the columns you see.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} promotions match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        },
+        "no-access": "You do not have access to the review of promotions."
       }
     }
   }

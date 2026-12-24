@@ -10,6 +10,12 @@ import {
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../contracts/permissions';
 import {
+  REVIEW_FILTER_KEYS,
+  REVIEW_LIST_SORTS,
+  REVIEW_LIST_VIEWS,
+  readReviewSelector,
+} from '../review-list-flow';
+import {
   OWN_PROMOTION_FILTER_KEYS,
   OWN_PROMOTION_VIEWS,
   readOwnPromotionSelector,
@@ -53,6 +59,32 @@ const PROMOTIONS: ListDefinition = {
   }),
 };
 
+/** The review queue of seller promotions: seen and shared by who manages promotions. */
+const PROMOTION_REVIEWS: ListDefinition = {
+  listKey: 'admin.promotions.reviews',
+  population: 'admin',
+  viewKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  parsePayload: savedListPayloadParser({
+    views: REVIEW_LIST_VIEWS,
+    filterKeys: REVIEW_FILTER_KEYS,
+    sorts: REVIEW_LIST_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readReviewSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          reason: selector.reasons.length === 0 ? null : selector.reasons.join(','),
+          type: selector.types.length === 0 ? null : selector.types.join(','),
+          seller: selector.sellerId,
+        }),
+      };
+    },
+  }),
+};
+
 // The seller's own list (marketing plan PR 0.6). One set of filters per store: a member who may
 // manage the store's promotions may share one with the store.
 const OWN_PROMOTIONS: ListDefinition = {
@@ -80,4 +112,8 @@ const OWN_PROMOTIONS: ListDefinition = {
   }),
 };
 
-export const PROMOTIONS_LISTS: readonly ListDefinition[] = [PROMOTIONS, OWN_PROMOTIONS];
+export const PROMOTIONS_LISTS: readonly ListDefinition[] = [
+  PROMOTIONS,
+  PROMOTION_REVIEWS,
+  OWN_PROMOTIONS,
+];

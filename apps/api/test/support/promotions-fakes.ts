@@ -3,6 +3,7 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../src/platform/authz';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
+import type { ReviewRejection } from '../../src/modules/promotions/domain/review-rejection';
 import type {
   BatchCodeCount,
   BatchCodeRecord,
@@ -68,6 +69,8 @@ import type {
 import type { FirstOrderSettings } from '../../src/modules/promotions/application/ports/promotions-policy';
 import type {
   ReviewEntry,
+  ReviewSearch,
+  ReviewStatus,
   ReviewQueueRepository,
 } from '../../src/modules/promotions/application/ports/review-queue.repository';
 import type { PayoutAnchors } from '../../src/modules/promotions/application/ports/payout-anchors';
@@ -450,10 +453,82 @@ export class MemoryReviewQueue implements ReviewQueueRepository {
     id: Id<'PromotionReview'>,
     status: 'APPROVED' | 'REJECTED',
     at: Temporal.Instant,
+    _by: Id<'Account'>,
+    rejection: ReviewRejection | null,
   ) {
     const entry = this.entries.get(id);
-    if (entry) this.entries.set(id, { ...entry, status, decidedAt: at });
+    if (entry) this.entries.set(id, { ...entry, status, decidedAt: at, rejection });
     return Promise.resolve();
+  }
+  /** Set by a test that searches: the filters and a sort read the promotion itself. */
+  promotions: MemoryPromotions | null = null;
+  private matching(search: ReviewSearch) {
+    const of = (entry: ReviewEntry) => this.promotions?.records.get(entry.promotionId);
+    const text = search.text?.toLowerCase() ?? null;
+    const at = (entry: ReviewEntry) =>
+      (search.sort === 'STARTS'
+        ? of(entry)?.startsAt
+        : search.sort === 'DECIDED'
+          ? entry.decidedAt
+          : entry.openedAt
+      )?.epochMilliseconds ?? null;
+    const sign = search.descending ? -1 : 1;
+    return [...this.entries.values()]
+      .filter(
+        (entry) =>
+          (search.reasons.length === 0 || search.reasons.includes(entry.reason)) &&
+          (search.types.length === 0 || search.types.includes(of(entry)!.type)) &&
+          (search.sellerId === null || search.sellerId === entry.sellerId) &&
+          (search.onlyIds === null || search.onlyIds.includes(entry.id)) &&
+          (text === null ||
+            of(entry)!.name.toLowerCase().includes(text) ||
+            (of(entry)!.code ?? '').toLowerCase().startsWith(text)),
+      )
+      .sort((a, b) => {
+        const [x, y] = [at(a), at(b)];
+        if (x === y) return sign * a.id.localeCompare(b.id);
+        // Undecided entries come last in either direction, as in the database.
+        if (x === null) return 1;
+        return y === null ? -1 : sign * (x - y);
+      });
+  }
+  search(_market: MarketContext, search: ReviewSearch) {
+    const found = this.matching(search).filter(
+      (entry) => search.status === null || entry.status === search.status,
+    );
+    return Promise.resolve({
+      entries: found.slice(search.offset, search.offset + search.limit),
+      total: found.length,
+    });
+  }
+  countByStatus(_market: MarketContext, search: ReviewSearch) {
+    const counts = new Map<ReviewStatus, number>();
+    for (const { status } of this.matching(search)) {
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+    }
+    return Promise.resolve(counts);
+  }
+  sellers(_market: MarketContext, limit: number) {
+    const ids = [...new Set([...this.entries.values()].map((entry) => entry.sellerId))];
+    return Promise.resolve(ids.sort().slice(0, limit));
+  }
+  openOf(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    return Promise.resolve(
+      new Map(
+        [...this.entries.values()]
+          .filter((e) => e.status === 'OPEN' && promotionIds.includes(e.promotionId))
+          .map((e) => [e.promotionId, e.id] as const),
+      ),
+    );
+  }
+  rejectionsOf(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    const found = new Map<Id<'Promotion'>, ReviewRejection>();
+    for (const entry of this.entries.values()) {
+      if (entry.rejection !== null && promotionIds.includes(entry.promotionId)) {
+        found.set(entry.promotionId, entry.rejection);
+      }
+    }
+    return Promise.resolve(found);
   }
 }
 

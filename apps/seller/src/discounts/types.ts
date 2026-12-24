@@ -132,6 +132,8 @@ export interface DiscountDetail extends DiscountTerms {
   readonly spentMinor: string;
   /** Null without a budget. */
   readonly budgetUse: BudgetUse | null;
+  /** Why an admin rejected it, with the admin's note; null when it was not. */
+  readonly rejection: { readonly reason: string; readonly note: string | null } | null;
 }
 
 /** `GET promotions/seller/form-options`. */
