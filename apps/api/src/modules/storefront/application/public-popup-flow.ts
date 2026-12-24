@@ -16,6 +16,8 @@ import {
   type PopupTiming,
   type PopupTrigger,
 } from '../domain/popups';
+import { plainProductName, popupTextPrefix, popupWordsIn } from '../domain/popup-texts';
+import { wireOfferLine, type WireOfferLine } from '../domain/slider-public';
 import type { PopupOfferFacts } from './ports/popup-offers';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
@@ -29,7 +31,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 // one its own memory allows (not closed, used or seen too often, and not inside the rest after any
 // close), so a closed winner no longer leaves the page without a popup. A popup is served when it is approved (not paused, not
 // archived), its window holds now, its stored content still passes the checks and its targeting
-// meets the page. While the Market's popups are turned off nobody gets one. The answer carries the popup's rules of timing; whether the buyer's browser has
+// meets the page. Its words are in the language asked for where a Reviewed translation exists. While the Market's popups are turned off nobody gets one. The answer carries the popup's rules of timing; whether the buyer's browser has
 // already seen it, closed it or used it up is the buyer app's business (the memory is a key per
 // popup in the browser). The reply varies by the asked page, so a cache keys on the whole query,
 // and it says when it next changes, so a cache never holds it past a start or an end. This phase
@@ -75,7 +77,26 @@ export interface PublishedPopup {
   readonly offerText: string | null;
   /** The terms line, written from the offer itself and never editable; null: no offer. */
   readonly terms: string | null;
+  /**
+   * The facts behind `offerText` and `terms`, for a site that words them in another language; the
+   * two texts are always English. Null: no offer.
+   */
+  readonly offer: PublishedPopupOffer | null;
 }
+
+/** An offer's line as the slides carry it, with the product a special price is for. */
+export type PublishedPopupOffer = WireOfferLine & {
+  readonly productName: string | null;
+  readonly endsAt: string | null;
+  readonly timeZone: string;
+};
+
+const publishedOffer = (facts: PopupOfferFacts): PublishedPopupOffer => ({
+  ...wireOfferLine(facts.kind === 'price' ? facts : { ...facts, kind: 'reward' }),
+  productName: facts.kind === 'price' ? plainProductName(facts.productName) : null,
+  endsAt: facts.endsAt?.toString() ?? null,
+  timeZone: facts.timeZone,
+});
 
 export interface PublishedPopupAnswer {
   /** Up to {@link MAX_PUBLIC_POPUPS} popups, best first; the browser shows the first it allows. */
@@ -168,6 +189,7 @@ export function publishedPopupOf(
     maxViews: timing.maxViews,
     offerText: written === null ? null : written.offerText,
     terms: written === null ? null : written.terms,
+    offer: popup.offer === null ? null : publishedOffer(popup.offer),
   };
 }
 
@@ -295,12 +317,22 @@ async function readPublishedPopup(
           )
           .then((r) => (r.ok ? r.value : null));
   if (library === null) return ok(UNAVAILABLE);
+  // 4. The words in the buyer's language, for all the served popups in one read; the English when
+  // it is the default language, one that is not Published, or the read fails (the safe value).
+  const translated =
+    ask.language === null || chosen.length === 0
+      ? null
+      : await deps.pageTranslations.textsOf(
+          context,
+          ask.language,
+          chosen.map(({ candidate }) => popupTextPrefix(candidate.record.id)),
+        );
   const popups = chosen.map(({ candidate, offer }) =>
     publishedPopupOf(deps, context, {
       id: candidate.record.id,
       versionNo: candidate.versionNo,
       format: candidate.record.format,
-      content: candidate.content,
+      content: popupWordsIn(candidate.record.id, candidate.content, translated),
       timing: candidate.timing,
       offer,
       library,

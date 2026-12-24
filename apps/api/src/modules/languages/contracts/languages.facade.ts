@@ -55,6 +55,16 @@ export interface LanguagesFacade {
     language: string,
     prefixes: readonly string[],
   ): Promise<Readonly<Record<string, string>> | null>;
+  /**
+   * Which of these page keys (at most 3000) have a Reviewed text, for every Published language but
+   * the default one (none: an empty list), or null when the store cannot be read or a key is not a
+   * page's. No key at all answers the languages alone. For an admin's "not translated" warning.
+   * Rule `anonymous`.
+   */
+  reviewedPageKeys(
+    context: CallContext,
+    keys: readonly string[],
+  ): Promise<Readonly<Record<string, readonly string[]>> | null>;
 }
 
 /** What a page sync answered. */

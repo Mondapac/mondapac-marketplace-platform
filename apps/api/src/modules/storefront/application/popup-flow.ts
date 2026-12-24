@@ -34,6 +34,7 @@ import type {
 } from './ports/popup.repository';
 import { blockedPaths } from './blocked-fields';
 import type { PopupOfferView } from './popup-offer-facts';
+import { notePopupTexts } from './popup-translation-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin side of the promotion popups: popups of one Market, each with insert-only versions. An
@@ -81,8 +82,15 @@ export type PopupFailure =
  * its live version advertises cannot be advertised any more, so the popup is hidden (added by
  * `popup-offer-flow`, which asks the offer's owner outside the unit). `offer-extended`: it ends with
  * its offer and the offer now ends later, so the popup stops before it does (same source).
+ * `no-translation`: a word of its live version has no Reviewed translation in a Published language,
+ * so buyers of that language read it in English (added by `popup-translation-flow`).
  */
-export const POPUP_ATTENTION = ['target-not-served', 'offer-missing', 'offer-extended'] as const;
+export const POPUP_ATTENTION = [
+  'target-not-served',
+  'offer-missing',
+  'offer-extended',
+  'no-translation',
+] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 export const MAX_POPUPS_LISTED = 500;
@@ -397,6 +405,8 @@ export async function insertNewPopup(
     { draftVersionId: inserted.version.id },
     stamp,
   );
+  const { versionNo } = inserted.version;
+  await notePopupTexts(deps, context, popup.id, { kind: 'draft', versionNo }, stamp.at);
   return inserted;
 }
 
@@ -430,6 +440,11 @@ export async function saveNextDraft(
     },
     stamp,
   );
+  // Translators have the live words of an approved popup: its draft waits for the approval.
+  if (popup.liveVersionId === null) {
+    const { versionNo } = version;
+    await notePopupTexts(deps, context, popup.id, { kind: 'draft', versionNo }, stamp.at);
+  }
   return inserted;
 }
 
@@ -533,6 +548,8 @@ export async function archivePopup(
       { state: 'archived', draftVersionId: null, submittedVersionId: null, submittedBy: null },
       stamp,
     );
+    const versionNo = await deps.popups.lastVersionNo(context.market, locked.popup.id);
+    await notePopupTexts(deps, context, locked.popup.id, { kind: 'archived', versionNo }, stamp.at);
     await deps.audit.record(
       context,
       StorefrontPopupArchived.entry(locked.popup.id, {

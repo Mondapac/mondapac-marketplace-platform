@@ -18,11 +18,12 @@ import {
   type ExportFile,
   type SheetWriter,
 } from '../../../platform/list-export';
-import { readContent, type PopupStatus } from '../domain/popups';
+import { readContent, type PopupContent, type PopupStatus } from '../domain/popups';
 import { MAX_POPUPS_LISTED, popupIdOf, summaryOf } from './popup-flow';
 import type { PopupSummaryView } from './popup-flow';
 import { adminOf } from './page-flow';
 import { popupOfferAnswers, withOfferAttention, type LiveOffer } from './popup-offer-flow';
+import { untranslatedPopups, withTranslationAttention } from './popup-translation-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin popups list as a super list (john 15 Nov; PR 2 of the popup module): views by status
@@ -223,6 +224,8 @@ async function readAll(
   interface Row {
     readonly summary: PopupSummaryView;
     readonly live: LiveOffer | null;
+    /** The words buyers read; null when no buyer sees the popup any more. */
+    readonly content: PopupContent | null;
   }
   const read = await deps.unitOfWork.run<Row[], PopupListFailure>(
     context.market,
@@ -246,10 +249,12 @@ async function readAll(
         popups.map((popup) => {
           const live =
             popup.liveVersionId === null ? null : (lives.get(popup.liveVersionId) ?? null);
-          const offer = live === null ? null : (readContent(live.content)?.offer ?? null);
+          const content = live === null ? null : readContent(live.content);
+          const offer = content?.offer ?? null;
           return {
             summary: summaryOf(popup, now, live),
             live: live === null || offer === null ? null : { ...live, offer },
+            content,
           };
         }),
       );
@@ -257,13 +262,30 @@ async function readAll(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  // The offers of all live versions in one read, after the unit: their owners open their own.
-  const answers = await popupOfferAnswers(
-    deps,
-    context,
-    read.value.map((row) => row.live?.offer ?? null),
+  // The offers and the translations of all live versions, one read each, after the unit: their
+  // owners open their own.
+  const [answers, untranslated] = await Promise.all([
+    popupOfferAnswers(
+      deps,
+      context,
+      read.value.map((row) => row.live?.offer ?? null),
+    ),
+    untranslatedPopups(
+      deps,
+      context,
+      read.value.flatMap(({ summary, content }) =>
+        content === null ? [] : [{ id: summary.id, content }],
+      ),
+    ),
+  ]);
+  return ok(
+    read.value.map((row) =>
+      withTranslationAttention(
+        withOfferAttention(row.summary, row.live, answers, now),
+        untranslated,
+      ),
+    ),
   );
-  return ok(read.value.map((row) => withOfferAttention(row.summary, row.live, answers, now)));
 }
 
 export interface PopupListPage extends ListPage<PopupSummaryView> {

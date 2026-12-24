@@ -2,12 +2,14 @@ import { minorUnitExponent } from '@mondapac/shared-kernel';
 import type { CallContext, Money, Temporal } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { marketIntlLocale } from '../../../platform/market-config/market-config';
+import { plainProductName } from '../domain/popup-texts';
 import type { PopupOfferFacts } from '../application/ports/popup-offers';
 import type { PopupTerms } from '../application/ports/popup-terms';
 
 // The wording a buyer reads next to an offer, written from the offer itself so the popup can never
 // say something the offer does not (ACL ss. 18 and 29; ACCC: the terms must be near the offer and
-// legible). The site is English, so the text is English; the date is the Market's own calendar day.
+// legible). Always English: a site read in another language words the offer's facts itself, and falls
+// back to this. The date is the Market's own calendar day.
 
 function moneyText(locale: string, amount: Money): string {
   const exponent = minorUnitExponent(amount.currency);
@@ -45,17 +47,6 @@ function lastDay(locale: string, endsAt: Temporal.Instant, timeZone: string): st
   }).format(last);
 }
 
-/** The most characters of a product's name in the terms line (the site takes 300 in all). */
-const PRODUCT_NAME_MAX = 120;
-
-/** The product's name as plain text (the buyer site refuses a text with markup). */
-function productText(name: string): string {
-  const plain = [...name.replace(/[<>]/gu, ' ').replace(/\s+/gu, ' ').trim()];
-  return plain.length > PRODUCT_NAME_MAX
-    ? `${plain.slice(0, PRODUCT_NAME_MAX - 1).join('')}…`
-    : plain.join('');
-}
-
 /**
  * The terms line. A discount: audience, minimum spend, cap, limits and the real end date, in that
  * order. A price: the product it is for, the price before, and the end date.
@@ -63,7 +54,7 @@ function productText(name: string): string {
 export function termsLine(locale: string, offer: PopupOfferFacts): string {
   const parts: string[] = [];
   if (offer.kind === 'price') {
-    parts.push(productText(offer.productName));
+    parts.push(plainProductName(offer.productName));
     if (offer.was !== null) parts.push(`Was ${moneyText(locale, offer.was)}`);
     if (!offer.taxInclusive) parts.push('Tax not included');
     if (offer.endsAt !== null) parts.push(`Ends ${lastDay(locale, offer.endsAt, offer.timeZone)}`);

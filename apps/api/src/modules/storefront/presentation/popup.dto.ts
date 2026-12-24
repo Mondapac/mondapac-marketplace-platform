@@ -35,12 +35,13 @@ export class PopupSummaryBody {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({
     type: [String],
-    enum: ['target-not-served', 'offer-missing', 'offer-extended'],
+    enum: ['target-not-served', 'offer-missing', 'offer-extended', 'no-translation'],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
       'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
       'site does not show yet. offer-missing: the offer it advertises is gone, so it is hidden. ' +
-      'offer-extended: it ends with its offer, which now ends later.',
+      'offer-extended: it ends with its offer, which now ends later. no-translation: a word of it ' +
+      'has no Reviewed translation in a Published language, whose buyers read it in English.',
   })
   attention!: string[];
 }
@@ -412,6 +413,15 @@ export class PublishedPopupBody {
     description: 'The terms line, written from the offer and never edited; null: no offer.',
   })
   terms!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Object,
+    description:
+      'The facts behind offerText and terms (both always English), for a site that words them in ' +
+      "another language: the offer line of a slide (kind reward or price) with productName (a price's " +
+      'product), endsAt and timeZone; null: no offer.',
+  })
+  offer!: object | null;
 }
 
 export class PublishedPopupAnswerBody {

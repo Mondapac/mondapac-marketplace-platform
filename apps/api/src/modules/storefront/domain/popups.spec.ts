@@ -298,6 +298,18 @@ describe('popup ask', () => {
     expect(parsePopupAsk({ page: 'home', device: 'tablet' }).ok).toBe(false);
     expect(parsePopupAsk({ page: 'home', device: 'mobile', other: '1' }).ok).toBe(false);
   });
+
+  it('reads the language the buyer reads the site in', () => {
+    const languageOf = (language?: unknown) => {
+      const parsed = parsePopupAsk({ page: 'home', device: 'mobile', language });
+      return parsed.ok ? parsed.value.language : parsed.problems;
+    };
+    expect(languageOf()).toBeNull();
+    expect(languageOf('fa')).toBe('fa');
+    for (const bad of ['', 'FA', 'fa-IR', 'fa,ar', 7, ['fa']]) {
+      expect(languageOf(bad)).toEqual([{ path: 'language', code: 'format' }]);
+    }
+  });
 });
 
 describe('popup targeting', () => {
@@ -312,6 +324,7 @@ describe('popup targeting', () => {
     page: { kind: 'home', id: null },
     device: 'desktop',
     area: null,
+    language: null,
     ...overrides,
   });
 

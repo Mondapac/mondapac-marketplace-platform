@@ -624,13 +624,28 @@ export interface PopupAsk {
   readonly device: 'desktop' | 'mobile';
   /** The delivery area the buyer chose; null: none chosen yet. */
   readonly area: string | null;
+  /** The language the buyer reads the site in; null: the default one. */
+  readonly language: string | null;
+}
+
+/** A language code as the buyer site sends it. */
+const LANGUAGE = /^[a-z]{2,3}$/u;
+
+/** The `language` of a request: a code, or null when it names none. */
+export function languageOf(problems: Problems, value: unknown): string | null {
+  if (value === undefined) return null;
+  if (typeof value === 'string' && LANGUAGE.test(value)) return value;
+  problem(problems, 'language', 'format');
+  return null;
 }
 
 export function parsePopupAsk(input: unknown): Parsed<PopupAsk> {
   const problems: Problems = [];
   const raw = isRecord(input) ? input : {};
   for (const key of Object.keys(raw)) {
-    if (!['page', 'id', 'device', 'area'].includes(key)) problem(problems, key, 'unknown-field');
+    if (!['page', 'id', 'device', 'area', 'language'].includes(key)) {
+      problem(problems, key, 'unknown-field');
+    }
   }
   const kind = oneOf(problems, 'page', raw.page, PAGE_KINDS);
   const device = oneOf(problems, 'device', raw.device, ['desktop', 'mobile'] as const);
@@ -643,8 +658,9 @@ export function parsePopupAsk(input: unknown): Parsed<PopupAsk> {
   }
   const area =
     raw.area === undefined ? null : (uuid(problems, 'area', raw.area)?.toLowerCase() ?? null);
+  const language = languageOf(problems, raw.language);
   if (problems.length > 0 || kind === null || device === null) return { ok: false, problems };
-  return { ok: true, value: { page: { kind, id }, device, area } };
+  return { ok: true, value: { page: { kind, id }, device, area, language } };
 }
 
 /** Whether a page entry of a popup covers the page asked for (`categoryChain`: the category and its ancestors). */
