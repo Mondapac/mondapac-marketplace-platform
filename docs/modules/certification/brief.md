@@ -642,3 +642,10 @@ new applications and renewals only: approved certificates and badges do not chan
 the reminder days of the revision it was approved under. The review checks are never shown to a
 seller. This PR is the API only: the admin screens are PR 1.2, the seller's pages PR 1.4, the
 checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".
+
+### Change log: starting list of issuers (2026-12-24)
+
+CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
+as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
+unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
+section "Starting list of issuers".
