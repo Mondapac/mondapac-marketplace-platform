@@ -260,7 +260,9 @@ export function longestChosenClosing(
 ): number {
   const { closedDays } = schedule;
   const chosen = new Set(
-    schedule.specialDays.filter((day) => day.periods.length === 0).map((day) => `${day.date}`),
+    schedule.specialDays
+      .filter((day) => day.periods.length === 0)
+      .map((day) => day.date.toString()),
   );
   if (closedDays !== null) {
     for (

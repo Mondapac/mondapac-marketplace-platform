@@ -18,7 +18,7 @@ const sideOf = ({ week, specialDays }: StoreHours) => ({
 
 const labelsOf = ({ specialDays }: StoreHours): string =>
   JSON.stringify(
-    specialDays.flatMap(({ date, label }) => (label === null ? [] : [`${date}`, label])),
+    specialDays.flatMap(({ date, label }) => (label === null ? [] : [date.toString(), label])),
   );
 
 /** Both sides from the same first date on, so that a day that has passed is no change. */

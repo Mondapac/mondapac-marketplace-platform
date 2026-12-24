@@ -130,8 +130,8 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       week: HOURS.week,
       specialDays: undefined,
     });
-    expect(found!.specialDays.map((day) => ({ ...day, date: `${day.date}` }))).toEqual(
-      HOURS.specialDays.map((day) => ({ ...day, date: `${day.date}` })),
+    expect(found!.specialDays.map((day) => ({ ...day, date: day.date.toString() }))).toEqual(
+      HOURS.specialDays.map((day) => ({ ...day, date: day.date.toString() })),
     );
     expect(await save(seller, 0, MARKET_ONLY)).toBe(false);
     expect(await save(seller, 1, MARKET_ONLY)).toBe(true);
@@ -142,7 +142,7 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
     const seller = await insertSeller();
     await save(seller, 0, HOURS);
     const later = await find(seller, market, Temporal.PlainDate.from('2027-03-21'));
-    expect(later!.specialDays.map(({ date }) => `${date}`)).toEqual(['2027-03-21']);
+    expect(later!.specialDays.map(({ date }) => date.toString())).toEqual(['2027-03-21']);
   });
 
   it('keeps one of two members saving at once, the first time and later', async () => {

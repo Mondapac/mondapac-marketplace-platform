@@ -95,7 +95,7 @@ export interface StoreState {
   readonly changesAt: Temporal.Instant | null;
 }
 
-const compare = Temporal.Instant.compare;
+const compare = (a: Temporal.Instant, b: Temporal.Instant) => Temporal.Instant.compare(a, b);
 const later = (a: Temporal.Instant, b: Temporal.Instant) => (compare(a, b) >= 0 ? a : b);
 const earlier = (a: Temporal.Instant, b: Temporal.Instant) => (compare(a, b) <= 0 ? a : b);
 
