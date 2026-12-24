@@ -180,6 +180,21 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
     });
   });
 
+  it('says whether the Market shows it, and the open time that any pause can end in', async () => {
+    const [first, ...rest] = (await status()).openTimes;
+    expect(await status()).toMatchObject({ enabled: true });
+    expect(first).toEqual({ start: at(0, '09:00'), end: at(0, '17:00') });
+    // Up to the stretch that is open after the latest end of a pause, and a pause changes nothing.
+    expect(rest).toEqual([{ start: at(1, '09:00'), end: at(1, '17:00') }]);
+    await pause(30);
+    expect((await status()).openTimes).toEqual([first, ...rest]);
+  });
+
+  it('gives the first open time after a closing', async () => {
+    await close(0, 2);
+    expect((await status()).openTimes[0]).toEqual({ start: at(3, '09:00'), end: at(3, '17:00') });
+  });
+
   it('pauses for minutes and opens again by itself', async () => {
     expect(await pause(30)).toMatchObject({
       ok: true,

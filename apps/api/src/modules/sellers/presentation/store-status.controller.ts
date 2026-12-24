@@ -97,7 +97,16 @@ export class StoreClosedDaysBody {
   @ApiProperty({ type: String, nullable: true }) message!: string | null;
 }
 
+export class StoreOpenTimeBody {
+  @ApiProperty({ format: 'date-time' }) start!: string;
+  @ApiProperty({ format: 'date-time' }) end!: string;
+}
+
 export class StoreStatusBody {
+  @ApiProperty({
+    description: "The Market's switch: false, the status has no effect on orders and no page shows it.",
+  })
+  enabled!: boolean;
   @ApiProperty({ description: "The store's own IANA time zone." }) zone!: string;
   @ApiProperty({
     enum: ['open', 'busy', 'paused', 'closed'],
@@ -123,6 +132,14 @@ export class StoreStatusBody {
   closedDays!: StoreClosedDaysBody | null;
   @ApiProperty({ format: 'date-time', description: 'What minutes: null stands for now.' })
   latestShortEnd!: string;
+  @ApiProperty({
+    type: [StoreOpenTimeBody],
+    description:
+      'The open time from now, in order, as if no busy time or pause ran: up to and including the ' +
+      'first stretch that ends after latestShortEnd. A store paused until T is back at the first ' +
+      'open instant from T on. Empty: no opening ahead.',
+  })
+  openTimes!: StoreOpenTimeBody[];
   @ApiProperty({ type: StoreHoursLimitsBody }) limits!: StoreHoursLimitsBody;
 }
 
@@ -160,6 +177,7 @@ const PREVIEW_ORDERS_MAX = 100;
 const statusBody = (view: StoreStatusView): StoreStatusBody => {
   const { shortStatus: short, closedDays: closed } = view;
   return {
+    enabled: view.enabled,
     zone: view.zone,
     status: view.state.status,
     openNow: view.state.openNow,
@@ -185,6 +203,10 @@ const statusBody = (view: StoreStatusView): StoreStatusBody => {
             message: closed.message,
           },
     latestShortEnd: view.latestShortEnd.toString(),
+    openTimes: view.openTimes.map(({ start, end }) => ({
+      start: start.toString(),
+      end: end.toString(),
+    })),
     limits: { ...view.limits, busyStepsMinutes: [...view.limits.busyStepsMinutes] },
   };
 };

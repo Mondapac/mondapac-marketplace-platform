@@ -2,7 +2,13 @@ import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { HoursProblem, StoreHoursLimits } from '../../domain/store-hours';
-import { closedBetween, storeStateAt, type StoreSchedule } from '../../domain/store-schedule';
+import {
+  closedBetween,
+  openTimesPast,
+  storeStateAt,
+  type OpenSpan,
+  type StoreSchedule,
+} from '../../domain/store-schedule';
 import {
   closingProblems,
   latestShortEnd,
@@ -30,6 +36,8 @@ import {
 // What the use cases of a store's status share (ADR-0064; seller panel upgrade PR 1.1).
 
 export interface StoreStatusView {
+  /** The Market's switch: off, the status has no effect on orders and no page shows it (R18). */
+  readonly enabled: boolean;
   readonly zone: string;
   /** What buyers will see now, and until when that holds. */
   readonly state: StoreState;
@@ -38,6 +46,8 @@ export interface StoreStatusView {
   readonly closedDays: StoredClosedDays | null;
   /** The instant "until we open again" stands for: the latest a busy time or a pause may last. */
   readonly latestShortEnd: Temporal.Instant;
+  /** The open time ahead without the busy time or pause, to the first that ends after `latestShortEnd`. */
+  readonly openTimes: readonly OpenSpan[];
   readonly limits: StoreHoursLimits;
 }
 
@@ -47,6 +57,7 @@ export interface StoreNow {
   readonly today: Temporal.PlainDate;
   readonly stored: StoredStoreHours;
   readonly schedule: StoreSchedule;
+  readonly enabled: boolean;
   readonly limits: StoreHoursLimits;
   readonly acceptanceMinutes: number;
 }
@@ -83,14 +94,17 @@ export async function readStoreNow(
     today,
     stored,
     schedule: scheduleOf(stored, zone, market.week, now),
+    enabled: market.enabled,
     limits,
     acceptanceMinutes: market.acceptanceMinutes,
   };
 }
 
-export const storeStatusView = ({ now, today, stored, schedule, limits }: StoreNow) => {
+export const storeStatusView = ({ now, today, stored, schedule, enabled, limits }: StoreNow) => {
   const { closedDays } = stored;
+  const latest = latestShortEnd(schedule, now, limits);
   return {
+    enabled,
     zone: schedule.zone,
     state: storeStateAt(schedule, now),
     shortStatus: schedule.shortStatus === null ? null : stored.shortStatus,
@@ -98,7 +112,8 @@ export const storeStatusView = ({ now, today, stored, schedule, limits }: StoreN
       closedDays === null || Temporal.PlainDate.compare(closedDays.lastDate, today) < 0
         ? null
         : closedDays,
-    latestShortEnd: latestShortEnd(schedule, now, limits),
+    latestShortEnd: latest,
+    openTimes: openTimesPast(schedule, now, latest),
     limits,
   } satisfies StoreStatusView;
 };
