@@ -4,12 +4,67 @@ import { BulkDecideBody } from './queue-bulk.dto';
 // Bodies and answers of the brand routes (catalog brand package). Ids, slugs and the text an
 // admin or a seller typed; never an account id of a seller or a permission.
 
+export class BrandSeoBody {
+  @ApiProperty({ nullable: true, type: String, description: 'Null: the automatic title.' })
+  title!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Null: the automatic description.' })
+  description!: string | null;
+  @ApiProperty({ description: 'True: the page asks search engines not to list it.' })
+  noindex!: boolean;
+}
+
+export class BrandFocusBody {
+  @ApiProperty({ minimum: 0, maximum: 100, description: 'Percent from the left edge.' })
+  x!: number;
+  @ApiProperty({ minimum: 0, maximum: 100, description: 'Percent from the top edge.' })
+  y!: number;
+}
+
+/** How many further languages of the Market have an up-to-date translation. */
+export class BrandTranslationCountsBody {
+  @ApiProperty({ description: 'Translations made from the present source text.' }) done!: number;
+  @ApiProperty({ description: 'Languages texts are written in, without the source language.' })
+  total!: number;
+}
+
+export class BrandTextBody {
+  @ApiProperty({ example: 'fa' }) locale!: string;
+  @ApiProperty() summary!: string;
+  @ApiProperty({
+    enum: ['translated', 'needs-update'],
+    description: 'needs-update: the source text changed since. A missing language has no entry.',
+  })
+  status!: string;
+  @ApiProperty({ description: 'The source text it was made from.' }) sourceFingerprint!: string;
+  @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+}
+
 export class BrandBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ description: 'Lower case words joined by hyphens: the URL of the public page.' })
   slug!: string;
   @ApiProperty() name!: string;
-  @ApiProperty({ nullable: true, type: String }) summary!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'In the language `summaryLocale`.' })
+  summary!: string | null;
+  @ApiProperty({ description: 'The source language of the translations.', example: 'en' })
+  summaryLocale!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When `summary` last changed; null when it has not since this is recorded.',
+  })
+  summaryChangedAt!: string | null;
+  @ApiProperty({
+    description:
+      'Which source text this is, made by the server: send it back as `texts[].sourceFingerprint` ' +
+      'to say that a translation matches this text.',
+  })
+  sourceFingerprint!: string;
+  @ApiProperty({ type: BrandSeoBody, description: 'The search texts, in English.' })
+  seo!: BrandSeoBody;
+  @ApiProperty({ type: BrandFocusBody, description: 'The point of the header kept in view.' })
+  headerFocus!: BrandFocusBody;
   @ApiProperty({ nullable: true, type: String, description: 'ISO 3166-1 alpha-2, upper case.' })
   originCountry!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'uuid' }) logoImageId!: string | null;
@@ -54,6 +109,9 @@ export class BrandDetailBody extends BrandBody {
       'Spellings an archive set free, for a Restore; other brands may take them meanwhile.',
   })
   archivedAliases!: string[];
+  @ApiProperty({ type: [BrandTextBody], description: 'The translations, by language code.' })
+  texts!: BrandTextBody[];
+  @ApiProperty({ type: BrandTranslationCountsBody }) translations!: BrandTranslationCountsBody;
   @ApiProperty({
     description: "Products of the request's Market that point at this brand, any status.",
   })
@@ -90,6 +148,84 @@ export class BrandImageUploadBody {
   picture!: BrandPictureBody;
 }
 
+export class BrandLanguageBody {
+  @ApiProperty({ example: 'fa' }) code!: string;
+  @ApiProperty({ nullable: true, type: String }) nativeName!: string | null;
+  @ApiProperty({ nullable: true, type: String }) englishName!: string | null;
+  @ApiProperty({ nullable: true, enum: ['ltr', 'rtl'] }) direction!: string | null;
+  @ApiProperty({
+    enum: ['draft', 'published', 'turned-off'],
+    description: 'published: buyers read it now; draft: written ahead; turned-off: not offered.',
+  })
+  state!: string;
+  @ApiProperty({ description: "The Market's default language." }) isDefault!: boolean;
+  @ApiProperty({ description: 'Whether a text may be saved in it now.' }) writable!: boolean;
+}
+
+export class BrandLanguagesBody {
+  @ApiProperty({ type: [BrandLanguageBody], description: 'The default language first.' })
+  languages!: BrandLanguageBody[];
+}
+
+export class BrandPageContentRequest {
+  @ApiProperty() name!: string;
+  @ApiProperty({ required: false, description: 'Changes only while the brand is a draft.' })
+  slug?: string;
+  @ApiProperty({ required: false, nullable: true, type: String }) summary?: string | null;
+  @ApiProperty({ required: false, nullable: true, type: String }) originCountry?: string | null;
+  @ApiProperty({ required: false, nullable: true, type: String }) logoImageId?: string | null;
+  @ApiProperty({ required: false, nullable: true, type: String }) logoAlt?: string | null;
+  @ApiProperty({ required: false, nullable: true, type: String }) headerImageId?: string | null;
+}
+
+export class BrandPageTextRequest {
+  @ApiProperty({ description: 'A language the Market writes texts in, not the source language.' })
+  locale!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'At most 1000 characters; null removes the translation.',
+  })
+  summary!: string | null;
+  @ApiProperty({
+    required: false,
+    description:
+      'The source text it was made from: the `sourceFingerprint` of the brand, or the one the ' +
+      'translation has. Left out: a changed text is made from the source text of this save, an ' +
+      'unchanged one stays as it is.',
+  })
+  sourceFingerprint?: string;
+}
+
+export class BrandPageSaveRequest {
+  @ApiProperty({ description: 'The version of the brand the admin saw.' }) version!: number;
+  @ApiProperty({
+    required: false,
+    type: BrandPageContentRequest,
+    description: 'The whole content: a field left out is cleared.',
+  })
+  content?: BrandPageContentRequest;
+  @ApiProperty({
+    required: false,
+    type: [BrandPageTextRequest],
+    description: 'Only the languages named change.',
+  })
+  texts?: BrandPageTextRequest[];
+  @ApiProperty({
+    required: false,
+    type: BrandSeoBody,
+    description: 'All three: title at most 60 and description at most 160 characters, English.',
+  })
+  seo?: BrandSeoBody;
+  @ApiProperty({ required: false, type: BrandFocusBody }) headerFocus?: BrandFocusBody;
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'The whole list of other spellings, as PUT /aliases reads it.',
+  })
+  aliases?: string[];
+}
+
 export class BrandAliasesRequest {
   @ApiProperty({ description: 'The version of the brand the admin saw.' }) version!: number;
   @ApiProperty({
@@ -113,6 +249,12 @@ export class BrandAliasesBody {
   productsLinked!: number;
   @ApiProperty({ description: 'More products may match; they link on their next publish.' })
   moreToLink!: boolean;
+}
+
+export class BrandPageSaveBody extends BrandAliasesBody {
+  @ApiProperty({ type: [BrandTextBody], description: 'The translations, by language code.' })
+  texts!: BrandTextBody[];
+  @ApiProperty({ type: BrandTranslationCountsBody }) translations!: BrandTranslationCountsBody;
 }
 
 export class BrandWrapBody {
@@ -165,6 +307,7 @@ export class BrandListItemBody extends BrandBody {
   productCount!: number;
   @ApiProperty({ description: 'Distinct sellers who own those products.' }) sellerCount!: number;
   @ApiProperty({ description: 'Other spellings that resolve to this brand.' }) aliasCount!: number;
+  @ApiProperty({ type: BrandTranslationCountsBody }) translations!: BrandTranslationCountsBody;
   @ApiProperty({
     nullable: true,
     type: String,

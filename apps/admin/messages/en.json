@@ -17759,7 +17759,10 @@
         "slug": "Page address",
         "summary": "Short description",
         "originCountry": "Country of origin",
-        "pictures": "Logo or header"
+        "pictures": "Logo or header",
+        "headerFocus": "Header focus point",
+        "seo": "Search text",
+        "translations": "Translations"
       },
       "fact": {
         "status": "Status",

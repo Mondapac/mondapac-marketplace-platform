@@ -27,6 +27,7 @@ import {
 import { wrongBrandPictures } from '../brands/brand-pictures';
 import type { BrandImageStore } from '../ports/brand-image.store';
 import type { BrandRepository } from '../ports/brand.repository';
+import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 
 export interface BrandCreateInput {
   readonly name?: unknown;
@@ -60,6 +61,8 @@ export interface BrandCreateDependencies {
   readonly brandImages: BrandImageStore;
   /** The Market's content filter: public text with a blocked term is refused. */
   readonly contentFilter: ContentFilter;
+  /** The language the short description is written in: the Market's default one. */
+  readonly policy: Pick<CatalogMarketPolicy, 'locales'>;
   readonly unitOfWork: UnitOfWork;
   readonly brands: BrandRepository;
   readonly clock: Clock;
@@ -188,6 +191,7 @@ export class BrandCreate extends UseCase<
           content: content.value,
           slug,
           origin: { kind: 'admin', accountId },
+          summaryLocale: this.deps.policy.locales(market).default,
           now: this.deps.clock.now(),
         });
         if (!created.ok) return err(created.error);

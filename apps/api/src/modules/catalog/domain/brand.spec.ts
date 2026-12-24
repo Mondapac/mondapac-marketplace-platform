@@ -11,6 +11,9 @@ import {
   groupBrandsAZ,
   isBrandSlug,
   parseBrandContent,
+  parseBrandFocus,
+  parseBrandSeo,
+  parseBrandTexts,
   sameBrandSpelling,
   suggestBrandSlug,
   tidyBrandName,
@@ -43,6 +46,7 @@ function active(n = 1, name = 'Fuji & Co.'): Brand {
     content: content({ name }),
     slug: suggestBrandSlug(name),
     origin: { kind: 'admin', accountId: admin },
+    summaryLocale: 'en',
     now: T0,
   });
   if (!created.ok) throw new Error(created.error.code);
@@ -55,6 +59,7 @@ function draft(n = 1, name = 'Fuji & Co.'): Brand {
     content: content({ name }),
     slug: suggestBrandSlug(name),
     origin: { kind: 'seller', sellerId: seller },
+    summaryLocale: 'en',
     now: T0,
   });
   if (!created.ok) throw new Error(created.error.code);
@@ -239,6 +244,7 @@ describe('Brand creation and status transitions', () => {
         content: content(),
         slug: 'Not A Slug',
         origin: { kind: 'admin', accountId: admin },
+        summaryLocale: 'en',
         now: T0,
       }),
     ).toEqual({ ok: false, error: { code: 'brand.slug-invalid' } });
@@ -490,5 +496,153 @@ describe('the A to Z grouping', () => {
 
   it('is empty for no brand', () => {
     expect(groupBrandsAZ([])).toEqual([]);
+  });
+});
+
+describe('the texts of a brand (brands upgrade PR 3.1)', () => {
+  const ZWNJ = '\u200c';
+
+  it('keeps the joiners Persian is written with and still refuses hidden characters', () => {
+    const persian = `چای${ZWNJ}های ایرانی`;
+    expect(parseBrandContent({ name: 'Acme', summary: `  ${persian} ` })).toMatchObject({
+      ok: true,
+      value: { summary: persian },
+    });
+    expect(parseBrandContent({ name: 'Acme', summary: ZWNJ })).toMatchObject({
+      ok: true,
+      value: { summary: null },
+    });
+    expect(parseBrandContent({ name: 'Acme', summary: 'a\u202eb' })).toEqual({
+      ok: false,
+      error: [{ path: 'summary', code: 'chars' }],
+    });
+    // A name stays strict: two names that look alike must not differ by a hidden character.
+    expect(parseBrandContent({ name: `Ac${ZWNJ}me` }).ok).toBe(false);
+  });
+
+  it('reads the search texts: English, within the limits, noindex said', () => {
+    expect(parseBrandSeo({ title: ' Acme  tea ', description: '', noindex: true })).toEqual({
+      ok: true,
+      value: { title: 'Acme tea', description: null, noindex: true },
+    });
+    expect(
+      parseBrandSeo({ title: 'x'.repeat(61), description: 'چای', noindex: 'no', extra: 1 }),
+    ).toEqual({
+      ok: false,
+      error: [
+        { path: 'seo.extra', code: 'unknown' },
+        { path: 'seo.title', code: 'too-long' },
+        { path: 'seo.noindex', code: 'type' },
+        { path: 'seo.description', code: 'english-only' },
+      ],
+    });
+    expect(parseBrandSeo({ title: 'bad', noindex: false }, (text) => text === 'bad')).toEqual({
+      ok: false,
+      error: [{ path: 'seo.title', code: 'blocked-term' }],
+    });
+    expect(parseBrandSeo(null)).toEqual({ ok: false, error: [{ path: 'seo', code: 'type' }] });
+  });
+
+  it('reads the focus point as whole percents', () => {
+    expect(parseBrandFocus({ x: 0, y: 100 })).toEqual({ ok: true, value: { x: 0, y: 100 } });
+    for (const [x, code] of [
+      [-1, 'range'],
+      [101, 'range'],
+      [1.5, 'range'],
+      ['5', 'type'],
+      [undefined, 'required'],
+    ] as const) {
+      expect(parseBrandFocus({ x, y: 1 })).toEqual({
+        ok: false,
+        error: [{ path: 'headerFocus.x', code }],
+      });
+    }
+  });
+
+  it('reads translations by language and never removes one by accident', () => {
+    const rules = { writable: ['en', 'fa', 'ar'], sourceLocale: 'en' };
+    const fingerprint = 'a'.repeat(64);
+    expect(
+      parseBrandTexts(
+        [
+          { locale: 'fa', summary: ' متن ', sourceFingerprint: fingerprint },
+          { locale: 'ar', summary: null },
+        ],
+        rules,
+      ),
+    ).toEqual({
+      ok: true,
+      value: [
+        { locale: 'fa', summary: 'متن', sourceFingerprint: fingerprint },
+        { locale: 'ar', summary: null, sourceFingerprint: null },
+      ],
+    });
+    for (const [item, problem] of [
+      [
+        { locale: 'en', summary: 'x' },
+        { path: 'texts.0.locale', code: 'source-language' },
+      ],
+      [
+        { locale: 'tr', summary: 'x' },
+        { path: 'texts.0.locale', code: 'not-writable' },
+      ],
+      [{ summary: 'x' }, { path: 'texts.0.locale', code: 'required' }],
+      [{ locale: 'fa' }, { path: 'texts.fa.summary', code: 'required' }],
+      [
+        { locale: 'fa', summary: 'x'.repeat(1001) },
+        { path: 'texts.fa.summary', code: 'too-long' },
+      ],
+      [
+        { locale: 'fa', summary: 'x', extra: 1 },
+        { path: 'texts.fa.extra', code: 'unknown' },
+      ],
+      [
+        { locale: 'fa', summary: 'x', sourceFingerprint: 'nope' },
+        { path: 'texts.fa.sourceFingerprint', code: 'format' },
+      ],
+    ] as const) {
+      expect(parseBrandTexts([item], rules)).toEqual({ ok: false, error: [problem] });
+    }
+    expect(
+      parseBrandTexts(
+        [
+          { locale: 'fa', summary: 'x' },
+          { locale: 'fa', summary: 'y' },
+        ],
+        rules,
+      ),
+    ).toEqual({ ok: false, error: [{ path: 'texts.1.locale', code: 'duplicate' }] });
+    expect(parseBrandTexts({}, rules).ok).toBe(false);
+  });
+
+  it('dates the source text and moves the focus point back to the centre with a new header', () => {
+    const brand = active();
+    const edited = brand.edit({
+      content: content({ headerImageId: 'h1' }),
+      focus: { x: 10, y: 20 },
+      seo: { title: 'Fuji', description: null, noindex: true },
+      now: T1,
+    });
+    if (!edited.ok) throw new Error(edited.error.code);
+    expect(edited.value.state).toMatchObject({
+      headerFocus: { x: 10, y: 20 },
+      seo: { title: 'Fuji', noindex: true },
+      summaryChangedAt: null,
+    });
+    const kept = Brand.restore(edited.value.state).edit({
+      content: content({ headerImageId: 'h1', summary: 'Tea' }),
+      now: T1,
+    });
+    if (!kept.ok) throw new Error(kept.error.code);
+    expect(kept.value.state).toMatchObject({
+      headerFocus: { x: 10, y: 20 },
+      seo: { title: 'Fuji', noindex: true },
+      summaryChangedAt: T1,
+    });
+    const swapped = Brand.restore(kept.value.state).edit({
+      content: content({ headerImageId: 'h2', summary: 'Tea' }),
+      now: T1,
+    });
+    expect(swapped.ok && swapped.value.state.headerFocus).toEqual({ x: 50, y: 50 });
   });
 });

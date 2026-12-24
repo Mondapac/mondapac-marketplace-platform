@@ -8,6 +8,8 @@ import type {
   BrandPageQuery,
   BrandReader,
   BrandRowStats,
+  BrandTextMark,
+  BrandTextRecord,
   MergeQueueRecord,
   PublicBrandRecord,
 } from '../../src/modules/catalog/application/ports/brand.reader';
@@ -69,6 +71,8 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
   readonly unbranded = new Map<string, number>();
   /** brand id -> the spellings an archive set aside (brands upgrade PR 2.3). */
   readonly aside = new Map<string, string[]>();
+  /** brand id -> its translations by language (brands upgrade PR 3.1). */
+  readonly texts = new Map<string, Map<string, BrandTextRecord>>();
 
   seed(state: BrandState): void {
     this.brands.set(state.id, state);
@@ -91,6 +95,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     this.liveProducts.clear();
     this.unbranded.clear();
     this.aside.clear();
+    this.texts.clear();
   }
 
   // --- BrandRepository
@@ -168,6 +173,38 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
 
   aliasesOf(_market: MarketContext, brandId: Id<'Brand'>): Promise<readonly string[]> {
     return Promise.resolve(this.#aliasesOf(brandId));
+  }
+
+  textsOf(_market: MarketContext, brandId: Id<'Brand'>): Promise<readonly BrandTextRecord[]> {
+    return Promise.resolve(this.#textsOf(brandId));
+  }
+
+  saveText(_market: MarketContext, brandId: Id<'Brand'>, text: BrandTextRecord): Promise<void> {
+    const own = this.texts.get(brandId) ?? new Map<string, BrandTextRecord>();
+    this.texts.set(brandId, own.set(text.locale, text));
+    return Promise.resolve();
+  }
+
+  removeTexts(
+    _market: MarketContext,
+    brandId: Id<'Brand'>,
+    locales: readonly string[],
+  ): Promise<void> {
+    for (const locale of locales) this.texts.get(brandId)?.delete(locale);
+    return Promise.resolve();
+  }
+
+  textMarks(
+    _market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>> {
+    return Promise.resolve(new Map(ids.map((id) => [id, this.#textsOf(id)])));
+  }
+
+  #textsOf(brandId: string): BrandTextRecord[] {
+    return [...(this.texts.get(brandId)?.values() ?? [])].sort((a, b) =>
+      a.locale < b.locale ? -1 : 1,
+    );
   }
 
   openProposalCount(_market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {
@@ -411,6 +448,13 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     return [...this.brands.values()]
       .filter((row) => filter.ids == null || filter.ids.includes(row.id))
       .filter((row) => filter.status === null || row.status === filter.status)
+      .filter(
+        (row) =>
+          filter.missingLocale === null ||
+          (row.summaryLocale === filter.missingLocale
+            ? row.summary === null
+            : this.texts.get(row.id)?.has(filter.missingLocale) !== true),
+      )
       .filter((row) => !filter.onlyWithoutLogo || row.logoImageId === null)
       .filter((row) => !filter.onlyProposedBySellers || row.proposedBySellerId !== null)
       .filter(
@@ -504,6 +548,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
       brand,
       aliases: this.#aliasesOf(id),
       archivedAliases: [...(this.aside.get(id) ?? [])].sort(),
+      texts: this.#textsOf(id),
       productCount: this.productCounts.get(`${market.marketId}:${id}`) ?? 0,
     });
   }
@@ -674,7 +719,11 @@ export function brandState(
     logoImageId: null,
     logoAlt: null,
     headerImageId: null,
+    headerFocus: { x: 50, y: 50 },
     summary: null,
+    summaryLocale: 'en',
+    summaryChangedAt: null,
+    seo: { title: null, description: null, noindex: false },
     originCountry: null,
     status: 'active',
     proposedBySellerId: null,
@@ -687,6 +736,13 @@ export function brandState(
     ...overrides,
   };
 }
+
+/** The Market's text languages for the brand use cases: English, with Persian and Arabic. */
+export const brandLocales = (
+  supported: readonly string[] = ['en', 'fa', 'ar'],
+): { locales: () => { default: string; supported: readonly string[] } } => ({
+  locales: () => ({ default: supported[0]!, supported }),
+});
 
 /** In-memory brand pictures: what the upload stored, and the facts a brand save checks. */
 export class MemoryBrandImages implements BrandImageStore {

@@ -10,6 +10,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import type { Id } from '@mondapac/shared-kernel';
 import {
+  brandLocales,
   brandState,
   MemoryBrandImages,
   MemoryBrandMerges,
@@ -92,6 +93,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
       audit,
       outbox,
       contentFilter: new ContentFilter(markets),
+      policy: brandLocales(),
     };
     return {
       create: new BrandCreate(gate, { ...base, ids }),

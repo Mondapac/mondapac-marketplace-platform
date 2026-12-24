@@ -9,8 +9,12 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import {
+  CONTENT_LANGUAGES,
+  type ContentLanguages,
+} from '../../platform/languages/content-languages';
 import { MARKET_LANGUAGES } from '../../platform/languages/market-languages';
-import { MARKET_LOCALES } from '../../platform/languages/market-locales';
+import { MARKET_LOCALES, type MarketLocales } from '../../platform/languages/market-locales';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { HostedMarketContexts } from '../../platform/languages/hosted-market-contexts';
 import { ListsModule, registerLists } from '../lists';
@@ -83,6 +87,7 @@ import { LANGUAGES_LISTS } from './application/saved-filters/list-definitions';
 import { AddLanguage } from './application/use-cases/add-language.use-case';
 import { PublishLanguage } from './application/use-cases/publish-language.use-case';
 import { ReadMarketLanguages } from './application/use-cases/read-market-languages.use-case';
+import { ReadContentLanguages } from './application/use-cases/read-content-languages.use-case';
 import { RemoveLanguage } from './application/use-cases/remove-language.use-case';
 import { TurnOffLanguage } from './application/use-cases/turn-off-language.use-case';
 import { ViewLanguageHistory } from './application/use-cases/view-language-history.use-case';
@@ -339,6 +344,34 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
     { provide: MARKET_LANGUAGES, useExisting: LANGUAGES_FACADE },
     {
+      provide: ReadContentLanguages,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKET_LANGUAGE_REPOSITORY,
+        MARKET_DEFAULT_LANGUAGE,
+        MARKET_LOCALES,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: LanguagesDependencies['unitOfWork'],
+        languages: LanguagesDependencies['languages'],
+        defaults: MarketDefaultLanguage,
+        locales: MarketLocales,
+      ) => new ReadContentLanguages(gate, { unitOfWork, languages, defaults, locales }),
+    },
+    {
+      // Names, direction and state for pages that keep a text per language (brands upgrade 3.1).
+      provide: CONTENT_LANGUAGES,
+      inject: [ReadContentLanguages],
+      useFactory: (read: ReadContentLanguages): ContentLanguages => ({
+        async contentLanguages(context) {
+          const result = await read.execute(context);
+          return result.ok ? result.value : null;
+        },
+      }),
+    },
+    {
       // The synchronous snapshot for modules whose ports answer without waiting (phase 3b).
       provide: MARKET_LOCALES,
       inject: [
@@ -365,6 +398,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   exports: [
     LANGUAGES_FACADE,
     MARKET_LANGUAGES,
+    CONTENT_LANGUAGES,
     MARKET_LOCALES,
     FIXED_LIST_COVERAGE,
     BUYER_LANGUAGE_COUNT,

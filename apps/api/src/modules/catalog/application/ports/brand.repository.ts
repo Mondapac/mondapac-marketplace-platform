@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { Brand, BrandState } from '../../domain/brand';
+import type { BrandTextRecord } from './brand.reader';
 
 /**
  * The store of brands, their aliases and the merge queue (catalog brand package). Every method
@@ -44,6 +45,19 @@ export interface BrandRepository {
   ): Promise<readonly BrandState[]>;
 
   aliasesOf(market: MarketContext, brandId: Id<'Brand'>): Promise<readonly string[]>;
+
+  /** The translations of a brand's short description, by language code. */
+  textsOf(market: MarketContext, brandId: Id<'Brand'>): Promise<readonly BrandTextRecord[]>;
+
+  /** Writes one translation, new or in place of the stored one of its language. */
+  saveText(market: MarketContext, brandId: Id<'Brand'>, text: BrandTextRecord): Promise<void>;
+
+  /** Removes the translations of these languages. */
+  removeTexts(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    locales: readonly string[],
+  ): Promise<void>;
 
   /** The proposals of one seller that wait for a decision. */
   openProposalCount(market: MarketContext, sellerId: Id<'Seller'>): Promise<number>;

@@ -26,7 +26,7 @@ import {
 } from '../brands/brand-views';
 import type { BrandRepository } from '../ports/brand.repository';
 import type { BrandMergeRun, BrandMergeStore } from '../ports/brand-merge.store';
-import { ALIAS_LINK_LIMIT } from './brand-aliases-set.use-case';
+import { ALIAS_LINK_LIMIT } from '../brands/brand-alias-change';
 import { similarOf, SIMILAR_LIMIT, type SimilarBrand } from './brand-create.use-case';
 
 export interface BrandMergeInput {

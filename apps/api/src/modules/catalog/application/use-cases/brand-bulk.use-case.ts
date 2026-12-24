@@ -279,7 +279,8 @@ export class BrandBulk extends UseCase<unknown, BrandBulkOutput, BulkDecideRefus
       f.createdTo !== null ||
       f.onlyWithoutLogo ||
       f.onlyWithoutProducts ||
-      f.onlyProposedBySellers;
+      f.onlyProposedBySellers ||
+      f.missingLocale !== null;
     if (!conditioned) return refuse('selector', 'required');
     const { market } = context;
     const found = await this.deps.unitOfWork.run(

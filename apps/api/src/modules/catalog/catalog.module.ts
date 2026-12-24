@@ -118,6 +118,7 @@ import { ContentFilter } from '../../platform/content-filter/content-filter';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
+import { CONTENT_LANGUAGES } from '../../platform/languages/content-languages';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import {
   ATTRIBUTE_REPOSITORY,
@@ -619,6 +620,8 @@ import { BrandGet } from './application/use-cases/brand-get.use-case';
 import { BrandHistory } from './application/use-cases/brand-history.use-case';
 import { BrandImageUpload } from './application/use-cases/brand-image-upload.use-case';
 import { BrandImageView } from './application/use-cases/brand-image-view.use-case';
+import { BrandLanguages } from './application/use-cases/brand-languages.use-case';
+import { BrandPageSave } from './application/use-cases/brand-page-save.use-case';
 import { BrandList } from './application/use-cases/brand-list.use-case';
 import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
@@ -958,6 +961,7 @@ const PORT = {
   counterKeys: RATE_COUNTER_KEYS,
   counterWindows: RATE_COUNTER_WINDOWS,
   policy: CATALOG_MARKET_POLICY,
+  contentLanguages: CONTENT_LANGUAGES,
   reviewInputs: OFFER_REVIEW_INPUTS,
   referrals: OFFER_REVIEW_REFERRAL_STORE,
   editReview: OfferEditReview,
@@ -2143,12 +2147,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ids: true,
     }),
     useCaseProvider(BrandList, {
+      policy: true,
       unitOfWork: true,
       brandReader: true,
       brandEditProbe: true,
       sellerNames: true,
     }),
     useCaseProvider(BrandExport, {
+      policy: true,
       unitOfWork: true,
       brandReader: true,
       sheetWriter: true,
@@ -2856,6 +2862,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(CategoryArchive, RESTRUCTURE_DEPS),
     useCaseProvider(ReportRetiredCategories, { unitOfWork: true, retirement: true }),
     useCaseProvider(BrandGet, {
+      policy: true,
       unitOfWork: true,
       brandReader: true,
       brandImages: true,
@@ -2877,8 +2884,20 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       ids: true,
     }),
     useCaseProvider(BrandImageView, { unitOfWork: true, brandImages: true, objectStore: true }),
+    // Brands upgrade PR 3.1: the languages of the Translations tab and the page's one Save.
+    useCaseProvider(BrandLanguages, { contentLanguages: true }),
+    useCaseProvider(BrandPageSave, {
+      unitOfWork: true,
+      brandImages: true,
+      brands: true,
+      clock: true,
+      audit: true,
+      contentFilter: true,
+      policy: true,
+    }),
     useCaseProvider(BrandAliasesSet, { unitOfWork: true, brands: true, clock: true, audit: true }),
     useCaseProvider(BrandCreate, {
+      policy: true,
       unitOfWork: true,
       brandImages: true,
       brands: true,
@@ -2997,6 +3016,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
     }),
     useCaseProvider(OwnBrandPropose, {
+      policy: true,
       unitOfWork: true,
       brands: true,
       brandReader: true,

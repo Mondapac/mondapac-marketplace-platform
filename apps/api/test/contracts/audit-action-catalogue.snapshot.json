@@ -364,12 +364,15 @@
       "status": "enumOf(draft|active|archived)"
     },
     "after": {
+      "focusChanged": "boolean",
       "imagesChanged": "boolean",
       "nameChanged": "boolean",
       "originCountryChanged": "boolean",
+      "seoChanged": "boolean",
       "slugChanged": "boolean",
       "status": "enumOf(draft|active|archived)",
-      "summaryChanged": "boolean"
+      "summaryChanged": "boolean",
+      "textsChanged": "boolean"
     }
   },
   {

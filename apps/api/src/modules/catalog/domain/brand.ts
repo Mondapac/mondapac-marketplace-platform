@@ -26,6 +26,11 @@ export const BRAND_SLUG_MAX = 80;
 export const BRAND_SLUG_BASE_MAX = 70;
 export const BRAND_SUMMARY_MAX = 1000;
 export const BRAND_LOGO_ALT_MAX = 200;
+/** The search title and description, as long as a category's (the Google preview's limits). */
+export const BRAND_SEO_TITLE_MAX = 60;
+export const BRAND_SEO_DESCRIPTION_MAX = 160;
+/** The focus point of a header picture nobody set: the centre, in percent. */
+export const BRAND_FOCUS_CENTRE = 50;
 /** The longest archive reason, in characters (code points; the database counts the same way). */
 export const BRAND_ARCHIVE_REASON_MAX = 500;
 /** How many proposals of one seller may wait for a decision at once. */
@@ -37,6 +42,10 @@ const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const COUNTRY_PATTERN = /^[A-Z]{2}$/;
 /** Control, format and separator characters other than a plain space: never part of a name. */
 const HIDDEN_OR_CONTROL = /[\p{C}\p{Zl}\p{Zp}]/u;
+/** A letter of another script than Latin: the search texts are English (as a category's). */
+const NON_ENGLISH = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u;
+/** The zero-width joiners Persian, Arabic and Indic words are written with: part of a text. */
+const JOINERS = /[\u200C\u200D]/gu;
 /**
  * Control characters, lone surrogates and line or paragraph separators: never part of an archive
  * reason. Format characters stay allowed (a Persian or Arabic note needs the zero-width non-joiner).
@@ -127,6 +136,32 @@ export interface BrandContent {
   readonly headerImageId: string | null;
 }
 
+/**
+ * What search engines are told about the brand page, in English for every Market (the site has one
+ * address per page, whatever the language); null is the automatic text.
+ */
+export interface BrandSeo {
+  readonly title: string | null;
+  readonly description: string | null;
+  /** True: the page asks search engines not to list it. */
+  readonly noindex: boolean;
+}
+
+/** The point of the header picture every crop keeps in view, in percent from its top left. */
+export interface BrandFocus {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** One translation of the short description as an editor sends it (brands upgrade PR 3.1). */
+export interface BrandTextInput {
+  readonly locale: string;
+  /** Null removes the translation. */
+  readonly summary: string | null;
+  /** The source text it was made from; null: the source text of the same save. */
+  readonly sourceFingerprint: string | null;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function optionalText(
@@ -141,9 +176,11 @@ function optionalText(
     return null;
   }
   const tidy = tidyBrandName(value);
-  if (tidy === '') return null;
+  if (tidy.replace(JOINERS, '') === '') return null;
   if (tidy.length > max) problems.push({ path, code: 'too-long' });
-  else if (HIDDEN_OR_CONTROL.test(tidy)) problems.push({ path, code: 'chars' });
+  else if (HIDDEN_OR_CONTROL.test(tidy.replace(JOINERS, ''))) {
+    problems.push({ path, code: 'chars' });
+  }
   return tidy;
 }
 
@@ -213,6 +250,143 @@ export function parseBrandContent(
   return ok({ name, summary, originCountry, logoImageId, logoAlt, headerImageId });
 }
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function unknownKeys(
+  record: Readonly<Record<string, unknown>>,
+  allowed: readonly string[],
+  path: string,
+  problems: BrandFieldProblem[],
+): void {
+  for (const key of Object.keys(record).sort()) {
+    if (!allowed.includes(key))
+      problems.push({ path: `${path}.${key.slice(0, 32)}`, code: 'unknown' });
+  }
+}
+
+/**
+ * The search texts of a page save: `{ title, description, noindex }`, the whole object (a text left
+ * out or empty is the automatic one; `noindex` must be said).
+ */
+export function parseBrandSeo(
+  raw: unknown,
+  isBlocked: (text: string) => boolean = () => false,
+): Result<BrandSeo, readonly BrandFieldProblem[]> {
+  if (!isRecord(raw)) return err([{ path: 'seo', code: 'type' }]);
+  const problems: BrandFieldProblem[] = [];
+  unknownKeys(raw, ['title', 'description', 'noindex'], 'seo', problems);
+  const title = optionalText(raw['title'], 'seo.title', BRAND_SEO_TITLE_MAX, problems);
+  const description = optionalText(
+    raw['description'],
+    'seo.description',
+    BRAND_SEO_DESCRIPTION_MAX,
+    problems,
+  );
+  const noindex = raw['noindex'];
+  if (typeof noindex !== 'boolean') {
+    problems.push({ path: 'seo.noindex', code: noindex === undefined ? 'required' : 'type' });
+  }
+  for (const [path, text] of [
+    ['seo.title', title],
+    ['seo.description', description],
+  ] as const) {
+    if (text === null || problems.some((problem) => problem.path === path)) continue;
+    if (NON_ENGLISH.test(text)) problems.push({ path, code: 'english-only' });
+    else if (isBlocked(text)) problems.push({ path, code: 'blocked-term' });
+  }
+  if (problems.length > 0) return err(problems);
+  return ok({ title, description, noindex: noindex === true });
+}
+
+/** The focus point of a page save: `{ x, y }`, whole percents from 0 to 100. */
+export function parseBrandFocus(raw: unknown): Result<BrandFocus, readonly BrandFieldProblem[]> {
+  if (!isRecord(raw)) return err([{ path: 'headerFocus', code: 'type' }]);
+  const problems: BrandFieldProblem[] = [];
+  unknownKeys(raw, ['x', 'y'], 'headerFocus', problems);
+  const percent = (key: 'x' | 'y'): number => {
+    const value = raw[key];
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100) {
+      return value;
+    }
+    problems.push({
+      path: `headerFocus.${key}`,
+      code: value === undefined ? 'required' : typeof value === 'number' ? 'range' : 'type',
+    });
+    return BRAND_FOCUS_CENTRE;
+  };
+  const focus = { x: percent('x'), y: percent('y') };
+  return problems.length > 0 ? err(problems) : ok(focus);
+}
+
+const FINGERPRINT = /^[0-9a-f]{64}$/;
+
+/**
+ * The translations of a page save: a list of `{ locale, summary, sourceFingerprint? }`. A language
+ * that is not in the list keeps its text; `summary: null` (or empty) removes it, and `summary` left
+ * out is refused, so a text never goes by accident. A language must be one the Market writes texts
+ * in (`writable`) and not the brand's source language, whose text is the brand's own `summary`.
+ * Problems name the language (`texts.fa.summary`).
+ */
+export function parseBrandTexts(
+  raw: unknown,
+  rules: {
+    readonly writable: readonly string[];
+    readonly sourceLocale: string;
+    readonly isBlocked?: (text: string) => boolean;
+  },
+): Result<readonly BrandTextInput[], readonly BrandFieldProblem[]> {
+  if (!Array.isArray(raw)) return err([{ path: 'texts', code: 'type' }]);
+  if (raw.length > rules.writable.length) return err([{ path: 'texts', code: 'too-many' }]);
+  const problems: BrandFieldProblem[] = [];
+  const texts: BrandTextInput[] = [];
+  for (const [index, item] of (raw as readonly unknown[]).entries()) {
+    const at = `texts.${index}`;
+    if (!isRecord(item)) {
+      problems.push({ path: at, code: 'type' });
+      continue;
+    }
+    const locale = item['locale'];
+    if (typeof locale !== 'string') {
+      problems.push({ path: `${at}.locale`, code: locale === undefined ? 'required' : 'type' });
+      continue;
+    }
+    if (locale === rules.sourceLocale) {
+      problems.push({ path: `${at}.locale`, code: 'source-language' });
+      continue;
+    }
+    if (!rules.writable.includes(locale)) {
+      problems.push({ path: `${at}.locale`, code: 'not-writable' });
+      continue;
+    }
+    if (texts.some((text) => text.locale === locale)) {
+      problems.push({ path: `${at}.locale`, code: 'duplicate' });
+      continue;
+    }
+    const base = `texts.${locale}`;
+    unknownKeys(item, ['locale', 'summary', 'sourceFingerprint'], base, problems);
+    const path = `${base}.summary`;
+    if (item['summary'] === undefined) problems.push({ path, code: 'required' });
+    const summary = optionalText(item['summary'], path, BRAND_SUMMARY_MAX, problems);
+    if (
+      summary !== null &&
+      rules.isBlocked?.(summary) === true &&
+      !problems.some((problem) => problem.path === path)
+    ) {
+      problems.push({ path, code: 'blocked-term' });
+    }
+    const fingerprint = item['sourceFingerprint'] ?? null;
+    if (
+      fingerprint !== null &&
+      (typeof fingerprint !== 'string' || !FINGERPRINT.test(fingerprint))
+    ) {
+      problems.push({ path: `${base}.sourceFingerprint`, code: 'format' });
+    }
+    texts.push({ locale, summary, sourceFingerprint: fingerprint as string | null });
+  }
+  return problems.length > 0 ? err(problems) : ok(texts);
+}
+
 export interface BrandState {
   readonly id: Id<'Brand'>;
   readonly slug: string;
@@ -221,7 +395,16 @@ export interface BrandState {
   readonly logoImageId: string | null;
   readonly logoAlt: string | null;
   readonly headerImageId: string | null;
+  /** The point of the header picture every crop keeps in view. */
+  readonly headerFocus: BrandFocus;
+  /** The short description in {@link summaryLocale}, the text every translation is made from. */
   readonly summary: string | null;
+  /** The language `summary` is written in: the default one of the Market that made the brand. */
+  readonly summaryLocale: string;
+  /** When `summary` last changed; null when it never did since this is recorded. */
+  readonly summaryChangedAt: Temporal.Instant | null;
+  /** The search texts, always English. */
+  readonly seo: BrandSeo;
   readonly originCountry: string | null;
   readonly status: BrandStatus;
   /** The seller who proposed it; null for an admin-created or backfilled brand. */
@@ -303,6 +486,8 @@ export class Brand {
     readonly content: BrandContent;
     readonly slug: string;
     readonly origin: BrandOrigin;
+    /** The default language of the Market the brand is made in. */
+    readonly summaryLocale: string;
     readonly now: Temporal.Instant;
   }): Result<Brand, BrandRefusal> {
     if (!isBrandSlug(input.slug)) return err({ code: 'brand.slug-invalid' });
@@ -317,7 +502,11 @@ export class Brand {
           logoImageId: content.logoImageId,
           logoAlt: content.logoAlt,
           headerImageId: content.headerImageId,
+          headerFocus: { x: BRAND_FOCUS_CENTRE, y: BRAND_FOCUS_CENTRE },
           summary: content.summary,
+          summaryLocale: input.summaryLocale,
+          summaryChangedAt: content.summary === null ? null : input.now,
+          seo: { title: null, description: null, noindex: false },
           originCountry: content.originCountry,
           status: origin.kind === 'admin' ? 'active' : 'draft',
           proposedBySellerId: origin.kind === 'seller' ? origin.sellerId : null,
@@ -335,11 +524,14 @@ export class Brand {
 
   /**
    * Replaces the content of a draft or active brand. The slug changes only while the brand is a
-   * draft: once public, its URL stays. An archived brand is final.
+   * draft: once public, its URL stays. An archived brand is final. `seo` and `focus` left out stay
+   * as they are, except that a new header picture starts at the centre.
    */
   edit(input: {
     readonly content: BrandContent;
     readonly slug?: string;
+    readonly seo?: BrandSeo;
+    readonly focus?: BrandFocus;
     readonly now: Temporal.Instant;
   }): Result<Brand, BrandRefusal> {
     const state = this.#state;
@@ -359,7 +551,14 @@ export class Brand {
         logoImageId: content.logoImageId,
         logoAlt: content.logoAlt,
         headerImageId: content.headerImageId,
+        headerFocus:
+          input.focus ??
+          (content.headerImageId === state.headerImageId
+            ? state.headerFocus
+            : { x: BRAND_FOCUS_CENTRE, y: BRAND_FOCUS_CENTRE }),
         summary: content.summary,
+        summaryChangedAt: content.summary === state.summary ? state.summaryChangedAt : input.now,
+        seo: input.seo ?? state.seo,
         originCountry: content.originCountry,
         updatedAt: input.now,
       }),
@@ -367,12 +566,18 @@ export class Brand {
   }
 
   /**
-   * The other spellings (aliases) of a draft or active brand changed: the brand gets a new version,
-   * so an editor that read the old aliases is told to reload. An archived brand is final.
+   * Something kept beside a draft or active brand changed (its other spellings, its translations): the brand gets a new version,
+   * so an editor that read the old ones is told to reload. An archived brand is final.
    */
-  aliasesChanged(input: { readonly now: Temporal.Instant }): Result<Brand, BrandRefusal> {
+  besideChanged(input: { readonly now: Temporal.Instant }): Result<Brand, BrandRefusal> {
     if (this.#state.status === 'archived') return err({ code: 'brand.archived' });
     return ok(this.#next({ updatedAt: input.now }));
+  }
+
+  /** The editable content as it is now: what a page save that sends no `content` keeps. */
+  get content(): BrandContent {
+    const { name, summary, originCountry, logoImageId, logoAlt, headerImageId } = this.#state;
+    return { name, summary, originCountry, logoImageId, logoAlt, headerImageId };
   }
 
   /** `draft` to `active` by an admin: the approval of a proposal. */

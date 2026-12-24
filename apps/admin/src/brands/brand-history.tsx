@@ -66,7 +66,16 @@ const ACTIONS = new Set<string>([
   'restored',
 ]);
 const WHO = new Set(['member', 'seller', 'system']);
-const PARTS = new Set(['name', 'slug', 'summary', 'originCountry', 'pictures']);
+const PARTS = new Set([
+  'name',
+  'slug',
+  'summary',
+  'originCountry',
+  'pictures',
+  'headerFocus',
+  'seo',
+  'translations',
+]);
 const STATUSES = new Set(['draft', 'active', 'archived']);
 
 const isStatus = (value: unknown): boolean =>

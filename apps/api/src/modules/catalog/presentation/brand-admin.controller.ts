@@ -63,11 +63,13 @@ import {
   BrandImageUpload,
   type BrandImageUploadInput,
 } from '../application/use-cases/brand-image-upload.use-case';
+import { BrandLanguages } from '../application/use-cases/brand-languages.use-case';
 import { BrandList } from '../application/use-cases/brand-list.use-case';
 import { BrandMerge } from '../application/use-cases/brand-merge.use-case';
 import { BrandMergeImpact } from '../application/use-cases/brand-merge-impact.use-case';
 import { BrandMergeUndo } from '../application/use-cases/brand-merge-undo.use-case';
 import { BrandMerges } from '../application/use-cases/brand-merges.use-case';
+import { BrandPageSave } from '../application/use-cases/brand-page-save.use-case';
 import { BrandRestore } from '../application/use-cases/brand-restore.use-case';
 import { BrandMergeQueueDismiss } from '../application/use-cases/brand-merge-queue-dismiss.use-case';
 import { BrandMergeQueueList } from '../application/use-cases/brand-merge-queue-list.use-case';
@@ -83,6 +85,7 @@ import {
   BrandEditRequest,
   BrandImageUploadBody,
   BrandImageUploadRequest,
+  BrandLanguagesBody,
   BrandListBody,
   BrandBulkBody,
   BrandMergeBody,
@@ -90,6 +93,8 @@ import {
   BrandMergesBody,
   BrandMergeUndoBody,
   BrandMergeRequest,
+  BrandPageSaveBody,
+  BrandPageSaveRequest,
   BrandRestoreBody,
   BrandVersionRequest,
   BrandWrapBody,
@@ -153,6 +158,7 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'conflict.retry': 409,
   'brand.merge-into-itself': 422,
   'batch.too-large': 413,
+  'brand.languages-unavailable': 503,
   'access.unavailable': 503,
 });
 
@@ -183,6 +189,14 @@ const FILTER_QUERIES = [
       'ISO 8601 instant with an offset or Z; brands created before it (exclusive). Must be ' +
       'after createdFrom.',
     example: '2026-12-01T00:00:00+10:00',
+  },
+  {
+    name: 'missingLocale',
+    required: false,
+    description:
+      'A language code: only brands with no short description in that language (a translation ' +
+      'that needs an update is not missing).',
+    example: 'fa',
   },
 ] as const;
 const SWITCH_QUERIES = [
@@ -258,6 +272,8 @@ export class BrandAdminController {
     private readonly brandMerges: BrandMerges,
     private readonly restoreBrand: BrandRestore,
     private readonly archiveImpact: BrandArchiveImpact,
+    private readonly brandLanguages: BrandLanguages,
+    private readonly savePage: BrandPageSave,
   ) {}
 
   @Get()
@@ -468,6 +484,34 @@ export class BrandAdminController {
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.brand-image-upload', context, outcome);
+  }
+
+  @Get('languages')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the languages a brand text may have',
+    description:
+      "Needs catalog.brand.read. Every language of the request's Market with its names, direction " +
+      'and state, the default one first. When they cannot be read the answer is ' +
+      'brand.languages-unavailable, never a shorter list.',
+  })
+  @ApiOkResponse({ type: BrandLanguagesBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({
+    type: ApiErrorBody,
+    description: 'brand.languages-unavailable or access.unavailable',
+  })
+  async languages(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<BrandLanguagesBody> {
+    const result = await this.brandLanguages.execute(context);
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandLanguagesBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-languages', context, outcome);
   }
 
   @Get('archive-impact')
@@ -909,6 +953,61 @@ export class BrandAdminController {
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.brand-aliases-set', context, outcome);
+  }
+
+  @Put(':brandId/page')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Save the whole brand page at once',
+    description:
+      'Needs catalog.brand.edit. The content, the translations, the search texts, the header focus ' +
+      'point and the other spellings in one request with one version: all of it is saved or ' +
+      'nothing. A part left out is untouched. `content` follows PUT /{brandId} (its field problems ' +
+      'are named `content.<field>`) and `aliases` PUT /{brandId}/aliases. In `texts` a language ' +
+      'that is not named keeps its text and `summary: null` removes it; the language must be one ' +
+      "the Market writes texts in and not the brand's source language. Each part of the public " +
+      'text is checked for blocked words. A save that changes nothing keeps the version.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BrandPageSaveRequest })
+  @ApiOkResponse({ type: BrandPageSaveBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'conflict.stale, conflict.retry, brand.archived, brand.slug-locked, brand.slug-taken, ' +
+      'brand.near-duplicate (details.brands), brand.alias-limit (details.max) or ' +
+      'brand.alias-taken (details.alias, details.brands)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async page(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+    @Body() body: unknown,
+  ): Promise<BrandPageSaveBody> {
+    const input = closedBody(
+      request,
+      body,
+      ['version'],
+      ['content', 'texts', 'seo', 'headerFocus', 'aliases'],
+    );
+    let outcome: BrandPageSaveBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.savePage.execute(context, { ...input, brandId });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandPageSaveBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-page-save', context, outcome);
   }
 
   @Post(':brandId/archive')

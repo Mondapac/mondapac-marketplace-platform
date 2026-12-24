@@ -55,7 +55,16 @@ export class BrandHistoryItemBody {
   status!: BrandHistoryStatusBody | null;
   @ApiProperty({
     type: [String],
-    enum: ['name', 'slug', 'summary', 'originCountry', 'pictures'],
+    enum: [
+      'name',
+      'slug',
+      'summary',
+      'originCountry',
+      'pictures',
+      'seo',
+      'headerFocus',
+      'translations',
+    ],
     description: 'The parts an edit changed; empty for any other action.',
   })
   changed!: string[];

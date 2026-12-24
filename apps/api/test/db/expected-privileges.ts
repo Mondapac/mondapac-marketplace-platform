@@ -2051,6 +2051,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [
         'approved_by',
         'archive_reason',
+        'header_focus_x',
+        'header_focus_y',
         'header_image_id',
         'logo_alt',
         'logo_image_id',
@@ -2058,12 +2060,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'name',
         'name_key',
         'origin_country',
+        'seo_description',
+        'seo_noindex',
+        'seo_title',
         'slug',
         'status',
         'summary',
+        'summary_changed_at',
         'updated_at',
         'version',
       ],
+    },
+    // Brands upgrade PR 3.1: a translation is written, changed and removed by the page save.
+    'catalog.brand_texts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['source_fingerprint', 'summary', 'updated_at', 'updated_by'],
     },
     // Brands v2 phase 2: an admin may remove an alias (the brand page's alias editor).
     'catalog.brand_aliases': {

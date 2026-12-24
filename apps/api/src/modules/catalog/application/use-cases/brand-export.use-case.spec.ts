@@ -7,7 +7,11 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { brandState, MemoryBrands } from '../../../../../test/support/catalog-brand-fakes';
+import {
+  brandLocales,
+  brandState,
+  MemoryBrands,
+} from '../../../../../test/support/catalog-brand-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AccessDeclaration, AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -98,6 +102,7 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
       unitOfWork,
       brandReader: brands,
       sheetWriter,
+      policy: brandLocales(),
       clock: new FixedClock(T0),
     });
     return { useCase, brands, checked, units, pages, sheets };
@@ -162,6 +167,7 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
         onlyWithoutLogo: false,
         onlyWithoutProducts: false,
         onlyProposedBySellers: false,
+        missingLocale: null,
         search: 'a',
         sort: 'name',
         direction: 'desc',
@@ -169,6 +175,18 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
         limit: BRAND_EXPORT_MAX_ROWS + 1,
       },
     ]);
+  });
+
+  it('adds the translations of each brand when the column is asked for', async () => {
+    const { useCase } = setup();
+    const result = await useCase.execute(contextOf('admin'), {
+      ids: brandId(1),
+      columns: 'translations',
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    const [header, row] = (await text(result.value.chunks)).trimEnd().split('\r\n');
+    expect(header).toMatch(/,Translations$/);
+    expect(row).toMatch(/,0 of 2$/);
   });
 
   it('exports only the brands of the origin country and creation window the list filter names', async () => {

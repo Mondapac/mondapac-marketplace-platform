@@ -135,6 +135,23 @@ SELECT p.market_id, count(*) AS orphans, count(DISTINCT p.brand_id) AS brands
 Deferred: merging an archived brand (not merged before) into the brand that took its name; today the
 admin removes the spelling there and restores, `FE-20261223-brands-merge-archived`.
 
+## Brands upgrade: texts per language and one page save (PR 3.1, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 3.1»). For the code:
+
+- `application/brands/brand-texts.ts` makes the source fingerprint. Changing what goes into it marks
+  every stored translation as «needs update», so do not change it without a data step.
+- `summary_locale` has no UPDATE grant: the source language of a brand is fixed at insert.
+- `brand-alias-change.ts`, `brand-name-check.ts` and `brand-changes.ts` hold the rules that
+  `brand.edit`, `brand.aliases-set` and `brand.page-save` share.
+- The languages come from the platform tokens `CONTENT_LANGUAGES` (names, direction, state; for the
+  page) and the catalogue's Market policy (`locales`; what may be written now).
+- A saved Brands filter now also keeps the switches Without logo, No products and From sellers;
+  before this PR they were dropped when a filter was saved.
+
+Not built, with their items: search texts per language (`FE-20261223-brands-seo-per-language`) and
+a brand name per language (`FE-20261219-brands-translated-names`).
+
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);

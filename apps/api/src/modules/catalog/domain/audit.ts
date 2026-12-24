@@ -793,7 +793,10 @@ export const BrandProposedAudit = defineAuditAction({
   after: { status: brandStatus, origin: brandOrigin },
 });
 
-/** An admin replaced the content of a brand; which parts changed, never the text. */
+/**
+ * An admin changed the content, search texts, header focus point or translations of a brand; which
+ * parts changed, never the text (rows older than brands upgrade PR 3.1 have no last three flags).
+ */
 export const BrandEditedAudit = defineAuditAction({
   action: 'catalog.brand.edited',
   targetType: CATALOG_BRAND_TARGET,
@@ -806,6 +809,9 @@ export const BrandEditedAudit = defineAuditAction({
     summaryChanged: auditField.boolean(),
     originCountryChanged: auditField.boolean(),
     imagesChanged: auditField.boolean(),
+    seoChanged: auditField.boolean(),
+    focusChanged: auditField.boolean(),
+    textsChanged: auditField.boolean(),
   },
 });
 

@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
+import type { BrandTextRecord } from '../application/ports/brand.reader';
 import type { BrandRepository } from '../application/ports/brand.repository';
 import {
   Brand,
@@ -31,7 +32,11 @@ export function brandStateOf(row: BrandRow): BrandState {
     logoImageId: row.logoImageId,
     logoAlt: row.logoAlt,
     headerImageId: row.headerImageId,
+    headerFocus: { x: row.headerFocusX, y: row.headerFocusY },
     summary: row.summary,
+    summaryLocale: row.summaryLocale,
+    summaryChangedAt: row.summaryChangedAt === null ? null : toInstant(row.summaryChangedAt),
+    seo: { title: row.seoTitle, description: row.seoDescription, noindex: row.seoNoindex },
     originCountry: row.originCountry,
     status: row.status as BrandStatus,
     proposedBySellerId: row.proposedBySellerId as Id<'Seller'> | null,
@@ -44,8 +49,19 @@ export function brandStateOf(row: BrandRow): BrandState {
   };
 }
 
+/** A stored translation row. */
+export function brandTextOf(row: Prisma.CatalogBrandTextGetPayload<object>): BrandTextRecord {
+  return {
+    locale: row.locale,
+    summary: row.summary,
+    sourceFingerprint: row.sourceFingerprint,
+    updatedAt: toInstant(row.updatedAt),
+    updatedBy: row.updatedBy as Id<'Account'>,
+  };
+}
+
 /**
- * {@link BrandRepository} on `catalog.brands`, `brand_aliases`, `brand_merge_candidates` and the
+ * {@link BrandRepository} on `catalog.brands`, `brand_texts`, `brand_aliases`, `brand_merge_candidates` and the
  * `brand_id` column of `catalog.products`. The three brand models are exempt from the market scope
  * (they are shared by every Market), so their statements carry no `marketId`; the products
  * statements carry the unit's. Every statement runs through `PrismaService.tx(market)`; writes are
@@ -77,7 +93,14 @@ export class PrismaBrandRepository implements BrandRepository {
           logoImageId: state.logoImageId,
           logoAlt: state.logoAlt,
           headerImageId: state.headerImageId,
+          headerFocusX: state.headerFocus.x,
+          headerFocusY: state.headerFocus.y,
           summary: state.summary,
+          summaryLocale: state.summaryLocale,
+          summaryChangedAt: state.summaryChangedAt === null ? null : toDate(state.summaryChangedAt),
+          seoTitle: state.seo.title,
+          seoDescription: state.seo.description,
+          seoNoindex: state.seo.noindex,
           originCountry: state.originCountry,
           status: state.status,
           proposedBySellerId: state.proposedBySellerId,
@@ -122,7 +145,13 @@ export class PrismaBrandRepository implements BrandRepository {
           logoImageId: state.logoImageId,
           logoAlt: state.logoAlt,
           headerImageId: state.headerImageId,
+          headerFocusX: state.headerFocus.x,
+          headerFocusY: state.headerFocus.y,
           summary: state.summary,
+          summaryChangedAt: state.summaryChangedAt === null ? null : toDate(state.summaryChangedAt),
+          seoTitle: state.seo.title,
+          seoDescription: state.seo.description,
+          seoNoindex: state.seo.noindex,
           originCountry: state.originCountry,
           status: state.status,
           approvedBy: state.approvedBy,
@@ -191,6 +220,51 @@ export class PrismaBrandRepository implements BrandRepository {
       select: { alias: true },
     });
     return rows.map((row) => row.alias);
+  }
+
+  async textsOf(market: MarketContext, brandId: Id<'Brand'>): Promise<readonly BrandTextRecord[]> {
+    const rows = await this.prisma.tx(market).catalogBrandText.findMany({
+      where: { brandId },
+      orderBy: { locale: 'asc' },
+    });
+    return rows.map(brandTextOf);
+  }
+
+  async saveText(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    text: BrandTextRecord,
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const data = {
+      summary: text.summary,
+      sourceFingerprint: text.sourceFingerprint,
+      updatedAt: toDate(text.updatedAt),
+      updatedBy: text.updatedBy,
+    };
+    // The save holds the brand's row lock (its version was written first), so no other save of the
+    // same brand can add the row between these two statements.
+    const { count } = await tx.catalogBrandText.updateMany({
+      where: { brandId, locale: text.locale },
+      data,
+    });
+    if (count === 0) {
+      await tx.catalogBrandText.create({
+        data: { brandId, locale: text.locale, ...data },
+        select: { locale: true },
+      });
+    }
+  }
+
+  async removeTexts(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    locales: readonly string[],
+  ): Promise<void> {
+    if (locales.length === 0) return;
+    await this.prisma
+      .tx(market)
+      .catalogBrandText.deleteMany({ where: { brandId, locale: { in: [...locales] } } });
   }
 
   async openProposalCount(market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {

@@ -50,7 +50,7 @@ describe('the brand History card', () => {
         items: [
           entry(6, {
             action: 'edited',
-            changed: ['name', 'pictures'],
+            changed: ['name', 'pictures', 'headerFocus', 'seo', 'translations'],
             status: { before: 'active', after: 'active' },
           }),
           entry(5, {
@@ -82,7 +82,9 @@ describe('the brand History card', () => {
     const list = await screen.findByRole('list', { name: 'Changes to this brand' });
     expect(call).toHaveBeenCalledWith('GET', `catalog/admin/brands/${BRAND}/history?limit=10`);
     const text = list.textContent ?? '';
-    expect(text).toContain('Name · Logo or header changed');
+    expect(text).toContain(
+      'Name · Logo or header · Header focus point · Search text · Translations changed',
+    );
     // An unchanged status is not a fact of an edit.
     expect(text).not.toContain('Status');
     expect(text).toContain('2 brands merged into this one');

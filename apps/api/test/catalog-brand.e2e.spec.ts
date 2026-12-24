@@ -20,6 +20,11 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import {
+  CONTENT_LANGUAGES,
+  type ContentLanguage,
+} from '../src/platform/languages/content-languages';
+import { MARKET_LOCALES } from '../src/platform/languages/market-locales';
 import { MemoryObjectStore } from '../src/platform/storage/disk-object-store';
 import { OBJECT_STORE } from '../src/platform/storage/object-store';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -60,6 +65,22 @@ const DRAFT = id<'Brand'>(0xc803);
 const ARCHIVED = id<'Brand'>(0xc804);
 const MISSING = id<'Brand'>(0xc8ff);
 
+const LANGUAGES: ContentLanguage[] = (
+  [
+    ['en', 'English', 'English', 'ltr', 'published'],
+    ['fa', 'فارسی', 'Persian', 'rtl', 'published'],
+    ['ar', 'العربية', 'Arabic', 'rtl', 'draft'],
+  ] as const
+).map(([code, nativeName, englishName, direction, state]) => ({
+  code,
+  nativeName,
+  englishName,
+  direction,
+  state,
+  isDefault: code === 'en',
+  writable: true,
+}));
+
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
@@ -67,6 +88,7 @@ describe('brand routes over HTTP (integration)', () => {
   let app: NestExpressApplication;
   let clock: FixedClock;
   let eligible: boolean;
+  let languagesReadable = true;
   const brands = new MemoryBrands();
   const merges = new MemoryBrandMerges(brands);
   const brandImages = new MemoryBrandImages();
@@ -93,6 +115,12 @@ describe('brand routes over HTTP (integration)', () => {
           .useValue(merges)
           .overrideProvider(BRAND_IMAGE_STORE)
           .useValue(brandImages)
+          .overrideProvider(CONTENT_LANGUAGES)
+          .useValue({
+            contentLanguages: () => Promise.resolve(languagesReadable ? LANGUAGES : null),
+          })
+          .overrideProvider(MARKET_LOCALES)
+          .useValue({ writable: () => ['en', 'fa', 'ar'], published: () => ['en', 'fa'] })
           .overrideProvider(OBJECT_STORE)
           .useValue(objects)
           .overrideProvider(SELLER_ELIGIBILITY_READER)
@@ -249,6 +277,7 @@ describe('brand routes over HTTP (integration)', () => {
     unlinked = new MemoryUnlinkedBrandNames();
     clock = new FixedClock(START);
     eligible = true;
+    languagesReadable = true;
   });
   afterEach(async () => {
     await app?.close();
@@ -280,6 +309,8 @@ describe('brand routes over HTTP (integration)', () => {
     expect(document.paths[`${ADMIN}/{brandId}`]).toHaveProperty('put');
     expect(document.paths[`${ADMIN}/{brandId}/archive`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/restore`]).toHaveProperty('post');
+    expect(document.paths[`${ADMIN}/{brandId}/page`]).toHaveProperty('put');
+    expect(document.paths[`${ADMIN}/languages`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/archive-impact`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/{brandId}/approve`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge`]).toHaveProperty('post');
@@ -1124,6 +1155,71 @@ describe('brand routes over HTTP (integration)', () => {
           .set(reader)
           .send({ slot: 'logo', image: (await png(100, 100)).toString('base64') })
           .expect(403);
+      });
+
+      it('lists the languages and saves the whole page in one version', async () => {
+        await boot();
+        await seeded(code);
+        const editor = adminSession(code, EDITOR, 25);
+        const viewer = adminSession(code, VIEWER, 26);
+        const languages = await http().get(`${ADMIN}/languages`).set(viewer).expect(200);
+        expect(languages.body).toEqual({ languages: LANGUAGES });
+        const url = `${ADMIN}/${BRAND_A}/page`;
+        const body = {
+          version: 1,
+          content: { name: 'Acme Tea', summary: 'Fine tea.' },
+          texts: [{ locale: 'fa', summary: 'چای خوب' }],
+          seo: { title: 'Acme', description: null, noindex: false },
+          headerFocus: { x: 10, y: 90 },
+          aliases: ['Acme Co'],
+        };
+        await http().put(url).set(viewer).send(body).expect(403);
+        const noToken = Object.fromEntries(
+          Object.entries(editor).filter(([name]) => name !== 'x-csrf-token'),
+        );
+        await http().put(url).set(noToken).send(body).expect(403);
+        const saved = await http().put(url).set(editor).send(body).expect(200);
+        expect(saved.body).toMatchObject({
+          brand: { version: 2, summary: 'Fine tea.', headerFocus: { x: 10, y: 90 } },
+          texts: [{ locale: 'fa', summary: 'چای خوب', status: 'translated' }],
+          translations: { done: 1, total: 2 },
+          aliases: ['Acme Co'],
+        });
+        const { texts } = saved.body as { texts: readonly object[] };
+        expect(texts[0]).not.toHaveProperty('updatedBy');
+        const page = await http().get(`${ADMIN}/${BRAND_A}`).set(viewer).expect(200);
+        expect(page.body).toMatchObject({
+          summaryLocale: 'en',
+          seo: { title: 'Acme' },
+          texts,
+          translations: { done: 1, total: 2 },
+        });
+        const missing = await http().get(`${ADMIN}?missingLocale=fa`).set(viewer).expect(200);
+        const list = missing.body as { items: readonly { id: string }[]; total: number };
+        expect(list.items.map((item) => item.id)).not.toContain(BRAND_A);
+        expect(list.total).toBeGreaterThan(0);
+        await http().put(url).set(editor).send(body).expect(409);
+        const refused = await http()
+          .put(url)
+          .set(editor)
+          .send({ version: 2, texts: [{ locale: 'tr', summary: 'x' }] })
+          .expect(400);
+        expect(refused.body).toMatchObject({
+          code: 'validation.failed',
+          details: { fields: [{ path: 'texts.0.locale', code: 'not-writable' }] },
+        });
+        await http().put(url).set(editor).send({ version: 2, extra: 1 }).expect(400);
+      });
+
+      it('says when the languages cannot be read', async () => {
+        await boot();
+        await seeded(code);
+        languagesReadable = false;
+        const answer = await http()
+          .get(`${ADMIN}/languages`)
+          .set(adminSession(code, VIEWER, 27))
+          .expect(503);
+        expect(answer.body).toMatchObject({ code: 'brand.languages-unavailable' });
       });
 
       it('replaces the other spellings and names the brand holding a taken one', async () => {

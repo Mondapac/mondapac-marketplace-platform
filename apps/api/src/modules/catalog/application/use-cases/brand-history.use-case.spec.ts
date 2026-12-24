@@ -337,6 +337,14 @@ describe('brandHistoryFacts', () => {
         after: { sourceCount: -1, productsMoved: 'x', aliasesAdded: 3 },
       })?.counts,
     ).toEqual({ aliasesAdded: 3 });
+    // Brands upgrade PR 3.1: the page save names its further parts the same way.
+    expect(
+      brandHistoryFacts({
+        action: 'catalog.brand.edited',
+        before: { status: 'active' },
+        after: { status: 'active', seoChanged: true, focusChanged: true, textsChanged: true },
+      })?.changed,
+    ).toEqual(['seo', 'headerFocus', 'translations']);
     expect(
       brandHistoryFacts({ action: 'catalog.brand-name.ignored', before: null, after: {} }),
     ).toBe(null);
