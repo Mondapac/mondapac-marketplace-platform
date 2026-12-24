@@ -15,17 +15,27 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
 import type { MembershipsDependencies } from './application/memberships-dependencies';
+import { MEMBERS_REPOSITORY } from './application/ports/members.repository';
 import { MEMBERSHIPS_REPOSITORY } from './application/ports/memberships.repository';
 import { MARKET_FACTS } from './application/ports/market-facts';
 import { PLAN_BUILDER_REPOSITORY } from './application/ports/plan-builder.repository';
+import { PURCHASE_FACTS } from './application/ports/purchase-facts';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { ChangePlanEntitlement } from './application/use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use-case';
 import { EndOverride } from './application/use-cases/end-override.use-case';
+import { EvaluateBuyer } from './application/use-cases/evaluate-buyer.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './application/use-cases/list-open-overrides.use-case';
+import { MoveSellerPlans } from './application/use-cases/move-seller-plans.use-case';
+import { ReadBuyerLevel } from './application/use-cases/read-buyer-level.use-case';
+import { ReadMemberBenefits } from './application/use-cases/read-member-benefits.use-case';
+import { ReadOwnBuyerLevel } from './application/use-cases/read-own-buyer-level.use-case';
 import { ReadOwnEntitlements } from './application/use-cases/read-own-entitlements.use-case';
+import { ReadOwnMemberBenefits } from './application/use-cases/read-own-member-benefits.use-case';
 import { ReadSellerEntitlements } from './application/use-cases/read-seller-entitlements.use-case';
+import { ReviewMembers } from './application/use-cases/review-members.use-case';
+import { SeedBuyerClub } from './application/use-cases/seed-buyer-club.use-case';
 import { SeedSellerPlans } from './application/use-cases/seed-seller-plans.use-case';
 import { CreatePlan } from './application/use-cases/create-plan.use-case';
 import { CreateProgram } from './application/use-cases/create-program.use-case';
@@ -40,6 +50,8 @@ import { MEMBERSHIPS_PERMISSIONS } from './contracts/permissions';
 import { MEMBERSHIPS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MEMBERSHIPS_AUDIT_ACTIONS } from './domain/audit';
 import { membershipsProviders } from './infrastructure/memberships-providers';
+import { reviewMembersJob } from './presentation/jobs/review-members.job';
+import { seedBuyerClubJob } from './presentation/jobs/seed-buyer-club.job';
 import { seedSellerPlansJob } from './presentation/jobs/seed-seller-plans.job';
 import { AdminMembershipsController } from './presentation/memberships.controller';
 import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
@@ -51,6 +63,8 @@ const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['memberships', MEMBERSHIPS_REPOSITORY],
   ['planBuilder', PLAN_BUILDER_REPOSITORY],
+  ['members', MEMBERS_REPOSITORY],
+  ['purchases', PURCHASE_FACTS],
   ['marketFacts', MARKET_FACTS],
   ['sellers', SELLER_DIRECTORY],
   ['audit', AUDIT_WRITER],
@@ -78,7 +92,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Memberships: M1 without payments (seller assistant build phase M) and the plan builder's store
  * (ADR-0063). Programs, plans and their versions are data; what a plan gives is its live version. The
  * three seller plans of M1 are moved to it per Market by a worker job, and today's admin page writes
- * both sets of tables. The plan an admin put a seller on and the admin overrides are rows, each
+ * both sets of tables. Who is on a plan, and why, is decided by the evaluator over the member's ways
+ * in (`domain/evaluation`); the buyer club is seeded as drafts and off. The plan an admin put a seller on and the admin overrides are rows, each
  * change audited. Other modules ask {@link MEMBERSHIPS_FACADE} "what is this seller entitled to";
  * the answer fails closed. memberships imports sellers only (store names). It publishes no events
  * yet: nothing consumes a plan change in M1. Stripe billing, prices and commission by plan are M3.
@@ -103,6 +118,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadOwnEntitlements,
       ReadSellerEntitlements,
       SeedSellerPlans,
+      MoveSellerPlans,
+      SeedBuyerClub,
+      EvaluateBuyer,
+      ReviewMembers,
+      ReadOwnBuyerLevel,
+      ReadBuyerLevel,
+      ReadOwnMemberBenefits,
+      ReadMemberBenefits,
       CreatePlan,
       CreateProgram,
       ListPrograms,
@@ -110,14 +133,42 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewPlanLibrary,
       ViewProgram,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
-    registerJobsFrom('memberships', [SeedSellerPlans], (seed: SeedSellerPlans) => [
-      seedSellerPlansJob(seed),
-    ]),
+    registerJobsFrom(
+      'memberships',
+      [SeedSellerPlans, MoveSellerPlans, SeedBuyerClub, ReviewMembers],
+      (
+        seed: SeedSellerPlans,
+        move: MoveSellerPlans,
+        club: SeedBuyerClub,
+        review: ReviewMembers,
+      ) => [seedSellerPlansJob(seed, move), seedBuyerClubJob(club), reviewMembersJob(review)],
+    ),
     {
       provide: MEMBERSHIPS_FACADE,
-      inject: [ReadOwnEntitlements, ReadSellerEntitlements],
-      useFactory: (own: ReadOwnEntitlements, ofSeller: ReadSellerEntitlements) =>
-        new MembershipsFacadeImplementation(own, ofSeller),
+      inject: [
+        ReadOwnEntitlements,
+        ReadSellerEntitlements,
+        ReadOwnBuyerLevel,
+        ReadBuyerLevel,
+        ReadOwnMemberBenefits,
+        ReadMemberBenefits,
+      ],
+      useFactory: (
+        own: ReadOwnEntitlements,
+        ofSeller: ReadSellerEntitlements,
+        ownLevel: ReadOwnBuyerLevel,
+        levelOf: ReadBuyerLevel,
+        ownBenefits: ReadOwnMemberBenefits,
+        benefitsOf: ReadMemberBenefits,
+      ) =>
+        new MembershipsFacadeImplementation({
+          own,
+          ofSeller,
+          ownLevel,
+          levelOf,
+          ownBenefits,
+          benefitsOf,
+        }),
     },
   ],
   exports: [MEMBERSHIPS_FACADE],

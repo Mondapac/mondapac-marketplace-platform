@@ -5,6 +5,10 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import {
+  MEMBERS_REPOSITORY,
+  type MembersRepository,
+} from '../application/ports/members.repository';
+import {
   MEMBERSHIPS_REPOSITORY,
   type MembershipsRepository,
 } from '../application/ports/memberships.repository';
@@ -13,11 +17,14 @@ import {
   PLAN_BUILDER_REPOSITORY,
   type PlanBuilderRepository,
 } from '../application/ports/plan-builder.repository';
+import { PURCHASE_FACTS, type PurchaseFacts } from '../application/ports/purchase-facts';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { ConfigMarketFacts } from './config-market-facts';
+import { PrismaMembersRepository } from './prisma-members.repository';
 import { PrismaMembershipsRepository } from './prisma-memberships.repository';
 import { PrismaPlanBuilderRepository } from './prisma-plan-builder.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
+import { UnavailablePurchaseFacts } from './unavailable-purchase-facts';
 
 /** Binds the ports of memberships. Only this layer may reach `PrismaService` and sellers. */
 export const membershipsProviders: readonly FactoryProvider[] = [
@@ -32,6 +39,15 @@ export const membershipsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, ID_GENERATOR],
     useFactory: (prisma: PrismaService, ids: IdGenerator): PlanBuilderRepository =>
       new PrismaPlanBuilderRepository(prisma, ids),
+  },
+  {
+    provide: MEMBERS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MembersRepository => new PrismaMembersRepository(prisma),
+  },
+  {
+    provide: PURCHASE_FACTS,
+    useFactory: (): PurchaseFacts => new UnavailablePurchaseFacts(),
   },
   {
     provide: MARKET_FACTS,

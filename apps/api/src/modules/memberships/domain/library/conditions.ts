@@ -1,9 +1,10 @@
 import { MONEY_MAX_MINOR, type Piece, type PieceField } from './piece';
 
 // The conditions of the plan library (membership plan v5.2 section 3): what may let a member into a
-// plan or keep them there, and who a plan is for. Every one is `planned` until the evaluator and the
-// port that reads its data are built (build PRs 0.2 and 1.1); a program with a planned piece cannot
-// be turned on. A condition of a later phase joins this list with the PR that builds its data.
+// plan or keep them there, and who a plan is for. The evaluator (`domain/evaluation`) reads
+// `orders.spend` and `orders.count`; they turn `available` with the port that answers from the order
+// counting (build PR 1.1). Every other one has no data yet and is `unknown` to the evaluator. A
+// program with a planned piece cannot be turned on. A condition of a later phase joins this list with the PR that builds its data.
 
 const days = (max: number): PieceField => ({
   name: 'days',

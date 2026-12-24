@@ -3212,6 +3212,16 @@
     }
   },
   {
+    "action": "memberships.buyer-club.seeded",
+    "targetType": "memberships.program",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "plans": "integer"
+    }
+  },
+  {
     "action": "memberships.override.ended",
     "targetType": "memberships.override",
     "targetId": "id",
@@ -3352,6 +3362,16 @@
     "after": {
       "plan": "enumOf(starter|pro|business)",
       "version": "integer"
+    }
+  },
+  {
+    "action": "memberships.seller-plans.moved",
+    "targetType": "memberships.program",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "sellers": "integer"
     }
   },
   {

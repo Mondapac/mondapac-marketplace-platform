@@ -6,7 +6,7 @@ import { BENEFITS, type BenefitPiece } from '../../domain/library/benefits';
 import { CONDITIONS } from '../../domain/library/conditions';
 import type { Piece } from '../../domain/library/piece';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import type { MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
 
 export interface PlanLibraryView {
   readonly conditions: readonly Piece[];

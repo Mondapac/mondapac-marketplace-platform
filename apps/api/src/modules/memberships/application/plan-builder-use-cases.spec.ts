@@ -14,7 +14,9 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { MEMBERSHIPS_PLAN_DRAFT, MEMBERSHIPS_PLAN_VIEW } from '../contracts/permissions';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
+import { UnavailablePurchaseFacts } from '../infrastructure/unavailable-purchase-facts';
 import type { MembershipsDependencies } from './memberships-dependencies';
+import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { CreatePlan } from './use-cases/create-plan.use-case';
@@ -73,6 +75,8 @@ describe.each([['AU'], ['ZZ']] as const)('the plan builder in market %s', (code)
       unitOfWork: new FakeUnitOfWork(),
       memberships: new InMemoryMemberships(),
       planBuilder: builder,
+      members: new InMemoryMembers(),
+      purchases: new UnavailablePurchaseFacts(),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: {

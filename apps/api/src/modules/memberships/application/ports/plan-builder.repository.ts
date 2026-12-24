@@ -27,7 +27,7 @@ export interface PlanRecord {
   readonly createdBy: Id<'Account'> | null;
 }
 
-/** The published version of a plan with the highest number. */
+/** A published version of a plan; the live one is that with the highest number. */
 export interface LiveVersion {
   readonly id: Id<'MembershipPlanVersion'>;
   readonly number: number;
@@ -102,6 +102,11 @@ export interface PlanBuilderRepository {
     programIds: readonly Id<'MembershipProgram'>[],
   ): Promise<readonly PlanDetail[]>;
   plan(market: MarketContext, id: Id<'MembershipPlan'>): Promise<PlanDetail | null>;
+  /** Published versions by id, live or not: what members hold. */
+  publishedVersions(
+    market: MarketContext,
+    ids: readonly Id<'MembershipPlanVersion'>[],
+  ): Promise<readonly LiveVersion[]>;
   /** False when the Market has the key already; waits for a concurrent add of the same key. */
   addProgram(market: MarketContext, record: ProgramRecord): Promise<boolean>;
   addPlan(market: MarketContext, record: PlanRecord): Promise<boolean>;

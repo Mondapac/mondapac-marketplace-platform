@@ -1614,6 +1614,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'memberships.plan_offers': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Members (build PR 0.2): of a way in only its end is written, the member row is overwritten by
+    // each evaluation, a plan change is kept as written. DELETE is for a buyer's account erasure.
+    'memberships.member_sources': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['ended_at', 'ended_reason'],
+    },
+    'memberships.members': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'evaluated_at',
+        'plan_id',
+        'plan_since',
+        'review_at',
+        'source_kind',
+        'until',
+        'version',
+      ],
+    },
+    'memberships.member_changes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Agents B1 part 3a: a join code is written once; only its attempt count, reservation,
     // redemption and closing change, and it is never deleted.
     'agents.join_codes': {

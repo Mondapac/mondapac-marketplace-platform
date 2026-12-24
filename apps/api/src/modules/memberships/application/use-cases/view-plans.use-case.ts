@@ -2,7 +2,8 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { MEMBERSHIPS_PLAN_VIEW } from '../../contracts/permissions';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import { viewPlans, type PlansView, type MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
+import { viewPlans, type PlansView } from '../memberships-flow';
 
 export type {
   OverrideView,

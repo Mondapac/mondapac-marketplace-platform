@@ -26,13 +26,23 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
     const version = this.versions
       .filter((v) => v.planId === planId)
       .sort((a, b) => b.number - a.number)[0];
-    return version === undefined
-      ? null
-      : {
-          ...version,
-          benefits: version.content.benefits,
-          offers: this.offers.get(version.id) ?? [],
-        };
+    return version === undefined ? null : this.publishedOf(version);
+  }
+
+  private publishedOf(version: NewPublishedVersion): LiveVersion {
+    return {
+      ...version,
+      benefits: version.content.benefits,
+      offers: this.offers.get(version.id) ?? [],
+    };
+  }
+
+  publishedVersions(market: MarketContext, ids: readonly Id<'MembershipPlanVersion'>[]) {
+    return Promise.resolve(
+      this.versions
+        .filter((v) => v.marketId === market.marketId && ids.includes(v.id))
+        .map((v) => this.publishedOf(v)),
+    );
   }
 
   allLivePlans(market: MarketContext, programKey: string): Promise<readonly LivePlan[]> {

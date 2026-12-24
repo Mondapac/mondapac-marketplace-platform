@@ -50,6 +50,10 @@ place would change what a member already has, without a record of what it was.
    given. No other plan's value stands in for it.
 8. **`memberships` imports `sellers` only.** What it needs from ordering or billing arrives through
    events or a port wired outside the module.
+9. **Why a member is on a plan is a record too** (build PR 0.2). Each way in is a row with its period;
+   the plan is computed from them by one pure evaluator, used for every read and every write. What it
+   cannot know is `unknown`, which never gives and never takes a plan. `seller_plans` is written
+   together with the seller's way in until the contract step.
 
 ## Consequences
 - What a member had on any date can be read from the version live on that date.

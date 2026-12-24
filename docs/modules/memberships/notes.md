@@ -75,15 +75,62 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
   member). A new program is off. A new plan gets the highest rank; the first plan of a program is its
   default. A draft is saved whole at the version the admin saw (0: no draft yet); a stale one is
-  `memberships.conflict`. The buyer club is not seeded.
+  `memberships.conflict`.
 - Rules for the next builds: publish only after `lockPlan`; a new path that publishes a seller plan
   also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
   status, retiring a plan and changing its rank need their own column grants and audit actions.
+
+## Who is on a plan (membership design v5.2 sections 5, 6 and 17, build PR 0.2)
+
+- **Rules:** `domain/evaluation`, pure. A member has *ways in* (`member_sources`: `orders`, `pass`,
+  `admin`, `invite`); its plan is the highest-ranked one in force, else the program's default plan. The
+  default is never stored as a way in; `members.source_kind` says `default`.
+- **A level by conditions** lasts `lengthDays` whole days after the day it was reached, to the end of
+  the last one in the program's zone. Then the days of that period are counted again with the live
+  version's staying conditions (empty: its entry conditions): it goes on, or the plan those days reach
+  takes over. A late job counts the same days. Within a period only a refund ends a level, never one
+  for a fault of the seller or the delivery. A level keeps the version it was reached with to its end;
+  an admin's grant always follows the live version (`plan_version_id` null).
+- **Not known changes nothing.** A condition without data, a port that fails or a stored part that no
+  longer parses is `unknown`: no new level, no end of one. An empty entry tree is no way in; an empty
+  audience is everyone.
+- **A program that is off** starts, ends and shows no level by conditions (they wait); what was bought
+  or given stays in force to its end. Nobody new gets a row.
+- **Writing** (`application/member-evaluation.ts`): read in one unit, ask for the purchases outside any
+  unit, write in another. The write first moves `members.version`; of two evaluations at once one
+  reads again. `EvaluateBuyer` is for one buyer after an order, a refund, a pass or a grant;
+  `memberships.review-members` (hourly) looks at who is due and, once a day, at everyone in a program
+  that is on. `member_changes` is append only (a trigger).
+- **Reading** (`MEMBERSHIPS_FACADE`): `buyerLevel(context, accountId)` and `memberBenefits(context,
+  subject)` compute with the same rules at the moment of the call and write nothing. Only the member
+  itself or the system actor gets an answer; anyone else and every failure is `unknown`, which is
+  never `none`. Of the same benefit in two programs the better whole value applies
+  (`best-benefit.ts`), never the sum; a `planned` piece is not given.
+- **Conflicts** (`plan-conflicts.ts`) for the publish step (PR 0.4): it hands in the version of each
+  plan that would be live. Blocking: free delivery that asks more on a higher plan, a value outside
+  its bounds, a piece that does not work yet, no default plan. Only a warning: a plan with no
+  condition and no offer, because Pro and Business are such plans today.
+- **Sellers.** `seller_plans` still decides `ownEntitlements` and `sellerEntitlements`. The same unit
+  that writes it writes the seller's `admin` way in, and `memberships.seed-seller-plans` copies older
+  rows and what an older release wrote (`MoveSellerPlans`, audited as
+  `memberships.seller-plans.moved`). `memberBenefits` of a seller may lag such a row by an hour.
+- **Buyer club.** `memberships.seed-buyer-club` makes the program `buyer-club` once per hosted Market:
+  **off**, with Bronze (default), Silver and Gold as drafts (`domain/buyer-club.ts`). The numbers are
+  the owner's for Australia, the same number of units of its own currency in another Market. Once the
+  program exists the seed never touches it.
+- **Order conditions are not connected yet.** `PURCHASE_FACTS` is bound to an adapter that never
+  answers until the order counting (PR 1.1) is in this branch. The adapter to write: `since` from
+  `countingWindow(question.lastDay, question.days, zone)`, `until` from the question, then
+  `readPurchaseTotals`. The same change evaluates the buyer after each counted order, sets
+  `orders.spend` and `orders.count` to `available`, and lets `forgetBuyer` call
+  `members.removeAllOf`. Until then no buyer has a row in these tables.
 
 ## Deferred
 
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
 - FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
   built: design v5.2, phase 0).
-- FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and stop writing it.
+- FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and `seller_plans` and stop
+  writing them.
+- FE-20261224-membership-conditions-without-data: the conditions that have no data yet.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.

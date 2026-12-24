@@ -9,7 +9,7 @@ import { benefitsOfRows, sameBenefits, withNewerRows } from '../../domain/seller
 import { plainContent } from '../../domain/version-content';
 import { publishBenefits } from '../live-plans';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import type { MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
 
 export interface SeedSellerPlansResult {
   /** Plans this run made with their version 1; 0 when the Market had its program. */

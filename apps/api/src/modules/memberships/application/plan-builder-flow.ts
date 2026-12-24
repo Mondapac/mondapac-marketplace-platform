@@ -6,16 +6,17 @@ import { parseDraftContent } from '../domain/draft-content';
 import type { ValueIssue } from '../domain/entitlements';
 import { PROGRAM_AUDIENCES, type ProgramAudience } from '../domain/programs';
 import { plainContent, type VersionContent } from '../domain/version-content';
+import { PROGRAMS_LIMIT } from './member-evaluation';
 import type { MembershipsDependencies } from './memberships-dependencies';
-import { adminAccountId, type MembershipsFailure } from './memberships-flow';
+import type { MembershipsFailure } from './memberships-failure';
+import { adminAccountId } from './memberships-flow';
 import type { DraftRecord, PlanDetail, ProgramRecord } from './ports/plan-builder.repository';
 
 // The admin side of the plan builder (ADR-0063; membership plan v5.2 section 17, build PR 0.1): the
 // programs and plans of the Market, a new program (always off), a new plan with its first draft,
 // and saving a draft. Nothing here reaches a member: only a published version does (build PR 0.4).
 
-/** The most programs a Market may have, and the most plans of one program (retired ones too). */
-export const PROGRAMS_LIMIT = 50;
+/** The most plans of one program (retired ones too). */
 export const PLANS_LIMIT = 50;
 const PROGRAM_NAME_MAX = 80;
 const PLAN_NAME_MAX = 60;

@@ -157,6 +157,22 @@ export class PrismaMembershipsRepository implements MembershipsRepository {
     return row === null ? null : sellerPlanOf(row);
   }
 
+  async sellerPlans(
+    market: MarketContext,
+    after: Id<'Seller'> | null,
+    limit: number,
+  ): Promise<readonly SellerPlanRecord[]> {
+    const rows = await this.prisma.tx(market).membershipsSellerPlan.findMany({
+      where: {
+        marketId: market.marketId,
+        ...(after === null ? {} : { sellerId: { gt: after } }),
+      },
+      orderBy: { sellerId: 'asc' },
+      take: limit,
+    });
+    return rows.map(sellerPlanOf);
+  }
+
   async addSellerPlan(market: MarketContext, record: SellerPlanRecord): Promise<boolean> {
     const inserted = await this.prisma.tx(market).membershipsSellerPlan.createMany({
       data: [

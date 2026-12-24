@@ -3,8 +3,13 @@
 // entitlement shapes. Other modules may import only what this file exports, through ../index.ts.
 export {
   MEMBERSHIPS_FACADE,
+  type BuyerLevel,
   type EntitlementGrant,
   type EntitlementSource,
+  type LevelProgress,
+  type MemberBenefit,
+  type MemberBenefits,
+  type MemberSubject,
   type MembershipsFacade,
   type PlanRef,
   type SellerEntitlements,

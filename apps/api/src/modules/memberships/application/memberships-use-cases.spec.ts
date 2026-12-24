@@ -19,8 +19,10 @@ import { parseAssistantSeller, type AssistantSellerEntitlement } from '../domain
 import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
 import { parseReason } from '../domain/reason';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
-import { MembershipsFacadeImplementation } from '../presentation/memberships.facade';
+import { UnavailablePurchaseFacts } from '../infrastructure/unavailable-purchase-facts';
+import { facadeOver } from '../../../../test/support/memberships-facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
+import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { ChangePlanEntitlement } from './use-cases/change-plan-entitlement.use-case';
@@ -28,8 +30,6 @@ import { ChangeSellerPlan } from './use-cases/change-seller-plan.use-case';
 import { EndOverride } from './use-cases/end-override.use-case';
 import { GrantOverride } from './use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './use-cases/list-open-overrides.use-case';
-import { ReadOwnEntitlements } from './use-cases/read-own-entitlements.use-case';
-import { ReadSellerEntitlements } from './use-cases/read-seller-entitlements.use-case';
 import { ViewPlans } from './use-cases/view-plans.use-case';
 import { ViewSellerMembership } from './use-cases/view-seller-membership.use-case';
 
@@ -219,6 +219,8 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       unitOfWork: new FakeUnitOfWork(),
       memberships: store,
       planBuilder: new InMemoryPlanBuilder(),
+      members: new InMemoryMembers(),
+      purchases: new UnavailablePurchaseFacts(),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: {
         storeNames: (_context, ids) =>
@@ -274,11 +276,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     new EndOverride(gate, deps).execute(context, { overrideId, expectedVersion });
   const viewSeller = (sellerId: unknown = SELLER, context = admin()) =>
     new ViewSellerMembership(gate, deps).execute(context, { sellerId });
-  const facade = () =>
-    new MembershipsFacadeImplementation(
-      new ReadOwnEntitlements(gate, deps),
-      new ReadSellerEntitlements(gate, deps),
-    );
+  const facade = () => facadeOver(gate, deps);
 
   describe('plans', () => {
     it('lists every registry plan with no entitlement (off, version 0) before any change', async () => {
@@ -470,7 +468,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       );
       sellersDown = true;
       expect(await putOnPlan('pro', 0)).toEqual(err({ code: 'memberships.unavailable' }));
-      expect(store.sellerPlans).toEqual([]);
+      expect(store.onPlans).toEqual([]);
     });
   });
 

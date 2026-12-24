@@ -268,6 +268,18 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
     return (await this.details(market, { id }))[0] ?? null;
   }
 
+  async publishedVersions(
+    market: MarketContext,
+    ids: readonly Id<'MembershipPlanVersion'>[],
+  ): Promise<readonly LiveVersion[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).membershipsPlanVersion.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] }, state: 'published' },
+      include: OFFERS,
+    });
+    return rows.flatMap((row) => liveVersionOf(row) ?? []);
+  }
+
   private async details(
     market: MarketContext,
     where: Prisma.MembershipsPlanWhereInput,

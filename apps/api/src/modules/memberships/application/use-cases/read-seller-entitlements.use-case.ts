@@ -3,7 +3,8 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { emptyEntitlements, type SellerEntitlements } from '../../contracts/memberships.facade';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import { readEntitlements, type MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
+import { readEntitlements } from '../memberships-flow';
 
 /**
  * `memberships.read-seller-entitlements`: the single entitlement answer for a seller, for the

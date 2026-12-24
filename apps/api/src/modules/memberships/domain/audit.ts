@@ -149,6 +149,24 @@ export const SellerPlansSeeded = defineAuditAction({
   after: { plans: auditField.integer() },
 });
 
+/** Sellers' plans an admin chose were copied to the members of the program (build PR 0.2). */
+export const SellerPlansMoved = defineAuditAction({
+  action: 'memberships.seller-plans.moved',
+  targetType: PROGRAM_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: { sellers: auditField.integer() },
+});
+
+/** The seed made the Market's buyer club, off, with a draft for each plan (build PR 0.2). */
+export const BuyerClubSeeded = defineAuditAction({
+  action: 'memberships.buyer-club.seeded',
+  targetType: PROGRAM_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: { plans: auditField.integer() },
+});
+
 /** The audit target type of a plan; the target id is the plan's id. */
 export const PLAN_TARGET = 'memberships.plan';
 
@@ -203,6 +221,8 @@ export const MEMBERSHIPS_AUDIT_ACTIONS = [
   PhotoStudioOverrideGranted,
   OverrideEnded,
   SellerPlansSeeded,
+  SellerPlansMoved,
+  BuyerClubSeeded,
   PlanVersionCaughtUp,
   ProgramCreated,
   PlanCreated,
