@@ -38,6 +38,12 @@ export interface OptInRepository {
   ): Promise<readonly Id<'Seller'>[]>;
   /** Every opt-in of the promotion, withdrawn ones too, oldest first. */
   listOf(market: MarketContext, promotionId: Id<'Promotion'>): Promise<readonly OptInRecord[]>;
+  /** This seller's own row per promotion, withdrawn ones too. */
+  ofSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    promotionIds: readonly Id<'Promotion'>[],
+  ): Promise<ReadonlyMap<Id<'Promotion'>, OptInRecord>>;
   /** The sellers with a live (not withdrawn) opt-in, per promotion. */
   liveSellers(
     market: MarketContext,

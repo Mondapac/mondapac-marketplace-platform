@@ -315,6 +315,7 @@ place) and the promotions module.
 - The preview calculates as if the campaign had no budget, so a very large price cannot reveal what is left of the platform
   budget. For a test-mode campaign it may show platform money that a real order would not get until the tax ruling.
 - `listOpenCampaigns` is capped at 200 rows (safety). `setOptIn` still accepts a paused campaign; the list hides it.
+- The seller screens and what they added to these reads: "Seller campaigns page (marketing plan PR 0.7)" below.
 
 ## Admin list reads (panels package PB1)
 
@@ -782,6 +783,36 @@ a reward, a budget or a funding split.
   form can name the products of a saved discount.
 - The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
   (`discounts.form.summary.cart-only` and the help text of `discounts`).
+
+## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
+
+- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+  (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
+  Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
+- It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
+  read is capped at 200.
+- These are promotions of type `CO_FUNDED_CAMPAIGN`, not the `marketing` module's campaigns. Those
+  are an admin's grouping of promotions and need no answer from a seller.
+- `GET promotions/seller/campaigns` also answers `capMinor`, `maxPerOrderMinor`, `combinable`,
+  `updatedAt`, `leftAt` and `eligible.productIds` (only products this seller sells, at most 100).
+  `leftAt` is when the store was last taken out, by itself or by a change of the terms: the row
+  does not say which, so the page names both.
+- **Joining agrees to the terms on the page.** `PUT .../opt-in` needs `expectedUpdatedAt` to
+  join: without it the answer is `validation.failed`, with another version
+  `promotions.invalid-state`, and nothing is joined. The audit entry of the join keeps the version
+  (`termsUpdatedAt`). Leaving never needs it.
+- **Terms that can cost the seller more take every store out** (`sellerTermsChanged`). New here: the
+  end of test mode, and `specialCampaign` switched on (it lifts the limit at Mondapac's commission).
+- `GET promotions/seller/payout-preview` also answers `sellerReceivesWithoutMinor`, the same sale
+  without the campaign. With a product and size chosen the page sends `offerId` and `variantId`, so
+  the tax rate is that product's own; a typed price alone is an estimate and says so. The product
+  picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
+- A running campaign cannot be left by the seller; the dialog says so before joining.
+- `minSpend` is not shown: the engine ignores it for these campaigns.
+- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
+  `campaigns-campaignId`.
+- Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
+- Before real use: join, leave and "You receive" once against the real API.
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 

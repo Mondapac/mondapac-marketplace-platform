@@ -1,6 +1,7 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { auditCode, CoFundingOptInChanged, PromotionReviewDecided } from '../domain/audit';
+import { instantOf } from '../domain/promotion';
 import { readRejection, type ReviewRejection } from '../domain/review-rejection';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
@@ -165,7 +166,11 @@ export async function decideReview(
 export async function setOptIn(
   deps: PromotionsDependencies,
   context: CallContext,
-  input: { readonly promotionId?: unknown; readonly optIn?: unknown },
+  input: {
+    readonly promotionId?: unknown;
+    readonly optIn?: unknown;
+    readonly expectedUpdatedAt?: unknown;
+  },
 ): Promise<
   Result<{ readonly promotionId: Id<'Promotion'>; readonly optedIn: boolean }, PromotionsFailure>
 > {
@@ -178,10 +183,13 @@ export async function setOptIn(
   const fields: { path: string; code: string }[] = [];
   if (parsed === null || !parsed.ok) fields.push({ path: 'promotionId', code: 'value' });
   if (typeof input?.optIn !== 'boolean') fields.push({ path: 'optIn', code: 'value' });
+  const optIn = input?.optIn === true;
+  // A join names the terms it agrees to; leaving agrees to nothing.
+  const terms = optIn ? instantOf(input.expectedUpdatedAt) : null;
+  if (optIn && terms === null) fields.push({ path: 'expectedUpdatedAt', code: 'value' });
   if (fields.length > 0 || parsed === null || !parsed.ok) {
     return err({ code: 'validation.failed', fields });
   }
-  const optIn = input.optIn === true;
   const now = deps.clock.now();
 
   return deps.unitOfWork.run<
@@ -211,6 +219,10 @@ export async function setOptIn(
     if (!optIn && promotion.startsAt.epochMilliseconds <= now.epochMilliseconds) {
       return err({ code: 'promotions.invalid-state' });
     }
+    // The seller agrees to the terms it was shown: terms an admin changed since must be read first.
+    if (terms !== null && Temporal.Instant.compare(terms, promotion.updatedAt) !== 0) {
+      return err({ code: 'promotions.invalid-state' });
+    }
     if (optIn) {
       await deps.optIns.optIn(context.market, promotion.id, seller.sellerId, now, seller.accountId);
     } else {
@@ -226,7 +238,11 @@ export async function setOptIn(
       context,
       CoFundingOptInChanged.entry(promotion.id, {
         before: { optedIn: was },
-        after: { optedIn: optIn, sellerId: seller.sellerId },
+        after: {
+          optedIn: optIn,
+          sellerId: seller.sellerId,
+          termsUpdatedAt: terms,
+        },
       }),
     );
     return ok({ promotionId: promotion.id, optedIn: optIn });
