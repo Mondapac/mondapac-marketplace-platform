@@ -67,6 +67,8 @@ describe('campaign links', () => {
       '/checkout',
       '/cart?x=1',
       '/go/eid',
+      '/page-preview/abc',
+      '/blog-preview',
       '/api/x',
       '/invite/abc',
       `/${'a'.repeat(300)}`,

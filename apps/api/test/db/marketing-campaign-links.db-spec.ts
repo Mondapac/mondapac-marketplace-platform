@@ -322,6 +322,29 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     expect(await open(used.slug)).toEqual(ok({ path: '/', counts: false }));
   });
 
+  it('answers in-use when an opening is stored while the link is being removed', async () => {
+    const link = await linkOf(await running());
+    await sql.query('BEGIN');
+    await sql.query(
+      'INSERT INTO marketing.campaign_link_days (market_id, tenant_id, link_id, day, opens) VALUES ($1, $2, $3, $4, 1)',
+      [market.marketId, market.tenantId, link.id, '2027-02-10'],
+    );
+    const removal = make(RemoveCampaignLink).execute(admin, {
+      linkId: link.id,
+      expectedVersion: 1,
+    });
+    // The delete does not see the opening yet and waits for its lock on the link.
+    const waiting = async () => {
+      const { rows } = await sql.query<{ n: number }>(
+        'SELECT count(*)::int AS n FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))',
+      );
+      return rows[0]!.n > 0;
+    };
+    while (!(await waiting())) await new Promise((resolve) => setTimeout(resolve, 20));
+    await sql.query('COMMIT');
+    expect(codeOf(await removal)).toBe('marketing.in-use');
+  });
+
   it('names a partner only for a cart code of this campaign, once', async () => {
     const campaign = await running();
     const { partner, promotionId } = await partnerOf(campaign);

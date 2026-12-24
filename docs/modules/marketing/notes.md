@@ -73,7 +73,9 @@ refuses or pays anything, and no partner is paid automatically.
 - **A partner code** is a `CART_CODE` promotion of the campaign plus the name of the cook or the page
   it was made for. There is no second code mechanism: promotions price it and hold its limit in all
   and per customer. One promotion has one partner. The code follows its promotion's own dates, not
-  the campaign's. The name may be a person's, so it is in no audit entry, log or event.
+  the campaign's. The name may be a person's, so it is in no audit entry, log or event. A partner an
+  order came from cannot be removed: when a person asks for their name to be deleted, rename the
+  partner to something that names nobody.
 - **Where an order came from** (`marketing.order_sources`): one row per order, written once by
   checkout after the payment step, through `MARKETING_ORDER_SOURCE_FACADE` and as the customer. It
   keeps both facts, the partner of the code and the last link of the 7 days before; an order from
@@ -81,8 +83,9 @@ refuses or pays anything, and no partner is paid automatically.
   A friend's invite (first order only) goes between the two when PR 3.2 builds its claims. A row
   says only that the order was placed: results (4.4, 4.5) must leave out unpaid, cancelled and
   refunded orders by the order's own state.
-- **It never fails an order**: ordering's `FacadeOrderSources` logs `ordering.order-source-lost` with
-  a code and goes on. Read this line when the numbers look low.
+- **It never fails an order** and never holds one up: ordering's `FacadeOrderSources` waits one
+  second at most, logs `ordering.order-source-lost` with a code (`slow` may still have been stored)
+  and goes on. Read this line when the numbers look low.
 - **The link of a buyer** reaches checkout as the header `Campaign-Link: <slug>.<unix seconds>` on
   the card payment of an order. Only the site's own server sets it, from a cookie that exists only
   for a buyer who agreed (the site's part comes with its own PR); it is checked again here (known

@@ -24,7 +24,18 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PATH =
   /^\/(?:[A-Za-z0-9\-._~/]|%[0-9A-Fa-f]{2})*(?:\?(?:[A-Za-z0-9\-._~=&+/]|%[0-9A-Fa-f]{2})*)?$/;
 /** Not pages a campaign opens: another link, the site's own calls, and a buyer's private pages. */
-const CLOSED_PATHS = ['go', 'api', 'account', 'cart', 'checkout', 'invite'];
+const CLOSED_PATHS = [
+  'go',
+  'api',
+  'account',
+  'cart',
+  'checkout',
+  'invite',
+  'blog-preview',
+  'language-preview',
+  'page-preview',
+  'popup-preview',
+];
 
 export interface CampaignLinkTerms {
   /** Where the link is used, for the admins: "Instagram bio". */

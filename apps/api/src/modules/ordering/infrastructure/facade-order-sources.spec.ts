@@ -7,7 +7,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { MarketingOrderSourceFacade, OrderSourceFacts } from '../../marketing';
-import { FacadeOrderSources } from './facade-order-sources';
+import { FacadeOrderSources, ORDER_SOURCE_WAIT_MS } from './facade-order-sources';
 
 const id = <T extends string>(last: string): Id<T> => {
   const parsed = parseId<T>(`01990000-0000-7000-8000-00000000000${last}`);
@@ -57,5 +57,17 @@ describe('FacadeOrderSources', () => {
     await expect(sources.record(context, ORDER)).resolves.toBeUndefined();
     answer = () => Promise.reject(new Error('database down'));
     await expect(sources.record(context, ORDER)).resolves.toBeUndefined();
+  });
+
+  it('does not keep the buyer waiting for a slow marketing', async () => {
+    jest.useFakeTimers();
+    try {
+      answer = () => new Promise(() => undefined);
+      const recorded = sources.record(context, ORDER);
+      await jest.advanceTimersByTimeAsync(ORDER_SOURCE_WAIT_MS);
+      await expect(recorded).resolves.toBeUndefined();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

@@ -136,10 +136,10 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
   ): Promise<Removal> {
     const links = this.prisma.tx(market).marketingCampaignLink;
     const here = { marketId: market.marketId, id, version };
-    const { count } = await links.deleteMany({
-      where: { ...here, days: { none: {} }, orders: { none: {} } },
-    });
-    if (count === 1) return 'removed';
+    const removed = await removedUnused(() =>
+      links.deleteMany({ where: { ...here, days: { none: {} }, orders: { none: {} } } }),
+    );
+    if (removed !== 'none') return removed;
     return (await links.count({ where: here })) === 1 ? 'in-use' : 'changed';
   }
 
@@ -231,8 +231,10 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
   ): Promise<Removal> {
     const partners = this.prisma.tx(market).marketingCampaignPartner;
     const here = { marketId: market.marketId, id, version };
-    const { count } = await partners.deleteMany({ where: { ...here, orders: { none: {} } } });
-    if (count === 1) return 'removed';
+    const removed = await removedUnused(() =>
+      partners.deleteMany({ where: { ...here, orders: { none: {} } } }),
+    );
+    if (removed !== 'none') return removed;
     return (await partners.count({ where: here })) === 1 ? 'in-use' : 'changed';
   }
 
@@ -252,4 +254,26 @@ export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
       skipDuplicates: true,
     });
   }
+}
+
+/**
+ * A delete of a row nobody used. An opening or an order stored after the statement looked makes the
+ * foreign key (23503) refuse it; that aborts the unit, which the caller ends with an `err`.
+ */
+async function removedUnused(
+  remove: () => Promise<{ readonly count: number }>,
+): Promise<'removed' | 'in-use' | 'none'> {
+  try {
+    return (await remove()).count === 1 ? 'removed' : 'none';
+  } catch (error) {
+    if (isForeignKeyViolation(error)) return 'in-use';
+    throw error;
+  }
+}
+
+/** The SQLSTATE of a statement, read where the driver adapter puts it (as catalog's images do). */
+function isForeignKeyViolation(error: unknown): boolean {
+  const meta = (error as { meta?: { driverAdapterError?: { cause?: { originalCode?: unknown } } } })
+    ?.meta;
+  return meta?.driverAdapterError?.cause?.originalCode === '23503';
 }
