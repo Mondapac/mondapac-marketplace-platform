@@ -719,6 +719,75 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
       expect(out.totals.shippingDiscount).toBe(800n);
     });
 
+    describe('the reason of a delivery discount', () => {
+      // The free delivery amount has its own key; every other promotion is an offer.
+      const threshold = { ...free, id: 'free-shipping:Z1' };
+      const offer = { ...free, id: '0199-offer', minSpend: 1000n };
+      const reasons = (
+        goods: bigint,
+        promotions: CalculationPromotion[],
+        over: Partial<CalculationInput> = {},
+      ) =>
+        run(market, {
+          lines: [line('l1', 's1', goods)],
+          shipping: [charge('sh', 800n)],
+          promotions,
+          ...over,
+        }).shipping.map((s) => [s.discount, s.reason]);
+
+      it('is null without a delivery discount', () => {
+        expect(reasons(999n, [threshold, offer])).toEqual([[0n, null]]);
+        expect(reasons(6000n, [])).toEqual([[0n, null]]);
+        expect(reasons(6000n, [threshold], { shipping: [charge('sh', 0n)] })).toEqual([[0n, null]]);
+      });
+
+      it('names the free delivery amount, or the offer when the goods are below it', () => {
+        expect(reasons(5000n, [threshold])).toEqual([[800n, 'threshold']]);
+        expect(reasons(4999n, [threshold, offer])).toEqual([[800n, 'offer']]);
+      });
+
+      it('names an entered code as an offer, and never one that was not entered', () => {
+        const code = { ...offer, code: 'SHIP' };
+        expect(reasons(2000n, [threshold, code], { code: 'SHIP' })).toEqual([[800n, 'offer']]);
+        expect(reasons(6000n, [threshold, code])).toEqual([[800n, 'threshold']]);
+      });
+
+      it('is both when each alone gives the discount, whichever id pays for it', () => {
+        expect(reasons(6000n, [threshold, offer])).toEqual([[800n, 'both']]);
+        // This id sorts after the free delivery amount's, so the threshold pays.
+        expect(reasons(6000n, [threshold, { ...offer, id: 'zz-offer' }])).toEqual([[800n, 'both']]);
+      });
+
+      it('leaves out an offer that alone gives less than the discount', () => {
+        const cheaper = { ...offer, reward: { kind: 'FIXED', amount: 300n } } as const;
+        expect(reasons(6000n, [threshold, cheaper])).toEqual([[800n, 'threshold']]);
+        expect(reasons(2000n, [threshold, cheaper])).toEqual([[300n, 'offer']]);
+        const spent = { ...offer, id: 'zz-offer', budgetRemaining: 100n };
+        expect(reasons(6000n, [threshold, spent])).toEqual([[800n, 'threshold']]);
+      });
+
+      it('is told for each delivery of the order on its own', () => {
+        const perSeller = { ...threshold, perSellerMinSpend: new Map([['s1', 3000n]]) };
+        const out = run(market, {
+          lines: [line('l1', 's1', 3000n), line('l2', 's2', 100n), line('l3', 's3', 100n)],
+          shipping: [charge('a', 800n, 's1'), charge('b', 700n, 's2'), charge('c', 600n, 's3')],
+          promotions: [perSeller, { ...offer, sellerIds: ['s2'] }],
+        });
+        expect(out.shipping.map((s) => [s.shippingId, s.reason])).toEqual([
+          ['a', 'threshold'],
+          ['b', 'offer'],
+          ['c', null],
+        ]);
+      });
+
+      it('names only the offer when it is used alone (not combinable)', () => {
+        const alone = { ...offer, combinable: false };
+        expect(reasons(4999n, [threshold, alone])).toEqual([[800n, 'offer']]);
+        // A tie goes to the combinable stack, where the offer is not a candidate.
+        expect(reasons(6000n, [threshold, alone])).toEqual([[800n, 'threshold']]);
+      });
+    });
+
     describe('per seller', () => {
       // s1 has its own number (30.00); s2 uses the default (50.00 = minSpend).
       const perSeller = {
@@ -2081,6 +2150,7 @@ describe.each(MARKETS)('discount calculation in market $code', (market) => {
         expect(out.totals.sellerShare).toBe(sellerShare);
         expect(out.totals.platformShare).toBe(platformShare);
         for (const s of out.shipping) {
+          expect(s.reason === null).toBe(s.discount === 0n);
           expect(s.net).toBeGreaterThanOrEqual(0n);
           expect(s.discount + s.net).toBe(s.gross);
         }

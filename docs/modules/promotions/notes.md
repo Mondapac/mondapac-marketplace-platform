@@ -502,6 +502,15 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   (line minus discount, delivery minus its discount); the Stripe packages are the net goods, the net delivery
   and the added tax; the commission ledger gets each line minus its seller share; refunds are per unit of the
   net line (the shares floored cumulatively) and of the net delivery.
+- **Why a delivery was discounted** (delivery cost report PR 1.1, migration
+  `20261225041000_ordering_free_delivery_reason`): the quote answers a `reason` per delivery charge and checkout
+  freezes it in `seller_orders.free_delivery_reason`. `threshold`: the goods reached the free delivery amount (the
+  zone's or the seller's); `offer`: a promotion or a code; `both`: each of the two alone gives the delivery at least
+  the discount it got (one promotion pays and a tie is settled by the id, so the payer alone would be chance). Null
+  without a delivery discount and on older orders (nothing is backfilled; the report says "Not recorded"). It is a
+  label for reports: it changes no amount, is not part of the redemption's comparison, and no API answers it yet.
+  Free delivery of a membership adds its value to `FREE_DELIVERY_REASONS`, ordering's `FreeDeliveryReason` and the CHECK.
+  A report names `offer` "offer or code", since it covers both.
 - **Redeem** runs after the order is stored, up to 3 times on `conflict.retry`. Any other failure cancels the
   order with `discount-changed` (stock released, `OrderCancelled` emitted): a changed quote or a released order
   re-prices and answers `ordering.price-changed` with the new total; nothing is charged.

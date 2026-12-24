@@ -73,6 +73,7 @@ describe.each(TEST_MARKETS)('seller ship-to retention over HTTP in market %s', (
     shipping: 500n,
     discount: 0n,
     shippingDiscount: 0n,
+    freeDeliveryReason: null,
     shippingTaxRateBps: null,
     shippingTax: null,
     shippingTaxInclusive: null,

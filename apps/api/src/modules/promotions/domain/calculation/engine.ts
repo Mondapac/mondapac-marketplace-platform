@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
+import { kindOfKey } from '../redemption';
 import { distribute, floorShare } from './allocation';
 import { LAYERS } from './types';
 import type {
@@ -11,6 +12,7 @@ import type {
   CalculationPromotion,
   CartLine,
   CodeOutcome,
+  FreeDeliveryReason,
   Layer,
   LineResult,
   ShippingCharge,
@@ -67,6 +69,8 @@ interface State {
   placed: Placed[];
   /** The commission not yet used by platform-funded, non-special discounts. */
   platformLeft: bigint;
+  /** Why each discounted shipping charge was discounted (set by the shipping layer, the last one). */
+  shippingReasons: Map<string, FreeDeliveryReason>;
 }
 
 const cloneState = (state: State): State => ({
@@ -74,6 +78,7 @@ const cloneState = (state: State): State => ({
   capLeft: new Map(state.capLeft),
   placed: [...state.placed],
   platformLeft: state.platformLeft,
+  shippingReasons: new Map(state.shippingReasons),
 });
 
 const min = (a: bigint, b: bigint): bigint => (a < b ? a : b);
@@ -546,20 +551,24 @@ function applyShippingLayer(
       minimum: perSeller.get(charge.sellerId) ?? promotion.minSpend,
     };
   };
+  /** What the promotion gives the charge before its own limits; zero when it does not apply. */
+  const amountOf = (promotion: CalculationPromotion, charge: ShippingCharge): bigint => {
+    if (!matchesCharge(promotion, charge)) return 0n;
+    const reach = reachOf(promotion, charge);
+    // A per-seller minimum never applies to a charge of the whole order (fail closed).
+    if (reach === null) return 0n;
+    if (reach.minimum !== null && reach.base < reach.minimum) return 0n;
+    const wanted =
+      promotion.reward.kind === 'PERCENT'
+        ? floorShare(charge.amount, promotion.reward.bps)
+        : promotion.reward.amount;
+    return min(wanted, charge.amount);
+  };
   const chosen = new Map<string, Map<string, bigint>>();
   for (const charge of charges) {
     let best: { amount: bigint; promotion: CalculationPromotion } | null = null;
     for (const promotion of promotions) {
-      if (!matchesCharge(promotion, charge)) continue;
-      const reach = reachOf(promotion, charge);
-      // A per-seller minimum never applies to a charge of the whole order (fail closed).
-      if (reach === null) continue;
-      if (reach.minimum !== null && reach.base < reach.minimum) continue;
-      const wanted =
-        promotion.reward.kind === 'PERCENT'
-          ? floorShare(charge.amount, promotion.reward.bps)
-          : promotion.reward.amount;
-      const amount = min(wanted, charge.amount);
+      const amount = amountOf(promotion, charge);
       if (amount > 0n && better(amount, promotion, best)) best = { amount, promotion };
     }
     if (best !== null) {
@@ -573,6 +582,43 @@ function applyShippingLayer(
     if (perCharge === undefined) continue;
     commit(state, promotion, trim(perCharge, limitOf(promotion, state, true)), 'shipping');
   }
+  recordShippingReasons(state, charges, promotions, amountOf);
+}
+
+/**
+ * Names why each discounted charge was discounted. One promotion pays for a charge, and a tie
+ * between the free delivery amount and an offer is settled by the promotion id, so the payer alone
+ * would name one of the two by chance. The kind that did not pay is named too when a promotion of
+ * it, used alone and within its own limits, gives the charge at least the discount it got.
+ */
+function recordShippingReasons(
+  state: State,
+  charges: readonly ShippingCharge[],
+  promotions: readonly CalculationPromotion[],
+  amountOf: (promotion: CalculationPromotion, charge: ShippingCharge) => bigint,
+): void {
+  const placed = state.placed.filter((item) => item.kind === 'shipping');
+  if (placed.length === 0) return;
+  const alone = promotions.map((promotion) => ({
+    promotion,
+    amounts: trim(
+      new Map(charges.map((charge) => [charge.id, amountOf(promotion, charge)])),
+      limitOf(promotion, state, true),
+    ),
+  }));
+  const isThreshold = (promotionId: string) => kindOfKey(promotionId).kind === 'FREE_SHIPPING';
+  for (const { targetId, allocation } of placed) {
+    const paidByThreshold = isThreshold(allocation.promotionId);
+    const otherToo = alone.some(
+      ({ promotion, amounts }) =>
+        isThreshold(promotion.id) !== paidByThreshold &&
+        (amounts.get(targetId) ?? 0n) >= allocation.amount,
+    );
+    state.shippingReasons.set(
+      targetId,
+      otherToo ? 'both' : paidByThreshold ? 'threshold' : 'offer',
+    );
+  }
 }
 
 function runScenario(input: CalculationInput, promotions: readonly CalculationPromotion[]): State {
@@ -584,6 +630,7 @@ function runScenario(input: CalculationInput, promotions: readonly CalculationPr
     ),
     placed: [],
     platformLeft: input.orderCommission,
+    shippingReasons: new Map(),
   };
   const layer = (name: Layer) => promotions.filter((promotion) => promotion.layer === name);
   applyItemLayer(state, lines, layer('ITEM'), input.rules.lineDiscountCapBps);
@@ -859,6 +906,7 @@ function output(input: CalculationInput, state: State): CalculationOutput {
         gross: charge.amount,
         discount,
         net: charge.amount - discount,
+        reason: state.shippingReasons.get(charge.id) ?? null,
         allocations,
       };
     });

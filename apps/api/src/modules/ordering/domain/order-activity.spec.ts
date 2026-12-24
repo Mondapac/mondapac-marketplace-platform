@@ -35,6 +35,7 @@ describe.each([
     shipping: 500n,
     discount: 0n,
     shippingDiscount: 0n,
+    freeDeliveryReason: null,
     shippingTaxRateBps: null,
     shippingTax: null,
     shippingTaxInclusive: null,

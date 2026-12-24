@@ -8,6 +8,7 @@ export type {
   CalculationOutput,
   CalculationTotals,
   CodeOutcome,
+  FreeDeliveryReason,
   Layer,
   LineResult,
   ShippingResult,
