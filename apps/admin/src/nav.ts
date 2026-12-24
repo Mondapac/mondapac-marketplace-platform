@@ -74,7 +74,7 @@ export const adminNav: NavConfig = {
       labelKey: 'nav.review-queue',
       href: '/review',
       group: 'inbox',
-      anyOf: ['catalog.product.view'],
+      anyOf: ['catalog.product.view', 'promotions.promotion.manage'],
       badgeSource: 'inbox-review-queue',
     },
     {
@@ -291,13 +291,22 @@ export const adminNav: NavConfig = {
       anyOf: ['reviews.moderation.queue'],
     },
     {
-      // Marketing plan PR 0.3. Coupons, referrals and campaigns follow as pages of their own.
+      // Marketing plan PR 0.3. Coupons and referrals follow as pages of their own.
       id: 'promotions',
       icon: 'tag',
       labelKey: 'nav.promotions',
       href: '/promotions',
       group: 'marketing',
       anyOf: ['promotions.promotion.view'],
+    },
+    {
+      // Marketing plan PR 4.1: campaigns and, from there, the occasion calendar.
+      id: 'campaigns',
+      icon: 'tag',
+      labelKey: 'nav.campaigns',
+      href: '/campaigns',
+      group: 'marketing',
+      anyOf: ['marketing.campaign.view'],
     },
     {
       id: 'payouts',

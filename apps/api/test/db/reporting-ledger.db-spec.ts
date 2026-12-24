@@ -19,16 +19,21 @@ import {
 } from '../../src/modules/reporting/application/ledger-facts-sync';
 import { readNetFigures } from '../../src/modules/reporting/application/ledger-kpi-flow';
 import { LedgerRecorder } from '../../src/modules/reporting/application/ledger-recorder';
+import { DeliveryCostRecorder } from '../../src/modules/reporting/application/delivery-cost-recorder';
+import { OrderNetRevenueRecorder } from '../../src/modules/reporting/application/order-net-revenue-recorder';
 import { ReportingLedgerConflict } from '../../src/modules/reporting/application/ports/ledger-fact-store';
 import type {
   LedgerSourceEntry,
   LedgerSources,
 } from '../../src/modules/reporting/application/ports/ledger-sources';
+import type { DeliveryCostSource } from '../../src/modules/reporting/domain/delivery-cost';
 import { netRevenueOf, sellerNetEarningsOf } from '../../src/modules/reporting/domain/ledger';
 import { FacadeLedgerSources } from '../../src/modules/reporting/infrastructure/facade-ledger-sources';
 import { PrismaBackfillProgressStore } from '../../src/modules/reporting/infrastructure/prisma-backfill-progress-store';
+import { PrismaDeliveryCostStore } from '../../src/modules/reporting/infrastructure/prisma-delivery-cost-store';
 import { PrismaLedgerFactStore } from '../../src/modules/reporting/infrastructure/prisma-ledger-fact-store';
 import { PrismaLedgerKpiReader } from '../../src/modules/reporting/infrastructure/prisma-ledger-kpi-reader';
+import { PrismaOrderNetRevenueStore } from '../../src/modules/reporting/infrastructure/prisma-order-net-revenue-store';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -89,6 +94,7 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
   let ledger: PrismaLedgerRepository;
   let facade: CommissionPayoutsReportingFacade;
   let deps: LedgerBackfillDependencies;
+  let orders: OrderNetRevenueRecorder;
   let kpis: PrismaLedgerKpiReader;
 
   beforeAll(async () => {
@@ -107,10 +113,18 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
         ledgerNetRevenueEntries(flow, context, request),
     };
     const now = () => Temporal.Now.instant();
+    orders = new OrderNetRevenueRecorder({
+      store: new PrismaOrderNetRevenueStore(db.service, now),
+      zone,
+    });
     deps = {
       unitOfWork: db.unitOfWork,
       sources: new FacadeLedgerSources(facade),
-      recorder: new LedgerRecorder({ store: new PrismaLedgerFactStore(db.service, now), zone }),
+      recorder: new LedgerRecorder({
+        store: new PrismaLedgerFactStore(db.service, now),
+        zone,
+        orders,
+      }),
       clock,
       progress: new PrismaBackfillProgressStore(db.service, now),
     };
@@ -459,6 +473,144 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
     expect(await rollup(sellerId)).toEqual([
       { kind: 'commission', entries: 2, seller_orders: 2, amount: sum.amount },
     ]);
+  });
+
+  it.each([
+    ['the delivery holds the order', true],
+    ['the ledger holds the order', false],
+  ])('counts an order whose delivery and ledger writers run at once: %s', async (_name, first) => {
+    const { ids, paid } = paidSellerOrder(idOf<'Seller'>());
+    await append(market, paid);
+    const { orderId, sellerOrderId, sellerId, lineId } = ids;
+    await owner.query(
+      `INSERT INTO reporting.seller_orders (market_id, tenant_id, seller_order_id, order_id,
+              seller_id, currency, goods_amount, goods_tax_amount, units, shipping_amount,
+              shipping_tax_amount, paid_at, paid_day, recorded_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, 11000, 1000, 1, 1200, 0, $7, '2031-02-20', $7, $7)`,
+      [
+        market.marketId,
+        market.tenantId,
+        sellerOrderId,
+        orderId,
+        sellerId,
+        currency,
+        new Date(PAID.epochMilliseconds),
+      ],
+    );
+    // What the owners reported came first: the order waits for its commission and its delivery.
+    await db.unitOfWork.run(market, async () =>
+      ok(
+        await orders.record(market, [
+          {
+            goods: {
+              value: {
+                orderId,
+                currency,
+                paidAt: PAID,
+                sellerOrders: [
+                  {
+                    sellerOrderId,
+                    ledgerState: 'recorded',
+                    courier: true,
+                    lines: [
+                      {
+                        orderLineId: lineId,
+                        goods: { amount: 11_000n, tax: 1000n },
+                        taxInclusive: true,
+                        platformDiscount: 0n,
+                      },
+                    ],
+                  },
+                ],
+                refunds: [],
+                refundSales: [],
+                ledgerCommission: 1500n,
+              },
+              readAt: NOW,
+            },
+            cashback: { value: [], readAt: NOW },
+            fees: { value: { state: 'read', charges: [] }, readAt: NOW },
+            disputes: { value: { disputes: [], ledger: [] }, readAt: NOW },
+          },
+        ]),
+      ),
+    );
+    const deliveries = new DeliveryCostRecorder({
+      store: new PrismaDeliveryCostStore(db.service, () => NOW),
+      zone,
+      orders,
+    });
+    const source: DeliveryCostSource = {
+      sellerOrderId,
+      orderId,
+      sellerId,
+      currency,
+      paidAt: PAID,
+      deliveryMethod: 'instant',
+      deliveryState: null,
+      stage: 'shipped',
+      closed: false,
+      courierBooked: true,
+      attention: null,
+      quote: { fleet: 'uber_direct', amount: 1000n, margin: 200n },
+      price: 1200n,
+      discount: 0n,
+      freeDeliveryReason: null,
+      refunded: 0n,
+      booking: { fleet: 'uber_direct', progress: 'booked' },
+      fallback: null,
+      fees: null,
+      invoiced: null,
+      creditedByMistake: null,
+    };
+    // The first writer keeps its unit open after its last write, until the second one is at work.
+    const written = gate();
+    const release = gate();
+    const held =
+      <A extends unknown[], T>(write: (...args: A) => Promise<T>) =>
+      async (...args: A): Promise<T> => {
+        const result = await write(...args);
+        written.open();
+        await release.opened;
+        return result;
+      };
+    const oneSettled = gate();
+    const restorePause = holdRetriesUntil(db.unitOfWork, oneSettled.opened);
+    const recordLedger = deps.recorder.record.bind(deps.recorder);
+    const spy = jest.spyOn(deps.recorder, 'record');
+    if (!first) spy.mockImplementationOnce(held(recordLedger));
+    const recordDelivery = () => deliveries.record(market, [{ source, readAt: NOW }]);
+    const writeDelivery = () =>
+      db.unitOfWork
+        .run(market, async () => ok(await (first ? held(recordDelivery) : recordDelivery)()))
+        .finally(() => oneSettled.open());
+    const writeLedger = () => deliver(sellerOrderId).finally(() => oneSettled.open());
+    try {
+      const holder = first ? writeDelivery() : writeLedger();
+      await written.opened;
+      const second = first ? writeLedger() : writeDelivery();
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      release.open();
+      const results = await Promise.all([holder, second]);
+      expect(results.every((result) => result.ok)).toBe(true);
+    } finally {
+      restorePause();
+      spy.mockRestore();
+    }
+    // Neither writer added up without the other's row.
+    const row = (
+      await owner.query<Record<string, string>>(
+        `SELECT status, net_amount, commission_amount, delivery_result_amount
+           FROM reporting.order_net_revenue WHERE order_id = $1`,
+        [orderId],
+      )
+    ).rows[0];
+    expect(row).toEqual({
+      status: 'counted',
+      net_amount: '1700',
+      commission_amount: '1500',
+      delivery_result_amount: '200',
+    });
   });
 
   describe('backfill and readiness', () => {

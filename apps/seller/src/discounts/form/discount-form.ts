@@ -1,0 +1,465 @@
+import { inputOf, minorOf } from '../../price/money.ts';
+import { instantOfZoned, isKnownZone, localOfInstant } from '../../price/zone-time.ts';
+import type {
+  BundleItem,
+  DiscountDetail,
+  DiscountStatus,
+  DiscountTerms,
+  FormOptions,
+  Reward,
+} from '../types.ts';
+
+// The seller's discount form (marketing plan PR 0.6): what the fields hold as typed, what fails
+// before anything is sent, and the body the create, edit and preview routes take. The API checks
+// everything again; its answers name their field with the same keys.
+
+/** What a seller makes here, grouped by what the discount is for. */
+export const FORM_GROUPS = [
+  { goal: 'products', types: ['SELLER_SALE', 'FLASH_SALE'] },
+  { goal: 'more', types: ['BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE'] },
+  { goal: 'cart', types: ['CART_DISCOUNT', 'CART_CODE'] },
+  { goal: 'followers', types: ['STORE_FOLLOWER'] },
+] as const;
+export type FormType = (typeof FORM_GROUPS)[number]['types'][number];
+export const FORM_TYPES: readonly FormType[] = FORM_GROUPS.flatMap((group) => [...group.types]);
+export const isFormType = (value: unknown): value is FormType =>
+  FORM_TYPES.some((type) => type === value);
+
+export const MAX_PRODUCTS = 500;
+export const MAX_BUNDLE_ITEMS = 20;
+export const MAX_NAME = 120;
+/** The most units one count of a rule may hold (buy, get, a set, a bundle's product, repeats). */
+const MAX_UNITS = 1000;
+const MAX_COUNT = 2_000_000_000;
+const CODE = /^[A-Z0-9][A-Z0-9-]{3,31}$/;
+
+/** Everything the page holds, as typed. A field its type does not have is not sent. */
+export interface DiscountForm {
+  readonly type: FormType;
+  readonly name: string;
+  readonly code: string;
+  readonly kind: Reward['kind'];
+  readonly percent: string;
+  readonly amount: string;
+  readonly buyQty: string;
+  readonly getQty: string;
+  readonly groupQty: string;
+  readonly groupPrice: string;
+  readonly productIds: readonly string[];
+  readonly bundle: readonly { readonly productId: string; readonly quantity: string }[];
+  readonly minSpend: string;
+  readonly maxPerOrder: string;
+  /** A cap on the discount itself, shown only for a saved discount that has one. */
+  readonly cap: string;
+  readonly repeats: string;
+  readonly unitLimit: string;
+  readonly budget: string;
+  readonly totalUses: string;
+  readonly usesPerCustomer: string;
+  readonly combinable: boolean;
+  /** Wall-clock times (`2026-10-27T09:30`) in the form's zone. */
+  readonly startsAt: string;
+  readonly endsAt: string;
+}
+
+export type FormField =
+  Exclude<keyof DiscountForm, 'type' | 'kind' | 'combinable'> | 'bundleQuantity';
+/** The fields that hold one text. */
+export type TextFieldName = Exclude<FormField, 'productIds' | 'bundle' | 'bundleQuantity'>;
+/** What is wrong, by field: a message id of `discounts.form.error`. */
+export type FormProblems = Readonly<Partial<Record<FormField, string>>>;
+
+const oneOf =
+  (...types: readonly FormType[]) =>
+  (type: FormType): boolean =>
+    types.includes(type);
+/** The discount is on chosen products, so it needs at least one. */
+export const needsProducts = oneOf('SELLER_SALE', 'FLASH_SALE', 'BUY_X_GET_Y', 'MULTI_BUY');
+export const hasMinSpend = oneOf('CART_DISCOUNT', 'CART_CODE', 'STORE_FOLLOWER');
+export const hasRepeats = oneOf('BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE');
+/** The seller chooses between a percentage and an amount. */
+export const choosesKind = oneOf(
+  'SELLER_SALE',
+  'FLASH_SALE',
+  'CART_DISCOUNT',
+  'CART_CODE',
+  'STORE_FOLLOWER',
+);
+
+/** The zone the form reads its times in: the seller's own (ADR-0005), else the Market's. */
+export const zoneOf = (
+  options: FormOptions,
+  sellerZone: string | null,
+  saved: DiscountDetail | null,
+): string =>
+  // A saved flash sale keeps the zone it was written in.
+  saved?.flash?.timeZone ??
+  (sellerZone !== null && isKnownZone(sellerZone) ? sellerZone : options.timeZone);
+
+export function emptyForm(type: FormType, zone: string, now: string): DiscountForm {
+  return {
+    type,
+    name: '',
+    code: '',
+    kind: type === 'BUNDLE' ? 'FIXED' : 'PERCENT',
+    // "Get" is free unless the seller says otherwise.
+    percent: type === 'BUY_X_GET_Y' ? '100' : '',
+    amount: '',
+    buyQty: '',
+    getQty: type === 'BUY_X_GET_Y' ? '1' : '',
+    groupQty: '',
+    groupPrice: '',
+    productIds: [],
+    bundle: [],
+    minSpend: '',
+    maxPerOrder: '',
+    cap: '',
+    repeats: '',
+    unitLimit: '',
+    budget: '',
+    totalUses: '',
+    usesPerCustomer: type === 'CART_CODE' ? '1' : '',
+    combinable: true,
+    startsAt: localOfInstant(now, zone),
+    endsAt: '',
+  };
+}
+
+/** Whether this form can open a saved discount: of a type made here, and not rejected. */
+export const canEdit = (discount: {
+  readonly type: string;
+  readonly status: DiscountStatus;
+}): boolean => isFormType(discount.type) && discount.status !== 'REJECTED';
+export const canDuplicate = (discount: { readonly type: string }): boolean =>
+  isFormType(discount.type);
+
+/** Basis points as the text of a percent field ("12.5"). */
+const percentText = (bps: number | null): string => (bps === null ? '' : String(bps / 100));
+
+/** The basis points of a typed percent above 0 and up to 100, at most two decimals; else null. */
+export function bpsOf(text: string): number | null {
+  const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(text.trim());
+  if (match === null) return null;
+  const bps = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+  return bps > 0 && bps <= 10_000 ? bps : null;
+}
+
+/** The fields of a saved discount. */
+export function formOf(saved: DiscountDetail, zone: string): DiscountForm {
+  const money = (minor: string | null) =>
+    minor === null || minor === '0' ? '' : inputOf(minor, saved.currency);
+  const count = (value: number | null | undefined) => (value == null ? '' : String(value));
+  const multi = saved.type === 'MULTI_BUY';
+  return {
+    type: isFormType(saved.type) ? saved.type : 'SELLER_SALE',
+    name: saved.name,
+    code: saved.code ?? '',
+    kind: multi ? 'PERCENT' : saved.reward.kind,
+    percent: percentText(saved.reward.bps),
+    amount: multi ? '' : money(saved.reward.amountMinor),
+    buyQty: count(saved.buyQty),
+    getQty: count(saved.getQty),
+    groupQty: count(saved.groupQty),
+    groupPrice: multi ? money(saved.reward.amountMinor) : '',
+    productIds: saved.productIds,
+    bundle: saved.bundleItems.map(({ productId, quantity }) => ({
+      productId,
+      quantity: String(quantity),
+    })),
+    minSpend: money(saved.minSpendMinor),
+    maxPerOrder: money(saved.maxPerOrderMinor),
+    cap: money(saved.capMinor),
+    repeats: count(saved.maxRepeatsPerOrder),
+    unitLimit: count(saved.flash?.unitLimit),
+    budget: money(saved.budgetMinor),
+    totalUses: count(saved.maxTotalUses),
+    usesPerCustomer: count(saved.maxUsesPerCustomer),
+    combinable: saved.combinable,
+    startsAt: localOfInstant(saved.startsAt, zone),
+    endsAt: saved.endsAt === null ? '' : localOfInstant(saved.endsAt, zone),
+  };
+}
+
+/** A copy starts from the old values with no code, running from now with no end. */
+export const duplicateOf = (
+  saved: DiscountDetail,
+  zone: string,
+  now: string,
+  name: string,
+): DiscountForm => ({
+  ...formOf(saved, zone),
+  name: name.slice(0, MAX_NAME),
+  code: '',
+  startsAt: localOfInstant(now, zone),
+  endsAt: '',
+});
+
+const wholeNumber = (text: string, max: number): number | null => {
+  const typed = text.trim();
+  if (!/^[0-9]{1,10}$/.test(typed)) return null;
+  const value = Number(typed);
+  return value >= 1 && value <= max ? value : null;
+};
+
+export const isBundleQuantity = (text: string): boolean => wholeNumber(text, MAX_UNITS) !== null;
+
+/**
+ * The share of the price the discount takes, as the approval rule reads it: "buy 2, get 1 free" is
+ * a third. Null for an amount, which has no share until there is a price.
+ */
+export function headlineBps(form: DiscountForm): number | null {
+  if (form.type === 'MULTI_BUY' || form.type === 'BUNDLE' || form.kind === 'FIXED') return null;
+  const bps = bpsOf(form.percent);
+  if (bps === null || form.type !== 'BUY_X_GET_Y') return bps;
+  const buy = wholeNumber(form.buyQty, MAX_UNITS);
+  const get = wholeNumber(form.getQty, MAX_UNITS);
+  return buy === null || get === null ? null : Math.floor((get * bps) / (buy + get));
+}
+
+/** Why the discount waits for approval once saved, or null when it goes live on its own (R4). */
+export function approvalOf(
+  form: DiscountForm,
+  options: FormOptions,
+): 'NEW_SELLER' | 'HIGH_DISCOUNT' | null {
+  if (options.newSeller) return 'NEW_SELLER';
+  return (headlineBps(form) ?? 0) > options.approvalAboveBps ? 'HIGH_DISCOUNT' : null;
+}
+
+/** What fails now, by field, before anything is sent. */
+export function problemsOf(
+  form: DiscountForm,
+  options: FormOptions,
+  zone: string,
+  spentMinor = '0',
+): FormProblems {
+  const problems: Partial<Record<FormField, string>> = {};
+  const { type } = form;
+  const amount = (field: TextFieldName, required: boolean) => {
+    const text = form[field];
+    if (text.trim() === '') {
+      if (required) problems[field] = 'required';
+      return null;
+    }
+    const minor = minorOf(text, options.currency);
+    if (minor === null) problems[field] = 'amount';
+    return minor;
+  };
+  /** A count of units has a small maximum; a number of uses or of units on sale does not. */
+  const units = (field: TextFieldName, required: boolean, min = 1) => {
+    count(field, required, min);
+    if (problems[field] === undefined && form[field].trim() !== '') {
+      if (wholeNumber(form[field], MAX_UNITS) === null) problems[field] = 'units';
+    }
+  };
+  const count = (field: TextFieldName, required: boolean, min = 1) => {
+    const text = form[field];
+    if (text.trim() === '') {
+      if (required) problems[field] = 'required';
+      return;
+    }
+    const value = wholeNumber(text, MAX_COUNT);
+    if (value === null) problems[field] = 'count';
+    else if (value < min) problems[field] = 'two';
+  };
+
+  if (form.name.trim() === '') problems.name = 'required';
+  else if (form.name.trim().length > MAX_NAME) problems.name = 'too-long';
+  if (type === 'CART_CODE') {
+    if (form.code.trim() === '') problems.code = 'required';
+    else if (!CODE.test(form.code.trim().toUpperCase())) problems.code = 'code';
+  }
+
+  if (type === 'BUY_X_GET_Y') {
+    units('buyQty', true);
+    units('getQty', true);
+  }
+  if (type === 'MULTI_BUY') {
+    units('groupQty', true, 2);
+    amount('groupPrice', true);
+  } else if (form.kind === 'FIXED') amount('amount', true);
+  else if (form.percent.trim() === '') problems.percent = 'required';
+  else if (bpsOf(form.percent) === null) problems.percent = 'percent';
+  else if ((headlineBps(form) ?? 0) > options.sellerMaxDiscountBps) {
+    problems[type === 'BUY_X_GET_Y' ? 'getQty' : 'percent'] = 'exceeds-seller-maximum';
+  }
+
+  if (type === 'BUNDLE') {
+    if (form.bundle.length < 2) problems.bundle = 'bundle';
+    if (form.bundle.some((item) => !isBundleQuantity(item.quantity))) {
+      problems.bundleQuantity = 'units';
+    }
+  } else if (needsProducts(type) && form.productIds.length === 0) problems.productIds = 'products';
+  if (type === 'FLASH_SALE') count('unitLimit', true);
+
+  amount('minSpend', false);
+  amount('maxPerOrder', false);
+  if (form.kind === 'PERCENT') amount('cap', false);
+  const budget = amount('budget', false);
+  if (budget !== null && BigInt(budget) < BigInt(spentMinor)) problems.budget = 'below-spent';
+  if (hasRepeats(type)) units('repeats', false);
+  count('totalUses', false);
+  count('usesPerCustomer', false);
+
+  const starts = instantOfZoned(form.startsAt, zone);
+  const ends = form.endsAt === '' ? null : instantOfZoned(form.endsAt, zone);
+  if (form.startsAt === '') problems.startsAt = 'required';
+  else if (starts === null) problems.startsAt = 'date';
+  if (form.endsAt === '') {
+    if (type === 'FLASH_SALE') problems.endsAt = 'required';
+  } else if (ends === null) problems.endsAt = 'date';
+  else if (starts !== null && Date.parse(ends) <= Date.parse(starts)) {
+    problems.endsAt = 'before-start';
+  }
+  return problems;
+}
+
+/** The body of the create, edit and preview routes, from a form with no problems. */
+export function requestOf(
+  form: DiscountForm,
+  options: FormOptions,
+  zone: string,
+  saved: DiscountDetail | null,
+): Record<string, unknown> {
+  const { type } = form;
+  const minor = (text: string) => minorOf(text, options.currency) ?? undefined;
+  const count = (text: string) => wholeNumber(text, MAX_COUNT) ?? undefined;
+  // A date that was not touched goes back as it is stored: the field shows no seconds.
+  const instant = (local: string, stored: string | null | undefined) =>
+    typeof stored === 'string' && localOfInstant(stored, zone) === local
+      ? stored
+      : (instantOfZoned(local, zone) ?? local);
+  const ofType = {
+    BUY_X_GET_Y: { buyQty: count(form.buyQty), getQty: count(form.getQty) },
+    MULTI_BUY: { groupQty: count(form.groupQty), groupPriceMinor: minor(form.groupPrice) },
+    BUNDLE: {
+      bundleItems: form.bundle.map((item) => ({
+        productId: item.productId,
+        quantity: count(item.quantity),
+      })),
+    },
+    CART_CODE: { code: form.code.trim().toUpperCase() },
+    FLASH_SALE: { flash: { unitLimit: count(form.unitLimit), timeZone: zone } },
+    SELLER_SALE: {},
+    CART_DISCOUNT: {},
+    STORE_FOLLOWER: {},
+  }[type];
+  return {
+    type,
+    name: form.name.trim(),
+    funding: 'SELLER',
+    ...ofType,
+    ...(type === 'MULTI_BUY'
+      ? {}
+      : {
+          reward:
+            form.kind === 'PERCENT'
+              ? { kind: 'PERCENT', bps: bpsOf(form.percent) ?? 0 }
+              : { kind: 'FIXED', amountMinor: minor(form.amount) },
+        }),
+    ...(type === 'BUNDLE' ? {} : { productIds: form.productIds }),
+    minSpendMinor: minor(form.minSpend),
+    ...(form.kind === 'PERCENT' && type !== 'MULTI_BUY' ? { capMinor: minor(form.cap) } : {}),
+    maxPerOrderMinor: minor(form.maxPerOrder),
+    ...(hasRepeats(type) ? { maxRepeatsPerOrder: count(form.repeats) } : {}),
+    budgetMinor: minor(form.budget),
+    maxTotalUses: count(form.totalUses),
+    maxUsesPerCustomer: count(form.usesPerCustomer),
+    combinable: form.combinable,
+    startsAt: instant(form.startsAt, saved?.startsAt),
+    ...(form.endsAt === '' ? {} : { endsAt: instant(form.endsAt, saved?.endsAt) }),
+  };
+}
+
+const FIELD_OF: Readonly<Record<string, FormField>> = {
+  name: 'name',
+  code: 'code',
+  buyQty: 'buyQty',
+  getQty: 'getQty',
+  groupQty: 'groupQty',
+  groupPriceMinor: 'groupPrice',
+  bundleItems: 'bundle',
+  productIds: 'productIds',
+  minSpendMinor: 'minSpend',
+  capMinor: 'cap',
+  maxPerOrderMinor: 'maxPerOrder',
+  maxRepeatsPerOrder: 'repeats',
+  flash: 'unitLimit',
+  budgetMinor: 'budget',
+  maxTotalUses: 'totalUses',
+  maxUsesPerCustomer: 'usesPerCustomer',
+  startsAt: 'startsAt',
+  endsAt: 'endsAt',
+};
+
+/** The messages the form has for a refusal; anything else is "Check this value". */
+const KNOWN = new Set(['required', 'too-long', 'before-start', 'exceeds-seller-maximum']);
+
+/** The fields an answer of the API names; `unplaced` when it names one the form does not show. */
+export function problemsFromApi(
+  fields: readonly { readonly path: string; readonly code: string }[],
+  kind: Reward['kind'],
+): { readonly problems: FormProblems; readonly unplaced: boolean } {
+  const problems: Partial<Record<FormField, string>> = {};
+  let unplaced = false;
+  for (const { path, code } of fields) {
+    const root = path.replace(/^promotion\./u, '').split('.')[0] ?? '';
+    const field = root === 'reward' ? (kind === 'PERCENT' ? 'percent' : 'amount') : FIELD_OF[root];
+    if (field === undefined) unplaced = true;
+    else problems[field] ??= KNOWN.has(code) ? code : 'value';
+  }
+  return { problems, unplaced };
+}
+
+/** The fields the rule in plain words is made of: while one is wrong there is no summary. */
+const RULE_FIELDS: readonly FormField[] = [
+  'percent',
+  'amount',
+  'buyQty',
+  'getQty',
+  'groupQty',
+  'groupPrice',
+  'bundle',
+  'bundleQuantity',
+  'unitLimit',
+];
+
+/** The terms as the discount's page would show them, for the summary; null while they cannot be. */
+export function previewTerms(
+  form: DiscountForm,
+  options: FormOptions,
+  zone: string,
+): DiscountTerms | null {
+  const problems = problemsOf(form, options, zone);
+  if (RULE_FIELDS.some((field) => problems[field] !== undefined)) return null;
+  const body = requestOf(form, options, zone, null) as Partial<
+    Omit<DiscountTerms, 'reward' | 'bundleItems'>
+  > & {
+    readonly reward?: Partial<Reward>;
+    readonly groupPriceMinor?: string;
+    readonly bundleItems?: readonly BundleItem[];
+  };
+  return {
+    type: form.type,
+    code: body.code ?? null,
+    currency: options.currency,
+    reward: {
+      kind: body.reward?.kind ?? 'FIXED',
+      bps: body.reward?.bps ?? null,
+      amountMinor: body.reward?.amountMinor ?? body.groupPriceMinor ?? null,
+    },
+    minSpendMinor: body.minSpendMinor ?? null,
+    capMinor: body.capMinor ?? null,
+    maxPerOrderMinor: body.maxPerOrderMinor ?? null,
+    budgetMinor: body.budgetMinor ?? null,
+    maxTotalUses: body.maxTotalUses ?? null,
+    maxUsesPerCustomer: body.maxUsesPerCustomer ?? null,
+    combinable: form.combinable,
+    productIds: form.productIds,
+    buyQty: body.buyQty ?? null,
+    getQty: body.getQty ?? null,
+    groupQty: body.groupQty ?? null,
+    bundleItems: body.bundleItems ?? [],
+    maxRepeatsPerOrder: body.maxRepeatsPerOrder ?? null,
+    flash: body.flash ?? null,
+  };
+}

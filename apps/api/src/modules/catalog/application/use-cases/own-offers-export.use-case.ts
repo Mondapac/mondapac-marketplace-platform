@@ -151,8 +151,9 @@ export class OwnOffersExport extends UseCase<
     const { format: rawFormat, columns: rawColumns, offerIds: rawIds, ...rest } = input;
     for (const key of Object.keys(input)) {
       if (OWN_KEYS.has(key)) continue;
-      // The list's paging and the keyset parameters make no sense for a file.
-      if (['page', 'pageSize', 'paging', 'afterId', 'limit'].includes(key)) {
+      // The list's paging and the keyset parameters make no sense for a file, and `productIds` is
+      // the discount form's lookup: refused, so it is never dropped into a wider file.
+      if (['page', 'pageSize', 'paging', 'afterId', 'limit', 'productIds'].includes(key)) {
         return invalid(key, 'unknown');
       }
     }
