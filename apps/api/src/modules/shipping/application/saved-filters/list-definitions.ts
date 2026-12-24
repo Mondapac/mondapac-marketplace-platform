@@ -31,19 +31,25 @@ const guards = {
   shareKey: SHIPPING_SAVED_FILTER_SHARE.key,
 } as const;
 
+/** The panel's date preset of the invoice's day (`last-7-days`), so a saved one keeps moving. */
+const ISSUED_PRESET = /^[a-z][a-z0-9-]{0,31}$/;
+
 const INVOICES: ListDefinition = {
   listKey: 'admin.shipping.courier-invoices',
   ...guards,
   parsePayload: savedListPayloadParser({
     views: INVOICE_VIEWS,
-    filterKeys: INVOICE_FILTER_KEYS,
+    filterKeys: [...INVOICE_FILTER_KEYS, 'issued'],
     sorts: INVOICE_SORTS,
-    read(query) {
+    read({ issued = null, ...query }) {
       const fields: ListQueryField[] = [];
+      if (issued !== null && !ISSUED_PRESET.test(issued)) {
+        fields.push({ path: 'issued', code: 'format' });
+      }
       const { text, fleet, issuedFrom, issuedTo, difference } = parseInvoiceFilter(query, fields);
       return {
         fields,
-        canonical: canonicalQuery({ q: text, fleet, issuedFrom, issuedTo, difference }),
+        canonical: canonicalQuery({ q: text, fleet, issuedFrom, issuedTo, issued, difference }),
       };
     },
   }),

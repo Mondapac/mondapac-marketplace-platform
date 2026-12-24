@@ -8,6 +8,7 @@ describe('admin nav: Delivery costs', () => {
   it('shows for the list key and for the report key alone', () => {
     expect(ids(['ordering.order.view'])).toContain('delivery-costs');
     expect(ids(['reporting.delivery-report.view'])).toEqual(['home', 'delivery-costs']);
+    expect(ids(['shipping.courier-invoice.view'])).toEqual(['home', 'delivery-costs']);
   });
 });
 
