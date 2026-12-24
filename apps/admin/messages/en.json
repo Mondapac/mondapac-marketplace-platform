@@ -17405,11 +17405,11 @@
           },
           "not-a-brand": {
             "name": "Not a brand name",
-            "text": "This looks like a product name or a description, not the name of a brand."
+            "text": "It looks like a product name or a description. The brand list holds only names that a maker puts on its products."
           },
           "not-enough-detail": {
             "name": "Not enough detail",
-            "text": "We could not confirm this brand from the details given. You can propose it again with the full brand name, the origin country and a short summary."
+            "text": "We could not confirm this brand from the details given. Please propose it again with the full brand name, the origin country and a short summary."
           }
         }
       }

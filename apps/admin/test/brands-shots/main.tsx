@@ -115,7 +115,7 @@ const items = empty
           brand(11, 'Saffron Road Foods', 'draft', 'AU', {
             proposedBySellerId: id(77),
             proposedBySellerName: 'Mira Foods',
-            similar: { id: id(1), name: 'Saffron Roads', others: 1 },
+            similar: { id: id(1), name: 'Saffron Road Food', others: 1 },
           }),
           brand(12, 'Medina Spice House', 'draft', null, {
             proposedBySellerId: id(78),

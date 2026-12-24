@@ -64,6 +64,7 @@ export function TurnDownReason({
       </div>
       <TextAreaField
         rows={4}
+        className="field-sizing-content max-h-60 min-h-24"
         label={t('label')}
         optionalLabel={t('optional')}
         help={help}

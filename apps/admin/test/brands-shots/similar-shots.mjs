@@ -64,7 +64,7 @@ const shots = [
     '?tab=draft',
     async (page) => {
       await page.getByRole('button', { name: /^Proposed/ }).click();
-      await page.getByRole('link', { name: 'Saffron Roads' }).waitFor();
+      await page.getByRole('link', { name: 'Saffron Road Food', exact: true }).waitFor();
     },
   ],
 ];

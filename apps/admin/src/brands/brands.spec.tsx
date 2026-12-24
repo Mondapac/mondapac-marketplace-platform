@@ -635,7 +635,7 @@ describe('admin brands', () => {
       const field = screen.getByLabelText<HTMLInputElement>(/^Reason/);
       expect(screen.getByText(/The seller reads it in the email/)).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Not a brand name' }));
-      expect(field.value).toMatch(/^This looks like a product name/);
+      expect(field.value).toMatch(/^It looks like a product name/);
       fireEvent.change(field, { target: { value: `${field.value} See Brand 1.` } });
       const listed = screen.getByRole('button', { name: 'Already listed' });
       fireEvent.click(listed);
