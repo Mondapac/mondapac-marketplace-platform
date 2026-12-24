@@ -105,8 +105,13 @@ import { ListPromotionsFull } from './application/use-cases/list-promotions-full
 import { ListAdminPromotions } from './application/use-cases/list-admin-promotions.use-case';
 import { CountAdminPromotions } from './application/use-cases/count-admin-promotions.use-case';
 import { ExportAdminPromotions } from './application/use-cases/export-admin-promotions.use-case';
+import { ListReviewQueue } from './application/use-cases/list-review-queue.use-case';
+import { CountReviewQueue } from './application/use-cases/count-review-queue.use-case';
+import { ExportReviewQueue } from './application/use-cases/export-review-queue.use-case';
+import { ViewPromotionReview } from './application/use-cases/view-promotion-review.use-case';
 import { PromotionManageProbe } from './application/use-cases/promotion-manage-probe.use-case';
 import { PROMOTIONS_LISTS } from './application/saved-filters/list-definitions';
+import { PRODUCT_NAMES } from './application/ports/product-names';
 import { SELLER_NAMES } from './application/ports/seller-names';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { ListsModule, registerLists } from '../lists';
@@ -164,6 +169,7 @@ import {
 import { StorefrontSiteOffers } from './infrastructure/site-offers';
 import { StorefrontPopupOffers } from './infrastructure/popup-offers';
 import { AdminPromotionListController } from './presentation/admin-promotion-list.controller';
+import { AdminPromotionReviewListController } from './presentation/admin-promotion-review-list.controller';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
 import { PromotionsReportingFacadeImplementation } from './presentation/promotions-reporting.facade';
 
@@ -230,6 +236,7 @@ function listUseCaseProvider<U>(
     inject: [
       USE_CASE_GATE,
       SELLER_NAMES,
+      PRODUCT_NAMES,
       PromotionManageProbe,
       SHEET_WRITER,
       ...PORTS.map(([, token]) => token),
@@ -237,6 +244,7 @@ function listUseCaseProvider<U>(
     useFactory: (
       gate: UseCaseGate,
       sellerNames: PromotionListDependencies['sellerNames'],
+      productNames: PromotionListDependencies['productNames'],
       manageProbe: PromotionManageProbe,
       sheetWriter: PromotionListDependencies['sheetWriter'],
       ...values: unknown[]
@@ -246,6 +254,7 @@ function listUseCaseProvider<U>(
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PromotionsDependencies),
         sellerNames,
+        productNames,
         manageProbe,
         sheetWriter,
       }),
@@ -279,6 +288,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   ],
   controllers: [
     AdminPromotionListController,
+    // Before AdminPromotionsController: `reviews/list` is not an id of its `reviews/:id`.
+    AdminPromotionReviewListController,
     AdminPromotionsController,
     SellerPromotionsController,
     CustomerReferralController,
@@ -307,6 +318,10 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(CountAdminPromotions),
     listUseCaseProvider(ExportAdminPromotions),
     listUseCaseProvider(ViewPromotion),
+    listUseCaseProvider(ListReviewQueue),
+    listUseCaseProvider(CountReviewQueue),
+    listUseCaseProvider(ExportReviewQueue),
+    listUseCaseProvider(ViewPromotionReview),
     ...[
       ViewPromotionsSettings,
       SetPromotionsStatus,

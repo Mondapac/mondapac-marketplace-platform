@@ -232,6 +232,10 @@ model PromotionsReview {
   openedAt           DateTime            @map("opened_at") @db.Timestamptz(6)
   decidedAt          DateTime?           @map("decided_at") @db.Timestamptz(6)
   decidedByAccountId String?             @map("decided_by_account_id") @db.Uuid
+  /// Why it was rejected (CHECK: a closed list); null on any other entry and on old rejections.
+  rejectionReason    String?             @map("rejection_reason")
+  /// The admin's note to the seller, at most 500 characters (CHECK); always there for OTHER.
+  rejectionNote      String?             @map("rejection_note")
   promotion          PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([marketId, id])

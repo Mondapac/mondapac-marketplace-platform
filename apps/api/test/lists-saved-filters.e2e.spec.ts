@@ -991,6 +991,47 @@ describe('generic saved filters over HTTP (integration)', () => {
       expect(store.rows.size).toBe(PHASE4_LISTS.length);
     });
 
+    it('gives the review queue of promotions saved filters: who manages promotions saves and shares', async () => {
+      await boot();
+      await seeded(code);
+      const roleId = id<'Role'>(0xc180);
+      fakes.seedRole({
+        id: roleId,
+        marketId: code as AccountState['marketId'],
+        scope: 'platform',
+        kind: 'custom',
+        seedCode: null,
+        seedVersion: null,
+        sellerId: null,
+        name: 'Promotions manager',
+        permissionKeys: ['promotions.promotion.manage'],
+        version: 1,
+        createdAt: START,
+      });
+      const manager = id<'Account'>(0xa080);
+      seedAdmin(code, manager, 'promotions', roleId, 80);
+      const body = {
+        listKey: 'admin.promotions.reviews',
+        name: 'New shops',
+        visibility: 'everyone',
+        payload: {
+          v: 1,
+          view: 'open',
+          q: 'eid',
+          filters: { reason: 'NEW_SELLER,HIGH_DISCOUNT', type: 'SELLER_SALE' },
+          sort: 'opened',
+          direction: 'asc',
+        },
+      };
+      const saved = await call('post', code, '', sessionOf(code, manager, 80)).send(body);
+      expect(saved.status).toBe(201);
+      expect((saved.body as { payload: unknown }).payload).toEqual(body.payload);
+      // A viewer of promotions does not see the queue, so it has no filters of it either.
+      const viewer = sessionOf(code, PHASE4, 12);
+      expect((await call('post', code, '', viewer).send(body)).status).toBe(403);
+      expect((await call('get', code, `?listKey=${body.listKey}`, viewer)).status).toBe(403);
+    });
+
     it('gives the System requests queue saved filters: its view key to save, its share key to share', async () => {
       await boot();
       await seeded(code);

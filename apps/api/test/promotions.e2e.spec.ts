@@ -12,6 +12,10 @@ import { ListSellerCampaigns } from '../src/modules/promotions/application/use-c
 import { PreviewSellerPayout } from '../src/modules/promotions/application/use-cases/preview-seller-payout.use-case';
 import { ListFreeShippingThresholds } from '../src/modules/promotions/application/use-cases/list-free-shipping-thresholds.use-case';
 import { ListOwnPromotions } from '../src/modules/promotions/application/use-cases/list-own-promotions.use-case';
+import { CountReviewQueue } from '../src/modules/promotions/application/use-cases/count-review-queue.use-case';
+import { ExportReviewQueue } from '../src/modules/promotions/application/use-cases/export-review-queue.use-case';
+import { ListReviewQueue } from '../src/modules/promotions/application/use-cases/list-review-queue.use-case';
+import { ViewPromotionReview } from '../src/modules/promotions/application/use-cases/view-promotion-review.use-case';
 import { CountPromotionReviews } from '../src/modules/promotions/application/use-cases/count-promotion-reviews.use-case';
 import { ViewCampaignMembers } from '../src/modules/promotions/application/use-cases/view-campaign-members.use-case';
 import { ViewPromotionActivity } from '../src/modules/promotions/application/use-cases/view-promotion-activity.use-case';
@@ -127,6 +131,10 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['code-summary', ViewBatchCodeSummary],
     ['list-reviews', ListPromotionReviews],
     ['count-reviews', CountPromotionReviews],
+    ['review-list', ListReviewQueue],
+    ['review-counts', CountReviewQueue],
+    ['review-export', ExportReviewQueue],
+    ['view-review', ViewPromotionReview],
     ['campaign-members', ViewCampaignMembers],
     ['activity', ViewPromotionActivity],
     ['decide-review', DecidePromotionReview],
@@ -876,6 +884,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       status: 'OPEN',
       openedAt: START,
       decidedAt: null,
+      rejection: null,
     };
     next = ok([{ review, promotion: PROMOTION_VIEW }]);
     const queue = await call('admin', 'get', '/promotions/admin/reviews', session);
@@ -897,6 +906,86 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       name: 'decide-review',
       input: { reviewId: review.id, decision: 'APPROVE', promotionVersion: START.toString() },
     });
+    const rejection = { reason: 'OTHER', note: 'Sold elsewhere for less.' };
+    next = ok({
+      review: { ...review, status: 'REJECTED', decidedAt: START, rejection },
+      promotion: PROMOTION_VIEW,
+    });
+    const reject = {
+      decision: 'REJECT',
+      promotionVersion: START.toString(),
+      rejectionReason: rejection.reason,
+      rejectionNote: rejection.note,
+    };
+    const path = `/promotions/admin/reviews/${review.id}`;
+    const rejected = await call('admin', 'put', path, session, reject);
+    expect(rejected.body).toMatchObject({ review: { status: 'REJECTED', rejection } });
+    expect(calls.at(-1)).toEqual({
+      name: 'decide-review',
+      input: { reviewId: review.id, ...reject },
+    });
+    expect((await call('admin', 'put', path, session, { ...reject, why: 'x' })).status).toBe(400);
+
+    // The super list, its counts and its file are routes of their own, not an id.
+    const row = {
+      review,
+      promotion: PROMOTION_VIEW,
+      displayStatus: 'PENDING_APPROVAL',
+      seller: { id: review.sellerId, storeName: 'Shop one' },
+    };
+    next = ok({
+      view: 'open',
+      items: [row],
+      sellers: [row.seller],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+    });
+    const list = await call('admin', 'get', '/promotions/admin/reviews/list?view=open', session);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(calls.at(-1)).toEqual({ name: 'review-list', input: { query: { view: 'open' } } });
+    expect(list.body).toMatchObject({
+      total: 1,
+      sellers: [row.seller],
+      items: [{ displayStatus: 'PENDING_APPROVAL', seller: row.seller, review: { id: review.id } }],
+    });
+    next = ok({ counts: { open: 1, approved: 0, rejected: 0, all: 1 } });
+    const counted = await call('admin', 'get', '/promotions/admin/reviews/list/counts', session);
+    expect(counted.body).toEqual({ counts: { open: 1, approved: 0, rejected: 0, all: 1 } });
+    next = err({ code: 'batch.too-large', max: 10_000, total: 12_000 });
+    const large = await call('admin', 'get', '/promotions/admin/reviews/list/export', session);
+    expect(large.status).toBe(413);
+    expect(calls.at(-1)?.name).toBe('review-export');
+
+    next = ok({
+      ...row,
+      products: [{ id: review.promotionId, name: 'Rice' }],
+      history: {
+        approved: 2,
+        rejected: 1,
+        latest: [
+          {
+            promotionId: review.promotionId,
+            name: 'Old sale',
+            status: 'REJECTED',
+            openedAt: START,
+            rejectionReason: 'MISLEADING',
+          },
+        ],
+      },
+      sellerActiveSince: START,
+    });
+    const one = await call('admin', 'get', path, session);
+    expect(calls.at(-1)).toEqual({ name: 'view-review', input: { reviewId: review.id } });
+    expect(one.body).toMatchObject({
+      products: [{ name: 'Rice' }],
+      history: { approved: 2, rejected: 1, latest: [{ openedAt: START.toString() }] },
+      sellerActiveSince: START.toString(),
+    });
+    next = err({ code: 'promotions.not-found' });
+    expect((await call('admin', 'get', path, session)).status).toBe(404);
 
     next = ok({
       settings: {

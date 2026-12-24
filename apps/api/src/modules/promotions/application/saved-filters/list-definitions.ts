@@ -9,6 +9,12 @@ import {
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../contracts/permissions';
 import {
+  REVIEW_FILTER_KEYS,
+  REVIEW_LIST_SORTS,
+  REVIEW_LIST_VIEWS,
+  readReviewSelector,
+} from '../review-list-flow';
+import {
   PROMOTION_FILTER_KEYS,
   PROMOTION_LIST_SORTS,
   PROMOTION_LIST_VIEWS,
@@ -47,4 +53,30 @@ const PROMOTIONS: ListDefinition = {
   }),
 };
 
-export const PROMOTIONS_LISTS: readonly ListDefinition[] = [PROMOTIONS];
+/** The review queue of seller promotions: seen and shared by who manages promotions. */
+const PROMOTION_REVIEWS: ListDefinition = {
+  listKey: 'admin.promotions.reviews',
+  population: 'admin',
+  viewKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  parsePayload: savedListPayloadParser({
+    views: REVIEW_LIST_VIEWS,
+    filterKeys: REVIEW_FILTER_KEYS,
+    sorts: REVIEW_LIST_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readReviewSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          reason: selector.reasons.length === 0 ? null : selector.reasons.join(','),
+          type: selector.types.length === 0 ? null : selector.types.join(','),
+          seller: selector.sellerId,
+        }),
+      };
+    },
+  }),
+};
+
+export const PROMOTIONS_LISTS: readonly ListDefinition[] = [PROMOTIONS, PROMOTION_REVIEWS];
