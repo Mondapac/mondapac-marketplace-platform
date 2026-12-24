@@ -106,7 +106,7 @@ describe('SellerAssistantSettingsPanel', () => {
     expect(screen.getByLabelText<HTMLInputElement>('Price list to drafts').checked).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>('Photo and PDF lists').checked).toBe(false);
     expect(screen.getByLabelText<HTMLSelectElement>('Keep chat text').value).toBe('30-days');
-    expect(screen.getByText(/Membership plans page/)).toBeTruthy();
+    expect(screen.getByText(/Memberships › Plans/)).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
 

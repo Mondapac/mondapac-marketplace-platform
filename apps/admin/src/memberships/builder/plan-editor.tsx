@@ -14,6 +14,10 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { dayInZone } from '../../shared/format.ts';
+import { EstimateCard } from './estimate-card.tsx';
+import { PlanScheduleBanner } from './plan-schedule-banner.tsx';
+import { PublishDialog } from './publish-dialog.tsx';
+import { VersionsDialog } from './versions-dialog.tsx';
 import { errorCounts, PLAN_TABS, tabOfParam, tabOfPath, type PlanTab } from './draft-form.ts';
 import {
   AudiencePart,
@@ -28,6 +32,7 @@ import {
   isStaleDraft,
   programHref,
   type BuilderPlan,
+  type PlanSchedule,
   type LanguageOption,
   type Library,
   type Program,
@@ -41,8 +46,8 @@ const PANEL_ID = 'plan-editor';
 
 /**
  * One plan's page: its draft through six tabs, saved as a whole. A plan without a draft shows its
- * live version, and the first save makes the draft. Nothing here reaches a member; publishing is a
- * later step of the plan builder. Without the draft key, or for a retired plan, every tab is
+ * live version, and the first save makes the draft. Nothing typed here reaches a member before
+ * Publish, which takes the saved draft and needs the manage key. Without the draft key, or for a retired plan, every tab is
  * read-only.
  */
 export function PlanEditor({
@@ -52,6 +57,8 @@ export function PlanEditor({
   refs,
   languages,
   canEdit,
+  canPublish,
+  schedule,
   csrfToken,
   zone,
   initialTab,
@@ -63,6 +70,9 @@ export function PlanEditor({
   /** The Market's languages. */
   readonly languages: readonly LanguageOption[];
   readonly canEdit: boolean;
+  readonly canPublish: boolean;
+  /** The plan's open schedule, when it could be read. */
+  readonly schedule: PlanSchedule | null;
   readonly csrfToken: string;
   readonly zone: string;
   /** The `?tab=` of the address the page was opened with. */
@@ -75,6 +85,7 @@ export function PlanEditor({
   const draft = usePlanDraft(initial, library, csrfToken);
   const { plan, form, issues } = draft;
   const [tab, setTab] = useTab(initialTab, tabOfParam);
+  const [open, setOpen] = useState<'publish' | 'versions' | null>(null);
   const [focusAsk, setFocusAsk] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   const alert = useRef<HTMLDivElement>(null);
@@ -133,6 +144,21 @@ export function PlanEditor({
         <PageHeader
           title={plan.name}
           badges={<PlanBadges plan={{ ...plan, hasDraft: plan.draft !== null }} />}
+          actions={
+            <>
+              <Button variant="secondary" onClick={() => setOpen('versions')}>
+                {t('versions.open')}
+              </Button>
+              {canPublish && !retired ? (
+                <Button
+                  disabled={plan.draft === null || draft.dirty || draft.pending}
+                  onClick={() => setOpen('publish')}
+                >
+                  {t('publish.open')}
+                </Button>
+              ) : null}
+            </>
+          }
         />
       </div>
       {retired ? (
@@ -141,6 +167,15 @@ export function PlanEditor({
         <SettingsViewOnlyBanner title={t('view-only.title')}>
           {t('view-only.body')}
         </SettingsViewOnlyBanner>
+      )}
+      {schedule === null ? null : (
+        <PlanScheduleBanner
+          planId={plan.id}
+          schedule={schedule}
+          zone={program.timeZone}
+          canCancel={canPublish}
+          csrfToken={csrfToken}
+        />
       )}
       {isStaleDraft(plan) ? (
         <Banner tone="attention">
@@ -240,6 +275,37 @@ export function PlanEditor({
           />
         ) : null}
       </form>
+      {tab === 'review' ? (
+        <EstimateCard
+          planId={plan.id}
+          audience={program.audience}
+          currency={library.currency}
+          text={text}
+          dirty={draft.dirty}
+          csrfToken={csrfToken}
+        />
+      ) : null}
+      {open === 'publish' ? (
+        <PublishDialog
+          program={program}
+          plan={plan}
+          library={library}
+          text={text}
+          csrfToken={csrfToken}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {open === 'versions' ? (
+        <VersionsDialog
+          plan={plan}
+          library={library}
+          text={text}
+          zone={zone}
+          canRestore={editable && !draft.dirty}
+          csrfToken={csrfToken}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
       {leaveGuard}
     </div>
   );

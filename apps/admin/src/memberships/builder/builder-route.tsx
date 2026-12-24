@@ -6,7 +6,13 @@ import { AdminShell } from '../../server/admin-shell.tsx';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession, type AdminSession } from '../../server/session.ts';
 import { displayZone } from '../../shared/format.ts';
-import { MEMBERSHIPS_VIEW_PERMISSION } from '../types.ts';
+import { OverridesSection } from '../overrides-section.tsx';
+import {
+  MEMBERSHIPS_MANAGE_PERMISSION,
+  MEMBERSHIPS_VIEW_PERMISSION,
+  OVERRIDES_PATH,
+  type Overrides,
+} from '../types.ts';
 import { LibraryPage } from './library-page.tsx';
 import { PlanEditor } from './plan-editor.tsx';
 import { ProgramPage } from './program-page.tsx';
@@ -15,9 +21,11 @@ import { readLanguages, readRefs } from './read-options.ts';
 import {
   LIBRARY_API_PATH,
   PLAN_DRAFT_PERMISSION,
+  planVersionsApiPath,
   programApiPath,
   PROGRAMS_API_PATH,
   type Library,
+  type PlanVersions,
   type Program,
   type Programs,
 } from './types.ts';
@@ -35,13 +43,14 @@ async function read<T>(path: string): Promise<T | null> {
 
 /**
  * The frame of every Memberships page: the session, the read key, the screen. A null screen is a
- * failed read. The draft key only turns the controls on; the API checks it.
+ * failed read. The draft and manage keys only turn the controls on; the API checks them.
  */
 async function builderPage(
   section: Section,
   screen: (gates: {
     readonly session: AdminSession;
     readonly canEdit: boolean;
+    readonly canPublish: boolean;
     readonly csrfToken: string;
   }) => Promise<ReactNode | null>,
 ) {
@@ -73,6 +82,7 @@ async function builderPage(
   const content = await screen({
     session,
     canEdit: session.permissionKeys.includes(PLAN_DRAFT_PERMISSION),
+    canPublish: session.permissionKeys.includes(MEMBERSHIPS_MANAGE_PERMISSION),
     csrfToken: session.csrfToken,
   });
   return shell(
@@ -99,17 +109,26 @@ export const ProgramsRoute = () =>
 
 export const PlansRoute = () =>
   builderPage('plans', async (gates) => {
-    const [list, library] = await Promise.all([
+    const [list, library, overrides] = await Promise.all([
       read<Programs>(PROGRAMS_API_PATH),
       read<Library>(LIBRARY_API_PATH),
+      read<Overrides>(OVERRIDES_PATH),
     ]);
     return list === null || library === null ? null : (
-      <PlansList
-        programs={list.programs}
-        nameMax={library.limits.nameLength}
-        canEdit={gates.canEdit}
-        csrfToken={gates.csrfToken}
-      />
+      <div className="flex flex-col gap-6">
+        <PlansList
+          programs={list.programs}
+          nameMax={library.limits.nameLength}
+          canEdit={gates.canEdit}
+          csrfToken={gates.csrfToken}
+        />
+        <OverridesSection
+          initial={overrides}
+          canManage={gates.canPublish}
+          csrfToken={gates.csrfToken}
+          zone={displayZone(gates.session.timezone)}
+        />
+      </div>
     );
   });
 
@@ -143,7 +162,7 @@ export const ProgramRoute = ({
   readonly planId?: string;
   readonly tab: string | null;
 }) =>
-  builderPage('programs', async ({ session, canEdit, csrfToken }) => {
+  builderPage('programs', async ({ session, canEdit, canPublish, csrfToken }) => {
     const [program, library] = await Promise.all([
       read<Program>(programApiPath(programId)),
       read<Library>(LIBRARY_API_PATH),
@@ -157,6 +176,7 @@ export const ProgramRoute = ({
           library={library}
           refs={refs}
           canEdit={canEdit}
+          canPublish={canPublish}
           csrfToken={csrfToken}
           initialTab={tab}
         />
@@ -164,6 +184,10 @@ export const ProgramRoute = ({
     }
     const plan = program.plans.find((each) => each.id === planId);
     if (plan === undefined) notFound();
+    const [languages, versions] = await Promise.all([
+      readLanguages(library, plan),
+      read<PlanVersions>(planVersionsApiPath(plan.id)),
+    ]);
     return (
       <PlanEditor
         // A new key after a refresh shows the draft as it is now.
@@ -172,8 +196,10 @@ export const ProgramRoute = ({
         plan={plan}
         library={library}
         refs={refs}
-        languages={await readLanguages(library, plan)}
+        languages={languages}
         canEdit={canEdit}
+        canPublish={canPublish}
+        schedule={versions?.schedule ?? null}
         csrfToken={csrfToken}
         zone={displayZone(session.timezone)}
         initialTab={tab}

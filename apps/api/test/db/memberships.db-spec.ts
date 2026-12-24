@@ -12,7 +12,6 @@ import { evaluateMember } from '../../src/modules/memberships/application/member
 import { PurchaseLedger } from '../../src/modules/memberships/application/testing/purchase-ledger';
 import { buyerClubPlans } from '../../src/modules/memberships/domain/buyer-club';
 import type { MembershipsDependencies } from '../../src/modules/memberships/application/memberships-dependencies';
-import { ChangePlanEntitlement } from '../../src/modules/memberships/application/use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from '../../src/modules/memberships/application/use-cases/change-seller-plan.use-case';
 import { EvaluateBuyer } from '../../src/modules/memberships/application/use-cases/evaluate-buyer.use-case';
 import { MoveSellerPlans } from '../../src/modules/memberships/application/use-cases/move-seller-plans.use-case';
@@ -38,7 +37,11 @@ import {
   type PlanOffer,
 } from '../../src/modules/memberships/domain/version-content';
 import { SeedSellerPlans } from '../../src/modules/memberships/application/use-cases/seed-seller-plans.use-case';
-import type { AssistantSellerEntitlement } from '../../src/modules/memberships/domain/entitlements';
+import type {
+  AssistantSellerEntitlement,
+  EntitlementKey,
+} from '../../src/modules/memberships/domain/entitlements';
+import type { SellerPlanCode } from '../../src/modules/memberships/domain/plans';
 import { ConfigMarketFacts } from '../../src/modules/memberships/infrastructure/config-market-facts';
 import { PrismaMembersRepository } from '../../src/modules/memberships/infrastructure/prisma-members.repository';
 import { PrismaMembershipsRepository } from '../../src/modules/memberships/infrastructure/prisma-memberships.repository';
@@ -160,23 +163,32 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
       reason: 'Pilot seller',
     });
 
+  /** The first row a publish writes for a plan's key; false when there is one. */
+  const addRow = async (
+    planCode: SellerPlanCode,
+    entitlementKey: EntitlementKey,
+    value: unknown,
+  ) => {
+    const written = await deps.unitOfWork.run<boolean, never>(market, async () =>
+      ok(
+        await deps.memberships.addPlanEntitlement(market, {
+          id: ids.next<'PlanEntitlement'>(),
+          planCode,
+          entitlementKey,
+          value,
+          version: 1,
+          updatedAt: T0,
+          updatedBy: ids.next<'Account'>(),
+        }),
+      ),
+    );
+    return written.ok && written.value;
+  };
+
   it('writes a plan entitlement and a seller plan, and answers from them within the Market only', async () => {
     const sellerId = ids.next<'Seller'>();
-    const set = await new ChangePlanEntitlement(gate, deps).execute(admin(market), {
-      plan: 'pro',
-      entitlementKey: 'assistant.seller',
-      expectedVersion: 0,
-      value: PRO,
-    });
-    expect(set).toMatchObject({ ok: true, value: { version: 1, value: PRO } });
-    expect(
-      await new ChangePlanEntitlement(gate, deps).execute(admin(market), {
-        plan: 'pro',
-        entitlementKey: 'assistant.seller',
-        expectedVersion: 0,
-        value: PRO,
-      }),
-    ).toEqual({ ok: false, error: { code: 'memberships.conflict' } });
+    expect(await addRow('pro', 'assistant.seller', PRO)).toBe(true);
+    expect(await addRow('pro', 'assistant.seller', PRO)).toBe(false);
     expect(
       await new ChangeSellerPlan(gate, deps).execute(admin(market), {
         sellerId,
@@ -223,21 +235,8 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
     ).toMatchObject({ ok: true });
     const before = (await facade().sellerEntitlements(system, sellerId)).photoStudio;
     expect(before?.source).toEqual({ kind: 'plan' });
-    const row = await sql.query<{ version: number }>(
-      `SELECT version FROM memberships.plan_entitlements
-        WHERE market_id = $1 AND plan_code = 'business' AND entitlement_key = 'catalog.photo-studio'`,
-      [market.marketId],
-    );
-    const seen = row.rows[0]?.version ?? 0;
     const OWN = { cutoutMode: 'automatic', cutoutsPerMonth: 1234, whenLimitReached: 'no-cutout' };
-    expect(
-      await new ChangePlanEntitlement(gate, deps).execute(admin(market), {
-        plan: 'business',
-        entitlementKey: 'catalog.photo-studio',
-        expectedVersion: seen,
-        value: OWN,
-      }),
-    ).toMatchObject({ ok: true, value: { version: seen + 1, value: OWN, isDefault: false } });
+    expect(await addRow('business', 'catalog.photo-studio', OWN)).toBe(true);
     expect((await facade().sellerEntitlements(system, sellerId)).photoStudio).toEqual({
       value: OWN,
       source: { kind: 'plan' },
@@ -484,43 +483,40 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     expect(elsewhere.planRef?.id).not.toBe(planRef?.id);
   });
 
-  it('publishes two changes of one plan at once as two versions, and loses neither', async () => {
-    const admin = testCallContext(
-      market,
-      testAuthenticatedActor(market, {
-        population: 'admin',
-        accountId: ids.next<'Account'>(),
-        sessionId: ids.next<'Session'>(),
-        sellerId: null,
-      }),
-      'memb-db-abcd',
-    );
-    const change = async (entitlementKey: string, value: unknown) => {
-      const { rows } = await sql.query<{ version: number }>(
-        `SELECT version FROM memberships.plan_entitlements
-          WHERE market_id = $1 AND plan_code = 'business' AND entitlement_key = $2`,
-        [market.marketId, entitlementKey],
-      );
-      return new ChangePlanEntitlement(gate, deps).execute(admin, {
-        plan: 'business',
-        entitlementKey,
-        expectedVersion: rows[0]?.version ?? 0,
-        value,
-      });
-    };
+  it('publishes once what an older release wrote, with two workers at the same time', async () => {
     const photo = { cutoutMode: 'automatic', cutoutsPerMonth: 42, whenLimitReached: 'no-cutout' };
-    const results = await Promise.all([
-      change('assistant.seller', PRO),
-      change('catalog.photo-studio', photo),
-    ]);
-    expect(results).toMatchObject([{ ok: true }, { ok: true }]);
+    for (const [entitlementKey, value] of [
+      ['assistant.seller', PRO],
+      ['catalog.photo-studio', photo],
+    ] as const) {
+      await sql.query(
+        `INSERT INTO memberships.plan_entitlements
+           (id, tenant_id, market_id, plan_code, entitlement_key, value, version, updated_at,
+            updated_by_account_id)
+         VALUES ($1, $2, $3, 'business', $4, $5, 1, $6, $7)
+         ON CONFLICT (market_id, plan_code, entitlement_key) DO UPDATE
+           SET value = excluded.value, version = plan_entitlements.version + 1,
+               updated_at = excluded.updated_at`,
+        [
+          ids.next<'PlanEntitlement'>(),
+          market.tenantId,
+          market.marketId,
+          entitlementKey,
+          JSON.stringify(value),
+          clock.now().add({ minutes: 1 }).toString(),
+          ids.next<'Account'>(),
+        ],
+      );
+    }
+    const runs = await Promise.all([seed(), seed()]);
+    expect(runs.map((run) => (run.ok ? run.value.caughtUp : -1)).sort()).toEqual([0, 1]);
     const { rows } = await sql.query<{ number: number; benefits: unknown }>(
       `SELECT number, benefits FROM memberships.plan_versions
         WHERE market_id = $1 AND plan_id = $2 ORDER BY number`,
       [market.marketId, await planId('business')],
     );
-    expect(rows.map((row) => row.number)).toEqual([1, 2, 3]);
-    expect(rows[2]!.benefits).toEqual(
+    expect(rows.map((row) => row.number)).toEqual([1, 2]);
+    expect(rows[1]!.benefits).toEqual(
       expect.arrayContaining([
         { key: 'assistant.seller', value: PRO },
         { key: 'catalog.photo-studio', value: photo },
