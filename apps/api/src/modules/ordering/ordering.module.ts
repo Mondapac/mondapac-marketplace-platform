@@ -239,6 +239,9 @@ import { CountAwaitingAcceptance } from './application/use-cases/count-awaiting-
 import { CountPickupsUncollected } from './application/use-cases/count-pickups-uncollected.use-case';
 import { CountDeliveryProblems } from './application/use-cases/count-delivery-problems.use-case';
 import { CountCostOverCap } from './application/use-cases/count-cost-over-cap.use-case';
+import { DeliveriesMatchingQuery } from './application/use-cases/deliveries-matching.use-case';
+import { DeliveriesOverCostCapQuery } from './application/use-cases/deliveries-over-cost-cap.use-case';
+import { DeliveryRowLabelsQuery } from './application/use-cases/delivery-row-labels.use-case';
 import { SellerOrderReferencesQuery } from './application/use-cases/seller-order-references.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
@@ -1396,14 +1399,26 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (facts: CourierDeliveryFactsQuery) =>
         new OrderingCourierInvoiceFacadeImplementation(facts),
     },
-    ...[DeliveryReportFactsQuery, SellerOrderReferencesQuery].map((type) => ({
+    ...[DeliveryReportFactsQuery, SellerOrderReferencesQuery, DeliveriesOverCostCapQuery].map(
+      (type) => ({
+        provide: type,
+        inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER],
+        useFactory: (
+          gate: UseCaseGate,
+          unitOfWork: ReportingChangesDependencies['unitOfWork'],
+          deliveries: DeliveryReportReader,
+        ) => new type(gate, { unitOfWork, deliveries }),
+      }),
+    ),
+    ...[DeliveryRowLabelsQuery, DeliveriesMatchingQuery].map((type) => ({
       provide: type,
-      inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER],
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER, ORDER_LABELS],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: ReportingChangesDependencies['unitOfWork'],
         deliveries: DeliveryReportReader,
-      ) => new type(gate, { unitOfWork, deliveries }),
+        labels: OrderLabels,
+      ) => new type(gate, { unitOfWork, deliveries, labels }),
     })),
     {
       provide: ORDERING_REPORTING_FACADE,
@@ -1415,6 +1430,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CheckoutsStartedQuery,
         DeliveryReportFactsQuery,
         SellerOrderReferencesQuery,
+        DeliveryRowLabelsQuery,
+        DeliveriesMatchingQuery,
+        DeliveriesOverCostCapQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1424,6 +1442,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         checkouts: CheckoutsStartedQuery,
         deliveries: DeliveryReportFactsQuery,
         references: SellerOrderReferencesQuery,
+        rowLabels: DeliveryRowLabelsQuery,
+        matches: DeliveriesMatchingQuery,
+        overCap: DeliveriesOverCostCapQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1433,6 +1454,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           checkouts,
           deliveries,
           references,
+          rowLabels,
+          matches,
+          overCap,
         ),
     },
     {

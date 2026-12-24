@@ -7395,6 +7395,52 @@ describe('relay of the delivery costs list and export', () => {
   );
 });
 
+describe('relay of the Deliveries list and its file (delivery cost report)', () => {
+  const LIST = 'reporting/admin/deliveries';
+  const FILTER =
+    'tab=loss&search=Cedar&deliveryMethod=same_day&fleet=zoom2u&courier=uber_direct&state=QLD' +
+    '&freeDelivery=threshold&costStatus=estimate&sellerId=0190a000-0000-7000-8000-0000000000b1' +
+    '&from=2026-12-01&to=2026-12-24';
+  const ID = '0190a000-0000-7000-8000-000000000001';
+  const ask = async (target: string, query: string) => {
+    const upstream = upstreamOk();
+    const request = new Request(`http://admin.localhost:3002/api/${target}?${query}`, {
+      headers: sameOrigin,
+    });
+    const response = await relay(config, request, target.split('/'), upstream);
+    return { status: response.status, sent: upstream.mock.calls[0]?.[0] as string | undefined };
+  };
+
+  it.each([
+    [LIST, `page=2&pageSize=25&sort=result&direction=asc&${FILTER}`],
+    [LIST, `cursor=1763300000000.${ID}&limit=25&courier=not-recorded&state=not-recorded`],
+    [
+      `${LIST}/export`,
+      `format=xlsx&columns=reference,courierCost,result&ids=${Array(200).fill(ID).join()}&zone=Australia/Brisbane&${FILTER}`,
+    ],
+  ])('relays %s whole', async (target, query) => {
+    const { status, sent } = await ask(target, query);
+    expect(status).toBe(200);
+    const url = new URL(sent!);
+    expect(url.pathname).toBe(`/${target}`);
+    expect(Object.fromEntries(url.searchParams)).toEqual(
+      Object.fromEntries(new URLSearchParams(query)),
+    );
+  });
+
+  it.each([
+    [LIST, 'tab=ready'],
+    [LIST, 'costStatus=confirmed'],
+    [LIST, 'from=yesterday'],
+    [LIST, 'sort=total'],
+    [`${LIST}/export`, 'courier=bike'],
+    [`${LIST}/export`, 'columns=net'],
+    [`${LIST}/export`, `ids=${ID},nope`],
+  ])('refuses %s?%s instead of answering a wider list', async (target, query) => {
+    expect(await ask(target, query)).toEqual({ status: 400, sent: undefined });
+  });
+});
+
 describe('relay of the language publish gate (languages, phase 10)', () => {
   const signOff = '0190a000-0000-7000-8000-000000000001';
   const send = (target: string, body = '{}') =>

@@ -57,8 +57,10 @@ export class AdminDeliveryCostsController {
 
   @Get()
   @ApiOperation({
+    deprecated: true,
     summary: "The Market's delivery costs, newest payment first (admin)",
     description:
+      'Replaced by GET reporting/admin/deliveries; goes once the panel reads that one. ' +
       'Needs ordering.order.view. Follows the List paging setting: page numbers with a total ' +
       '(page x pageSize may not pass 10,000, `too-deep`), or Previous/Next with `cursor` and ' +
       '`limit`, which also reaches rows past 10,000. The fallback, fee and net fields come from ' +
@@ -138,8 +140,10 @@ export class AdminDeliveryCostsController {
 
   @Get('export')
   @ApiOperation({
+    deprecated: true,
     summary: 'The delivery costs of the list as a CSV or XLSX file (admin)',
     description:
+      'Replaced by GET reporting/admin/deliveries; goes once the panel reads that one. ' +
       'Needs ordering.order.view. The selected rows (`ids`) or every row matching the same filter as the list (tab, q, search, deliveryMethod, fleet, sellerId, paidFrom, paidTo), newest payment first, at most 10,000: more is 413 batch.too-large (details.max, details.total). No paging or sort keys. Columns: the fixed ones (order, stage) and the `columns` given, in that order; without `columns`, every column. A money value is two columns (a plain decimal in major units, then its currency); times are ISO 8601 with the offset of `zone`. Customer name and email only with identity.customer-account.view (empty cells otherwise); the fleet price, margin, fallback, absorbed, fees and net columns only with shipping.carrier-delivery.view. Streams as an attachment: delivery-costs-<day>.csv|xlsx. CSV text cells that start with = + - @ get a leading quote; XLSX cells are all strings.',
   })
   @ApiQuery({ name: 'format', required: false, enum: ['csv', 'xlsx'] })

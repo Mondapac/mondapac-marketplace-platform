@@ -1,5 +1,8 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CheckoutsStartedQuery } from '../application/use-cases/checkouts-started.use-case';
+import type { DeliveriesMatchingQuery } from '../application/use-cases/deliveries-matching.use-case';
+import type { DeliveriesOverCostCapQuery } from '../application/use-cases/deliveries-over-cost-cap.use-case';
+import type { DeliveryRowLabelsQuery } from '../application/use-cases/delivery-row-labels.use-case';
 import type { DeliveryReportFactsQuery } from '../application/use-cases/delivery-report-facts.use-case';
 import type { RefundReportFactsQuery } from '../application/use-cases/refund-report-facts.use-case';
 import type { RefundsSucceededQuery } from '../application/use-cases/refunds-succeeded.use-case';
@@ -7,6 +10,7 @@ import type { SellerOrdersChangedQuery } from '../application/use-cases/seller-o
 import type { SellerOrderReferencesQuery } from '../application/use-cases/seller-order-references.use-case';
 import type { SellerOrderReportFactsQuery } from '../application/use-cases/seller-order-report-facts.use-case';
 import type {
+  DeliveryMatchRequest,
   OrderingReportingFacade,
   ReportWindow,
   SellerOrderQuery,
@@ -22,6 +26,9 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     private readonly checkouts: CheckoutsStartedQuery,
     private readonly deliveries: DeliveryReportFactsQuery,
     private readonly references: SellerOrderReferencesQuery,
+    private readonly rowLabels: DeliveryRowLabelsQuery,
+    private readonly matches: DeliveriesMatchingQuery,
+    private readonly overCap: DeliveriesOverCostCapQuery,
   ) {}
 
   sellerOrderReportFacts(
@@ -50,6 +57,21 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ) {
     return this.references.execute(context, request);
+  }
+
+  deliveryRowLabels(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ) {
+    return this.rowLabels.execute(context, request);
+  }
+
+  deliveriesMatching(context: CallContext, request: DeliveryMatchRequest) {
+    return this.matches.execute(context, request);
+  }
+
+  deliveriesOverCostCap(context: CallContext) {
+    return this.overCap.execute(context, {});
   }
 
   sellerOrdersChanged(

@@ -166,6 +166,41 @@ export interface SellerOrderReference {
   readonly reference: string;
 }
 
+/** The most matches one {@link OrderingReportingFacade.deliveriesMatching} call answers. */
+export const MAX_DELIVERY_MATCHES = 2_000;
+/** The most open deliveries over the cost cap one call answers: each waits for an admin. */
+export const MAX_DELIVERIES_OVER_CAP = 1_000;
+
+/** What a row of the admin Deliveries list shows that only ordering knows. */
+export interface DeliveryRowLabel {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly reference: string;
+  readonly accountId: Id<'Account'>;
+  /** PERSONAL DATA, never stored or logged; null without the customer key or without an answer. */
+  readonly customer: { readonly displayName: string | null; readonly email: string } | null;
+  /** The booked courier passed the Market's cost cap; `open` while the seller order is not closed. */
+  readonly costOverCap: 'open' | 'closed' | null;
+}
+
+export interface DeliveryRowLabels {
+  readonly rows: readonly DeliveryRowLabel[];
+  /** identity could not answer: a missing customer does not mean that the admin may not see it. */
+  readonly customersFailed: boolean;
+}
+
+/** What to look for: an order reference as typed, or a part of the customer's name. */
+export type DeliveryMatchRequest =
+  { readonly reference: string } | { readonly customerName: string };
+
+export interface DeliveryMatches {
+  /** The newest payments first, at most {@link MAX_DELIVERY_MATCHES}. */
+  readonly sellerOrderIds: readonly Id<'SellerOrder'>[];
+  /** More customers or deliveries matched than one answer holds. */
+  readonly capped: boolean;
+  /** False when the caller may not search customer names. */
+  readonly searched: boolean;
+}
+
 export interface SellerOrderRef {
   readonly orderId: Id<'Order'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
@@ -191,8 +226,10 @@ export interface ReportChangesPage<T> {
 
 /**
  * What `reporting` may read of ordering (dashboards upgrade, option B, phase 3). Every method but
- * {@link sellerOrderReferences} is rule `system`: only reporting's worker, nightly reconcile and
- * history backfill call it, as the Market's system actor. Not exposed over HTTP.
+ * the four of the admin reports ({@link sellerOrderReferences}, {@link deliveryRowLabels},
+ * {@link deliveriesMatching}, {@link deliveriesOverCostCap}) is rule `system`: only reporting's
+ * worker, nightly reconcile and history backfill call it, as the Market's system actor. Those four
+ * run as the admin who reads: key `ordering.order.view`, platform admins only. Not exposed over HTTP.
  */
 export interface OrderingReportingFacade {
   /**
@@ -231,6 +268,36 @@ export interface OrderingReportingFacade {
     context: CallContext,
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ): Promise<Result<readonly SellerOrderReference[], ReportingReadFailure>>;
+
+  /**
+   * The labels of the requested seller orders (at most {@link MAX_REPORT_FACTS}); one that is
+   * unknown or of another Market is absent. The customer needs `identity.customer-account.view`.
+   */
+  deliveryRowLabels(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ): Promise<Result<DeliveryRowLabels, ReportingReadFailure>>;
+
+  /**
+   * The paid courier seller orders of an order reference, or of the customers whose name contains
+   * the text (2 to 80 characters; needs `identity.customer-account.view`, else `searched` is false).
+   * Text that cannot be a reference is `validation.failed`; an identity that cannot answer is
+   * `access.unavailable`, never an empty answer. The text is never logged.
+   */
+  deliveriesMatching(
+    context: CallContext,
+    request: DeliveryMatchRequest,
+  ): Promise<Result<DeliveryMatches, ReportingReadFailure>>;
+
+  /** The open courier seller orders whose booked courier passed the Market's cost cap. */
+  deliveriesOverCostCap(
+    context: CallContext,
+  ): Promise<
+    Result<
+      { readonly sellerOrderIds: readonly Id<'SellerOrder'>[]; readonly capped: boolean },
+      ReportingReadFailure
+    >
+  >;
 
   /**
    * The seller orders whose payment, acceptance, own or whole-order cancellation, ready, courier

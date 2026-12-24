@@ -428,6 +428,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // reporting.marketplace-report.export, judged by the API).
     'reporting/admin/delivery-report',
     'reporting/admin/delivery-report/export',
+    // The Deliveries list of the same page and its file (reporting; query: see QUERY_KEYS; key
+    // ordering.order.view, the costs also shipping.carrier-delivery.view, judged by the API).
+    'reporting/admin/deliveries',
+    'reporting/admin/deliveries/export',
     // The Brands list as a file (CSV or XLSX): the list's own filter (`status`, `q`).
     'catalog/admin/brands/export',
     // The report of published products missing a required detail (catalog, attributes A4;
@@ -1631,6 +1635,21 @@ const CURSOR = /^[A-Za-z0-9._~:=-]{1,256}$/;
  * its own 400; a closed list here silently dropped the key of every list added later (BUG-008).
  */
 const GENERIC_LIST_KEY = /^admin(\.[a-z][a-z0-9-]*){2,3}$/;
+/** The filter keys of the Deliveries list and of its file. */
+const DELIVERY_FILTER_KEYS = [
+  'tab',
+  'q',
+  'search',
+  'deliveryMethod',
+  'fleet',
+  'courier',
+  'state',
+  'freeDelivery',
+  'costStatus',
+  'sellerId',
+  'from',
+  'to',
+];
 /** The System requests export: every key is checked, and a malformed one is refused (400). */
 const SYSTEM_REQUESTS_EXPORT = 'system-requests/admin/requests/export';
 
@@ -2533,6 +2552,24 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'reporting/admin/daily/export': ['period', 'from', 'to', 'format'],
   'reporting/admin/delivery-report': ['period', 'from', 'to'],
   'reporting/admin/delivery-report/export': ['breakdown', 'period', 'from', 'to', 'format'],
+  // The Deliveries list: its filter and the paging of either List paging mode (the API refuses the
+  // two modes mixed). The file: the same filter, its format and columns, the chosen ids, the zone.
+  'reporting/admin/deliveries': [
+    'page',
+    'pageSize',
+    'cursor',
+    'limit',
+    'sort',
+    'direction',
+    ...DELIVERY_FILTER_KEYS,
+  ],
+  'reporting/admin/deliveries/export': [
+    'format',
+    'columns',
+    'ids',
+    'zone',
+    ...DELIVERY_FILTER_KEYS,
+  ],
   'catalog/admin/products/export': [
     'format',
     'columns',
@@ -3014,6 +3051,22 @@ function malformedSalesExport(target: string, requestUrl: string): boolean {
     );
   });
 }
+/** The filter of the Deliveries list and of its file (reporting checks every value again). */
+const DELIVERY_FLEETS = 'mondapac_drive|uber_direct|zoom2u|doordash_drive|auspost|fake_test';
+const DELIVERY_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  tab: /^(all|loss|cost-over-cap|in-progress|delivered|cancelled)$/,
+  q: SEARCH_TEXT,
+  search: SEARCH_TEXT,
+  deliveryMethod: /^(instant|same_day|scheduled)$/,
+  fleet: new RegExp(`^(${DELIVERY_FLEETS})$`),
+  courier: new RegExp(`^(${DELIVERY_FLEETS}|not-recorded)$`),
+  state: /^([A-Z0-9]{1,3}|not-recorded)$/,
+  freeDelivery: /^(threshold|offer|both|not-recorded)$/,
+  costStatus: /^(estimate|unknown|waiting|not-counted|not-recorded)$/,
+  sellerId: UUID,
+  from: /^\d{4}-\d{2}-\d{2}$/,
+  to: /^\d{4}-\d{2}-\d{2}$/,
+};
 /** The Seller accounts list's filters and sort (payments validates every value again). */
 const ACCOUNT_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   status: /^(not-started|pending|enabled|restricted|rejected)$/,
@@ -4083,6 +4136,48 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     from: /^\d{4}-\d{2}-\d{2}$/,
     to: /^\d{4}-\d{2}-\d{2}$/,
   },
+  'reporting/admin/deliveries': {
+    ...DELIVERY_FILTER_SHAPES,
+    sort: /^(paid|result|courier-cost|buyer-paid|fleet-price|margin)$/,
+    direction: /^(asc|desc)$/,
+    page: /^[0-9]{1,5}$/,
+    pageSize: /^[0-9]{1,3}$/,
+    limit: /^[0-9]{1,3}$/,
+    // The API's own cursor: epoch milliseconds of the payment, a dot and the seller order id.
+    cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
+  },
+  'reporting/admin/deliveries/export': {
+    ...DELIVERY_FILTER_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns([
+      'reference',
+      'sellerOrderId',
+      'store',
+      'customer',
+      'paid',
+      'delivery',
+      'state',
+      'fleet',
+      'courier',
+      'deliveryPrice',
+      'freeDelivery',
+      'freeDeliveryReason',
+      'refunded',
+      'buyerPaid',
+      'fleetPrice',
+      'margin',
+      'fallback',
+      'absorbed',
+      'fees',
+      'creditedByMistake',
+      'courierCost',
+      'costStatus',
+      'result',
+      'overCap',
+    ]),
+    ids: EXPORT_IDS,
+    zone: EXPORT_ZONE,
+  },
   'reporting/admin/delivery-report/export': {
     breakdown: /^(day|courier|state|method|store)$/,
     period: /^(today|7d|30d|month|custom)$/,
@@ -4748,6 +4843,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'ordering/admin/refunds/export:ids': 7400,
   'ordering/admin/shipments/export:ids': 7400,
   'ordering/admin/delivery-costs/export:ids': 7400,
+  'reporting/admin/deliveries/export:ids': 7400,
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
   'blog/admin/taxonomy/tags/export:ids': 7400,
@@ -4858,6 +4954,9 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // The same for the delivery cost report and its file.
   'reporting/admin/delivery-report',
   'reporting/admin/delivery-report/export',
+  // A filter dropped from the Deliveries list or its file would show rows nobody asked for.
+  'reporting/admin/deliveries',
+  'reporting/admin/deliveries/export',
   'payments/admin/connected-accounts/export',
   'security/admin/alerts/export',
   'certification/admin/issuer-requests/export',
