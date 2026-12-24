@@ -474,6 +474,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   StoreProfileSaved,
   StoreImageChanged,
   PickupDetailsReadForCarrier,
+  PickupAddressReadByBuyer,
   BlogAccessChanged,
   CategoryProposalsChanged,
   AiAccessChanged,
