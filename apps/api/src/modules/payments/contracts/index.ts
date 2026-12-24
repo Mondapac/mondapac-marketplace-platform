@@ -5,7 +5,16 @@ export {
   PAYMENTS_WORK_QUEUE_FACADE,
   type PaymentsWorkQueueFacade,
 } from './payments-work-queue.facade';
-export { DisputeChanged, TransferChanged } from '../domain/events';
+export {
+  MAX_PAYMENT_REPORT_ORDERS,
+  PAYMENTS_REPORTING_FACADE,
+  type OrderDisputeFacts,
+  type OrderFeeCharge,
+  type OrderFeeFacts,
+  type PaymentsReportFailure,
+  type PaymentsReportingFacade,
+} from './payments-reporting.facade';
+export { DisputeChanged, FeeCharged, TransferChanged } from '../domain/events';
 export type {
   AbandonTransferAnswer,
   Dispute,

@@ -55,6 +55,16 @@ export interface DisputeStore {
   /** The disputes of these ids in this Market; unknown ids are left out. */
   findMany(market: MarketContext, ids: readonly string[]): Promise<DisputeRecord[]>;
 
+  /** The disputes of these orders in this Market, oldest first. */
+  findByOrders(market: MarketContext, orderIds: readonly string[]): Promise<DisputeRecord[]>;
+
+  /** The disputes that withdrew money, by id after `after`: the fee history (net revenue 1.3). */
+  withdrawnAfter(
+    market: MarketContext,
+    after: string | null,
+    limit: number,
+  ): Promise<DisputeRecord[]>;
+
   /** The disputes of one order in this Market, oldest first (the `(market_id, order_id)` index). */
   findByOrder(market: MarketContext, orderId: string): Promise<DisputeRecord[]>;
 

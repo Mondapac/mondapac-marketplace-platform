@@ -1,6 +1,7 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CancelPayment } from '../application/use-cases/cancel-payment.use-case';
 import type { MyDeliveredSellerOrders } from '../application/use-cases/my-delivered-seller-orders.use-case';
+import type { CapturedPaymentsQuery } from '../application/use-cases/captured-payments.use-case';
 import type { OrderPaymentRefQuery } from '../application/use-cases/order-payment-ref.use-case';
 import type { DeliveredPaidGoodsQuery } from '../application/use-cases/delivered-paid-goods.use-case';
 import type { DeliveredSellerOrderFactsQuery } from '../application/use-cases/delivered-seller-order-facts.use-case';
@@ -29,6 +30,7 @@ import { err, type Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type {
   AuthorisedPayment,
+  CapturedPaymentsRequest,
   DeliveredPaidGoodsRequest,
   OrderingFacade,
   OwnOrderStatus,
@@ -61,6 +63,7 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     private readonly ownStatuses: OwnOrderStatuses,
     private readonly waitingCounts: WaitingOrderCounts,
     private readonly paidGoods: DeliveredPaidGoodsQuery,
+    private readonly captured: CapturedPaymentsQuery,
   ) {}
 
   async ownOrderStatuses(
@@ -138,6 +141,10 @@ export class OrderingFacadeImplementation implements OrderingFacade {
 
   orderPaymentRef(context: CallContext, orderId: string) {
     return this.paymentRef.execute(context, { orderId });
+  }
+
+  capturedPayments(context: CallContext, request: CapturedPaymentsRequest) {
+    return this.captured.execute(context, request);
   }
 
   confirmPayment(context: CallContext, payment: AuthorisedPayment) {

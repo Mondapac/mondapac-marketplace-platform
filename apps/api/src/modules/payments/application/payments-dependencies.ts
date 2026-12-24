@@ -9,6 +9,7 @@ import type { ConnectedAccountStore } from './ports/connected-account-store';
 import type { ConnectGateway } from './ports/connect-gateway';
 import type { DisputeStore } from './ports/dispute-store';
 import type { ExternalAccountKeyring } from './ports/external-account-keyring';
+import type { FeeStore } from './ports/fee-store';
 import type { PaymentsPolicy } from './ports/payments-policy';
 import type { StripeDisputeReader } from './ports/stripe-dispute-reader';
 import type { StripeEventInbox } from './ports/stripe-event-inbox';
@@ -25,6 +26,8 @@ export interface PaymentsDependencies {
   readonly reader: StripeIntentReader;
   readonly disputeReader: StripeDisputeReader;
   readonly disputes: DisputeStore;
+  /** Stripe's fees and what is still to read of them (net revenue PR 1.3). */
+  readonly fees: FeeStore;
   /** Payments' own outbox (package 8a: `payments.dispute-changed.v1`). */
   readonly outbox: OutboxWriter;
   readonly ordering: OrderingFacade;
