@@ -166,7 +166,7 @@ describe.each(TEST_MARKETS)('reporting event worker in market %s', (code) => {
     const pickup = { ...fact(12, T0), deliveryMethod: 'pickup' as const };
     const legacy = { ...fact(13, T0), deliveryMethod: 'scheduled' as const };
     const asked: unknown[] = [];
-    const shipping: ShippingReportingFacade = {
+    const shipping: Pick<ShippingReportingFacade, 'deliveryRegions'> = {
       deliveryRegions: (_context, request) => {
         asked.push(request);
         return Promise.resolve(

@@ -84,6 +84,7 @@ import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
 import { DeliveryCostsOf } from './application/use-cases/delivery-costs-of.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
+import { DeliveryReportCostsQuery } from './application/use-cases/delivery-report-costs.use-case';
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
 import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
 import { DeliveryAreaMap } from './application/use-cases/delivery-area-map.use-case';
@@ -293,6 +294,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChargeDelivery,
       RecordFleetFee,
       DeliveryRegionsQuery,
+      DeliveryReportCostsQuery,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: SHIPPING_FACADE,
@@ -352,12 +354,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           fee,
         }),
     },
-    // What reporting reads (dashboards v2): region codes only, never a postcode.
+    // What reporting reads: region codes and what fleets cost, never a postcode or a reference.
     {
       provide: SHIPPING_REPORTING_FACADE,
-      inject: [DeliveryRegionsQuery],
-      useFactory: (regions: DeliveryRegionsQuery) =>
-        new ShippingReportingFacadeImplementation(regions),
+      inject: [DeliveryRegionsQuery, DeliveryReportCostsQuery],
+      useFactory: (regions: DeliveryRegionsQuery, costs: DeliveryReportCostsQuery) =>
+        new ShippingReportingFacadeImplementation(regions, costs),
     },
   ],
   exports: [SHIPPING_FACADE, SHIPPING_REPORTING_FACADE],
