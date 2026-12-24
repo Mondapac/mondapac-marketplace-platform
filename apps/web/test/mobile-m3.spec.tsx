@@ -340,7 +340,9 @@ describe('Load more limit', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-    const next = await screen.findByRole('link', { name: 'Next page' });
+    // The wait looks for the text: a by-role query names every link of the page, too slow to repeat.
+    await screen.findByText('Next page');
+    const next = screen.getByRole('link', { name: 'Next page' });
     expect(next.getAttribute('href')).toBe(`/c/pantry?page=${MAX_THROUGH + 1}`);
     expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
     // through reached the limit and was written once; never beyond it.
