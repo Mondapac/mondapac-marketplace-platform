@@ -4,6 +4,7 @@ import { Button, Menu, toast, type MenuItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type ReactNode } from 'react';
+import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView, PopupConfirmDialog } from './popup-dialogs.tsx';
 import { PopupReviewDialog } from './popup-review-dialog.tsx';
@@ -36,6 +37,7 @@ export function PopupHeaderActions({
   gates,
   csrfToken,
   zone,
+  categories,
   unsaved,
   startReview,
   preview,
@@ -46,6 +48,8 @@ export function PopupHeaderActions({
   readonly gates: PopupGates;
   readonly csrfToken: string;
   readonly zone: string;
+  /** The buyer site's tree, held by the editor: the names of the categories a page names. */
+  readonly categories: SiteCategories;
   /** The form has changes that are not saved to the draft yet. */
   readonly unsaved: boolean;
   /** Open the approval dialog at once (the list's Review link). */
@@ -162,6 +166,7 @@ export function PopupHeaderActions({
           open={asking === 'approve'}
           popup={popup}
           zone={zone}
+          categories={categories}
           csrfToken={csrfToken}
           onClose={() => setAsking(null)}
           onDone={finished('approve')}

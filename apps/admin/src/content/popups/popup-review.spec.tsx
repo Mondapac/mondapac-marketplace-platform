@@ -290,9 +290,10 @@ describe('the Review window', () => {
       ]),
     );
     expect(within(dialog).getByText('Unchanged: Offer, When & how often, Order')).toBeTruthy();
+    expect(call.mock.calls.filter(([, path]) => path === 'catalog/categories')).toHaveLength(1);
   });
 
-  it('reads no names when no page needs one, and lists a first version whole', () => {
+  it('reads no product names when no page needs one, and lists a first version whole', () => {
     mount(popup({ live: null, draft: version(1), submittedBy: { displayName: null } }), {
       review: true,
     });
@@ -303,7 +304,9 @@ describe('the Review window', () => {
       ['Internal name', 'Eid'],
       ['Headline', 'Eid specials'],
     ]);
-    expect(call.mock.calls.some(([, path]) => String(path).startsWith('catalog/'))).toBe(false);
+    // Only the editor's own read of the category tree.
+    const reads = call.mock.calls.map(([, path]) => String(path));
+    expect(reads.filter((path) => path.startsWith('catalog/'))).toEqual(['catalog/categories']);
   });
 
   it('shows the end approval will set when the popup ends with its offer', () => {

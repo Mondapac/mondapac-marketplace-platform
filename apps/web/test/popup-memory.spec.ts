@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   firstAllowed,
-  GLOBAL_REST_DAYS,
+  DEFAULT_REST_DAYS,
   KEEP_DAYS,
   keyOf,
   recordRest,
@@ -106,42 +106,43 @@ describe('the rest after any close and the ranked answer', () => {
 
   it('rests every popup for 2 days after any close, and not before the first close', () => {
     const store = fakeStore();
-    expect(GLOBAL_REST_DAYS).toBe(2);
-    expect(resting(store, NOW)).toBe(false);
+    expect(DEFAULT_REST_DAYS).toBe(2);
+    expect(resting(store, NOW, 2)).toBe(false);
     recordRest(store, NOW);
-    expect(resting(store, NOW + 2 * DAY - 1)).toBe(true);
-    expect(resting(store, NOW + 2 * DAY)).toBe(false);
-    // A later setting of 0 days ends the rest at once (PR 2.4 makes it a Market setting).
-    expect(resting(store, NOW + DAY, 0)).toBe(false);
+    expect(resting(store, NOW + 2 * DAY - 1, 2)).toBe(true);
+    expect(resting(store, NOW + 2 * DAY, 2)).toBe(false);
+    // The Market's setting decides at every look: 0 days ends the rest at once, 30 makes it longer.
+    expect(resting(store, NOW, 0)).toBe(false);
+    expect(resting(store, NOW + 30 * DAY - 1, 30)).toBe(true);
   });
 
   it('does not trust a broken or far-future rest key, and survives pruning', () => {
     const store = fakeStore();
     store.setItem(REST_KEY, 'not json');
-    expect(resting(store, NOW)).toBe(false);
+    expect(resting(store, NOW, 2)).toBe(false);
     store.setItem(REST_KEY, JSON.stringify({ closedAt: NOW + 365 * DAY }));
-    expect(resting(store, NOW)).toBe(false);
+    expect(resting(store, NOW, 2)).toBe(false);
     recordRest(store, NOW);
     pruneMemory(store, NOW);
     expect(store.getItem(REST_KEY)).not.toBeNull();
-    expect(resting(null, NOW)).toBe(false);
+    expect(resting(null, NOW, 2)).toBe(false);
   });
 
   it('takes the first popup the memory allows, in rank order', () => {
     const store = fakeStore();
-    expect(firstAllowed([a, b, c], store, NOW)?.id).toBe('a');
+    expect(firstAllowed([a, b, c], store, NOW, 2)?.id).toBe('a');
     recordClosed(store, 'a', NOW);
     recordClicked(store, 'b', NOW);
-    expect(firstAllowed([a, b, c], store, NOW)?.id).toBe('c');
+    expect(firstAllowed([a, b, c], store, NOW, 2)?.id).toBe('c');
     for (let i = 0; i < 3; i += 1) recordShown(store, 'c', NOW);
-    expect(firstAllowed([a, b, c], store, NOW)).toBeNull();
-    expect(firstAllowed([], store, NOW)).toBeNull();
+    expect(firstAllowed([a, b, c], store, NOW, 2)).toBeNull();
+    expect(firstAllowed([], store, NOW, 2)).toBeNull();
   });
 
   it('takes none during the global rest', () => {
     const store = fakeStore();
     recordRest(store, NOW);
-    expect(firstAllowed([a, b], store, NOW + DAY)).toBeNull();
-    expect(firstAllowed([a, b], store, NOW + 3 * DAY)?.id).toBe('a');
+    expect(firstAllowed([a, b], store, NOW + DAY, 2)).toBeNull();
+    expect(firstAllowed([a, b], store, NOW + 3 * DAY, 2)?.id).toBe('a');
   });
 });

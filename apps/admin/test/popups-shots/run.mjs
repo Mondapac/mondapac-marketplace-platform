@@ -41,6 +41,11 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
+const turnOff = async (page) => {
+  await page.getByRole('switch').first().click();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('dialog').waitFor();
+};
 const openPreview = async (page, size) => {
   await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await page.locator('iframe').waitFor();
@@ -70,6 +75,9 @@ const orderCard = async (page, press) => {
 };
 const shots = [
   ['list', '#list', (p) => p.getByText('Eid specials').first().waitFor()],
+  ['list-off', '#list-off', (p) => p.getByText('Eid specials').first().waitFor()],
+  ['settings', '#settings', (p) => p.getByRole('switch').first().waitFor()],
+  ['settings-turn-off', '#settings', (p) => turnOff(p)],
   ['start', '#new', (p) => p.getByRole('dialog').waitFor()],
   ['editor-new', '#new', startNew],
   [
@@ -99,6 +107,16 @@ const shots = [
     },
   ],
   ['editor-top-bar', '#top-bar', (p) => p.getByRole('radio', { name: 'Start' }).waitFor()],
+  ['where-picked', '#where', (p) => p.getByText(/^Shows on the home page, Meat/u).waitFor()],
+  [
+    'where-list-open',
+    '#where',
+    async (p) => {
+      await p.getByRole('combobox', { name: 'Add to Categories' }).click();
+      await p.getByRole('option', { name: /Bakery/u }).waitFor();
+    },
+  ],
+  ['where-unserved', '#unserved', (p) => p.getByText(/^Seller store/u).waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],
@@ -184,9 +202,10 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: !/preview|start|unsaved|review|versions|duplicate|approve|^order|extended/u.test(
-          name,
-        ),
+        fullPage:
+          !/preview|start|unsaved|review|versions|duplicate|approve|open|^order|extended/u.test(
+            name,
+          ),
       });
       await ctx.close();
     }

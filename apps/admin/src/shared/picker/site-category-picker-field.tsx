@@ -12,6 +12,8 @@ export interface SiteCategory {
   readonly id: string;
   readonly parentId: string | null;
   readonly name: string;
+  /** Its address on the buyer site: `/c/<slug>`. */
+  readonly slug: string;
   /** Buyers see it in menus: switched on, with products on sale, below a parent they see. */
   readonly inMenu: boolean;
 }

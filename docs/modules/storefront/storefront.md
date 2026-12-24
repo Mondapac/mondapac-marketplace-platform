@@ -483,8 +483,8 @@ Design: popup-upgrade v3 (findings Y2 and Y15, john's Q1).
   together or the popup is dropped). The browser shows the first popup its memory allows (not
   closed within its rest, not used, not over its views). After the buyer closes any popup
   (close button, "No, thanks", Esc, backdrop, drag), no popup shows for 2 days (`localStorage`
-  `mp-popup-rest` = closedAt; `GLOBAL_REST_DAYS`; the button does not start it). The rest becomes
-  a Market setting in PR 2.4.
+  `mp-popup-rest` = closedAt; the button does not start it). The rest is a Market setting since
+  PR 2.4.
 - Modal and phone sheet: the offer's big number as a pill under the text; the button, "No, thanks"
   and the terms line (13 px, main text colour) sit in a part that never scrolls; only the picture
   and text scroll. Under 700 px height the picture is at most 96 px and the text three lines; under
@@ -556,6 +556,33 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
 - Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
 
+## Popup upgrade PR 2.4: settings (24 Dec 2026)
+
+Design: popup-upgrade v3, section 6.4. Admin: Content › Popups › Settings.
+
+- One set per Market, insert-only in `storefront.popup_settings_versions` (the newest version counts;
+  no row means the defaults): popups on, rest 2 days (0 to 30), no hold while the cart has items.
+- API, each route with its own key: `GET storefront/admin/popup-settings` (`storefront.popup.read`);
+  `POST …/turn-off` (`storefront.popup.pause`, takes no version, so an emergency stop never fails on
+  another admin's save); `POST …/turn-on` and `PUT …` for the rest and the cart rule
+  (`storefront.popup.approve`, `expectedVersion`, 409 `storefront.conflict`). The design names keys for
+  the switch only; the approve key for the two rules is this PR's choice, as they change what buyers
+  see. A change that changes nothing makes no version. Audited as `storefront.popup-settings.changed`
+  with the values before and after.
+- Off: `GET storefront/popup` answers no popup without reading any, and `StorefrontFacade` and the
+  popups' own states do not change. Buyers follow within 60 seconds: the API's 10-second copy of the
+  settings counts inside the answer's max-age. A popup already open stays open until the buyer closes
+  it. Settings that cannot be read mean no popup, and that answer is not cached.
+- Buyer site: the answer carries `globalRestDays` and `holdWithCart`; the browser applies both, so the
+  answer stays free of buyer data. The rest is counted from the last close with today's number, so a
+  shorter rest helps buyers who are already resting. While the cart has not been read yet, it counts
+  as holding. A buyer site or API of the version before falls back to 2 days and no hold.
+- Preview ignores the settings: it shows the popup also while popups are off.
+- Admin: one Save sends off first, then the rules, and on last. The list shows a warning bar while
+  popups are off.
+- Not here: the approve, resume and bulk messages still say buyers see the popup within a minute while
+  popups are off (`FE-20261224-popup-messages-while-off`).
+
 ## Popup upgrade PR 3.1: the new editor and top bar alignment (23 Dec 2026)
 
 Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 Dec on alignment.
@@ -574,8 +601,31 @@ Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 D
   template never holds an amount, percentage or date; a number typed in a text gets a warning.
 - How often has presets (Gentle 1 view and 14 days, Normal 3 and 7, Persistent 5 and 3); they only
   fill `maxViews` and `restDays`, and any other pair reads as Custom. No new field in the API.
-- Not here: pickers for categories, products and button paths (PR 3.2). The end that follows the
-  offer and the order among live popups came with PR 3.4, below.
+- Not here: pickers for categories, products and button paths (PR 3.2, below). The end that follows
+  the offer and the order among live popups came with PR 3.4, below.
+
+## Popup upgrade PR 3.2: pages, areas and the button picked by name (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API change, no migration.
+
+- **Where**: Every page, or Chosen pages: the home page, every category or product page, and single
+  categories and products from the shared `PickerField`, each with its name and path. A category that
+  is added includes its subcategories until that is turned off. The form still holds the API's rows
+  (`targeting.pages`, 1 to 10); `popup-pages.ts` reads and changes them, and their order is no change.
+- A wider choice (every page, every category page) takes the single ones it covers out; undoing it
+  before the page is left gives them back.
+- Stores and landing pages are not offered (Y5); what an old draft holds is listed and can only be
+  removed. PR 4.1 adds their pickers (`StorePickerField`, `PagePickerField`).
+- **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
+  `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
+  and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
+  `popup-form.ts`) to codes when it turns areas on.
+- **Summary sentence** (`PopupWhereSummary`): where buyers see the popup, on which devices and in which
+  areas, or why they would not see it. It names only pages the site serves.
+- **Button opens**: a page, a category, a product, or a typed address of this site. Only the path is
+  kept (`/c/<slug>`, `/p/<id>`; the site adds the product's name), and the kind is read back from it.
+  Pages come from `GET storefront/admin/link-pages`, which asks `storefront.mega-menu.edit`: a popup
+  editor without that key types the address (`FE-20261223-popup-button-pages-key`).
 
 ## Popup upgrade PR 3.4: the Order card and an end that follows the offer (24 Dec 2026)
 

@@ -163,7 +163,7 @@ describe('a new popup', () => {
     expect(part(/^Where.*1 problem/u)).toBeTruthy();
     expect(part(/^Offer.*complete/u)).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByLabelText('Internal name'));
-    expect(screen.getByText(/Enter the category\./u)).toBeTruthy();
+    expect(screen.getByText(/Choose the category/u)).toBeTruthy();
   });
 });
 

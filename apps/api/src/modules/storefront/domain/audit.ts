@@ -330,6 +330,26 @@ export const StorefrontPopupArchived = defineAuditAction({
   after: { wasApproved: auditField.boolean() },
 });
 
+/** The audit target type of the popup settings (one set per Market). */
+export const STOREFRONT_POPUP_SETTINGS_TARGET = 'storefront.popup-settings';
+
+const POPUP_SETTINGS_VALUES = {
+  version: auditField.integer(),
+  enabled: auditField.boolean(),
+  restDays: auditField.integer(),
+  holdWithCart: auditField.boolean(),
+};
+
+/** An admin turned the popups of the Market off or on, or changed their rest or cart rule. */
+export const StorefrontPopupSettingsChanged = defineAuditAction({
+  action: 'storefront.popup-settings.changed',
+  targetType: STOREFRONT_POPUP_SETTINGS_TARGET,
+  targetId: auditField.enumOf(['popup-settings'] as const),
+  actors: ['authenticated'],
+  before: POPUP_SETTINGS_VALUES,
+  after: POPUP_SETTINGS_VALUES,
+});
+
 /** The audit target type of a popup preview link (its own id; the link may show an unsaved form). */
 export const STOREFRONT_POPUP_PREVIEW_TARGET = 'storefront.popup-preview';
 
@@ -962,6 +982,7 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontPopupResumed,
   StorefrontPopupArchived,
   StorefrontPopupPreviewStarted,
+  StorefrontPopupSettingsChanged,
   StorefrontShowcaseCreated,
   StorefrontShowcaseDraftChanged,
   StorefrontShowcasePublished,

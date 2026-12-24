@@ -1,34 +1,65 @@
 'use client';
 
-import { Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
+import { CheckboxRow, Select, SwitchRow } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { EditorCard, type PopupSectionProps } from './popup-fields.tsx';
-import { newRow, type FieldCode, type PageRow, type RowErrors } from './popup-form.ts';
+import { useRef } from 'react';
+import { PickedList } from '../../shared/picker/picked-list.tsx';
+import { useRowSource } from '../../shared/picker/picker-lookup.ts';
+import { PRODUCTS, ProductRowsPickerField } from '../../shared/picker/product-picker-field.tsx';
+import { ServiceAreaPickerField } from '../../shared/picker/service-area-picker-field.tsx';
+import {
+  SiteCategoryPickerField,
+  type SiteCategories,
+} from '../../shared/picker/site-category-picker-field.tsx';
+import { shortId } from '../../shared/short-id.ts';
+import { EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
+import { areaIds, newRow, type PageRow, type RowErrors } from './popup-form.ts';
+import { pagesView, withPicks, withWhole, type PickedScope } from './popup-pages.ts';
 import {
   AREAS_SERVED,
   DEVICES,
+  MAX_AREAS,
   MAX_PAGES,
-  PAGE_SCOPES,
-  SCOPES_WITH_ID,
   UNSERVED_PAGE_SCOPES,
 } from './popup-types.ts';
+import { PopupWhereSummary } from './popup-where-summary.tsx';
 
-/** "Where and to whom": the devices, the delivery areas and the pages of the buyer site. */
+/**
+ * "Where and to whom": the pages of the buyer site, picked by name, the devices and the delivery
+ * areas, with one sentence under them that says what buyers get (popup upgrade PR 3.2).
+ */
 export function PopupWhereSection({
   form,
   errorOf,
   change,
   rowErrors,
   disabled,
-  changeRow,
+  categories,
+  changePages,
 }: PopupSectionProps & {
   readonly rowErrors: RowErrors;
   readonly disabled: boolean;
-  readonly changeRow: (key: string, patch: Partial<PageRow>) => void;
+  /** The buyer site's tree, held by the editor. */
+  readonly categories: SiteCategories;
+  /** Changes the pages and clears the problems of the rows that changed. */
+  readonly changePages: (pages: readonly PageRow[]) => void;
 }) {
   const t = useTranslations('content.popups.editor');
+  const view = pagesView(form.pages);
+  const productIds = view.products.map((row) => row.scopeId);
+  const products = useRowSource(productIds, PRODUCTS);
+
   return (
     <EditorCard section="where" title={t('section.where')}>
+      <PagesFields
+        pages={form.pages}
+        error={errorOf('pages')}
+        rowErrors={rowErrors}
+        disabled={disabled}
+        categories={categories}
+        products={products}
+        onChange={changePages}
+      />
       <Select
         label={t('devices')}
         value={form.devices}
@@ -42,148 +73,259 @@ export function PopupWhereSection({
           )
         }
       />
-      <p className="text-sm text-fg-muted">{t('audience-note')}</p>
-      <TextAreaField
-        label={t('areas')}
-        optionalLabel={t('optional')}
-        rows={2}
-        value={form.areas}
-        spellCheck={false}
-        // The buyer site does not use areas yet (Y5): off with the reason; an old draft
-        // that names areas keeps the field open so they can be cleared.
-        disabled={!AREAS_SERVED && form.areas.trim() === ''}
+      <AreasField
+        areas={areaIds(form.areas)}
         error={errorOf('areas')}
-        help={
-          AREAS_SERVED
-            ? t('areas-help')
-            : t(form.areas.trim() === '' ? 'areas-not-served' : 'areas-not-served-clear')
-        }
-        onChange={(event) => change({ areas: event.target.value }, 'areas')}
+        disabled={disabled}
+        onChange={(areas) => change({ areas: areas.join('\n') }, 'areas')}
       />
-      <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
-        <legend className="mb-1 p-0 text-sm font-medium text-fg">{t('pages')}</legend>
-        <p className="text-sm text-fg-muted">{t('pages-help')}</p>
-        {errorOf('pages') === undefined ? null : (
-          <p role="alert" className="text-sm text-critical-fg">
-            {errorOf('pages')}
-          </p>
-        )}
-        {form.pages.map((row, index) => (
-          <PageRowEditor
-            key={row.key}
-            row={row}
-            index={index}
-            count={form.pages.length}
-            error={rowErrors[row.key]}
-            disabled={disabled}
-            onChange={(patch) => changeRow(row.key, patch)}
-            onRemove={() =>
-              change({ pages: form.pages.filter((each) => each.key !== row.key) }, 'pages')
-            }
-          />
-        ))}
-        {!disabled && form.pages.length < MAX_PAGES ? (
-          <button
-            type="button"
-            onClick={() => change({ pages: [...form.pages, newRow('all')] }, 'pages')}
-            className="self-start rounded-md border border-line-control bg-surface px-3 py-1.5 text-sm font-medium text-link hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            {t('add-page')}
-          </button>
-        ) : null}
-      </fieldset>
+      <p className="m-0 text-sm text-fg-muted">{t('audience-note')}</p>
+      <PopupWhereSummary
+        form={form}
+        categories={categories}
+        productNameOf={(id) => products.rowOf(id)?.name ?? null}
+      />
     </EditorCard>
   );
 }
 
-function PageRowEditor({
-  row,
-  index,
-  count,
+function PagesFields({
+  pages,
+  error,
+  rowErrors,
+  disabled,
+  categories,
+  products,
+  onChange,
+}: {
+  readonly pages: readonly PageRow[];
+  readonly error: string | undefined;
+  readonly rowErrors: RowErrors;
+  readonly disabled: boolean;
+  readonly categories: SiteCategories;
+  readonly products: Parameters<typeof ProductRowsPickerField>[0]['rows'];
+  readonly onChange: (pages: readonly PageRow[]) => void;
+}) {
+  const t = useTranslations('content.popups.editor');
+  const box = useRef<HTMLFieldSetElement>(null);
+  const view = pagesView(pages);
+  // The rows a wider choice took out, given back when it is turned off again.
+  const before = useRef<Partial<Record<'all' | PickedScope, readonly PageRow[]>>>({});
+
+  const chooseEvery = (every: boolean) => {
+    if (every === view.every) return;
+    if (every) {
+      before.current.all = pages;
+      onChange([newRow('all'), ...view.unserved]);
+      return;
+    }
+    const kept = pages.filter((row) => row.scope !== 'all');
+    const served = kept.some((row) => !view.unserved.includes(row));
+    const back = served
+      ? []
+      : (before.current.all ?? []).filter((row) => !UNSERVED_PAGE_SCOPES.includes(row.scope));
+    onChange([...(served || back.length > 0 ? back : [newRow('home')]), ...kept]);
+  };
+  const chooseWhole = (scope: 'home' | PickedScope, on: boolean) => {
+    const next = withWhole(pages, scope, on);
+    if (scope === 'home') {
+      onChange(next);
+      return;
+    }
+    const picks = scope === 'category' ? view.categories : view.products;
+    if (on) before.current[scope] = picks;
+    onChange(on || picks.length > 0 ? next : [...next, ...(before.current[scope] ?? [])]);
+  };
+
+  const problemOf = (rows: readonly (PageRow | undefined)[]) =>
+    rows.map((row) => (row === undefined ? undefined : rowErrors[row.key])).find(Boolean);
+  const categoryProblem = problemOf([view.waiting, ...view.categories]);
+  const wholeProblem =
+    error ??
+    (problemOf(
+      pages.filter((row) => ![...view.categories, ...view.products, view.waiting].includes(row)),
+    ) === undefined
+      ? undefined
+      : t('error.pages-row'));
+  // At least two, so the field stays a list; the form itself refuses more pages than fit.
+  const maxOf = (picked: number) => Math.max(2, MAX_PAGES - pages.length + picked);
+  const covers = (scope: PickedScope) => view.whole.includes(scope);
+
+  return (
+    <fieldset ref={box} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+      <legend className="sr-only">{t('pages')}</legend>
+      <RadioCards
+        legend={t('pages')}
+        value={view.every ? 'every' : 'chosen'}
+        options={(['every', 'chosen'] as const).map((value) => ({
+          value,
+          label: t(`pages-option.${value}`),
+          help: t(`pages-option-help.${value}`),
+        }))}
+        onChange={(value) => chooseEvery(value === 'every')}
+      />
+      {wholeProblem === undefined ? null : (
+        <p role="alert" className="m-0 text-sm text-critical-fg">
+          {wholeProblem}
+        </p>
+      )}
+      {view.every ? null : (
+        <>
+          <div className="flex min-w-0 flex-col gap-2">
+            {(['home', 'category', 'product'] as const).map((scope) => (
+              <CheckboxRow
+                key={scope}
+                touch
+                label={t(`whole.${scope}`)}
+                checked={view.whole.includes(scope)}
+                disabled={disabled}
+                // The first of them takes the focus after a refused save.
+                aria-invalid={error !== undefined && scope === 'home' ? true : undefined}
+                onChange={(event) => chooseWhole(scope, event.target.checked)}
+              />
+            ))}
+          </div>
+          {covers('category') && view.categories.length === 0 ? null : (
+            <SiteCategoryPickerField
+              label={t('categories')}
+              help={t('categories-help')}
+              error={
+                categoryProblem === undefined
+                  ? undefined
+                  : t(
+                      categoryProblem === 'required'
+                        ? 'error.category-required'
+                        : 'error.pages-row',
+                    )
+              }
+              ids={view.categories.map((row) => row.scopeId)}
+              max={maxOf(view.categories.length)}
+              ordered={false}
+              disabled={disabled}
+              categories={categories}
+              rowBody={(id) => {
+                const row = view.categories.find((each) => each.scopeId === id);
+                return row === undefined ? null : (
+                  <div role="group" aria-label={categories.rowOf(id)?.name ?? shortId(id)}>
+                    <SwitchRow
+                      label={t('subcategories')}
+                      checked={row.includeSubcategories}
+                      disabled={disabled}
+                      onCheckedChange={(includeSubcategories) =>
+                        onChange(
+                          pages.map((each) =>
+                            each === row ? { ...row, includeSubcategories } : each,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                );
+              }}
+              onChange={(ids) => onChange(withPicks(pages, 'category', ids))}
+            />
+          )}
+          {covers('product') && view.products.length === 0 ? null : (
+            <ProductRowsPickerField
+              label={t('products')}
+              error={problemOf(view.products) === undefined ? undefined : t('error.pages-row')}
+              ids={view.products.map((row) => row.scopeId)}
+              max={maxOf(view.products.length)}
+              ordered={false}
+              disabled={disabled}
+              rows={products}
+              onChange={(ids) => onChange(withPicks(pages, 'product', ids))}
+            />
+          )}
+        </>
+      )}
+      {view.unserved.length === 0 ? (
+        <p className="m-0 text-sm text-fg-muted">{t('pages-help')}</p>
+      ) : (
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="m-0 text-sm text-attention-fg">{t('scope-not-served-note')}</p>
+          <PickedList
+            rows={view.unserved.map((row) => ({
+              value: row.key,
+              label: t(`unserved.${row.scope === 'seller' ? 'seller' : 'landing'}`, {
+                id: shortId(row.scopeId),
+              }),
+              note: t('not-on-site'),
+            }))}
+            ordered={false}
+            disabled={disabled}
+            emptyFocus={box}
+            onChange={(keys) =>
+              onChange(
+                pages.filter((row) => !view.unserved.includes(row) || keys.includes(row.key)),
+              )
+            }
+          />
+        </div>
+      )}
+    </fieldset>
+  );
+}
+
+/**
+ * The delivery areas. The buyer site does not use them yet (Y5): the field is off with the reason,
+ * and areas an old draft holds can only be taken out. PR 4.2 turns the picker on.
+ */
+function AreasField({
+  areas,
   error,
   disabled,
   onChange,
-  onRemove,
 }: {
-  readonly row: PageRow;
-  readonly index: number;
-  readonly count: number;
-  readonly error: FieldCode | undefined;
+  readonly areas: readonly string[];
+  readonly error: string | undefined;
   readonly disabled: boolean;
-  readonly onChange: (patch: Partial<PageRow>) => void;
-  readonly onRemove: () => void;
+  readonly onChange: (areas: readonly string[]) => void;
 }) {
   const t = useTranslations('content.popups.editor');
-  const needsId = SCOPES_WITH_ID.includes(row.scope);
-  const errorText =
-    error === undefined
-      ? undefined
-      : error === 'required'
-        ? t(row.scope === 'category' ? 'error.category-required' : 'error.scope-id-required')
-        : error === 'duplicate'
-          ? t('error.page-duplicate')
-          : t('error.scope-id-format');
+  const box = useRef<HTMLDivElement>(null);
+  if (AREAS_SERVED) {
+    return (
+      <ServiceAreaPickerField
+        label={t('areas')}
+        help={t('areas-help')}
+        error={error}
+        ids={areas}
+        max={MAX_AREAS}
+        ordered={false}
+        disabled={disabled}
+        onChange={onChange}
+      />
+    );
+  }
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-md border border-line p-3">
-      <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-        <Select
-          label={t('page-scope', { n: index + 1 })}
-          value={row.scope}
-          options={PAGE_SCOPES.map((scope) =>
-            UNSERVED_PAGE_SCOPES.includes(scope)
-              ? {
-                  value: scope,
-                  label: t('scope-not-served', { scope: t(`scope.${scope}`) }),
-                  disabled: true,
-                }
-              : { value: scope, label: t(`scope.${scope}`) },
-          )}
-          onChange={(event) => {
-            const next = PAGE_SCOPES.find((candidate) => candidate === event.target.value);
-            onChange({ scope: next ?? 'home', scopeId: '', includeSubcategories: false });
-          }}
-        />
-        {needsId ? (
-          <TextField
-            label={t(`scope-id.${row.scope}`)}
-            optionalLabel={
-              row.scope === 'product' || (row.scope === 'category' && !row.includeSubcategories)
-                ? t('optional')
-                : undefined
-            }
-            value={row.scopeId}
-            autoComplete="off"
-            spellCheck={false}
-            error={errorText}
-            help={t('scope-id-help')}
-            onChange={(event) => onChange({ scopeId: event.target.value })}
-          />
-        ) : null}
-      </div>
-      {row.scope === 'category' && (row.scopeId.trim() !== '' || row.includeSubcategories) ? (
-        <SwitchRow
-          label={t('subcategories')}
-          checked={row.includeSubcategories}
-          onCheckedChange={(checked) => onChange({ includeSubcategories: checked })}
-        />
-      ) : null}
-      {UNSERVED_PAGE_SCOPES.includes(row.scope) ? (
-        <p className="text-sm text-attention-fg">{t('scope-not-served-note')}</p>
-      ) : null}
-      {!needsId && errorText !== undefined ? (
-        <p role="alert" className="text-sm text-critical-fg">
-          {errorText}
+    <div ref={box} role="group" aria-label={t('areas')} className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-sm font-medium text-fg">{t('areas')}</span>
+      <p
+        data-empty-focus
+        tabIndex={-1}
+        className={`m-0 text-sm outline-none ${areas.length === 0 ? 'text-fg-muted' : 'text-attention-fg'}`}
+      >
+        {t(areas.length === 0 ? 'areas-not-served' : 'areas-not-served-clear')}
+      </p>
+      {error === undefined ? null : (
+        <p role="alert" className="m-0 text-sm text-critical-fg">
+          {error}
         </p>
-      ) : null}
-      {!disabled && count > 1 ? (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="self-start text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          {t('remove-page', { n: index + 1 })}
-        </button>
-      ) : null}
+      )}
+      {areas.length === 0 ? null : (
+        <PickedList
+          rows={areas.map((id) => ({
+            value: id,
+            label: t('area-unnamed', { id: shortId(id) }),
+            note: t('not-on-site'),
+          }))}
+          ordered={false}
+          disabled={disabled}
+          emptyFocus={box}
+          onChange={onChange}
+        />
+      )}
     </div>
   );
 }

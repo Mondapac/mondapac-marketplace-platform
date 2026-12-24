@@ -6,7 +6,7 @@ import { useId } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
-import { useSiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import {
   draftToApprove,
@@ -16,42 +16,21 @@ import {
 } from './popup-changes.ts';
 import { IMAGE_KEYS, popupOfferKey, type PopupDetail, type PopupPage } from './popup-types.ts';
 
-type NameOf = (id: string) => string | null;
-interface Props {
-  readonly popup: PopupDetail;
-  readonly zone: string;
-}
-
 /**
  * What the draft changes against the approved version, field by field, or everything it holds when
- * no version was approved yet. The names of categories and products are read only when a page names
- * one; until then, or when they cannot be read, the end of the id stands in.
+ * no version was approved yet. Product names are read only when a page names one; until a name is
+ * here, or when it cannot be read, the end of the id stands in.
  */
-export function PopupReviewChanges(props: Props) {
-  const names = [props.popup.draft, props.popup.live].some((version) =>
-    version?.targeting?.pages.some((page) => page.scope === 'category' && page.scopeId !== null),
-  );
-  return names ? (
-    <WithCategoryNames {...props} />
-  ) : (
-    <ChangesList {...props} categoryNameOf={() => null} />
-  );
-}
-
-function WithCategoryNames(props: Props) {
-  const categories = useSiteCategories();
-  return (
-    <ChangesList
-      {...props}
-      categoryNameOf={(id) => {
-        const row = categories.rowOf(id);
-        return row === null ? null : [...categories.pathOf(id), row.name].join(' › ');
-      }}
-    />
-  );
-}
-
-function ChangesList({ popup, zone, categoryNameOf }: Props & { readonly categoryNameOf: NameOf }) {
+export function PopupReviewChanges({
+  popup,
+  zone,
+  categories,
+}: {
+  readonly popup: PopupDetail;
+  readonly zone: string;
+  /** The buyer site's tree, held by the editor: the names of the categories a page names. */
+  readonly categories: SiteCategories;
+}) {
   const t = useTranslations('content.popups.review');
   const te = useTranslations('content.popups.editor');
   const toffer = useTranslations('content.popups.offer');
@@ -67,11 +46,15 @@ function ChangesList({ popup, zone, categoryNameOf }: Props & { readonly categor
   const products = useRowLookup([...new Set(productIds)], PRODUCTS);
   if (draft === null) return null;
 
+  const categoryNameOf = (id: string): string | null => {
+    const row = categories.rowOf(id);
+    return row === null ? null : [...categories.pathOf(id), row.name].join(' › ');
+  };
   const pageOf = (page: PopupPage): string => {
     if (page.scopeId === null) {
       return page.scope === 'category' || page.scope === 'product'
         ? t(`every.${page.scope}`)
-        : te(`scope.${page.scope}`);
+        : t(`scope.${page.scope}`);
     }
     const name =
       page.scope === 'category'
@@ -80,7 +63,7 @@ function ChangesList({ popup, zone, categoryNameOf }: Props & { readonly categor
           ? (products.rowOf(page.scopeId)?.name ?? null)
           : null;
     const named = t('page', {
-      scope: te(`scope.${page.scope}`),
+      scope: t(`scope.${page.scope}`),
       name: name ?? `…${shortId(page.scopeId)}`,
     });
     return page.includeSubcategories ? t('with-subcategories', { page: named }) : named;

@@ -4,6 +4,7 @@ import { Banner, Button, CheckboxRow, Dialog } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
+import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { draftToApprove } from './popup-changes.ts';
 import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView } from './popup-dialogs.tsx';
@@ -25,6 +26,7 @@ export function PopupReviewDialog({
   open,
   popup,
   zone,
+  categories,
   csrfToken,
   onClose,
   onDone,
@@ -33,6 +35,8 @@ export function PopupReviewDialog({
   readonly open: boolean;
   readonly popup: PopupDetail;
   readonly zone: string;
+  /** The buyer site's tree, held by the editor: the names of the categories a page names. */
+  readonly categories: SiteCategories;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onDone: (detail: PopupDetail) => void;
@@ -148,7 +152,7 @@ export function PopupReviewDialog({
                 {t('preview')}
               </Button>
             </div>
-            <PopupReviewChanges popup={popup} zone={zone} />
+            <PopupReviewChanges popup={popup} zone={zone} categories={categories} />
             {draftOffer === undefined ? null : <PopupOfferState view={draftOffer} zone={zone} />}
             <section aria-labelledby={checksId} className="flex flex-col gap-2">
               <h3 id={checksId} className="text-sm font-semibold text-fg">
