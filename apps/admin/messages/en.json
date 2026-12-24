@@ -6302,7 +6302,7 @@
         },
         "audience-note": "Everyone sees it. Narrowing it to first-time or returning customers is planned.",
         "areas": "Delivery areas",
-        "areas-help": "Leave empty for every area. With areas chosen, only buyers whose Deliver to postcode is in one of them, and is delivered to, see the popup.",
+        "areas-help": "Leave empty for every area. Otherwise only buyers whose Deliver to postcode is in a chosen area see it.",
         "pages": "Pages",
         "pages-help": "Never on the cart, checkout, sign-in, account or legal pages.",
         "subcategories": "Include subcategories",
@@ -6499,6 +6499,7 @@
         "categories-help": "A category you add includes its subcategories until you turn that off.",
         "summary": {
           "shown": "Shows on {pages}, on {devices}, {areas}.",
+          "old-areas": "Buyers do not see this popup: its delivery area was saved in an old form. Remove it and pick the area again by name.",
           "page": {
             "home": "the home page",
             "every-category": "every category page",

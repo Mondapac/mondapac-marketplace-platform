@@ -57,11 +57,11 @@ export function PopupReviewChanges({
   const products = useRowLookup(idsOf('product'), PRODUCTS);
   const stores = useRowLookup(idsOf('seller'), storeReads(csrfToken));
   const landings = useRowLookup(idsOf('landing'), LANDING_PAGES);
-  if (draft === null) return null;
-
   const { areaNameOf } = useServiceAreas(
     [live, draft].some((version) => (version?.targeting?.areas.length ?? 0) > 0),
   );
+  if (draft === null) return null;
+
   const categoryNameOf = (id: string): string | null => {
     const row = categories.rowOf(id);
     return row === null ? null : [...categories.pathOf(id), row.name].join(' › ');

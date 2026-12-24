@@ -134,6 +134,20 @@ describe('where a popup shows', () => {
     expect((await saved()).targeting).toMatchObject({ areas: ['greater-brisbane', 'gold-coast'] });
   });
 
+  it('does not count an area saved in the old form, and says so when there is no other', async () => {
+    const detail = popup([page('home')]);
+    const aimed = (...areas: string[]): PopupDetail => ({
+      ...detail,
+      draft: { ...detail.draft!, targeting: { ...detail.draft!.targeting!, areas } },
+    });
+    edit(aimed('greater-brisbane', uuid(71)));
+    expect(summary()).toMatch(/in 1 delivery area\.$/u);
+    expect(await screen.findByRole('button', { name: /^Remove Area …/u })).toBeTruthy();
+    cleanup();
+    edit(aimed(uuid(71)));
+    expect(summary()).toMatch(/^Buyers do not see this popup: its delivery area/u);
+  });
+
   it('names the saved pages in the fields and in one sentence', async () => {
     edit(popup([page('home'), page('category', LAMB, true), page('product', SHOULDER)]));
     await waitFor(() =>

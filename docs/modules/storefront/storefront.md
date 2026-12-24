@@ -814,7 +814,8 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
   book, the checkout and Deliver to use as well, so infrastructure logs must not keep that query.
   The popup read and its cache only know the area code.
 - A place chosen on a page counts from the next page view.
-- **Admin**: Delivery areas are picked by name in Where; the summary counts them and the Review dialog
+- **Admin**: Delivery areas are picked by name in Where; the summary counts them (an area saved as a UUID
+  does not count, and alone it reads as not shown) and the Review dialog
   names them. The names come from `GET sellers/admin/service-areas`, which asks `sellers.seller.view`:
   without that key they do not load (`FE-20261223-popup-button-pages-key`).
 - Deferred: an area archived after the approval gives no `target-gone` attention

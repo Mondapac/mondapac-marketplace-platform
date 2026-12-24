@@ -100,8 +100,14 @@ describe('popup editor: an area saved before areas had codes', () => {
       ),
     );
     expect(screen.getByText('Buyers do not see this popup everywhere it is aimed')).toBeTruthy();
-    expect(screen.getByText(/^Shows on the home page, .* in 1 delivery area\.$/u)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: `Remove Area ${OLD_AREA}` }));
+    expect(
+      screen.getByText(
+        /^Buyers do not see this popup: its delivery area was saved in an old form/u,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Remove Area …${OLD_AREA.slice(-8).toUpperCase()}` }),
+    );
     expect(screen.getByText(/^Shows on the home page, .* in every area\.$/u)).toBeTruthy();
   });
 });

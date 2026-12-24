@@ -5,10 +5,15 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { AREAS_PATH, type AreaNames, type AreaRow } from '../../service-area-names/types.ts';
+import { shortId } from '../short-id.ts';
 import { PickerField, type PickerFieldProps } from './picker-field.tsx';
 
 const nameOf = (area: AreaRow, language: string): string =>
   area.names[language]?.name ?? area.names['en']?.name ?? area.code;
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
+/** Whether an area was saved as a UUID, before areas were named by their code: no buyer is in it. */
+export const isOldArea = (code: string): boolean => UUID.test(code);
 
 /** The Market's service areas, read once while `wanted`; the list is short, so it is read whole. */
 export function useServiceAreas(wanted = true) {
@@ -63,7 +68,7 @@ export function ServiceAreaPickerField(field: Omit<PickerFieldProps, 'kind' | 's
         optionOf: (code) =>
           offered.find((option) => option.value === code) ?? {
             value: code,
-            label: t('area.unnamed', { code }),
+            label: t('area.unnamed', { code: isOldArea(code) ? `…${shortId(code)}` : code }),
             ...(areas === null ? {} : { note: t('area.removed') }),
           },
         offered,

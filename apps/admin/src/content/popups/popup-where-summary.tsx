@@ -2,6 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { shortId } from '../../shared/short-id.ts';
+import { isOldArea } from '../../shared/picker/service-area-picker-field.tsx';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { areaCodes, type PopupFormState } from './popup-form.ts';
 import { pagesView } from './popup-pages.ts';
@@ -29,7 +30,9 @@ export function PopupWhereSummary({
   const tpicker = useTranslations('picker');
   const locale = useLocale();
   const view = pagesView(form.pages);
-  const areas = areaCodes(form.areas).length;
+  const aimed = areaCodes(form.areas);
+  // An area in the old form holds no buyer: it does not count, and alone it hides the popup.
+  const areas = aimed.filter((code) => !isOldArea(code)).length;
 
   const categoryOf = (id: string): string => {
     const row = categories.rowOf(id);
@@ -75,7 +78,8 @@ export function PopupWhereSummary({
         ),
       ];
 
-  const hidden = parts.length === 0 ? t('none') : null;
+  const hidden =
+    parts.length === 0 ? t('none') : aimed.length > 0 && areas === 0 ? t('old-areas') : null;
   return (
     <p
       data-where-summary
