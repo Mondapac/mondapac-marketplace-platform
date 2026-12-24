@@ -23,6 +23,7 @@ import { FakeCarrierProgress, FakeLabels, testReference } from '../support/order
 import { testOrderingPolicy } from '../support/ordering-policy';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { orderingShipmentsTestDatabaseUrl } from './test-database';
 
 // The admin Shipments list on PostgreSQL, as the application role, for both Market fixtures: only
 // paid orders' seller orders, the stages (to prepare, ready, shipped, delivered), the filters, the
@@ -67,7 +68,7 @@ describe.each(TEST_MARKETS)('admin shipment list in market %s (database)', (code
   let admin: CallContext;
 
   beforeAll(() => {
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: orderingShipmentsTestDatabaseUrl() });
     orders = new PrismaOrderRepository(db.service);
     reader = new PrismaAdminShipmentListReader(db.service);
     admin = testCallContext(
