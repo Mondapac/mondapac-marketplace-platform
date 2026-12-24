@@ -35,6 +35,7 @@ import { summaryOf } from '../domain/redemption';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
+import { PreviewOwnPromotion } from './use-cases/preview-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
 import { EditPromotion } from './use-cases/edit-promotion.use-case';
@@ -227,6 +228,32 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market 
     expect(
       await offPerLine(cart([line(RICE, 2000n), line(RICE, 2000n, SELLER_2), line(SOAP, 4000n)])),
     ).toEqual([200n, 0n, 0n]);
+  });
+
+  it('prices the sample sale of a seller on the goods of its category', async () => {
+    const line = (productId?: string) => ({
+      ...(productId === undefined ? {} : { productId }),
+      unitPriceMinor: '2000',
+      quantity: 1,
+    });
+    const discount = async (lines: object[]) => {
+      const result = await make(PreviewOwnPromotion).execute(seller, {
+        promotion: {
+          type: 'SELLER_SALE',
+          name: 'Pantry week',
+          funding: 'SELLER',
+          startsAt: T0.toString(),
+          reward: { kind: 'PERCENT', bps: 1000 },
+          categoryIds: [FOOD],
+        },
+        lines,
+      });
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      return result.value.discount;
+    };
+    // No product named: one the discount is for. A named one counts only when it is in the group.
+    expect(await discount([line()])).toBe(200n);
+    expect(await discount([line(RICE), line(SOAP)])).toBe(200n);
   });
 
   it("answers the signed-in customer's own checkout the same way", async () => {

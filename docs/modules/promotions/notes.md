@@ -789,7 +789,9 @@ a reward, a budget or a funding split.
 - The sellers page says nothing about an offer on a group ("has an offer" would need the products of
   every store): `FE-20261224-store-offers-goods-groups`.
 - The audit log keeps the kind of goods (`goodsTarget`), never which ones.
-- The seller panel (PR 0.6) can use `categoryIds` and `brandIds` as they are.
+- The seller API takes `categoryIds` and `brandIds`; the seller form does not offer them yet. The
+  seller panel shows such a discount but does not edit or duplicate it: saved from that form it
+  would cover every product of the shop. The approval queue names the goods of one too.
 - **Deploy and roll back.** Older code ignores a target kind it does not know, so it reads a group
   discount as a discount on every product. Create no group discount until every API and worker node
   runs this version. Before going back to an older version, pause every promotion that names a
