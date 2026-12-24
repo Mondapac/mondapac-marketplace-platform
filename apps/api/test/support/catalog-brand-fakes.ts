@@ -186,6 +186,15 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     return Promise.resolve();
   }
 
+  /** A stored translation, made from an older source text unless a fingerprint is given. */
+  seedText(brandId: string, locale: string, summary: string, sourceFingerprint = 'older'): void {
+    const at = Temporal.Instant.from('2026-12-24T00:00:00Z');
+    const own = this.texts.get(brandId) ?? new Map<string, BrandTextRecord>();
+    const updatedBy = '01990000-0000-7000-8000-0000000000a1' as Id<'Account'>;
+    own.set(locale, { locale, summary, sourceFingerprint, updatedAt: at, updatedBy });
+    this.texts.set(brandId, own);
+  }
+
   removeTexts(
     _market: MarketContext,
     brandId: Id<'Brand'>,
@@ -585,6 +594,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     if (brand === undefined || brand.status !== 'active') return Promise.resolve(null);
     return Promise.resolve({
       brand,
+      texts: this.#textsOf(brand.id).map(({ locale, summary }) => ({ locale, summary })),
       liveProductCount: this.liveCounts.get(`${market.marketId}:${brand.id}`) ?? 0,
     });
   }

@@ -230,6 +230,17 @@ The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 4.1
 - Near-duplicates among active brands (the Duplicates page) stay with
   `FE-20261219-brands-fuzzy-duplicates`.
 
+## Brands upgrade: the brand page of the buyer site (PR 3.3, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 3.3»). For the code:
+
+- `PublicBrandQuery` filters the translations with the platform token `MARKET_LOCALES` (`published`),
+  not with the catalogue's Market policy: `locales` there includes Draft languages.
+- The site picks the language in `brandOf` (`apps/web/src/storefront/brands.ts`). Do not add the
+  language to the path: the proxy asks the same path for the redirect and the two share the answer.
+- The focus point is `object-position` on `.br-cover img`; it is physical, so it does not flip in a
+  right-to-left page.
+
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);

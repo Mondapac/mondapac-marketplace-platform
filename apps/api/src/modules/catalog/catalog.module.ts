@@ -119,6 +119,7 @@ import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { CONTENT_LANGUAGES } from '../../platform/languages/content-languages';
+import { MARKET_LOCALES } from '../../platform/languages/market-locales';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import {
   ATTRIBUTE_REPOSITORY,
@@ -965,6 +966,7 @@ const PORT = {
   counterWindows: RATE_COUNTER_WINDOWS,
   policy: CATALOG_MARKET_POLICY,
   contentLanguages: CONTENT_LANGUAGES,
+  marketLocales: MARKET_LOCALES,
   reviewInputs: OFFER_REVIEW_INPUTS,
   referrals: OFFER_REVIEW_REFERRAL_STORE,
   editReview: OfferEditReview,
@@ -3128,6 +3130,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       brandReader: true,
       merges: true,
+      marketLocales: true,
       clock: true,
     }),
     useCaseProvider(PublicBrandsAzQuery, { unitOfWork: true, brandReader: true }),

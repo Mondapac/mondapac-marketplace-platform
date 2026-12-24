@@ -335,7 +335,10 @@ export class PrismaBrandReader implements BrandReader {
 
   async publicBySlug(market: MarketContext, slug: string): Promise<PublicBrandRecord | null> {
     const tx = this.prisma.tx(market);
-    const row = await tx.catalogBrand.findFirst({ where: { slug, status: 'active' } });
+    const row = await tx.catalogBrand.findFirst({
+      where: { slug, status: 'active' },
+      include: { texts: { orderBy: { locale: 'asc' }, select: { locale: true, summary: true } } },
+    });
     if (row === null) return null;
     // Live in this Market: published, with a published revision and an Offer that is on sale. The
     // same facts the storefront reads decide an Offer's and a product's visibility.
@@ -348,7 +351,7 @@ export class PrismaBrandReader implements BrandReader {
         offers: { some: { marketId: market.marketId, status: 'published', listed: true } },
       },
     });
-    return { brand: brandStateOf(row), liveProductCount };
+    return { brand: brandStateOf(row), texts: row.texts, liveProductCount };
   }
 
   async mergedBySlug(market: MarketContext, slug: string): Promise<BrandState | null> {
