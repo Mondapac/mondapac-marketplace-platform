@@ -15,6 +15,7 @@ describe('seller settings map', () => {
           'store',
           [
             '/settings/store-profile',
+            '/settings/store-hours',
             '/settings/stock-locations',
             '/settings/order-alerts',
             '/settings/certificates',
@@ -70,9 +71,11 @@ describe('seller settings map', () => {
       'ordering.seller-order.view',
       'sellers.store-settings.edit',
     ]);
+    expect(view('store-hours')).toEqual(['sellers.store-hours.view']);
+    expect(manage('store-hours')).toEqual(['sellers.store-hours.manage']);
     expect(view('certificates')).toEqual(['certification.own-certificate.view']);
     expect(manage('certificates')).toEqual(['certification.own-certificate.manage']);
-    expect(settingsViewKeys).toHaveLength(10);
+    expect(settingsViewKeys).toHaveLength(11);
   });
 
   it('opens only the certificates before approval (FL1): every other page is setup-gated', () => {

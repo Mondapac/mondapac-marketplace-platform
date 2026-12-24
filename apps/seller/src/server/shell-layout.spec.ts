@@ -65,13 +65,13 @@ describe('(shell) layout', () => {
   });
 
   it('renders the panel for a signed-in visitor', async () => {
-    mocks.serverGet.mockResolvedValue({ kind: 'ok', body: { accountId: 'a' } });
+    mocks.serverGet.mockResolvedValue({ kind: 'ok', body: { accountId: 'a', permissionKeys: [] } });
     await expect(ShellLayout({ children: 'panel' })).resolves.toBe('panel');
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   it('reads the session with a deadline, so a hung API cannot leave a blank tab', async () => {
-    mocks.serverGet.mockResolvedValue({ kind: 'ok', body: { accountId: 'a' } });
+    mocks.serverGet.mockResolvedValue({ kind: 'ok', body: { accountId: 'a', permissionKeys: [] } });
     await ShellLayout({ children: 'panel' });
     expect(mocks.serverGet).toHaveBeenCalledWith('identity/seller/session', {
       timeoutMs: SESSION_READ_TIMEOUT_MS,

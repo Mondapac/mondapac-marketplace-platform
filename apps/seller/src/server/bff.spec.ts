@@ -1275,6 +1275,29 @@ describe('relay of the shop order alerts', () => {
   });
 });
 
+describe("relay of the store's opening hours", () => {
+  it.each([
+    ['GET', 200],
+    ['PUT', 200],
+    ['POST', 404],
+    ['DELETE', 404],
+  ])('%s answers %i', async (method, status) => {
+    const upstream = upstreamOk();
+    const answer = await relay(
+      config,
+      new Request('http://seller.localhost:3001/api/sellers/store-hours', {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      ['sellers', 'store-hours'],
+      upstream,
+    );
+    expect(answer.status).toBe(status);
+    expect(upstream).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+  });
+});
+
 describe('relay of phone notifications', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const send = async (method: string, extra: readonly string[] = []) => {

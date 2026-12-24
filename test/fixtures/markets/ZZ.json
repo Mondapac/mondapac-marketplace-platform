@@ -312,6 +312,18 @@
       "busyStepsMinutes": [10, 20],
       "closedDaysMax": 14
     },
+    "specialDayCalendar": {
+      "holidays": [
+        {
+          "date": "2027-01-11",
+          "name": "Harbour Day",
+          "note": "Half of the region",
+          "zones": ["Asia/Tokyo", "Pacific/Auckland"]
+        },
+        { "date": "2027-02-01", "name": "Zed Day", "zones": ["Asia/Tokyo"] }
+      ],
+      "occasions": ["Lantern week"]
+    },
     "approvalRequired": false,
     "businessIdentifier": {
       "scheme": "zz-corp-no",

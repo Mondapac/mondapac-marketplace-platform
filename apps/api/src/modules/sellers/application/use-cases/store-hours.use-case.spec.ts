@@ -44,6 +44,7 @@ import { StoreSchedules } from './store-schedules.use-case';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const BUSINESS_HOURS = { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' };
 const MARKET_HOURS: MarketHours = {
+  enabled: false,
   week: weekOfBusinessHours(BUSINESS_HOURS)!,
   acceptanceMinutes: 480,
 };
@@ -204,6 +205,26 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       ok: true,
       value: { version: 0, zone, week: null, marketWeek: MARKET_HOURS.week, specialDays: [] },
     });
+  });
+
+  it("carries the Market's switch, and the holidays of the store's zone from today on", async () => {
+    marketHours = { ...MARKET_HOURS, enabled: true };
+    const answer = await read.execute(mine, {});
+    if (!answer.ok) throw new Error(answer.error.code);
+    const all = markets.get(market.marketId).sellers!.specialDayCalendar;
+    const last = day(markets.get(market.marketId).sellers!.storeHours.daysAheadMax);
+    const expected = all.holidays.filter(
+      ({ date, zones: of }) => of.includes(zone) && date >= day(0) && date <= last,
+    );
+    expect(answer.value.enabled).toBe(true);
+    expect(answer.value.calendar.occasions).toEqual(all.occasions);
+    expect(answer.value.calendar.holidays.map(({ date }) => `${date}`)).toEqual(
+      expected.map(({ date }) => date),
+    );
+    expect(expected.length).toBeGreaterThan(0);
+
+    zones.set(me, 'Pacific/Chatham');
+    expect(await read.execute(mine, {})).toMatchObject({ value: { calendar: { holidays: [] } } });
   });
 
   it('saves the hours whole and audits them as numbers, the label only as changed', async () => {

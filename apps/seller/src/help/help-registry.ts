@@ -40,6 +40,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/value-suggestions/new', slug: 'value-suggestions-new' },
     { route: '/settings', slug: 'settings' },
     { route: '/settings/store-profile', slug: 'settings-store-profile' },
+    { route: '/settings/store-hours', slug: 'settings-store-hours' },
     { route: '/settings/stock-locations', slug: 'settings-stock-locations' },
     { route: '/settings/order-alerts', slug: 'settings-order-alerts' },
     { route: '/settings/certificates', slug: 'settings-certificates' },

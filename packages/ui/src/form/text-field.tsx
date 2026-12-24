@@ -7,6 +7,8 @@ export interface TextFieldProps extends Omit<
   'id' | 'aria-describedby' | 'aria-invalid'
 > {
   readonly label: string;
+  /** Keeps the label for screen readers only: one of several short fields a group label names. */
+  readonly hideFieldLabel?: boolean;
   /** Help text under the input. */
   readonly help?: ReactNode;
   /** Error text; setting it marks the field invalid. */
@@ -33,6 +35,7 @@ export interface TextFieldProps extends Omit<
 /** A labelled input with help and error text wired through aria-describedby (WCAG 2.2 AA). */
 export function TextField({
   label,
+  hideFieldLabel = false,
   help,
   error,
   showLabel,
@@ -75,7 +78,7 @@ export function TextField({
           {headAction}
         </div>
       ) : (
-        <label htmlFor={id} className="text-sm font-medium text-fg">
+        <label htmlFor={id} className={hideFieldLabel ? 'sr-only' : 'text-sm font-medium text-fg'}>
           {label}
           {optionalLabel ? (
             <span className="font-normal text-fg-muted"> ({optionalLabel})</span>

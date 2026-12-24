@@ -31,6 +31,7 @@ import type { StoreTextClaimCheck } from '../ports/store-text-claim-check';
 import { guarded } from '../store-settings/order-alerts';
 import {
   approvedZoneOf,
+  calendarOf,
   localDateAt,
   scheduleOf,
   storeHoursView,
@@ -148,8 +149,9 @@ export class StoreHoursSave extends UseCase<
     const parsed = parseStoreHours(input, limits, today);
     if (!parsed.ok) return refused(parsed.error);
     const wanted = parsed.value;
+    const calendar = calendarOf(this.deps.storeHoursLimits, market, zone, today, limits);
     const view = (version: number) =>
-      ok(storeHoursView(wanted, version, { zone, market: marketHours, limits }));
+      ok(storeHoursView(wanted, version, { zone, market: marketHours, limits, calendar }));
     if (sameStoreHours(read.value.stored, wanted)) return view(expectedVersion);
     // Both text checks run before the unit: the claim check opens one of its own.
     const texts = await this.labelProblems(context, input, wanted);

@@ -1569,6 +1569,10 @@ describe('loadMarketConfigs', () => {
         busyStepsMinutes: [15, 30, 45],
         closedDaysMax: 30,
       },
+      specialDayCalendar: {
+        holidays: [{ date: '2027-01-01', name: "New Year's Day", zones: ['Pacific/Auckland'] }],
+        occasions: ['Ramadan'],
+      },
       address: {
         fields: [
           { key: 'line1', labelKey: 'k.line1', required: true, maxLength: 120 },
@@ -1956,6 +1960,29 @@ describe('loadMarketConfigs', () => {
         'busy steps that do not rise',
         (c: typeof SELLERS) => void (c.storeHours.busyStepsMinutes = [30, 15]),
         /ascending/,
+      ],
+      [
+        'no special day calendar',
+        (c: typeof SELLERS) =>
+          void delete (c as { specialDayCalendar?: object }).specialDayCalendar,
+        /specialDayCalendar/,
+      ],
+      [
+        'a holiday that is no date',
+        (c: typeof SELLERS) => void (c.specialDayCalendar.holidays[0]!.date = '2027-02-30'),
+        /holidays/,
+      ],
+      [
+        'a holiday in a zone of another country',
+        (c: typeof SELLERS) =>
+          void (c.specialDayCalendar.holidays[0]!.zones = ['Australia/Brisbane']),
+        /Australia\/Brisbane does not belong/,
+      ],
+      [
+        'two holidays of one zone on one date',
+        (c: typeof SELLERS) =>
+          void c.specialDayCalendar.holidays.push({ ...c.specialDayCalendar.holidays[0]! }),
+        /two holidays/,
       ],
       [
         'more special periods than an audit row holds',
