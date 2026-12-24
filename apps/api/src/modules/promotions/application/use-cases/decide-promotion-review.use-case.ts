@@ -11,6 +11,8 @@ export class DecidePromotionReview extends UseCase<
     readonly reviewId?: unknown;
     readonly decision?: unknown;
     readonly promotionVersion?: unknown;
+    readonly rejectionReason?: unknown;
+    readonly rejectionNote?: unknown;
   },
   ReviewItem,
   PromotionsFailure
@@ -33,6 +35,8 @@ export class DecidePromotionReview extends UseCase<
       readonly reviewId?: unknown;
       readonly decision?: unknown;
       readonly promotionVersion?: unknown;
+      readonly rejectionReason?: unknown;
+      readonly rejectionNote?: unknown;
     },
   ): Promise<Result<ReviewItem, PromotionsFailure>> {
     return decideReview(this.deps, context, input);

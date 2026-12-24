@@ -48,6 +48,27 @@ export interface PromotionsCampaignFacade {
     context: CallContext,
     request: { readonly promotionIds: readonly Id<'Promotion'>[] },
   ): Promise<Result<readonly CampaignOffer[], CampaignOffersFailure>>;
+  /**
+   * What the platform paid through each named promotion so far, minor units, for the budget check
+   * of a campaign; one that is unknown is absent. The Market's system actor only. One read-only
+   * unit.
+   */
+  platformSpendOf(
+    context: CallContext,
+    request: { readonly promotionIds: readonly Id<'Promotion'>[] },
+  ): Promise<Result<ReadonlyMap<Id<'Promotion'>, bigint>, CampaignOffersFailure>>;
+  /**
+   * Pauses the named promotions that are live and the platform's own, because the budget of their
+   * campaign is used up; an admin starts them again. The Market's system actor only. A unit per
+   * promotion; one that is locked by another change is left for the next call.
+   */
+  stopForBudget(
+    context: CallContext,
+    request: {
+      readonly campaignId: Id<'Campaign'>;
+      readonly promotionIds: readonly Id<'Promotion'>[];
+    },
+  ): Promise<Result<{ readonly stopped: number }, CampaignOffersFailure>>;
 }
 
 /** Nest token of the {@link PromotionsCampaignFacade}, exported by `PromotionsModule`. */

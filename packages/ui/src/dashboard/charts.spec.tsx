@@ -333,6 +333,39 @@ describe('LineAreaChart', () => {
     expect(observed.length).toBe(2);
     expect(observed[1]!.isConnected).toBe(true);
   });
+  describe('fill', () => {
+    const tall = (height: number, fill: boolean) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(height);
+      const { container } = render(
+        <LineAreaChart
+          title="Fill"
+          points={[
+            { label: 'a', value: 1 },
+            { label: 'b', value: 3 },
+          ]}
+          seriesLabel="s"
+          formatValue={money}
+          labels={labels}
+          height={360}
+          fill={fill}
+        />,
+      );
+      vi.restoreAllMocks();
+      return container.querySelector('svg[data-chart]')!;
+    };
+    it('draws as tall as the room its card leaves, and never below its own height', () => {
+      expect(tall(620, true).getAttribute('height')).toBe('620');
+      cleanup();
+      expect(tall(120, true).getAttribute('height')).toBe('360');
+    });
+    it('does not hold its box open, so the chart can shrink again', () => {
+      expect(tall(620, true).getAttribute('class')).toContain('absolute');
+    });
+    it('keeps its own height without it', () => {
+      expect(tall(620, false).getAttribute('height')).toBe('360');
+    });
+  });
   it('prints axis text at a real 12 px', () => {
     const { container } = render(chart(false));
     const sizes = [...container.querySelectorAll('svg[data-chart] text')].map((t) =>
