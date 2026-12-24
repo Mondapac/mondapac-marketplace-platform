@@ -95,6 +95,11 @@ refuses or pays anything, and no partner is paid automatically.
   nothing is counted and no link is tied to an order; partner codes work, because the buyer typed
   them. The site asks for permission only while it is on (owner decision 24 Dec 2026: a separate
   switch in the cookie bar).
+- **Admin panel**: two sections on the page of a campaign (`apps/admin/src/marketing/campaign-links.tsx`),
+  read by the browser on their own, so a failure there leaves the rest of the page. Counting is a
+  switch per link that saves at once; the address of a link cannot be edited; a page address copied
+  from our own site loses its origin. The whole address needs the panel's `storefrontOrigin`; without
+  it the table shows `/go/<slug>`. Orders per link and partner come with the results of PR 4.4.
 
 ## Occasions
 

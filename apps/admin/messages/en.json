@@ -30278,11 +30278,13 @@
       },
       "campaigns-campaignId": {
         "title": "Campaign",
-        "about": "One campaign: its promotions and what is not ready yet, what it has spent, its goal and its time.",
+        "about": "One campaign: its promotions and what is not ready yet, its links and partner codes, what it has spent, its goal and its time.",
         "good": [
           "Spent here counts what the platform paid through a promotion while this campaign ran. The sellers’ part is not in it.",
           "The budget is checked every 5 minutes, so a campaign can go a little over it.",
           "Ending a campaign does not stop its promotions.",
+          "Openings are counted while the link is on and the campaign runs. They are numbers only: no buyer is stored.",
+          "An order counts for the partner whose code the buyer typed, else for the last campaign link they opened in the 7 days before.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
@@ -35434,6 +35436,103 @@
       "starts": "Starts",
       "ends": "Ends",
       "created": "Created"
+    },
+    "links": {
+      "title": "Campaign links",
+      "help": "One link for each place you post or print, so you can see which place brings buyers. A link always opens its page, also after the campaign.",
+      "not-counting": "Counting links is switched off in this market. Links open their page, but no openings or orders are counted.",
+      "unavailable": "The links and partner codes of this campaign can’t be read right now.",
+      "retry": "Try again",
+      "loading": "Loading links and partner codes",
+      "col": {
+        "link": "Link",
+        "page": "Opens page",
+        "opens": "Openings",
+        "counts": "Counting",
+        "partner": "Partner",
+        "code": "Code",
+        "promotion": "Promotion"
+      },
+      "counts-for": "Count {name}",
+      "on": "On",
+      "off": "Off",
+      "turned-on": "{name} is counted again",
+      "turned-off": "{name} is no longer counted",
+      "no-links": "No links yet",
+      "no-links-help": "Add one for each place: an Instagram bio, a flyer, a newsletter.",
+      "add-link": "Add link…",
+      "actions": "Actions",
+      "actions-for": "Actions for {name}",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copy-failed": "The link couldn’t be copied. Select it in the table and copy it.",
+      "edit": "Edit…",
+      "rename": "Rename…",
+      "remove": "Remove…",
+      "remove-action": "Remove",
+      "partners": "Partner codes",
+      "partners-help": "Give a discount code of this campaign to a cook or a local page to see the orders it brings. Nobody is paid automatically.",
+      "codes-denied": "You need permission to manage promotions to see the codes.",
+      "codes-off": "Promotions are switched off in this market, so no code works.",
+      "codes-unavailable": "The codes can’t be read right now. Try again in a minute.",
+      "no-partners": "No partner codes yet",
+      "no-partners-help": "Choose one of this campaign’s discount codes and name its partner.",
+      "no-codes-help": "First create a promotion with a discount code and add it to this campaign.",
+      "left-campaign": "Left the campaign",
+      "add-partner": "Add partner…",
+      "new-link": "New link",
+      "edit-link": "Edit “{name}”",
+      "create": "Create link",
+      "save": "Save",
+      "label": {
+        "label": "Name",
+        "help": "Where you use it, for example Instagram bio. Buyers do not see it."
+      },
+      "slug": {
+        "label": "Address",
+        "help": "3 to 40 small letters, digits and hyphens. It can’t be changed later, because it may be printed.",
+        "fixed": "The address of a link can’t be changed."
+      },
+      "page": {
+        "label": "Page to open",
+        "help": "A page of our own site. You can paste its full address."
+      },
+      "new-partner": "New partner code",
+      "rename-partner": "Rename “{name}”",
+      "create-partner": "Add partner",
+      "code": {
+        "label": "Discount code",
+        "help": "Codes of this campaign that have no partner yet. The discount and its limits are set in the promotion."
+      },
+      "name": {
+        "label": "Partner",
+        "help": "The cook or page that shares the code."
+      },
+      "link-added": "{name} was added",
+      "link-saved": "{name} was saved",
+      "partner-added": "{name} was added",
+      "partner-saved": "{name} was saved",
+      "remove-title": "Remove “{name}”?",
+      "remove-link-body": "Its address stops working. Only a link nobody has opened can be removed.",
+      "remove-partner-body": "The code keeps working; it just has no partner. Only a partner no order came from can be removed.",
+      "removed": "{name} was removed",
+      "problem": {
+        "network": "The connection failed. Reload the page to see if anything changed.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller.",
+        "changed": "This campaign changed while you were looking. Close this to see the latest.",
+        "link-taken": "This address is already used. Choose another one.",
+        "partner-taken": "This code already has a partner. Close this to see the latest.",
+        "in-use": "It was already used, so it can’t be removed. A link can be switched off instead.",
+        "promotions-off": "Promotions were switched off in this market. Nothing was changed.",
+        "promotions-unavailable": "Promotions can’t be read right now. Nothing was changed. Try again in a minute.",
+        "too-many": "A campaign can have at most 50 links.",
+        "slug": "Use 3 to 40 small letters, digits and hyphens, starting and ending with a letter or digit.",
+        "label": "Enter a name of at most 60 characters.",
+        "path": "Choose a page of our own site, like /offers. The cart, checkout and account pages can’t be used.",
+        "name": "Enter a name of at most 80 characters.",
+        "code": "This code can’t be used. Choose a discount code of this campaign.",
+        "generic": "Something went wrong. Nothing was changed. Try again."
+      }
     },
     "dialog": {
       "cancel": "Cancel",
