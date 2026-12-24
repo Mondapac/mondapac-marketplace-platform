@@ -196,6 +196,14 @@ test('the fleet board and delivery costs show the test fleet; admin order pages 
   await expect(costRow).not.toContainText('Unavailable');
   expect(costs.problems).toEqual([]);
 
+  // The report moved to Analytics: a saved link of the old tab still opens it, on the same period.
+  const report = await openChecked(admin, '/delivery-costs?tab=report&period=7d');
+  await expect(report.page).toHaveURL(/\/analytics\/delivery-costs\?period=7d$/);
+  await expect(
+    report.page.getByRole('heading', { level: 1, name: 'Delivery costs' }),
+  ).toBeVisible();
+  expect(report.problems).toEqual([]);
+
   // The order page of a courier order and of a pickup order: no error, the delivery section reads.
   const pickup = await paidOrderByApi(await newBuyer('courier-smoke-pickup'), [
     await offerLine(STORE, PRODUCT),

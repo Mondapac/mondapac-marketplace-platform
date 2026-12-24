@@ -5,7 +5,11 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { AnalyticsFrame } from '../../src/analytics/analytics-frame.tsx';
+import { CostsToCheckNote } from '../../src/analytics/costs-to-check.tsx';
 import { SalesCards } from '../../src/analytics/sales.tsx';
+import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
+import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
+import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
 import { allowedOf } from '../../src/dashboard/kpi-types.ts';
 import { adminNav } from '../../src/nav.ts';
@@ -623,7 +627,9 @@ const analyticsKeys =
     ? ['commission-payouts.settlement.view']
     : scenario === 'orders-only'
       ? ['ordering.order.view']
-      : EVERY_KEY;
+      : scenario === 'dc-report-only'
+        ? ['reporting.delivery-report.view']
+        : EVERY_KEY;
 const analyticsAnswer: Partial<AdminKpis> =
   scenario === 'failed'
     ? { finance: { status: 'error' }, topCategories: { status: 'error' } }
@@ -686,7 +692,51 @@ const analyticsCards = {
   allowed: allowedOf(analyticsKeys),
   period: selection.id,
 };
-const analyticsView = (
+// Delivery costs: `?s=` full, `dc-none` (nothing to check), `dc-check-failed`, `dc-report-only` (the
+// report key alone), `loading`, `failed`, `empty`, `custom-bad`.
+const toCheck = scenario === 'dc-none' ? 0 : 2;
+const deliveryCheck: KpiResult | Promise<KpiResult> =
+  scenario === 'loading'
+    ? new Promise<KpiResult>(() => undefined)
+    : scenario === 'dc-check-failed'
+      ? { kind: 'error' }
+      : {
+          kind: 'ok',
+          value: {
+            ...base,
+            deliveryCosts: {
+              status: 'ok',
+              kpis: { ...deliveryKpis, costsToCheck: { status: 'ok', count: toCheck } },
+            },
+          },
+        };
+const deliveryReport: ReportSource =
+  scenario === 'loading'
+    ? new Promise(() => undefined)
+    : scenario === 'failed'
+      ? { kind: 'error' }
+      : kpis.kind === 'invalid'
+        ? kpis
+        : { kind: 'ok', value: scenario === 'empty' ? EMPTY_REPORT : REPORT };
+const reportOnly = scenario === 'dc-report-only';
+const deliveryView = (
+  <PanelShell>
+    <ReportView
+      title="Delivery costs"
+      source={deliveryReport}
+      selection={selection.id === 'custom' ? selection : { id: '30d' }}
+      today="2026-12-23"
+      zone="Australia/Brisbane"
+      canExport={!reportOnly}
+      canOpenOrders={!reportOnly}
+      canOpenRows={!reportOnly}
+      above={
+        reportOnly ? null : <CostsToCheckNote source={deliveryCheck} selection={{ id: '30d' }} />
+      }
+    />
+  </PanelShell>
+);
+const salesView = (
   <PanelShell>
     <AnalyticsFrame
       pageId="sales"
@@ -707,7 +757,11 @@ const analyticsView = (
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
     {analytics !== null ? (
-      analyticsView
+      analytics === 'delivery-costs' ? (
+        deliveryView
+      ) : (
+        salesView
+      )
     ) : (
       <main className="mx-auto max-w-[1200px] p-4 md:p-6">
         <AdminDashboard

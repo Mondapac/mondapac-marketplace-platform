@@ -120,7 +120,7 @@ function forgetInUrl(query: Query | null) {
 }
 
 /**
- * The admin Delivery costs list (Fulfilment > Delivery costs, tab Deliveries; a super list): tabs
+ * The admin Deliveries list (Fulfilment > Deliveries, tab Deliveries; a super list): tabs
  * with their counts, one search box, the filter, sort and column panels with their
  * chips, then one page of deliveries with what the buyer paid, what the courier cost and the
  * result. It follows the Market's List paging setting. Rows can be selected; the one bulk action is Export.

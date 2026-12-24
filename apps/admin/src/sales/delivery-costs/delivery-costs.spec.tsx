@@ -464,7 +464,7 @@ describe('Delivery costs list', () => {
   it('says the list could not be loaded, with Try again', async () => {
     serve(() => 'fail');
     mount();
-    expect(await screen.findByText("Delivery costs couldn't be loaded.")).toBeTruthy();
+    expect(await screen.findByText("Deliveries couldn't be loaded.")).toBeTruthy();
     expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
   });
 

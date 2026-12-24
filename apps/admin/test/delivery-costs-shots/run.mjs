@@ -51,7 +51,7 @@ const steps = [
     },
   ],
 ];
-// The Report tab: whole-page shots, also at the tablet width for the overflow check.
+// The report: whole-page shots, also at the tablet width for the overflow check.
 const table = async (page) => {
   await page.getByRole('button', { name: 'View as table' }).click();
 };
