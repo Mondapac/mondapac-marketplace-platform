@@ -161,15 +161,19 @@ view. The four permissions of today's slides are reused, so no role changes; `pu
 | `POST /:id/publish` `{ expectedVersion }`         | `storefront.publish-slider`         | `publish`            |
 | `POST /:id/pause`                                 | `storefront.pause-slider`           | `pause`              |
 | `POST /:id/resume`                                | `storefront.resume-slider`          | `publish`            |
+| `GET /:id/pages`                                  | `storefront.list-slider-pages`      | `read` ¹             |
+| `POST /:id/page-preview` `{ pageId }`             | `storefront.start-slider-page-preview` | `read` ¹          |
 | `POST /:id/slides/:slideId/turn-off`              | `storefront.turn-slide-off`         | `pause`              |
 | `POST /:id/slides/:slideId/turn-on`               | `storefront.turn-slide-on`          | `publish`            |
+
+¹ and `storefront.page.read`: they show a page.
 
 `start` is `{ kind: "empty" }` or `{ kind: "copy", sliderId }` (that slider's working copy). The shapes of the
 list and the slider are in `application/slider/slider-views.ts` and in OpenAPI. In `slides` (by slide id) `on`
 is the switch, `link` the target of the draft and `site` what the published copy does now.
 
 Audit: `storefront.slider.created`, `.draft-saved`, `.submitted`, `.published`, `.restored`, `.renamed`,
-`.paused`, `.resumed`, `.slide-switched`, `.archived`, with ids, versions, counts and the switch, never a text.
+`.paused`, `.resumed`, `.slide-switched`, `.archived`, `.page-preview`, with ids, versions, counts and the switch, never a text.
 
 ## The admin list and editor (1.3)
 
@@ -179,7 +183,7 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 
 - **One draft on the page.** The preview window, the slide rows, the slide panel and the Display tab all edit the same
   draft; Save draft sends it whole with the `version` it was read at. The panel's Done only closes the panel.
-- **Preview** is a button in the header, before Pause and Publish, and in the footer of a slide's panel (john, 24 Dec
+- **Preview slider** is a button in the header, before Pause and Publish, and in the footer of a slide's panel (john, 24 Dec
   2026: a window opened with a button, instead of the preview the design kept at the top of the page). It opens the
   shared `PreviewModal` with Desktop, Tablet, Phone and **Show as on**, drawn from the draft on the screen with its
   unsaved changes. From the header it starts on the first slide buyers get; from a panel on that slide, over the panel.
@@ -201,8 +205,33 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 - `DocumentDialog` (`src/content/document-dialog.tsx`) is the command dialog of the mega menus and the sliders.
 - Screenshots without an API: `apps/admin/test/sliders-shots`.
 
-Where a slider is used, and **Preview page** (the real page that holds the slider; not the Preview above), are not built yet
-(`FE-20261223-storefront-slider-where-used`). A slider's row on a page opens this editor with **Edit slides**.
+A list of the pages a slider is used on is not built yet (`FE-20261223-storefront-slider-where-used`). A slider's row
+on a page opens this editor with **Edit slides**.
+
+### Preview page (24 Dec 2026)
+
+**Preview slider** draws the slider alone, from the screen, with changes that are not saved. **Preview page** shows the
+buyer-site page that holds it, in a frame or a new tab, with the slider's newest **saved** version, published or not
+(design v5 section 6). The window says so when the screen holds unsaved changes. The button needs `storefront.page.read`.
+
+- **Which page.** `GET /:id/pages` answers every page that is not archived and holds the slider in its published
+  version or its draft: `{ id, kind, key, title, version, blocked }`. `version` is what is drawn: `published` when that
+  version shows the slider (module switched on), else `draft`. Order: pages with a preview, then published, then home,
+  then by title. One page opens at once, several give a Page field, none says how to place the slider.
+  `blocked` is `module-off` (switched off there) or `page-kind` (a system page the site draws only inside its own
+  list, as in the page editor's Preview: FE-20261222-page-preview-system-pages).
+- **The link** is the page editor's preview link (storefront.md, Page preview): one use, 15 minutes, only its hash
+  kept, the same address `/page-preview?token=...` and the same headers. `storefront.page_previews` also keeps
+  `slider_id` and `slider_version` (both or neither, a CHECK; a foreign key to that version). `POST /:id/page-preview
+  { pageId }` answers `{ url, expiresAt, pageVersion, version }`; refusals `storefront.preview-not-available` 409 and
+  `storefront.preview-unavailable` 503. When it is spent, the admin's session must still be live and hold both keys.
+- **What is drawn.** Only this slider is drawn from its saved version; the page's other sliders follow the usual rules of
+  a preview. A paused slider is drawn too. Slides follow the same rules as for buyers (times, links, offers, switches).
+  `sliderNotes` says how it differs from what buyers get: `changes`, `draft`, `paused`, or `nothing` (no slide to show).
+  A slider archived or taken off the page since then makes the link invalid.
+- **At deploy:** the token is in the query of `/page-preview`. The load balancer, CDN and any other log in front of the
+  buyer site must strip or mask that query. This is the address of the page editor's Preview, so one rule covers both.
+  The migration and the API go out before the panels and the buyer site.
 
 ## A slide that follows an offer (1.5)
 
@@ -498,8 +527,8 @@ follow a merge".
 - FE-20261223-storefront-slider-publish-with-page: publish or schedule a draft slider together with its page, as
   showcases do (design section 5). Not in 1.2: an empty draft cannot be published and only the editor of 1.3 can
   fill one.
-- FE-20261223-storefront-slider-where-used: the pages that hold a slider and Preview page in its editor, and New
-  slider in the page editor's picker.
+- FE-20261223-storefront-slider-where-used: a list of the pages that hold a slider in its editor, and New slider in
+  the page editor's picker.
 - FE-20261223-storefront-slider-video: a video in a slide.
 - FE-20261223-storefront-slider-ab-test: two versions of a slide compared on real buyers.
 - FE-20261223-storefront-slider-buyer-groups: slides for a group of buyers.

@@ -49,6 +49,11 @@ export interface SliderPlacementRow {
   readonly enabled: boolean;
 }
 
+/** A `slider` module as the slider's side reads it: with the page that holds it. */
+export interface SliderPagePlacement extends SliderPlacementRow {
+  readonly pageId: Id<'StorefrontPage'>;
+}
+
 export interface SliderStamp {
   readonly at: Temporal.Instant;
   readonly by: Id<'Account'>;
@@ -122,6 +127,15 @@ export interface SliderStore {
 
   /** Whether a page that is not archived holds the slider, in its draft or published version. */
   isPlaced(market: MarketContext, id: Id<'StorefrontSlider'>): Promise<boolean>;
+  /**
+   * The slider's rows on pages that are not archived, those of published page versions first; at
+   * most `limit`.
+   */
+  placementsOf(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    limit: number,
+  ): Promise<readonly SliderPagePlacement[]>;
   /** Of these sliders, those a published page version holds with the module switched on. */
   shownOnPages(
     market: MarketContext,

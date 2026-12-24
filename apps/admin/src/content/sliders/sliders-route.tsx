@@ -9,6 +9,8 @@ import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
 import { displayZone } from '../../shared/format.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
+import { PreviewFrameOrigin } from '../pages/page-preview.tsx';
+import { PREVIEW_FRAME_PATH, previewFrameSource } from '../../server/security-headers.ts';
 import { SliderEditor } from './slider-editor.tsx';
 import { SliderSchedule, type SliderScheduleView } from './slider-schedule.tsx';
 import {
@@ -68,14 +70,19 @@ export async function SlidersRoute({ sliderId }: { readonly sliderId?: string })
     if (read.kind === 'ok') {
       const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
       content = (
-        <SliderEditor
-          // A new key after a refresh shows the slider as it is now.
-          key={`${read.body.id}:${read.body.version}:${read.body.name}`}
-          view={read.body}
-          marketId={marketId}
-          marketZone={marketTimezone}
-          {...screen}
-        />
+        // Preview page frames only the origin the panel's policy allows on these pages.
+        <PreviewFrameOrigin
+          origin={previewFrameSource(PREVIEW_FRAME_PATH, process.env['PANEL_STOREFRONT_ORIGIN'])}
+        >
+          <SliderEditor
+            // A new key after a refresh shows the slider as it is now.
+            key={`${read.body.id}:${read.body.version}:${read.body.name}`}
+            view={read.body}
+            marketId={marketId}
+            marketZone={marketTimezone}
+            {...screen}
+          />
+        </PreviewFrameOrigin>
       );
     }
   }

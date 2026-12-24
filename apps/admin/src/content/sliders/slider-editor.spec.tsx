@@ -44,6 +44,7 @@ const ALL: SliderGates = {
   canPickStores: true,
   canPickBrands: true,
   canPickPromotions: true,
+  canPreviewPage: true,
 };
 let write: (path: string, body: { document?: SliderDocument }) => unknown;
 
@@ -81,7 +82,7 @@ const type = (label: string | RegExp, value: string) =>
 /** Opens Preview from the page's header; `fromPanel`: from the open slide's panel. */
 const openPreview = (fromPanel = false) => {
   fireEvent.click(
-    fromPanel ? dialog().getByRole('button', { name: 'Preview' }) : button('Preview'),
+    fromPanel ? dialog().getByRole('button', { name: 'Preview slider' }) : button('Preview slider'),
   );
   return within(screen.getByRole('dialog', { name: 'Preview of Home top' }));
 };
@@ -574,6 +575,17 @@ describe('the panel of a slide', () => {
 });
 
 describe('the preview', () => {
+  it('offers Preview page beside it, only with the key of the pages', async () => {
+    mount();
+    press('Preview page');
+    expect(await screen.findByRole('dialog', { name: 'Page preview of Home top' })).toBeTruthy();
+    expect(call).toHaveBeenCalledWith('GET', `${API}/pages`);
+    cleanup();
+    mount(viewOf(), { canPreviewPage: false });
+    expect(screen.queryByRole('button', { name: 'Preview page' })).toBeNull();
+    expect(button('Preview slider')).toBeTruthy();
+  });
+
   it('opens from the header in a window and is not on the page before', async () => {
     mount();
     await ready();

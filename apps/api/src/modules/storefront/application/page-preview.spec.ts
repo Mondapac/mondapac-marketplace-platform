@@ -14,7 +14,7 @@ import type { AccessDeclaration } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { STOREFRONT_PAGE_READ } from '../contracts/permissions';
+import { STOREFRONT_PAGE_READ, STOREFRONT_SLIDE_READ } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
 import { defaultConfig, NO_ITEMS, storedConfig } from '../domain/showcases';
 import { EMPTY_SLIDER } from '../domain/sliders';
@@ -24,8 +24,10 @@ import type { PageRecord, VersionRecord } from './ports/page.repository';
 import type { PagePreviewRecord, PagePreviewRepository } from './ports/page-preview.repository';
 import { MemorySliderStore } from './slider/memory-slider-store';
 import { InMemoryShowcases } from './testing/in-memory-showcases';
+import { ListStorefrontSliderPages } from './use-cases/list-slider-pages.use-case';
 import { RedeemStorefrontPagePreview } from './use-cases/redeem-page-preview.use-case';
 import { StartStorefrontPagePreview } from './use-cases/start-page-preview.use-case';
+import { StartStorefrontSliderPagePreview } from './use-cases/start-slider-page-preview.use-case';
 
 // The page preview (page editor PR 1.1) in memory on both Market fixtures: who may make a link,
 // which pages and versions it shows, that it is spent once, expires after 15 minutes, dies with
@@ -40,6 +42,8 @@ const id = <T extends string>(n: number): Id<T> => {
   return parsed.value as Id<T>;
 };
 const READER = id<'Account'>(0x5e);
+/** Holds only the page key, not the sliders' one. */
+const PAGES_ONLY = id<'Account'>(0x0c);
 const NOBODY = id<'Account'>(0x0b);
 const SESSION = id<'Session'>(0x61);
 const LANDING = id<'StorefrontPage'>(0xd1);
@@ -177,10 +181,15 @@ describe.each([
   const gate = createUseCaseGate(markets, {
     check: (context: CallContext, declaration: AccessDeclaration) => {
       const actor = context.actor;
-      const held = actor.kind === 'authenticated' && actor.accountId === READER;
+      const accountId = actor.kind === 'authenticated' ? actor.accountId : null;
+      const keys: readonly string[] =
+        accountId === READER
+          ? [STOREFRONT_PAGE_READ.key, STOREFRONT_SLIDE_READ.key]
+          : accountId === PAGES_ONLY
+            ? [STOREFRONT_PAGE_READ.key]
+            : [];
       const rule = declaration.rule;
-      const allowed =
-        rule.kind !== 'permissions' || (held && rule.allOf.includes(STOREFRONT_PAGE_READ.key));
+      const allowed = rule.kind !== 'permissions' || rule.allOf.every((key) => keys.includes(key));
       return Promise.resolve(
         allowed ? { allowed: true } : { allowed: false, denial: { code: 'access.denied' } },
       );
@@ -209,9 +218,13 @@ describe.each([
   let programHolders: { accountId: string; sessionId: string }[];
   let staffHolds: boolean;
   let staffAsked: { accountId: string; sessionId: string }[];
+  let sliderStaffHolds: boolean;
+  let sliderStaffAsked: { accountId: string; sessionId: string }[];
   let origin: string | null;
   let start: StartStorefrontPagePreview;
   let redeem: RedeemStorefrontPagePreview;
+  let sliderPages: ListStorefrontSliderPages;
+  let startSlider: StartStorefrontSliderPagePreview;
 
   const putShowcase = (
     showcaseId: Id<'StorefrontShowcase'>,
@@ -264,6 +277,8 @@ describe.each([
     programHolders = [];
     staffHolds = true;
     staffAsked = [];
+    sliderStaffHolds = true;
+    sliderStaffAsked = [];
     origin = 'https://shop.example';
     pages = new Map([
       [
@@ -307,6 +322,8 @@ describe.each([
       sliders,
       pages: {
         summaries: () => Promise.resolve([]),
+        pagesByIds: (target: MarketContext, ids: readonly string[]) =>
+          Promise.resolve(ids.flatMap((pageId) => mine(target, pageId)?.record ?? [])),
         findPage: (target: MarketContext, pageId: string) =>
           Promise.resolve(mine(target, pageId)?.record ?? null),
         findSystemPage: (target: MarketContext, key: string) =>
@@ -346,11 +363,19 @@ describe.each([
           return Promise.resolve(staffHolds);
         },
       },
+      sliderPreviewStaff: {
+        stillHolds: (_context: CallContext, holder: { accountId: string; sessionId: string }) => {
+          sliderStaffAsked.push(holder);
+          return Promise.resolve(sliderStaffHolds);
+        },
+      },
       ids: new SequenceIdGenerator(clock),
       clock,
     } as unknown as PagePreviewDependencies;
     start = new StartStorefrontPagePreview(gate, deps);
     redeem = new RedeemStorefrontPagePreview(gate, deps);
+    sliderPages = new ListStorefrontSliderPages(gate, deps);
+    startSlider = new StartStorefrontSliderPagePreview(gate, deps);
   });
 
   const tokenOf = (url: string) => new URL(url).searchParams.get('token');
@@ -531,6 +556,203 @@ describe.each([
     expect(published).toMatchObject({
       ok: true,
       value: { version: 'published', page: { title: 'Eid gifts', versionNo: 1 } },
+    });
+  });
+
+  describe('Preview page of the slider editor', () => {
+    const SLIDER = id<'StorefrontSlider'>(0xf1);
+    const stamp = { at: T0, by: READER };
+    const module = (enabled = true) => ({
+      id: 'sl-1',
+      module: 'slider',
+      enabled,
+      config: { sliderId: SLIDER },
+    });
+    const save = async (kind: 'draft' | 'published', headline: string | null) => {
+      const now = (await sliders.find(market, SLIDER))?.version ?? 0;
+      const record = {
+        version: now + 1,
+        kind,
+        document: { ...EMPTY_SLIDER, slides: headline === null ? [] : [sliderSlide(headline)] },
+        restoredFrom: null,
+        changedAt: T0,
+        changedBy: READER,
+      };
+      if (now === 0) await sliders.create(market, { id: SLIDER, name: 'Home top' }, record);
+      else await sliders.append(market, SLIDER, record);
+    };
+    /** Puts the slider on a page's versions and writes the rows a page save would. */
+    const place = async (
+      pageId: Id<'StorefrontPage'>,
+      on: { readonly draft?: boolean; readonly published?: boolean },
+    ) => {
+      const rows = pages.get(pageId)!.versions.flatMap((v) => {
+        const enabled = v.state === 'draft' ? on.draft : on.published;
+        if (enabled === undefined) return [];
+        (v as { placements: unknown }).placements = { hero: [module(enabled)] };
+        return [
+          {
+            sliderId: SLIDER,
+            pageVersionId: v.id,
+            versionState: v.state as 'draft' | 'published',
+            slotKey: 'hero',
+            placementId: 'sl-1',
+            sortOrder: 0,
+            enabled,
+          },
+        ];
+      });
+      await sliders.replacePlacements(market, pageId, rows);
+    };
+    const open = async () => {
+      const link = await startSlider.execute(reader, { id: SLIDER, body: { pageId: LANDING } });
+      if (!link.ok) throw new Error(link.error.code);
+      return link.value;
+    };
+    const drawn = async () => {
+      const read = await redeem.execute(site(market), { token: tokenOf((await open()).url) });
+      if (!read.ok) throw new Error(read.error.code);
+      return {
+        version: read.value.version,
+        headlines: read.value.page.sliders.map((s) => s.slides.map((slide) => slide.headline)),
+        notes: read.value.sliderNotes,
+      };
+    };
+
+    beforeEach(async () => {
+      await save('draft', 'First');
+      await save('published', 'Buyers see');
+      await save('draft', 'Not yet');
+    });
+
+    it('draws the published page with the saved draft of the slider, and says so', async () => {
+      await place(LANDING, { draft: true, published: true });
+      const link = await open();
+      expect(link).toMatchObject({ pageVersion: 'published', version: 3 });
+      expect(link.url.startsWith('https://shop.example/page-preview?token=mpp1_')).toBe(true);
+      expect(previews.rows.at(-1)).toMatchObject({
+        versionId: PUBLISHED,
+        slider: { id: SLIDER, version: 3 },
+      });
+      const entry = audit.entries.at(-1);
+      expect(entry).toMatchObject({
+        action: 'storefront.slider.page-preview',
+        after: { pageId: LANDING, pageVersionNo: 1, version: 3 },
+      });
+      expect(JSON.stringify([previews.rows, entry])).not.toContain(tokenOf(link.url)!);
+      expect(await drawn()).toEqual({
+        version: 'published',
+        headlines: [['Not yet']],
+        notes: [{ id: SLIDER, name: 'Home top', status: 'changes', shown: true }],
+      });
+      // The page editor's own preview still draws what buyers get.
+      const own = await redeem.execute(site(market), {
+        token: tokenOf((await started('published')).url),
+      });
+      expect(own).toMatchObject({
+        ok: true,
+        value: { page: { sliders: [{ slides: [{ headline: 'Buyers see' }] }] }, sliderNotes: [] },
+      });
+    });
+
+    it('keeps the version it was made for, draws a paused slider, and notes an empty draft', async () => {
+      await place(LANDING, { published: true });
+      const link = await open();
+      await save('draft', 'Later');
+      const read = await redeem.execute(site(market), { token: tokenOf(link.url) });
+      expect(read).toMatchObject({
+        ok: true,
+        value: { page: { sliders: [{ slides: [{ headline: 'Not yet' }] }] } },
+      });
+      await sliders.setPaused(market, SLIDER, true, stamp);
+      expect(await drawn()).toMatchObject({
+        headlines: [['Later']],
+        notes: [{ status: 'paused', shown: true }],
+      });
+      await sliders.setPaused(market, SLIDER, false, stamp);
+      await save('draft', null);
+      expect(await drawn()).toMatchObject({
+        headlines: [],
+        notes: [{ status: 'nothing', shown: false }],
+      });
+      await save('published', 'Out now');
+      expect(await drawn()).toMatchObject({ headlines: [['Out now']], notes: [] });
+    });
+
+    it('uses the page draft when only that one shows the slider', async () => {
+      await place(LANDING, { draft: true, published: false });
+      expect(await drawn()).toMatchObject({ version: 'draft', headlines: [['Not yet']] });
+    });
+
+    it('lists the pages that hold it, those that can be previewed first', async () => {
+      expect(await sliderPages.execute(reader, { id: SLIDER })).toEqual({ ok: true, value: [] });
+      await place(CATEGORY, { draft: true });
+      await place(LANDING, { draft: false });
+      const listed = await sliderPages.execute(reader, { id: SLIDER });
+      if (!listed.ok) throw new Error(listed.error.code);
+      expect(new Map(listed.value.map((row) => [row.id, row.blocked]))).toEqual(
+        new Map([
+          [CATEGORY, 'page-kind'],
+          [LANDING, 'module-off'],
+        ]),
+      );
+      for (const pageId of [CATEGORY, LANDING]) {
+        expect(await startSlider.execute(reader, { id: SLIDER, body: { pageId } })).toMatchObject({
+          ok: false,
+          error: { code: 'storefront.preview-not-available' },
+        });
+      }
+      await place(LANDING, { published: true });
+      expect(await sliderPages.execute(reader, { id: SLIDER })).toMatchObject({
+        ok: true,
+        value: [
+          { id: LANDING, title: 'Eid gifts', version: 'published', blocked: null },
+          { id: CATEGORY, key: 'category', blocked: 'page-kind' },
+        ],
+      });
+    });
+
+    it('needs both read keys, a page that holds the slider, and its own Market', async () => {
+      await place(LANDING, { published: true });
+      const ask = { id: SLIDER, body: { pageId: LANDING } };
+      for (const accountId of [NOBODY, PAGES_ONLY]) {
+        const other = adminIn(market, accountId);
+        const denied = { ok: false, error: { code: 'access.denied' } };
+        expect(await startSlider.execute(other, ask)).toMatchObject(denied);
+        expect(await sliderPages.execute(other, ask)).toMatchObject(denied);
+      }
+      const elsewhere = adminIn(otherMarket, READER);
+      const missing = { ok: false, error: { code: 'storefront.slider-not-found' } };
+      expect(await startSlider.execute(elsewhere, ask)).toMatchObject(missing);
+      expect(await sliderPages.execute(elsewhere, ask)).toMatchObject(missing);
+      expect(
+        await startSlider.execute(reader, { id: SLIDER, body: { pageId: CATEGORY } }),
+      ).toMatchObject({ ok: false, error: { code: 'storefront.preview-not-available' } });
+      expect(
+        await startSlider.execute(reader, { id: SLIDER, body: { pageId: 'home' } }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      origin = null;
+      expect(await startSlider.execute(reader, ask)).toMatchObject({
+        ok: false,
+        error: { code: 'storefront.preview-unavailable' },
+      });
+      expect(previews.rows).toHaveLength(0);
+      expect(audit.entries).toHaveLength(0);
+    });
+
+    it("asks for this start's own keys again when spent, and ends when the slider left the page", async () => {
+      await place(LANDING, { draft: true });
+      const invalid = { ok: false, error: { code: 'storefront.preview-invalid' } };
+      const first = tokenOf((await open()).url);
+      sliderStaffHolds = false;
+      expect(await redeem.execute(site(market), { token: first })).toMatchObject(invalid);
+      expect(sliderStaffAsked).toEqual([{ accountId: READER, sessionId: SESSION }]);
+      expect(staffAsked).toEqual([]);
+      sliderStaffHolds = true;
+      expect(await redeem.execute(site(market), { token: first })).toMatchObject(invalid);
+      const second = tokenOf((await open()).url);
+      (pages.get(LANDING)!.versions[0] as { placements: unknown }).placements = {};
+      expect(await redeem.execute(site(market), { token: second })).toMatchObject(invalid);
     });
   });
 

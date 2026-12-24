@@ -48,6 +48,7 @@ import {
   type SliderErrors,
 } from './slider-document.ts';
 import { SliderHistory } from './slider-history.tsx';
+import { SliderPagePreview } from './slider-page-preview.tsx';
 import { SliderPreview } from './slider-preview.tsx';
 import { pictureUrlOf, slideName, type SliderTools, type SliderTranslate } from './slider-tools.ts';
 import {
@@ -84,7 +85,8 @@ type Dialogue =
 const VERSIONS_LEFT_WARNING = 50;
 
 /**
- * One slider as a draft: its slides, how it is displayed and its history; Preview opens a window.
+ * One slider as a draft: its slides, how it is displayed and its history; Preview slider and
+ * Preview page each open a window.
  * Save draft keeps the working copy and Publish puts it on the site as a whole. Only a slide's
  * switch and Pause act at once. Without the edit key everything is shown, not changed.
  */
@@ -116,6 +118,7 @@ export function SliderEditor({
   const [dialog, setDialog] = useState<Dialogue>(null);
   /** The open preview window and the slide it starts on (null: the first one buyers get). */
   const [preview, setPreview] = useState<{ readonly first: string | null } | null>(null);
+  const [pagePreview, setPagePreview] = useState(false);
   const [panel, setPanel] = useState<{ readonly id: string; readonly link: boolean } | null>(null);
   const [refusedSwitch, setRefusedSwitch] = useState<string | null>(null);
   const [uploaded] = useState(() => new Map<string, string>());
@@ -299,6 +302,15 @@ export function SliderEditor({
               >
                 {t('preview.open')}
               </Button>
+              {gates.canPreviewPage ? (
+                <Button
+                  variant="secondary"
+                  className="max-sm:px-2.5"
+                  onClick={() => setPagePreview(true)}
+                >
+                  {t('page-preview.open')}
+                </Button>
+              ) : null}
               {isLive && canPause ? (
                 <Button variant="secondary" className="max-sm:px-2.5" onClick={() => show('pause')}>
                   {t('pause.action')}
@@ -553,6 +565,14 @@ export function SliderEditor({
           onClose={() => setPreview(null)}
         />
       )}
+      {pagePreview ? (
+        <SliderPagePreview
+          slider={view}
+          unsaved={dirty}
+          csrfToken={csrfToken}
+          onClose={() => setPagePreview(false)}
+        />
+      ) : null}
       {dialog === 'add-from' ? (
         <AddFromDialog
           sliderId={view.id}

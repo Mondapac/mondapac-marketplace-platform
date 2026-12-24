@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import {
   sliderVersionKey,
   type NewSliderVersion,
+  type SliderPagePlacement,
   type SliderPlacementRow,
   type SliderRecord,
   type SliderHealthRecord,
@@ -109,6 +110,29 @@ export class PrismaSliderStore implements SliderStore {
       select: { pageId: true },
     });
     return row !== null;
+  }
+
+  async placementsOf(
+    market: MarketContext,
+    id: Id<'StorefrontSlider'>,
+    limit: number,
+  ): Promise<readonly SliderPagePlacement[]> {
+    const rows = await this.prisma.tx(market).storefrontSliderPlacement.findMany({
+      where: { marketId: market.marketId, sliderId: id },
+      // 'published' sorts after 'draft', so descending puts what buyers see first.
+      orderBy: [{ versionState: 'desc' }, { pageVersionId: 'asc' }, { placementId: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      pageId: row.pageId as Id<'StorefrontPage'>,
+      sliderId: row.sliderId as Id<'StorefrontSlider'>,
+      pageVersionId: row.pageVersionId as Id<'StorefrontPageVersion'>,
+      versionState: row.versionState as SliderPlacementRow['versionState'],
+      slotKey: row.slotKey,
+      placementId: row.placementId,
+      sortOrder: row.sortOrder,
+      enabled: row.enabled,
+    }));
   }
 
   async shownOnPages(

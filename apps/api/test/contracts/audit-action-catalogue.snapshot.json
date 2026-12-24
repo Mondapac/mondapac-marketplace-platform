@@ -5711,6 +5711,19 @@
     }
   },
   {
+    "action": "storefront.slider.page-preview",
+    "targetType": "storefront.slider",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "lifetimeSeconds": "integer",
+      "pageId": "id",
+      "pageVersionNo": "integer",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.slider.paused",
     "targetType": "storefront.slider",
     "targetId": "id",

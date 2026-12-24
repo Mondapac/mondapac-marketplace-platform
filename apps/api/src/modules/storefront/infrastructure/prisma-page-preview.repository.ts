@@ -36,6 +36,8 @@ export class PrismaPagePreviewRepository implements PagePreviewRepository {
         tenantId: market.tenantId,
         pageId: record.pageId,
         versionId: record.versionId,
+        sliderId: record.slider?.id ?? null,
+        sliderVersion: record.slider?.version ?? null,
         adminAccountId: record.adminAccountId,
         adminSessionId: record.adminSessionId,
         tokenHash: hash32(tokenHash, 'add'),
@@ -70,6 +72,8 @@ export class PrismaPagePreviewRepository implements PagePreviewRepository {
         id: true,
         pageId: true,
         versionId: true,
+        sliderId: true,
+        sliderVersion: true,
         adminAccountId: true,
         adminSessionId: true,
         tokenHash: true,
@@ -83,6 +87,11 @@ export class PrismaPagePreviewRepository implements PagePreviewRepository {
       id: row.id as Id<'StorefrontPagePreview'>,
       pageId: row.pageId as Id<'StorefrontPage'>,
       versionId: row.versionId as Id<'StorefrontPageVersion'>,
+      // Both or neither (CHECK).
+      slider:
+        row.sliderId === null || row.sliderVersion === null
+          ? null
+          : { id: row.sliderId as Id<'StorefrontSlider'>, version: row.sliderVersion },
       adminAccountId: row.adminAccountId as Id<'Account'>,
       adminSessionId: row.adminSessionId as Id<'Session'>,
       createdAt: toInstant(row.createdAt),

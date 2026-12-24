@@ -1,10 +1,21 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 
+/** One version of one slider, saved but maybe not published. */
+export interface PagePreviewSlider {
+  readonly id: Id<'StorefrontSlider'>;
+  readonly version: number;
+}
+
 /** One page preview link; the token itself is never kept, only its SHA-256 (see the repository). */
 export interface PagePreviewRecord {
   readonly id: Id<'StorefrontPagePreview'>;
   readonly pageId: Id<'StorefrontPage'>;
   readonly versionId: Id<'StorefrontPageVersion'>;
+  /**
+   * The slider version the page is drawn with, for a link made in the slider's editor (Preview
+   * page); null: every slider as the page preview draws it.
+   */
+  readonly slider: PagePreviewSlider | null;
   readonly adminAccountId: Id<'Account'>;
   readonly adminSessionId: Id<'Session'>;
   readonly createdAt: Temporal.Instant;
@@ -64,3 +75,6 @@ export interface PagePreviewStaffCheck {
 }
 
 export const PAGE_PREVIEW_STAFF_CHECK = Symbol('STOREFRONT_PAGE_PREVIEW_STAFF_CHECK');
+
+/** The same check for a link made in the slider's editor: that start's own rule (both keys). */
+export const SLIDER_PAGE_PREVIEW_STAFF_CHECK = Symbol('STOREFRONT_SLIDER_PAGE_PREVIEW_STAFF_CHECK');
