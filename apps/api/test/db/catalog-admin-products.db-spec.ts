@@ -556,6 +556,8 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
         typeCode: null,
         sellerId: mine,
         brandId: null,
+        brandState: null,
+        brandTextKey: null,
         photo: null,
         text: null,
         locale,
@@ -609,6 +611,8 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       typeCode: null,
       sellerId: mine,
       brandId: brand as Id<'Brand'>,
+      brandState: null,
+      brandTextKey: null,
       photo: null,
       text: null,
       locale,
@@ -619,6 +623,52 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
     expect(
       await run(market, () => reader.ids(market, { ...filter, brandId: null }, 10)),
     ).toHaveLength(3);
+  });
+
+  it('tells the products with no brand typed from those with an unlinked name', async () => {
+    const mine = seller();
+    const key = `bee${uuid7().slice(-12).replaceAll('-', '')}`;
+    const none = await make({ sellerId: mine });
+    const unlinked = await make({ sellerId: mine });
+    const otherName = await make({ sellerId: mine });
+    const linked = await make({ sellerId: mine });
+    const foreign = await make({ target: other });
+    const typed = (target: typeof market, id: string, text: string) =>
+      owner.query(
+        'UPDATE catalog.products SET brand_text = $3::text, brand_text_key = $3::text WHERE market_id = $1 AND id = $2',
+        [target.marketId, id, text],
+      );
+    await typed(market, unlinked.productId, key);
+    await typed(market, otherName.productId, `${key}x`);
+    await typed(market, linked.productId, key);
+    await typed(other, foreign.productId, key);
+    const brand = uuid7();
+    await owner.query(
+      `INSERT INTO catalog.brands (id, slug, name, name_key, status, created_at, updated_at, version)
+       VALUES ($1, $2, $3, $2, 'active', now(), now(), 1)`,
+      [brand, `b-${brand.slice(-12)}`, `Brand ${brand.slice(-6)}`],
+    );
+    await owner.query('UPDATE catalog.products SET brand_id = $2 WHERE id = $1', [
+      linked.productId,
+      brand,
+    ]);
+    const found = async (input: AdminProductsListInput) => {
+      const answer = await ask({ sellerId: mine, ...input });
+      expect(answer.total).toBe(answer.items.length);
+      return new Set(answer.items.map((item) => item.productId));
+    };
+
+    expect(await found({ brandState: 'none' })).toEqual(new Set([none.productId]));
+    expect(await found({ brandState: 'unlinked' })).toEqual(
+      new Set([unlinked.productId, otherName.productId]),
+    );
+    expect(await found({ brandTextKey: key })).toEqual(new Set([unlinked.productId]));
+    expect(await found({ brandState: 'unlinked', brandTextKey: key })).toEqual(
+      new Set([unlinked.productId]),
+    );
+    // Without the seller, still only this Market's product.
+    const all = await ask({ view: 'all', brandTextKey: key });
+    expect(all.items.map((item) => item.productId)).toEqual([unlinked.productId]);
   });
 
   it('looks up only the ids asked for, whatever their state, and leaves out an unknown one', async () => {
@@ -634,6 +684,8 @@ describe.each(TEST_MARKETS)('catalog admin products list in market %s (database)
       typeCode: null,
       sellerId: null,
       brandId: null,
+      brandState: null,
+      brandTextKey: null,
       photo: null,
       text: null,
       locale,

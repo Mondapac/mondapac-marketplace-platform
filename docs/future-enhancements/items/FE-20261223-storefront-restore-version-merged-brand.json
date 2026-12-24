@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-storefront-restore-version-merged-brand",
+  "area": "content",
+  "title": "بازگرداندن نسخهٔ قدیمی محتوا با برند ادغام‌شده",
+  "desc": "Restore یک نسخهٔ قدیمی اسلایدر که برند ادغام‌شده را نام می‌برد همان برند را به پیش‌نویس برمی‌گرداند و انتشار با پیام لینک نادرست رد می‌شود تا ادمین برند را عوض کند. بعداً: هنگام Restore، برند ادغام‌شده خودکار با مقصدش جایگزین شود (نقشهٔ ادغام‌ها در storefront.brand_reference_merges هست).",
+  "src": "PR 2.2 ارتقای برندها؛ docs/modules/storefront/storefront.md بخش Brand references",
+  "date": "2026-12-23",
+  "trig": "گزارش ادمین از رد شدن انتشار پس از Restore",
+  "prio": "پایین",
+  "status": "موکول"
+}

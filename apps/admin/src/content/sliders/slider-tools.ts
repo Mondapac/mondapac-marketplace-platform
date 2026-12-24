@@ -35,7 +35,7 @@ export const pictureUrlOf = (
   ref: string,
   uploaded: ReadonlyMap<string, string>,
   marketId: string,
-  size: 'desktop-small' | 'mobile-small' = 'desktop-small',
+  size: 'desktop-small' | 'mobile-small' | 'popup-small' | 'popup' = 'desktop-small',
 ): string =>
   isReadyPicture(ref)
     ? readyPictureUrl(ref)

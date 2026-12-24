@@ -26,8 +26,18 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' }).end('<p>Buyer site</p>');
     return;
   }
-  // A picture of the slide library: a plain drawing, its colour from the id.
+  // A picture of the slide library: a plain drawing, its colour from the id; a poster for a popup.
   if (p.startsWith('/api/storefront/slide-images/')) {
+    const size = p.split('/').at(-1);
+    if (size.startsWith('popup') || size.startsWith('mobile')) {
+      const [w, h] = size.startsWith('popup') ? [1200, 900] : [800, 1000];
+      res
+        .writeHead(200, { 'content-type': 'image/svg+xml' })
+        .end(
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="sans-serif" font-weight="700" text-anchor="middle" fill="#fff"><rect width="${w}" height="${h}" fill="#0b5f57"/><circle cx="${w / 2}" cy="${h * 0.28}" r="110" fill="#f2b632"/><circle cx="${w / 2 + 45}" cy="${h * 0.28 - 25}" r="95" fill="#0b5f57"/><text x="${w / 2}" y="${h * 0.62}" font-size="110">Eid Mubarak</text><text x="${w / 2}" y="${h * 0.75}" font-size="52">Fresh lamb, dates and sweets</text></svg>`,
+        );
+      return;
+    }
     const hue = (parseInt(p.split('/').at(-2).slice(-2), 16) * 47) % 360;
     res
       .writeHead(200, { 'content-type': 'image/svg+xml' })
@@ -126,6 +136,33 @@ const shots = [
   ],
   ['editor-top-bar', '#top-bar', (p) => p.getByRole('radio', { name: 'Start' }).waitFor()],
   ['picture-fields', '#pictures', (p) => p.getByRole('group', { name: /^Phone/u }).waitFor()],
+  ['design-fields', '#design', (p) => p.getByRole('group', { name: /^Designed/u }).waitFor()],
+  [
+    'design-errors',
+    '#new',
+    async (p) => {
+      await p.getByRole('radio', { name: 'Picture only' }).check();
+      await p.getByRole('button', { name: 'Continue' }).click();
+      await p.getByRole('button', { name: 'Save to draft' }).click();
+      await p.getByText('Some fields need attention').waitFor();
+    },
+  ],
+  [
+    'design-library-open',
+    '#design',
+    async (p) => {
+      await p.getByRole('button', { name: 'Choose a designed picture' }).click();
+      await p.getByRole('button', { name: 'Show more' }).waitFor();
+    },
+  ],
+  [
+    'design-review',
+    '#design-review',
+    async (p) => {
+      await p.getByRole('dialog').waitFor();
+      await p.waitForLoadState('networkidle');
+    },
+  ],
   [
     'picture-library-open',
     '#pictures',
@@ -151,7 +188,11 @@ const shots = [
   [
     'where-unserved',
     '#unserved',
-    (p) => p.getByText(/^Buyers would not see this popup while/u).waitFor(),
+    (p) =>
+      p
+        .getByRole('button', { name: /^Remove/u })
+        .first()
+        .waitFor(),
   ],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
@@ -213,6 +254,26 @@ const shots = [
       await p.getByRole('dialog').waitFor();
     },
   ],
+  ['translation-warning', '#translated', (p) => p.getByText('Not fully translated').waitFor()],
+  [
+    'translation-open',
+    '#translated',
+    async (p) => {
+      await p.getByText('Arabic missing').waitFor();
+      await p.getByRole('button', { name: 'Translations' }).click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+  [
+    'translation-preview',
+    '#translated',
+    async (p) => {
+      await openPreview(p);
+      await p.getByLabel('Language').selectOption('fa');
+      await p.getByText('Loading the preview').waitFor({ state: 'detached' });
+      await p.waitForTimeout(800);
+    },
+  ],
   ['editor-preview', '#draft', (p) => openPreview(p)],
   ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
 ];
@@ -239,7 +300,7 @@ for (const scheme of ['light', 'dark']) {
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
         fullPage:
-          !/preview|start|unsaved|review|versions|duplicate|approve|open|^order|extended/u.test(
+          !/preview|start|unsaved|review|versions|duplicate|approve|open|^order|extended|warning/u.test(
             name,
           ),
       });

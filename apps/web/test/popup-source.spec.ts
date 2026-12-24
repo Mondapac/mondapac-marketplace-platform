@@ -16,7 +16,10 @@ vi.mock('../src/storefront/api.ts', () => ({
     return Promise.resolve(reads.answers.get(path) ?? { kind: 'failed' });
   },
 }));
-vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve(reads.locale) }));
+vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve(reads.locale),
+  getTranslations: () => Promise.resolve((key: string) => key),
+}));
 vi.mock('../src/storefront/config.ts', () => ({
   storefrontApiConfig: () => ({ imageOrigin: 'https://img.example' }),
 }));
@@ -53,7 +56,8 @@ const popup = ok({
     },
   ],
 });
-const shown = async (path: string) => (await loadPopups(path, 'mobile')).popups.map(({ id }) => id);
+const shown = async (path: string, postcode: string | null = null) =>
+  (await loadPopups(path, 'mobile', postcode)).popups.map(({ id }) => id);
 
 beforeEach(() => {
   reads.answers.clear();
@@ -80,10 +84,10 @@ describe('the popups of a store page', () => {
 });
 
 describe('the popups of a landing page', () => {
-  it('are asked for by the id of the page, read in the language of the page itself', async () => {
+  it('are asked for by the id of the page, both in the language of the page itself', async () => {
     reads.locale = 'fa';
     reads.answers.set(`${LANDING}?language=fa`, ok({ kind: 'page', page: { id: ID } }));
-    reads.answers.set(`storefront/popup?page=landing&id=${ID}&device=mobile`, popup);
+    reads.answers.set(`storefront/popup?page=landing&id=${ID}&device=mobile&language=fa`, popup);
     expect(await shown('/l/eid-2027')).toEqual([POPUP]);
   });
 
@@ -95,5 +99,50 @@ describe('the popups of a landing page', () => {
     reads.answers.set(LANDING, answer);
     expect(await shown('/l/eid-2027')).toEqual([]);
     expect(reads.paths).toEqual([LANDING]);
+  });
+});
+
+describe('the popups of a delivery area', () => {
+  const HOME = 'storefront/popup?page=home&device=mobile';
+  const PLACE = 'shipping/delivery-area?postcode=4031';
+  const LOCAL = '0f8fad5b-d9cb-469f-a165-708677289512';
+  const body = (popup as { body: { popups: object[] } }).body;
+  const byArea = ok({ ...body, byArea: true });
+  const local = ok({ popups: [{ ...body.popups[0], id: LOCAL }], byArea: false });
+  const inArea = ok({ delivers: true, region: 'QLD', area: 'greater-brisbane' });
+
+  it('are asked for by the code of the area, never by the postcode', async () => {
+    reads.answers.set(HOME, byArea);
+    reads.answers.set(PLACE, inArea);
+    reads.answers.set(`${HOME}&area=greater-brisbane`, local);
+    expect(await shown('/', '4031')).toEqual([LOCAL]);
+    expect(reads.paths).toEqual([HOME, PLACE, `${HOME}&area=greater-brisbane`]);
+  });
+
+  it.each([
+    ['no popup of the page depends on the area', popup, '4031'],
+    ['the buyer chose no place', byArea, null],
+  ])('send no postcode when %s', async (_name, answer, postcode) => {
+    reads.answers.set(HOME, answer);
+    expect(await shown('/', postcode)).toEqual([POPUP]);
+    expect(reads.paths).toEqual([HOME]);
+  });
+
+  it.each([
+    ['is not delivered to', ok({ delivers: false, region: 'NSW', area: null })],
+    ['could not be checked', { kind: 'failed', status: 503 } as const],
+    ['has no code (an older API)', ok({ delivers: true, region: 'QLD' })],
+    ['has an unusable code', ok({ delivers: true, area: 'x&page=product' })],
+  ])('are left out, and the others stay, when the place %s', async (_name, answer) => {
+    reads.answers.set(HOME, byArea);
+    reads.answers.set(PLACE, answer);
+    expect(await shown('/', '4031')).toEqual([POPUP]);
+    expect(reads.paths).toEqual([HOME, PLACE]);
+  });
+
+  it('leave the popups for every area when their own read fails', async () => {
+    reads.answers.set(HOME, byArea);
+    reads.answers.set(PLACE, inArea);
+    expect(await shown('/', '4031')).toEqual([POPUP]);
   });
 });

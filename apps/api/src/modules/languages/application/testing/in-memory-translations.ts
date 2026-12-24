@@ -228,6 +228,22 @@ export class InMemoryTranslations implements TranslationRepository {
     );
   }
 
+  reviewedPageKeys(
+    market: MarketContext,
+    languages: readonly string[],
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    const known = this.keysOf(market);
+    const found = new Map<string, string[]>();
+    for (const row of this.rowsOf(market).values()) {
+      const key = known.get(row.key);
+      if (row.status !== 'reviewed' || key?.kind !== 'page' || key.state !== 'active') continue;
+      if (!languages.includes(row.language) || !keys.includes(row.key)) continue;
+      found.set(row.language, [...(found.get(row.language) ?? []), row.key]);
+    }
+    return Promise.resolve(found);
+  }
+
   noteChange(
     market: MarketContext,
     language: string,

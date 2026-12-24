@@ -137,6 +137,7 @@ describe('SearchProducts with attribute filters', () => {
       index: { ...reader, ...facets, scopeRows: () => Promise.resolve([]) },
       storeDocuments: { upsertMany: () => Promise.resolve(), deleteMany: () => Promise.resolve(0) },
       categoryTree: { tree: () => Promise.resolve([]) },
+      categoryKeywords: { keywords: () => Promise.resolve(new Map()) },
       cultures: {
         visibleCodes: () => Promise.resolve(new Map()),
       },

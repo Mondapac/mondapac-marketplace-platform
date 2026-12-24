@@ -21,3 +21,18 @@ with a mistake, the phone menus, Merge into… with the shared brand picker, Dup
 build, run
 
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/upgrade-shots.mjs <out-dir>
+
+Brands upgrade PR 3.2 (the Translations tab and its editor, Search (SEO), the point of the header
+picture, the list's Translations column and «Missing text in» filter): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/texts-shots.mjs <out-dir>
+
+Brands upgrade PR 2.5 (the merge dialog with «What happens», the toast with Undo, a merged and an
+archived brand's page, the Undo, Archive and Restore dialogs): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/undo-shots.mjs <out-dir>
+
+Brands upgrade PR 4.2 (a proposal's Similar brands card, «Use this brand…», Turn down with its ready
+reasons, the Similar column on Proposed): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/similar-shots.mjs <out-dir>

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../app/api/search-suggest/route.ts';
 import * as source from '../src/storefront/source.ts';
 
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 vi.mock('../src/storefront/source.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof source>();
   return { ...actual, loadSuggestions: vi.fn(actual.loadSuggestions) };

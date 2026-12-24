@@ -91,6 +91,13 @@ export interface PagedListConfig<Row> {
   readonly exportName?: string;
   /** The export route takes `sort` and `direction` and writes the file in the list's order. */
   readonly exportKeepsSort?: boolean;
+  /**
+   * The optional columns the export route adds to the file when asked (`columns`): each is sent
+   * while it is on show. The number is the most rows the route can make that column for (its
+   * `batch.too-large` has it as `max`), or null; past it the list says `export.too-large-<column>`
+   * with `max` and `total`.
+   */
+  readonly exportColumns?: Readonly<Record<string, number | null>>;
   readonly rowId: (row: Row) => string;
   readonly rowName: (row: Row) => string;
   /** Built-in tabs, the first is "all". */
@@ -115,6 +122,12 @@ export interface PagedListConfig<Row> {
   readonly fixedColumns: readonly string[];
   readonly optionalColumns: readonly string[];
   readonly defaultColumns: readonly string[];
+  /**
+   * Optional columns that only some tabs have (brands: Similar, on Proposed): the column id and
+   * its tabs. On another tab the column is neither shown nor offered in the column picker, and the
+   * admin's choice for it is kept.
+   */
+  readonly columnTabs?: Readonly<Record<string, readonly string[]>>;
   readonly columnDefs: (id: string, header: string) => SuperColumn<Row>;
   readonly rowActions: (row: Row) => readonly MenuItem[];
   /** Where a click on a row goes (its page, or a dialog): the row opens without the Actions menu. */

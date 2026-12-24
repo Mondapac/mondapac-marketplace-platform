@@ -81,6 +81,7 @@ export class MembersHarness {
     this.deps = {
       unitOfWork: new FakeUnitOfWork(),
       memberships: new InMemoryMemberships(),
+      liveAdmin: { holds: () => Promise.resolve(false) },
       planBuilder: this.builder,
       members: this.members,
       purchases: this.ledger,

@@ -30,6 +30,7 @@ const page = (
       csrfToken="csrf-1"
       zone="Australia/Brisbane"
       storefrontOrigin="https://shop.example"
+      languages={null}
     />
   </NextIntlClientProvider>
 );

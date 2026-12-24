@@ -37,4 +37,15 @@ export class FacadePageTranslations implements PageTranslations {
       return null;
     }
   }
+
+  async reviewedKeys(
+    context: CallContext,
+    keys: readonly string[],
+  ): Promise<Readonly<Record<string, readonly string[]>> | null> {
+    try {
+      return await this.languages.reviewedPageKeys(context, keys);
+    } catch {
+      return null;
+    }
+  }
 }

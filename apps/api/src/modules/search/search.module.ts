@@ -24,6 +24,7 @@ import { CATEGORY_SUBTREE_SOURCE } from './application/ports/category-subtree';
 import { OFFER_DOCUMENT_REPOSITORY } from './application/ports/offer-document.repository';
 import { OFFER_FEED } from './application/ports/offer-feed';
 import { OFFER_SEARCH_INDEX } from './application/ports/offer-search-index';
+import { CATEGORY_KEYWORD_SOURCE } from './application/ports/category-keywords';
 import { CATEGORY_TREE_SOURCE } from './application/ports/category-tree';
 import { STORE_DIRECTORY } from './application/ports/store-directory';
 import { STORE_DOCUMENT_REPOSITORY } from './application/ports/store-document.repository';
@@ -185,6 +186,7 @@ const PORTS: readonly [keyof SearchDependencies, InjectionToken][] = [
   ['images', PRODUCT_IMAGES],
   ['categories', CATEGORY_SUBTREE_SOURCE],
   ['categoryTree', CATEGORY_TREE_SOURCE],
+  ['categoryKeywords', CATEGORY_KEYWORD_SOURCE],
   ['storeDirectory', STORE_DIRECTORY],
   ['storeDocuments', STORE_DOCUMENT_REPOSITORY],
   ['cultures', OFFER_CULTURE_SOURCE],
@@ -629,7 +631,7 @@ function productDetailProvider<U>(
       (sync: SyncOfferDocuments, reindex: RequestOfferReindex) => [
         ...catalogIndexSubscriptions(sync),
         ...sellerAccessIndexSubscriptions(sync),
-        ...namesIndexSubscriptions(sync),
+        ...namesIndexSubscriptions(sync, reindex),
         ...cultureIndexSubscriptions(sync, reindex),
       ],
     ),

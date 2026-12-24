@@ -18,6 +18,7 @@ import {
 import { closedInput, invalidFields, type ValidationFailure } from '../brands/brand-views';
 import type { BrandReader } from '../ports/brand.reader';
 import type { BrandRepository } from '../ports/brand.repository';
+import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { SellerEligibilityReader } from '../ports/seller-eligibility.reader';
 import { sellerOf } from '../own-reads/own-reads.shared';
 import { SIMILAR_LIMIT } from './brand-create.use-case';
@@ -57,6 +58,8 @@ export type OwnBrandProposeFailure =
 export interface OwnBrandProposeDependencies {
   /** The Market's content filter: public text with a blocked term is refused. */
   readonly contentFilter: ContentFilter;
+  /** The language the short description is written in: the Market's default one. */
+  readonly policy: Pick<CatalogMarketPolicy, 'locales'>;
   readonly unitOfWork: UnitOfWork;
   readonly brands: BrandRepository;
   readonly brandReader: BrandReader;
@@ -163,6 +166,7 @@ export class OwnBrandPropose extends UseCase<
         content: content.value,
         slug: free ?? `${base}-${this.deps.ids.next<'Brand'>().slice(-8)}`,
         origin: { kind: 'seller', sellerId },
+        summaryLocale: this.deps.policy.locales(market).default,
         now: this.deps.clock.now(),
       });
       if (!created.ok) return err(created.error);

@@ -12,6 +12,17 @@ import type { ModuleConfig, ModuleKey } from './modules';
 /** The template of the information pages: their published words are translated (PR 3). */
 export const INFO_TEMPLATE_KEY = 'system.info';
 
+/** The template of the store's plan pages (membership plan v5.2 section 13). */
+export const MEMBERSHIP_TEMPLATE_KEY = 'system.membership';
+
+/** The modules that show a program of the plan builder. */
+export const PLAN_MODULES = [
+  'plan-cards',
+  'plan-comparison',
+  'my-membership',
+  'plan-calculator',
+] as const satisfies readonly ModuleKey[];
+
 export type SlotKind = 'modules' | 'fixed';
 export type SlotWidth = 'full' | 'column';
 export type LinkedType = 'category' | 'product' | 'seller';
@@ -88,7 +99,17 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
       slot('benefits', ['info-strip'], 0, 1),
       slot(
         'main',
-        ['product-shelf', 'showcase', 'banner', 'slider', 'tiles', 'image-text', 'text-block'],
+        [
+          'product-shelf',
+          'showcase',
+          'banner',
+          'slider',
+          'tiles',
+          'image-text',
+          'text-block',
+          // A new program gets a page of its own without code (membership plan section 13).
+          ...PLAN_MODULES,
+        ],
         1,
         8,
       ),
@@ -279,6 +300,29 @@ const TEMPLATE_LIST: readonly TemplateDefinition[] = [
     defaults: () => ({}),
   },
   {
+    // The store's two plan pages, for buyers and for sellers. Buyers get "not found" until the page
+    // is published and a program it shows is on, so the defaults are only a start for the admin.
+    key: MEMBERSHIP_TEMPLATE_KEY,
+    scope: 'system',
+    linkable: [],
+    slots: [
+      slot('top', ['banner', 'slider'], 0, 2),
+      slot(
+        'main',
+        [...PLAN_MODULES, 'banner', 'tiles', 'image-text', 'text-block', 'info-strip', 'faq'],
+        1,
+        12,
+      ),
+    ],
+    defaults: () => ({
+      main: [
+        { module: 'plan-cards', config: {} },
+        { module: 'plan-comparison', config: {} },
+        { module: 'plan-calculator', config: {} },
+      ],
+    }),
+  },
+  {
     key: 'system.locked',
     layout: 'none',
     scope: 'system',
@@ -359,6 +403,8 @@ export const SYSTEM_PAGE_LIST: readonly SystemPageDefinition[] = [
   system('seller-terms', 'system.info', 'full', '/sell/terms', true),
   // How buyer reviews work (reviews v2, owner approval 7 Dec 2026); not a legal page.
   system('review-policy', 'system.info', 'full', '/review-policy'),
+  system('club', MEMBERSHIP_TEMPLATE_KEY, 'full', '/club'),
+  system('sell-plans', MEMBERSHIP_TEMPLATE_KEY, 'full', '/sell/plans'),
 ];
 
 export const SYSTEM_PAGES: ReadonlyMap<string, SystemPageDefinition> = new Map(
@@ -388,6 +434,8 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'sign-in',
   'sign-up',
   'orders',
+  'plans',
+  'membership',
   'new',
   'preview',
   'draft',

@@ -5,6 +5,7 @@ import type {
   LivePlan,
   LiveVersion,
   NewPublishedVersion,
+  PagePlan,
   PlanBuilderRepository,
   PlanDetail,
   PlanRecord,
@@ -113,6 +114,49 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
   async livePlans(market: MarketContext, programKey: string, planKey: string | null) {
     const plans = await this.allLivePlans(market, programKey);
     return plans.filter((plan) => plan.isDefault || plan.key === planKey);
+  }
+
+  programsForPages(market: MarketContext, programId?: Id<'MembershipProgram'>) {
+    return Promise.resolve(
+      this.programs.filter(
+        (p) =>
+          p.marketId === market.marketId &&
+          p.status !== 'retired' &&
+          (programId === undefined || p.id === programId),
+      ),
+    );
+  }
+
+  plansForPages(
+    market: MarketContext,
+    programIds: readonly Id<'MembershipProgram'>[],
+    drafts: boolean,
+  ): Promise<readonly PagePlan[]> {
+    return Promise.resolve(
+      this.plans
+        .filter(
+          (plan) =>
+            plan.marketId === market.marketId &&
+            programIds.includes(plan.programId) &&
+            plan.retiredAt === null,
+        )
+        .sort((a, b) => a.rank - b.rank)
+        .map((plan) => {
+          const live = this.live(plan.id);
+          const draft = this.drafts.find((other) => other.planId === plan.id);
+          return {
+            id: plan.id,
+            programId: plan.programId,
+            key: plan.key,
+            isDefault: plan.isDefault,
+            live: live && { content: live.content, offers: live.offers },
+            draft:
+              drafts && draft !== undefined
+                ? { content: draft.content, offers: draft.offers }
+                : null,
+          };
+        }),
+    );
   }
 
   lockPlan(market: MarketContext, planId: Id<'MembershipPlan'>) {

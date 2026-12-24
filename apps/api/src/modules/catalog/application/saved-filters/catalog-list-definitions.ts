@@ -313,12 +313,23 @@ const BRANDS: ListDefinition = {
     read(query) {
       const parsed = brandListFilterOf(query);
       if (!parsed.ok) return { fields: fieldsOf(parsed.error), canonical: {} };
-      const { status, originCountry, createdFrom, createdTo } = parsed.value;
+      const { status, originCountry, createdFrom, createdTo, missingLocale } = parsed.value;
+      const { onlyWithoutLogo, onlyWithoutProducts, onlyProposedBySellers } = parsed.value;
       const { text, refusal } = textOf(query, 120);
       return (
         refusal ?? {
           fields: [],
-          canonical: canonicalQuery({ q: text, status, originCountry, createdFrom, createdTo }),
+          canonical: canonicalQuery({
+            q: text,
+            status,
+            originCountry,
+            createdFrom,
+            createdTo,
+            onlyWithoutLogo: onlyWithoutLogo ? 'true' : null,
+            onlyWithoutProducts: onlyWithoutProducts ? 'true' : null,
+            onlyProposedBySellers: onlyProposedBySellers ? 'true' : null,
+            missingLocale,
+          }),
         }
       );
     },

@@ -4,6 +4,7 @@ import type { Linked, Seo } from '../domain/page-settings';
 import type { PagePreviewVersion } from '../domain/page-preview';
 import type { ServedSection } from '../domain/layout';
 import type { ServedSlot } from '../domain/placements';
+import type { PageProgram } from '../domain/plan-modules';
 import type { PublicSlider } from '../domain/slider-public';
 import type { ShowcaseTranslatedTexts } from '../domain/showcase-texts';
 import type { ShowcaseConfig, ShowcaseContent, ShowcaseItems } from '../domain/showcases';
@@ -81,6 +82,11 @@ export interface PagePreviewPage {
   readonly layout: Readonly<Record<string, readonly ServedSection[]>> | null;
   /** Each published slider as buyers see it now, and each never-published one from its draft. */
   readonly sliders: readonly PublicSlider[];
+  /**
+   * The programs the plan modules name. `draft`: shown from drafts, or off, so buyers do not see it
+   * now; only for an admin who may read the plans. A program that is absent cannot be drawn.
+   */
+  readonly programs: readonly (PageProgram & { readonly draft: boolean })[];
 }
 
 /** A slider of the previewed page that buyers do not see now, for the preview's note. */

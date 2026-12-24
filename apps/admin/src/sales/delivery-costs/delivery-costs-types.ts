@@ -27,7 +27,7 @@ export const FLEETS = [
 ] as const;
 export type Fleet = (typeof FLEETS)[number];
 
-export const SORTS = ['paid', 'buyer-paid', 'fleet-price', 'margin'] as const;
+export const SORTS = ['paid', 'fleet-price', 'margin'] as const;
 export type Sort = (typeof SORTS)[number];
 /** The sorts that rank by figures needing shipping's key (the API ignores them without it). */
 export const COST_SORTS: readonly Sort[] = ['fleet-price', 'margin'];
@@ -44,6 +44,9 @@ export const STAGES = [
   'cancelled',
   'refunded',
 ] as const;
+
+/** The reasons a row has no net, each with its own words. */
+export const NO_NET_STATUSES = ['waiting', 'not-counted', 'unknown'] as const;
 
 /** The row actions the API names; one it does not know is ignored. */
 export const ROW_ACTIONS = ['view-order'] as const;
@@ -74,12 +77,15 @@ export interface DeliveryCostRow {
   /** Null without shipping's key (`costsAvailable` false): hidden, never zero. */
   readonly fleetPrice: Money | null;
   readonly margin: Money | null;
+  /** The delivery price less free delivery and less what refunds gave back for delivery. */
   readonly buyerPaid: Money;
   readonly costOverCap: boolean;
   /** Null when `costsAvailable` is false. */
   readonly extra: DeliveryCostExtra | null;
-  /** Margin less absorbed and fees; null when `costsAvailable` is false. */
+  /** Buyer paid less the courier's cost; null unless `netStatus` is `known`. */
   readonly net: Money | null;
+  /** Why there is no net (one of `NO_NET_STATUSES`), or `known`; null when `costsAvailable` is false. */
+  readonly netStatus: string | null;
   readonly actions: readonly string[];
 }
 

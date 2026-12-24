@@ -481,8 +481,9 @@ export class AdminPopupController {
     description:
       'Needs storefront.popup.approve (protected). The body names the version the admin reviewed. ' +
       'Never the admin who saved the draft or sent it for approval. The page scopes must still be ' +
-      'live in this Market, and the buyer site must show them: delivery areas are refused with ' +
-      'storefront.popup-target-not-served (details.fields). A draft with `endsWithOffer` gets its ' +
+      'live in this Market and the delivery areas must exist (storefront.popup-target-invalid); a ' +
+      'target the buyer site cannot show is refused with storefront.popup-target-not-served ' +
+      '(details.fields). A draft with `endsWithOffer` gets its ' +
       "end now: the offer's end, at most 90 days after the start. Audited.",
   })
   @ApiHeader(CSRF)

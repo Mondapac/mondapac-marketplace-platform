@@ -5,6 +5,7 @@ import {
   ApiOperation,
   ApiProperty,
   ApiQuery,
+  ApiServiceUnavailableResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
@@ -21,6 +22,24 @@ export class DeliveryAreaBody {
       'a postcode no area lists.',
   })
   delivers!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'QLD',
+    description:
+      'The region (state) code of the postcode, one of the regions an address of the Market takes, ' +
+      'also where the Market does not deliver. Null when the Market does not know it.',
+  })
+  region!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'greater-brisbane',
+    description: 'The code of the service area the postcode is in; null when delivers is false.',
+  })
+  area!: string | null;
 }
 
 /**
@@ -41,6 +60,10 @@ export class DeliveryAreaController {
   @ApiQuery({ name: 'postcode', required: true, description: '1 to 16 printable characters' })
   @ApiOkResponse({ type: DeliveryAreaBody })
   @ApiBadRequestResponse({ type: Object, description: 'validation.failed (postcode format)' })
+  @ApiServiceUnavailableResponse({
+    type: Object,
+    description: 'shipping.unavailable: the areas could not be read; this is not a "no"',
+  })
   async check(
     @Call() context: CallContext,
     @Query('postcode') postcode: unknown,
@@ -49,6 +72,7 @@ export class DeliveryAreaController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.area.execute(context, { postcode });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return { delivers: result.value.delivers };
+    const { delivers, region, area } = result.value;
+    return { delivers, region, area };
   }
 }

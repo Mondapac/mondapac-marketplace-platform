@@ -38,7 +38,7 @@ import { PrismaMemberMovesRepository } from '../../src/modules/memberships/infra
 import { PrismaMembersRepository } from '../../src/modules/memberships/infrastructure/prisma-members.repository';
 import { PrismaMembershipsRepository } from '../../src/modules/memberships/infrastructure/prisma-memberships.repository';
 import { PrismaPlanBuilderRepository } from '../../src/modules/memberships/infrastructure/prisma-plan-builder.repository';
-import { facadeOver } from '../support/memberships-facade';
+import { facadeOf } from '../support/memberships-facade';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { ExceljsSheetWriter } from '../../src/platform/list-export';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -111,6 +111,7 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
         storeNames: (_c, sellerIds) => Promise.resolve(new Map(sellerIds.map((s) => [s, s]))),
       },
       audit: { record: () => Promise.resolve() },
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp: {
         consume: () => Promise.resolve(ok({ sessionId: ids.next<'Session'>(), verifiedAt: T0 })),
       },
@@ -145,7 +146,7 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
       }),
       'memb-db-abcd',
     );
-  const facade = () => facadeOver(gate, deps);
+  const facade = () => facadeOf(gate, deps);
   const grant = (sellerId: Id<'Seller'>, endsAt = T0.add({ hours: 24 * 30 })) =>
     new GrantOverride(gate, deps).execute(admin(market), {
       sellerId,
@@ -368,6 +369,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
       marketFacts: new ConfigMarketFacts(markets),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp: {
         consume: () => Promise.resolve(ok({ sessionId: ids.next<'Session'>(), verifiedAt: T0 })),
       },
@@ -382,7 +384,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
 
   const system = (target = market) => testCallContext(target, 'system');
   const seed = () => new SeedSellerPlans(gate, deps).execute(system(), {});
-  const facade = () => facadeOver(gate, deps);
+  const facade = () => facadeOf(gate, deps);
   const count = async (table: string): Promise<number> => {
     const { rows } = await sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM memberships.${table} WHERE market_id = $1`,
@@ -412,8 +414,17 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     sql.query(
       `INSERT INTO memberships.plan_offers (id, market_id, tenant_id, plan_version_id, position,
          kind, price_minor, currency, months, trial_days)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'JPY', 12, 0)`,
-      [ids.next(), market.marketId, market.tenantId, version, position, kind, price],
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 12, 0)`,
+      [
+        ids.next(),
+        market.marketId,
+        market.tenantId,
+        version,
+        position,
+        kind,
+        price,
+        price === null ? null : 'JPY',
+      ],
     );
 
   it('keeps the rows of M1 through its migration, down and up again', async () => {
@@ -637,6 +648,95 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     await expect(addOffer(draft, 1, 'invite', 990)).rejects.toMatchObject({ code: CHECK });
     await expect(addOffer(draft, 11)).rejects.toMatchObject({ code: CHECK });
   });
+
+  it('answers the pages of the store from live versions, and drafts only when asked', async () => {
+    const draft = await addDraft(
+      await planId('business'),
+      JSON.stringify([{ key: 'assistant.seller', value: PRO }]),
+    );
+    await addOffer(draft, 2, 'invite', null);
+    await addOffer(draft, 1, 'fee', 3900);
+    const read = <T>(target: MarketContext, work: () => Promise<T>) =>
+      db.unitOfWork.run(target, async () => ok(await work()), { readOnly: true });
+    const builder = deps.planBuilder;
+    const programs = await read(market, () => builder.programsForPages(market));
+    if (!programs.ok) throw new Error('not read');
+    // The tests above may have added a program of their own.
+    const seeded = programs.value.find((program) => program.key === 'seller-plans');
+    expect(seeded).toMatchObject({ audience: 'seller', status: 'on' });
+    const programId = seeded!.id;
+
+    const live = await read(market, () => builder.plansForPages(market, [programId], false));
+    if (!live.ok) throw new Error('not read');
+    expect(live.value.map((plan) => plan.key)).toEqual(['starter', 'pro', 'business']);
+    expect(live.value.every((plan) => plan.live !== null && plan.draft === null)).toBe(true);
+    // The newest published version, not the first one.
+    expect(live.value[2]!.live!.content.benefits).toEqual(
+      expect.arrayContaining([expect.objectContaining({ key: 'catalog.photo-studio' })]),
+    );
+
+    const withDrafts = await read(market, () => builder.plansForPages(market, [programId], true));
+    if (!withDrafts.ok) throw new Error('not read');
+    expect(withDrafts.value[2]!.draft!.offers).toMatchObject([
+      { kind: 'fee', price: { amountMinor: 3900, currency: 'JPY' }, months: 12, trialDays: 0 },
+      { kind: 'invite', price: null },
+    ]);
+
+    // Another Market never reads them, by name or by id.
+    const elsewhere = await read(other, async () => [
+      ...(await builder.programsForPages(other, programId)),
+      ...(await builder.plansForPages(other, [programId], true)),
+    ]);
+    expect(elsewhere).toEqual({ ok: true, value: [] });
+
+    // The public answer: every live plan that has a name, no draft, and never the cost cap.
+    const program = await facade().publicProgram(
+      testCallContext(market, 'anonymous'),
+      programId,
+      // The seeded names are English; a Market with another language shows them only to who asks.
+      'en',
+    );
+    expect(program?.plans.length).toBeGreaterThan(0);
+    expect(program?.plans.flatMap((plan) => plan.offers)).toEqual([]);
+    expect(JSON.stringify(program)).not.toContain('dailySpendCap');
+  });
+
+  it('leaves retired programs and plans out of the pages', async () => {
+    const owner = new Client({ connectionString: ownerUrl() });
+    await owner.connect();
+    const read = async () => {
+      const result = await db.unitOfWork.run(
+        market,
+        async () => {
+          const found = (await deps.planBuilder.programsForPages(market)).filter(
+            (program) => program.key === 'seller-plans',
+          );
+          const plans = await deps.planBuilder.plansForPages(
+            market,
+            found.map((program) => program.id),
+            true,
+          );
+          return ok({ programs: found.length, plans: plans.map((plan) => plan.key) });
+        },
+        { readOnly: true },
+      );
+      return result.ok ? result.value : null;
+    };
+    const set = (table: string, change: string, where: string) =>
+      owner.query(`UPDATE memberships.${table} SET ${change} WHERE market_id = $1 AND ${where}`, [
+        market.marketId,
+      ]);
+    try {
+      await set('plans', 'retired_at = now()', `key = 'pro'`);
+      expect(await read()).toEqual({ programs: 1, plans: ['starter', 'business'] });
+      await set('programs', `status = 'retired'`, `key = 'seller-plans'`);
+      expect(await read()).toEqual({ programs: 0, plans: [] });
+    } finally {
+      await set('programs', `status = 'on'`, `key = 'seller-plans'`);
+      await set('plans', 'retired_at = NULL', `key = 'pro'`);
+      await owner.end();
+    }
+  });
 });
 
 // The members' tables (build PR 0.2), after the block above seeded the seller plans in both Markets.
@@ -667,6 +767,7 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
         storeNames: (_c, sellerIds) => Promise.resolve(new Map(sellerIds.map((s) => [s, s]))),
       },
       audit: { record: () => Promise.resolve() },
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp: {
         consume: () => Promise.resolve(ok({ sessionId: ids.next<'Session'>(), verifiedAt: T0 })),
       },
@@ -783,7 +884,7 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
     expect(sources.map((row) => row.ended_reason).sort()).toEqual([null, 'replaced'].sort());
     expect(await rowsOf('members', sellerId)).toMatchObject([{ version: 2, source_kind: 'admin' }]);
     expect(await rowsOf('member_changes', sellerId)).toHaveLength(2);
-    const facade = facadeOver(gate, deps);
+    const facade = facadeOf(gate, deps);
     const benefits = await facade.memberBenefits(system(), { kind: 'seller', sellerId });
     expect(benefits).toMatchObject({
       state: 'known',
@@ -852,7 +953,7 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
       { kind: 'orders', ended_at: null },
     ]);
     expect(await rowsOf('member_changes', buyer)).toHaveLength(1);
-    const facade = facadeOver(gate, deps);
+    const facade = facadeOf(gate, deps);
     expect(await facade.buyerLevel(system(), buyer)).toMatchObject({
       state: 'known',
       planRef: { key: 'silver' },
@@ -978,6 +1079,7 @@ describe.each(TEST_MARKETS)('the Members list store in market %s (database)', (c
     const held = { execute: () => Promise.resolve({ ok: true }) };
     deps = {
       unitOfWork: db.unitOfWork,
+      liveAdmin: { holds: () => Promise.resolve(false) },
       memberships: new PrismaMembershipsRepository(db.service),
       members: new PrismaMembersRepository(db.service),
       purchases: new PurchaseLedger(),

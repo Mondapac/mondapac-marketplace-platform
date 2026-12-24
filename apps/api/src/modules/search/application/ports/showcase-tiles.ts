@@ -29,8 +29,14 @@ export interface ShowcaseTiles {
     productId: Id<'Product'>,
   ): Promise<readonly Id<'Product'>[] | null>;
 
-  /** The live public category tree, names in the Market's default locale. */
-  categories(context: CallContext): Promise<readonly ShowcaseCategory[] | null>;
+  /**
+   * The live public category tree, names in `language` where the category has one, else (or when
+   * null) in the Market's default locale.
+   */
+  categories(
+    context: CallContext,
+    language: string | null,
+  ): Promise<readonly ShowcaseCategory[] | null>;
 }
 
 export const SHOWCASE_TILES = Symbol('SHOWCASE_TILES');

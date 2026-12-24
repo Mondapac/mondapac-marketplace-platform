@@ -12,6 +12,8 @@ while a switched-on module still holds one. A Market with no file starts every p
 
 AU also holds the help pages (`help`, `help-delivery`, `help-returns`, `help-contact`) and the
 company and seller pages (`about`, `help-certificates`, `seller-guidelines`), which have no gap and
-one admin publishes.
+one admin publishes. The plan pages (`club`, `sell-plans`) start without a program: the admin picks one
+in each plan module and fills the answers. Never write a price, a rate or a benefit there; they come
+from the plan builder.
 
 See docs/modules/storefront/storefront.md, "Starting texts of the legal pages".

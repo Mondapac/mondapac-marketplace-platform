@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-memberships-plan-rank-and-retire",
+  "area": "users",
+  "title": "Change the rank of a plan, choose the default plan and retire a plan in the admin panel",
+  "desc": "The plan page shows rank and default read-only and has no Retire, because the API of build PR 0.1 has no route for them. Each needs a column grant, an audit action and a rule for members who are on the plan.",
+  "src": "Plan builder admin pages, build PR 0.3 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "with build PR 0.4 or the first request to reorder levels",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { categoriesPath } from '../src/storefront/language-query.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import {
   PAGE_READ_MAX_BODY_BYTES,
@@ -221,6 +222,17 @@ describe('what the cache keeps', () => {
     expect(pageReadCacheSize()).toBe(PAGE_READ_MAX_ENTRIES);
     expect(cachedPageRead('AU', 'p/0', NOW)).toBeUndefined();
     expect(cachedPageRead('AU', `p/${String(PAGE_READ_MAX_ENTRIES + 24)}`, NOW)).toEqual(found);
+  });
+
+  it('keeps the category tree of each language apart', () => {
+    const tree = (name: string) => ({ kind: 'ok' as const, body: { categories: [{ name }] } });
+    const keep = () => true;
+    keepPageRead('AU', categoriesPath('en'), tree('Meat'), keep, NOW);
+    keepPageRead('AU', categoriesPath('fa'), tree('گوشت'), keep, NOW);
+
+    expect(cachedPageRead('AU', categoriesPath('en'), NOW)).toEqual(tree('Meat'));
+    expect(cachedPageRead('AU', categoriesPath('fa'), NOW)).toEqual(tree('گوشت'));
+    expect(cachedPageRead('AU', categoriesPath('ar'), NOW)).toBeUndefined();
   });
 
   it('hands out a copy, so a caller cannot change what the next one reads', () => {

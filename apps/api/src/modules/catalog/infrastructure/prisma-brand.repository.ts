@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
+import type { BrandTextRecord } from '../application/ports/brand.reader';
 import type { BrandRepository } from '../application/ports/brand.repository';
 import {
   Brand,
@@ -31,7 +32,11 @@ export function brandStateOf(row: BrandRow): BrandState {
     logoImageId: row.logoImageId,
     logoAlt: row.logoAlt,
     headerImageId: row.headerImageId,
+    headerFocus: { x: row.headerFocusX, y: row.headerFocusY },
     summary: row.summary,
+    summaryLocale: row.summaryLocale,
+    summaryChangedAt: row.summaryChangedAt === null ? null : toInstant(row.summaryChangedAt),
+    seo: { title: row.seoTitle, description: row.seoDescription, noindex: row.seoNoindex },
     originCountry: row.originCountry,
     status: row.status as BrandStatus,
     proposedBySellerId: row.proposedBySellerId as Id<'Seller'> | null,
@@ -44,8 +49,19 @@ export function brandStateOf(row: BrandRow): BrandState {
   };
 }
 
+/** A stored translation row. */
+export function brandTextOf(row: Prisma.CatalogBrandTextGetPayload<object>): BrandTextRecord {
+  return {
+    locale: row.locale,
+    summary: row.summary,
+    sourceFingerprint: row.sourceFingerprint,
+    updatedAt: toInstant(row.updatedAt),
+    updatedBy: row.updatedBy as Id<'Account'>,
+  };
+}
+
 /**
- * {@link BrandRepository} on `catalog.brands`, `brand_aliases`, `brand_merge_candidates` and the
+ * {@link BrandRepository} on `catalog.brands`, `brand_texts`, `brand_aliases`, `brand_merge_candidates` and the
  * `brand_id` column of `catalog.products`. The three brand models are exempt from the market scope
  * (they are shared by every Market), so their statements carry no `marketId`; the products
  * statements carry the unit's. Every statement runs through `PrismaService.tx(market)`; writes are
@@ -54,6 +70,10 @@ export function brandStateOf(row: BrandRow): BrandState {
 /** Rows read per page while linking products to a new alias, and the most read in one save. */
 const LINK_PAGE_ROWS = 500;
 const LINK_SCAN_ROWS = 20_000;
+/** Products unlinked per statement when a brand is archived. */
+const UNLINK_PAGE_ROWS = 500;
+/** Archived brands read per statement by the release job. */
+const BRAND_ID_PAGE = 1000;
 
 export class PrismaBrandRepository implements BrandRepository {
   constructor(
@@ -73,7 +93,14 @@ export class PrismaBrandRepository implements BrandRepository {
           logoImageId: state.logoImageId,
           logoAlt: state.logoAlt,
           headerImageId: state.headerImageId,
+          headerFocusX: state.headerFocus.x,
+          headerFocusY: state.headerFocus.y,
           summary: state.summary,
+          summaryLocale: state.summaryLocale,
+          summaryChangedAt: state.summaryChangedAt === null ? null : toDate(state.summaryChangedAt),
+          seoTitle: state.seo.title,
+          seoDescription: state.seo.description,
+          seoNoindex: state.seo.noindex,
           originCountry: state.originCountry,
           status: state.status,
           proposedBySellerId: state.proposedBySellerId,
@@ -118,7 +145,13 @@ export class PrismaBrandRepository implements BrandRepository {
           logoImageId: state.logoImageId,
           logoAlt: state.logoAlt,
           headerImageId: state.headerImageId,
+          headerFocusX: state.headerFocus.x,
+          headerFocusY: state.headerFocus.y,
           summary: state.summary,
+          summaryChangedAt: state.summaryChangedAt === null ? null : toDate(state.summaryChangedAt),
+          seoTitle: state.seo.title,
+          seoDescription: state.seo.description,
+          seoNoindex: state.seo.noindex,
           originCountry: state.originCountry,
           status: state.status,
           approvedBy: state.approvedBy,
@@ -187,6 +220,51 @@ export class PrismaBrandRepository implements BrandRepository {
       select: { alias: true },
     });
     return rows.map((row) => row.alias);
+  }
+
+  async textsOf(market: MarketContext, brandId: Id<'Brand'>): Promise<readonly BrandTextRecord[]> {
+    const rows = await this.prisma.tx(market).catalogBrandText.findMany({
+      where: { brandId },
+      orderBy: { locale: 'asc' },
+    });
+    return rows.map(brandTextOf);
+  }
+
+  async saveText(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    text: BrandTextRecord,
+  ): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const data = {
+      summary: text.summary,
+      sourceFingerprint: text.sourceFingerprint,
+      updatedAt: toDate(text.updatedAt),
+      updatedBy: text.updatedBy,
+    };
+    // The save holds the brand's row lock (its version was written first), so no other save of the
+    // same brand can add the row between these two statements.
+    const { count } = await tx.catalogBrandText.updateMany({
+      where: { brandId, locale: text.locale },
+      data,
+    });
+    if (count === 0) {
+      await tx.catalogBrandText.create({
+        data: { brandId, locale: text.locale, ...data },
+        select: { locale: true },
+      });
+    }
+  }
+
+  async removeTexts(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    locales: readonly string[],
+  ): Promise<void> {
+    if (locales.length === 0) return;
+    await this.prisma
+      .tx(market)
+      .catalogBrandText.deleteMany({ where: { brandId, locale: { in: [...locales] } } });
   }
 
   async openProposalCount(market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {
@@ -332,6 +410,167 @@ export class PrismaBrandRepository implements BrandRepository {
       data: { brandId },
     });
     return { linked: count, more, ids: linkedIds };
+  }
+
+  async setAliasesAside(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    now: Temporal.Instant,
+  ): Promise<number> {
+    const tx = this.prisma.tx(market);
+    const rows = await tx.catalogBrandAlias.findMany({ where: { brandId } });
+    if (rows.length === 0) return 0;
+    await tx.catalogBrandArchivedAlias.createMany({
+      data: rows.map((row) => ({
+        id: row.id,
+        brandId,
+        alias: row.alias,
+        createdAt: row.createdAt,
+        archivedAt: toDate(now),
+      })),
+    });
+    const { count } = await tx.catalogBrandAlias.deleteMany({
+      where: { brandId, id: { in: rows.map((row) => row.id) } },
+    });
+    if (count !== rows.length) throw new StaleAggregateError('brand', brandId);
+    return count;
+  }
+
+  async asideAliasesOf(market: MarketContext, brandId: Id<'Brand'>): Promise<readonly string[]> {
+    const rows = await this.prisma.tx(market).catalogBrandArchivedAlias.findMany({
+      where: { brandId },
+      orderBy: [{ alias: 'asc' }],
+      select: { alias: true },
+    });
+    return rows.map((row) => row.alias);
+  }
+
+  async takeAsideAliases(
+    market: MarketContext,
+    input: {
+      readonly from: Id<'Brand'>;
+      readonly to: Id<'Brand'>;
+      readonly only?: readonly string[];
+    },
+  ): Promise<{ readonly moved: number; readonly taken: number }> {
+    const tx = this.prisma.tx(market);
+    const rows = await tx.catalogBrandArchivedAlias.findMany({
+      where: {
+        brandId: input.from,
+        ...(input.only === undefined ? {} : { alias: { in: [...input.only] } }),
+      },
+    });
+    if (rows.length === 0) return { moved: 0, taken: 0 };
+    const { count } = await tx.catalogBrandAlias.createMany({
+      data: rows.map((row) => ({
+        id: row.id,
+        brandId: input.to,
+        alias: row.alias,
+        createdAt: row.createdAt,
+      })),
+      skipDuplicates: true,
+    });
+    await tx.catalogBrandArchivedAlias.deleteMany({
+      where: { brandId: input.from, id: { in: rows.map((row) => row.id) } },
+    });
+    return { moved: count, taken: rows.length - count };
+  }
+
+  async dropAsideAliases(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    aliases: readonly string[],
+  ): Promise<number> {
+    if (aliases.length === 0) return 0;
+    const { count } = await this.prisma.tx(market).catalogBrandArchivedAlias.deleteMany({
+      where: { brandId, alias: { in: [...aliases] } },
+    });
+    return count;
+  }
+
+  async unlinkProducts(
+    market: MarketContext,
+    brandId: Id<'Brand'>,
+    limit: number,
+  ): Promise<number> {
+    let unlinked = 0;
+    while (unlinked < limit) {
+      const page = Math.min(UNLINK_PAGE_ROWS, limit - unlinked);
+      const count = await this.#unlinkPage(market, [brandId], page);
+      unlinked += count;
+      if (count < page) break;
+    }
+    return unlinked;
+  }
+
+  async releaseArchivedProducts(market: MarketContext, limit: number): Promise<number> {
+    const tx = this.prisma.tx(market);
+    // The archived brands first (a small set), then their products by the (market_id, brand_id)
+    // index: this Market's other products are never read.
+    let released = 0;
+    let after: string | null = null;
+    while (released < limit) {
+      const page: { id: string }[] = await tx.catalogBrand.findMany({
+        where: {
+          status: 'archived',
+          mergedIntoId: null,
+          ...(after === null ? {} : { id: { gt: after } }),
+        },
+        orderBy: { id: 'asc' },
+        take: BRAND_ID_PAGE,
+        select: { id: true },
+      });
+      const last = page.at(-1);
+      if (last === undefined) break;
+      after = last.id;
+      released += await this.#unlinkPage(
+        market,
+        page.map((row) => row.id),
+        limit - released,
+      );
+      if (page.length < BRAND_ID_PAGE) break;
+    }
+    return released;
+  }
+
+  /** Clears the brand of at most `limit` of this Market's products that point at these brands. */
+  async #unlinkPage(
+    market: MarketContext,
+    brandIds: readonly string[],
+    limit: number,
+  ): Promise<number> {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, brandId: { in: [...brandIds] } };
+    const rows = await tx.catalogProduct.findMany({
+      where,
+      orderBy: { id: 'asc' },
+      take: limit,
+      select: { id: true },
+    });
+    if (rows.length === 0) return 0;
+    await tx.catalogProduct.updateMany({
+      where: { ...where, id: { in: rows.map((row) => row.id) } },
+      data: { brandId: null },
+    });
+    return rows.length;
+  }
+
+  async unlinkedByKeys(
+    market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<{ readonly products: number; readonly names: number }> {
+    if (nameKeys.length === 0) return { products: 0, names: 0 };
+    const rows = await this.prisma.tx(market).catalogProduct.groupBy({
+      by: ['brandTextKey'],
+      where: {
+        marketId: market.marketId,
+        status: 'published',
+        brandId: null,
+        brandTextKey: { in: [...nameKeys] },
+      },
+      _count: { _all: true },
+    });
+    return { products: rows.reduce((sum, row) => sum + row._count._all, 0), names: rows.length };
   }
 
   async moveAliases(market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {

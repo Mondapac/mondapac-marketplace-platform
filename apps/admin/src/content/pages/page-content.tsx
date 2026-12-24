@@ -12,6 +12,7 @@ import { isTilesRow } from './convert-tiles.ts';
 import { ModulePanel } from './module-panel.tsx';
 import { ModuleRow } from './module-row.tsx';
 import { isEditableModule, moved } from './module-schema.ts';
+import { PriceWarning } from './price-warning.tsx';
 import { PageEditorHeader } from './page-editor-header.tsx';
 import { ScheduleBanner } from './schedule-banner.tsx';
 import { locate, type Target } from './layout-ops.ts';
@@ -26,6 +27,7 @@ import { ShowcasePickerDialog } from './showcase-picker.tsx';
 import {
   detailRef,
   draftLayoutPath,
+  isDrawnOn,
   isReadOnlyPage,
   modulePath,
   slotModulesPath,
@@ -406,7 +408,9 @@ export function PageContent({
   const addable = (slot: SlotDefinition): readonly string[] => [
     ...(canReadShowcases && slot.modules.includes('showcase') ? ['showcase'] : []),
     ...(canReadSlides && slot.modules.includes('slider') ? ['slider'] : []),
-    ...slot.modules.filter((m) => isEditableModule(m) && m !== 'product-shelf'),
+    ...slot.modules.filter(
+      (m) => isEditableModule(m) && m !== 'product-shelf' && isDrawnOn(page.templateKey, m),
+    ),
   ];
 
   const sectionActions: SectionActions | null =
@@ -524,6 +528,12 @@ export function PageContent({
           places={page.blockedFields.map(
             (field) => `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`,
           )}
+        />
+        <PriceWarning
+          fields={page.priceFields}
+          placeOf={(field) =>
+            `${moduleName(field.module)} · ${slotLabelOf(field.slot)} · ${field.path}`
+          }
         />
         <p role="status" className="sr-only" aria-live="polite">
           {announcement !== '' ? announcement : saved ? t('saved') : ''}

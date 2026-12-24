@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { StorefrontPopupPreviewStarted } from '../domain/audit';
 import type { Problems } from '../domain/fields';
 import {
+  languageOf,
   parseNewPopup,
   readContent,
   storedContent,
@@ -29,6 +30,11 @@ import type {
   PopupPreviewRepository,
   PopupPreviewSource,
 } from './ports/popup-preview.repository';
+import {
+  previewContentIn,
+  previewLanguages,
+  type PreviewTranslation,
+} from './popup-translation-flow';
 import { libraryIdsOf, publishedPopupOf, type PublishedPopup } from './public-popup-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -41,7 +47,8 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 //      and an unsaved form's content leaves the table with it; then the admin must still hold a
 //      live session and the start's permission; then the popup is answered in the public shape.
 // The answer ignores the window, targeting, priority and state, and shows the offer's text even
-// while buyers cannot use the offer: the preview says so beside it. No token is logged or audited.
+// while buyers cannot use the offer: the preview says so beside it. In another Published language
+// (PR 4.3) it shows the words buyers would read: a word with no Reviewed translation is English. No token is logged or audited.
 
 const logger = new Logger('PopupPreviewFlow');
 
@@ -73,6 +80,10 @@ export interface StartedPopupPreview {
   readonly url: string;
   readonly expiresAt: Temporal.Instant;
   readonly offer: PopupPreviewOffer;
+  /** The languages the preview may be asked in, beside the default one. */
+  readonly languages: readonly string[];
+  /** How much of the popup buyers of the language asked for read in it; null: it is the default. */
+  readonly translation: PreviewTranslation | null;
 }
 
 export interface PopupPreviewRead {
@@ -118,13 +129,22 @@ async function makeLink(
     readonly format: PopupFormat;
     readonly content: PopupContent;
     readonly page: PopupPreviewPage;
+    readonly language: string | null;
+    /** The saved popup of an unsaved form, whose translations it shows; null: a new popup. */
+    readonly formPopupId?: Id<'StorefrontPopup'> | null;
     readonly origin: string;
   },
 ): Promise<Result<StartedPopupPreview, StartPopupPreviewFailure>> {
   const admin = adminOf(context);
   const actor = context.actor;
   if (admin === null || actor.kind !== 'authenticated') return err({ code: 'access.denied' });
-  const { state } = await offerOf(deps, context, input.content);
+  const { source, language } = input;
+  const formPopupId = input.formPopupId ?? null;
+  const popupId = source.kind === 'version' ? source.popupId : formPopupId;
+  const [{ state }, { languages, translation }] = await Promise.all([
+    offerOf(deps, context, input.content),
+    previewLanguages(deps, context, popupId, input.content, language),
+  ]);
   const now = deps.clock.now();
   const minted = deps.previewTokens.mint();
   const record: PopupPreviewRecord = {
@@ -154,7 +174,18 @@ async function makeLink(
       // The page behind the popup is no secret and grants nothing: the site reads it as a buyer.
       if (input.page.kind !== 'home') url.searchParams.set('page', input.page.kind);
       if (input.page.id !== null) url.searchParams.set('id', input.page.id);
-      return ok({ url: url.href, expiresAt: record.expiresAt, offer: state });
+      // Nor are these: a language to read the site in, and a popup whose published words it holds.
+      if (language !== null && translation !== null) {
+        url.searchParams.set('language', language);
+        if (formPopupId !== null) url.searchParams.set('popup', formPopupId);
+      }
+      return ok({
+        url: url.href,
+        expiresAt: record.expiresAt,
+        offer: state,
+        languages,
+        translation,
+      });
     },
   );
 }
@@ -166,11 +197,19 @@ const outcomeOf = (result: Result<unknown, { readonly code: string }>): string =
 export async function startPopupVersionPreview(
   deps: PopupPreviewDependencies,
   context: CallContext,
-  input: { readonly popupId?: unknown; readonly versionId?: unknown; readonly page?: unknown },
+  input: {
+    readonly popupId?: unknown;
+    readonly versionId?: unknown;
+    readonly page?: unknown;
+    readonly language?: unknown;
+  },
 ): Promise<Result<StartedPopupPreview, StartPopupPreviewFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const page = parsePreviewPage(input?.page);
   if (!page.ok) return err({ code: 'validation.failed', fields: page.problems });
+  const problems: Problems = [];
+  const language = languageOf(problems, input?.language);
+  if (problems.length > 0) return err({ code: 'validation.failed', fields: problems });
   const popupId = popupIdOf(input?.popupId);
   const parsed =
     typeof input?.versionId === 'string'
@@ -199,6 +238,7 @@ export async function startPopupVersionPreview(
     format: version.format,
     content,
     page: page.value,
+    language,
     origin,
   });
   log(context, 'start', outcomeOf(result));
@@ -209,11 +249,23 @@ export async function startPopupVersionPreview(
 export async function startPopupFormPreview(
   deps: PopupPreviewDependencies,
   context: CallContext,
-  input: { readonly draft?: unknown; readonly page?: unknown },
+  input: {
+    readonly draft?: unknown;
+    readonly popupId?: unknown;
+    readonly page?: unknown;
+    readonly language?: unknown;
+  },
 ): Promise<Result<StartedPopupPreview, StartPopupPreviewFailure>> {
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const page = parsePreviewPage(input?.page);
   if (!page.ok) return err({ code: 'validation.failed', fields: page.problems });
+  const problems: Problems = [];
+  const language = languageOf(problems, input?.language);
+  if (problems.length > 0) return err({ code: 'validation.failed', fields: problems });
+  const formPopupId = input?.popupId === undefined ? null : popupIdOf(input.popupId);
+  if (input?.popupId !== undefined && formPopupId === null) {
+    return err({ code: 'validation.failed', fields: [{ path: 'popupId', code: 'format' }] });
+  }
   const parsed = parseNewPopup(input?.draft);
   if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
   const { content, format } = parsed.value;
@@ -232,6 +284,8 @@ export async function startPopupFormPreview(
     format,
     content,
     page: page.value,
+    language,
+    formPopupId,
     origin,
   });
   log(context, 'start', outcomeOf(result));
@@ -241,7 +295,7 @@ export async function startPopupFormPreview(
 export async function redeemPopupPreview(
   deps: PopupPreviewDependencies,
   context: CallContext,
-  input: { readonly token?: unknown },
+  input: { readonly token?: unknown; readonly language?: unknown; readonly popupId?: unknown },
 ): Promise<Result<PopupPreviewRead, Invalid>> {
   const refuse = (outcome: string) => {
     log(context, 'redeem', outcome);
@@ -283,7 +337,12 @@ export async function redeemPopupPreview(
   );
   const value = read.ok ? read.value : null;
   if (value === null) return refuse('version-gone');
-  const { state, facts } = await offerOf(deps, context, value.content);
+  // The link is spent, so a language or an id that is not one is the English, never a refusal.
+  const popupId = source.kind === 'version' ? source.popupId : popupIdOf(input?.popupId);
+  const [{ state, facts }, content] = await Promise.all([
+    offerOf(deps, context, value.content),
+    previewContentIn(deps, context, popupId, value.content, languageOf([], input?.language)),
+  ]);
   log(context, 'redeem', 'redeemed');
   return ok({
     popup: publishedPopupOf(deps, context, {
@@ -291,7 +350,7 @@ export async function redeemPopupPreview(
       id: link.id,
       versionNo: value.versionNo,
       format: value.format,
-      content: value.content,
+      content,
       // The preview shows the popup at once, whatever its own rules of timing say.
       timing: { trigger: 'delay', delaySeconds: 0, restDays: null, maxViews: 1 },
       offer: facts,

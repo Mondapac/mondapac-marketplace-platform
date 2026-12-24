@@ -7,7 +7,11 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { brandState, MemoryBrands } from '../../../../../test/support/catalog-brand-fakes';
+import {
+  brandLocales,
+  brandState,
+  MemoryBrands,
+} from '../../../../../test/support/catalog-brand-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AccessDeclaration, AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -16,7 +20,12 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BrandPageQuery } from '../ports/brand.reader';
-import { BRAND_EXPORT_MAX_IDS, BRAND_EXPORT_MAX_ROWS, BrandExport } from './brand-export.use-case';
+import {
+  BRAND_EXPORT_MAX_IDS,
+  BRAND_EXPORT_MAX_PROPOSALS,
+  BRAND_EXPORT_MAX_ROWS,
+  BrandExport,
+} from './brand-export.use-case';
 
 // `brand.export` in memory, on both Market fixtures: the access rule, the closed query, the filter
 // shared with the list (status, q, sort, direction), the selected ids, the cap and both formats.
@@ -98,6 +107,7 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
       unitOfWork,
       brandReader: brands,
       sheetWriter,
+      policy: brandLocales(),
       clock: new FixedClock(T0),
     });
     return { useCase, brands, checked, units, pages, sheets };
@@ -162,6 +172,7 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
         onlyWithoutLogo: false,
         onlyWithoutProducts: false,
         onlyProposedBySellers: false,
+        missingLocale: null,
         search: 'a',
         sort: 'name',
         direction: 'desc',
@@ -169,6 +180,54 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
         limit: BRAND_EXPORT_MAX_ROWS + 1,
       },
     ]);
+  });
+
+  it('adds the translations of each brand when the column is asked for', async () => {
+    const { useCase } = setup();
+    const result = await useCase.execute(contextOf('admin'), {
+      ids: brandId(1),
+      columns: 'translations',
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    const [header, row] = (await text(result.value.chunks)).trimEnd().split('\r\n');
+    expect(header).toMatch(/,Translations$/);
+    expect(row).toMatch(/,0 of 2$/);
+  });
+
+  it('adds the similar brands of a proposal when the column is asked for', async () => {
+    const { useCase, brands } = setup();
+    brands.seed(brandState(brandId(5), 'Draft Brands'));
+    brands.seed(brandState(brandId(6), 'Draft Brand Foods'));
+    const result = await useCase.execute(contextOf('admin'), {
+      ids: `${brandId(3)},${brandId(1)}`,
+      columns: 'similar',
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    const [header, draft, active] = (await text(result.value.chunks)).trimEnd().split('\r\n');
+    expect(header).toMatch(/,Similar$/);
+    expect(draft).toMatch(/,Draft Brands \+1$/);
+    expect(active).toMatch(/,$/);
+  });
+
+  it('refuses the similar column, and only it, for more proposals than one export compares', async () => {
+    const { useCase, brands } = setup();
+    for (let n = 0; n <= BRAND_EXPORT_MAX_PROPOSALS; n += 1) {
+      brands.seed(brandState(brandId(1000 + n), `Proposal ${n}`, { status: 'draft' }));
+    }
+    const spellings = jest.spyOn(brands, 'activeSpellings');
+    const refused = await useCase.execute(contextOf('admin'), {
+      status: 'draft',
+      columns: 'similar',
+    });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'batch.too-large', max: BRAND_EXPORT_MAX_PROPOSALS },
+    });
+    expect(!refused.ok && 'total' in refused.error && refused.error.total).toBeGreaterThan(
+      BRAND_EXPORT_MAX_PROPOSALS,
+    );
+    expect(spellings).not.toHaveBeenCalled();
+    expect((await useCase.execute(contextOf('admin'), { status: 'draft' })).ok).toBe(true);
   });
 
   it('exports only the brands of the origin country and creation window the list filter names', async () => {

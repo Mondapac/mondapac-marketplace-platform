@@ -23,6 +23,8 @@ export const adminNav: NavConfig = {
     // Marketing holds Promotions once its list page ships (PF2); the group has no item until then.
     { id: 'marketing', labelKey: 'nav.group.marketing', icon: 'tag' },
     { id: 'accounting', labelKey: 'nav.group.accounting', icon: 'wallet' },
+    // The plan builder (membership plan phase 0): the buyer club and the seller plans.
+    { id: 'memberships', labelKey: 'nav.group.memberships', icon: 'star', alwaysGroup: true },
     { id: 'cms', labelKey: 'nav.group.cms', icon: 'layout' },
     // The security centre (SOC package 5; john 2026-11-15: a group of its own, Security first).
     { id: 'audit-logs', labelKey: 'nav.group.audit-logs', icon: 'lock', alwaysGroup: true },
@@ -313,6 +315,30 @@ export const adminNav: NavConfig = {
       href: '/wallet/credit-requests',
       group: 'accounting',
       anyOf: ['wallet.credit.view'],
+    },
+    {
+      id: 'membership-programs',
+      icon: 'star',
+      labelKey: 'nav.membership-programs',
+      href: '/memberships/programs',
+      group: 'memberships',
+      anyOf: ['memberships.plan.view'],
+    },
+    {
+      id: 'membership-plans',
+      icon: 'clipboard',
+      labelKey: 'nav.membership-plans',
+      href: '/memberships/plans',
+      group: 'memberships',
+      anyOf: ['memberships.plan.view'],
+    },
+    {
+      id: 'membership-library',
+      icon: 'layout',
+      labelKey: 'nav.membership-library',
+      href: '/memberships/library',
+      group: 'memberships',
+      anyOf: ['memberships.plan.view'],
     },
     {
       id: 'content',

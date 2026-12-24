@@ -2,6 +2,7 @@ import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/commo
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
+  LIVE_ADMIN_CHECK,
   registerPermissions,
   registerStepUpActions,
   STEP_UP_CONSUMER,
@@ -56,12 +57,15 @@ import { PlanManageProbe } from './application/use-cases/plan-manage-probe.use-c
 import { ForgetClubBuyer } from './application/use-cases/forget-club-buyer.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './application/use-cases/list-open-overrides.use-case';
+import { ListProgramChoices } from './application/use-cases/list-program-choices.use-case';
 import { MoveSellerPlans } from './application/use-cases/move-seller-plans.use-case';
 import { ReadBuyerLevel } from './application/use-cases/read-buyer-level.use-case';
 import { ReadMemberBenefits } from './application/use-cases/read-member-benefits.use-case';
 import { ReadOwnBuyerLevel } from './application/use-cases/read-own-buyer-level.use-case';
 import { ReadOwnEntitlements } from './application/use-cases/read-own-entitlements.use-case';
 import { ReadOwnMemberBenefits } from './application/use-cases/read-own-member-benefits.use-case';
+import { ReadPreviewProgram } from './application/use-cases/read-preview-program.use-case';
+import { ReadPublicProgram } from './application/use-cases/read-public-program.use-case';
 import { ReadSellerEntitlements } from './application/use-cases/read-seller-entitlements.use-case';
 import { ReconcileClubOrders } from './application/use-cases/reconcile-club-orders.use-case';
 import { ReviewMembers } from './application/use-cases/review-members.use-case';
@@ -108,6 +112,7 @@ const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['sellers', SELLER_DIRECTORY],
   ['audit', AUDIT_WRITER],
   ['stepUp', STEP_UP_CONSUMER],
+  ['liveAdmin', LIVE_ADMIN_CHECK],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -193,8 +198,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * both sets of tables. Who is on a plan, and why, is decided by the evaluator over the member's ways
  * in (`domain/evaluation`); the buyer club is seeded as drafts and off. The plan an admin put a seller on and the admin overrides are rows, each
  * change audited. Other modules ask {@link MEMBERSHIPS_FACADE} "what is this seller entitled to";
- * the answer fails closed. memberships imports sellers only (store names), and
- * the shared kits lists and system-requests, which import no module of the business. It publishes no events
+ * the answer fails closed. The store's pages read the public parts of a program there too (build PR
+ * 1.4). memberships imports sellers only (store names), and the shared kits lists and
+ * system-requests, which import no module of the business. It publishes no events
  * yet: nothing consumes a plan change in M1. Stripe billing, prices and commission by plan are M3.
  */
 @Module({
@@ -216,6 +222,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       EndOverride,
       ReadOwnEntitlements,
       ReadSellerEntitlements,
+      ReadPublicProgram,
+      ReadPreviewProgram,
+      ListProgramChoices,
       SeedSellerPlans,
       MoveSellerPlans,
       SeedBuyerClub,
@@ -251,6 +260,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadBuyerLevel,
         ReadOwnMemberBenefits,
         ReadMemberBenefits,
+        ReadPublicProgram,
+        ReadPreviewProgram,
+        ListProgramChoices,
       ],
       useFactory: (
         own: ReadOwnEntitlements,
@@ -259,6 +271,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         levelOf: ReadBuyerLevel,
         ownBenefits: ReadOwnMemberBenefits,
         benefitsOf: ReadMemberBenefits,
+        program: ReadPublicProgram,
+        preview: ReadPreviewProgram,
+        choices: ListProgramChoices,
       ) =>
         new MembershipsFacadeImplementation({
           own,
@@ -267,6 +282,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           levelOf,
           ownBenefits,
           benefitsOf,
+          program,
+          preview,
+          choices,
         }),
     },
     ...[MemberGrantProbe, PlanManageProbe].map((type) => ({

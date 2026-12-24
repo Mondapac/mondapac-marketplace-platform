@@ -123,6 +123,10 @@ import { FacadeSellerEligibility } from './facade-seller-eligibility';
 import { PrismaOfferDocumentRepository } from './prisma-offer-document.repository';
 import { OFFER_FACET_READER, type OfferFacetReader } from '../application/ports/offer-facet.reader';
 import { OFFER_SEARCH_INDEX, type OfferSearchIndex } from '../application/ports/offer-search-index';
+import {
+  CATEGORY_KEYWORD_SOURCE,
+  type CategoryKeywordSource,
+} from '../application/ports/category-keywords';
 import { CATEGORY_TREE_SOURCE, type CategoryTreeSource } from '../application/ports/category-tree';
 import { RawOfferScopeReader } from './raw-offer-scope.reader';
 import { RawStoreSearchReader } from './raw-store-search.reader';
@@ -137,6 +141,7 @@ import {
   type StoreDocumentRepository,
 } from '../application/ports/store-document.repository';
 import { PostgresOfferSearchIndex } from './postgres-offer-search-index';
+import { FacadeCategoryKeywords } from './facade-category-keywords';
 import { FacadeCategoryTree } from './facade-category-tree';
 import { FacadeStoreDirectory } from './facade-store-directory';
 import { STORE_DIRECTORY, type StoreDirectory } from '../application/ports/store-directory';
@@ -352,6 +357,12 @@ export const searchProviders: readonly FactoryProvider[] = [
     provide: STORE_DIRECTORY,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): StoreDirectory => new FacadeStoreDirectory(sellers),
+  },
+  {
+    provide: CATEGORY_KEYWORD_SOURCE,
+    inject: [CATALOG_INDEX_FACADE],
+    useFactory: (catalog: CatalogIndexFacade): CategoryKeywordSource =>
+      new FacadeCategoryKeywords(catalog),
   },
   {
     provide: CATEGORY_TREE_SOURCE,

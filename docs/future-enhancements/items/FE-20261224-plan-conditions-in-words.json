@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-plan-conditions-in-words",
+  "area": "admin",
+  "title": "Plan conditions in words for buyers and sellers",
+  "desc": "A plan with an audience, entry or stay condition is hidden from the public read, because no module can put a condition into words. The library of PR 0.1 part two (PR 2220) has labels for the admin form only. Missing: one translatable sentence for each condition with its live numbers, answered beside the plan by the public read, and then the rule that hides these plans can go. Every plan of the buyer club has a condition, so the club page would be empty without it.",
+  "src": "Membership plan pages, build PR 1.4 (24 Dec 2026); memberships/domain/public-plans.ts",
+  "date": "2026-12-24",
+  "trig": "build PR 0.4 (publish); required before the buyer club opens",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -55,6 +55,10 @@ function whereOf(
   }
   // The photo condition holds published, not paused products only: on another tab it matches none.
   if (filter.photo === 'needs-attention') and.push(productWithWarnedPhoto());
+  if (filter.brandState !== null) {
+    and.push({ brandId: null, brandTextKey: filter.brandState === 'none' ? null : { not: null } });
+  }
+  if (filter.brandTextKey !== null) and.push({ brandId: null, brandTextKey: filter.brandTextKey });
   if (filter.text !== null) {
     const part = literal(filter.text);
     and.push({

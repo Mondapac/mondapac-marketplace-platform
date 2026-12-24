@@ -29,11 +29,18 @@ export const BRANDS: PickerPaths<PickedBrand> = {
 
 /**
  * Brands an admin picks by name, with their logos: the chosen brands of a brand showcase, or (with
- * `max` 1) the one brand its products come from. See {@link PickerField}.
+ * `max` 1) the one brand its products come from. With `counts` each brand says how many published
+ * products it has. See {@link PickerField}.
  */
-export function ShowcaseBrandField(field: Omit<PickerFieldProps, 'kind' | 'source'>) {
+export function ShowcaseBrandField({
+  counts = false,
+  ...field
+}: Omit<PickerFieldProps, 'kind' | 'source'> & { readonly counts?: boolean }) {
   const t = useTranslations('picker');
-  const rows = useRowSource(field.ids, BRANDS);
+  // The fixed choices are no brands: they are not looked up.
+  const fixed = field.fixed?.options ?? [];
+  const brandIds = field.ids.filter((id) => !fixed.some((option) => option.value === id));
+  const rows = useRowSource(brandIds, BRANDS);
 
   const optionOf = (id: string, brand = rows.rowOf(id)): SearchSelectOption => {
     const note =
@@ -51,6 +58,9 @@ export function ShowcaseBrandField(field: Omit<PickerFieldProps, 'kind' | 'sourc
       label: brand?.name ?? t('brand.unnamed', { id: shortId(id) }),
       image: brand?.logoImageId == null ? null : previewUrl('logo', brand.logoImageId),
       imageFit: 'contain',
+      ...(counts && brand !== null && brand.productCount > 0
+        ? { description: t('brand.published', { count: brand.productCount }) }
+        : {}),
       ...(note === undefined ? {} : { note }),
     };
   };

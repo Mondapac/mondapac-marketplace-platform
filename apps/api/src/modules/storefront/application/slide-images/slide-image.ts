@@ -2,12 +2,34 @@ import type { Id } from '@mondapac/shared-kernel';
 import type { ImageFormat } from '../../../../platform/images/image-pipeline';
 import { formatKeySuffix } from '../../../../platform/images/image-variant';
 
-/** The stored sizes of a slide image: wide pictures for desktop, tall ones for mobile. */
-export const SLIDE_IMAGE_SIZES = ['desktop', 'desktop-small', 'mobile', 'mobile-small'] as const;
+/**
+ * The stored sizes of a slide image: wide pictures for desktop, tall ones for mobile, and the whole
+ * picture of a picture-only popup.
+ */
+export const SLIDE_IMAGE_SIZES = [
+  'desktop',
+  'desktop-small',
+  'mobile',
+  'mobile-small',
+  'popup',
+  'popup-small',
+] as const;
 export type SlideImageSize = (typeof SLIDE_IMAGE_SIZES)[number];
 
 export function isSlideImageSize(value: string): value is SlideImageSize {
   return (SLIDE_IMAGE_SIZES as readonly string[]).includes(value);
+}
+
+/** The shapes a popup picture may have, width by height: from a square to 4:3. */
+const POPUP_SHAPE = { least: 1, most: 4 / 3 } as const;
+/** A crop is in whole pixels, so its shape may miss the limit by a hair. */
+const SHAPE_TOLERANCE = 0.01;
+
+export function isPopupShape(width: number, height: number): boolean {
+  const ratio = width / height;
+  return (
+    ratio >= POPUP_SHAPE.least - SHAPE_TOLERANCE && ratio <= POPUP_SHAPE.most + SHAPE_TOLERANCE
+  );
 }
 
 /** The largest accepted upload in bytes (one picture). */

@@ -43,7 +43,7 @@ export function PictureField({
       setFailure(
         sent.width === null
           ? words(`error.${sent.reason as 'other'}`)
-          : words('error.too-small-width', { width: sent.width }),
+          : words('error.too-small-width', { width: sent.width, min: 960 }),
       );
     } else {
       upload.remember(sent.imageId, sent.preview);

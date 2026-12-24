@@ -253,8 +253,17 @@ class StubTiles implements ShowcaseTiles {
   pickedProducts(_context: CallContext, productId: Id<'Product'>) {
     return Promise.resolve(this.failing ? null : (this.picked.get(productId) ?? []));
   }
-  categories() {
-    return Promise.resolve(this.failing ? null : this.tree);
+  /** The category names of a language, by category id. */
+  readonly namesIn = new Map<string, ReadonlyMap<string, string>>();
+  readonly treeLanguages: (string | null)[] = [];
+  categories(_context: CallContext, language: string | null) {
+    this.treeLanguages.push(language);
+    const names = this.namesIn.get(language ?? '');
+    return Promise.resolve(
+      this.failing
+        ? null
+        : this.tree.map((node) => ({ ...node, name: names?.get(node.id) ?? node.name })),
+    );
   }
 }
 
@@ -1348,6 +1357,32 @@ describe.each([
     expect(tileIds(subcategories)).toEqual([category(4).id, category(3).id]);
   });
 
+  it("names category tiles in the buyer's language, each language kept apart in the cache", async () => {
+    tiles.tree = [category(1), category(2)];
+    tiles.namesIn.set('fa', new Map([[category(1).id, 'گوشت']]));
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        tileConfig('category'),
+        { chosen: [category(1).id, category(2).id] },
+        { content: 'category' },
+      ),
+    ];
+    const names = async (language?: string) =>
+      (
+        await list({ ids: SHOWCASE_1, ...(language === undefined ? {} : { language }) })
+      )[0]?.tiles.map((tile) => tile.name);
+
+    expect(await names()).toEqual(['Category 1', 'Category 2']);
+    // A category with no name in the language keeps the default one.
+    expect(await names('fa')).toEqual(['گوشت', 'Category 2']);
+    expect(await names('fa')).toEqual(['گوشت', 'Category 2']);
+    expect(await names()).toEqual(['Category 1', 'Category 2']);
+    expect(tiles.treeLanguages).toEqual([null, 'fa']);
+    // The language is the caller's word: its answers take none of the shared part's places.
+    expect([deps.cache.size('showcase'), deps.cache.size('page')]).toEqual([1, 1]);
+  });
+
   it('ranks best-selling categories by their products in the window, never filled', async () => {
     const [c1, c2, c3] = [category(1), category(2), category(3)];
     tiles.tree = [c1, c2, c3, category(4)];
@@ -1634,6 +1669,7 @@ describe.each([
       slots: [],
       layout: null,
       sliders: [],
+      programs: [],
     };
     const SLIDER_NOTES = [
       {

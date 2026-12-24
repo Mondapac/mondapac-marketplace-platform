@@ -16,6 +16,7 @@ const page = (market: string) => ({
                 alt: 'x',
                 desktopUrl: `/storefront/slide-images/${market}/${ID}/desktop`,
                 mobileUrl: `/storefront/slide-images/${market}/${ID}/mobile`,
+                popupUrl: `/storefront/slide-images/${market}/${ID}/popup`,
               },
             },
           },
@@ -38,6 +39,7 @@ describe('the Market of a module picture path', () => {
     const foreign = imageOf(ownMarketPictures(page(other), own));
     expect(foreign['desktopUrl']).toBeUndefined();
     expect(foreign['mobileUrl']).toBeUndefined();
+    expect(foreign['popupUrl']).toBeUndefined();
     expect(foreign['ref']).toBe(ID);
   });
 

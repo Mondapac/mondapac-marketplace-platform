@@ -8,7 +8,6 @@ import {
   PageRowsPickerField,
   isLandingPage,
 } from '../../shared/picker/page-picker-field.tsx';
-import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { useRowSource } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS, ProductRowsPickerField } from '../../shared/picker/product-picker-field.tsx';
 import { ServiceAreaPickerField } from '../../shared/picker/service-area-picker-field.tsx';
@@ -19,9 +18,9 @@ import {
 import { StoreRowsPickerField, storeReads } from '../../shared/picker/store-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
-import { areaIds, newRow, type PageRow, type RowErrors } from './popup-form.ts';
+import { areaCodes, newRow, type PageRow, type RowErrors } from './popup-form.ts';
 import { pagesView, withPicks, withWhole, type PickedScope } from './popup-pages.ts';
-import { AREAS_SERVED, DEVICES, MAX_AREAS, MAX_PAGES } from './popup-types.ts';
+import { DEVICES, MAX_AREAS, MAX_PAGES } from './popup-types.ts';
 import { PopupWhereSummary } from './popup-where-summary.tsx';
 
 /**
@@ -80,9 +79,13 @@ export function PopupWhereSection({
           )
         }
       />
-      <AreasField
-        areas={areaIds(form.areas)}
+      <ServiceAreaPickerField
+        label={t('areas')}
+        help={t('areas-help')}
         error={errorOf('areas')}
+        ids={areaCodes(form.areas)}
+        max={MAX_AREAS}
+        ordered={false}
         disabled={disabled}
         onChange={(areas) => change({ areas: areas.join('\n') }, 'areas')}
       />
@@ -281,68 +284,5 @@ function PagesFields({
       )}
       <p className="m-0 text-sm text-fg-muted">{t('pages-help')}</p>
     </fieldset>
-  );
-}
-
-/**
- * The delivery areas. The buyer site does not use them yet (Y5): the field is off with the reason,
- * and areas an old draft holds can only be taken out. PR 4.2 turns the picker on.
- */
-function AreasField({
-  areas,
-  error,
-  disabled,
-  onChange,
-}: {
-  readonly areas: readonly string[];
-  readonly error: string | undefined;
-  readonly disabled: boolean;
-  readonly onChange: (areas: readonly string[]) => void;
-}) {
-  const t = useTranslations('content.popups.editor');
-  const box = useRef<HTMLDivElement>(null);
-  if (AREAS_SERVED) {
-    return (
-      <ServiceAreaPickerField
-        label={t('areas')}
-        help={t('areas-help')}
-        error={error}
-        ids={areas}
-        max={MAX_AREAS}
-        ordered={false}
-        disabled={disabled}
-        onChange={onChange}
-      />
-    );
-  }
-  return (
-    <div ref={box} role="group" aria-label={t('areas')} className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-sm font-medium text-fg">{t('areas')}</span>
-      <p
-        data-empty-focus
-        tabIndex={-1}
-        className={`m-0 text-sm outline-none ${areas.length === 0 ? 'text-fg-muted' : 'text-attention-fg'}`}
-      >
-        {t(areas.length === 0 ? 'areas-not-served' : 'areas-not-served-clear')}
-      </p>
-      {error === undefined ? null : (
-        <p role="alert" className="m-0 text-sm text-critical-fg">
-          {error}
-        </p>
-      )}
-      {areas.length === 0 ? null : (
-        <PickedList
-          rows={areas.map((id) => ({
-            value: id,
-            label: t('area-unnamed', { id: shortId(id) }),
-            note: t('not-on-site'),
-          }))}
-          ordered={false}
-          disabled={disabled}
-          emptyFocus={box}
-          onChange={onChange}
-        />
-      )}
-    </div>
   );
 }

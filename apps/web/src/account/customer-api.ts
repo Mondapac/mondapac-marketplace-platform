@@ -73,7 +73,7 @@ export function customerOf(
   };
 }
 
-/** The address fields the API takes (the region comes from the service area). */
+/** The address fields the API takes; `region` is null where the Market's addresses have none. */
 export interface AddressInput {
   readonly firstName: string;
   readonly lastName: string;
@@ -81,7 +81,7 @@ export interface AddressInput {
   readonly street: string;
   readonly line2: string | null;
   readonly suburb: string;
-  readonly region: string;
+  readonly region: string | null;
   readonly postcode: string;
   readonly deliveryNotes: string | null;
   readonly isDefault?: boolean;
@@ -391,6 +391,27 @@ export function giveMarketingConsent(): Promise<ApiResult<true>> {
   );
 }
 
+const marketingOf = (json: Record<string, unknown>): boolean | undefined =>
+  typeof json.marketing === 'boolean' ? json.marketing : undefined;
+
+/** `GET customers/me/email-preferences`: whether the customer agreed to marketing email. */
+export function readMarketingConsent(): Promise<ApiResult<boolean>> {
+  return call('GET', 'customers/me/email-preferences', undefined, marketingOf);
+}
+
+/**
+ * `PUT customers/me/email-preferences`: gives or withdraws the consent in Settings (source
+ * `account`). The answer is what the API holds after the save.
+ */
+export function saveMarketingConsent(marketing: boolean): Promise<ApiResult<boolean>> {
+  return call(
+    'PUT',
+    'customers/me/email-preferences',
+    { marketing, source: 'account' },
+    marketingOf,
+  );
+}
+
 /** The Market's password length rule, for the Create account form (`GET identity/customer/password-rules`). */
 export interface PasswordRules {
   readonly minLength: number;
@@ -551,6 +572,7 @@ function addressOf(json: unknown): SavedAddress | undefined {
     street,
     line2: orNull(json.line2),
     suburb,
+    region: orNull(json.region),
     postcode,
     phone,
     deliveryNotes: orNull(json.deliveryNotes),
@@ -572,7 +594,7 @@ function addressBody(input: AddressInput): Record<string, unknown> {
     line1: input.street,
     ...(input.line2 === null ? {} : { line2: input.line2 }),
     suburb: input.suburb,
-    region: input.region,
+    ...(input.region === null ? {} : { region: input.region }),
     postcode: input.postcode,
     ...(input.deliveryNotes === null ? {} : { deliveryNotes: input.deliveryNotes }),
     ...(input.isDefault === undefined ? {} : { isDefault: input.isDefault }),

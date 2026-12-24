@@ -132,12 +132,25 @@ describe.each(TEST_MARKETS)('catalog category image store in market %s (database
       `category-images/${id}/${first.id}/medium`,
     );
 
+    // The public read: one size of the current picture, in its own Market only.
+    const found = await read(market, () => store.currentRendition(market, first.id, 'thumb'));
+    expect(found?.categoryId).toBe(id);
+    expect(found?.rendition).toEqual(first.renditions[0]);
+    expect(await read(other, () => store.currentRendition(other, first.id, 'thumb'))).toBeNull();
+    expect(await read(market, () => store.standing(market, id))).toEqual({
+      status: 'hidden',
+      parentId: null,
+      mergedIntoId: null,
+    });
+    expect(await read(other, () => store.standing(other, id))).toBeNull();
+
     const second = imageFor(id);
     const afterFirst = await ownerOf(market, id);
     expect(afterFirst.imageId).toBe(first.id);
     const replaced = await write(market, () => store.replace(market, afterFirst, second));
     expect(replaced.version).toBe(afterFirst.version + 1);
     expect(replaced.removed?.imageId).toBe(first.id);
+    expect(await read(market, () => store.currentRendition(market, first.id, 'thumb'))).toBeNull();
     expect([...(replaced.removed?.objectKeys ?? [])].sort()).toEqual(
       first.renditions.map((r) => r.objectKey).sort(),
     );

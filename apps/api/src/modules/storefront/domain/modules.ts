@@ -37,6 +37,10 @@ export const MODULE_KEYS = [
   'showcase',
   'tiles',
   'slider',
+  'plan-cards',
+  'plan-comparison',
+  'my-membership',
+  'plan-calculator',
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
 
@@ -95,6 +99,21 @@ export const TILE_TONES = ['tint', 'brand'] as const;
 export const MAX_TILES = 12;
 /** The fixed-grid view ("Four tiles") holds up to four. */
 export const MAX_GRID_TILES = 4;
+
+/** The rows of a plan comparison: every benefit, or only those the plans differ in. */
+export const COMPARISON_ROWS = ['all', 'differences'] as const;
+export const MAX_PLANS_SHOWN = 8;
+/** A card lists at most this many benefits; the comparison holds the rest. */
+export const MAX_CARD_BENEFITS = 12;
+export const MAX_COMPARISON_ROWS = 40;
+/** The highest orders, or monthly sales in whole currency units, a calculator may reach. */
+export const MAX_CALCULATOR_COUNT = 1_000_000;
+/** The key of a benefit in the plan builder, such as `assistant.seller`. */
+const BENEFIT_KEY = /^[a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)+$/u;
+
+/** The program a plan module shows. Absent in a starting page; a publish needs it. */
+const programId = (problems: Problems, path: string, value: unknown): string | null =>
+  value === undefined || value === null ? null : uuid(problems, path, value);
 
 /** Text spans of a paragraph: plain text, each optionally a link. */
 function spans(problems: Problems, path: string, value: unknown) {
@@ -364,6 +383,94 @@ const PARSERS: Readonly<
         problem(p, at(path, 'items'), 'count');
       }
       return compact({ view, items });
+    },
+  },
+  // The four plan modules (membership plan v5.2 section 13). Each names a program and how to draw
+  // it; prices, rates and benefits are read from the live plans and are never settings here.
+  'plan-cards': {
+    // No plan ids: every plan of the program that the public may see, in rank order.
+    fields: ['title', 'programId', 'planIds', 'featuredPlanId', 'benefitCount', 'ctaLabel'],
+    parse: (p, path, v) => {
+      const planIds =
+        v.planIds === undefined
+          ? null
+          : unique(
+              p,
+              at(path, 'planIds'),
+              list(p, at(path, 'planIds'), v.planIds, 1, MAX_PLANS_SHOWN, (ip, e) =>
+                uuid(p, ip, e),
+              ),
+            );
+      const featuredPlanId =
+        v.featuredPlanId === undefined
+          ? null
+          : uuid(p, at(path, 'featuredPlanId'), v.featuredPlanId);
+      if (featuredPlanId !== null && planIds !== null && !planIds.includes(featuredPlanId)) {
+        problem(p, at(path, 'featuredPlanId'), 'not-shown');
+      }
+      return compact({
+        title: text(p, at(path, 'title'), v.title, 80, true),
+        programId: programId(p, at(path, 'programId'), v.programId),
+        planIds,
+        featuredPlanId,
+        benefitCount:
+          v.benefitCount === undefined
+            ? null
+            : wholeNumber(p, at(path, 'benefitCount'), v.benefitCount, 1, MAX_CARD_BENEFITS),
+        ctaLabel: text(p, at(path, 'ctaLabel'), v.ctaLabel, 40, true),
+      });
+    },
+  },
+  'plan-comparison': {
+    // No rows: every benefit of the shown plans. No `show`: every row.
+    fields: ['title', 'programId', 'rows', 'show'],
+    parse: (p, path, v) =>
+      compact({
+        title: text(p, at(path, 'title'), v.title, 80, true),
+        programId: programId(p, at(path, 'programId'), v.programId),
+        rows:
+          v.rows === undefined
+            ? null
+            : unique(
+                p,
+                at(path, 'rows'),
+                list(p, at(path, 'rows'), v.rows, 1, MAX_COMPARISON_ROWS, (ip, e) => {
+                  if (typeof e === 'string' && e.length <= 64 && BENEFIT_KEY.test(e)) return e;
+                  problem(p, ip, 'format');
+                  return null;
+                }),
+              ),
+        show: choice(p, at(path, 'show'), v.show, COMPARISON_ROWS),
+      }),
+  },
+  'my-membership': {
+    // A buyer program only (checked against the program itself, ./plan-modules.ts).
+    fields: ['title', 'programId', 'signedOutText', 'signedInText'],
+    parse: (p, path, v) =>
+      compact({
+        title: text(p, at(path, 'title'), v.title, 80, true),
+        programId: programId(p, at(path, 'programId'), v.programId),
+        signedOutText: text(p, at(path, 'signedOutText'), v.signedOutText, 200, true),
+        signedInText: text(p, at(path, 'signedInText'), v.signedInText, 200, true),
+      }),
+  },
+  'plan-calculator': {
+    // Counts orders for a buyer program and monthly sales for a seller program: the program decides.
+    fields: ['title', 'programId', 'start', 'max'],
+    parse: (p, path, v) => {
+      const count = (key: 'start' | 'max', min: number) =>
+        v[key] === undefined
+          ? null
+          : wholeNumber(p, at(path, key), v[key], min, MAX_CALCULATOR_COUNT);
+      const start = count('start', 0);
+      const max = count('max', 1);
+      if (start !== null && max !== null && start > max) problem(p, at(path, 'start'), 'range');
+      return compact({
+        title: text(p, at(path, 'title'), v.title, 80, true),
+        programId: programId(p, at(path, 'programId'), v.programId),
+        start,
+        max,
+      });
     },
   },
   'nav-category': {

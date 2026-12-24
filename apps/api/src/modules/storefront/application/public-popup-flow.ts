@@ -10,17 +10,22 @@ import {
   readTiming,
   showNow,
   targetingMatches,
+  waitsForArea,
   type PopupAlignment,
   type PopupContent,
   type PopupFormat,
+  type PopupLayout,
   type PopupTargeting,
   type PopupTiming,
   type PopupTrigger,
 } from '../domain/popups';
+import { plainProductName, popupTextPrefix, popupWordsIn } from '../domain/popup-texts';
+import { wireOfferLine, type WireOfferLine } from '../domain/slider-public';
 import type { PopupOfferFacts } from './ports/popup-offers';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
+import type { SlideImageFacts } from './ports/slide-image.store';
 import { DEFAULT_POPUP_SETTINGS, type PopupSettings } from '../domain/popup-settings';
 import type { PublishedPopupDependencies, StorefrontDependencies } from './storefront-dependencies';
 import type { Temporal } from '@mondapac/shared-kernel';
@@ -30,7 +35,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 // one its own memory allows (not closed, used or seen too often, and not inside the rest after any
 // close), so a closed winner no longer leaves the page without a popup. A popup is served when it is approved (not paused, not
 // archived), its window holds now, its stored content still passes the checks and its targeting
-// meets the page. While the Market's popups are turned off nobody gets one. The answer carries the popup's rules of timing; whether the buyer's browser has
+// meets the page. Its words are in the language asked for where a Reviewed translation exists. While the Market's popups are turned off nobody gets one. The answer carries the popup's rules of timing; whether the buyer's browser has
 // already seen it, closed it or used it up is the buyer app's business (the memory is a key per
 // popup in the browser). The reply varies by the asked page, so a cache keys on the whole query,
 // and it says when it next changes, so a cache never holds it past a start or an end. This phase
@@ -55,16 +60,38 @@ export interface PublishedPicture {
   readonly mobileSmallUrl?: string;
 }
 
+/** The picture of a picture-only popup: uncropped, in two sizes, with its own size in pixels. */
+export interface PublishedPopupPicture {
+  readonly key: string;
+  readonly popupUrl: string;
+  readonly popupSmallUrl: string;
+  /** The size of the larger one, so the site keeps its room while it loads. */
+  readonly width: number;
+  readonly height: number;
+  /** The tall 4:5 picture phones show instead; absent: the same one, smaller. */
+  readonly phone?: {
+    readonly key: string;
+    readonly mobileUrl: string;
+    readonly mobileSmallUrl: string;
+  };
+  readonly description: string;
+}
+
+/**
+ * A `card` always has its `headline`, `ctaLabel` and `href`; a `picture` has its `picture` and, when
+ * it is a link, its `href`.
+ */
 export interface PublishedPopup {
   readonly id: string;
   readonly versionNo: number;
   readonly format: PopupFormat;
+  readonly layout: PopupLayout;
   readonly eyebrow: string | null;
-  readonly headline: string;
+  readonly headline: string | null;
   readonly body: string | null;
-  readonly ctaLabel: string;
+  readonly ctaLabel: string | null;
   /** A site path from the allow-list in code. */
-  readonly href: string;
+  readonly href: string | null;
   readonly dismissLabel: string | null;
   /** Where the text of a top bar stands; always `center` for a modal. */
   readonly alignment: PopupAlignment;
@@ -76,6 +103,7 @@ export interface PublishedPopup {
         readonly phone?: PublishedPicture;
       })
     | null;
+  readonly picture: PublishedPopupPicture | null;
   readonly trigger: PopupTrigger;
   readonly delaySeconds: number;
   readonly restDays: number | null;
@@ -84,13 +112,38 @@ export interface PublishedPopup {
   readonly offerText: string | null;
   /** The terms line, written from the offer itself and never editable; null: no offer. */
   readonly terms: string | null;
+  /**
+   * The facts behind `offerText` and `terms`, for a site that words them in another language; the
+   * two texts are always English. Null: no offer.
+   */
+  readonly offer: PublishedPopupOffer | null;
 }
+
+/** An offer's line as the slides carry it, with the product a special price is for. */
+export type PublishedPopupOffer = WireOfferLine & {
+  readonly productName: string | null;
+  readonly endsAt: string | null;
+  readonly timeZone: string;
+};
+
+const publishedOffer = (facts: PopupOfferFacts): PublishedPopupOffer => ({
+  ...wireOfferLine(facts.kind === 'price' ? facts : { ...facts, kind: 'reward' }),
+  productName: facts.kind === 'price' ? plainProductName(facts.productName) : null,
+  endsAt: facts.endsAt?.toString() ?? null,
+  timeZone: facts.timeZone,
+});
 
 export interface PublishedPopupAnswer {
   /** Up to {@link MAX_PUBLIC_POPUPS} popups, best first; the browser shows the first it allows. */
   readonly popups: readonly PublishedPopup[];
   /** The first of `popups`, or null: kept for a buyer site that predates the ranked list. */
   readonly popup: PublishedPopup | null;
+  /**
+   * The request names no delivery area, and a popup aimed at areas would otherwise meet it: the site
+   * then looks up the buyer's area and asks again. False: the area changes nothing, so the site
+   * never sends the buyer's postcode anywhere for a popup.
+   */
+  readonly byArea: boolean;
   /** Days without any popup in a browser that closed one (a Market setting); 0: none. */
   readonly globalRestDays: number;
   /** Popups wait while the buyer's cart has items; the browser knows the cart, this answer never does. */
@@ -113,7 +166,7 @@ interface Candidate {
   readonly timing: PopupTiming;
 }
 
-type Library = ReadonlyMap<string, { readonly hasMobile: boolean }>;
+type Library = ReadonlyMap<string, SlideImageFacts>;
 
 /** The ids of the library pictures a content names (a ready-made one has none). */
 export const libraryIdsOf = (content: PopupContent): string[] => [
@@ -134,6 +187,33 @@ function publishedImage(
     alt: image.alt,
     decorative: image.decorative,
     ...(phone === null ? {} : { phone }),
+  };
+}
+
+/** The picture of a picture-only popup; null when its library row is gone (never expected). */
+function publishedWhole(
+  marketId: string,
+  picture: NonNullable<PopupContent['picture']>,
+  library: Library,
+): PublishedPopupPicture | null {
+  const { desktop, phone, description } = picture;
+  const size = library.get(desktop.ref)?.popup ?? null;
+  if (size === null) return null;
+  return {
+    key: desktop.ref,
+    popupUrl: slideImagePath(marketId, desktop.ref, 'popup'),
+    popupSmallUrl: slideImagePath(marketId, desktop.ref, 'popup-small'),
+    ...size,
+    ...(phone !== null && library.get(phone.ref)?.hasMobile === true
+      ? {
+          phone: {
+            key: phone.ref,
+            mobileUrl: slideImagePath(marketId, phone.ref, 'mobile'),
+            mobileSmallUrl: slideImagePath(marketId, phone.ref, 'mobile-small'),
+          },
+        }
+      : {}),
+    description,
   };
 }
 
@@ -183,23 +263,29 @@ export function publishedPopupOf(
     id: popup.id,
     versionNo: popup.versionNo,
     format: popup.format,
+    layout: content.layout,
     eyebrow: content.eyebrow,
     headline: content.headline,
     body: content.body,
     ctaLabel: content.ctaLabel,
-    href: content.ctaPath,
+    href: content.picture === null ? content.ctaPath : content.picture.linkPath,
     dismissLabel: content.dismissLabel,
     alignment: content.alignment,
     image:
       content.image === null
         ? null
         : publishedImage(context.market.marketId, content.image, popup.library),
+    picture:
+      content.picture === null
+        ? null
+        : publishedWhole(context.market.marketId, content.picture, popup.library),
     trigger: timing.trigger,
     delaySeconds: timing.delaySeconds,
     restDays: timing.restDays,
     maxViews: timing.maxViews,
     offerText: written === null ? null : written.offerText,
     terms: written === null ? null : written.terms,
+    offer: popup.offer === null ? null : publishedOffer(popup.offer),
   };
 }
 
@@ -314,7 +400,7 @@ async function readPublishedPopup(
   const imageIds = chosen.flatMap(({ candidate }) => libraryIdsOf(candidate.content));
   const library =
     imageIds.length === 0
-      ? new Map<string, { readonly hasMobile: boolean }>()
+      ? new Map<string, SlideImageFacts>()
       : await deps.unitOfWork
           .run(
             context.market,
@@ -323,17 +409,29 @@ async function readPublishedPopup(
           )
           .then((r) => (r.ok ? r.value : null));
   if (library === null) return ok(UNAVAILABLE);
-  const popups = chosen.map(({ candidate, offer }) =>
+  // 4. The words in the buyer's language, for all the served popups in one read; the English when
+  // it is the default language, one that is not Published, or the read fails (the safe value).
+  const translated =
+    ask.language === null || chosen.length === 0
+      ? null
+      : await deps.pageTranslations.textsOf(
+          context,
+          ask.language,
+          chosen.map(({ candidate }) => popupTextPrefix(candidate.record.id)),
+        );
+  const drawn = chosen.map(({ candidate, offer }) =>
     publishedPopupOf(deps, context, {
       id: candidate.record.id,
       versionNo: candidate.versionNo,
       format: candidate.record.format,
-      content: candidate.content,
+      content: popupWordsIn(candidate.record.id, candidate.content, translated),
       timing: candidate.timing,
       offer,
       library,
     }),
   );
+  // A picture-only popup without its picture is nothing to show.
+  const popups = drawn.filter(({ layout, picture }) => layout === 'card' || picture !== null);
   const withOffer = chosen.some(({ offer }) => offer !== null);
 
   const untilChange =
@@ -343,6 +441,7 @@ async function readPublishedPopup(
   return ok({
     popups,
     popup: popups[0] ?? null,
+    byArea: candidates.some((c) => waitsForArea(c.targeting, ask, chain)),
     globalRestDays: settings.restDays,
     holdWithCart: settings.holdWithCart,
     nextChangeAt: next,
@@ -356,6 +455,7 @@ async function readPublishedPopup(
 const UNAVAILABLE: PublishedPopupAnswer = {
   popups: [],
   popup: null,
+  byArea: false,
   globalRestDays: DEFAULT_POPUP_SETTINGS.restDays,
   holdWithCart: DEFAULT_POPUP_SETTINGS.holdWithCart,
   nextChangeAt: null,

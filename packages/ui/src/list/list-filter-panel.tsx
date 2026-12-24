@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '../form/button.tsx';
 import { IconButton } from '../form/icon-button.tsx';
 import { Select, type SelectOption } from '../form/select.tsx';
@@ -9,8 +9,17 @@ export interface ListFilterField {
   readonly id: string;
   /** The field's name ("Status"). */
   readonly label: string;
-  /** The values it can have; a field with none is left out by the caller. */
+  /** The values it can have; a field with none (and no `control`) is left out by the caller. */
   readonly options: readonly SelectOption[];
+  /** Its own value control in place of the select, for values that are searched (a brand). */
+  readonly control?: ((control: ListFilterControl) => ReactNode) | undefined;
+}
+
+export interface ListFilterControl {
+  readonly label: string;
+  /** The value now, '' for none. */
+  readonly value: string;
+  readonly onChange: (value: string) => void;
 }
 
 export interface ListFilterLabels {
@@ -57,8 +66,6 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
   });
   const [next, setNext] = useState(200);
 
-  const valueOptions = (field: string): readonly SelectOption[] =>
-    fields.find((entry) => entry.id === field)?.options ?? [];
   const change = (key: number, patch: Partial<Condition>) =>
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   const taken = (key: number) =>
@@ -84,6 +91,7 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
       <ul className="flex flex-col gap-3">
         {rows.map((row) => {
           const used = taken(row.key);
+          const field = fields.find((entry) => entry.id === row.field);
           return (
             <li key={row.key} className="flex flex-wrap items-center gap-2 [&_label]:sr-only">
               <div className="min-w-32 basis-full sm:basis-0 sm:flex-1">
@@ -99,14 +107,22 @@ export function ListFilterPanel({ fields, values, labels, onApply, close }: List
               </div>
               <span className="text-sm text-fg-muted">{labels.is}</span>
               <div className="min-w-32 flex-1">
-                <Select
-                  label={labels.value}
-                  value={row.value}
-                  placeholder={labels.valuePlaceholder}
-                  disabled={row.field === ''}
-                  onChange={(event) => change(row.key, { value: event.target.value })}
-                  options={valueOptions(row.field)}
-                />
+                {field?.control === undefined ? (
+                  <Select
+                    label={labels.value}
+                    value={row.value}
+                    placeholder={labels.valuePlaceholder}
+                    disabled={row.field === ''}
+                    onChange={(event) => change(row.key, { value: event.target.value })}
+                    options={field?.options ?? []}
+                  />
+                ) : (
+                  field.control({
+                    label: labels.value,
+                    value: row.value,
+                    onChange: (value) => change(row.key, { value }),
+                  })
+                )}
               </div>
               <IconButton
                 icon="x"

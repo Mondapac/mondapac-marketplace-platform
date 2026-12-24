@@ -70,12 +70,18 @@ describe('where two popups meet', () => {
     expect(sharedPages(at(b), at(a), parents)).toEqual(expected);
   });
 
-  it('never meet on other screens, or in areas the site does not serve', () => {
+  it('never meet on other screens, in other areas, or in an area no buyer is in', () => {
     const home = [page('home')];
     expect(
       sharedPages(at(home, { devices: 'desktop' }), at(home, { devices: 'mobile' }), parents),
     ).toEqual([]);
-    expect(sharedPages(at(home, { areas: ['a'] }), at(home), parents)).toEqual([]);
+    const inAreas = (...areas: string[]) => at(home, { areas });
+    const old = '01990000-0000-7000-8000-0000000000a1';
+    expect(sharedPages(inAreas('north'), at(home), parents)).toEqual(home);
+    expect(sharedPages(inAreas('north', 'south'), inAreas('south'), parents)).toEqual(home);
+    expect(sharedPages(inAreas('north'), inAreas('south'), parents)).toEqual([]);
+    expect(sharedPages(inAreas(old), at(home), parents)).toEqual([]);
+    expect(sharedPages(inAreas(old), inAreas(old), parents)).toEqual([]);
     expect(sharedPages(at(home, { devices: 'desktop' }), at(home), parents)).toEqual(home);
   });
 
