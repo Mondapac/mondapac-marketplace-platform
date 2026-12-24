@@ -258,7 +258,9 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
     // Nothing is left for the hourly run.
     expect(await w.seed()).toEqual({ ok: true, value: { seeded: 0, caughtUp: 0 } });
     // A live version with offers cannot be replaced from today's page.
-    w.builder.withOffers.add(versions[1]!.id);
+    w.builder.offers.set(versions[1]!.id, [
+      { kind: 'invite', price: null, months: 1, trialDays: 0, capacity: null },
+    ]);
     expect(await change(1, { ...PHOTO, cutoutsPerMonth: 78 })).toEqual({
       ok: false,
       error: { code: 'memberships.conflict' },
