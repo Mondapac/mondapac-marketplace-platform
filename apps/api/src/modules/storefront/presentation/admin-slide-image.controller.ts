@@ -1,13 +1,15 @@
-import { Body, Controller, HttpCode, Logger, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Logger, Post, Req, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiOkResponse,
   ApiOperation,
   ApiPayloadTooLargeResponse,
   ApiProperty,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -22,6 +24,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ListStorefrontSlideImages } from '../application/use-cases/list-slide-images.use-case';
 import { UploadStorefrontSlideImage } from '../application/use-cases/upload-slide-image.use-case';
 import { fail, refusal } from './http-answers';
 
@@ -49,6 +52,22 @@ export class SlideImageBody {
   @ApiProperty() height!: number;
 }
 
+export class ListedSlideImageBody extends SlideImageBody {
+  @ApiProperty({ format: 'date-time' }) createdAt!: string;
+}
+
+export class SlideImageListBody {
+  @ApiProperty({ type: [ListedSlideImageBody], description: 'Newest first.' })
+  items!: ListedSlideImageBody[];
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Send it as `before` for the older pictures; null: there are none.',
+  })
+  nextBefore!: string | null;
+}
+
 /** The body of a large JSON route comes as bytes; anything else is passed on to be refused. */
 function jsonOf(body: unknown): unknown {
   if (!Buffer.isBuffer(body)) return body;
@@ -60,8 +79,8 @@ function jsonOf(body: unknown): unknown {
 }
 
 /**
- * The slide image library, for admins (file storage pilot F9): one upload route. Thin adapter: the
- * use case does its work behind its gate. Unsafe requests carry a session cookie, so the Origin
+ * The slide image library, for admins (file storage pilot F9): a list of its
+ * pictures and one upload route. Thin adapters: each use case does its work behind its gate. Unsafe requests carry a session cookie, so the Origin
  * and Sec-Fetch-Site checks and the CSRF token apply as on every admin route.
  */
 @ApiTags('storefront')
@@ -71,7 +90,43 @@ function jsonOf(body: unknown): unknown {
 export class AdminSlideImageController {
   readonly #logger = new Logger('AdminSlideImageController');
 
-  constructor(private readonly upload: UploadStorefrontSlideImage) {}
+  constructor(
+    private readonly list: ListStorefrontSlideImages,
+    private readonly upload: UploadStorefrontSlideImage,
+  ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'The pictures of the slide image library, newest first (admin)',
+    description:
+      'Needs storefront.slide.read. At most 24 pictures of the Market in one answer; `before` (the ' +
+      '`nextBefore` of an answer) reads the older ones. An unknown key is refused.',
+  })
+  @ApiQuery({ name: 'before', required: false })
+  @ApiOkResponse({ type: SlideImageListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async index(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<SlideImageListBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.list.execute(context, { query: request.query });
+    this.#logger.log({
+      msg: 'storefront.list-slide-images-route',
+      outcome: result.ok ? 'ok' : result.error.code,
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    const { items, nextBefore } = result.value;
+    return {
+      items: items.map((item) => ({ ...item, createdAt: item.createdAt.toString() })),
+      nextBefore,
+    };
+  }
 
   @Post()
   @HttpCode(201)

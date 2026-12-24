@@ -1,7 +1,9 @@
+import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { ImageFormat } from '../../../platform/images/image-pipeline';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  ListedSlideImage,
   NewSlideImage,
   SlideImageStore,
   StoredSlideRendition,
@@ -60,6 +62,26 @@ export class PrismaSlideImageStore implements SlideImageStore {
       select: { id: true, hasMobile: true },
     });
     return new Map(rows.map((row) => [row.id, { hasMobile: row.hasMobile }]));
+  }
+
+  /** Ids are UUID v7, so their order is the order of upload and the primary key serves the read. */
+  async list(
+    market: MarketContext,
+    { before, limit }: { readonly before: Id<'SlideImage'> | null; readonly limit: number },
+  ): Promise<readonly ListedSlideImage[]> {
+    const rows = await this.prisma.tx(market).storefrontSlideImage.findMany({
+      where: { marketId: market.marketId, ...(before === null ? {} : { id: { lt: before } }) },
+      orderBy: { id: 'desc' },
+      take: limit,
+      select: { id: true, hasMobile: true, pixelWidth: true, pixelHeight: true, createdAt: true },
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'SlideImage'>,
+      hasMobile: row.hasMobile,
+      width: row.pixelWidth,
+      height: row.pixelHeight,
+      createdAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),
+    }));
   }
 
   async rendition(

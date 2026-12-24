@@ -29,8 +29,7 @@ import type {
   PopupPreviewRepository,
   PopupPreviewSource,
 } from './ports/popup-preview.repository';
-import { publishedPopupOf, type PublishedPopup } from './public-popup-flow';
-import { libraryImageOf } from './slide-images/slide-image';
+import { libraryIdsOf, publishedPopupOf, type PublishedPopup } from './public-popup-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The popup preview (popup upgrade design v3 section 5.3, build PR 2.3), after the page preview:
@@ -277,11 +276,7 @@ export async function redeemPopupPreview(
       const format = source.kind === 'version' ? row?.format : source.format;
       const content = stored === undefined ? null : readContent(stored);
       if (content === null || format === undefined) return ok(null);
-      const imageId = content.image === null ? null : libraryImageOf(content.image.ref);
-      const library = await deps.slideImages.existing(
-        context.market,
-        imageId === null ? [] : [imageId],
-      );
+      const library = await deps.slideImages.existing(context.market, libraryIdsOf(content));
       return ok({ content, format, library, versionNo: row?.versionNo ?? 0 });
     },
     { readOnly: true },

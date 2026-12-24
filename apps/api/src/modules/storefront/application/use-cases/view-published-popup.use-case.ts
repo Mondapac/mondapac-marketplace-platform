@@ -5,7 +5,7 @@ import {
   type PublicPopupFailure,
   type PublishedPopupAnswer,
 } from '../public-popup-flow';
-import type { StorefrontDependencies } from '../storefront-dependencies';
+import type { PublishedPopupDependencies } from '../storefront-dependencies';
 
 export type { PublicPopupFailure, PublishedPopupAnswer };
 
@@ -26,7 +26,7 @@ export class ViewPublishedStorefrontPopup extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: StorefrontDependencies,
+    private readonly deps: PublishedPopupDependencies,
   ) {
     super(gate);
   }

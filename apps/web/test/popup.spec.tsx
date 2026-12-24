@@ -13,6 +13,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
 const store = vi.hoisted(() => ({
   state: {
     layers: {} as OpenLayers,
+    cart: {},
+    cartReady: true,
     setDialogOpen: vi.fn(),
   },
 }));
@@ -59,6 +61,8 @@ beforeEach(() => {
   window.sessionStorage.clear();
   store.state.setDialogOpen.mockClear();
   store.state.layers = only(null);
+  store.state.cart = {};
+  store.state.cartReady = true;
   window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {
@@ -81,6 +85,25 @@ async function shown(consentPending = false) {
 }
 
 describe('the promotion popup', () => {
+  it('gives a phone its own picture and every other screen the main one', async () => {
+    const image = {
+      src: '/placeholders/fruits.jpg',
+      alt: 'Fruit',
+      decorative: false,
+      phone: { src: '/placeholders/apple.jpg', alt: 'Fruit' },
+    };
+    vi.stubGlobal('fetch', answer({ popups: [{ ...popup, image }] }));
+    view();
+    await settle();
+    const drawn = screen.getByRole('img', { name: 'Fruit' });
+    expect(drawn.getAttribute('src')).toBe('/placeholders/fruits.jpg');
+    expect(drawn.className).toBe('pu-img');
+    const sources = [...drawn.parentElement!.querySelectorAll('source')];
+    expect(sources.map((s) => [s.media, s.getAttribute('srcset')])).toEqual([
+      ['(max-width: 699.98px)', '/placeholders/apple.jpg'],
+    ]);
+  });
+
   it('shows a named dialog, remembers the view and counts one popup per visit', async () => {
     await shown();
     const dialog = screen.getByRole('dialog');
@@ -96,6 +119,51 @@ describe('the promotion popup', () => {
     await shown();
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it("rests as many days after any close as the Market's setting says", async () => {
+    const closedAt = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    window.localStorage.setItem(REST_KEY, JSON.stringify({ closedAt }));
+    vi.stubGlobal('fetch', answer({ popups: [popup], globalRestDays: 5 }));
+    view();
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    vi.stubGlobal('fetch', answer({ popups: [popup], globalRestDays: 2 }));
+    view();
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('waits for an empty cart only where the Market says so, and stays when one is filled', async () => {
+    const page = () => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <PromoPopup consentPending={false} />
+      </NextIntlClientProvider>
+    );
+    vi.stubGlobal('fetch', answer({ popups: [popup], holdWithCart: true }));
+    store.state.cartReady = false;
+    const result = render(page());
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    store.state.cartReady = true;
+    store.state.cart = { rice: { quantity: 1 } };
+    result.rerender(page());
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    store.state.cart = {};
+    result.rerender(page());
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    store.state.cart = { rice: { quantity: 1 } };
+    result.rerender(page());
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    cleanup();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    await shown();
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('waits while a mega menu panel is open, but stays when one opens later', async () => {

@@ -90,6 +90,7 @@ const version = (targeting: Partial<PopupTargeting> = {}): PopupVersion => ({
   priority: 50,
   startsAt: '2026-12-05T00:00:00Z',
   endsAt: '2026-12-20T00:00:00Z',
+  endsWithOffer: false,
   createdAt: '2026-12-03T00:00:00Z',
   approvedAt: null,
 });
@@ -109,7 +110,18 @@ const popup = (patch: Partial<PopupDetail> = {}): PopupDetail => ({
   offers: {},
   attention: [],
   pending: false,
-  versions: [{ id: 'v4', versionNo: 4, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
+  submittedBy: null,
+  ownDraft: false,
+  versions: [
+    {
+      endsAt: '2026-12-31T00:00:00Z',
+      createdBy: { displayName: 'Sara' },
+      id: 'v4',
+      versionNo: 4,
+      createdAt: '2026-12-03T00:00:00Z',
+      approvedAt: null,
+    },
+  ],
   ...patch,
 });
 
@@ -139,11 +151,13 @@ const editor = (
   );
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const frame = () => document.querySelector('iframe');
-/** The requests of the preview; the editor also reads the offers a popup can advertise. */
-/** The reads of the editor's pickers are not the preview's. */
-const picker = (path: string) => path.includes('/popups/offers') || answerOf(path) !== null;
-const asked = () => call.mock.calls.filter(([, path]) => !picker(path));
+/** What the editor itself reads: offers, the popups beside it, and what its pickers ask for. */
+const ofEditor = (path: string) =>
+  path.includes('/popups/offers') || path.endsWith('/overlaps') || answerOf(path) !== null;
+/** The requests of the preview. */
+const asked = () => call.mock.calls.filter(([, path]) => !ofEditor(path));
 const bodies = () => asked().map(([, , body]) => body);
+const NO_OVERLAPS = { versionNo: 1, priority: 50, items: [], complete: true };
 /** The answers of the next previews, first in first out; a plain link after them. */
 let answers: unknown[] = [];
 
@@ -155,9 +169,11 @@ beforeEach(() => {
     Promise.resolve(
       (path.includes('/popups/offers')
         ? { ok: true, status: 200, body: NO_OFFERS }
-        : picker(path)
-          ? { ok: true, status: 200, body: answerOf(path) }
-          : (answers.shift() ?? link())) as never,
+        : path.endsWith('/overlaps')
+          ? { ok: true, status: 200, body: NO_OVERLAPS }
+          : ofEditor(path)
+            ? { ok: true, status: 200, body: answerOf(path) }
+            : (answers.shift() ?? link())) as never,
     ),
   );
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
