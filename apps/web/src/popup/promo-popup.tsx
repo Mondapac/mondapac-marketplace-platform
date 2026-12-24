@@ -8,8 +8,10 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent,
+  type Ref,
 } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { useDialog } from '../account/use-dialog.ts';
@@ -18,7 +20,7 @@ import { closesPopup, holdsPopup } from '../shell/open-layers.ts';
 import { useStore } from '../shell/store-context.tsx';
 import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import { reportPopupEvent } from '../storefront/popup-stats.ts';
-import type { PopupAnswer, PopupView } from './popup-answer.ts';
+import type { PopupAnswer, PopupPoster, PopupView } from './popup-answer.ts';
 import {
   DEFAULT_REST_DAYS,
   firstAllowed,
@@ -47,7 +49,8 @@ import { popupPageOf } from './popup-page.ts';
 // region that takes no focus. A linked offer shows its big number and the terms line the API wrote
 // from the offer itself, never one without the other. Each showing is counted without anything about
 // the buyer (../storefront/popup-stats.ts): shown, then used or closed, whichever comes first. A popup
-// that leaves for another panel or page is neither.
+// that leaves for another panel or page is neither. A picture-only popup (PR 3.7) is one designed
+// picture, centred on a phone too: the whole picture is its link, and the terms stay real text under it.
 
 const VISIT_FLAG = 'mp-popup-visit';
 const PAGE_COUNT = 'mp-popup-pages';
@@ -289,7 +292,22 @@ export function PopupFrame({
     };
   }, [modal]);
 
-  useDialog(modal, close, panel, (root) => root.querySelector('h2'));
+  // A picture has no title to start at, so its close button is first and Tab goes on to the link.
+  useDialog(modal, close, panel, (root) =>
+    root.querySelector(view.design === undefined ? 'h2' : '.pu-x'),
+  );
+
+  if (view.design !== undefined) {
+    return (
+      <PosterDialog
+        view={view}
+        panel={panel}
+        onClose={close}
+        onUse={onUse}
+        onUseInNewTab={onUseInNewTab}
+      />
+    );
+  }
 
   const offer =
     view.offerText === undefined || view.terms === undefined
@@ -422,6 +440,69 @@ export function PopupFrame({
           {offer === null ? null : (
             <p className="pu-terms" id="pu-terms">
               <bdi>{offer.terms}</bdi>
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A picture-only popup: the designed picture, as wide as the screen and its own shape allow, and
+ * under it "Not now" and the terms of the offer only when it has them. Its words are the name of
+ * the dialog and the picture's description.
+ */
+function PosterDialog({
+  view,
+  panel,
+  onClose: close,
+  onUse,
+  onUseInNewTab,
+}: {
+  readonly view: PopupPoster;
+  readonly panel: Ref<HTMLDivElement>;
+  readonly onClose: () => void;
+  readonly onUse: (event: ReactMouseEvent) => void;
+  readonly onUseInNewTab: (event: ReactMouseEvent) => void;
+}) {
+  const t = useTranslations('popup');
+  const { design, href, dismissLabel, terms } = view;
+  const picture = <PhoneFirstPicture picture={design} className="pu-poster-img" />;
+  const ratio = { '--pu-ratio': design.ratio.toFixed(4) } as CSSProperties;
+  return (
+    <div className="pu-scrim pu-centred" onClick={close}>
+      <div
+        className="pu-dialog pu-poster"
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={design.alt}
+        {...(terms === undefined ? {} : { 'aria-describedby': 'pu-terms' })}
+        data-phone={design.phone === undefined ? undefined : 'own'}
+        data-foot={dismissLabel === undefined && terms === undefined ? undefined : 'yes'}
+        style={ratio}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button className="iconbtn pu-x" type="button" aria-label={t('close')} onClick={close}>
+          <Icon name="close" />
+        </button>
+        <div className="pu-poster-scroll">
+          {href === undefined ? (
+            picture
+          ) : (
+            <Link className="pu-poster-link" href={href} onClick={onUse} onAuxClick={onUseInNewTab}>
+              {picture}
+            </Link>
+          )}
+          {dismissLabel === undefined ? null : (
+            <button className="pu-no" type="button" onClick={close}>
+              {dismissLabel}
+            </button>
+          )}
+          {terms === undefined ? null : (
+            <p className="pu-terms" id="pu-terms">
+              <bdi>{terms}</bdi>
             </p>
           )}
         </div>

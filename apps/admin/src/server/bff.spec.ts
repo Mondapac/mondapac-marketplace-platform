@@ -2982,7 +2982,7 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
       ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
-      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
+      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1&shape=popup'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(
@@ -3135,9 +3135,12 @@ describe('relay of the storefront mega menus', () => {
     expect((await read({ menuId: 'main' })).status).toBe(400);
   });
 
-  it('shows a library picture of this Market only, in one small size', async () => {
+  it('shows a library picture of this Market only, in the sizes the editors show', async () => {
     const picture = `storefront/slide-images/AU/${id}/desktop-small`;
-    expect((await send('GET', picture)).address).toBe(`http://api.test/${picture}`);
+    for (const size of ['desktop-small', 'mobile-small', 'popup-small', 'popup']) {
+      const path = `storefront/slide-images/AU/${id}/${size}`;
+      expect((await send('GET', path)).address).toBe(`http://api.test/${path}`);
+    }
     for (const other of [
       `storefront/slide-images/ZZ/${id}/desktop-small`,
       `storefront/slide-images/AU/${id}/desktop`,

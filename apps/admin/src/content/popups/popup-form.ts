@@ -6,6 +6,7 @@ import {
   CTA_PATH_ROOTS,
   DEFAULT_PRIORITY,
   DEFAULT_WINDOW_DAYS,
+  DESCRIPTION_MAX,
   EYEBROW_MAX,
   HEADLINE_MAX,
   MAX_AREAS,
@@ -21,6 +22,7 @@ import {
   type PopupDetail,
   type PopupDevices,
   type PopupFormat,
+  type PopupLayout,
   type PopupOfferRef,
   type PopupOfferView,
   type PopupPageScope,
@@ -41,6 +43,8 @@ export interface PageRow {
 
 export interface PopupFormState {
   readonly format: PopupFormat;
+  /** Chosen with the template when the popup was started; `picture` is for a popup window only. */
+  readonly layout: PopupLayout;
   readonly internalName: string;
   readonly eyebrow: string;
   readonly headline: string;
@@ -53,6 +57,13 @@ export interface PopupFormState {
   /** The picture phones show instead of `imageRef`; empty: the same one. */
   readonly phoneRef: string;
   readonly decorative: boolean;
+  /** The designed picture of the `picture` layout and its tall one for phones; empty: none yet. */
+  readonly pictureRef: string;
+  readonly picturePhoneRef: string;
+  readonly description: string;
+  /** Whether that picture opens a page, and which. */
+  readonly linked: boolean;
+  readonly linkPath: string;
   /** The linked offer, sent on every save; null: none. */
   readonly offer: PopupOfferRef | null;
   /** Where the text of a top bar stands; sent for a top bar only. */
@@ -87,6 +98,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
   const end = new Date(now.getTime() + DEFAULT_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   return {
     format: 'modal',
+    layout: 'card',
     internalName: '',
     eyebrow: '',
     headline: '',
@@ -98,6 +110,11 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     alt: '',
     phoneRef: '',
     decorative: false,
+    pictureRef: '',
+    picturePhoneRef: '',
+    description: '',
+    linked: true,
+    linkPath: '',
     offer: null,
     alignment: 'center',
     devices: 'all',
@@ -120,8 +137,10 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
   const content = version?.content ?? null;
   const targeting = version?.targeting ?? null;
   const timing = version?.timing ?? null;
+  const picture = content?.picture ?? null;
   return {
     format: popup.format,
+    layout: content?.layout ?? 'card',
     internalName: version?.internalName ?? popup.internalName,
     eyebrow: content?.eyebrow ?? '',
     headline: content?.headline ?? '',
@@ -133,6 +152,11 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     alt: content?.image?.alt ?? '',
     phoneRef: content?.image?.phone?.ref ?? '',
     decorative: content?.image?.decorative ?? false,
+    pictureRef: picture?.desktop.ref ?? '',
+    picturePhoneRef: picture?.phone?.ref ?? '',
+    description: picture?.description ?? '',
+    linked: picture === null || picture.linkPath !== null,
+    linkPath: picture?.linkPath ?? '',
     offer: content?.offer ?? null,
     alignment: content?.alignment ?? 'center',
     devices: targeting?.devices ?? 'all',
@@ -209,6 +233,10 @@ export type FormField =
   | 'imageRef'
   | 'phoneRef'
   | 'alt'
+  | 'pictureRef'
+  | 'picturePhoneRef'
+  | 'description'
+  | 'linkPath'
   | 'offer'
   | 'areas'
   | 'pages'
@@ -234,6 +262,7 @@ export type FieldCode =
   | 'too-long'
   | 'not-allowed'
   | 'gone'
+  | 'shape'
   | 'invalid';
 
 export type FieldErrors = { readonly [K in FormField]?: FieldCode };
@@ -293,13 +322,19 @@ export function validate(form: PopupFormState, zone: string): Checked {
     if (code !== undefined) fields[field] = code;
   };
   set('internalName', textProblem(form.internalName, NAME_MAX, false));
-  set('eyebrow', textProblem(form.eyebrow, EYEBROW_MAX, true));
-  set('headline', textProblem(form.headline, HEADLINE_MAX, false));
-  set('body', textProblem(form.body, BODY_MAX, true));
-  set('ctaLabel', textProblem(form.ctaLabel, CTA_MAX, false));
   set('dismissLabel', textProblem(form.dismissLabel, CTA_MAX, true));
-  set('ctaPath', ctaPathAllowed(form.ctaPath.trim()) ? undefined : 'path');
-  if (form.imageRef !== '' && !form.decorative) set('alt', textProblem(form.alt, ALT_MAX, false));
+  if (form.layout === 'picture') {
+    set('pictureRef', form.pictureRef === '' ? 'required' : undefined);
+    set('description', textProblem(form.description, DESCRIPTION_MAX, false));
+    set('linkPath', !form.linked || ctaPathAllowed(form.linkPath.trim()) ? undefined : 'path');
+  } else {
+    set('eyebrow', textProblem(form.eyebrow, EYEBROW_MAX, true));
+    set('headline', textProblem(form.headline, HEADLINE_MAX, false));
+    set('body', textProblem(form.body, BODY_MAX, true));
+    set('ctaLabel', textProblem(form.ctaLabel, CTA_MAX, false));
+    set('ctaPath', ctaPathAllowed(form.ctaPath.trim()) ? undefined : 'path');
+    if (form.imageRef !== '' && !form.decorative) set('alt', textProblem(form.alt, ALT_MAX, false));
+  }
 
   // A kind was chosen, but not yet which platform offer or product.
   if (form.offer !== null && !namesOffer(form.offer)) fields.offer = 'required';
@@ -362,6 +397,46 @@ const clean = (value: string): string | null => {
   return trimmed === '' ? null : trimmed;
 };
 
+const refOf = (ref: string): { readonly ref: string } | null => (ref === '' ? null : { ref });
+
+/** What buyers see: the fields of the popup's own layout only, as the API refuses the others. */
+function contentOf(form: PopupFormState): Record<string, unknown> {
+  const dismissLabel = clean(form.dismissLabel);
+  if (form.layout === 'picture') {
+    return {
+      layout: 'picture',
+      picture: {
+        desktop: refOf(form.pictureRef),
+        phone: refOf(form.picturePhoneRef),
+        // One line for a screen reader; the API refuses a line break.
+        description: form.description.trim().replace(/\s+/gu, ' '),
+        linkPath: form.linked ? form.linkPath.trim() : null,
+      },
+      dismissLabel,
+      offer: form.offer,
+    };
+  }
+  return {
+    eyebrow: clean(form.eyebrow),
+    headline: form.headline.trim(),
+    body: clean(form.body),
+    ctaLabel: form.ctaLabel.trim(),
+    ctaPath: form.ctaPath.trim(),
+    dismissLabel,
+    image:
+      form.imageRef === ''
+        ? null
+        : {
+            ref: form.imageRef,
+            alt: form.decorative ? '' : form.alt.trim(),
+            decorative: form.decorative,
+            phone: refOf(form.phoneRef),
+          },
+    offer: form.offer,
+    ...(form.format === 'top-bar' ? { alignment: form.alignment } : {}),
+  };
+}
+
 /** The body of create (with `format`) or of a whole-draft change (the format is the popup's own). */
 export function requestOf(
   form: PopupFormState,
@@ -374,25 +449,7 @@ export function requestOf(
   return {
     ...(creating ? { format: form.format } : {}),
     internalName: form.internalName.trim(),
-    content: {
-      eyebrow: clean(form.eyebrow),
-      headline: form.headline.trim(),
-      body: clean(form.body),
-      ctaLabel: form.ctaLabel.trim(),
-      ctaPath: form.ctaPath.trim(),
-      dismissLabel: clean(form.dismissLabel),
-      image:
-        form.imageRef === ''
-          ? null
-          : {
-              ref: form.imageRef,
-              alt: form.decorative ? '' : form.alt.trim(),
-              decorative: form.decorative,
-              phone: form.phoneRef === '' ? null : { ref: form.phoneRef },
-            },
-      offer: form.offer,
-      ...(form.format === 'top-bar' ? { alignment: form.alignment } : {}),
-    },
+    content: contentOf(form),
     targeting: {
       audience: 'everyone',
       devices: form.devices,
@@ -435,6 +492,13 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   'content.image.decorative': 'alt',
   'content.image.phone': 'phoneRef',
   'content.image.phone.ref': 'phoneRef',
+  'content.picture': 'pictureRef',
+  'content.picture.desktop': 'pictureRef',
+  'content.picture.desktop.ref': 'pictureRef',
+  'content.picture.phone': 'picturePhoneRef',
+  'content.picture.phone.ref': 'picturePhoneRef',
+  'content.picture.description': 'description',
+  'content.picture.linkPath': 'linkPath',
   'content.offer': 'offer',
   'content.offer.kind': 'offer',
   'content.offer.id': 'offer',
@@ -468,6 +532,8 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
   'desktop-only': 'not-allowed',
   // Only a picture is looked up by the API: one that is not in the library.
   'not-found': 'gone',
+  // It is there, but was not uploaded in the shape this place needs.
+  shape: 'shape',
 };
 
 export interface MappedProblems {

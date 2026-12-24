@@ -37,6 +37,9 @@ export type PopupFormat = (typeof POPUP_FORMATS)[number];
 export const POPUP_ALIGNMENTS = ['center', 'start'] as const;
 export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
 
+/** How a popup window is made: words and a button beside a picture, or one designed picture. */
+export type PopupLayout = 'card' | 'picture';
+
 /** The status an admin sees (the API derives scheduled, live and ended from the window). */
 export const POPUP_STATUSES = [
   'pending',
@@ -101,6 +104,7 @@ export const CTA_MAX = 24;
 export const EYEBROW_MAX = 40;
 export const NAME_MAX = 80;
 export const ALT_MAX = 160;
+export const DESCRIPTION_MAX = 250;
 export const MAX_PAGES = 10;
 export const MAX_AREAS = 20;
 export const MAX_WINDOW_DAYS = 90;
@@ -119,14 +123,29 @@ export interface PopupImage {
   readonly phone?: { readonly ref: string } | null;
 }
 
+/** The designed picture that is a whole popup (popup upgrade PR 3.7); both are library uploads. */
+export interface PopupPicture {
+  readonly desktop: { readonly ref: string };
+  /** The tall picture phones show instead; null: the desktop one, smaller. */
+  readonly phone: { readonly ref: string } | null;
+  /** The words on the picture, for people who cannot see it. */
+  readonly description: string;
+  /** What the picture opens; null: it is no link. */
+  readonly linkPath: string | null;
+}
+
+/** With the `picture` layout the words, the button and `image` are null, and `picture` is there. */
 export interface PopupContent {
+  /** Absent: `card`. */
+  readonly layout?: PopupLayout;
   readonly eyebrow: string | null;
-  readonly headline: string;
+  readonly headline: string | null;
   readonly body: string | null;
-  readonly ctaLabel: string;
-  readonly ctaPath: string;
+  readonly ctaLabel: string | null;
+  readonly ctaPath: string | null;
   readonly dismissLabel: string | null;
   readonly image: PopupImage | null;
+  readonly picture?: PopupPicture | null;
   /** Left out of stored content when there is none. */
   readonly offer?: PopupOfferRef | null;
   /** Of a top bar; a modal is always `center`. */

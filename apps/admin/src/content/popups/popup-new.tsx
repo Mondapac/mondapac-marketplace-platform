@@ -10,6 +10,7 @@ import type { PopupFormState } from './popup-form.ts';
 import {
   POPUP_TEMPLATES,
   startForm,
+  templateFits,
   type PopupTemplate,
   type TemplateWords,
 } from './popup-templates.ts';
@@ -95,6 +96,7 @@ function PopupStartDialog({
         };
       case 'announcement':
         return { ctaLabel: t('words.announcement.button') };
+      case 'picture':
       case 'blank':
         return {};
     }
@@ -131,7 +133,10 @@ function PopupStartDialog({
             label: tformat(each),
             help: teditor(`format-help.${each}`),
           }))}
-          onChange={setFormat}
+          onChange={(next) => {
+            setFormat(next);
+            if (!templateFits(template, next)) setTemplate('blank');
+          }}
         />
         <RadioCards
           legend={t('template')}
@@ -139,7 +144,8 @@ function PopupStartDialog({
           options={POPUP_TEMPLATES.map((each) => ({
             value: each,
             label: t(`templates.${each}`),
-            help: t(`template-help.${each}`),
+            help: t(templateFits(each, format) ? `template-help.${each}` : 'not-top-bar'),
+            disabled: !templateFits(each, format),
           }))}
           onChange={setTemplate}
         />

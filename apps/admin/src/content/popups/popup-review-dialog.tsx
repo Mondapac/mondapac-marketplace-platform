@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useId, useState } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import { pictureUrlOf } from '../sliders/slider-tools.ts';
 import { draftToApprove } from './popup-changes.ts';
 import { usePopupCommand } from './popup-commands.ts';
 import { CommandProblemView } from './popup-dialogs.tsx';
@@ -12,7 +13,7 @@ import { PopupOfferState } from './popup-offer.tsx';
 import { savedSubject } from './popup-preview-subject.ts';
 import { PopupPreviewWindow } from './popup-preview-window.tsx';
 import { PopupReviewChanges } from './popup-review-changes.tsx';
-import { popupOfferKey, type PopupDetail } from './popup-types.ts';
+import { popupOfferKey, type PopupDetail, type PopupPicture } from './popup-types.ts';
 
 /**
  * Review the draft an editor sent (storefront.popup.approve): who sent it, what it changes against
@@ -27,6 +28,7 @@ export function PopupReviewDialog({
   popup,
   zone,
   categories,
+  marketId,
   csrfToken,
   onClose,
   onDone,
@@ -37,6 +39,8 @@ export function PopupReviewDialog({
   readonly zone: string;
   /** The buyer site's tree, held by the editor: the names of the categories a page names. */
   readonly categories: SiteCategories;
+  /** The Market whose library holds the pictures of a picture-only popup. */
+  readonly marketId: string;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onDone: (detail: PopupDetail) => void;
@@ -55,6 +59,7 @@ export function PopupReviewDialog({
   const ownId = useId();
   const own = popup.ownDraft;
   const draft = draftToApprove(popup);
+  const design = draft?.content?.picture ?? null;
   const draftRef = draft?.content?.offer ?? null;
   const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
 
@@ -132,10 +137,11 @@ export function PopupReviewDialog({
               })}{' '}
               {draft.endsWithOffer ? t('ends-with-offer') : null}
             </p>
+            {design === null ? null : <PopupReviewPictures picture={design} marketId={marketId} />}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
               <div className="min-w-0 text-sm wrap-anywhere">
                 <p dir="auto" className="font-medium text-fg">
-                  {draft.content?.headline ?? popup.internalName}
+                  {draft.content?.headline ?? design?.description ?? popup.internalName}
                 </p>
                 {draftOffer?.offerText == null ? null : (
                   <p dir="auto" className="text-fg">
@@ -192,5 +198,45 @@ export function PopupReviewDialog({
         />
       ) : null}
     </>
+  );
+}
+
+/** The pictures that are the whole popup, large enough to read the words on them. */
+function PopupReviewPictures({
+  picture,
+  marketId,
+}: {
+  readonly picture: PopupPicture;
+  readonly marketId: string;
+}) {
+  const t = useTranslations('content.popups.dialog.approve');
+  const url = (ref: string, size: 'popup' | 'mobile-small') =>
+    pictureUrlOf(ref, new Map(), marketId, size);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-wrap items-start gap-4">
+        <figure className="m-0 min-w-0 flex-[2_1_16rem]">
+          <img
+            src={url(picture.desktop.ref, 'popup')}
+            alt={picture.description}
+            className="h-auto w-full rounded-md bg-muted"
+          />
+          <figcaption className="mt-1 text-sm text-fg-muted">
+            {picture.phone === null ? t('picture-both') : t('picture-desktop')}
+          </figcaption>
+        </figure>
+        {picture.phone === null ? null : (
+          <figure className="m-0 min-w-0 flex-[1_1_9rem]">
+            <img
+              src={url(picture.phone.ref, 'mobile-small')}
+              alt={picture.description}
+              className="h-auto w-full rounded-md bg-muted"
+            />
+            <figcaption className="mt-1 text-sm text-fg-muted">{t('picture-phone')}</figcaption>
+          </figure>
+        )}
+      </div>
+      <p className="m-0 text-sm text-fg">{t('picture-words')}</p>
+    </div>
   );
 }

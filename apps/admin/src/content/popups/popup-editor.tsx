@@ -46,6 +46,7 @@ import {
   ALT_MAX,
   BODY_MAX,
   CTA_MAX,
+  DESCRIPTION_MAX,
   EYEBROW_MAX,
   HEADLINE_MAX,
   MAX_PAGES,
@@ -71,6 +72,7 @@ const MAX: Partial<Record<FormField, number>> = {
   ctaLabel: CTA_MAX,
   dismissLabel: CTA_MAX,
   alt: ALT_MAX,
+  description: DESCRIPTION_MAX,
 };
 
 const NO_PICTURE_ACCESS: PopupPictureAccess = { marketId: '', browse: false, upload: false };
@@ -168,6 +170,9 @@ export function PopupEditor({
 
   function messageFor(field: FormField, code: FieldCode): string {
     if (field === 'alt' && code === 'required') return t('error.alt-required');
+    if (field === 'pictureRef' && code === 'required') return t('error.picture-required');
+    if (field === 'description' && code === 'required') return t('error.description-required');
+    if (field === 'linkPath' && code === 'path') return t('error.link-path');
     if (field === 'ctaPath' && code === 'path') return t('error.cta-path');
     if (field === 'offer') {
       return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
@@ -362,6 +367,7 @@ export function PopupEditor({
             csrfToken={csrfToken}
             zone={zone}
             categories={categories}
+            marketId={pictures.marketId}
             unsaved={dirty}
             startReview={startReview}
             preview={previewButton}
