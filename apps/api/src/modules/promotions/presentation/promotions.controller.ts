@@ -47,6 +47,7 @@ import { GenerateBatchCodes } from '../application/use-cases/generate-batch-code
 import { ViewBatchCodeSummary } from '../application/use-cases/view-batch-code-summary.use-case';
 import { CreateOwnPromotion } from '../application/use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from '../application/use-cases/create-promotion.use-case';
+import { ViewPromotionReview } from '../application/use-cases/view-promotion-review.use-case';
 import { DecidePromotionReview } from '../application/use-cases/decide-promotion-review.use-case';
 import { EditOwnPromotion } from '../application/use-cases/edit-own-promotion.use-case';
 import { EditPromotion } from '../application/use-cases/edit-promotion.use-case';
@@ -142,6 +143,7 @@ import {
   UpcomingCashbackBody,
   upcomingCashbackBody,
 } from './promotions.dto';
+import { ReviewDetailBody, reviewDetailBody } from './admin-promotion-review-list.dto';
 
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const ERROR = { type: Object };
@@ -301,6 +303,7 @@ export class AdminPromotionsController {
     private readonly generateCodes: GenerateBatchCodes,
     private readonly codeSummary: ViewBatchCodeSummary,
     private readonly listReviews: ListPromotionReviews,
+    private readonly viewReview: ViewPromotionReview,
     private readonly decideReview: DecidePromotionReview,
     private readonly viewFirstOrder: ViewFirstOrderSettings,
     private readonly setFirstOrder: SetFirstOrderSettings,
@@ -907,12 +910,39 @@ export class AdminPromotionsController {
     return settle(this.#logger, 'promotions.count-reviews-route', context, result, 'read');
   }
 
+  @Get('reviews/:id')
+  @ApiOperation({
+    summary: 'One entry of the review queue (admin manager)',
+    description:
+      'The promotion as it is now, the names of its products, the latest other entries of the ' +
+      'seller and since when the seller sells here. `promotion.updatedAt` is the ' +
+      '`promotionVersion` of the decision.',
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: ReviewDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled or promotions.not-found' })
+  async getReview(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('id') id: string,
+  ) {
+    noStore(response);
+    const result = await this.viewReview.execute(context, { reviewId: id });
+    return reviewDetailBody(
+      settle(this.#logger, 'promotions.view-review-route', context, result, 'read'),
+    );
+  }
+
   @Put('reviews/:id')
   @HttpCode(200)
   @ApiOperation({
     summary: 'Approve or reject a queued seller promotion (admin manager)',
     description:
-      'Approval activates the promotion; rejection ends it. The body carries the `updatedAt` of ' +
+      'Approval activates the promotion; rejection ends it, with `rejectionReason` and an ' +
+      'optional `rejectionNote` the seller reads. The body carries the `updatedAt` of ' +
       'the promotion as `promotionVersion`: a promotion changed since, or a second decision on the ' +
       'same review, answers promotions.invalid-state (409). Audited.',
   })
@@ -933,14 +963,15 @@ export class AdminPromotionsController {
     @Body() requestBody: unknown,
   ) {
     noStore(response);
-    const { decision, promotionVersion } = bodyOf(request, requestBody, [
+    const body = bodyOf(request, requestBody, [
       'decision',
       'promotionVersion',
+      'rejectionReason',
+      'rejectionNote',
     ]);
     const result = await this.decideReview.execute(context, {
       reviewId: id,
-      decision,
-      promotionVersion,
+      ...body,
     });
     return reviewItemBody(
       settle(this.#logger, 'promotions.decide-review-route', context, result, 'decided'),

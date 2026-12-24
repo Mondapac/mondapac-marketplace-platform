@@ -237,6 +237,7 @@ export async function createPromotion(
         status: 'OPEN',
         openedAt: now,
         decidedAt: null,
+        rejection: null,
       });
     }
     await deps.audit.record(
@@ -377,6 +378,7 @@ export async function editPromotion(
         status: 'OPEN',
         openedAt: now,
         decidedAt: null,
+        rejection: null,
       });
     }
     await deps.audit.record(

@@ -1,11 +1,9 @@
 import {
   ActivityTable,
-  Badge,
   ChartEmpty,
   DashboardCard,
   DashboardSlot,
   DefinitionHint,
-  GridItem,
   KpiCard,
   formatCount,
   type ActivityColumn,
@@ -14,14 +12,9 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { RevenueChartCard, StatusBar, type Measure, type RevenueDay } from './kpi-charts.tsx';
 import {
-  CategoryDonut,
-  RevenueChartCard,
-  StatusBar,
-  type Measure,
-  type RevenueDay,
-} from './kpi-charts.tsx';
-import {
+  CHART_HEIGHT,
   kpiDayLabel,
   kpiMoney,
   kpiRate,
@@ -43,33 +36,20 @@ import {
   type Source,
 } from './kpi-parts.tsx';
 import {
-  KPI_SELLERS_PERMISSION,
-  KPI_TARGET_MANAGE_PERMISSION,
-  allowedOf,
   type AdminKpis,
   type KpiAllowed,
   type FinanceKpis,
-  type HealthCount,
   type KpiAnswer,
-  type KpiPeriodId,
   type OperationsKpis,
   type SameDayShare,
   type TopSellerRow,
 } from './kpi-types.ts';
-import { DeliveryCostsCard } from './delivery-costs-card.tsx';
 import { ordersHref, type OrdersLink } from '../orders/orders-link.ts';
-import {
-  AbandonedCartsCard,
-  DiscountCostCard,
-  MarketTargetCard,
-  OrdersByStateCard,
-  ReviewsCard,
-  ShoppingFunnelCard,
-  ZeroResultSearchesCard,
-} from './kpi-phase2.tsx';
 
 /** The four headline cards: four across on desktop, two by two on a tablet and wide phone. */
 export const KPI_LAYOUT: GridLayout = { span: 3, tabletSpan: 6, phoneSpan: 6, mobileOrder: 'kpi' };
+/** A headline card: its place in the grid is the page's to give. */
+type HeadlineProps = CardProps & { readonly layout?: GridLayout };
 const CHART_LAYOUT: GridLayout = { span: 8, tabletSpan: 12 };
 const WIDE_LAYOUT: GridLayout = { span: 12 };
 
@@ -112,7 +92,7 @@ export function useCommon(
 const TRENDS = (series: readonly string[], currency: string, locale: string): number[] =>
   series.map((amount) => minorToMajor(amount, currency, locale));
 
-export function GmvCard({ source, allowed, period }: CardProps) {
+export function GmvCard({ source, allowed, period, layout = KPI_LAYOUT }: HeadlineProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -128,7 +108,7 @@ export function GmvCard({ source, allowed, period }: CardProps) {
   return (
     <Slot
       source={source}
-      layout={KPI_LAYOUT}
+      layout={layout}
       fallback={<Skeleton icon="wallet" label={common.label} />}
     >
       {(result) => {
@@ -162,7 +142,7 @@ export function GmvCard({ source, allowed, period }: CardProps) {
   );
 }
 
-export function OrdersCard({ source, allowed, period }: CardProps) {
+export function OrdersCard({ source, allowed, period, layout = KPI_LAYOUT }: HeadlineProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -178,7 +158,7 @@ export function OrdersCard({ source, allowed, period }: CardProps) {
   return (
     <Slot
       source={source}
-      layout={KPI_LAYOUT}
+      layout={layout}
       fallback={<Skeleton icon="package" label={common.label} />}
     >
       {(result) => {
@@ -210,7 +190,7 @@ export function OrdersCard({ source, allowed, period }: CardProps) {
  * the card says so; a total with a part not recorded is never drawn as a number (the card names
  * what is missing); a failed net read is an error in place while the GMV card still shows.
  */
-export function NetCard({ source, allowed, period }: CardProps) {
+export function NetCard({ source, allowed, period, layout = KPI_LAYOUT }: HeadlineProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const delta = useDelta(period);
@@ -224,7 +204,7 @@ export function NetCard({ source, allowed, period }: CardProps) {
   return (
     <Slot
       source={source}
-      layout={KPI_LAYOUT}
+      layout={layout}
       fallback={<Skeleton icon="receipt" label={common.label} />}
     >
       {(result) => {
@@ -283,7 +263,7 @@ export function NetCard({ source, allowed, period }: CardProps) {
   );
 }
 
-export function AovCard({ source, allowed, period }: CardProps) {
+export function AovCard({ source, allowed, period, layout = KPI_LAYOUT }: HeadlineProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
@@ -297,11 +277,7 @@ export function AovCard({ source, allowed, period }: CardProps) {
     scope: t('aov.scope'),
   };
   return (
-    <Slot
-      source={source}
-      layout={KPI_LAYOUT}
-      fallback={<Skeleton icon="tag" label={common.label} />}
-    >
+    <Slot source={source} layout={layout} fallback={<Skeleton icon="tag" label={common.label} />}>
       {(result) => {
         const finance = financeOf(result, allowed);
         if (finance.kind === 'hidden') return null;
@@ -337,8 +313,11 @@ export function RevenueChart({
   period,
   layout = CHART_LAYOUT,
 }: CardProps & {
-  /** Beside the monthly target by default; the whole row where no card stands beside it. */
-  readonly layout?: GridLayout;
+  /**
+   * Beside the monthly target by default; the whole row where no card stands beside it; null for a
+   * page that places the card itself.
+   */
+  readonly layout?: GridLayout | null;
 }) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
@@ -346,7 +325,11 @@ export function RevenueChart({
   const range = useRange();
   const frame = { id: 'dash-gmv', title: t('chart.title') };
   return (
-    <Slot source={source} layout={layout} fallback={<CardSkeleton {...frame} height={240} />}>
+    <Slot
+      source={source}
+      {...(layout === null ? {} : { layout })}
+      fallback={<CardSkeleton {...frame} height={CHART_HEIGHT} />}
+    >
       {(result) => {
         const finance = financeOf(result, allowed);
         const operations = operationsOf(result, allowed);
@@ -439,61 +422,6 @@ export function RevenueChart({
 
 /** Fewer orders than this say too little to rank or split. */
 export const MIN_ORDERS = 5;
-
-export function SalesByCategory({ source, allowed }: CardProps) {
-  const t = useTranslations('dashboard.kpis');
-  const locale = useLocale();
-  const stalled = useStalled();
-  const range = useRange();
-  const frame = { id: 'dash-top-categories', title: t('categories.title') };
-  return (
-    <Slot source={source} fallback={<CardSkeleton {...frame} height={220} />}>
-      {(result) => {
-        const categories = part(result, allowed.money, (v) => v.topCategories);
-        if (categories.kind === 'hidden') return null;
-        if (categories.kind === 'failed') return <DashboardCard {...frame} error={stalled} />;
-        const { rows, other } = categories.kpis;
-        const orders = rows.reduce((sum, row) => sum + row.orders, 0);
-        const currency = rows[0]?.salesWithTax.currency ?? '';
-        const state =
-          rows.length === 0 ? 'empty' : orders < MIN_ORDERS ? 'insufficient' : undefined;
-        const text = range(categories.value);
-        return (
-          <DashboardCard
-            {...frame}
-            scope={text === null ? t('categories.scope') : `${text} · ${t('categories.scope')}`}
-            titleAdornment={
-              <DefinitionHint
-                label={t('def.what', { name: frame.title })}
-                definition={t('def.categories')}
-              />
-            }
-          >
-            <CategoryDonut
-              title={frame.title}
-              segments={rows.map((row) => ({
-                id: row.categoryId,
-                label: row.name ?? t('categories.uncategorised'),
-                value: minorToMajor(row.salesWithTax.amountMinor, currency, locale),
-              }))}
-              {...(other === null || other === undefined
-                ? {}
-                : { outside: minorToMajor(other.salesWithTax.amountMinor, currency, locale) })}
-              currency={currency}
-              locale={locale}
-              {...(state === undefined ? {} : { state })}
-            />
-            {state === 'insufficient' ? (
-              <p className="mt-2 text-xs text-fg-muted">
-                {t('categories.insufficient-hint', { count: MIN_ORDERS })}
-              </p>
-            ) : null}
-          </DashboardCard>
-        );
-      }}
-    </Slot>
-  );
-}
 
 function Tile({
   label,
@@ -664,217 +592,6 @@ export function OrdersByStatus({ source, allowed }: CardProps) {
   );
 }
 
-function HealthRow({
-  label,
-  hint,
-  children,
-}: {
-  readonly label: string;
-  readonly hint: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <li className="flex items-start justify-between gap-4 border-t border-line-row py-2.5 first:border-t-0 first:pt-0 last:pb-0">
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm text-fg">{label}</span>
-        <span className="text-xs text-fg-muted">{hint}</span>
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">{children}</span>
-    </li>
-  );
-}
-
-const Failed = () => {
-  const t = useTranslations('dashboard.kpis.health');
-  return <span className="max-w-40 text-end text-sm text-critical-fg">{t('failed')}</span>;
-};
-
-const Figure = ({ children }: { readonly children: ReactNode }) => (
-  <span className="text-lg font-semibold tabular-nums text-fg">{children}</span>
-);
-
-function CountFigure({
-  count,
-  incident,
-}: {
-  readonly count: HealthCount;
-  readonly incident: boolean;
-}) {
-  const t = useTranslations('dashboard.kpis.health');
-  const locale = useLocale();
-  if (count.status === 'error') return <Failed />;
-  return (
-    <>
-      <Figure>{formatCount(count.count, false, locale)}</Figure>
-      {count.count > 0 ? (
-        <Badge tone={incident ? 'critical' : 'attention'}>
-          {t(incident ? 'incident' : 'watch')}
-        </Badge>
-      ) : (
-        <Badge tone="success">{t('clear')}</Badge>
-      )}
-    </>
-  );
-}
-
-export function SupplyHealth({ source, allowed }: CardProps) {
-  const t = useTranslations('dashboard.kpis');
-  const locale = useLocale();
-  const stalled = useStalled();
-  const frame = { id: 'dash-market-health', title: t('health.title') };
-  return (
-    <Slot source={source} fallback={<CardSkeleton {...frame} height={220} />}>
-      {(result) => {
-        if (!allowed.health && !allowed.orders) return null;
-        if (result.kind === 'error') return <DashboardCard {...frame} error={stalled} />;
-        const { health, operations } = result.value;
-        const sellers = allowed.orders ? operations : null;
-        if (health === null && sellers === null) return null;
-        const count = (n: number) => formatCount(n, false, locale);
-        const rows: ReactNode[] = [];
-        if (sellers !== null) {
-          rows.push(
-            <HealthRow key="active" label={t('health.active.label')} hint={t('health.active.hint')}>
-              {sellers.status === 'ok' && sellers.kpis.sellersWithOrders !== null ? (
-                <Figure>{count(sellers.kpis.sellersWithOrders)}</Figure>
-              ) : (
-                <Failed />
-              )}
-            </HealthRow>,
-          );
-        }
-        if (health?.listings) {
-          const l = health.listings;
-          rows.push(
-            <HealthRow
-              key="listings"
-              label={t('health.listings.label')}
-              hint={t('health.listings.hint')}
-            >
-              {l.status === 'ok' && l.active !== undefined ? (
-                <Figure>{count(l.active)}</Figure>
-              ) : (
-                <Failed />
-              )}
-            </HealthRow>,
-            <HealthRow key="stock" label={t('health.stock.label')} hint={t('health.stock.hint')}>
-              {l.status === 'ok' && l.outOfStock !== undefined ? (
-                <>
-                  <Figure>{count(l.outOfStock)}</Figure>
-                  {l.outOfStockRateBp == null ? null : (
-                    <span className="text-xs text-fg-muted">
-                      {kpiRate(l.outOfStockRateBp, locale)}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <Failed />
-              )}
-            </HealthRow>,
-          );
-        }
-        if (health?.certificatesExpiring) {
-          const c = health.certificatesExpiring;
-          rows.push(
-            <HealthRow
-              key="expiring"
-              label={t('health.expiring.label')}
-              hint={t('health.expiring.hint', { days: c.withinDays ?? 30 })}
-            >
-              {c.status === 'ok' && c.count !== undefined ? (
-                <Figure>{count(c.count)}</Figure>
-              ) : (
-                <Failed />
-              )}
-            </HealthRow>,
-          );
-        }
-        if (health?.uncertifiedListings) {
-          rows.push(
-            <HealthRow key="lapsed" label={t('health.lapsed.label')} hint={t('health.lapsed.hint')}>
-              <CountFigure count={health.uncertifiedListings} incident />
-            </HealthRow>,
-          );
-        }
-        if (health?.sellersAtRisk) {
-          rows.push(
-            <HealthRow key="risk" label={t('health.risk.label')} hint={t('health.risk.hint')}>
-              <CountFigure count={health.sellersAtRisk} incident={false} />
-            </HealthRow>,
-          );
-        }
-        if (health?.payoutsOnHold) {
-          const h = health.payoutsOnHold;
-          rows.push(
-            <HealthRow
-              key="holds"
-              label={t('health.holds.label')}
-              hint={
-                h.status === 'ok' && h.amount?.status === 'not-available'
-                  ? t('health.holds.amount')
-                  : t('health.holds.hint')
-              }
-            >
-              {h.status === 'ok' && h.count !== undefined ? (
-                <Figure>{count(h.count)}</Figure>
-              ) : (
-                <Failed />
-              )}
-            </HealthRow>,
-          );
-        }
-        if (health?.disputeRate) {
-          const d = health.disputeRate;
-          rows.push(
-            <HealthRow
-              key="disputes"
-              label={t('health.disputes.label')}
-              hint={
-                d.status === 'ok' &&
-                d.disputes !== undefined &&
-                d.paidSellerOrders !== undefined &&
-                d.paidSellerOrders > 0
-                  ? t('health.disputes.hint', {
-                      disputes: count(d.disputes),
-                      paid: count(d.paidSellerOrders),
-                    })
-                  : ''
-              }
-            >
-              {d.status === 'ok' ? (
-                d.rateBp === null || d.rateBp === undefined || d.paidSellerOrders === 0 ? (
-                  <span className={WORDS}>{t('health.disputes.none')}</span>
-                ) : (
-                  <Figure>{kpiRate(d.rateBp, locale)}</Figure>
-                )
-              ) : (
-                <Failed />
-              )}
-            </HealthRow>,
-          );
-        }
-        if (rows.length === 0) return null;
-        return (
-          <DashboardCard
-            {...frame}
-            scope={t('health.scope')}
-            titleAdornment={
-              <DefinitionHint
-                label={t('def.what', { name: frame.title })}
-                definition={t('def.health')}
-              />
-            }
-          >
-            <ul aria-label={frame.title} className="flex flex-col">
-              {rows}
-            </ul>
-          </DashboardCard>
-        );
-      }}
-    </Slot>
-  );
-}
-
 export function TopSellers({
   source,
   allowed,
@@ -1031,122 +748,5 @@ export function InvalidRangeNote({
         )
       }
     </DashboardSlot>
-  );
-}
-
-function Cell({
-  wide = false,
-  children,
-}: {
-  readonly wide?: boolean;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div
-      className={`flex min-w-0 empty:hidden lg:flex-1 ${wide ? 'md:col-span-2 lg:col-span-1' : ''}`}
-    >
-      {children}
-    </div>
-  );
-}
-
-/**
- * The KPI part of the admin dashboard as items of its DashboardGrid: four headline cards (GMV,
- * seller orders paid, Mondapac net revenue, average order), the revenue chart with its measure
- * switch, the month against the Market's target, the shopping funnel and abandoned carts, sales by
- * category, orders by status, supply and health, the top sellers, then zero-result searches,
- * orders by state and the discount cost (dashboards v2, phase 2), then reviews and the delivery
- * costs. All read the one KPI answer; each
- * is present only when its section is (a refused section is left out), and a failed section says
- * so in place, never as a zero.
- */
-export function KpiItems({
-  source,
-  period,
-  permissionKeys,
-  before,
-  csrfToken,
-}: {
-  readonly source: Source;
-  readonly period: KpiPeriodId;
-  readonly permissionKeys: readonly string[];
-  /** Items placed after the chart in the same row (the work queue). */
-  readonly before?: ReactNode;
-  /** The session's CSRF token, for the writes a card offers (the monthly target). */
-  readonly csrfToken?: string;
-}) {
-  const allowed = allowedOf(permissionKeys);
-  const keys = new Set(permissionKeys);
-  const props = { source, allowed, period };
-  return (
-    <>
-      <InvalidRangeNote source={source} />
-      <GmvCard {...props} />
-      <OrdersCard {...props} />
-      <NetCard {...props} />
-      <AovCard {...props} />
-      <RevenueChart {...props} />
-      {before}
-      <GridItem span={12}>
-        {/* Cards that are absent leave no hole: the rest share the row (and the tablet's two columns). */}
-        <div className="grid w-full min-w-0 gap-4 md:grid-cols-2 lg:flex">
-          <Cell>
-            <MarketTargetCard
-              {...props}
-              editToken={keys.has(KPI_TARGET_MANAGE_PERMISSION) ? csrfToken : undefined}
-            />
-          </Cell>
-          {/* Abandoned carts sits under the funnel, as in the design: one column, two cards. The
-              column hides itself while both are absent, like a Cell. */}
-          <div className="hidden min-w-0 lg:flex-1 has-[>div>div:not(:empty)]:flex">
-            <div className="flex w-full min-w-0 flex-col gap-4">
-              <div className="flex min-w-0 flex-1 empty:hidden">
-                <ShoppingFunnelCard {...props} />
-              </div>
-              <div className="flex min-w-0 empty:hidden">
-                <AbandonedCartsCard {...props} />
-              </div>
-            </div>
-          </div>
-        </div>
-      </GridItem>
-      <GridItem span={12}>
-        <div className="grid w-full min-w-0 gap-4 md:grid-cols-2 lg:flex">
-          <Cell>
-            <SalesByCategory {...props} />
-          </Cell>
-          <Cell>
-            <OrdersByStatus {...props} />
-          </Cell>
-          <Cell wide>
-            <SupplyHealth {...props} />
-          </Cell>
-        </div>
-      </GridItem>
-      <TopSellers {...props} canOpenSellers={keys.has(KPI_SELLERS_PERMISSION)} />
-      <GridItem span={12}>
-        <div className="grid w-full min-w-0 gap-4 md:grid-cols-2 lg:flex">
-          <Cell>
-            <ZeroResultSearchesCard {...props} />
-          </Cell>
-          <Cell>
-            <OrdersByStateCard {...props} />
-          </Cell>
-          <Cell wide>
-            <DiscountCostCard {...props} />
-          </Cell>
-        </div>
-      </GridItem>
-      <GridItem span={12}>
-        <div className="grid w-full min-w-0 gap-4 md:grid-cols-2 lg:flex">
-          <Cell>
-            <ReviewsCard {...props} />
-          </Cell>
-          <Cell>
-            <DeliveryCostsCard {...props} />
-          </Cell>
-        </div>
-      </GridItem>
-    </>
   );
 }

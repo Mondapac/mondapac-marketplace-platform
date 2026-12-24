@@ -45,6 +45,12 @@ import type { PromotionListDependencies, PromotionsDependencies } from './promot
 import { ListAdminPromotions } from './use-cases/list-admin-promotions.use-case';
 import { CountAdminPromotions } from './use-cases/count-admin-promotions.use-case';
 import { ExportAdminPromotions } from './use-cases/export-admin-promotions.use-case';
+import { CountReviewQueue } from './use-cases/count-review-queue.use-case';
+import { ExportReviewQueue } from './use-cases/export-review-queue.use-case';
+import { ListReviewQueue } from './use-cases/list-review-queue.use-case';
+import { ViewPromotionReview } from './use-cases/view-promotion-review.use-case';
+import type { ReviewEntry } from './ports/review-queue.repository';
+import type { PromotionView } from './views';
 import { ExceljsSheetWriter } from '../../../platform/list-export';
 import { setOptIn, decideReview } from './review-flow';
 import { canPreview } from './quote-flow';
@@ -213,6 +219,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           Promise.resolve(
             new Map(ids.map((one) => [one, one === SELLER ? 'Shop one' : null] as const)),
           ),
+      },
+      productNames: {
+        productNames: () => Promise.resolve(new Map([[product(2), 'Rice']])),
       },
       sheetWriter: new ExceljsSheetWriter(),
     });
@@ -505,6 +514,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         status: 'OPEN',
         openedAt: T0,
         decidedAt: null,
+        rejection: null,
       });
       const tab = await rows({ view: 'NEEDS_REVIEW' });
       expect(tab.items.map((p) => p.id)).toEqual([waiting]);
@@ -1319,6 +1329,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         await make(DecidePromotionReview).execute(admin(), {
           reviewId,
           decision: 'REJECT',
+          rejectionReason: 'MISLEADING',
           promotionVersion: queue.value[0]!.promotion.updatedAt.toString(),
         }),
       ).toEqual({ ok: false, error: { code: 'promotions.invalid-state' } });
@@ -1334,10 +1345,288 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       const rejected = await make(DecidePromotionReview).execute(admin(), {
         reviewId,
         decision: 'REJECT',
+        rejectionReason: 'MISLEADING',
         promotionVersion: promotions.records.get(pending.value.id)!.updatedAt.toString(),
       });
       expect(rejected.ok).toBe(true);
       expect(promotions.records.get(pending.value.id)?.status).toBe('REJECTED');
+    });
+
+    describe('the queue as a super list', () => {
+      const ADVANCE = Temporal.Duration.from({ hours: 1 });
+      const ask = <T extends { execute: (context: CallContext, input: never) => unknown }>(
+        use: T,
+        query: Record<string, unknown> = {},
+      ) => use.execute(admin(), { query } as never) as ReturnType<T['execute']>;
+      const page = async (query: Record<string, unknown> = {}) => {
+        const result = await makeList(ListReviewQueue).execute(admin(), { query });
+        if (!result.ok) throw new Error(`list refused: ${JSON.stringify(result.error)}`);
+        return result.value;
+      };
+      const names = async (query: Record<string, unknown> = {}) =>
+        (await page(query)).items.map((row) => row.promotion.name);
+      const file = async (query: Record<string, string>) => {
+        const result = await makeList(ExportReviewQueue).execute(admin(), { query });
+        if (!result.ok) throw new Error(`export refused: ${JSON.stringify(result.error)}`);
+        let text = '';
+        for await (const chunk of result.value.chunks) text += String(chunk);
+        const lines = text
+          .replace(/^\uFEFF/, '')
+          .trimEnd()
+          .split('\r\n');
+        return { filename: result.value.filename, lines };
+      };
+      const decide = (row: { review: ReviewEntry; promotion: PromotionView }, extra: object) =>
+        make(DecidePromotionReview).execute(admin(), {
+          reviewId: row.review.id,
+          promotionVersion: row.promotion.updatedAt.toString(),
+          ...extra,
+        });
+      /** Four entries, an hour apart: two of the new seller, two of the old one. */
+      const queue = async () => {
+        reviewQueue.promotions = promotions;
+        const later = T0.add({ hours: 48 }).toString();
+        for (const [who, extra] of [
+          [seller(SELLER_2, SELLER_2_ACCOUNT), { name: 'First of the new shop' }],
+          [seller(), { name: 'Small sale', startsAt: later, endsAt: null }],
+          [
+            seller(),
+            {
+              name: 'Half price',
+              reward: { kind: 'PERCENT', bps: rules.priorApprovalDiscountBps + 100 },
+              productIds: [product(2), product(3)],
+            },
+          ],
+          [
+            seller(SELLER_2, SELLER_2_ACCOUNT),
+            { name: '=Two off', reward: { kind: 'FIXED', amountMinor: '200' } },
+          ],
+        ] as const) {
+          const made = await make(CreateOwnPromotion).execute(who, sale(extra));
+          if (!made.ok) throw new Error(`create failed: ${JSON.stringify(made.error)}`);
+          clock.advance(ADVANCE);
+        }
+      };
+
+      it('lists the open entries, who waits longest first, with the terms, the store and the filter options', async () => {
+        await queue();
+        const first = await page();
+        expect(first).toMatchObject({ view: 'open', total: 4, page: 1, hasNext: false });
+        expect(first.items.map((row) => [row.promotion.name, row.review.reason])).toEqual([
+          ['First of the new shop', 'NEW_SELLER'],
+          ['Small sale', 'POST_REVIEW'],
+          ['Half price', 'HIGH_DISCOUNT'],
+          ['=Two off', 'NEW_SELLER'],
+        ]);
+        expect(first.items.map((row) => row.displayStatus)).toEqual([
+          'PENDING_APPROVAL',
+          'SCHEDULED',
+          'PENDING_APPROVAL',
+          'PENDING_APPROVAL',
+        ]);
+        expect(first.items[1]?.seller).toEqual({ id: SELLER, storeName: 'Shop one' });
+        expect(first.items[0]?.seller).toEqual({ id: SELLER_2, storeName: null });
+        expect(first.sellers.map((one) => one.id).sort()).toEqual([SELLER, SELLER_2].sort());
+      });
+
+      it('filters, searches, sorts and pages, and keeps the seller options whatever the filter', async () => {
+        await queue();
+        expect(await names({ reason: 'NEW_SELLER,HIGH_DISCOUNT' })).toHaveLength(3);
+        expect(await names({ seller: SELLER })).toEqual(['Small sale', 'Half price']);
+        expect(await names({ type: 'CART_CODE' })).toEqual([]);
+        expect(await names({ q: 'half' })).toEqual(['Half price']);
+        expect((await names({ sort: 'opened', direction: 'desc' }))[0]).toBe('=Two off');
+        expect((await names({ sort: 'starts', direction: 'desc' }))[0]).toBe('Small sale');
+        expect((await page({ q: 'half' })).sellers).toHaveLength(2);
+        const second = await page({ pageSize: '3', page: '2', paging: 'prev-next' });
+        expect(second).toMatchObject({ total: null, hasNext: false });
+        expect(second.items).toHaveLength(1);
+        expect((await page({ pageSize: '3', paging: 'prev-next' })).hasNext).toBe(true);
+      });
+
+      it('moves a decided entry to its tab, with the reason and the note of a rejection', async () => {
+        await queue();
+        const [first, second] = (await page()).items;
+        expect((await decide(first!, { decision: 'APPROVE' })).ok).toBe(true);
+        clock.advance(ADVANCE);
+        const rejected = await decide(second!, {
+          decision: 'REJECT',
+          rejectionReason: 'WRONG_PRODUCTS',
+          rejectionNote: '  Please leave the rice out.  ',
+        });
+        const rejection = { reason: 'WRONG_PRODUCTS', note: 'Please leave the rice out.' };
+        expect(rejected.ok && rejected.value.review.rejection).toEqual(rejection);
+        expect(await ask(makeList(CountReviewQueue))).toEqual({
+          ok: true,
+          value: { counts: { open: 2, approved: 1, rejected: 1, all: 4 } },
+        });
+        expect(await names({ view: 'approved' })).toEqual(['First of the new shop']);
+        const all = await page({ view: 'all', sort: 'decided' });
+        expect(all.items.map((row) => row.review.status)).toEqual([
+          'REJECTED',
+          'APPROVED',
+          'OPEN',
+          'OPEN',
+        ]);
+        // The audit row names the reason and never the note.
+        const row = audit.entries.at(-1)!;
+        expect(JSON.stringify(row)).toContain('wrong-products');
+        expect(JSON.stringify(row)).not.toContain('rice');
+        // The seller reads both beside its own promotion.
+        const own = await make(ListOwnPromotions).execute(seller(), {});
+        if (!own.ok) throw new Error('list failed');
+        expect(own.value.find((one) => one.name === 'Small sale')?.rejection).toEqual(rejection);
+        expect(own.value.find((one) => one.name === 'Half price')?.rejection).toBeNull();
+        const detail = await makeList(ViewPromotion).execute(admin(), {
+          promotionId: second!.promotion.id,
+        });
+        expect(detail.ok && detail.value).toMatchObject({ openReviewId: null, rejection });
+      });
+
+      it('wants a reason to reject, words with "other", and neither with an approval', async () => {
+        await queue();
+        const [row] = (await page()).items;
+        for (const [extra, path, code] of [
+          [{ decision: 'REJECT' }, 'rejectionReason', 'value'],
+          [{ decision: 'REJECT', rejectionReason: 'BORING' }, 'rejectionReason', 'value'],
+          [{ decision: 'REJECT', rejectionReason: 'OTHER' }, 'rejectionNote', 'required'],
+          [
+            { decision: 'REJECT', rejectionReason: 'OTHER', rejectionNote: '  ' },
+            'rejectionNote',
+            'required',
+          ],
+          [
+            { decision: 'REJECT', rejectionReason: 'MISLEADING', rejectionNote: 'x'.repeat(501) },
+            'rejectionNote',
+            'length',
+          ],
+          [
+            { decision: 'REJECT', rejectionReason: 'MISLEADING', rejectionNote: 'a\u202Eb' },
+            'rejectionNote',
+            'format',
+          ],
+          [
+            { decision: 'REJECT', rejectionReason: 'MISLEADING', rejectionNote: 5 },
+            'rejectionNote',
+            'type',
+          ],
+          [{ decision: 'APPROVE', rejectionReason: 'MISLEADING' }, 'rejectionReason', 'value'],
+          [{ decision: 'APPROVE', rejectionNote: 'Fine' }, 'rejectionNote', 'value'],
+        ] as const) {
+          expect(await decide(row!, extra)).toEqual({
+            ok: false,
+            error: { code: 'validation.failed', fields: [{ path, code }] },
+          });
+        }
+        expect(reviewQueue.entries.get(row!.review.id)?.status).toBe('OPEN');
+      });
+
+      it('shows one entry with its products, the past of the seller and since when it sells', async () => {
+        await queue();
+        const rows = (await page()).items;
+        await decide(rows[1]!, { decision: 'REJECT', rejectionReason: 'DISCOUNT_TOO_HIGH' });
+        const seen = await makeList(ViewPromotionReview).execute(admin(), {
+          reviewId: rows[2]!.review.id,
+        });
+        if (!seen.ok) throw new Error('view failed');
+        expect(seen.value.promotion.updatedAt).toEqual(rows[2]!.promotion.updatedAt);
+        expect(seen.value.products).toEqual([
+          { id: product(2), name: 'Rice' },
+          { id: product(3), name: null },
+        ]);
+        expect(seen.value.sellerActiveSince).toEqual(T0.subtract({ hours: 24 * 400 }));
+        expect(seen.value.history).toMatchObject({
+          approved: 0,
+          rejected: 1,
+          latest: [
+            { name: 'Small sale', status: 'REJECTED', rejectionReason: 'DISCOUNT_TOO_HIGH' },
+          ],
+        });
+        for (const [reviewId, code] of [
+          ['x', 'validation.failed'],
+          [product(9), 'promotions.not-found'],
+        ]) {
+          expect(await makeList(ViewPromotionReview).execute(admin(), { reviewId })).toMatchObject({
+            ok: false,
+            error: { code },
+          });
+        }
+      });
+
+      it('names the open entry on the row and the page of the promotion, for a manager only', async () => {
+        await queue();
+        const [entry] = (await page()).items;
+        const open = async (manager: boolean) => {
+          const list = await makeList(ListAdminPromotions, manager).execute(admin(), {
+            query: { q: 'First' },
+          });
+          return list.ok ? list.value.items[0]?.openReviewId : undefined;
+        };
+        expect(await open(true)).toBe(entry!.review.id);
+        expect(await open(false)).toBeNull();
+        const detail = await makeList(ViewPromotion).execute(admin(), {
+          promotionId: entry!.promotion.id,
+        });
+        expect(detail.ok && detail.value.openReviewId).toBe(entry!.review.id);
+      });
+
+      it('writes the chosen entries or everything the filters match', async () => {
+        await queue();
+        const all = await file({ columns: 'seller,discount,reason', view: 'all' });
+        expect(all.filename).toBe('promotion-reviews-2026-10-25.csv');
+        expect(all.lines[0]).toBe(
+          'Review ID,Promotion ID,Name,Code,Seller,Seller ID,Discount (%),Discount amount,Currency,Why it is here',
+        );
+        expect(all.lines).toHaveLength(5);
+        // A cell that starts like a formula is guarded.
+        expect(all.lines.at(-1)).toContain(`'=Two off`);
+        expect(all.lines.at(-1)).toContain(currency);
+        const [first] = (await page()).items;
+        const one = await file({ ids: first!.review.id, view: 'approved' });
+        expect(one.lines).toHaveLength(2);
+        expect(
+          await makeList(ExportReviewQueue).execute(admin(), { query: { ids: product(9) } }),
+        ).toEqual({ ok: false, error: { code: 'promotions.not-found' } });
+      });
+
+      it('refuses anyone but an admin and an unknown value, and answers disabled when off', async () => {
+        await queue();
+        const uses = [ListReviewQueue, CountReviewQueue, ExportReviewQueue] as const;
+        for (const type of uses) {
+          expect(type.access.rule).toEqual({
+            kind: 'permissions',
+            allOf: ['promotions.promotion.manage'],
+          });
+        }
+        expect(ViewPromotionReview.access.rule).toEqual(ListReviewQueue.access.rule);
+        for (const context of [seller(), customer, anonymous, actingAs(admin())]) {
+          expect(await makeList(ListReviewQueue).execute(context, {})).toMatchObject({ ok: false });
+          expect(
+            await makeList(ViewPromotionReview).execute(context, { reviewId: product(1) }),
+          ).toMatchObject({ ok: false });
+        }
+        for (const [query, path] of [
+          [{ color: 'red' }, 'color'],
+          [{ view: 'later' }, 'view'],
+          [{ reason: 'BORED' }, 'reason'],
+          [{ seller: 'x' }, 'seller'],
+          [{ sort: 'name' }, 'sort'],
+          [{ q: 'x'.repeat(101) }, 'q'],
+        ] as const) {
+          expect(await makeList(ListReviewQueue).execute(admin(), { query })).toMatchObject({
+            ok: false,
+            error: { code: 'validation.failed', fields: [{ path }] },
+          });
+        }
+        await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+        const off = { ok: false, error: { code: 'promotions.disabled' } };
+        expect(await makeList(ListReviewQueue).execute(admin(), {})).toEqual(off);
+        expect(await makeList(CountReviewQueue).execute(admin(), {})).toEqual(off);
+        expect(await makeList(ExportReviewQueue).execute(admin(), {})).toEqual(off);
+        expect(
+          await makeList(ViewPromotionReview).execute(admin(), { reviewId: product(1) }),
+        ).toEqual(off);
+      });
     });
   });
 

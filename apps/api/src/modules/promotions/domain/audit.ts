@@ -1,6 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { PROMOTIONS_STATUSES } from './market-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, REWARD_KINDS } from './promotion';
+import { REJECTION_REASONS } from './review-rejection';
 
 // The audited actions of promotions, registered at boot with
 // `registerAuditActions('promotions', PROMOTIONS_AUDIT_ACTIONS)`. A promotion's name and code are
@@ -140,6 +141,8 @@ export const PromotionReviewDecided = defineAuditAction({
     decision: auditField.enumOf(['approved', 'rejected'] as const),
     promotionStatus: auditField.enumOf(codesOf(PROMOTION_STATUSES)),
     promotionId: auditField.id(),
+    // The reason only: the note to the seller is free text and stays out of the audit log.
+    rejectionReason: auditField.optional(auditField.enumOf(codesOf(REJECTION_REASONS))),
   },
 });
 

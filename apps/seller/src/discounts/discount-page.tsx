@@ -62,7 +62,8 @@ export function DiscountPage({
   const [discount, setDiscount] = useState(initial);
   const [dialog, setDialog] = useState<'pause' | 'resume' | null>(null);
   const [stale, setStale] = useState(false);
-  const { currency, displayStatus, pausedBy, budgetMinor, budgetUse, spentMinor } = discount;
+  const { currency, displayStatus, pausedBy, budgetMinor, budgetUse, spentMinor, rejection } =
+    discount;
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const number = (value: number) => numberFormat(locale, {}).format(value);
   const percent = (bps: number) =>
@@ -137,7 +138,30 @@ export function DiscountPage({
         }
       />
       {stale ? <Banner tone="attention">{td('stale')}</Banner> : null}
-      {notice === null ? null : <Banner tone={notice.tone}>{notice.text}</Banner>}
+      {notice === null ? null : (
+        <Banner tone={notice.tone}>
+          {displayStatus !== 'REJECTED' || rejection === null ? (
+            notice.text
+          ) : (
+            <span className="flex flex-col gap-1">
+              <span>{notice.text}</span>
+              <span>
+                {td('rejection.reason', {
+                  // A reason this panel does not know yet (a newer API) reads as "Other".
+                  reason: td(
+                    `rejection.${td.has(`rejection.${rejection.reason}`) ? rejection.reason : 'OTHER'}`,
+                  ),
+                })}
+              </span>
+              {rejection.note === null ? null : (
+                <span className="whitespace-pre-line wrap-anywhere">
+                  {td('rejection.note', { note: rejection.note })}
+                </span>
+              )}
+            </span>
+          )}
+        </Banner>
+      )}
       {isFormType(discount.type) ? null : (
         <Banner tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -8549,6 +8549,15 @@
       "budget-none": "No budget is set, so the discount runs until it ends or you pause it.",
       "waiting": "Mondapac checks this discount first. Buyers do not get it until it is approved.",
       "rejected": "Mondapac did not approve this discount, so buyers do not get it. Duplicate it, change it and send it again.",
+      "rejection": {
+        "reason": "Reason: {reason}",
+        "note": "Note from Mondapac: {note}",
+        "MISLEADING": "Misleading discount or price",
+        "DISCOUNT_TOO_HIGH": "Discount too high",
+        "WRONG_PRODUCTS": "Wrong products",
+        "NAME_OR_TEXT": "Name or text not allowed",
+        "OTHER": "Other"
+      },
       "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
       "exclusive": "You change this discount in Settings, under Exclusive perks.",
       "open-exclusive": "Open Exclusive perks",

@@ -2,6 +2,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { auditCode, CoFundingOptInChanged, PromotionReviewDecided } from '../domain/audit';
 import { instantOf } from '../domain/promotion';
+import { readRejection, type ReviewRejection } from '../domain/review-rejection';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
@@ -63,7 +64,8 @@ function versionOf(raw: unknown): Temporal.Instant | null {
  * pause) is `promotions.invalid-state` (409), so a decision is never made on terms the admin did
  * not read. Approving a promotion that waits for approval puts it
  * live; approving a live one records that it was reviewed (and lifts the cautious limit on a
- * fixed reward). Rejecting stops the promotion for good (REJECTED); the seller may start another.
+ * fixed reward). Rejecting stops the promotion for good (REJECTED) and needs a reason from the
+ * closed list, with an optional note the seller reads; the seller may start another.
  */
 export async function decideReview(
   deps: PromotionsDependencies,
@@ -72,6 +74,8 @@ export async function decideReview(
     readonly reviewId?: unknown;
     readonly decision?: unknown;
     readonly promotionVersion?: unknown;
+    readonly rejectionReason?: unknown;
+    readonly rejectionNote?: unknown;
   },
 ): Promise<Result<ReviewItem, PromotionsFailure>> {
   const adminId = adminAccountId(context);
@@ -87,6 +91,13 @@ export async function decideReview(
     fields.push({ path: 'decision', code: 'value' });
   const version = versionOf(input?.promotionVersion);
   if (version === null) fields.push({ path: 'promotionVersion', code: 'value' });
+  const given = { reason: input?.rejectionReason, note: input?.rejectionNote };
+  let rejection: ReviewRejection | null = null;
+  if (decision === 'REJECT') rejection = readRejection(given, fields);
+  else {
+    if (given.reason !== undefined) fields.push({ path: 'rejectionReason', code: 'value' });
+    if (given.note !== undefined) fields.push({ path: 'rejectionNote', code: 'value' });
+  }
   if (fields.length > 0 || reviewId === null || !reviewId.ok || version === null) {
     return err({ code: 'validation.failed', fields });
   }
@@ -126,6 +137,7 @@ export async function decideReview(
       approve ? 'APPROVED' : 'REJECTED',
       now,
       adminId,
+      rejection,
     );
     await deps.promotions.update(context.market, after);
     await deps.audit.record(
@@ -136,6 +148,7 @@ export async function decideReview(
           decision: approve ? 'approved' : 'rejected',
           promotionStatus: auditCode(after.status),
           promotionId: before.id,
+          rejectionReason: rejection === null ? null : auditCode(rejection.reason),
         },
       }),
     );
@@ -143,6 +156,7 @@ export async function decideReview(
       ...entry,
       status: approve ? 'APPROVED' : 'REJECTED',
       decidedAt: now,
+      rejection,
     };
     return ok({ review: decided, promotion: promotionViewOf(after, undefined) });
   });

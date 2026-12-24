@@ -263,6 +263,7 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   code: 'SPRING15',
   displayStatus: 'ACTIVE',
   pausedBy: null,
+  rejection: null,
   combinable: true,
   startsAt: '2026-11-01T00:00:00Z',
   endsAt: null,
@@ -331,6 +332,17 @@ describe('the page of one discount', () => {
     cleanup();
     page(detail({ displayStatus: 'PAUSED', pausedBy: 'SELLER' }));
     expect(screen.getByRole('button', { name: 'Resume…' })).toBeTruthy();
+  });
+
+  it('says why Mondapac did not approve it, with the note', () => {
+    const rejection = { reason: 'WRONG_PRODUCTS', note: 'Leave the honey out.' };
+    page(detail({ displayStatus: 'REJECTED', rejection }));
+    expect(screen.getByText('Reason: Wrong products')).toBeTruthy();
+    expect(screen.getByText('Note from Mondapac: Leave the honey out.')).toBeTruthy();
+    cleanup();
+    page(detail({ displayStatus: 'REJECTED', rejection: { reason: 'NEWER', note: null } }));
+    expect(screen.getByText('Reason: Other')).toBeTruthy();
+    expect(screen.queryByText(/Note from Mondapac/)).toBeNull();
   });
 
   it('names the products, and says which one is gone from the store', async () => {
