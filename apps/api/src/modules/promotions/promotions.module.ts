@@ -17,6 +17,8 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { registerEvents } from '../../platform/events/event-catalogue';
+import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { CatalogModule } from '../catalog';
@@ -26,9 +28,17 @@ import { PricingModule } from '../pricing';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
 import { WalletModule } from '../wallet';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { BATCH_CODE_CRYPTO } from './application/ports/batch-code-crypto';
 import { CREDIT_REPOSITORY, REFERRAL_REPOSITORY } from './application/ports/credit.repository';
+import {
+  CREDIT_REPORT_READER,
+  type CreditReportReader,
+} from './application/ports/credit-report.reader';
+import { CashbackOfOrdersQuery } from './application/use-cases/cashback-of-orders.use-case';
+import { ReferralCreditsGivenQuery } from './application/use-cases/referral-credits-given.use-case';
+import { ReferralCreditsQuery } from './application/use-cases/referral-credits.use-case';
+import { PROMOTIONS_EVENTS } from './domain/events';
 import {
   CUSTOMER_GROUP_USAGE_REGISTRY,
   CustomersModule,
@@ -200,6 +210,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['referrals', REFERRAL_REPOSITORY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
+  ['outbox', OUTBOX_WRITER],
   ['auditTrail', AUDIT_TRAIL_READER],
   ['actors', CHANGE_ACTOR_SOURCE],
   ['ids', ID_GENERATOR],
@@ -288,6 +299,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   providers: [
     PersistenceModule.auditWriterFor('promotions'),
     PersistenceModule.auditTrailReaderFor('promotions'),
+    PersistenceModule.outboxWriterFor('promotions'),
+    registerEvents('promotions', PROMOTIONS_EVENTS),
     {
       provide: CHANGE_ACTOR_SOURCE,
       inject: [IDENTITY_FACADE],
@@ -439,12 +452,35 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         return true;
       },
     },
-    // Dashboards v2, phase 2: what reporting reads for the admin dashboard (the discount cost).
+    // Net revenue PR 1.2: reporting's system reads of the wallet credits promotions owe.
+    ...[CashbackOfOrdersQuery, ReferralCreditsQuery, ReferralCreditsGivenQuery].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CREDIT_REPORT_READER],
+      useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, reader: CreditReportReader) =>
+        new type(gate, { unitOfWork, reader }),
+    })),
+    // What reporting reads: the discount cost of the admin dashboard (dashboards v2, phase 2) and
+    // the credits of Net revenue.
     {
       provide: PROMOTIONS_REPORTING_FACADE,
-      inject: [SumDiscountCost],
-      useFactory: (sumDiscountCost: SumDiscountCost) =>
-        new PromotionsReportingFacadeImplementation(sumDiscountCost),
+      inject: [
+        SumDiscountCost,
+        CashbackOfOrdersQuery,
+        ReferralCreditsQuery,
+        ReferralCreditsGivenQuery,
+      ],
+      useFactory: (
+        sumDiscountCost: SumDiscountCost,
+        cashback: CashbackOfOrdersQuery,
+        referrals: ReferralCreditsQuery,
+        referralsGiven: ReferralCreditsGivenQuery,
+      ) =>
+        new PromotionsReportingFacadeImplementation(
+          sumDiscountCost,
+          cashback,
+          referrals,
+          referralsGiven,
+        ),
     },
   ],
   // The event handlers are exported for `PromotionsOrderEventsModule`, which subscribes them to

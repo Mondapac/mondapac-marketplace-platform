@@ -16,6 +16,7 @@ import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
+import { publishCreditChanges, type ChangedCredit } from './credit-events';
 import { locked } from './shared';
 
 // Wallet credit after a delivery (promotions phase 3): cashback and the refer-a-friend reward.
@@ -49,6 +50,10 @@ import { locked } from './shared';
 // nothing (see `creditModeFor`). A RECORDED credit is a note, not a claim: it is chosen only when
 // no real promotion applies, holds no budget, counts toward no limit, and (for a referral) leaves
 // the referral PENDING, so a real program can still reward it later.
+//
+// Every change of a real credit (reserved, amount fixed, granted, failed) publishes
+// `promotions.credit-changed.v1` in the unit that writes it (Net revenue PR 1.2); a unit that
+// changed no row publishes nothing, and neither does a RECORDED note or a postponed wait.
 
 const logger = new Logger('PromotionsCredits');
 
@@ -168,7 +173,7 @@ async function grantPending(
   credits: readonly CreditRecord[],
 ): Promise<
   | readonly {
-      readonly id: Id<'PromotionCredit'>;
+      readonly credit: ChangedCredit['credit'];
       readonly result:
         | { readonly status: 'GRANTED'; readonly walletJournalId: string }
         | { readonly status: 'FAILED'; readonly failureCode: string };
@@ -205,7 +210,7 @@ async function grantPending(
         }
       }
       settlements.push({
-        id: credit.id,
+        credit,
         result: { status: 'GRANTED' as const, walletJournalId: granted.value.journalId },
       });
     } else if (
@@ -222,12 +227,32 @@ async function grantPending(
       return null;
     } else {
       settlements.push({
-        id: credit.id,
+        credit,
         result: { status: 'FAILED' as const, failureCode: granted.error.code },
       });
     }
   }
   return settlements;
+}
+
+/**
+ * Settles the credits in the caller's unit and publishes a change for each one that was still
+ * PENDING (Net revenue PR 1.2).
+ */
+async function settleInUnit(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settlements: Awaited<ReturnType<typeof grantPending>> & object,
+  causedBy?: Id<'event'>,
+): Promise<void> {
+  const now = deps.clock.now();
+  const changes: ChangedCredit[] = [];
+  for (const { credit, result } of settlements) {
+    if (await deps.credits.settle(context.market, credit.id, result, now)) {
+      changes.push({ credit, change: result.status === 'GRANTED' ? 'granted' : 'failed' });
+    }
+  }
+  await publishCreditChanges(deps, context, changes, causedBy);
 }
 
 /** Settles the credits and records the event, in the one `runOnce` unit. */
@@ -238,11 +263,8 @@ async function settleAndHandle(
   settlements: Awaited<ReturnType<typeof grantPending>> & object,
   outcome: CreditFlowOutput['outcome'],
 ): Promise<Result<CreditFlowOutput, CreditFlowFailure>> {
-  const now = deps.clock.now();
   const marked = await deps.unitOfWork.runOnce(context.market, delivery, async () => {
-    for (const settlement of settlements) {
-      await deps.credits.settle(context.market, settlement.id, settlement.result, now);
-    }
+    await settleInUnit(deps, context, settlements, delivery.eventId);
     return ok(undefined);
   });
   if (!marked.ok) return tryAgain();
@@ -299,6 +321,7 @@ async function reserveCashback(
   facts: DeliveredSellerOrderFacts,
   exclusiveSellerId: Id<'Seller'> | null,
   waitUntil: Temporal.Instant | null,
+  causedBy: Id<'event'>,
 ): Promise<Result<CreditRecord | null, CreditFlowFailure>> {
   const now = deps.clock.now();
   const goods = facts.goodsPaid.amount;
@@ -409,6 +432,9 @@ async function reserveCashback(
   if ((await deps.credits.insert(context.market, record)) === 'duplicate') {
     return ok(await deps.credits.findBySource(context.market, 'CASHBACK', facts.sellerOrderId));
   }
+  if (chosen.mode === 'REAL') {
+    await publishCreditChanges(deps, context, [{ credit: record, change: 'reserved' }], causedBy);
+  }
   return ok(record);
 }
 
@@ -505,7 +531,16 @@ export async function cashbackOnDelivery(
     exclusiveSellerId = exclusive.value;
   }
   const reserved = await deps.unitOfWork.run(market, () =>
-    reserveCashback(deps, context, settings, live.value, facts.value, exclusiveSellerId, waitUntil),
+    reserveCashback(
+      deps,
+      context,
+      settings,
+      live.value,
+      facts.value,
+      exclusiveSellerId,
+      waitUntil,
+      input.delivery.eventId,
+    ),
   );
   if (!reserved.ok) return reserved;
   if (reserved.value === null) return noted();
@@ -537,6 +572,7 @@ async function qualifyInUnit(
   settings: PromotionsSettings,
   referral: ReferralRecord,
   facts: DeliveredSellerOrderFacts,
+  causedBy: Id<'event'>,
 ): Promise<Result<Qualification, CreditFlowFailure>> {
   const { market } = context;
   const now = deps.clock.now();
@@ -639,7 +675,12 @@ async function qualifyInUnit(
     credit('REFEREE_REWARD', referral.refereeAccountId, refereeAmount),
   ];
   // A note made by an earlier attempt (a crash before the event was recorded) stays as it is.
-  for (const entry of records) await deps.credits.insert(market, entry);
+  const reservedNow: ChangedCredit[] = [];
+  for (const entry of records) {
+    const inserted = (await deps.credits.insert(market, entry)) === 'inserted';
+    if (inserted && !record) reservedNow.push({ credit: entry, change: 'reserved' });
+  }
+  await publishCreditChanges(deps, context, reservedNow, causedBy);
   return ok({ kind: 'credits', credits: records, mode });
 }
 
@@ -784,7 +825,7 @@ export async function qualifyReferralOnDelivery(
   }
 
   const decided = await deps.unitOfWork.run(market, () =>
-    qualifyInUnit(deps, context, settings, referral, order),
+    qualifyInUnit(deps, context, settings, referral, order, input.delivery.eventId),
   );
   if (!decided.ok) return decided;
   const result = decided.value;
@@ -820,17 +861,14 @@ export interface GrantDueReport {
   readonly held: number;
 }
 
-/** Settles credits in their own unit (no event: the grant job is not an event handler). */
+/** Settles credits in their own unit (no inbox: the grant job is not an event handler). */
 async function settleOnly(
   deps: PromotionsDependencies,
   context: CallContext,
   settlements: Awaited<ReturnType<typeof grantPending>> & object,
 ): Promise<boolean> {
-  const now = deps.clock.now();
   const done = await deps.unitOfWork.run(context.market, async () => {
-    for (const settlement of settlements) {
-      await deps.credits.settle(context.market, settlement.id, settlement.result, now);
-    }
+    await settleInUnit(deps, context, settlements);
     return ok(undefined);
   });
   return done.ok;
@@ -863,7 +901,7 @@ async function grantOneDue(
   if (credit.grantAfter === null) return grant(credit);
 
   const fail = (failureCode: string) =>
-    settle([{ id: credit.id, result: { status: 'FAILED' as const, failureCode } }]);
+    settle([{ credit, result: { status: 'FAILED' as const, failureCode } }]);
   // Put back: the credit is not due again until then, so it never blocks the queue.
   const putBack = async (until: Temporal.Instant, outcome: 'retry' | 'held') => {
     await deps.unitOfWork
@@ -918,9 +956,11 @@ async function grantOneDue(
     if (earned < amount) amount = earned;
   }
   if (amount < 1n) return fail('order-refunded');
-  const fixed = await deps.unitOfWork.run(market, async () =>
-    ok(await deps.credits.fixAmount(market, credit.id, amount)),
-  );
+  const fixed = await deps.unitOfWork.run(market, async () => {
+    const changed = await deps.credits.fixAmount(market, credit.id, amount);
+    if (changed) await publishCreditChanges(deps, context, [{ credit, change: 'amount-fixed' }]);
+    return ok(changed);
+  });
   if (!fixed.ok || !fixed.value) return 'retry';
   return grant({ ...credit, amountMinor: amount, grantAfter: null });
 }
