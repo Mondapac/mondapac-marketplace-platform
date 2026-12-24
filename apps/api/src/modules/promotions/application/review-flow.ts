@@ -1,6 +1,7 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { auditCode, CoFundingOptInChanged, PromotionReviewDecided } from '../domain/audit';
+import { instantOf } from '../domain/promotion';
 import { adminAccountId, sellerCaller } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
@@ -151,7 +152,11 @@ export async function decideReview(
 export async function setOptIn(
   deps: PromotionsDependencies,
   context: CallContext,
-  input: { readonly promotionId?: unknown; readonly optIn?: unknown },
+  input: {
+    readonly promotionId?: unknown;
+    readonly optIn?: unknown;
+    readonly expectedUpdatedAt?: unknown;
+  },
 ): Promise<
   Result<{ readonly promotionId: Id<'Promotion'>; readonly optedIn: boolean }, PromotionsFailure>
 > {
@@ -164,7 +169,10 @@ export async function setOptIn(
   const fields: { path: string; code: string }[] = [];
   if (parsed === null || !parsed.ok) fields.push({ path: 'promotionId', code: 'value' });
   if (typeof input?.optIn !== 'boolean') fields.push({ path: 'optIn', code: 'value' });
-  if (fields.length > 0 || parsed === null || !parsed.ok) {
+  const expected =
+    input?.expectedUpdatedAt === undefined ? undefined : instantOf(input.expectedUpdatedAt);
+  if (expected === null) fields.push({ path: 'expectedUpdatedAt', code: 'value' });
+  if (fields.length > 0 || parsed === null || !parsed.ok || expected === null) {
     return err({ code: 'validation.failed', fields });
   }
   const optIn = input.optIn === true;
@@ -195,6 +203,14 @@ export async function setOptIn(
     // Leaving is for before the campaign starts; once it runs, only support can take a seller out
     // (owner decision, 12 Nov 2026). Joining stays open while the campaign is.
     if (!optIn && promotion.startsAt.epochMilliseconds <= now.epochMilliseconds) {
+      return err({ code: 'promotions.invalid-state' });
+    }
+    // The seller agrees to the terms it was shown: terms an admin changed since must be read first.
+    if (
+      optIn &&
+      expected !== undefined &&
+      Temporal.Instant.compare(expected, promotion.updatedAt) !== 0
+    ) {
       return err({ code: 'promotions.invalid-state' });
     }
     if (optIn) {

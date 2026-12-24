@@ -406,6 +406,16 @@ export class MemoryOptIns implements OptInRepository {
         .sort((a, b) => a.optedInAt.epochMilliseconds - b.optedInAt.epochMilliseconds),
     );
   }
+  ofSeller(
+    _market: MarketContext,
+    sellerId: Id<'Seller'>,
+    promotionIds: readonly Id<'Promotion'>[],
+  ) {
+    const rows = [...this.rows.values()].filter(
+      (row) => row.sellerId === sellerId && promotionIds.includes(row.promotionId),
+    );
+    return Promise.resolve(new Map(rows.map((row) => [row.promotionId, row] as const)));
+  }
   liveSellers(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
     const map = new Map<Id<'Promotion'>, Id<'Seller'>[]>();
     for (const row of this.rows.values()) {

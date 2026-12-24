@@ -6,9 +6,16 @@ import { setOptIn } from '../review-flow';
 import type { Id } from '@mondapac/shared-kernel';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
+interface Input {
+  readonly promotionId?: unknown;
+  readonly optIn?: unknown;
+  /** The `updatedAt` of the campaign the seller read; a join of other terms is refused. */
+  readonly expectedUpdatedAt?: unknown;
+}
+
 /** `promotions.set-co-funding-opt-in`: a seller opts in to, or withdraws from, a co-funded campaign; only its own products are in it. */
 export class SetCoFundingOptIn extends UseCase<
-  { readonly promotionId?: unknown; readonly optIn?: unknown },
+  Input,
   { readonly promotionId: Id<'Promotion'>; readonly optedIn: boolean },
   PromotionsFailure
 > {
@@ -27,7 +34,7 @@ export class SetCoFundingOptIn extends UseCase<
 
   protected handle(
     context: CallContext,
-    input: { readonly promotionId?: unknown; readonly optIn?: unknown },
+    input: Input,
   ): Promise<
     Result<{ readonly promotionId: Id<'Promotion'>; readonly optedIn: boolean }, PromotionsFailure>
   > {

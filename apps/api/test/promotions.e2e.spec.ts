@@ -1277,8 +1277,14 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       session,
       {
         optIn: true,
+        expectedUpdatedAt: START.toString(),
       },
     );
+    expect(calls.at(-1)?.input).toEqual({
+      promotionId: PROMOTION,
+      optIn: true,
+      expectedUpdatedAt: START.toString(),
+    });
     expect(opted.body).toEqual({ promotionId: PROMOTION, optedIn: true });
     expect(calls.map((c) => c.name)).toEqual([
       'list-own',
@@ -1437,10 +1443,15 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       sellerPaysBps: 500,
       platformPaysBps: 500,
       minSpendMinor: null,
+      capMinor: 2500n,
+      maxPerOrderMinor: null,
+      combinable: true,
       currency: 'AUD',
+      updatedAt: START,
       optedIn: false,
       optedInAt: null,
-      eligible: { scope: 'LISTED', count: 2 },
+      leftAt: START,
+      eligible: { scope: 'LISTED', count: 2, productIds: [PROMOTION] },
     };
     const PREVIEW = {
       currency: 'AUD',
@@ -1456,6 +1467,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       commission: 864n,
       sellerGets: 7772n,
       sellerReceives: 8636n,
+      sellerReceivesWithout: 9091n,
       wasPrice: null,
     };
 
@@ -1472,7 +1484,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(body.available[0]).toMatchObject({
         id: PROMOTION,
         sellerPaysBps: 500,
-        eligible: { scope: 'LISTED', count: 2 },
+        capMinor: '2500',
+        maxPerOrderMinor: null,
+        combinable: true,
+        updatedAt: START.toString(),
+        leftAt: START.toString(),
+        eligible: { scope: 'LISTED', count: 2, productIds: [PROMOTION] },
       });
       expect(body.available[0]).not.toHaveProperty('budgetMinor');
       expect(calls.map((c) => c.name)).toEqual(['list-campaigns']);
@@ -1510,6 +1527,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         commissionMinor: '864',
         sellerGetsMinor: '7772',
         sellerReceivesMinor: '8636',
+        sellerReceivesWithoutMinor: '9091',
         taxRateBps: 1000,
         taxRateEstimated: true,
         wasPrice: null,

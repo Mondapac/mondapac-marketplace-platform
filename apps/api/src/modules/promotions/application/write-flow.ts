@@ -64,7 +64,8 @@ const widerMax = (before: bigint | null, after: bigint | null): boolean =>
 /**
  * Whether an edit changes what a seller agreed to when it opted in to a co-funded campaign: other
  * terms (reward, split, products, sellers) or a wider exposure (a longer or earlier-starting run,
- * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers).
+ * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers, test
+ * mode ending, no commission limit any more).
  * A narrowing edit keeps the opt-ins.
  */
 function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): boolean {
@@ -92,7 +93,11 @@ function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): bo
     widerMax(before.maxPerOrderMinor, after.maxPerOrderMinor) ||
     widerMax(before.budgetMinor, after.budgetMinor) ||
     lowerMinSpend ||
-    (!before.combinable && after.combinable)
+    (!before.combinable && after.combinable) ||
+    // A seller that joined a test, which gives no buyer money off, did not agree to the real thing.
+    (before.testMode && !after.testMode) ||
+    // Without the commission limit a sale can cost the seller more than its preview said.
+    (!before.specialCampaign && after.specialCampaign)
   );
 }
 
