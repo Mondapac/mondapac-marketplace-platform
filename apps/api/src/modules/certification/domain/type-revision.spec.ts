@@ -497,6 +497,27 @@ describe('typeRevisionDiff (the read shape of a pending relaxation, design 7.6)'
     ]);
   });
 
+  it('names the kind of every requirement before any wording, for a list cut short (Hassan)', () => {
+    const requirements = ['one', 'two'].map((key) => ({
+      key,
+      kind: 'file' as const,
+      required: true,
+      locales: { zz: { title: `Zed ${key}`, help: null } },
+      choices: [],
+    }));
+    const { zz: entry } = zz().locales;
+    const after = zz({ requirements, locales: { zz: { ...entry!, name: 'Zed Seal' } } });
+    expect(typeRevisionDiff(zz(), after).map((line) => line.path)).toEqual([
+      'requirements.one',
+      'requirements.one.required',
+      'requirements.two',
+      'requirements.two.required',
+      'names.zz',
+      'requirements.one.title.zz',
+      'requirements.two.title.zz',
+    ]);
+  });
+
   it('is empty for the same content and marks a tightening as not relaxing (ZZ)', () => {
     expect(typeRevisionDiff(zz(), zz())).toEqual([]);
     expect(typeRevisionDiff(zz(), zz({ autoApproveSelfDeclaration: false }))).toEqual([

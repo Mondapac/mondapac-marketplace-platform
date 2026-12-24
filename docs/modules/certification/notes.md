@@ -153,6 +153,14 @@ Rules (`domain/type-requirement.ts`):
   which holds the requirements.
 - Seeds have no requirements. An admin adds them.
 
+Rollout: do not add a requirement until **every** API node runs the version with this change. A save
+through an older node writes a revision without guides and requirements and does not wait for a
+second admin, because that node does not know them. A roll back of the API has the same effect: add
+no requirement before the release is settled.
+
+Difference order: the kind and required line of every requirement comes right after the settings,
+before all wording, because a review request keeps only the first 100 changed paths.
+
 Until PR 1.2 the admin panel shows a requirement line of the difference by its path.
 
 ## Answers to the requirements of a type (certificate structure PR 1.3)

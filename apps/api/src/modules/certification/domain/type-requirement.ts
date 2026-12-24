@@ -205,20 +205,24 @@ const sharedOrder = (list: readonly { key: string }[], other: readonly { key: st
  * `requirements.<key>` (its kind; removed, added or changed), `.required`, `.title.<locale>`,
  * `.help.<locale>`, `.choices.<choice>.<locale>` and `.choice-order`; an added or removed
  * requirement lists all of them, so nothing is approved unseen. Last, `requirement-order`.
+ * `rules` holds the first two for every requirement, apart from the wording, so that a list of
+ * changed paths that is cut short (a review request keeps the first ones) still names each kind.
  * `relaxes` is the rule of {@link classifyRequirements}, on the line it is about.
  */
 export function requirementsDiff(
   before: readonly TypeRequirement[],
   after: readonly TypeRequirement[],
-): readonly DiffLine[] {
-  const lines: DiffLine[] = [];
+): { readonly rules: readonly DiffLine[]; readonly texts: readonly DiffLine[] } {
+  const rules: DiffLine[] = [];
+  const texts: DiffLine[] = [];
   const line = (
+    to: DiffLine[],
     path: string,
     was: string | boolean | null,
     now: string | boolean | null,
     relaxes = false,
   ) => {
-    if (was !== now) lines.push({ path, before: was, after: now, relaxes });
+    if (was !== now) to.push({ path, before: was, after: now, relaxes });
   };
   const old = byKey(before);
   const fresh = byKey(after);
@@ -226,8 +230,9 @@ export function requirementsDiff(
     const was = old.get(key) ?? null;
     const now = fresh.get(key) ?? null;
     const path = `requirements.${key}`;
-    line(path, was?.kind ?? null, now?.kind ?? null, was !== null);
+    line(rules, path, was?.kind ?? null, now?.kind ?? null, was !== null);
     line(
+      rules,
       `${path}.required`,
       was?.required ?? null,
       now?.required ?? null,
@@ -238,11 +243,13 @@ export function requirementsDiff(
     ].sort();
     for (const locale of locales) {
       line(
+        texts,
         `${path}.title.${locale}`,
         was?.locales[locale]?.title ?? null,
         now?.locales[locale]?.title ?? null,
       );
       line(
+        texts,
         `${path}.help.${locale}`,
         was?.locales[locale]?.help ?? null,
         now?.locales[locale]?.help ?? null,
@@ -255,6 +262,7 @@ export function requirementsDiff(
     for (const choice of new Set([...oldLabels.keys(), ...newLabels.keys()])) {
       for (const locale of locales) {
         line(
+          texts,
           `${path}.choices.${choice}.${locale}`,
           oldLabels.get(choice)?.[locale] ?? null,
           newLabels.get(choice)?.[locale] ?? null,
@@ -263,12 +271,13 @@ export function requirementsDiff(
     }
     if (was !== null && now !== null) {
       line(
+        texts,
         `${path}.choice-order`,
         sharedOrder(was.choices, now.choices),
         sharedOrder(now.choices, was.choices),
       );
     }
   }
-  line('requirement-order', sharedOrder(before, after), sharedOrder(after, before));
-  return lines;
+  line(texts, 'requirement-order', sharedOrder(before, after), sharedOrder(after, before));
+  return { rules, texts };
 }
