@@ -13,7 +13,7 @@ import { StoreSettingsRead } from '../src/modules/sellers/application/use-cases/
 import { StoreSettingsSaveMinimumOrder } from '../src/modules/sellers/application/use-cases/store-settings-save-minimum-order.use-case';
 import { StoreSettingsSaveHandledAllergens } from '../src/modules/sellers/application/use-cases/store-settings-save-handled-allergens.use-case';
 import { IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller's store settings over HTTP (sellers design 18; CRT-05): the real guards, the real
@@ -47,6 +47,7 @@ const cookieOf = (setCookie: unknown): string => {
 
 describe('the seller store settings over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   const stubs = {
     read: new Stub(),
     save: new Stub(),
@@ -58,7 +59,7 @@ describe('the seller store settings over HTTP (integration)', () => {
   const http = () => request(app.getHttpServer());
 
   async function boot(stubbed: boolean) {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get(stubbed ? 'stubbed' : 'real', {
       env: { LOG_LEVEL: 'info' },
       panelOrigins: true,
       override: (builder) => {
@@ -133,9 +134,7 @@ describe('the seller store settings over HTTP (integration)', () => {
       stub.next = { ok: true, value: {} };
     }
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
     const currency = code === 'AU' ? 'AUD' : 'JPY';

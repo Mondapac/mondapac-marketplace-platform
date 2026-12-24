@@ -37,7 +37,8 @@ import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { traceCredentialOrder } from './support/credential-order';
 import { IdentityFakes } from './support/identity-fakes';
 import { wrongTotpCode } from './support/wrong-totp-code';
-import { createTestApp, type LogLine } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import {
   IDENTITY_MARKET_POLICY,
   type IdentityMarketPolicy,
@@ -107,6 +108,7 @@ const cookieOf = (setCookie: unknown): string => {
 
 describe('admin second factor and invitations over HTTP (integration, slice 7b)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   const http = () => request(app.getHttpServer());
   const post = (
@@ -121,12 +123,15 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
       .send(body as object);
 
   async function boot(options: { readonly withoutAdminKeys?: boolean } = {}) {
-    ({ app, logLines } = await createTestApp({
+    ({ app, logLines } = await apps.get(JSON.stringify(options), {
       env: { LOG_LEVEL: 'info' },
       // Admin routes need the admin panel's origin on the list (identity design 6.4).
       panelOrigins: true,
       override: (builder) => {
-        const built = fakes.override(builder).overrideProvider(CLOCK).useValue(clock);
+        const built = fakes
+          .override(builder)
+          .overrideProvider(CLOCK)
+          .useValue(current(() => clock));
         return options.withoutAdminKeys === true
           ? built
               .overrideProvider(IDENTITY_MARKET_POLICY)
@@ -249,9 +254,7 @@ describe('admin second factor and invitations over HTTP (integration, slice 7b)'
     fakes.reset();
     clock = new FixedClock(START);
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('logs outcomes with the correlation id, never the email, password, secret, code or token', async () => {
     await boot();
