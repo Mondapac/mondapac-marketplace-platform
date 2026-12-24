@@ -1,4 +1,5 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { DeliveryCreditsQuery } from '../application/use-cases/delivery-credits.use-case';
 import type { LedgerEntriesRecordedQuery } from '../application/use-cases/ledger-entries-recorded.use-case';
 import type { LedgerReportEntriesQuery } from '../application/use-cases/ledger-report-entries.use-case';
 import type {
@@ -11,6 +12,7 @@ export class CommissionPayoutsReportingFacadeImplementation implements Commissio
   constructor(
     private readonly entries: LedgerReportEntriesQuery,
     private readonly recorded: LedgerEntriesRecordedQuery,
+    private readonly credits: DeliveryCreditsQuery,
   ) {}
 
   ledgerReportEntries(
@@ -18,6 +20,13 @@ export class CommissionPayoutsReportingFacadeImplementation implements Commissio
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ) {
     return this.entries.execute(context, request);
+  }
+
+  deliveryCredits(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ) {
+    return this.credits.execute(context, request);
   }
 
   ledgerEntriesRecorded(

@@ -98,6 +98,7 @@ export {
   MAX_REPORT_CHECKOUTS,
   MAX_REPORT_FACTS,
   ORDERING_REPORTING_FACADE,
+  type DeliveryReportFacts,
   type OrderingReportingFacade,
   type RefundReportFacts,
   type RefundReportLine,
