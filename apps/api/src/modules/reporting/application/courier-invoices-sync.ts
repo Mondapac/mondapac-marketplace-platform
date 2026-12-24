@@ -68,6 +68,8 @@ const SYNC_JOB = 'reporting.sync-courier-invoices';
 /** The most pages one run reads (2,000 deliveries), and how long it starts new ones for. */
 export const INVOICE_SYNC_PAGES_PER_RUN = 20;
 export const INVOICE_SYNC_BUDGET_MS = 60_000;
+/** The invoices that may fail in one run before it stops: an owner that is down fails them all. */
+const MAX_FAILED_INVOICES = 5;
 
 export interface CourierInvoiceSyncLimits {
   readonly maxPages: number;
@@ -87,12 +89,49 @@ export interface CourierInvoiceSyncCounts {
   readonly invoicesFinished: number;
 }
 
+interface SyncedPage {
+  readonly deliveries: number;
+  readonly refused: number;
+  readonly finished: boolean;
+}
+
+/**
+ * The next page of one invoice. The cursor is saved in its own unit after the page is written. A
+ * failed read, a cursor that does not move on, or a delivery that failed for a reason that may pass
+ * is an error, and the cursor stays where it was.
+ */
+async function syncNextPage(
+  deps: CourierInvoicesDependencies,
+  context: CallContext,
+  sync: CourierInvoiceSync,
+): Promise<Result<SyncedPage, SourceUnavailable>> {
+  const { market } = context;
+  const page = await deps.invoiceSources.deliveriesOf(context, sync.invoiceId, sync.after);
+  if (!page.ok) return page;
+  const { items, next } = page.value;
+  if (!movesOn(next, sync.after)) return err(unavailable('invoice deliveries cursor'));
+  const written = await recordPage(deps, context, items, SYNC_JOB);
+  if (!written.ok) return written;
+  const { deliveries, refused, transient } = written.value;
+  if (transient > 0) return err(unavailable('delivery cost write'));
+  const saved = await deps.unitOfWork.run<boolean, SourceUnavailable>(market, async () =>
+    ok(
+      await deps.invoiceStore.advance(market, sync, {
+        after: next ?? items[items.length - 1] ?? sync.after,
+        failedFacts: sync.failedFacts + refused,
+        finished: next === null,
+      }),
+    ),
+  );
+  return saved.ok ? ok({ deliveries, refused, finished: saved.value && next === null }) : saved;
+}
+
 /**
  * Reads again the deliveries of the invoices an event asked for, the longest waiting first, a page
- * at a time. The cursor is saved after each page in its own unit, so a run that stops goes on from
- * there; an event that asks for the invoice meanwhile starts it again. Safe to overlap: an older read
- * never replaces a newer one. A failed read, a cursor that does not move on, or a delivery that
- * failed for a reason that may pass stops the run before the cursor moves.
+ * at a time. A run that stops goes on from the saved cursor; an event that asks for the invoice
+ * meanwhile starts it again. Safe to overlap: an older read never replaces a newer one. An invoice
+ * that fails is passed over for the rest of the run, so it never holds the others up; the run then
+ * answers its first failure and the next run tries that invoice again.
  */
 export async function syncCourierInvoices(
   deps: CourierInvoicesDependencies,
@@ -101,6 +140,7 @@ export async function syncCourierInvoices(
 ): Promise<Result<CourierInvoiceSyncCounts, SourceUnavailable>> {
   const { market } = context;
   const startedAt = deps.clock.now();
+  const failed = new Map<string, SourceUnavailable>();
   let counts: CourierInvoiceSyncCounts = {
     deliveries: 0,
     failedFacts: 0,
@@ -109,41 +149,31 @@ export async function syncCourierInvoices(
   };
   while (
     counts.pages < limits.maxPages &&
+    failed.size < MAX_FAILED_INVOICES &&
     deps.clock.now().since(startedAt).total({ unit: 'milliseconds' }) < limits.budgetMs
   ) {
     const pending = await deps.unitOfWork.run<readonly CourierInvoiceSync[], SourceUnavailable>(
       market,
-      async () => ok(await deps.invoiceStore.pending(market, 1)),
+      async () => ok(await deps.invoiceStore.pending(market, failed.size + 1)),
       { readOnly: true },
     );
     if (!pending.ok) return pending;
-    const [sync] = pending.value;
+    const sync = pending.value.find(({ invoiceId }) => !failed.has(invoiceId));
     if (sync === undefined) break;
-    const page = await deps.invoiceSources.deliveriesOf(context, sync.invoiceId, sync.after);
-    if (!page.ok) return page;
-    const { items, next } = page.value;
-    if (!movesOn(next, sync.after)) return err(unavailable('invoice deliveries cursor'));
-    const written = await recordPage(deps, context, items, SYNC_JOB);
-    if (!written.ok) return written;
-    if (written.value.transient > 0) return err(unavailable('delivery cost write'));
-    const saved = await deps.unitOfWork.run<boolean, SourceUnavailable>(market, async () =>
-      ok(
-        await deps.invoiceStore.advance(market, sync, {
-          after: next ?? items[items.length - 1] ?? sync.after,
-          failedFacts: sync.failedFacts + written.value.refused,
-          finished: next === null,
-        }),
-      ),
-    );
-    if (!saved.ok) return saved;
+    const page = await syncNextPage(deps, context, sync);
+    if (!page.ok) {
+      failed.set(sync.invoiceId, page.error);
+      continue;
+    }
     counts = {
-      deliveries: counts.deliveries + written.value.deliveries,
-      failedFacts: counts.failedFacts + written.value.refused,
+      deliveries: counts.deliveries + page.value.deliveries,
+      failedFacts: counts.failedFacts + page.value.refused,
       pages: counts.pages + 1,
-      invoicesFinished: counts.invoicesFinished + (saved.value && next === null ? 1 : 0),
+      invoicesFinished: counts.invoicesFinished + (page.value.finished ? 1 : 0),
     };
   }
-  return ok(counts);
+  const [failure] = failed.values();
+  return failure === undefined ? ok(counts) : err(failure);
 }
 
 /**

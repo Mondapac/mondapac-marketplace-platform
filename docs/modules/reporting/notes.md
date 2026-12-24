@@ -283,8 +283,11 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   thousands of deliveries, more than a handler's 20 s, so the job `reporting.sync-courier-invoices`
   (every minute and at worker start, 20 pages of 100 or 60 s a run) reads them again page by page
   with a cursor on the invoice row. A later event starts the invoice again; a run that was already
-  going cannot move the new cursor. So the figures follow a Confirm or a Void within a minute or two
+  going cannot move the new cursor. An invoice that fails is passed over until the next run, so it
+  never holds the others up. So the figures follow a Confirm or a Void within a minute or two
   (FE-20261224-delivery-report-invoice-sync-note).
+- No charge can fall between the two: a line names a booking and its seller order, or neither (the
+  CHECK `courier_invoice_lines_booking_check` in shipping), and one with neither never counts.
 - **Void** returns each delivery to its estimate: the same read, with no charge left.
 - **Reconcile**: shipping's change list also names the deliveries of invoices confirmed, voided or
   settled in the seven days, and the invoices themselves are recorded again.

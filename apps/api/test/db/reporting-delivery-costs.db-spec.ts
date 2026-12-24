@@ -164,8 +164,14 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
     courierInvoiceDeliveries: (
       _context: CallContext,
       request: { invoiceId: string; after: string | null; limit: number },
-    ) =>
-      Promise.resolve(ok(page(billed.get(request.invoiceId) ?? [], request.after, request.limit))),
+    ) => {
+      const sellerOrderIds = billed.get(request.invoiceId);
+      return Promise.resolve(
+        sellerOrderIds === undefined
+          ? err({ code: 'shipping.unavailable' })
+          : ok(page(sellerOrderIds, request.after, request.limit)),
+      );
+    },
     courierInvoicesChanged: (
       _context: CallContext,
       request: { after: string | null; limit: number },
@@ -754,6 +760,28 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       );
       expect((await rowOf(all[100]!))?.costStatus).toBe('confirmed');
       expect((await invoiceRow(invoiceId))?.syncFinishedAt).not.toBeNull();
+    });
+
+    it('passes an invoice that fails over, so the ones behind it are read in the same run', async () => {
+      const [stuck, behind] = [placed(), placed()] as const;
+      for (const o of [stuck, behind]) bill(o.sellerOrderId, 1100n);
+      const first = issued([stuck.sellerOrderId]);
+      await tell(first);
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      const second = issued([behind.sellerOrderId]);
+      await tell(second);
+      billed.delete(first);
+      const run = await sync();
+      expect(!run.ok && run.error.code).toBe('reporting.source-unavailable');
+      expect((await rowOf(behind.sellerOrderId))?.costStatus).toBe('confirmed');
+      expect((await invoiceRow(second))?.syncFinishedAt).not.toBeNull();
+      expect(await invoiceRow(first)).toMatchObject({ syncAfter: null, syncFinishedAt: null });
+      // The next run tries it again.
+      billed.set(first, [stuck.sellerOrderId]);
+      expect(await sync()).toEqual(
+        ok({ deliveries: 1, failedFacts: 0, pages: 1, invoicesFinished: 1 }),
+      );
+      expect((await rowOf(stuck.sellerOrderId))?.costStatus).toBe('confirmed');
     });
 
     it('is retried while shipping cannot answer, and refuses a malformed id or a changed invoice', async () => {
