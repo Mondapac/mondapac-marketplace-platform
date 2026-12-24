@@ -27861,8 +27861,8 @@
         "about": "Whether there is enough to sell, whether its certificates are in order, and what shoppers searched for and did not find.",
         "good": [
           "The four counts at the top are right now. The period you choose moves only Searches with no results.",
-          "A search text is shown only on days at least 10 signed-in shoppers searched it, exactly as they typed it, in lower case.",
-          "Lapsed certificate should be 0. Any other number needs action today: find those listings in the Work queue.",
+          "A search text is shown only on days at least 10 signed-in shoppers searched it, as they typed it, but in lower case.",
+          "Lapsed certificate should be 0. Any other number needs action today; the Work queue counts the same listings as Certified listings without a valid certificate.",
           "Each card shows only what your role can open."
         ],
         "related": [

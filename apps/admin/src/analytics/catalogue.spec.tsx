@@ -141,6 +141,18 @@ describe('Analytics > Catalogue', () => {
     for (const node of cards()) expect(node.textContent).not.toMatch(/vs |[▲▼]/);
   });
 
+  it('calls any lapsed certificate an incident, and none all clear, as the dashboard does', () => {
+    page(answer());
+    expect(card('Lapsed certificate').getByText('Incident')).toBeTruthy();
+    expect(screen.getAllByText('Incident')).toHaveLength(1);
+    cleanup();
+    page(answer({ health: { ...health, uncertifiedListings: { status: 'ok', count: 0 } } }));
+    expect(card('Lapsed certificate').getByText('All clear')).toBeTruthy();
+    cleanup();
+    page(answer({ health: { ...health, uncertifiedListings: { status: 'error' } } }));
+    expect(screen.queryByText(/Incident|All clear/)).toBeNull();
+  });
+
   it('takes the days from the answer, and gives no share when there is no listing', () => {
     page(
       answer({

@@ -1,4 +1,4 @@
-import { GridItem, KpiCard, formatCount, type IconName, type KpiTile } from '@mondapac/ui';
+import { Badge, GridItem, KpiCard, formatCount, type IconName, type KpiTile } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { kpiRate } from '../dashboard/kpi-format.ts';
 import {
@@ -51,7 +51,7 @@ function CountCard({
   readonly read: (health: MarketHealth) => Reading;
 }) {
   const t = useTranslations('analytics.catalogue');
-  const what = useTranslations('dashboard.kpis.def');
+  const dashboard = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
   const label = t(`${id}.label`);
@@ -59,7 +59,7 @@ function CountCard({
     ...LOOK[id],
     label,
     definition: t(`${id}.definition`),
-    definitionLabel: what('what', { name: label }),
+    definitionLabel: dashboard('def.what', { name: label }),
     highlight: id === 'active',
   };
   // A card that is never coming holds no place while the page loads.
@@ -82,6 +82,16 @@ function CountCard({
             {...base}
             value={formatCount(reading.count, false, locale)}
             scope={reading.scope ?? t(`${id}.scope` as 'active.scope')}
+            {...(id === 'lapsed'
+              ? {
+                  // The same words as the dashboard: any lapsed certificate is an incident.
+                  badge: (
+                    <Badge tone={reading.count > 0 ? 'critical' : 'success'}>
+                      {dashboard(reading.count > 0 ? 'health.incident' : 'health.clear')}
+                    </Badge>
+                  ),
+                }
+              : {})}
           />
         );
       }}
