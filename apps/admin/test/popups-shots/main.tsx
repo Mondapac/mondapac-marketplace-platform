@@ -317,11 +317,11 @@ const where = (): PopupDetail => {
     },
   };
 };
-/** An old draft aimed at an area, which the site does not show yet. */
+/** An old draft aimed at a UUID, from before areas had codes. */
 const unserved = (): PopupDetail => {
   const base = where();
   const pages: PopupPage[] = [{ scope: 'home', scopeId: null, includeSubcategories: false }];
-  const targeting = { ...base.draft!.targeting!, areas: [uuid(71)], pages };
+  const targeting = { ...base.draft!.targeting!, areas: ['greater-brisbane', uuid(71)], pages };
   return { ...base, draft: { ...base.draft!, targeting }, attention: ['target-not-served'] };
 };
 /** 28 days of counts, ending yesterday. */

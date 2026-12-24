@@ -3,9 +3,8 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { shortId } from '../../shared/short-id.ts';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
-import { areaIds, type PopupFormState } from './popup-form.ts';
+import { areaCodes, type PopupFormState } from './popup-form.ts';
 import { pagesView } from './popup-pages.ts';
-import { AREAS_SERVED } from './popup-types.ts';
 
 /**
  * One sentence that says where buyers see the popup, or why they do not see it as it is aimed now
@@ -30,7 +29,7 @@ export function PopupWhereSummary({
   const tpicker = useTranslations('picker');
   const locale = useLocale();
   const view = pagesView(form.pages);
-  const areas = areaIds(form.areas).length;
+  const areas = areaCodes(form.areas).length;
 
   const categoryOf = (id: string): string => {
     const row = categories.rowOf(id);
@@ -76,8 +75,7 @@ export function PopupWhereSummary({
         ),
       ];
 
-  const hidden =
-    parts.length === 0 ? t('none') : !AREAS_SERVED && areas > 0 ? t('areas-not-served') : null;
+  const hidden = parts.length === 0 ? t('none') : null;
   return (
     <p
       data-where-summary

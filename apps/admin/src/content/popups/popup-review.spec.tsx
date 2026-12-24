@@ -12,6 +12,7 @@ import { callApi } from '../../api/client.ts';
 import { SELLER_LIST_PATH } from '../../sellers/types.ts';
 import { popupChanges, type ChangeWords } from './popup-changes.ts';
 import { PopupEditor } from './popup-editor.tsx';
+import { AREAS_PATH } from '../../service-area-names/types.ts';
 import type { PopupDetail, PopupVersion } from './popup-types.ts';
 
 // The Review window, Duplicate and Restore version (popup upgrade PR 3.5).
@@ -354,6 +355,24 @@ describe('the Review window', () => {
           'v4A seller’s store: Halal FieldsA landing page: Weekend barbecue',
         ],
       ]),
+    );
+  });
+
+  it('names the delivery areas, and shows the code of one it does not know', async () => {
+    const answerOf = call.getMockImplementation()!;
+    const names = { en: { name: 'Greater Brisbane', configuredName: null, edited: false } };
+    const body = { defaultLanguage: 'en', areas: [{ code: 'greater-brisbane', names }] };
+    call.mockImplementation((method, path, ...rest) =>
+      path === AREAS_PATH
+        ? Promise.resolve({ ok: true, status: 200, body } as never)
+        : answerOf(method, path, ...rest),
+    );
+    const areas = ['greater-brisbane', 'old-area'];
+    mount(popup({ draft: version(4, { targeting: { ...LIVE.targeting!, areas } }) }), {
+      review: true,
+    });
+    await waitFor(() =>
+      expect(rows()).toEqual([['Delivery areas', 'v3Every area', 'v4Greater Brisbaneold-area']]),
     );
   });
 

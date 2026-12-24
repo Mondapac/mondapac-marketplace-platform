@@ -1,3 +1,4 @@
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { ChangeActorSource, ChangeTrail } from '../../../platform/audit/change-trail';
@@ -64,6 +65,8 @@ export interface StorefrontDependencies {
   /** Whether a showcase text names a certification (certification's claim terms). */
   readonly claimTerms: ShowcaseClaimTerms;
   readonly targets: SlideTargets;
+  /** The Market's delivery areas, which a popup may be aimed at. */
+  readonly areas: Pick<ServiceAreaReader, 'directoryOf'>;
   /** The offer a popup advertises (promotions' public facade). */
   readonly offers: PopupOffers;
   /** The offers buyer-site slides follow (slider PR 1.5). */

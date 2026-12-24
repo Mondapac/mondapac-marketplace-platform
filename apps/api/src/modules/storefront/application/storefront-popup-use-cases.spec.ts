@@ -1,3 +1,4 @@
+import { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -206,6 +207,28 @@ describe.each([
   const otherBuyer = testCallContext(otherMarket, 'anonymous');
   const seller = actorIn(market, EDITOR, 'seller');
 
+  /** A delivery area as the panel saved it before areas were named by code (popup upgrade 4.2). */
+  const OLD_AREA = id<'ServiceArea'>(0xa1).toString();
+  const NORTH = 'north';
+  /** Listed, and not open for delivery. */
+  const CLOSED = 'far-coast';
+  const AREAS = new ServiceAreaDirectory(
+    new Map([
+      [
+        market.marketId,
+        [NORTH, CLOSED].map((areaCode) => ({
+          code: areaCode,
+          names: { en: areaCode },
+          region: null,
+          sellerOnboardingEnabled: true,
+          deliveryEnabled: areaCode === NORTH,
+          intervals: [],
+          exact: new Set<string>(),
+        })),
+      ],
+    ]),
+  );
+
   let popups: MemoryPopups;
   let targets: MemoryTargets;
   let offers: MemoryOffers;
@@ -215,6 +238,7 @@ describe.each([
   let popupSettings: MemoryPopupSettingsStore;
   let deps: PublishedPopupDependencies;
   let blockedTerms: readonly string[];
+  let areasDown: boolean;
   /** What the owners of a popup's targets and numbers answer; null: they do not. */
   let tree: { id: string; parentId: string | null; slug: string; name: string }[] | null;
   let products: Map<string, { name: string }> | null;
@@ -222,6 +246,7 @@ describe.each([
   let stores: Map<string, { name: string; slug: string | null }> | null;
   let statsAsked: [readonly string[], string][];
   beforeEach(() => {
+    areasDown = false;
     tree = [
       { id: MEAT, parentId: null, slug: 'meat', name: 'Meat' },
       { id: CATEGORY, parentId: MEAT, slug: 'lamb', name: 'Lamb' },
@@ -279,6 +304,10 @@ describe.each([
           ),
       } as never,
       targets,
+      areas: {
+        directoryOf: () =>
+          areasDown ? Promise.reject(new Error('the store is down')) : Promise.resolve(AREAS),
+      },
       offers,
       terms: new IntlPopupTerms(markets),
       blockedWords: { termsFor: () => blockedTerms },
@@ -1372,13 +1401,31 @@ describe.each([
       });
     });
 
-    it('refuses a draft aimed at delivery areas (not on the site yet)', async () => {
-      // The draft is saved and sent all the same: it waits for the site to use them.
+    it('approves a popup aimed at delivery areas of this Market, also one not open yet', async () => {
+      const approve = (popup: PopupDetailView) =>
+        run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } });
+      const aimed = (...areas: string[]) =>
+        submitted(editor, { targeting: { areas, pages: [{ scope: 'home' }] } });
+      const approved = await value<PopupDetailView>(approve(await aimed(NORTH, CLOSED)));
+      expect(approved).toMatchObject({ status: 'live', attention: [] });
+      expect(approved.live?.targeting?.areas).toEqual([NORTH, CLOSED]);
+      const unknown = await aimed(NORTH, 'elsewhere');
+      expect(await errorOf(approve(unknown))).toEqual({
+        code: 'storefront.popup-target-invalid',
+        fields: [{ path: 'targeting.areas[1]', code: 'not-found' }],
+      });
+      areasDown = true;
+      expect(await errorOf(approve(await aimed(NORTH)))).toEqual({
+        code: 'storefront.popup-target-invalid',
+        fields: [{ path: 'targeting.areas[0]', code: 'unverifiable' }],
+      });
+      // Without areas the popup does not depend on them.
+      expect((await value<PopupDetailView>(approve(await aimed()))).status).toBe('live');
+    });
+
+    it('refuses a draft whose area is a UUID from before areas had codes', async () => {
       const popup = await submitted(editor, {
-        targeting: {
-          areas: [id<'ServiceArea'>(0xa1).toString()],
-          pages: [{ scope: 'home' }],
-        },
+        targeting: { areas: [OLD_AREA], pages: [{ scope: 'home' }] },
       });
       expect(
         await errorOf(
@@ -1386,7 +1433,7 @@ describe.each([
         ),
       ).toEqual({
         code: 'storefront.popup-target-not-served',
-        fields: [{ path: 'targeting.areas', code: 'not-served' }],
+        fields: [{ path: 'targeting.areas[0]', code: 'not-served' }],
       });
       const after = await value<PopupDetailView>(
         run(ViewStorefrontPopup, reader, { popup: popup.id }),
@@ -1494,13 +1541,13 @@ describe.each([
 
     it('refuses to resume a popup approved before the lock that aims where the site shows nothing', async () => {
       const popup = await planted({
-        areas: [id<'ServiceArea'>(0xa1).toString()],
+        areas: [OLD_AREA],
         pages: [{ scope: 'home' }],
       });
       await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
       expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: popup.id }))).toEqual({
         code: 'storefront.popup-target-not-served',
-        fields: [{ path: 'targeting.areas', code: 'not-served' }],
+        fields: [{ path: 'targeting.areas[0]', code: 'not-served' }],
       });
       // Pausing it is still allowed, and changes nothing else.
       expect(
@@ -1576,7 +1623,7 @@ describe.each([
   describe('popups that need attention', () => {
     it('flags a live popup approved before the lock, in its row, its detail, a view and a count', async () => {
       const flagged = await planted({
-        areas: [id<'ServiceArea'>(0xa1).toString()],
+        areas: [OLD_AREA],
         pages: [{ scope: 'home' }],
       });
       await live({ internalName: 'Fine' });
@@ -1603,7 +1650,7 @@ describe.each([
 
     it('stops flagging once the window is over or the popup is archived', async () => {
       const flagged = await planted({
-        areas: [id<'ServiceArea'>(0xa1).toString()],
+        areas: [OLD_AREA],
         pages: [{ scope: 'home' }],
       });
       expect(
@@ -1623,10 +1670,10 @@ describe.each([
       ).toEqual([]);
     });
 
-    it('does not flag a draft aimed at delivery areas: only approval is refused', async () => {
+    it('does not flag a draft aimed at an old area: only approval is refused', async () => {
       const popup = await made(editor, {
         targeting: {
-          areas: [id<'ServiceArea'>(0xa1).toString()],
+          areas: [OLD_AREA],
           pages: [{ scope: 'home' }],
         },
       });
@@ -2130,18 +2177,31 @@ describe.each([
     });
 
     it('answers nothing for another page, device or delivery area', async () => {
-      // Areas cannot be approved until the site sends one (popup upgrade 4.2); the read already
-      // matches them for a popup approved before the lock.
-      await planted({
-        devices: 'desktop',
-        areas: [id<'ServiceArea'>(0xa1).toString()],
-        pages: [{ scope: 'home' }],
+      await live({
+        targeting: { devices: 'desktop', areas: [NORTH], pages: [{ scope: 'home' }] },
       });
-      const area = id<'ServiceArea'>(0xa1).toString();
-      expect((await ask(buyer, { area })).popup).not.toBeNull();
+      expect((await ask(buyer, { area: NORTH })).popup).not.toBeNull();
+      expect((await ask(buyer, { area: CLOSED })).popup).toBeNull();
       expect((await ask(buyer)).popup).toBeNull();
-      expect((await ask(buyer, { area, device: 'mobile' })).popup).toBeNull();
-      expect((await ask(buyer, { area, page: 'category', id: CATEGORY })).popup).toBeNull();
+      expect((await ask(buyer, { area: NORTH, device: 'mobile' })).popup).toBeNull();
+      expect((await ask(buyer, { area: NORTH, page: 'category', id: CATEGORY })).popup).toBeNull();
+    });
+
+    it('asks for the area only when it would change the answer', async () => {
+      const everyone = await live({ priority: 10 });
+      expect((await ask()).byArea).toBe(false);
+      const local = await live({
+        priority: 90,
+        targeting: { devices: 'desktop', areas: [NORTH], pages: [{ scope: 'home' }] },
+      });
+      const unknown = await askLater();
+      expect(unknown).toMatchObject({ byArea: true, popup: { id: everyone.id } });
+      const here = await ask(buyer, { area: NORTH });
+      expect(here.byArea).toBe(false);
+      expect(here.popups.map((p) => p.id)).toEqual([local.id, everyone.id]);
+      // Another device or page: the popup could not show there in any area.
+      expect((await ask(buyer, { device: 'mobile' })).byArea).toBe(false);
+      expect((await ask(buyer, { page: 'category', id: CATEGORY })).byArea).toBe(false);
     });
 
     it('answers the popup of a category page, with its subcategories through the tree', async () => {

@@ -104,6 +104,7 @@ describe.each([
       blockedWords: { termsFor: () => [] },
       slides: undefined as never,
       targets: undefined as never,
+      areas: undefined as never,
       links: undefined as never,
       slideImages: store,
       imageProcessor: processor,

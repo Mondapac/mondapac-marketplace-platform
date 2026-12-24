@@ -89,6 +89,7 @@ describe.each(TEST_MARKETS)('storefront slide flows in market %s (database)', (c
       blockedWords: { termsFor: () => [] },
       // Facades are covered by their own specs; here every target is live.
       targets: { live: (_c, targets) => Promise.resolve(new Set(targets.map(targetKey))) },
+      areas: undefined as never,
       slides,
       links: undefined as never,
       slideImages: new PrismaSlideImageStore(db.service),

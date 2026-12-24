@@ -13,6 +13,13 @@ import { popupPageOf } from './popup-page.ts';
 // a landing page becomes its id), asks `storefront/popup` and hands back its ranked popups (up to
 // three), each checked; the browser shows the first one its own memory allows. Every failure is
 // "no popup": a page never waits for, or breaks on, a promotion.
+//
+// A popup may be aimed at delivery areas. The buyer's place is the postcode they chose in "Deliver
+// to" (a cookie of this site), never one guessed from their address. It is personal data, so it is
+// used only when the API says an area would change the answer (`byArea`): the postcode goes to the
+// one read that knows areas (`shipping/delivery-area`), and only the area's code goes on to the
+// popup read. Neither is kept, logged or handed to the browser. No place, a place outside every
+// open area or a failed lookup leaves the popups that are for every area.
 
 export type PopupDevice = 'desktop' | 'mobile';
 
@@ -45,15 +52,48 @@ const ID_OF = {
   landing: loadLandingId,
 } as const;
 
-/** The ranked popups for a path and device and the Market's rules; none on a failure or sample data. */
-export async function loadPopups(path: string, device: PopupDevice): Promise<PopupAnswer> {
+const TIMEOUT = { timeoutMs: 1500 } as const;
+/** A ServiceArea code (sellers' `AREA_CODE`). */
+const AREA_CODE = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+
+const fieldOf = (body: unknown, name: string): unknown =>
+  typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[name] : undefined;
+
+/** The code of the open delivery area a postcode is in; null when there is none, or nobody can say. */
+async function areaOf(postcode: string): Promise<string | null> {
+  const answer = await apiGet<unknown>(
+    `shipping/delivery-area?postcode=${encodeURIComponent(postcode)}`,
+    TIMEOUT,
+  );
+  const area = answer.kind === 'ok' ? fieldOf(answer.body, 'area') : null;
+  return typeof area === 'string' && AREA_CODE.test(area) ? area : null;
+}
+
+/**
+ * The ranked popups for a path, a device and the postcode the buyer chose (null: none), with the
+ * Market's rules; no popup on a failure or sample data.
+ */
+export async function loadPopups(
+  path: string,
+  device: PopupDevice,
+  postcode: string | null,
+): Promise<PopupAnswer> {
   const config = storefrontApiConfig();
   if (config === null) return NO_POPUPS;
   try {
     const query = await askOf(path, device);
     if (query === null) return NO_POPUPS;
-    const answer = await apiGet<unknown>(`storefront/popup?${query}`, { timeoutMs: 1500 });
-    if (answer.kind !== 'ok') return NO_POPUPS;
+    const everywhere = await apiGet<unknown>(`storefront/popup?${query}`, TIMEOUT);
+    if (everywhere.kind !== 'ok') return NO_POPUPS;
+    const area =
+      postcode !== null && fieldOf(everywhere.body, 'byArea') === true
+        ? await areaOf(postcode)
+        : null;
+    const here =
+      area === null
+        ? everywhere
+        : await apiGet<unknown>(`storefront/popup?${query}&area=${area}`, TIMEOUT);
+    const answer = here.kind === 'ok' ? here : everywhere;
     return popupAnswerOf(answer.body, config.imageOrigin ?? null);
   } catch {
     return NO_POPUPS;

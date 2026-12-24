@@ -18,6 +18,8 @@ export interface DeliveryAreaView {
    * the Market's table does not hold the postcode, or the Market has no table.
    */
   readonly region: string | null;
+  /** The code of the ServiceArea the postcode is delivered to in; null when it is not delivered to. */
+  readonly area: string | null;
 }
 
 /** A postcode as a person types it: 1 to 16 printable ASCII characters (spaces allowed). */
@@ -54,8 +56,12 @@ export class DeliveryArea extends UseCase<
     if (!POSTCODE.test(postcode)) {
       return err({ code: 'validation.failed', fields: [{ path: 'postcode', code: 'format' }] });
     }
-    const delivers = await this.deps.policy.deliveryAnswer(context.market, postcode);
-    if (delivers === null) return err({ code: 'shipping.unavailable' });
-    return ok({ delivers, region: this.deps.policy.regionOfPostcode(context.market, postcode) });
+    const answer = await this.deps.policy.deliveryAnswer(context.market, postcode);
+    if (answer === null) return err({ code: 'shipping.unavailable' });
+    return ok({
+      delivers: answer.area !== null,
+      region: this.deps.policy.regionOfPostcode(context.market, postcode),
+      area: answer.area,
+    });
   }
 }

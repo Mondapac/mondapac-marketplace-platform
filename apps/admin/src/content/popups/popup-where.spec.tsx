@@ -125,6 +125,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('where a popup shows', () => {
+  it('picks the delivery areas by name and saves their codes', async () => {
+    edit(popup([page('home')]));
+    await choose('Add to Delivery areas', /Greater Brisbane/u);
+    press('Done');
+    await choose('Add to Delivery areas', /Gold Coast.*No delivery now/u);
+    expect(summary()).toBe('Shows on the home page, on phones and desktops, in 2 delivery areas.');
+    expect((await saved()).targeting).toMatchObject({ areas: ['greater-brisbane', 'gold-coast'] });
+  });
+
   it('names the saved pages in the fields and in one sentence', async () => {
     edit(popup([page('home'), page('category', LAMB, true), page('product', SHOULDER)]));
     await waitFor(() =>

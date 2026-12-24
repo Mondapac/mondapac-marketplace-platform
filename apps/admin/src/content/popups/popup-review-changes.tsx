@@ -9,6 +9,7 @@ import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { storeReads } from '../../shared/picker/store-picker-field.tsx';
+import { useServiceAreas } from '../../shared/picker/service-area-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { isReadyPicture } from '../sliders/ready-pictures.ts';
 import {
@@ -58,6 +59,9 @@ export function PopupReviewChanges({
   const landings = useRowLookup(idsOf('landing'), LANDING_PAGES);
   if (draft === null) return null;
 
+  const { areaNameOf } = useServiceAreas(
+    [live, draft].some((version) => (version?.targeting?.areas.length ?? 0) > 0),
+  );
   const categoryNameOf = (id: string): string | null => {
     const row = categories.rowOf(id);
     return row === null ? null : [...categories.pathOf(id), row.name].join(' › ');
@@ -98,7 +102,7 @@ export function PopupReviewChanges({
       return label === null ? kind : t('offer', { kind, name: label });
     },
     devices: (devices) => te(`device.${devices}`),
-    area: (id) => `…${shortId(id)}`,
+    area: (code) => areaNameOf(code) ?? code,
     everyArea: t('every-area'),
     page: pageOf,
     trigger: (timing) =>

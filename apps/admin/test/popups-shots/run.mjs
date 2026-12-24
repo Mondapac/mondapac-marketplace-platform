@@ -151,7 +151,11 @@ const shots = [
   [
     'where-unserved',
     '#unserved',
-    (p) => p.getByText(/^Buyers would not see this popup while/u).waitFor(),
+    (p) =>
+      p
+        .getByRole('button', { name: /^Remove/u })
+        .first()
+        .waitFor(),
   ],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],

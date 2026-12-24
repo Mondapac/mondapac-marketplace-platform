@@ -173,6 +173,7 @@ import { SITE_OFFERS } from './application/ports/site-offers';
 import { SITE_BLOCKED_WORDS } from './application/ports/site-blocked-words';
 import { POPUP_TERMS } from './application/ports/popup-terms';
 import { MARKET_ZONES } from './application/ports/market-zones';
+import { SERVICE_AREA_READER } from '../../platform/market-config/service-area-reader';
 import { SLIDE_TARGETS } from './application/ports/slide-targets';
 import type {
   AppearanceLookDependencies,
@@ -321,6 +322,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['brands', BRAND_TARGETS],
   ['claimTerms', SHOWCASE_CLAIM_TERMS],
   ['targets', SLIDE_TARGETS],
+  ['areas', SERVICE_AREA_READER],
   ['offers', POPUP_OFFERS],
   ['siteOffers', SITE_OFFERS],
   ['terms', POPUP_TERMS],

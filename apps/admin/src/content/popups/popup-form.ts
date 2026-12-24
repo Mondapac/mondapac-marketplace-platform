@@ -58,7 +58,7 @@ export interface PopupFormState {
   /** Where the text of a top bar stands; sent for a top bar only. */
   readonly alignment: PopupAlignment;
   readonly devices: PopupDevices;
-  /** Delivery area ids, one per line or separated by commas. */
+  /** Delivery area codes, one per line or separated by commas. */
   readonly areas: string;
   readonly pages: readonly PageRow[];
   readonly trigger: PopupTrigger;
@@ -253,7 +253,9 @@ export function ctaPathAllowed(value: string): boolean {
   return CTA_PATH_ROOTS.includes(root);
 }
 
-export const areaIds = (areas: string): string[] =>
+/** A service area's code (apps/api `AREA_CODE`): an area has no other id. */
+const AREA_CODE = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+export const areaCodes = (areas: string): string[] =>
   areas
     .split(/[\s,]+/u)
     .map((part) => part.trim().toLowerCase())
@@ -304,12 +306,10 @@ export function validate(form: PopupFormState, zone: string): Checked {
   // A kind was chosen, but not yet which platform offer or product.
   if (form.offer !== null && !namesOffer(form.offer)) fields.offer = 'required';
 
-  // Ids, as the API wants them now. Service areas are named by a code: PR 4.2 changes both sides
-  // when it turns the area picker on (`AREAS_SERVED`).
-  const ids = areaIds(form.areas);
-  if (ids.length > MAX_AREAS) fields.areas = 'count';
-  else if (ids.some((id) => !UUID.test(id))) fields.areas = 'format';
-  else if (new Set(ids).size !== ids.length) fields.areas = 'duplicate';
+  const codes = areaCodes(form.areas);
+  if (codes.length > MAX_AREAS) fields.areas = 'count';
+  else if (codes.some((code) => !AREA_CODE.test(code))) fields.areas = 'format';
+  else if (new Set(codes).size !== codes.length) fields.areas = 'duplicate';
 
   if (form.pages.length < 1 || form.pages.length > MAX_PAGES) fields.pages = 'count';
   const seen = new Set<string>();
@@ -396,7 +396,7 @@ export function requestOf(
     targeting: {
       audience: 'everyone',
       devices: form.devices,
-      areas: areaIds(form.areas),
+      areas: areaCodes(form.areas),
       pages: form.pages.map((row) => {
         const id = row.scopeId.trim().toLowerCase();
         return {
@@ -493,7 +493,8 @@ export function mapProblems(
       if (row !== undefined && rows[row.key] === undefined) rows[row.key] = code;
       continue;
     }
-    const field = API_FIELDS[problem.path];
+    // One field picks all the areas, so a problem of one of them is the field's.
+    const field = API_FIELDS[problem.path.replace(/^targeting\.areas\[\d+\]$/u, 'targeting.areas')];
     if (field === undefined) other.push(problem);
     else if (fields[field] === undefined) fields[field] = code;
   }

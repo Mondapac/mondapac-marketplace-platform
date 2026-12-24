@@ -69,9 +69,6 @@ export const SCOPES_WITH_ID: readonly PopupPageScope[] = [
   'landing',
 ];
 
-/** Whether the buyer site uses delivery areas yet (apps/api `AREAS_SERVED`; PR 4.2 turns it on). */
-export const AREAS_SERVED: boolean = false;
-
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
 export const POPUP_ATTENTION = [
   'target-not-served',

@@ -15,6 +15,7 @@ import {
   storedContent,
   targetingMatches,
   unservedTargets,
+  waitsForArea,
   type PopupAsk,
   type PopupTargeting,
 } from './popups';
@@ -387,13 +388,32 @@ describe('popup targeting', () => {
   it('keeps to the device and the delivery area', () => {
     expect(targetingMatches(targeting({ devices: 'mobile' }), ask(), [])).toBe(false);
     expect(targetingMatches(targeting({ devices: 'desktop' }), ask(), [])).toBe(true);
-    const inArea = targeting({ areas: [AREA] });
+    const inArea = targeting({ areas: ['north'] });
     expect(targetingMatches(inArea, ask(), [])).toBe(false);
-    expect(targetingMatches(inArea, ask({ area: SELLER }), [])).toBe(false);
-    expect(targetingMatches(inArea, ask({ area: AREA }), [])).toBe(true);
+    expect(targetingMatches(inArea, ask({ area: 'south' }), [])).toBe(false);
+    expect(targetingMatches(inArea, ask({ area: 'north' }), [])).toBe(true);
   });
 
-  it('names the delivery areas as not shown yet, and no page scope', () => {
+  it('waits for the area only when nothing else keeps the popup away', () => {
+    const inArea = targeting({ devices: 'desktop', areas: ['north'] });
+    expect(waitsForArea(inArea, ask(), [])).toBe(true);
+    expect(waitsForArea(inArea, ask({ area: 'south' }), [])).toBe(false);
+    expect(waitsForArea(inArea, ask({ device: 'mobile' }), [])).toBe(false);
+    expect(waitsForArea(targeting(), ask(), [])).toBe(false);
+  });
+
+  it('takes an area by its code only', () => {
+    const area = (value: unknown) => parsePopupAsk({ page: 'home', device: 'mobile', area: value });
+    expect(area('greater-brisbane')).toMatchObject({
+      ok: true,
+      value: { area: 'greater-brisbane' },
+    });
+    for (const bad of ['', 'Greater Brisbane', '4000 x', 'a'.repeat(65), ['north'], 4000]) {
+      expect(area(bad).ok).toBe(false);
+    }
+  });
+
+  it('names an area saved as a UUID as not shown, and no page scope', () => {
     const row = (scope: PopupTargeting['pages'][number]['scope'], scopeId: string | null) => ({
       scope,
       scopeId,
@@ -416,11 +436,11 @@ describe('popup targeting', () => {
     expect(
       unservedTargets(
         targeting({
-          areas: [AREA],
+          areas: ['north', AREA],
           pages: [row('home', null), row('seller', SELLER), row('landing', SELLER)],
         }),
       ),
-    ).toEqual([{ path: 'targeting.areas', code: 'not-served' }]);
+    ).toEqual([{ path: 'targeting.areas[1]', code: 'not-served' }]);
   });
 });
 

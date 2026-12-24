@@ -32,6 +32,14 @@ export class DeliveryAreaBody {
       'also where the Market does not deliver. Null when the Market does not know it.',
   })
   region!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'greater-brisbane',
+    description: 'The code of the service area the postcode is in; null when delivers is false.',
+  })
+  area!: string | null;
 }
 
 /**
@@ -64,6 +72,7 @@ export class DeliveryAreaController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.area.execute(context, { postcode });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return { delivers: result.value.delivers, region: result.value.region };
+    const { delivers, region, area } = result.value;
+    return { delivers, region, area };
   }
 }

@@ -10,16 +10,12 @@ import { PickerField, type PickerFieldProps } from './picker-field.tsx';
 const nameOf = (area: AreaRow, language: string): string =>
   area.names[language]?.name ?? area.names['en']?.name ?? area.code;
 
-/**
- * Delivery areas an admin picks by name, each with its region and a note while nothing is delivered
- * there. A pick's id is the area's code: an area has no other id. The list is short, so it is read
- * whole; it needs `sellers.seller.view`. See {@link PickerField}.
- */
-export function ServiceAreaPickerField(field: Omit<PickerFieldProps, 'kind' | 'source'>) {
-  const t = useTranslations('picker');
+/** The Market's service areas, read once while `wanted`; the list is short, so it is read whole. */
+export function useServiceAreas(wanted = true) {
   const [read, setRead] = useState<AreaNames | 'loading' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!wanted) return;
     let live = true;
     void callApi<AreaNames>('GET', AREAS_PATH).then((result) => {
       if (live) setRead(result.ok ? result.body : 'failed');
@@ -27,8 +23,28 @@ export function ServiceAreaPickerField(field: Omit<PickerFieldProps, 'kind' | 's
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, wanted]);
   const areas = typeof read === 'string' ? null : read;
+  const retry = () => {
+    setRead('loading');
+    setAttempt((n) => n + 1);
+  };
+  /** The name of an area; null while it is not known. */
+  const areaNameOf = (code: string): string | null => {
+    const area = areas?.areas.find((each) => each.code === code);
+    return area === undefined ? null : nameOf(area, areas?.defaultLanguage ?? 'en');
+  };
+  return { read, areas, retry, areaNameOf };
+}
+
+/**
+ * Delivery areas an admin picks by name, each with its region and a note while nothing is delivered
+ * there. A pick's id is the area's code: an area has no other id. The list is short, so it is read
+ * whole; it needs `sellers.seller.view`. See {@link PickerField}.
+ */
+export function ServiceAreaPickerField(field: Omit<PickerFieldProps, 'kind' | 'source'>) {
+  const t = useTranslations('picker');
+  const { read, areas, retry } = useServiceAreas();
   const offered = useMemo(
     () =>
       (areas?.areas ?? []).map((area): SearchSelectOption => ({
@@ -56,10 +72,7 @@ export function ServiceAreaPickerField(field: Omit<PickerFieldProps, 'kind' | 's
           read === 'failed'
             ? {
                 text: t('area.failed'),
-                onRetry: () => {
-                  setRead('loading');
-                  setAttempt((n) => n + 1);
-                },
+                onRetry: retry,
               }
             : undefined,
       }}

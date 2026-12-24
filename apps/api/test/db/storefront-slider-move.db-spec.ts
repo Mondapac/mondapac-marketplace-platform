@@ -90,6 +90,7 @@ describe.each(TEST_MARKETS)('move of today\u2019s slides in market %s (database)
       popups: undefined as never,
       // Facades are covered by their own specs; here every link target is live.
       targets: { live: (_c, targets) => Promise.resolve(new Set(targets.map(targetKey))) },
+      areas: undefined as never,
       offers: undefined as never,
       // No slide of the move follows an offer (slider PR 1.5).
       siteOffers: undefined as never,

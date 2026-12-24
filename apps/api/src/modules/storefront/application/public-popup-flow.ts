@@ -10,6 +10,7 @@ import {
   readTiming,
   showNow,
   targetingMatches,
+  waitsForArea,
   type PopupAlignment,
   type PopupContent,
   type PopupFormat,
@@ -91,6 +92,12 @@ export interface PublishedPopupAnswer {
   readonly popups: readonly PublishedPopup[];
   /** The first of `popups`, or null: kept for a buyer site that predates the ranked list. */
   readonly popup: PublishedPopup | null;
+  /**
+   * The request names no delivery area, and a popup aimed at areas would otherwise meet it: the site
+   * then looks up the buyer's area and asks again. False: the area changes nothing, so the site
+   * never sends the buyer's postcode anywhere for a popup.
+   */
+  readonly byArea: boolean;
   /** Days without any popup in a browser that closed one (a Market setting); 0: none. */
   readonly globalRestDays: number;
   /** Popups wait while the buyer's cart has items; the browser knows the cart, this answer never does. */
@@ -343,6 +350,7 @@ async function readPublishedPopup(
   return ok({
     popups,
     popup: popups[0] ?? null,
+    byArea: candidates.some((c) => waitsForArea(c.targeting, ask, chain)),
     globalRestDays: settings.restDays,
     holdWithCart: settings.holdWithCart,
     nextChangeAt: next,
@@ -356,6 +364,7 @@ async function readPublishedPopup(
 const UNAVAILABLE: PublishedPopupAnswer = {
   popups: [],
   popup: null,
+  byArea: false,
   globalRestDays: DEFAULT_POPUP_SETTINGS.restDays,
   holdWithCart: DEFAULT_POPUP_SETTINGS.holdWithCart,
   nextChangeAt: null,
