@@ -12,6 +12,8 @@ import {
   readPageSliders,
   SLIDER_FACTS_MS,
 } from './page-sliders';
+import { FakeUnitOfWork } from '../../../../../test/support/pricing-fakes';
+import { fakePlanPages } from '../fake-plan-pages';
 
 // The sliders inside a page's answer, in both Market fixtures: which slides leave the server, their
 // final addresses at every category level, the picture for the buyer's language, and what a silent
@@ -80,6 +82,7 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
       return Promise.resolve(value);
     };
     deps = {
+      unitOfWork: new FakeUnitOfWork(),
       sliders: store,
       siteOffers: { describeMany: () => Promise.resolve(new Map()) },
       clock,
@@ -184,6 +187,15 @@ describe.each(['AU', 'ZZ'] as const)('the sliders of a page in market %s', (code
     expect((await draw())[0]!.slides.map((entry) => entry.headline)).toEqual(['Always here']);
     products = null;
     expect((await draw())[0]!.slides.map((entry) => entry.headline)).toEqual(['Always here']);
+  });
+
+  it('links to a plan page only while a program on it is live', async () => {
+    const plan = fakePlanPages();
+    deps = plan.into(deps);
+    await publish([slide({ target: { kind: 'info-page', key: 'club' } }), slide()]);
+    expect(await hrefs()).toEqual([null]);
+    plan.state.live = true;
+    expect(await hrefs()).toEqual(['/club', null]);
   });
 
   it('starts and ends a slide at its time; a slider with nothing to show is left out', async () => {

@@ -53,6 +53,11 @@ import {
   COURIER_INVOICE_LAYOUT_REPOSITORY,
   type CourierInvoiceLayoutRepository,
 } from '../application/ports/courier-invoice-layout.repository';
+import {
+  COURIER_INVOICE_REPOSITORY,
+  type CourierInvoiceRepository,
+} from '../application/ports/courier-invoice.repository';
+import { INVOICE_ORDER_FACTS } from '../application/ports/invoice-order-facts';
 import { PICKUP_DIRECTORY, type PickupDirectory } from '../application/ports/pickup-directory';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { SHIPPING_POLICY, type ShippingPolicy } from '../application/ports/shipping-policy';
@@ -74,6 +79,8 @@ import { UberWebhookSignature } from './uber-webhook-signature';
 import { DriveWebhookSignature } from './drive-webhook-signature';
 import { MondapacDriveCarrier } from './mondapac-drive-carrier';
 import { PrismaCarrierBookingRepository } from './prisma-carrier-booking.repository';
+import { LateBoundInvoiceOrderFacts } from './late-bound-invoice-order-facts';
+import { PrismaCourierInvoiceRepository } from './prisma-courier-invoice.repository';
 import { PrismaCourierInvoiceLayoutRepository } from './prisma-courier-invoice-layout.repository';
 import { PrismaDeliverySettingsRepository } from './prisma-delivery-settings.repository';
 import { PrismaFleetSelectionRepository } from './prisma-fleet-selection.repository';
@@ -113,6 +120,16 @@ export const shippingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CourierInvoiceLayoutRepository =>
       new PrismaCourierInvoiceLayoutRepository(prisma),
+  },
+  {
+    provide: COURIER_INVOICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CourierInvoiceRepository =>
+      new PrismaCourierInvoiceRepository(prisma),
+  },
+  {
+    provide: INVOICE_ORDER_FACTS,
+    useFactory: (): LateBoundInvoiceOrderFacts => new LateBoundInvoiceOrderFacts(),
   },
   {
     // The shared isolated XLSX reader: size, zip bomb, macro, formula and time limits.

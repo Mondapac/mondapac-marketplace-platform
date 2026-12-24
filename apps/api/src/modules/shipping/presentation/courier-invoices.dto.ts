@@ -72,3 +72,33 @@ export class CourierInvoiceFileBody {
   @ApiProperty({ type: InvoiceMappingBody, nullable: true }) layout!: InvoiceMappingBody | null;
   @ApiProperty({ type: InvoiceFileKindsBody, nullable: true }) kinds!: InvoiceFileKindsBody | null;
 }
+
+export class AddCourierInvoiceRequest {
+  @ApiProperty({ description: 'The fleet code' }) fleet!: string;
+  @ApiProperty({ maxLength: 60, description: 'The number printed on the invoice' }) number!: string;
+  @ApiProperty({ description: 'The day on the invoice, YYYY-MM-DD, not in the future' })
+  issuedOn!: string;
+  @ApiProperty({
+    description:
+      "The invoice total with GST, minor units of the Market's currency as a string; '-' in front for a credit note",
+  })
+  totalMinor!: string;
+  @ApiProperty({ description: 'The CSV or XLSX file, base64, at most 5 MiB' }) data!: string;
+  @ApiProperty({ type: InvoiceMappingBody }) mapping!: InvoiceMappingBody;
+}
+
+export class InvoiceSkippedRowBody {
+  @ApiProperty() rowNumber!: number;
+  @ApiProperty({ enum: ['total', 'blank'] }) reason!: string;
+}
+
+export class AddedCourierInvoiceBody {
+  @ApiProperty() id!: string;
+  @ApiProperty() lineCount!: number;
+  @ApiProperty({ description: 'Lines that need a decision' }) undecidedCount!: number;
+  @ApiProperty({
+    type: [InvoiceSkippedRowBody],
+    description: "Rows that are not charges: the file's total row and empty rows",
+  })
+  skipped!: InvoiceSkippedRowBody[];
+}

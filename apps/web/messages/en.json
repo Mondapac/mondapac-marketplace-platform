@@ -2054,6 +2054,7 @@
     "still-offline": "Still offline. We will try again when your connection is back."
   },
   "sell": {
+    "plans": "Compare seller plans",
     "title": "Sell on Mondapac",
     "heading": "Sell your products to local shoppers",
     "lead": "Open a seller account, add your products and reach shoppers in {area} who look for local food they can trust.",
@@ -2681,6 +2682,11 @@
       "paused": "slider paused",
       "empty": "slider with no slide to show now"
     },
+    "plans": {
+      "draft-program": "These plans are a draft: buyers and sellers do not see them until the program is on and its plans are published.",
+      "my-membership": "My membership is not shown on the site yet.",
+      "plan-calculator": "The plan calculator is not shown yet: the numbers it needs are not in force for every plan."
+    },
     "status": {
       "scheduled": "not showing now",
       "ended": "ended",
@@ -2766,5 +2772,69 @@
     "event-ended": "This event has ended.",
     "feed": "Blog RSS feed",
     "feed-title": "{store} blog"
+  },
+  "plans": {
+    "pages": {
+      "club": "Buyer club",
+      "sell-plans": "Seller plans"
+    },
+    "descriptions": {
+      "club": "See what each level of the buyer club gives you.",
+      "sell-plans": "Compare the seller plans and what each one includes."
+    },
+    "cards": "Plans",
+    "featured": "Recommended",
+    "including-gst": "including GST",
+    "starts": "Everyone starts on this plan.",
+    "starts-short": "Everyone starts here",
+    "no-price": "No price published yet",
+    "start": {
+      "buyer": "Create account",
+      "seller": "Start selling"
+    },
+    "my-plan": "My plan",
+    "offer": {
+      "invite": "By invitation",
+      "pass": "for {months, plural, one {# month} other {# months}}",
+      "fee": "{months, plural, one {a month} other {every # months}}",
+      "trial": "First {days, plural, one {# day} other {# days}} free"
+    },
+    "line": {
+      "commission": "{rate} commission",
+      "cutout-automatic": "{count} photo backgrounds removed a month, automatically",
+      "cutout-manual": "{count} photo backgrounds removed a month",
+      "messages": "{count} assistant messages a month",
+      "files": "{count} files a month for the assistant, up to {rows} rows each"
+    },
+    "feature": {
+      "price-list": "Assistant reads price lists",
+      "bulk-edit": "Assistant prepares bulk changes",
+      "today": "Assistant’s list for today",
+      "photo-pdf": "Assistant reads photos and PDFs"
+    },
+    "compare": "Compare plans",
+    "benefit": "Benefit",
+    "pick-first": "First plan",
+    "pick-second": "Second plan",
+    "included": "Included",
+    "not-included": "Not included",
+    "row": {
+      "price": "Price",
+      "commission": "Commission",
+      "messages": "Assistant messages a month",
+      "files": "Files a month for the assistant",
+      "rows": "Rows in one file",
+      "cutouts": "Photo backgrounds removed a month",
+      "cutout-mode": "Background removal",
+      "mode-automatic": "Automatic",
+      "mode-manual": "One photo at a time"
+    },
+    "calculator": "Which plan costs you least?",
+    "sales": "Your sales in a month ({currency})",
+    "lowest": "Lowest cost",
+    "lowest-named": "Lowest cost: {plans}",
+    "cost": "{amount} a month",
+    "cost-parts": "{fee} fee and {rate} commission",
+    "calculator-note": "Commission is on the item price without GST."
   }
 }

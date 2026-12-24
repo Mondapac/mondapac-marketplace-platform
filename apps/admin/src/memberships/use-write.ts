@@ -1,12 +1,18 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import type { ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { membershipProblemOf } from './errors.ts';
 
 export type WriteOutcome<T> =
   | { readonly kind: 'ok'; readonly body: T }
-  | { readonly kind: 'problem'; readonly problem: string }
+  | {
+      readonly kind: 'problem';
+      readonly problem: string;
+      /** What the message needs beyond its key: the refused fields, a limit. */
+      readonly details: ApiFailure['details'];
+    }
   | { readonly kind: 'cancelled' };
 
 /**
@@ -32,7 +38,11 @@ export function useMembershipWrite(csrfToken: string) {
       window.location.assign('/session-ended');
       return { kind: 'cancelled' };
     }
-    return { kind: 'problem', problem: membershipProblemOf(result.failure) };
+    return {
+      kind: 'problem',
+      problem: membershipProblemOf(result.failure),
+      details: result.failure.details,
+    };
   }
 
   return { write, pending };

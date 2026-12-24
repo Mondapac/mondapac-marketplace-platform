@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-pause-buyer-notice",
+  "area": "users",
+  "title": "Tell a buyer that the club was paused or resumed",
+  "desc": "An admin can pause the buyer club for one account; the buyer only sees that the level is gone. Send a notice (and say how to ask about it) when it is paused and when it goes on.",
+  "src": "Membership build PR 1.2 (Members list, 24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "before the buyer club is opened",
+  "prio": "پایین",
+  "status": "موکول"
+}

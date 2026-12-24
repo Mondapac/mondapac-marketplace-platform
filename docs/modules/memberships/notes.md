@@ -167,6 +167,46 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
 - Limits that must fall at once for everyone (the AI spend of a Market) are not in a version: they are
   the caps of Settings › AI, enforced by the AI gateway.
 
+## Members and what an admin does to them (membership plan v5.2 section 14, build PR 1.2)
+
+- **The list** (`GET memberships/admin/members`, key `memberships.member.view`) is a super list over
+  `memberships.members`, buyers and sellers: tabs, search, filters, sorting, columns, saved filters
+  (`admin.memberships.members`), choosing rows, export, pages by the Market's setting. A row is one
+  member of one program (`<programId>:<memberId>`). A seller on the default plan has no row and is not
+  listed.
+- **Names are never copied here.** Buyers come from identity (`BuyerDirectory`, bound late by
+  `MembershipsOrderEventsModule`) by the admin's own right to see customers, stores from sellers. A
+  search asks them first; when one cannot answer the list is refused, never shown wrong. So the list
+  cannot be sorted by name.
+- **Spend and orders** are what the last evaluation read (`spend_minor`, `spend_orders`,
+  `spend_days`, up to a day old), over the longest period a live plan asks about. They are null until
+  the program is on. They are for the page only: no rule reads them.
+- **Giving a plan** (`memberships.member.grant`, a fresh code, buyers only): until a day, at most 366
+  days ahead, the day included, in the program's zone. It takes the place of what an admin gave before;
+  a level by orders or a pass goes on beside it and the higher plan applies. One that would add
+  nothing is refused. A seller's plan is changed on the seller's own route: its entitlements rest on
+  `seller_plans`.
+- **20 members a day per admin** (`GRANTS_PER_DAY`, the Market's day), one by one or in bulk, counted
+  in `grant_days` by one conditional update, so requests at once cannot pass it. Over it nothing is
+  given: the whole move becomes a System request of area `money`, high risk
+  (`memberships.member-move`). Where the area is not reviewed it is refused
+  (`memberships.grant-limit`), never done. The approval works the move out again and counts for nobody.
+- **A bulk move** takes up to 100 buyers, all or none; who is paused or has as much is skipped and not
+  counted. `member_moves` and its items let it be undone at once: its grants end as `undone`, one it
+  replaced comes back until its own end, and who changed since is left alone. Undoing gives no part of
+  the day back.
+- **A pause** stops one program for one buyer: `members.paused_*` is set and the plan is empty, so
+  every reader answers "no plan". Levels and grants run on. Pausing needs no code, resuming does.
+- **The export** spends a code of `memberships.member.export` and is audited with the row count.
+  When identity or sellers cannot give the names it is refused before the code is spent; when that
+  happens halfway the download breaks off.
+  Reasons are on the rows, never in the audit log.
+- **The page** (Memberships › Members, `apps/admin/src/memberships/members`): a tile per level and way
+  in filters the list; a bulk change shows its preview before it is sent, and Bulk changes lists the
+  newest ones with their Undo. The Club card on the customer page (Overview) reads the same member.
+  "Until" is the last day a plan holds, on the program's clock: the API answers the first instant
+  after it. The file always adds the email, the pause and the member id to the columns shown.
+
 ## Plan builder admin pages (build PR 0.3)
 
 - Memberships › Programs, Plans and Library (`apps/admin/src/memberships/builder`), read key
@@ -207,9 +247,12 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
 - A benefit is public only when it works: today the two entitlement keys. When the library has states,
   replace the key check with `state = available`. The daily AI spend cap of a seller is never
   answered.
-- A plan without an offer is not the same as a free plan: PR 1.5 must not write "Free" from an empty
-  `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as soon as
-  the page is published and drawn.
+- A plan without an offer is not the same as a free plan: the buyer site never writes "Free" from an
+  empty `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as
+  soon as the page is published.
+- A new public benefit needs its words in the buyer site too (`apps/web/src/storefront/plan-source.ts`
+  and `src/plans/plan-facts.ts`): a key it does not know is not shown. `commission.rate` is already
+  worded; the seller calculator appears when every plan's public answer carries it.
 
 ## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
 
@@ -251,7 +294,6 @@ Counts from the first real order, whether or not the club is on. The condition e
 - FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
 - FE-20261224-memberships-plan-rank-and-retire: rank, default and retire.
 - FE-20261224-memberships-pass-refund-window: a refund window for a pass.
-- FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
 - FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
   built: design v5.2, phase 0).
 - FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and `seller_plans` and stop
@@ -267,3 +309,8 @@ Counts from the first real order, whether or not the club is on. The condition e
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.
 - FE-20261224-club-counting-batch-account-check: one read for the accounts of a page, and a warning for
   orders without a recorded amount (today only a count in the job's log).
+- FE-20261224-membership-pause-buyer-notice: tell a buyer that the club was paused or resumed.
+- FE-20261224-membership-members-sort-by-name-and-level: sort the Members list by name and level.
+- FE-20261224-membership-members-select-all-matching: move every member a filter matches, past 100.
+- FE-20261224-membership-pass-refund-from-members: refund a pass from the member's row.
+- FE-20261224-membership-delivery-paid-by-us: free deliveries on the Members list (phase 2).

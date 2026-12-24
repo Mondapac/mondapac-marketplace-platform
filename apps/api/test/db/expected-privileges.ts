@@ -1681,14 +1681,28 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'evaluated_at',
+        'pause_reason',
+        'paused_at',
+        'paused_by_account_id',
         'plan_id',
         'plan_since',
         'review_at',
         'source_kind',
+        'spend_days',
+        'spend_minor',
+        'spend_orders',
         'until',
         'version',
       ],
     },
+    // The Members list (build PR 1.2): an admin's day only counts up, of a bulk move only its undo is
+    // written, and an item goes with the buyer's account.
+    'memberships.grant_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['members'] },
+    'memberships.member_moves': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['undone_at', 'undone_by_account_id'],
+    },
+    'memberships.member_move_items': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'memberships.member_changes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Buyer club order counting: only the refunded amounts of a counted order change, and its rows
     // are deleted with the buyer's account; the place of the daily compare is overwritten.

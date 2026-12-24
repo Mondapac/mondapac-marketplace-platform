@@ -2,6 +2,8 @@ import { Body, Controller, HttpCode, Logger, Post, Req, Res } from '@nestjs/comm
 import {
   ApiBadRequestResponse,
   ApiBody,
+  ApiConflictResponse,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
   ApiOkResponse,
@@ -21,8 +23,14 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { AddCourierInvoice } from '../application/use-cases/add-courier-invoice.use-case';
 import { ReadCourierInvoiceFile } from '../application/use-cases/read-courier-invoice-file.use-case';
-import { CourierInvoiceFileBody, ReadCourierInvoiceFileRequest } from './courier-invoices.dto';
+import {
+  AddCourierInvoiceRequest,
+  AddedCourierInvoiceBody,
+  CourierInvoiceFileBody,
+  ReadCourierInvoiceFileRequest,
+} from './courier-invoices.dto';
 import { closedBody, refusal } from './http-answers';
 
 /** The upload arrives as bytes (its body parser takes the larger limit); the JSON is read here. */
@@ -50,7 +58,68 @@ const ERROR = { type: Object };
 export class CourierInvoicesController {
   readonly #logger = new Logger('CourierInvoicesController');
 
-  constructor(private readonly readFile: ReadCourierInvoiceFile) {}
+  constructor(
+    private readonly readFile: ReadCourierInvoiceFile,
+    private readonly addInvoice: AddCourierInvoice,
+  ) {}
+
+  @Post()
+  @ApiOperation({
+    summary: 'Add a courier invoice: read its file, check every line, store it open',
+    description:
+      'Needs shipping.courier-invoice.view and shipping.courier-invoice.manage. The file is sent ' +
+      'again with the mapping (it is never stored) and the mapping is remembered. Every line is ' +
+      'matched to a booking of this fleet and gets a result: matched, price-different, ' +
+      'extra-charge, not-found or already-billed. No payment is made. A row that cannot be read ' +
+      'refuses the file with its number and a code.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: AddCourierInvoiceRequest })
+  @ApiCreatedResponse({ type: AddedCourierInvoiceBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiConflictResponse({ ...ERROR, description: 'shipping.courier-invoice-number-taken' })
+  @ApiPayloadTooLargeResponse({
+    ...ERROR,
+    description: 'file.too-large or file.unpacked-too-large (details.maxBytes)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'file.unsupported-type' })
+  @ApiUnprocessableEntityResponse({
+    ...ERROR,
+    description:
+      'shipping.courier-invoice-rows-invalid (details.rows, details.rowCount), ' +
+      'shipping.courier-invoice-no-lines, shipping.courier-invoice-header-missing or file.*',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'file.busy (Retry-After) or shipping.unavailable (the orders could not be read)',
+  })
+  async add(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<AddedCourierInvoiceBody> {
+    const json = this.#jsonBody(request, response, body, [
+      'fleet',
+      'number',
+      'issuedOn',
+      'totalMinor',
+      'data',
+      'mapping',
+    ]);
+    const result = await this.addInvoice.execute(context, json);
+    this.#logger.log({
+      msg: 'shipping.add-courier-invoice-route',
+      outcome: result.ok ? 'added' : result.error.code,
+      ...(result.ok ? { invoiceId: result.value.id } : {}),
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+    if (!result.ok) throw this.#refused(result.error, context, response);
+    return result.value as unknown as AddedCourierInvoiceBody;
+  }
 
   @Post('file-columns')
   @HttpCode(200)
@@ -91,23 +160,39 @@ export class CourierInvoicesController {
     @Res({ passthrough: true }) response: Response,
     @Body() body: unknown,
   ): Promise<CourierInvoiceFileBody> {
-    response.setHeader('Cache-Control', 'no-store');
-    const json = jsonOf(body);
-    const invalid = closedBody(request, json, ['fleet', 'data', 'kindColumn']);
-    if (invalid !== null) throw invalid;
-    const result = await this.readFile.execute(context, json as Record<string, unknown>);
+    const json = this.#jsonBody(request, response, body, ['fleet', 'data', 'kindColumn']);
+    const result = await this.readFile.execute(context, json);
     this.#logger.log({
       msg: 'shipping.read-courier-invoice-file-route',
       outcome: result.ok ? 'read' : result.error.code,
       marketId: context.market.marketId,
       correlationId: context.correlationId,
     });
-    if (!result.ok) {
-      if (result.error.code === 'file.busy') {
-        response.setHeader('Retry-After', String(result.error.retryAfterSeconds));
-      }
-      throw refusal(result.error, context, this.#logger);
-    }
+    if (!result.ok) throw this.#refused(result.error, context, response);
     return result.value as unknown as CourierInvoiceFileBody;
+  }
+
+  #jsonBody(
+    request: Request,
+    response: Response,
+    body: unknown,
+    allowed: readonly string[],
+  ): Record<string, unknown> {
+    response.setHeader('Cache-Control', 'no-store');
+    const json = jsonOf(body);
+    const invalid = closedBody(request, json, allowed);
+    if (invalid !== null) throw invalid;
+    return json as Record<string, unknown>;
+  }
+
+  #refused(
+    error: { readonly code: string } & Record<string, unknown>,
+    context: CallContext,
+    response: Response,
+  ) {
+    if (error.code === 'file.busy') {
+      response.setHeader('Retry-After', String(error.retryAfterSeconds));
+    }
+    return refusal(error, context, this.#logger);
   }
 }

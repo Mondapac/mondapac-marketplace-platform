@@ -58,3 +58,78 @@ export interface CourierInvoiceLayout {
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: Id<'Account'>;
 }
+
+/**
+ * What the check of a line found. `matched`: billed what the platform expected. `price-different`:
+ * the delivery is right, the price is not (or the platform has no price to compare with).
+ * `extra-charge`: a charge the platform did not expect, for a delivery it knows. `not-found`: no
+ * such delivery of this fleet. `already-billed`: the same charge of the same delivery stands on an
+ * earlier line or another invoice.
+ */
+export const INVOICE_LINE_RESULTS = [
+  'matched',
+  'price-different',
+  'extra-charge',
+  'not-found',
+  'already-billed',
+] as const;
+export type InvoiceLineResult = (typeof INVOICE_LINE_RESULTS)[number];
+
+/** `open`: being checked; `confirmed`: its accepted charges count; `voided`: kept, counts for nothing. */
+export const INVOICE_STATUSES = ['open', 'confirmed', 'voided'] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export type InvoiceLineDecision = 'accepted' | 'disputed';
+
+/** The kinds a delivery is charged for at most once; a correction or another charge may repeat. */
+export const ONCE_PER_DELIVERY: readonly CourierChargeKind[] = [
+  'delivery',
+  'waiting',
+  'return',
+  'cancel',
+];
+
+export interface CourierInvoice {
+  readonly id: Id<'CourierInvoice'>;
+  readonly fleet: FleetCode;
+  readonly number: string;
+  /** The day on the invoice (`YYYY-MM-DD`). */
+  readonly issuedOn: string;
+  readonly status: InvoiceStatus;
+  readonly currency: string;
+  /** What an admin typed, what the lines sum to, and what the platform expected; GST included. */
+  readonly totalMinor: bigint;
+  readonly fileTotalMinor: bigint;
+  readonly estimateMinor: bigint;
+  /** Delivery charges the estimate covers, and those with no estimate to add. */
+  readonly estimatedCount: number;
+  readonly unknownEstimateCount: number;
+  readonly lineCount: number;
+  readonly undecidedCount: number;
+  readonly periodFrom: string | null;
+  readonly periodTo: string | null;
+  readonly amountsIncludedGst: boolean;
+  readonly version: number;
+  readonly createdAt: Temporal.Instant;
+  readonly createdBy: Id<'Account'>;
+  readonly updatedAt: Temporal.Instant;
+  readonly updatedBy: Id<'Account'>;
+}
+
+export interface CourierInvoiceLine {
+  readonly id: Id<'CourierInvoiceLine'>;
+  readonly rowNumber: number;
+  readonly courierReference: string | null;
+  readonly orderReference: string | null;
+  readonly kind: CourierChargeKind;
+  readonly billedMinor: bigint;
+  readonly gstMinor: bigint | null;
+  readonly chargedOn: string | null;
+  readonly result: InvoiceLineResult;
+  readonly bookingId: Id<'CarrierBooking'> | null;
+  readonly sellerOrderId: Id<'SellerOrder'> | null;
+  readonly sellerOrderReference: string | null;
+  /** What the platform expected; null when it expected nothing or does not know. */
+  readonly estimateMinor: bigint | null;
+  readonly decision: InvoiceLineDecision | null;
+}

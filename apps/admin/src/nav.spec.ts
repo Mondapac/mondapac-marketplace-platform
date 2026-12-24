@@ -247,6 +247,7 @@ describe('admin nav: daily work only', () => {
       'wallet-requests',
       'membership-programs',
       'membership-plans',
+      'membership-members',
       'membership-library',
       'content',
       'blog',

@@ -7,7 +7,23 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  */
 export const MEMBERSHIPS_CHANGE_STEP_UP = 'memberships.plan.change';
 
-/** The step-up actions memberships owns: an admin action, always required, locked. */
+/**
+ * Giving buyers a plan, one or several, undoing a bulk move and resuming a paused buyer. Pausing
+ * takes access away and needs none.
+ */
+export const MEMBERSHIPS_MEMBER_GRANT_STEP_UP = 'memberships.member.grant';
+
+/** Taking the Members list out as a file. */
+export const MEMBERSHIPS_MEMBER_EXPORT_STEP_UP = 'memberships.member.export';
+
+/** The step-up actions memberships owns: admin actions, always required, locked. */
 export const MEMBERSHIPS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
   { key: MEMBERSHIPS_CHANGE_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  { key: MEMBERSHIPS_MEMBER_GRANT_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
+  {
+    key: MEMBERSHIPS_MEMBER_EXPORT_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
 ];

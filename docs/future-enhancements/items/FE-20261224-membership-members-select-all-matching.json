@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-members-select-all-matching",
+  "area": "users",
+  "title": "Bulk move every member a filter matches",
+  "desc": "A bulk move takes the rows chosen on a page, at most 100, which is what one System request can name. For a whole segment: a background move with its own progress, one approval and one undo.",
+  "src": "Membership build PR 1.2 (Members list, 24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "the first campaign that gives more than 100 buyers a plan at once",
+  "prio": "پایین",
+  "status": "موکول"
+}

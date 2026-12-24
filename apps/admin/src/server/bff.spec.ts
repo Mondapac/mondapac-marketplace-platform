@@ -1304,6 +1304,49 @@ describe('relay allowlist for seller decisions', () => {
     expect(fetcher.mock.calls.length).toBe(calls);
   });
 
+  it('relays the Members list and what an admin does to a member, and nothing next to it', async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
+    const base = 'memberships/admin/members';
+    const send = (method: string, path: string, query = '') =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${base}${path}${query}`, {
+          method,
+          headers: sameOrigin,
+        }),
+        `${base}${path}`.split('/'),
+        fetcher,
+      );
+    for (const [method, path] of [
+      ['GET', ''],
+      ['GET', `/${ID}`],
+      ['GET', '/bulk-moves'],
+      ['POST', '/export'],
+      ['POST', '/bulk-move/preview'],
+      ['POST', '/bulk-move'],
+      ['POST', `/${ID}/grant`],
+      ['POST', `/${ID}/pause`],
+      ['POST', `/bulk-moves/${ID}/undo`],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(200);
+    }
+    await send('GET', '', '?view=given&planId=not-an-id&minSpend=2500&sort=name&other=1');
+    await send('GET', `/${ID}`, '?audience=buyer&view=all');
+    const queries = fetcher.mock.calls.slice(-2).map(([url]) => new URL(url as string).search);
+    expect(queries).toEqual(['?view=given&minSpend=2500', '?audience=buyer']);
+    const calls = fetcher.mock.calls.length;
+    for (const [method, path] of [
+      ['GET', '/not-a-uuid'],
+      ['DELETE', `/${ID}`],
+      ['POST', ''],
+      ['GET', '/export'],
+      ['POST', '/bulk-moves/not-a-uuid/undo'],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(404);
+    }
+    expect(fetcher.mock.calls).toHaveLength(calls);
+  });
+
   it('relays the plan builder and its publishing on their exact methods', async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
     const send = (method: string, path: string) =>
@@ -7415,29 +7458,32 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
   });
 });
 
-describe('relay of a courier invoice file', () => {
-  const target = 'shipping/admin/courier-invoices/file-columns';
-  const file = (bytes: number) => JSON.stringify({ fleet: 'uber_direct', data: 'A'.repeat(bytes) });
+describe.each(['shipping/admin/courier-invoices', 'shipping/admin/courier-invoices/file-columns'])(
+  'relay of a courier invoice file to %s',
+  (target) => {
+    const file = (bytes: number) =>
+      JSON.stringify({ fleet: 'uber_direct', data: 'A'.repeat(bytes) });
 
-  it('carries a 5 MiB file as base64 and nothing larger', async () => {
-    const upstream = upstreamOk();
-    const send = (body: string) =>
-      relay(config, post(target, sameOrigin, body), target.split('/'), upstream);
-    expect((await send(file(7 * 1024 * 1024))).status).toBe(200);
-    expect((await send(file(7_300 * 1024))).status).toBe(413);
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${target}`);
-  });
+    it('carries a 5 MiB file as base64 and nothing larger', async () => {
+      const upstream = upstreamOk();
+      const send = (body: string) =>
+        relay(config, post(target, sameOrigin, body), target.split('/'), upstream);
+      expect((await send(file(7 * 1024 * 1024))).status).toBe(200);
+      expect((await send(file(7_300 * 1024))).status).toBe(413);
+      expect(upstream).toHaveBeenCalledTimes(1);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${target}`);
+    });
 
-  it('is a same-origin POST of that one path', async () => {
-    const upstream = upstreamOk();
-    const other = 'shipping/admin/courier-invoices/file-columns/extra';
-    expect((await relay(config, post(other), other.split('/'), upstream)).status).toBe(404);
-    const foreign = post(target, { host: 'admin.localhost:3002' });
-    expect((await relay(config, foreign, target.split('/'), upstream)).status).toBe(403);
-    expect(upstream).not.toHaveBeenCalled();
-  });
-});
+    it('is a same-origin POST of that one path', async () => {
+      const upstream = upstreamOk();
+      const other = `${target}/extra`;
+      expect((await relay(config, post(other), other.split('/'), upstream)).status).toBe(404);
+      const foreign = post(target, { host: 'admin.localhost:3002' });
+      expect((await relay(config, foreign, target.split('/'), upstream)).status).toBe(403);
+      expect(upstream).not.toHaveBeenCalled();
+    });
+  },
+);
 
 describe('relay of the product revision history', () => {
   const PRODUCT = '0190a000-0000-7000-8000-0000000000b1';

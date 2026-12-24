@@ -17,6 +17,7 @@ import { ViewPublicStorefrontMegaMenu } from '../use-cases/view-public-mega-menu
 import { MemoryMegaMenuSettingsStore } from './memory-mega-menu-settings-store';
 import { MemoryMegaMenuStore } from './memory-mega-menu-store';
 import { MENU_MEMORY_MS } from './public-mega-menu-flow';
+import { fakePlanPages } from '../fake-plan-pages';
 
 // The public read of the mega menus (PR 1.3) on both Market fixtures: which menu a page shows,
 // that liveness follows its owners with no publish, what is remembered and what is not, and the
@@ -75,6 +76,7 @@ describe.each([
 
   let clock: FixedClock;
   let units: FakeUnitOfWork;
+  let deps: PublicMegaMenuDependencies;
   let menus: MemoryMegaMenuStore;
   let settings: MemoryMegaMenuSettingsStore;
   let categories: SiteCategory[] | null;
@@ -164,7 +166,7 @@ describe.each([
       { id: LIVE_PAGE, slug: 'ramadan-table', title: 'Ramadan table' },
       { id: DRAFT_PAGE, slug: 'eid-secret', title: 'Eid secret' },
     ].map((page) => ({ ...page, kind: 'dynamic', startsAt: null, endsAt: null, archivedAt: null }));
-    const deps: PublicMegaMenuDependencies = {
+    deps = {
       unitOfWork: units,
       clock,
       menus,
@@ -238,6 +240,23 @@ describe.each([
       },
     });
     expect(JSON.stringify(answer)).not.toMatch(/Secret name|updatedBy/u);
+  });
+
+  it('links to a plan page only while a program on it is live', async () => {
+    const plan = fakePlanPages();
+    plan.state.onAsk = () => expect(units.open).toBe(0);
+    view = new ViewPublicStorefrontMegaMenu(gate, plan.into(deps));
+    publish(
+      MAIN,
+      parsed(
+        link('offers', { kind: 'site-page', key: 'offers' }),
+        link('club', { kind: 'info-page', key: 'club' }),
+      ),
+    );
+    expect(await idsAt('/')).toEqual(['offers']);
+    plan.state.live = true;
+    later();
+    expect(await idsAt('/')).toEqual(['offers', 'club']);
   });
 
   it('answers no menu while switched off, on checkout, and in another Market', async () => {

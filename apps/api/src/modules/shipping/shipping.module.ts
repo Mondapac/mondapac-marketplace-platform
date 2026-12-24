@@ -58,6 +58,8 @@ import {
   COURIER_INVOICE_FILE_PARSER,
   COURIER_INVOICE_LAYOUT_REPOSITORY,
 } from './application/ports/courier-invoice-layout.repository';
+import { COURIER_INVOICE_REPOSITORY } from './application/ports/courier-invoice.repository';
+import { INVOICE_ORDER_FACTS } from './application/ports/invoice-order-facts';
 import { PICKUP_DIRECTORY } from './application/ports/pickup-directory';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { SHIPPING_POLICY } from './application/ports/shipping-policy';
@@ -83,6 +85,7 @@ import { ViewSellerDeliveryMethods } from './application/use-cases/view-seller-d
 import { CreateFleetSelectionModel } from './application/use-cases/create-fleet-selection-model.use-case';
 import { SetFleetSelection } from './application/use-cases/set-fleet-selection.use-case';
 import { UpdateFleetSelectionModel } from './application/use-cases/update-fleet-selection-model.use-case';
+import { AddCourierInvoice } from './application/use-cases/add-courier-invoice.use-case';
 import { ReadCourierInvoiceFile } from './application/use-cases/read-courier-invoice-file.use-case';
 import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-case';
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
@@ -157,6 +160,9 @@ const INVOICE_PORTS: readonly [
 ][] = [
   ['invoiceLayouts', COURIER_INVOICE_LAYOUT_REPOSITORY],
   ['invoiceFileParser', COURIER_INVOICE_FILE_PARSER],
+  ['invoices', COURIER_INVOICE_REPOSITORY],
+  // CourierInvoiceOrdersModule binds ordering's reader to it at start.
+  ['orderFacts', INVOICE_ORDER_FACTS],
 ];
 
 const dependenciesOf = (values: readonly unknown[]): ShippingDependencies =>
@@ -337,6 +343,7 @@ function invoiceUseCaseProvider<U>(
       DeliveryReportCostsQuery,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     invoiceUseCaseProvider(ReadCourierInvoiceFile),
+    invoiceUseCaseProvider(AddCourierInvoice),
     {
       provide: SHIPPING_FACADE,
       inject: [
@@ -412,6 +419,11 @@ function invoiceUseCaseProvider<U>(
       ) => new ShippingReportingFacadeImplementation(regions, costs, changes),
     },
   ],
-  exports: [SHIPPING_FACADE, SHIPPING_REPORTING_FACADE],
+  exports: [
+    SHIPPING_FACADE,
+    SHIPPING_REPORTING_FACADE,
+    // For CourierInvoiceOrdersModule alone, which binds the real reader; not in the entry point.
+    INVOICE_ORDER_FACTS,
+  ],
 })
 export class ShippingModule {}

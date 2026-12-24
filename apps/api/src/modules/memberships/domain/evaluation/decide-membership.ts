@@ -26,14 +26,26 @@ import type { PlanRules, VersionRules } from './plan-rules';
 //   takes over. A late evaluation counts the same days.
 // - Inside a period only refunds end a level, and never those for a fault of the seller or delivery.
 // - What is not known changes nothing: no new level, and no end of one.
+// - An admin may pause the program for one member: no plan at all until it is resumed. The ways in go
+//   on meanwhile, so the member comes back to what it then has.
 // - A program that is off starts nothing and shows no level by conditions; those rows wait. What was
 //   bought or given (a pass, an admin's grant, an invite) stays in force to its end.
 
 export const SOURCE_KINDS = ['orders', 'pass', 'admin', 'invite'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
-/** `renewed`, `not-met`, `expired`, `refunded`: the evaluator's; `replaced`: another grant took over. */
-export const END_REASONS = ['renewed', 'not-met', 'expired', 'refunded', 'replaced'] as const;
+/**
+ * `renewed`, `not-met`, `expired`, `refunded`: the evaluator's; `replaced`: another grant took over;
+ * `undone`: the bulk move that gave it was taken back.
+ */
+export const END_REASONS = [
+  'renewed',
+  'not-met',
+  'expired',
+  'refunded',
+  'replaced',
+  'undone',
+] as const;
 export type EndReason = (typeof END_REASONS)[number];
 
 /** One way in that has not been ended. */
@@ -53,6 +65,8 @@ export interface DecisionInput {
   readonly zone: string;
   /** The program is on. */
   readonly open: boolean;
+  /** An admin stopped the program for this member. */
+  readonly paused: boolean;
   readonly plans: readonly PlanRules[];
   readonly sources: readonly Source[];
 }
@@ -169,6 +183,20 @@ export function questionsOf(input: DecisionInput): readonly PurchaseQuestion[] {
 }
 
 const atNow = (now: Temporal.Instant): Moment => ({ lastDay: now, until: now });
+
+/**
+ * The purchases the admin panel shows of a buyer: the longest period a live plan counts, with that
+ * condition's smallest order. Null when no plan rests on purchases. Always one of `questionsOf`.
+ */
+export function activityQuestion({ now, plans }: DecisionInput): PurchaseQuestion | null {
+  const asked = plans
+    .flatMap(({ live }) => (live === null ? [] : [live.audience, live.entry, live.stay]))
+    .flatMap((tree) => (tree === null ? [] : conditionsOf(tree)))
+    .filter(isPurchaseCondition)
+    .map((use) => purchaseQuestion(use, atNow(now)))
+    .sort((a, b) => b.days - a.days || a.minimumOrderMinor - b.minimumOrderMinor);
+  return asked[0] ?? null;
+}
 
 export const questionKey = (question: PurchaseQuestion): string =>
   [
@@ -291,11 +319,12 @@ export function decideMembership(input: DecisionInput, purchases: Purchases): De
     ? plans.find((plan) => plan.isDefault && !plan.retired && plan.live !== null)
     : undefined;
   const fallbackVerdict = audienceVerdict(fallback?.live ?? null, atNow(now), purchases);
-  const effective: EffectivePlan | null =
+  const unpaused: EffectivePlan | null =
     best ??
     (fallback !== undefined && fallbackVerdict === 'met'
       ? { planId: fallback.id, kind: 'default', sourceId: null, versionId: null, until: null }
       : null);
+  const effective = input.paused ? null : unpaused;
   const rank = effective === null ? 0 : rankOf(effective.planId);
   const times = [
     ...held
@@ -309,6 +338,7 @@ export function decideMembership(input: DecisionInput, purchases: Purchases): De
     effective,
     uncertain:
       open &&
+      !input.paused &&
       ((effective === null && fallback !== undefined && fallbackVerdict === 'unknown') ||
         plans.some(
           (plan) => plan.rank > rank && entryVerdict(plan, atNow(now), purchases) === 'unknown',

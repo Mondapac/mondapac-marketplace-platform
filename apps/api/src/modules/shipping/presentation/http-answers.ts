@@ -18,6 +18,9 @@ export const SHIPPING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'shipping.fleet-selection-conflict': 409,
   'shipping.delivery-settings-conflict': 409,
   'shipping.unavailable': 503,
+  'shipping.courier-invoice-number-taken': 409,
+  'shipping.courier-invoice-no-lines': 422,
+  'shipping.courier-invoice-rows-invalid': 422,
   'shipping.courier-invoice-header-missing': 422,
   'shipping.courier-invoice-kind-column-unsuitable': 422,
   // The refusals of an invoice file (the shared import reader; the same statuses as the catalog's).
@@ -109,6 +112,10 @@ export function refusal(
       if (error[name] !== undefined) details[name] = error[name];
     }
     return fail(status, error.code, Object.keys(details).length > 0 ? details : undefined);
+  }
+  // The refused rows of an invoice file: their numbers and codes, never a value.
+  if (Array.isArray(error.rows)) {
+    return fail(status, error.code, { rows: error.rows, rowCount: error.rowCount });
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.currency === 'string')

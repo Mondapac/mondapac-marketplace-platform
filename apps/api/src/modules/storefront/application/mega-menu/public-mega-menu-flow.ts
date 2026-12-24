@@ -17,6 +17,7 @@ import { landingPageSummaries } from '../page-flow';
 import { slideImagePath } from '../slide-images/slide-image';
 import type { PublicMegaMenuDependencies } from '../storefront-dependencies';
 import { siteCatalogFacts, targetPageFacts } from '../target-facts';
+import { withOpenPages } from '../plan-pages';
 
 // The mega menu a page of the buyer site shows (mega menu design v6, sections 8 and 9, PR 1.3),
 // with no session. The switch, the default menu and the page's own choice are read on every
@@ -212,8 +213,9 @@ async function drawMenu(
   );
   if (!read.ok) throw new Error('storefront.mega-menu-read-refused');
   if (read.value === null) return { value: null, keep: false };
-  const { document, targets, pages, images } = read.value;
-  const [catalog, translated] = await Promise.all([
+  const { document, targets, images } = read.value;
+  const [pages, catalog, translated] = await Promise.all([
+    withOpenPages(deps, context, read.value.pages),
     siteCatalogFacts(deps, context, targets, language),
     language === null ? null : deps.pageTranslations.texts(context, language, menuTextPrefix(id)),
   ]);
