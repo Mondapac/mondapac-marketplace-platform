@@ -15,6 +15,8 @@
 // - An entry lives a few seconds and the cache holds at most PAGE_READ_MAX_ENTRIES; the oldest go
 //   first. A body larger than PAGE_READ_MAX_BODY_BYTES is not kept, so the cache stays bounded
 //   in bytes too (500 x 256 KB at most).
+// - The delivery area map (public Market configuration, the same for every buyer) is kept too: the
+//   shell names the open areas on every page.
 // - A body is kept as its JSON text and each hit parses a fresh copy, so a caller cannot change
 //   what the next one reads.
 // No server-only marker: the proxy imports it too, and it holds no secret.
@@ -38,6 +40,9 @@ export const keepProductAnswer: KeepRule = (answer) =>
 export const keepStoreAnswer: KeepRule = (answer) =>
   answer.kind === 'ok' ||
   (answer.kind === 'failed' && answer.status === 404 && answer.code === 'sellers.store-not-found');
+
+/** The open delivery areas, which the shell and several pages name: any good answer. */
+export const keepAreaMapAnswer: KeepRule = (answer) => answer.kind === 'ok';
 
 /** A kept answer: a found body as JSON text, or the "missing" answer as it was. */
 type Kept = { readonly kind: 'ok'; readonly text: string } | ApiRead<unknown>;

@@ -68,7 +68,8 @@ describe('with the API on', () => {
     const locator = await loadDeliveryLocator();
     expect(locator.addresses).toEqual([]);
     expect(locator.suburbs).toEqual([]);
-    expect(locator.area.name).toBe('Greater Brisbane');
+    // The open areas could not be read here (no listed host): no name rather than the sample's.
+    expect(locator.area).toEqual({ name: null, boundary: [] });
   });
 });
 

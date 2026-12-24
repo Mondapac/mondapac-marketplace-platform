@@ -453,7 +453,8 @@ export interface ShowcaseView {
 }
 
 export interface DeliveryArea {
-  readonly label: string;
+  /** Where the Market delivers, until the buyer chooses a place; null when it is not known. */
+  readonly label: string | null;
 }
 
 /** A social network of the footer (the set the API allows). */
@@ -945,6 +946,8 @@ export interface SavedAddress {
   /** The API's second line and courier note; kept so a save does not drop them (not on the form). */
   readonly line2: string | null;
   readonly suburb: string;
+  /** The state or region code ("QLD"); null in a Market whose addresses have none. */
+  readonly region: string | null;
   readonly postcode: string;
   readonly phone: string;
   readonly deliveryNotes: string | null;
@@ -961,11 +964,11 @@ export interface CheckoutCustomer {
 
 /** The area the platform delivers to; a new address outside it is refused at checkout. */
 export interface ServiceArea {
-  readonly name: string;
-  /** The state or region every address in the area has (read-only on the form). */
-  readonly region: string;
-  /** The region's short form in a one-line address ("QLD"). */
-  readonly regionCode: string;
+  /** The names of the areas open for delivery, as one phrase; null when they could not be read. */
+  readonly name: string | null;
+  /** Sample only: the region of every address ("QLD"). With the API the postcode check gives it. */
+  readonly regionCode: string | null;
+  /** Sample only: the postcodes delivered to. With the API the postcode check answers. */
   readonly postcodes: readonly { readonly from: string; readonly to: string }[];
   /**
    * The keyboard the postcode field asks for. Market configuration: "numeric" only where the
@@ -975,10 +978,19 @@ export interface ServiceArea {
   readonly postcodeInput?: 'numeric' | 'text';
 }
 
-export interface CheckoutSource {
+/** What a postcode check needs (src/delivery/area-check.ts). */
+export interface AreaCheckSource {
+  readonly serviceArea: ServiceArea;
+  /**
+   * Who answers whether a postcode is delivered to: `sample` checks `serviceArea.postcodes` in the
+   * browser; `api` asks the API's delivery area (API_BASE_URL set).
+   */
+  readonly areaCheck: 'sample' | 'api';
+}
+
+export interface CheckoutSource extends AreaCheckSource {
   /** The account a sample log-in signs in to; the session gives it when checkout is wired. */
   readonly customer: CheckoutCustomer;
-  readonly serviceArea: ServiceArea;
   /** Sample only: the order Pay creates gives its reference when checkout is wired. */
   readonly orderReference: string;
   /**
@@ -986,11 +998,6 @@ export interface CheckoutSource {
    * service area). The address-lookup provider replaces this list.
    */
   readonly places: readonly CheckoutPlace[];
-  /**
-   * Who answers whether a new address's postcode is delivered to: `sample` checks
-   * `serviceArea.postcodes` in the browser; `api` asks the API's delivery area (API_BASE_URL set).
-   */
-  readonly areaCheck: 'sample' | 'api';
   readonly card: CardSetup;
 }
 
@@ -1008,8 +1015,8 @@ export interface CheckoutPlace {
 /** The API's answer for one postcode: `off` while the storefront reads sample data. */
 export type DeliveryAreaAnswer =
   | { readonly kind: 'off' }
-  | { readonly kind: 'in' }
-  | { readonly kind: 'out' }
+  /** `region`: the postcode's region code; null when the API does not know (or send) it. */
+  | { readonly kind: 'in' | 'out'; readonly region: string | null }
   | { readonly kind: 'failed' };
 
 /** A point on the map (WGS 84 degrees). */
@@ -1064,9 +1071,8 @@ export interface AreaOutline {
  */
 export interface DeliveryLocatorSource {
   readonly area: {
-    readonly name: string;
-    /** The region's short form in a one-line address ("QLD"). */
-    readonly regionCode: string;
+    /** As {@link ServiceArea.name}; the outline's own names win once it is read. */
+    readonly name: string | null;
     /** The sample's outline; empty when {@link outlineFromApi} (the modal then fetches it). */
     readonly boundary: AreaShape;
   };
@@ -1320,7 +1326,7 @@ export interface OrderTabCounts {
 }
 
 /** The signed-in buyer's account: profile, orders, address book and lists. */
-export interface AccountSource {
+export interface AccountSource extends AreaCheckSource {
   /** True when the storefront talks to the API: the session, profile and address book are real. */
   readonly live: boolean;
   readonly customer: CheckoutCustomer;
@@ -1338,7 +1344,6 @@ export interface AccountSource {
    */
   readonly passwordSet?: boolean;
   readonly lists: readonly NamedList[];
-  readonly serviceArea: ServiceArea;
 }
 
 /** One store card of the sellers page (`/sellers`). */
@@ -1487,8 +1492,8 @@ export interface ClosedStore {
 export interface SellerSignUpSetup {
   readonly passwordMinLength: number;
   readonly passwordMaxLength: number;
-  /** Where the Market sells now, for example "Greater Brisbane". */
-  readonly serviceArea: string;
+  /** Where the Market delivers now, for example "Greater Brisbane"; null when it is not known. */
+  readonly serviceArea: string | null;
   /** The business identifier's short name, for example "ABN". */
   readonly businessIdentifier: string;
   /** The seller panel's sign-in page (another host: seller and customer accounts are separate). */

@@ -140,4 +140,5 @@ export const SAMPLE_ACCOUNT: AccountSource = {
     { id: 'weekly', name: 'Weekly basics', offerIds: ['whole-chicken', 'flatbread', 'bananas'] },
   ],
   serviceArea: SAMPLE_CHECKOUT.serviceArea,
+  areaCheck: 'sample',
 };

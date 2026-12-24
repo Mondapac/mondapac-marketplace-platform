@@ -397,7 +397,7 @@ export function AccountProvider({
           street: address.street,
           line2: address.line2,
           suburb: address.suburb,
-          region: source.serviceArea.regionCode,
+          region: address.region,
           postcode: address.postcode,
           deliveryNotes: address.deliveryNotes,
         };
@@ -417,7 +417,7 @@ export function AccountProvider({
       );
       return SAVED;
     },
-    [live, reload, source.serviceArea.regionCode],
+    [live, reload],
   );
   const makeDefault = useCallback(
     async (id: string): Promise<SaveOutcome> => {

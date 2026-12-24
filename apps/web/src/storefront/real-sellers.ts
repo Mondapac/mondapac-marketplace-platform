@@ -33,6 +33,8 @@ export interface PublicStore {
   readonly sellerId?: string;
   readonly name: string;
   readonly serviceAreaCode: string;
+  /** The area's name as the platform holds it; absent when the code names no area. */
+  readonly serviceAreaName?: string | null;
   readonly sellingSince: number;
   /** null: no minimum. Absent: not known now, so no minimum line is shown. */
   readonly minimumOrder?: Money | null;
@@ -122,6 +124,8 @@ export function publicStoreOf(value: unknown): PublicStore {
   if (rawId !== undefined && (typeof rawId !== 'string' || !IMAGE_ID.test(rawId))) {
     throw new StoreAnswerRefused('sellerId');
   }
+  const areaName = value['serviceAreaName'];
+  if (areaName !== undefined && areaName !== null) nameOf(areaName, 'serviceAreaName');
   const minimumOrder = moneyOf(value['minimumOrder']);
   const about = aboutOf(value['about']);
   const logo = imageOf(value['logo'], 'logo');
@@ -132,6 +136,7 @@ export function publicStoreOf(value: unknown): PublicStore {
     name,
     serviceAreaCode,
     sellingSince,
+    ...(typeof areaName === 'string' ? { serviceAreaName: areaName } : {}),
     ...(about === undefined ? {} : { about }),
     ...(logo === undefined ? {} : { logo }),
     ...(banner === undefined ? {} : { banner }),
@@ -235,7 +240,9 @@ export function sellerResultsOf(
   areaOf: (code: string) => string,
 ): SellerResults {
   return {
-    items: stores.map((store) => listingOf(store, areaOf(store.serviceAreaCode))),
+    items: stores.map((store) =>
+      listingOf(store, store.serviceAreaName ?? areaOf(store.serviceAreaCode)),
+    ),
     total,
     all: total,
     location: 'unknown',
@@ -345,8 +352,6 @@ function methodOf(value: unknown, what: string): string {
 export function directoryStoreOf(value: unknown): DirectoryStore {
   const store = publicStoreOf(value);
   const row = recordOf(value, 'store');
-  const areaName = row['serviceAreaName'];
-  if (areaName !== undefined && areaName !== null) nameOf(areaName, 'serviceAreaName');
   const delivery = row['delivery'];
   const rating = row['rating'];
   let ratingRead: DirectoryStore['rating'] = null;
@@ -359,7 +364,7 @@ export function directoryStoreOf(value: unknown): DirectoryStore {
   const productCount = row['productCount'];
   return {
     ...store,
-    serviceAreaName: typeof areaName === 'string' ? areaName : null,
+    serviceAreaName: store.serviceAreaName ?? null,
     newStore: row['newStore'] === true,
     activities: namedCodes(row['activities'] ?? [], 'activities'),
     certifications: namedCodes(row['certifications'] ?? [], 'certifications'),

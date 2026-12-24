@@ -1,8 +1,8 @@
 'use server';
 
 import {
-  loadSellerSignUp,
   resendSellerVerification,
+  sellerPasswordRule,
   submitSellerSignUp,
 } from '../storefront/source.ts';
 import type { SellerSignUpAnswer } from '../storefront/types.ts';
@@ -21,12 +21,8 @@ export async function signUpSeller(raw: unknown): Promise<SellerSignUpAnswer> {
   const email = text(record['email']);
   const password = text(record['password']);
   if (name === null || email === null || password === null) return { kind: 'failed' };
-  const setup = await loadSellerSignUp();
   const input = cleanSignUp({ name, email, password });
-  const fields = checkSignUp(input, {
-    min: setup.passwordMinLength,
-    max: setup.passwordMaxLength,
-  });
+  const fields = checkSignUp(input, sellerPasswordRule());
   if (Object.keys(fields).length > 0) return { kind: 'invalid', fields };
   return submitSellerSignUp(input);
 }
