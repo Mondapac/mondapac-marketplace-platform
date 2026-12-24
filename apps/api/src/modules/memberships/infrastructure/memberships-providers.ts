@@ -35,6 +35,10 @@ import {
   PLAN_BUILDER_REPOSITORY,
   type PlanBuilderRepository,
 } from '../application/ports/plan-builder.repository';
+import {
+  PLAN_SCHEDULES_REPOSITORY,
+  type PlanSchedulesRepository,
+} from '../application/ports/plan-schedules.repository';
 import { PURCHASE_FACTS, type PurchaseFacts } from '../application/ports/purchase-facts';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { ConfigMarketFacts } from './config-market-facts';
@@ -47,6 +51,7 @@ import { LateBoundCountingPeers } from './counting/late-bound-counting-peers';
 import { PrismaCountedOrdersRepository } from './counting/prisma-counted-orders.repository';
 import { PrismaMembershipsRepository } from './prisma-memberships.repository';
 import { PrismaPlanBuilderRepository } from './prisma-plan-builder.repository';
+import { PrismaPlanSchedulesRepository } from './prisma-plan-schedules.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
 
 /** Binds the ports of memberships. Only this layer may reach `PrismaService` and sellers. */
@@ -62,6 +67,12 @@ export const membershipsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, ID_GENERATOR],
     useFactory: (prisma: PrismaService, ids: IdGenerator): PlanBuilderRepository =>
       new PrismaPlanBuilderRepository(prisma, ids),
+  },
+  {
+    provide: PLAN_SCHEDULES_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PlanSchedulesRepository =>
+      new PrismaPlanSchedulesRepository(prisma),
   },
   {
     provide: MEMBERS_REPOSITORY,

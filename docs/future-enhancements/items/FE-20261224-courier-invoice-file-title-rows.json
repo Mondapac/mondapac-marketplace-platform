@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-courier-invoice-file-title-rows",
+  "area": "orders",
+  "title": "Courier invoice files with title rows above the column names",
+  "desc": "The invoice reader takes the first row of the first sheet as the column names. Let the admin choose the header row and the sheet when a courier's file starts with title rows or holds several sheets.",
+  "src": "Delivery cost report, PR 3.1a",
+  "date": "2026-12-24",
+  "trig": "when a courier's real invoice file does not start with its column names",
+  "prio": "پایین",
+  "status": "موکول"
+}

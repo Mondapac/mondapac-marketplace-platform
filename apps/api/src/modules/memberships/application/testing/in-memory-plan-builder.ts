@@ -1,5 +1,4 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { PlanOffer } from '../../domain/version-content';
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   DraftRecord,
   LivePlan,
@@ -10,6 +9,8 @@ import type {
   PlanDetail,
   PlanRecord,
   ProgramRecord,
+  PublishFacts,
+  StoredVersion,
 } from '../ports/plan-builder.repository';
 
 type InMarket<T> = T & { readonly marketId: string };
@@ -20,8 +21,9 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
   readonly plans: InMarket<PlanRecord>[] = [];
   readonly versions: InMarket<NewPublishedVersion>[] = [];
   readonly drafts: InMarket<DraftRecord>[] = [];
-  /** The offers of published versions, by version id. */
-  readonly offers = new Map<string, readonly PlanOffer[]>();
+  /** Frozen for a schedule. */
+  readonly scheduled: InMarket<DraftRecord>[] = [];
+  readonly discarded: InMarket<DraftRecord>[] = [];
 
   private live(planId: Id<'MembershipPlan'>): LiveVersion | null {
     const version = this.versions
@@ -34,7 +36,6 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
     return {
       ...version,
       benefits: version.content.benefits,
-      offers: this.offers.get(version.id) ?? [],
     };
   }
 
@@ -189,5 +190,126 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
     );
     if (!taken) this.versions.push({ ...version, marketId: market.marketId });
     return Promise.resolve(!taken);
+  }
+
+  versionsOf(market: MarketContext, planId: Id<'MembershipPlan'>, limit: number) {
+    return Promise.resolve(
+      this.versions
+        .filter((v) => v.marketId === market.marketId && v.planId === planId)
+        .sort((a, b) => b.number - a.number)
+        .slice(0, limit)
+        .map(({ id, number, publishedAt, publishedBy, reason, appliesToMembers }) => ({
+          id,
+          number,
+          publishedAt,
+          publishedBy,
+          reason,
+          appliesToMembers,
+        })),
+    );
+  }
+
+  version(market: MarketContext, id: Id<'MembershipPlanVersion'>): Promise<StoredVersion | null> {
+    const is = (row: { readonly marketId: string; readonly id: string }) =>
+      row.marketId === market.marketId && row.id === id;
+    const published = this.versions.find(is);
+    if (published !== undefined) return Promise.resolve({ ...published, state: 'published' });
+    const draft = this.drafts.find(is);
+    if (draft !== undefined) return Promise.resolve({ ...draft, state: 'draft', number: null });
+    const waiting = this.scheduled.find(is);
+    return Promise.resolve(
+      waiting === undefined ? null : { ...waiting, state: 'scheduled', number: null },
+    );
+  }
+
+  publishedNumber(market: MarketContext, planId: Id<'MembershipPlan'>, number: number) {
+    const version = this.versions.find(
+      (v) => v.marketId === market.marketId && v.planId === planId && v.number === number,
+    );
+    return Promise.resolve(version === undefined ? null : this.publishedOf(version));
+  }
+
+  versionsForMembers(market: MarketContext, planIds: readonly Id<'MembershipPlan'>[]) {
+    const found = new Map<Id<'MembershipPlan'>, LiveVersion>();
+    for (const version of [...this.versions].sort((a, b) => a.number - b.number)) {
+      if (
+        version.marketId === market.marketId &&
+        planIds.includes(version.planId) &&
+        version.appliesToMembers
+      ) {
+        found.set(version.planId, this.publishedOf(version));
+      }
+    }
+    return Promise.resolve(found);
+  }
+
+  async publishVersion(
+    market: MarketContext,
+    { id, state, revision }: Parameters<PlanBuilderRepository['publishVersion']>[1],
+    { number, publishedAt, publishedBy, reason, appliesToMembers }: PublishFacts,
+  ) {
+    const taken = this.take(state === 'draft' ? this.drafts : this.scheduled, market, id, revision);
+    if (taken === null) return false;
+    const { planId, content, offers } = taken;
+    return this.addPublishedVersion(market, {
+      id,
+      planId,
+      content,
+      offers,
+      number,
+      publishedAt,
+      publishedBy,
+      reason,
+      appliesToMembers,
+    });
+  }
+
+  freezeDraft(market: MarketContext, id: Id<'MembershipPlanVersion'>, revision: number) {
+    const taken = this.take(this.drafts, market, id, revision);
+    if (taken !== null) this.scheduled.push(taken);
+    return Promise.resolve(taken !== null);
+  }
+
+  releaseVersion(
+    market: MarketContext,
+    id: Id<'MembershipPlanVersion'>,
+    to: 'draft' | 'discarded',
+  ) {
+    const taken = this.take(this.scheduled, market, id, null);
+    if (taken === null) return Promise.reject(new Error('not scheduled'));
+    (to === 'draft' ? this.drafts : this.discarded).push(taken);
+    return Promise.resolve();
+  }
+
+  private take(
+    rows: InMarket<DraftRecord>[],
+    market: MarketContext,
+    id: Id<'MembershipPlanVersion'>,
+    revision: number | null,
+  ): InMarket<DraftRecord> | null {
+    const index = rows.findIndex(
+      (row) =>
+        row.marketId === market.marketId &&
+        row.id === id &&
+        (revision === null || row.revision === revision),
+    );
+    return index === -1 ? null : rows.splice(index, 1)[0]!;
+  }
+
+  setProgramStatus(
+    market: MarketContext,
+    program: Pick<ProgramRecord, 'id' | 'status' | 'version'>,
+    _by: Id<'Account'>,
+    _at: Temporal.Instant,
+    expected: number,
+  ) {
+    const index = this.programs.findIndex(
+      (row) =>
+        row.marketId === market.marketId && row.id === program.id && row.version === expected,
+    );
+    if (index === -1) return Promise.resolve(false);
+    const { status, version } = program;
+    this.programs[index] = { ...this.programs[index]!, status, version };
+    return Promise.resolve(true);
   }
 }

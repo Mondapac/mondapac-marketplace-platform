@@ -1,5 +1,6 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { CheckoutsStartedQuery } from '../application/use-cases/checkouts-started.use-case';
+import type { DeliveryReportFactsQuery } from '../application/use-cases/delivery-report-facts.use-case';
 import type { RefundReportFactsQuery } from '../application/use-cases/refund-report-facts.use-case';
 import type { RefundsSucceededQuery } from '../application/use-cases/refunds-succeeded.use-case';
 import type { SellerOrdersChangedQuery } from '../application/use-cases/seller-orders-changed.use-case';
@@ -18,6 +19,7 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     private readonly sellerOrders: SellerOrdersChangedQuery,
     private readonly refunds: RefundsSucceededQuery,
     private readonly checkouts: CheckoutsStartedQuery,
+    private readonly deliveries: DeliveryReportFactsQuery,
   ) {}
 
   sellerOrderReportFacts(
@@ -32,6 +34,13 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     request: { readonly refundIds: readonly Id<'Refund'>[] },
   ) {
     return this.refundFacts.execute(context, request);
+  }
+
+  deliveryReportFacts(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ) {
+    return this.deliveries.execute(context, request);
   }
 
   sellerOrdersChanged(

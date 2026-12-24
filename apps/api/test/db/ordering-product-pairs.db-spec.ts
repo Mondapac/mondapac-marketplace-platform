@@ -157,6 +157,7 @@ describe.each(TEST_MARKETS)('product pairs in market %s (database)', (code) => {
           shipping: 0n,
           discount: 0n,
           shippingDiscount: 0n,
+          freeDeliveryReason: null,
           shippingTaxRateBps: null,
           shippingTax: null,
           shippingTaxInclusive: null,

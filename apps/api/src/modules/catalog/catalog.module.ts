@@ -2876,6 +2876,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       unitOfWork: true,
       brandReader: true,
+      brands: true,
       brandImages: true,
       sellerNames: true,
     }),

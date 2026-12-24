@@ -1,4 +1,4 @@
-import type { BrandLanguage, BrandRow } from '../src/brands/types.ts';
+import type { BrandDetail, BrandLanguage, BrandRow } from '../src/brands/types.ts';
 
 /** The text, search and picture parts of a brand that has none of them set. */
 export const BRAND_TEXT_PARTS: Pick<
@@ -11,6 +11,12 @@ export const BRAND_TEXT_PARTS: Pick<
   seo: { title: null, description: null, noindex: false },
   headerFocus: { x: 50, y: 50 },
 };
+
+/** The spelling counts and names of a brand that has none (brand.get). */
+export const NO_SPELLING_COUNTS: Pick<
+  BrandDetail,
+  'archivedAliases' | 'aliasProducts' | 'unlinkedNames' | 'unbrandedProductCount'
+> = { archivedAliases: [], aliasProducts: [], unlinkedNames: [], unbrandedProductCount: null };
 
 export const language = (
   code: string,

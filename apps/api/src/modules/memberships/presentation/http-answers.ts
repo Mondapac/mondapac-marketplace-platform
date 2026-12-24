@@ -15,6 +15,8 @@ export const MEMBERSHIPS_STATUS: Readonly<Record<string, number>> = Object.freez
   'memberships.grant-limit': 409,
   'memberships.move-undone': 409,
   'batch.too-large': 413,
+  'memberships.plan-conflicts': 409,
+  'memberships.schedule-open': 409,
   'memberships.unavailable': 503,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
@@ -79,6 +81,8 @@ export function refusal(
     return fail(500, 'internal');
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
+  if (error.conflicts !== undefined)
+    return fail(status, error.code, { conflicts: error.conflicts });
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
   }

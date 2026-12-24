@@ -142,6 +142,8 @@ export interface MergeImpact {
   readonly sources: readonly (MergeBrand & {
     readonly products: number;
     readonly sellers: number;
+    /** Published products without a brand that would be linked (a proposal, an archived brand). */
+    readonly productsLinked: number;
     readonly spellings: readonly string[];
     readonly redirect: { readonly from: string; readonly to: string } | null;
     /** Why the merge would leave this brand alone; null when it may go ahead. */
@@ -157,6 +159,7 @@ export interface MergeImpact {
   readonly totals: {
     readonly products: number;
     readonly sellers: number;
+    readonly productsLinked: number;
     readonly spellings: number;
     readonly duplicatesClosed: number;
     readonly redirects: number;
@@ -176,6 +179,8 @@ export interface BrandMerge {
   readonly role: 'source' | 'target';
   readonly source: MergeBrand;
   readonly target: MergeBrand;
+  /** What the source was before the merge, and is again after an Undo. */
+  readonly sourcePriorStatus: BrandStatus;
   readonly mergedAt: string;
   readonly mergedBy: { readonly displayName: string | null };
   readonly undoneAt: string | null;
@@ -295,6 +300,14 @@ export interface BrandDetail extends BrandRow {
   readonly texts: readonly BrandText[];
   readonly translations: BrandTranslationCounts;
   readonly aliases: readonly string[];
+  /** The spellings an archive set free; a Restore gives them back. */
+  readonly archivedAliases: readonly string[];
+  /** Per saved spelling, the published products of this Market that typed it. */
+  readonly aliasProducts: readonly { readonly alias: string; readonly productCount: number }[];
+  /** Similar names still under Unlinked names, the most used first (a live brand only). */
+  readonly unlinkedNames: readonly { readonly name: string; readonly productCount: number }[];
+  /** A proposal: the published products that typed its name; null for any other brand. */
+  readonly unbrandedProductCount: number | null;
   readonly publishedProductCount: number;
   readonly sellerCount: number;
   readonly logo: BrandPicture | null;

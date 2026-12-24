@@ -211,6 +211,7 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
           shipping,
           discount: 0n,
           shippingDiscount: 0n,
+          freeDeliveryReason: null,
           shippingTaxRateBps: old ? null : inclusive ? 1000 : 1500,
           shippingTax: old ? null : shippingTax,
           shippingTaxInclusive: old ? null : inclusive,

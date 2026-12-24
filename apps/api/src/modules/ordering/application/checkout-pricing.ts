@@ -3,6 +3,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { lineCommission, type CommissionRateMap } from '../../commission-payouts';
 import type {
   DiscountSummary,
+  FreeDeliveryReason,
   PromotionsFacade,
   QuoteRequest,
   QuoteResult,
@@ -77,6 +78,8 @@ export interface OrderDiscounts {
   readonly lines: ReadonlyMap<string, LineDiscount>;
   /** The discount on each seller's delivery price (platform-funded). */
   readonly shipping: ReadonlyMap<Id<'Seller'>, bigint>;
+  /** Why each discounted delivery was discounted; a delivery with no discount is not in it. */
+  readonly shippingReasons: ReadonlyMap<Id<'Seller'>, FreeDeliveryReason>;
   /** Whether the code the buyer typed gave a discount (false without a code). */
   readonly codeApplied: boolean;
 }
@@ -203,6 +206,7 @@ export async function quoteDiscounts(
         summary: discountSummaryOf(quoted.value),
         lines: read.lines,
         shipping: read.shipping,
+        shippingReasons: read.shippingReasons,
         codeApplied: quoted.value.code === 'APPLIED',
       });
     }
@@ -221,6 +225,7 @@ function readQuote(
   readonly lines: ReadonlyMap<string, LineDiscount>;
   readonly sellerShares: ReadonlyMap<string, bigint>;
   readonly shipping: ReadonlyMap<Id<'Seller'>, bigint>;
+  readonly shippingReasons: ReadonlyMap<Id<'Seller'>, FreeDeliveryReason>;
 } | null {
   if (quote.currency !== currency) return null;
   const lines = new Map<string, LineDiscount>();
@@ -249,14 +254,19 @@ function readQuote(
   }
   if (lines.size !== lineIds.size) return null;
   const shipping = new Map<Id<'Seller'>, bigint>();
+  const shippingReasons = new Map<Id<'Seller'>, FreeDeliveryReason>();
   for (const result of quote.shipping) {
     const known = shippingIds.get(result.shippingId);
     if (known === undefined || shipping.has(known.sellerId)) return null;
     if (result.discount < 0n || result.discount > known.amount) return null;
     shipping.set(known.sellerId, result.discount);
+    // For reports only: a reason that does not match the amount is dropped, never a failed checkout.
+    if (result.discount > 0n && result.reason !== null) {
+      shippingReasons.set(known.sellerId, result.reason);
+    }
   }
   if (shipping.size !== shippingIds.size) return null;
-  return { lines, sellerShares, shipping };
+  return { lines, sellerShares, shipping, shippingReasons };
 }
 
 /**

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-schedule-alerts",
+  "area": "users",
+  "title": "Tell admins when a scheduled plan did not start",
+  "desc": "A scheduled publish is checked again at its start. When it is refused or superseded it is closed, audited and logged, and its version is the draft again, but no admin is told. Missing: an admin alert that names the plan and why.",
+  "src": "Membership publish, build PR 0.4",
+  "date": "2026-12-24",
+  "trig": "when schedules are used for real plans",
+  "prio": "متوسط",
+  "status": "موکول"
+}

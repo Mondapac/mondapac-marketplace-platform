@@ -1,5 +1,10 @@
 import { canonicalJson, Temporal } from '@mondapac/shared-kernel';
-import { ENTITLEMENT_KEYS, isEntitlementKey } from './entitlements';
+import {
+  ENTITLEMENT_KEYS,
+  isEntitlementKey,
+  type EntitlementKey,
+  type EntitlementValue,
+} from './entitlements';
 import { PHOTO_STUDIO_PLAN_DEFAULTS, type SellerPlanCode } from './plans';
 import type { BenefitUse } from './version-content';
 
@@ -68,3 +73,29 @@ export function sameBenefits(a: readonly BenefitUse[], b: readonly BenefitUse[])
   const right = canonicalJson(b);
   return left.ok && right.ok && left.value === right.value;
 }
+
+/** "Not given" for a key a plan no longer has: `plan_entitlements` has no way to say it but off. */
+const OFF: Readonly<Record<EntitlementKey, EntitlementValue>> = {
+  'assistant.seller': {
+    enabled: false,
+    messagesPerMonth: 0,
+    filesPerMonth: 0,
+    rowsPerFile: 0,
+    features: [],
+    dailySpendCapMicroUsd: 0,
+  },
+  'catalog.photo-studio': {
+    cutoutMode: 'off',
+    cutoutsPerMonth: 0,
+    whenLimitReached: 'no-cutout',
+  },
+};
+
+/** What `plan_entitlements` must say for each key once `benefits` are live. */
+export const rowsOfBenefits = (
+  benefits: readonly BenefitUse[],
+): readonly { readonly key: EntitlementKey; readonly value: unknown }[] =>
+  ENTITLEMENT_KEYS.map((key) => ({
+    key,
+    value: benefits.find((benefit) => benefit.key === key)?.value ?? OFF[key],
+  }));

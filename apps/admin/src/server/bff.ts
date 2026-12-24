@@ -761,6 +761,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'blog/admin/media',
     // A new fleet-selection model (shipping).
     'shipping/admin/fleet-selection/models',
+    // The columns of a fleet's invoice file, for the mapping step (shipping): the file as base64.
+    'shipping/admin/courier-invoices/file-columns',
     // A new tax strategy, and the choice of the active one (tax; protected key).
     'tax/admin/strategies',
     'tax/admin/strategies/active',
@@ -5067,6 +5069,10 @@ const GROUP_MEMBERS_PATH = /^customers\/admin\/groups\/[0-9a-f-]{36}\/members\/(
 const LEGAL_SIGN_OFF_PATH = /^languages\/admin\/languages\/[a-z]{2,3}\/legal-sign-offs$/;
 const MAX_SIGN_OFF_BODY_BYTES = 7_200 * 1024;
 
+/** A fleet's invoice file (shipping): at most 5 MiB as base64, the same cap as the API's route. */
+const COURIER_INVOICE_FILE_PATH = 'shipping/admin/courier-invoices/file-columns';
+const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
+
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === UPLOAD_PATH) return MAX_UPLOAD_BODY_BYTES;
@@ -5096,6 +5102,9 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === PHOTO_MARK_CHECK_PATH) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && IMPORT_PHOTO_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && LEGAL_SIGN_OFF_PATH.test(target)) return MAX_SIGN_OFF_BODY_BYTES;
+  if (method === 'POST' && target === COURIER_INVOICE_FILE_PATH) {
+    return MAX_COURIER_INVOICE_BODY_BYTES;
+  }
   if (method === 'POST' && BLOCKED_WORDS_IMPORT_PATH.test(target)) {
     return MAX_BLOCKED_WORDS_IMPORT_BODY_BYTES;
   }

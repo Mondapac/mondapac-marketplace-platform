@@ -292,6 +292,43 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
     expect(promotions.usage.get(own.id)?.usesCount).toBe(1);
   });
 
+  it('gives free delivery over an offer with a cap, and reserves none of the offer', async () => {
+    const offer = await created(
+      make(CreatePromotion).execute(
+        admin(),
+        platform({
+          type: 'FREE_SHIPPING',
+          name: 'Delivery on us, up to 5.00',
+          reward: { kind: 'PERCENT', bps: 10000 },
+          minSpendMinor: '1000',
+          capMinor: '500',
+        }),
+      ),
+    );
+    const cart = (goods: bigint) =>
+      request([line(1, goods, 1)], {
+        shipping: [
+          { id: 'a', sellerId: SELLER, zoneCode: 'metro', amount: money(800n, currency) },
+          { id: 'b', sellerId: SELLER, zoneCode: 'metro', amount: money(700n, currency) },
+        ],
+      });
+    // Below the free delivery amount the offer pays, up to its cap for the whole order.
+    const below = await quote(cart(1000n));
+    expect(below.totals.shippingDiscount).toBe(500n);
+    expect(below.applied.map((a) => a.promotionId)).toEqual([offer.id]);
+
+    const { quoted, redeem } = await priced(order(3), cart(settings.freeShippingThresholdMinor));
+    expect(quoted.shipping.map((s) => [s.shippingId, s.discount, s.reason])).toEqual([
+      ['a', 800n, 'threshold'],
+      ['b', 700n, 'threshold'],
+    ]);
+    expect(await redeem()).toEqual({ ok: true, value: { outcome: 'redeemed' } });
+    expect(redemptions.discounts.map((d) => [d.promotionKey, d.amount])).toEqual([
+      ['free-shipping:metro', 1500n],
+    ]);
+    expect(promotions.usage.get(offer.id)?.usesCount ?? 0).toBe(0);
+  });
+
   it('writes nothing for an order without a discount', async () => {
     const { redeem } = await priced(order(2), request([line(1, 5000n, 1)]));
     expect(await redeem()).toEqual({ ok: true, value: { outcome: 'nothing' } });

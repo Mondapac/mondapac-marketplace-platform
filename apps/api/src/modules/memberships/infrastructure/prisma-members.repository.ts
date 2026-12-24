@@ -250,6 +250,21 @@ export class PrismaMembersRepository implements MembersRepository {
     }));
   }
 
+  async onPlan(market: MarketContext, planId: Id<'MembershipPlan'>) {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, planId };
+    const members = await tx.membershipsMember.count({ where });
+    const held = await tx.membershipsMemberSource.findMany({
+      where: { ...where, endedAt: null, planVersionId: { not: null } },
+      distinct: ['planVersionId'],
+      select: { planVersionId: true },
+    });
+    return {
+      members,
+      versionIds: held.flatMap((row) => (row.planVersionId as Id<'MembershipPlanVersion'>) ?? []),
+    };
+  }
+
   async removeAllOf(market: MarketContext, memberId: MemberId): Promise<number> {
     const tx = this.prisma.tx(market);
     const where = { marketId: market.marketId, memberId };

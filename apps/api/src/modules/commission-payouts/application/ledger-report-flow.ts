@@ -1,11 +1,12 @@
 // Reporting's reads of the seller ledger (dashboards v2, phase 1, PR 4): the request checks and the
-// read-only units behind `CommissionPayoutsReportingFacade`. Rule `system` on both use cases.
+// read-only units behind `CommissionPayoutsReportingFacade`. Rule `system` on every use case.
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import {
   MAX_LEDGER_REPORT_PAGE,
   MAX_LEDGER_REPORT_SELLER_ORDERS,
+  type DeliveryCredit,
   type LedgerReportEntry,
   type LedgerReportFailure,
   type LedgerReportPage,
@@ -40,25 +41,46 @@ const idOf = <K extends string>(value: unknown): Id<K> | null => {
   return parsed !== null && parsed.ok ? parsed.value : null;
 };
 
-/** The rows of the seller orders: 1 to 100 well-formed, distinct ids, else `validation.failed`. */
+/** 1 to 100 well-formed seller order ids, made distinct; null for any other request. */
+function sellerOrderIdsOf(input: LedgerReportEntriesInput): Id<'SellerOrder'>[] | null {
+  const asked: unknown = input?.sellerOrderIds;
+  if (!Array.isArray(asked) || asked.length === 0 || asked.length > MAX_LEDGER_REPORT_SELLER_ORDERS)
+    return null;
+  const ids = new Set<Id<'SellerOrder'>>();
+  for (const value of asked as unknown[]) {
+    const id = idOf<'SellerOrder'>(value);
+    if (id === null) return null;
+    ids.add(id);
+  }
+  return [...ids];
+}
+
+/** The rows of the seller orders: 1 to 100 well-formed ids, else `validation.failed`. */
 export async function ledgerReportEntries(
   deps: LedgerReportDependencies,
   context: CallContext,
   input: LedgerReportEntriesInput,
 ): Promise<Result<readonly LedgerReportEntry[], LedgerReportFailure>> {
-  const asked: unknown = input?.sellerOrderIds;
-  if (!Array.isArray(asked) || asked.length === 0 || asked.length > MAX_LEDGER_REPORT_SELLER_ORDERS)
-    return invalid;
-  const ids: Id<'SellerOrder'>[] = [];
-  for (const value of asked as unknown[]) {
-    const id = idOf<'SellerOrder'>(value);
-    if (id === null) return invalid;
-    ids.push(id);
-  }
-  const distinct = [...new Set(ids)];
+  const ids = sellerOrderIdsOf(input);
+  if (ids === null) return invalid;
   return deps.unitOfWork.run<readonly LedgerReportEntry[], LedgerReportFailure>(
     context.market,
-    async () => ok(await deps.reader.entriesOf(context.market, distinct)),
+    async () => ok(await deps.reader.entriesOf(context.market, ids)),
+    { readOnly: true },
+  );
+}
+
+/** The delivery credits of the seller orders: the same request check. */
+export async function deliveryCredits(
+  deps: LedgerReportDependencies,
+  context: CallContext,
+  input: LedgerReportEntriesInput,
+): Promise<Result<readonly DeliveryCredit[], LedgerReportFailure>> {
+  const ids = sellerOrderIdsOf(input);
+  if (ids === null) return invalid;
+  return deps.unitOfWork.run<readonly DeliveryCredit[], LedgerReportFailure>(
+    context.market,
+    async () => ok(await deps.reader.deliveryCreditsOf(context.market, ids)),
     { readOnly: true },
   );
 }

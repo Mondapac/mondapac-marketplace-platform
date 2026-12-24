@@ -9,6 +9,10 @@ import {
   USE_CASE_GATE,
   type UseCaseGate,
 } from '../../platform/authz';
+import {
+  createSystemChangeRegistrar,
+  SYSTEM_REQUEST_RECORDER,
+} from '../../platform/change-review/change-review';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
@@ -17,7 +21,7 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { ListsModule, registerLists } from '../lists';
 import { SellersModule } from '../sellers';
-import { createSystemChangeRegistrar, SYSTEM_ACTION_PROPOSER } from '../system-requests';
+import { SYSTEM_ACTION_PROPOSER } from '../system-requests';
 import type { CountingDependencies } from './application/counting/counting-dependencies';
 import {
   MEMBER_MOVE_REVIEW_AREA,
@@ -35,6 +39,17 @@ import { COUNTED_ORDERS_REPOSITORY } from './application/ports/counted-orders.re
 import { COUNTING_PEERS } from './application/ports/delivered-purchases';
 import { MEMBERSHIPS_REPOSITORY } from './application/ports/memberships.repository';
 import { MARKET_FACTS } from './application/ports/market-facts';
+import { PLAN_SCHEDULES_REPOSITORY } from './application/ports/plan-schedules.repository';
+import {
+  MEMBERSHIPS_REVIEW_AREA,
+  PLAN_PUBLISH_SUBJECT_KIND,
+  PROGRAM_STATUS_SUBJECT_KIND,
+} from './application/publishing/plan-review';
+import {
+  PlanPublishReverter,
+  ProgramStatusReverter,
+} from './application/publishing/plan-reverters';
+import type { PublishingDependencies } from './application/publishing/publishing-dependencies';
 import { PLAN_BUILDER_REPOSITORY } from './application/ports/plan-builder.repository';
 import { PURCHASE_FACTS } from './application/ports/purchase-facts';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
@@ -75,6 +90,15 @@ import { CreatePlan } from './application/use-cases/create-plan.use-case';
 import { CreateProgram } from './application/use-cases/create-program.use-case';
 import { ListPrograms } from './application/use-cases/list-programs.use-case';
 import { SavePlanDraft } from './application/use-cases/save-plan-draft.use-case';
+import { CancelPlanSchedule } from './application/use-cases/cancel-plan-schedule.use-case';
+import { ChangeProgramStatus } from './application/use-cases/change-program-status.use-case';
+import { CheckPlanPublish } from './application/use-cases/check-plan-publish.use-case';
+import { ComparePlanVersions } from './application/use-cases/compare-plan-versions.use-case';
+import { EstimatePlan } from './application/use-cases/estimate-plan.use-case';
+import { ListPlanVersions } from './application/use-cases/list-plan-versions.use-case';
+import { PublishPlan } from './application/use-cases/publish-plan.use-case';
+import { RestorePlanVersion } from './application/use-cases/restore-plan-version.use-case';
+import { RunPlanSchedules } from './application/use-cases/run-plan-schedules.use-case';
 import { ViewPlanLibrary } from './application/use-cases/view-plan-library.use-case';
 import { ViewProgram } from './application/use-cases/view-program.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
@@ -92,12 +116,14 @@ import {
 import { MEMBERSHIPS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MEMBERSHIPS_AUDIT_ACTIONS } from './domain/audit';
 import { membershipsProviders } from './infrastructure/memberships-providers';
+import { runPlanSchedulesJob } from './presentation/jobs/run-plan-schedules.job';
 import { reviewMembersJob } from './presentation/jobs/review-members.job';
 import { seedBuyerClubJob } from './presentation/jobs/seed-buyer-club.job';
 import { seedSellerPlansJob } from './presentation/jobs/seed-seller-plans.job';
 import { AdminMembershipsController } from './presentation/memberships.controller';
 import { AdminMembersController } from './presentation/members.controller';
 import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
+import { AdminPlanPublishingController } from './presentation/plan-publishing.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MembershipsDependencies) => U;
@@ -182,6 +208,37 @@ function memberUseCaseProvider<U>(
   };
 }
 
+const PUBLISHING_PORTS: readonly InjectionToken[] = [
+  PLAN_SCHEDULES_REPOSITORY,
+  SYSTEM_REQUEST_RECORDER,
+  ...PORTS.map(([, token]) => token),
+];
+
+const publishingPortsOf = ([
+  schedules,
+  review,
+  ...values
+]: readonly unknown[]): PublishingDependencies => ({
+  ...portsOf(values),
+  schedules: schedules as PublishingDependencies['schedules'],
+  review: review as PublishingDependencies['review'],
+});
+
+/** The publishing use cases (`application/publishing`): the shared ports and publishing's own. */
+function publishingUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PublishingDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PUBLISHING_PORTS],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(gate, publishingPortsOf(values)),
+  };
+}
+
+const PLAN_PUBLISH_REVERTER = Symbol('memberships.PLAN_PUBLISH_REVERTER');
+const PROGRAM_STATUS_REVERTER = Symbol('memberships.PROGRAM_STATUS_REVERTER');
+
 /** Every memberships use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   return {
@@ -205,7 +262,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 @Module({
   imports: [SellersModule, ListsModule],
-  controllers: [AdminMembershipsController, AdminPlanBuilderController, AdminMembersController],
+  controllers: [
+    AdminMembershipsController,
+    AdminPlanBuilderController,
+    AdminPlanPublishingController,
+    AdminMembersController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('memberships'),
     registerAuditActions('memberships', MEMBERSHIPS_AUDIT_ACTIONS),
@@ -241,15 +303,50 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewPlanLibrary,
       ViewProgram,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    publishingUseCaseProvider(CancelPlanSchedule),
+    publishingUseCaseProvider(ChangeProgramStatus),
+    publishingUseCaseProvider(CheckPlanPublish),
+    publishingUseCaseProvider(ComparePlanVersions),
+    publishingUseCaseProvider(EstimatePlan),
+    publishingUseCaseProvider(ListPlanVersions),
+    publishingUseCaseProvider(PublishPlan),
+    publishingUseCaseProvider(RestorePlanVersion),
+    publishingUseCaseProvider(RunPlanSchedules),
+    {
+      provide: PLAN_PUBLISH_REVERTER,
+      inject: [...PUBLISHING_PORTS],
+      useFactory: (...values: unknown[]) => new PlanPublishReverter(publishingPortsOf(values)),
+    },
+    {
+      provide: PROGRAM_STATUS_REVERTER,
+      inject: [...PUBLISHING_PORTS],
+      useFactory: (...values: unknown[]) => new ProgramStatusReverter(publishingPortsOf(values)),
+    },
+    MEMBERSHIPS_SYSTEM_CHANGES.reverter(
+      PLAN_PUBLISH_SUBJECT_KIND,
+      MEMBERSHIPS_REVIEW_AREA,
+      PLAN_PUBLISH_REVERTER,
+    ),
+    MEMBERSHIPS_SYSTEM_CHANGES.reverter(
+      PROGRAM_STATUS_SUBJECT_KIND,
+      MEMBERSHIPS_REVIEW_AREA,
+      PROGRAM_STATUS_REVERTER,
+    ),
     registerJobsFrom(
       'memberships',
-      [SeedSellerPlans, MoveSellerPlans, SeedBuyerClub, ReviewMembers],
+      [SeedSellerPlans, MoveSellerPlans, SeedBuyerClub, ReviewMembers, RunPlanSchedules],
       (
         seed: SeedSellerPlans,
         move: MoveSellerPlans,
         club: SeedBuyerClub,
         review: ReviewMembers,
-      ) => [seedSellerPlansJob(seed, move), seedBuyerClubJob(club), reviewMembersJob(review)],
+        schedules: RunPlanSchedules,
+      ) => [
+        seedSellerPlansJob(seed, move),
+        seedBuyerClubJob(club),
+        reviewMembersJob(review),
+        runPlanSchedulesJob(schedules),
+      ],
     ),
     {
       provide: MEMBERSHIPS_FACADE,
