@@ -4,10 +4,10 @@ import { adminNav } from './nav.ts';
 
 const ids = (keys: string[]) => visibleNavItems(adminNav, new Set(keys)).map((item) => item.id);
 
-describe('admin nav: Delivery costs', () => {
-  it('shows for the list key and for the report key alone', () => {
+describe('admin nav: Deliveries', () => {
+  it('shows for the list key or the invoice key; the report key opens Analytics instead', () => {
     expect(ids(['ordering.order.view'])).toContain('delivery-costs');
-    expect(ids(['reporting.delivery-report.view'])).toEqual(['home', 'delivery-costs']);
+    expect(ids(['reporting.delivery-report.view'])).toEqual(['home', 'analytics-delivery-costs']);
     expect(ids(['shipping.courier-invoice.view'])).toEqual(['home', 'delivery-costs']);
   });
 });
@@ -135,6 +135,7 @@ describe('admin nav: Catalogue', () => {
       'review-queue',
       'offer-reviews',
       'diet-reviews',
+      'analytics-catalogue',
       'products',
     ]);
     const item = adminNav.items.find((entry) => entry.id === 'products');
@@ -231,7 +232,12 @@ describe('admin nav: daily work only', () => {
       'system-requests',
       'analytics-sales',
       'analytics-orders',
+      'analytics-delivery-costs',
       'analytics-sellers',
+      'analytics-catalogue',
+      'analytics-customers',
+      'analytics-marketing',
+      'analytics-finance',
       'orders',
       'shipments',
       'pickups',

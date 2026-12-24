@@ -83,7 +83,8 @@
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
-      "system-requests-words": "maker checker, approval, review, change request, revert"
+      "system-requests-words": "maker checker, approval, review, change request, revert",
+      "delivery-costs-words": "delivery costs, courier costs, courier invoices, loss"
     }
   },
   "theme": {
@@ -117,7 +118,7 @@
     "orders": "Orders",
     "shipments": "Shipments",
     "pickups": "Pickups",
-    "delivery-costs": "Delivery costs",
+    "delivery-costs": "Deliveries",
     "refunds": "Refunds",
     "invoices": "Invoices",
     "price-holds": "Pricing",
@@ -251,6 +252,37 @@
         "scope": "Now · {count, plural, one {# seller} other {# sellers}} with a decision",
         "scope-none": "Now"
       }
+    },
+    "catalogue": {
+      "now": "Now",
+      "active": {
+        "label": "Active listings",
+        "scope": "Now, offers a shopper can buy",
+        "definition": "Offers a shopper can buy right now, of every seller. The count does not follow the period."
+      },
+      "out-of-stock": {
+        "label": "Out of stock",
+        "scope": "Now, {rate} of active listings",
+        "scope-none": "Now, of active listings",
+        "definition": "Active listings with nothing left to sell right now. The count does not follow the period."
+      },
+      "expiring": {
+        "label": "Certificates expiring",
+        "scope": "Now, ending in the next {days} days",
+        "definition": "Approved seller certificates that end soon, counted from today. The count does not follow the period."
+      },
+      "lapsed": {
+        "label": "Lapsed certificate",
+        "scope": "Now, listings still tagged",
+        "definition": "Listings that still carry a certification tag after the certificate behind it ended. It should be 0. The count does not follow the period."
+      }
+    },
+    "costs-to-check": {
+      "count": "Higher courier costs to check now: {count, plural, one {# open delivery} other {# open deliveries}}.",
+      "none": "No higher courier costs to check now.",
+      "failed": "Higher courier costs to check could not be loaded.",
+      "view": "View deliveries",
+      "loading": "Checking for higher courier costs..."
     }
   },
   "home": {
@@ -374,6 +406,10 @@
         "categories": "Goods sold with GST, before refunds, grouped by category. The five biggest are named; the rest are one Other slice.",
         "categories-change": "Change is what a category sold less what the same category sold in the period before, wherever it ranked then.",
         "refunded": "Goods refunded in the period, with GST, counted on the day of the refund. The order can be from an earlier period.",
+        "take": "Mondapac net revenue as a share of GMV without GST. While a part of net revenue is not recorded, the rate is worked out only from the parts named under it, so it is not the full take rate.",
+        "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
+        "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
+        "breakdown": "Net revenue is commission plus delivery margin, less discounts and cashback Mondapac paid and fleet fees, all without GST. Commission is after what refunds gave back. A part that is not recorded yet has no amount, and net revenue has none until every part is recorded.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "health": "Counts right now, except sellers with orders and the dispute rate, which follow the period.",
@@ -405,7 +441,7 @@
         "scope-empty": "Without GST, from the commission ledger",
         "not-ready": "Shown after a week of matching ledger records.",
         "partial": "Not complete yet: {missing} not recorded.",
-        "failed": "Net revenue could not be loaded. GMV still shows."
+        "failed": "Net revenue could not be loaded. Reload the page to try again."
       },
       "aov": {
         "label": "Average order (incl. GST)",
@@ -417,11 +453,48 @@
         "scope": "{rate} of GMV",
         "scope-none": "Goods refunded, incl. GST"
       },
+      "take": {
+        "label": "Take rate",
+        "scope": "Of GMV excl. GST",
+        "scope-partial": "From {basis} only, of GMV excl. GST",
+        "none": "No sales in this period yet."
+      },
+      "holds": {
+        "label": "Payouts on hold",
+        "scope": "Now, active payout holds",
+        "scope-no-amount": "Now, the amount held is not recorded"
+      },
+      "disputes": {
+        "label": "Dispute rate",
+        "scope": "Of paid seller orders",
+        "of": "{disputes} of {paid, plural, one {# paid seller order} other {# paid seller orders}}",
+        "none": "No paid seller orders in this period."
+      },
+      "breakdown": {
+        "title": "Net revenue breakdown",
+        "scope": "Excl. GST",
+        "col": {
+          "part": "Part",
+          "amount": "Amount"
+        },
+        "part": {
+          "commission": "Commission",
+          "deliveryMargin": "Delivery margin",
+          "platformFundedDiscounts": "Discounts Mondapac paid",
+          "platformFundedCashback": "Cashback Mondapac paid",
+          "fleetFees": "Fleet fees"
+        },
+        "commission-hint": "After refunded commission",
+        "not-recorded": "Not recorded yet",
+        "total": "Net revenue",
+        "total-hint": "Shown as an amount once every part above is recorded",
+        "not-complete": "Not complete"
+      },
       "component": {
         "commission": "commission",
         "deliveryMargin": "delivery margin",
-        "platformFundedDiscounts": "platform-funded discounts",
-        "platformFundedCashback": "platform-funded cashback",
+        "platformFundedDiscounts": "discounts Mondapac paid",
+        "platformFundedCashback": "cashback Mondapac paid",
         "fleetFees": "fleet fees"
       },
       "chart": {
@@ -665,6 +738,9 @@
         "scope": "Last 30 days",
         "average": "{average} average",
         "count": "{count, plural, one {# review} other {# reviews}}",
+        "change-average": "Average rating",
+        "change-count": "Number of reviews",
+        "change-stars": "{value} stars",
         "low-star": "{share} of 1 or 2 stars",
         "stars": "{stars}★",
         "off": "Reviews are switched off in this market.",
@@ -1966,7 +2042,7 @@
           "disputes": "Disputes",
           "invoices": "Invoices",
           "shipments": "Shipments",
-          "delivery-costs": "Delivery costs",
+          "delivery-costs": "Deliveries",
           "payout-account": "Payout account"
         }
       }
@@ -26443,10 +26519,11 @@
     }
   },
   "delivery-costs": {
-    "title": "Delivery costs",
-    "page-title": "Delivery costs",
-    "no-access": "You don't have access to delivery costs.",
+    "title": "Deliveries",
+    "page-title": "Deliveries",
+    "no-access": "You don't have access to deliveries.",
     "back-home": "Back to home",
+    "view-report": "View report",
     "tabs": "Delivery cost views",
     "tab": {
       "all": "All",
@@ -26634,9 +26711,9 @@
     "search-stores": "Only store names were searched. Searching customer names needs access to customer accounts.",
     "search-capped": "More than 2,000 deliveries match, so some results are left out. Type more of the name.",
     "too-many": "Page numbers stop at the first {limit} deliveries. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",
-    "loading": "Loading delivery costs...",
+    "loading": "Loading deliveries...",
     "error": {
-      "unavailable": "Delivery costs couldn't be loaded.",
+      "unavailable": "Deliveries couldn't be loaded.",
       "refused": "This search can't be run. Change the text or the filters, or clear them.",
       "search-unavailable": "Name search isn't available right now. Try again, or search by ID."
     },
@@ -26666,8 +26743,7 @@
       }
     },
     "page-tab": {
-      "label": "Delivery costs pages",
-      "report": "Report",
+      "label": "Deliveries pages",
       "deliveries": "Deliveries",
       "invoices": "Invoices"
     },
@@ -27880,6 +27956,79 @@
           }
         ]
       },
+      "analytics-sellers": {
+        "title": "Seller analytics",
+        "about": "How many sellers are selling, how much each sells, who sells the most, and how many can sell now.",
+        "good": [
+          "The period you choose moves Sellers with orders, GMV per seller and Top sellers. The cards marked Now do not follow it.",
+          "GMV per seller divides by the sellers with orders, not by every approved seller.",
+          "Sellers by access state leaves out sellers who still wait for a first decision.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
+          },
+          {
+            "label": "Sellers that need a look",
+            "href": "/sellers/needs-a-look"
+          }
+        ]
+      },
+      "analytics-catalogue": {
+        "title": "Catalogue analytics",
+        "about": "Whether there is enough to sell, whether its certificates are in order, and what shoppers searched for and did not find.",
+        "good": [
+          "The four counts at the top are right now. The period you choose moves only Searches with no results.",
+          "A search text is shown only on days at least 10 signed-in shoppers searched it, as they typed it, but in lower case.",
+          "Lapsed certificate should be 0. Any other number needs action today; the Work queue counts the same listings as Certified listings without a valid certificate.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Products",
+            "href": "/catalog/products"
+          },
+          {
+            "label": "Certification",
+            "href": "/certificates"
+          },
+          {
+            "label": "Work queue",
+            "href": "/work-queue"
+          }
+        ]
+      },
+      "analytics-customers": {
+        "title": "Customer analytics",
+        "about": "At which step shoppers leave before they pay, what stays behind in carts, and how buyers rate what they bought.",
+        "good": [
+          "The funnel counts signed-in shoppers with personalization on. Today is counted tomorrow.",
+          "A step with fewer than 5 shoppers is hidden, and so is every step after it. Hidden does not mean 0.",
+          "Abandoned carts is a level on the day the card names, not a total of the period.",
+          "Reviews always covers the last 30 days, whatever period you choose. Its rating and its number of reviews each have their own change.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Customers",
+            "href": "/customers"
+          },
+          {
+            "label": "Reviews",
+            "href": "/reviews/moderation"
+          },
+          {
+            "label": "Orders",
+            "href": "/orders"
+          }
+        ]
+      },
       "analytics-sales": {
         "title": "Sales analytics",
         "about": "How much the marketplace sold in a period, from which categories, and whether the month will reach its target.",
@@ -27931,13 +28080,61 @@
           }
         ]
       },
-      "analytics-sellers": {
-        "title": "Seller analytics",
-        "about": "How many sellers are selling, how much each sells, who sells the most, and how many can sell now.",
+      "analytics-delivery-costs": {
+        "title": "Delivery cost analytics",
+        "about": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
         "good": [
-          "The period you choose moves Sellers with orders, GMV per seller and Top sellers. The cards marked Now do not follow it.",
-          "GMV per seller divides by the sellers with orders, not by every approved seller.",
-          "Sellers by access state leaves out sellers who still wait for a first decision.",
+          "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money. Amounts include GST, so it is a gross margin before tax, not profit.",
+          "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
+          "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
+          "Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
+          "Higher courier costs to check counts open deliveries now, whatever the period. It needs access to orders.",
+          "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to orders and to delivery costs.",
+          "The exported file has the period and the breakdown you see, or one row for each day."
+        ],
+        "related": [
+          {
+            "label": "Deliveries",
+            "href": "/delivery-costs"
+          },
+          {
+            "label": "Shipments",
+            "href": "/shipments"
+          },
+          {
+            "label": "Dashboard",
+            "href": "/"
+          }
+        ]
+      },
+      "analytics-marketing": {
+        "title": "Marketing analytics",
+        "about": "What discounts cost in a period, and who paid for them: Mondapac or the sellers.",
+        "good": [
+          "Discount cost counts the discounts of orders paid in the period that still stand, with GST.",
+          "Discounts given back by refunded or cancelled orders are shown on their own line and are not in the total.",
+          "A kind of discount with fewer than 5 uses shows no amount.",
+          "The page needs access to both sales figures and promotions management."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          }
+        ]
+      },
+      "analytics-finance": {
+        "title": "Finance analytics",
+        "about": "What Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.",
+        "good": [
+          "Net revenue has no amount until every part of it is recorded. The breakdown says which parts are missing.",
+          "Until then the take rate comes only from the parts named under it.",
+          "Payouts on hold is the count right now. It does not follow the period you choose.",
+          "Dispute rate is the disputes opened in the period out of the seller orders paid in it.",
           "Each card shows only what your role can open."
         ],
         "related": [
@@ -27946,12 +28143,12 @@
             "href": "/"
           },
           {
-            "label": "Sellers",
-            "href": "/sellers"
+            "label": "Payouts",
+            "href": "/payouts"
           },
           {
-            "label": "Sellers that need a look",
-            "href": "/sellers/needs-a-look"
+            "label": "Disputes",
+            "href": "/disputes"
           }
         ]
       },
@@ -29718,7 +29915,7 @@
         "related": [
           {
             "label": "Review moderation",
-            "href": "/reviews"
+            "href": "/reviews/moderation"
           }
         ]
       },
@@ -30581,10 +30778,14 @@
         ]
       },
       "t-delivery-costs": {
-        "page": "Delivery costs",
-        "about": "What courier deliveries earned or cost the platform, as a report, as a list of deliveries and against the invoices couriers send.",
+        "page": "Deliveries",
+        "about": "What each courier delivery earned or cost the platform, as a list and against the invoices couriers send.",
         "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
+          {
+            "label": "Delivery cost analytics",
+            "href": "/analytics/delivery-costs"
+          },
           {
             "label": "Shipments",
             "href": "/shipments"
@@ -30595,19 +30796,6 @@
           }
         ],
         "tabs": [
-          {
-            "label": "Report",
-            "text": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
-            "points": [
-              "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money.",
-              "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
-              "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
-              "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
-              "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to delivery costs.",
-              "The exported file has the period and the breakdown you see, or one row for each day."
-            ],
-            "related": []
-          },
           {
             "label": "Deliveries",
             "text": "What each courier delivery cost the platform, one row for each seller in each paid order.",

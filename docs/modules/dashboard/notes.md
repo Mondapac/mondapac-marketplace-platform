@@ -401,7 +401,7 @@ reporting's `marketplaceDeliveryCosts`, the totals of the delivery cost report f
 `freeDelivery` and `freeDeliveries`, `averageCost`, `notInResult` and `history` (not finished: older
 deliveries are still being added). `costsToCheck` is the row "Higher courier costs to check": the open
 deliveries whose replacement courier costs more than the cap, from ordering's `costOverCap` (the Cost
-over cap tab of the Delivery costs list), as they stand now whatever the period; null without
+over cap tab of the Deliveries list), as they stand now whatever the period; null without
 `ordering.order.view`, and `error` on its own when only it fails.
 
 The card (PR 2.2, `apps/admin/src/dashboard/delivery-costs-card.tsx`) sits beside Reviews and follows
@@ -557,7 +557,8 @@ without the keys. No new key: a tile shows with the key of its own figure.
 
 ## The Analytics section of the admin panel (analytics section, PR 2)
 
-`apps/admin/src/analytics/` holds the section: Sales, then Orders and Sellers (PR 3).
+`apps/admin/src/analytics/` holds the section; Sales was its first page. Finance and Marketing (PR 5)
+are described below the list.
 
 - `pages.ts` is the one list of the eight pages: icon, what opens each card, and `ready`. The menu,
   the palette and the page's own server check (`maySeeAnalyticsPage`) read it. A page opens when any
@@ -567,10 +568,13 @@ without the keys. No new key: a tile shows with the key of its own figure.
   rule `permits`. `NavItem.paletteLabelKey`: the name in the palette ("Sales analytics").
 - `renderAnalyticsPage` (server) checks the session, reads the period of the address (`?period=`,
   `from`, `to`, as the dashboard) and starts the KPI read with only the page's `sections`;
-  `AnalyticsFrame` draws the title row, the period and Export (Sales only: the daily report, its three
+  `AnalyticsFrame` draws the title row, the period and Export (the daily report, Sales only: its three
   keys). The top bar and the browser tab say "Analytics / Sales".
 - The cards are the dashboard's own, exported from `kpis.tsx` and `kpi-phase2.tsx`. New here: Refunded
   (more is worse) and Sales by category with a table (`sales.tsx`).
+- Delivery costs (PR 6) is the delivery cost report, with its own read and its own Export, so it uses
+  `renderAnalyticsShell` (session, page rule, place in the shell, period) without the KPI frame.
+  `maySeeCard` asks the rule of one card. More: docs/modules/reporting/notes.md, "the report page".
 - One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
 - Orders (PR 3, `orders.tsx`): Cancelled and Refunded are rates of what happened in the period over the
   orders paid in it, each on its own day (`operations`: `cancelRateBp`; `refunds` ÷ `ordersPaid`, worked
@@ -583,6 +587,35 @@ without the keys. No new key: a tile shows with the key of its own figure.
   sellers who still wait for a first decision, so the bar says "sellers with a decision", not all
   accounts. A figure that does not follow the period says "Now".
 - Deploy the API before the panel. With an older API the table says the change is not available.
+- Catalogue and Customers (PR 4, `catalogue.tsx`, `customers.tsx`) read only their own `sections`; no
+  API change. Catalogue: Active listings, Out of stock and Lapsed certificate (`catalog.product.view`)
+  and Certificates expiring (`certification.seller-certificate.view`) are the catalogue numbers of
+  Supply and health, one card each; they are counts of this moment, so each says "Now" and has no
+  change. Under them Searches with no results, the dashboard's own card: a text stays a plain text
+  node and the API keeps the minimum of ten searchers.
+- Customers: Shopping funnel over Abandoned carts (`ordering.order.view`) beside Reviews
+  (`reviews.settings.view`, a protected key: the Viewer role sees the first two only). With one of
+  the keys the cards it opens fill the row.
+- The Reviews card names its two changes, Average rating and Number of reviews, on the dashboard too.
+  The rating's change is hundredths of a star and is written in stars ("−0.30 stars"); it was shown as
+  a percentage before, which it is not.
+
+### Finance and Marketing pages (analytics section, PR 5)
+
+- Finance (`finance.tsx`) asks for `finance`, `payouts-on-hold` and `dispute-rate`. Cards: the
+  dashboard's own `NetCard`, then Take rate, Payouts on hold, Dispute rate and the Net revenue
+  breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
+  the marketing plan adds its cards, each with its own section name in `MARKETING_SECTIONS`.
+- Net revenue is `partial` today (only the commission has a source, `netRevenueOf` in reporting). The
+  breakdown lists the five parts by name: one without an amount says "Not recorded yet", and the
+  last row says "Not complete". The panel never adds the parts up: the total is the API's
+  `total.amount`, shown only when `total.status` is `complete`. The API sends every part as a
+  positive amount; the table puts the minus on discounts, cashback and fleet fees (`PARTS`).
+- Take rate names the parts it comes from while it is `partial` ("From commission only"). Its change
+  is in points and has no good or bad colour.
+- Payouts on hold is a count right now, so it says "Now". `KpiAllowed.disputes` (the dispute and the
+  order key) opens the dispute rate. Finance draws no card, and no placeholder while loading, for a
+  figure whose key is missing.
 
 ## Drill-down (dashboards v2, phase 2)
 
@@ -602,7 +635,7 @@ the list's constants), drops any other value and a backwards range, and encodes 
 | Revenue chart, GMV and Orders measures: a day (pointer column, Enter on the focused chart, table row) | `/orders?from=<day>&to=<day>` |
 | Revenue chart action "View orders" | `/orders?from=&to=` |
 | Work queue: Failed customer payments | `/orders?status=cancelled` |
-| Delivery costs: "View report" | `/delivery-costs?tab=report&period=<preset>`, or `period=custom&from=&to=` (the Report tab, PR 2.1; `deliveryReportHref` in `kpi-range.ts`) |
+| Delivery costs: "View report" | `/analytics/delivery-costs?period=<preset>`, or `period=custom&from=&to=` (`analyticsHref`) |
 | Delivery costs: Higher courier costs to check (above 0) | `/delivery-costs?tab=cost-over-cap` |
 
 How it is built: `ShareBar` (packages/ui) takes `href` and `linkLabel` per part; a linked legend

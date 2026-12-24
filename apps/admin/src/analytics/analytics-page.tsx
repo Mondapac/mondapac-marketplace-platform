@@ -4,8 +4,13 @@ import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { startAdminKpis } from '../dashboard/kpi-load.ts';
 import type { CardProps } from '../dashboard/kpi-parts.tsx';
-import { marketToday, selectionOf } from '../dashboard/kpi-range.ts';
-import { DEFAULT_KPI_PERIOD, allowedOf, type KpiSectionName } from '../dashboard/kpi-types.ts';
+import { marketToday, selectionOf, type KpiSelection } from '../dashboard/kpi-range.ts';
+import {
+  DEFAULT_KPI_PERIOD,
+  allowedOf,
+  type KpiPeriod,
+  type KpiSectionName,
+} from '../dashboard/kpi-types.ts';
 import { AdminShell } from '../server/admin-shell.tsx';
 import { requireSession, type AdminSession } from '../server/session.ts';
 import { localZone } from '../shared/format.ts';
@@ -20,12 +25,76 @@ export async function analyticsMetadata(pageId: AnalyticsPageId) {
   return { title: t('analytics.page-name', { page: t(`nav.analytics.${pageId}`) }) };
 }
 
+/** What a page of the section draws with: the session, and the period its address asks for. */
+export interface AnalyticsPageContext {
+  readonly session: AdminSession;
+  readonly title: string;
+  readonly selection: KpiSelection;
+  /** The Market's day now (never the viewer's): a range may end today at the latest. */
+  readonly today: string;
+  readonly zone: string;
+}
+
 /**
- * One page of the Analytics section on the server: who may open it (the menu's own rule), the period
- * in the address, the one KPI read with only the sections the page shows, and the frame around its
- * cards. The read is not awaited, so each card streams in.
+ * What every page of the Analytics section does on the server: who may open it (the menu's own
+ * rule), its place in the shell, and the period in the address.
  */
-export async function renderAnalyticsPage({
+export async function renderAnalyticsShell({
+  pageId,
+  searchParams,
+  defaultPeriod = DEFAULT_KPI_PERIOD,
+  children,
+}: {
+  readonly pageId: AnalyticsPageId;
+  readonly searchParams: AnalyticsSearchParams;
+  readonly defaultPeriod?: KpiPeriod;
+  readonly children: (page: AnalyticsPageContext) => ReactNode;
+}) {
+  const gate = await requireSession();
+  const t = await getTranslations();
+  if (gate.kind === 'unavailable') {
+    return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
+  }
+  const { session } = gate;
+  const title = t(`nav.analytics.${pageId}`);
+  const shell = {
+    session,
+    activeId: analyticsNavId(pageId),
+    title,
+    trail: [{ label: t('nav.group.analytics') }],
+  };
+  if (!maySeeAnalyticsPage(pageId, session.permissionKeys)) {
+    return (
+      <AdminShell {...shell}>
+        <PageHeader title={title} className="mb-4" />
+        <p className="text-fg-muted">{t('analytics.no-access')}</p>
+        <p className="mt-4">
+          <a className="font-medium text-link underline" href="/">
+            {t('analytics.back-home')}
+          </a>
+        </p>
+      </AdminShell>
+    );
+  }
+  const selection = selectionOf(await searchParams, defaultPeriod);
+  return (
+    <AdminShell {...shell}>
+      {children({
+        session,
+        title,
+        selection,
+        today: marketToday(session.marketTimezone),
+        zone: localZone(session.timezone, session.marketTimezone),
+      })}
+    </AdminShell>
+  );
+}
+
+/**
+ * One page of the Analytics section made of KPI cards: the one KPI read with only the sections the
+ * page shows, and the frame around its cards. The read is not awaited, so each card streams in.
+ */
+export function renderAnalyticsPage({
   pageId,
   searchParams,
   sections,
@@ -39,49 +108,24 @@ export async function renderAnalyticsPage({
   readonly mayExport?: (permissionKeys: readonly string[]) => boolean;
   readonly children: (cards: CardProps, session: AdminSession) => ReactNode;
 }) {
-  const gate = await requireSession();
-  const t = await getTranslations();
-  if (gate.kind === 'unavailable') {
-    return <LoadError message={t('identity.error.unknown')} retryLabel={t('load.retry')} />;
-  }
-  const { session } = gate;
-  const keys = session.permissionKeys;
-  const title = t(`nav.analytics.${pageId}`);
-  const shell = {
-    session,
-    activeId: analyticsNavId(pageId),
-    title,
-    trail: [{ label: t('nav.group.analytics') }],
-  };
-  if (!maySeeAnalyticsPage(pageId, keys)) {
-    return (
-      <AdminShell {...shell}>
-        <PageHeader title={title} className="mb-4" />
-        <p className="text-fg-muted">{t('analytics.no-access')}</p>
-        <p className="mt-4">
-          <a className="font-medium text-link underline" href="/">
-            {t('analytics.back-home')}
-          </a>
-        </p>
-      </AdminShell>
-    );
-  }
-  const selection = selectionOf(await searchParams, DEFAULT_KPI_PERIOD);
-  // The Market's days (never the viewer's): a range may end today at the latest.
-  const today = marketToday(session.marketTimezone);
-  const source = startAdminKpis(session, selection, today, sections);
-  return (
-    <AdminShell {...shell}>
-      <AnalyticsFrame
-        pageId={pageId}
-        source={source}
-        selection={selection}
-        today={today}
-        zone={localZone(session.timezone, session.marketTimezone)}
-        canExport={mayExport?.(keys) ?? false}
-      >
-        {children({ source, allowed: allowedOf(keys), period: selection.id }, session)}
-      </AnalyticsFrame>
-    </AdminShell>
-  );
+  return renderAnalyticsShell({
+    pageId,
+    searchParams,
+    children: ({ session, selection, today, zone }) => {
+      const keys = session.permissionKeys;
+      const source = startAdminKpis(session, selection, today, sections);
+      return (
+        <AnalyticsFrame
+          pageId={pageId}
+          source={source}
+          selection={selection}
+          today={today}
+          zone={zone}
+          canExport={mayExport?.(keys) ?? false}
+        >
+          {children({ source, allowed: allowedOf(keys), period: selection.id }, session)}
+        </AnalyticsFrame>
+      );
+    },
+  });
 }
