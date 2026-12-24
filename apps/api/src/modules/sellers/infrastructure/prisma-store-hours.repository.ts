@@ -7,9 +7,12 @@ import type {
   StoreHoursRepository,
 } from '../application/ports/store-hours.repository';
 import type { StoreHours } from '../domain/store-hours';
+import type { SpecialDay, WeeklyPeriod } from '../domain/store-schedule';
 import type { PauseReason, StoredClosedDays, StoredShortStatus } from '../domain/store-status';
 
 const MAX_IDS = 100;
+/** How often one read is tried when a save commits in the middle of it. */
+const READ_ATTEMPTS = 3;
 
 /** A `date` column as Prisma reads and writes it: that date at midnight UTC. */
 const toColumn = (date: Temporal.PlainDate): Date => new Date(`${date.toString()}T00:00:00Z`);
@@ -57,6 +60,31 @@ function closedOf(rows: readonly StatusRow[]): StoredClosedDays | null {
       };
 }
 
+interface HoursRow {
+  readonly version: number;
+  readonly hoursVersion: number;
+  readonly periods: readonly WeeklyPeriod[];
+  readonly specialDays: readonly {
+    readonly localDate: Date;
+    readonly label: string | null;
+    readonly periods: SpecialDay['periods'];
+  }[];
+  readonly statusPeriods: readonly StatusRow[];
+}
+
+const storedOf = (row: HoursRow): StoredStoreHours => ({
+  version: row.version,
+  hoursVersion: row.hoursVersion,
+  week: row.periods.length === 0 ? null : row.periods,
+  specialDays: row.specialDays.map(({ localDate, label, periods }) => ({
+    date: fromColumn(localDate),
+    label,
+    periods,
+  })),
+  shortStatus: shortOf(row.statusPeriods),
+  closedDays: closedOf(row.statusPeriods),
+});
+
 /** {@link StoreHoursRepository} on `sellers.store_hours` and the three tables under it. */
 export class PrismaStoreHoursRepository implements StoreHoursRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -67,8 +95,25 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
     from: Temporal.PlainDate,
   ): Promise<ReadonlyMap<Id<'Seller'>, StoredStoreHours>> {
     if (sellerIds.length > MAX_IDS) throw new RangeError('storeHours.findMany: at most 100 ids');
+    // One read is several statements, so a save that commits between them can show a special day of
+    // the old hours without its periods. That day must never pass for a closed one: read again.
+    for (let attempt = 1; attempt <= READ_ATTEMPTS; attempt += 1) {
+      const rows = await this.readRows(market, sellerIds, from);
+      const torn = rows.some((row) =>
+        row.specialDays.some((day) => day.closed !== (day.periods.length === 0)),
+      );
+      if (!torn) return new Map(rows.map((row) => [row.sellerId as Id<'Seller'>, storedOf(row)]));
+    }
+    throw new Error('storeHours.findMany: the special days and their periods do not agree');
+  }
+
+  private readRows(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.PlainDate,
+  ) {
     const period = { startMinute: true, lengthMinutes: true } as const;
-    const rows = await this.prisma.tx(market).sellersStoreHours.findMany({
+    return this.prisma.tx(market).sellersStoreHours.findMany({
       where: { marketId: market.marketId, sellerId: { in: [...sellerIds] } },
       select: {
         sellerId: true,
@@ -82,6 +127,7 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
           where: { localDate: { gte: toColumn(from) } },
           select: {
             localDate: true,
+            closed: true,
             label: true,
             periods: { select: period, orderBy: { startMinute: 'asc' } },
           },
@@ -103,23 +149,6 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
         },
       },
     });
-    return new Map(
-      rows.map((row) => [
-        row.sellerId as Id<'Seller'>,
-        {
-          version: row.version,
-          hoursVersion: row.hoursVersion,
-          week: row.periods.length === 0 ? null : row.periods,
-          specialDays: row.specialDays.map(({ localDate, label, periods }) => ({
-            date: fromColumn(localDate),
-            label,
-            periods,
-          })),
-          shortStatus: shortOf(row.statusPeriods),
-          closedDays: closedOf(row.statusPeriods),
-        },
-      ]),
-    );
   }
 
   async claim(

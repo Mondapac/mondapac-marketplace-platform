@@ -6,6 +6,7 @@ import {
   NO_STORE_HOURS,
   type NewStoreStatus,
 } from '../../src/modules/sellers/application/ports/store-hours.repository';
+import type { PrismaService } from '../../src/platform/persistence/prisma.service';
 import { PrismaStoreHoursRepository } from '../../src/modules/sellers/infrastructure/prisma-store-hours.repository';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -143,6 +144,44 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
     expect(await save(seller, 0, MARKET_ONLY)).toBe(false);
     expect(await save(seller, 1, MARKET_ONLY)).toBe(true);
     expect(await find(seller)).toEqual({ ...NO_STORE_HOURS, version: 2, hoursVersion: 2 });
+  });
+
+  it('never reads an open special day as closed when a save commits in the middle of a read', async () => {
+    const seller = await insertSeller();
+    await save(seller, 0, HOURS);
+    // The first read finds the days without their periods, as a save in between leaves them.
+    let reads = 0;
+    const findMany = async (args: object) => {
+      reads += 1;
+      const rows: { specialDays: object[] }[] = await persistence.service
+        .tx(market)
+        .sellersStoreHours.findMany<{ select: { specialDays: true } }>(args);
+      return reads > 1
+        ? rows
+        : rows.map((row) => ({
+            ...row,
+            specialDays: row.specialDays.map((day) => ({ ...day, periods: [] })),
+          }));
+    };
+    const service = { tx: () => ({ sellersStoreHours: { findMany } }) };
+    const torn = new PrismaStoreHoursRepository(service as unknown as PrismaService);
+    const result = await persistence.unitOfWork.run(market, async () => ({
+      ok: true as const,
+      value: (await torn.findMany(market, [seller], FROM)).get(seller)!,
+    }));
+    expect(reads).toBe(2);
+    expect(result.ok && result.value.specialDays).toEqual(HOURS.specialDays);
+  });
+
+  it('fails instead of answering when an open special day has no periods', async () => {
+    const seller = await insertSeller();
+    await save(seller, 0, MARKET_ONLY);
+    await sql.query(
+      `INSERT INTO sellers.store_special_days (market_id, tenant_id, seller_id, local_date, closed)
+       VALUES ($1, $2, $3, '2027-03-20', false)`,
+      [market.marketId, market.tenantId, seller],
+    );
+    await expect(find(seller)).rejects.toThrow('do not agree');
   });
 
   it('leaves out the special days before the date asked for', async () => {
