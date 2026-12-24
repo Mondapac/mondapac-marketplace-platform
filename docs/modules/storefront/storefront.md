@@ -427,7 +427,7 @@ popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-orde
 
 - `GET storefront/admin/popups/offers?q=&offer=<key>` (use case `storefront.list-popup-offers`, popup
   **edit** key; no promotions key needed) answers `{promotions: 'on'|'off'|'unavailable', firstOrder,
-platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-special:<id>`.
+  platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-special:<id>`.
   `platform` holds the newest 100 matching platform promotions that need no code and are not over.
 - Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
   `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
@@ -586,13 +586,13 @@ Design: popup-upgrade v3, section 7.2 (finding Y12). `apps/web/src/shell/open-la
 layer of a buyer page with three rules; the store publishes what is open as `layers`, and the popup
 and the page frame read only that. A new overlay must be added there, or it does not compile.
 
-| Layer                                                                                            | Holds a closed popup | Closes an open popup | Page behind inert |
-| ------------------------------------------------------------------------------------------------ | -------------------- | -------------------- | ----------------- |
-| Cookie bar (page content, not a layer)                                                           | yes                  | no                   | no                |
-| Mega menu panel (desktop)                                                                        | yes                  | no                   | no                |
-| Mega menu drawer, Browse, search, filters, cart, log-in, account, Deliver to, a page's dialog    | yes                  | yes                  | yes               |
-| A page window that keeps the page inert itself (enlarged product or review photo, follower gift) | yes                  | yes                  | no                |
-| Assistant chat                                                                                   | yes                  | yes                  | no                |
+| Layer | Holds a closed popup | Closes an open popup | Page behind inert |
+|---|---|---|---|
+| Cookie bar (page content, not a layer) | yes | no | no |
+| Mega menu panel (desktop) | yes | no | no |
+| Mega menu drawer, Browse, search, filters, cart, log-in, account, Deliver to, a page's dialog | yes | yes | yes |
+| A page window that keeps the page inert itself (enlarged product or review photo, follower gift) | yes | yes | no |
+| Assistant chat | yes | yes | no |
 
 - A popup closed by another layer does not count as a close: no rest starts. It does count as the
   popup of this visit, so it does not come back.
@@ -730,7 +730,8 @@ Design: popup-upgrade v3, sections 5.4, 5.6 and 5.7.
   only writes that number into this popup's own draft; it never changes another popup, and the move
   needs the usual save and approval. Popups of one priority can be passed together. The number field
   "Priority" is gone from the editor; `priority` in the API is unchanged.
-- `endsWithOffer` (flat, beside `endsAt`; column `popup_versions.ends_with_offer`, migration 20261224110000) is refused without an offer and with the first-order discount, which has no end. A
+- `endsWithOffer` (flat, beside `endsAt`; column `popup_versions.ends_with_offer`, migration
+  20261224110000) is refused without an offer and with the first-order discount, which has no end. A
   change of a draft with an offer must name it (`required`), as it must name the offer.
 - Approval reads the offer again and fixes `popups.ends_at` = the offer's end, at most 90 days after
   the start (`offerEndAt`; an offer with no end gives the 90 days). An approved version is final, so
@@ -839,7 +840,7 @@ popup window and, if wanted, its link. One migration (two sizes of the slide lib
 - **Library list**: `?shape=popup|mobile` answers only the pictures with that size; items have
   `hasPopup`.
 - **Public answer**: `layout`, and `picture: { key, popupUrl, popupSmallUrl, width, height, phone?,
-description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
+  description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
   is not served; one whose phone picture is gone shows the desktop one on phones.
 - **Site** (`PosterDialog` in `promo-popup.tsx`): at most 480px wide and 80% of the screen high; on
   phones centred, never a sheet, at most 70% high. The description is the name of the dialog and the
@@ -1316,7 +1317,6 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The best sellers shelf on an empty search (`search` slot `no-results`) is titled «Popular right now» unless the admin gave it a title; closes the title half of `FE-20261222-page-editor-offers-main-label-and-empty-search-title` (the Offers slot label stays for the admin PR).
 
 ### Page editor phase 2: sections and columns (PR 2.1, API and data, 22 Dec 2026)
-
 - `page_versions.layout` (JSONB, nullable) and `layout_revision` (integer, from 1). Per slot, a
   layout lists sections (preset `one`, `halves`, `two-thirds-one-third`, `one-third-two-thirds`,
   `thirds`, `quarters`; width, background from the Appearance palette, spacing, title, internal
@@ -1334,7 +1334,6 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
   leaves out modules of hidden sections, so an older buyer site still shows the right modules.
 - Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.
-
 ### Page editor: module options, Tiles and module pictures (PR 2.4, 22 Dec 2026)
 
 - New optional settings, all absent-means-today: banner `textPlacement` (over|beside), `textAlign`, `height`; category-circles `shape`; info-strip `view`; text-block `align` and an action button (`href` and `ctaLabel`, both or neither); image-text `imageShare`; faq `columns` (1 or 2, a number); brand-header `backdrop` picture.
@@ -1514,7 +1513,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
 - john's Q2 (22 Dec 2026): publishing a page also publishes the draft showcases it shows; each has a ticked
   checkbox in the Publish dialog that the admin can clear.
 - API: `POST storefront/admin/pages/:page/publish-with-showcases`, body `{versionNo, updatedAt, showcases:
-[{id, versionId, updatedAt}]}` (1 to 8, no repeats). Use case `storefront.publish-page-with-showcases` needs
+  [{id, versionId, updatedAt}]}` (1 to 8, no repeats). Use case `storefront.publish-page-with-showcases` needs
   both protected keys, `storefront.page.publish` and `storefront.showcase.publish`. With nothing ticked, or
   without the showcase key, the panel uses `pages/:page/publish` and publishes the page alone.
 - One write unit (`publish-page-with-showcases-flow.ts`): the certification claim terms of each ticked draft
@@ -1547,7 +1546,7 @@ PR makes the buyer site send the events and the page editor show them. No migrat
   page and the module's placement id in each event; engagement counts it only when storefront says
   that placement is served now on that page.
 - **Buyer site**: each section drawn from a module of a public page carries `block { pageId,
-placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display: contents`, no box).
+  placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display: contents`, no box).
   Shown: once per page view when half of the module was on screen; clicked: a link inside it, by the main
   or middle button. Batched like the showcase beacon (`src/storefront/block-stats.ts`): shown events wait
   1.5 s, a click goes at once, at most 20 events and 2 pages per request, nothing under Global Privacy
@@ -1614,15 +1613,12 @@ placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display:
   an alert for a late return.
 
 ## Translation of the home page, landing pages and section titles (page editor PR 5.1, 23 Dec 2026)
-
 Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-page translation above is extended, not copied.
-
 - Pages with translatable texts: information pages (`page.<key>.`, legal `legal.<key>.`), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.
 - Publishing such a page records `storefront.info-page-published.v1` as before (the type name is kept for the stored events); the same subscriber `storefront.sync-info-page-texts` re-reads the page's published version and syncs its texts. A scheduled publish goes through the same publish function.
 - Texts added: banner title, subtitle and button label (`<id>.title|subtitle|cta`), info-strip item text (`<id>.i<n>`), tile title (`<id>.t<n>`), the title of a product shelf, category circles and sellers-near-you (`<id>.title`). Section titles are `<prefix>section.<section id>.title`, from the section's stable id (an implied section's id is its placement id), so moving or reordering a section never loses its translation. Only shown sections are synced. An archived page is not synced again; its earlier texts stay in the languages module (nobody reads them, and an unarchived page syncs on its next publish). Publish, the scheduled publish and the automatic return all go through one function, so all three record the event.
 - `GET storefront/pages/:key?language=` (home) and `GET storefront/landing/:slug?language=` answer `slots` and `layout` with each Reviewed translation in place; a missing or unreadable text, a section title over 80 characters, the default language or a language not Published answers the English. The read's server-side `textPrefix` is never sent to the buyer. The buyer site passes its locale on both reads.
 - Not translated (registered): image alt texts, the preview in another language, other system pages and a landing page's SEO texts, a status hint in the section editor (`FE-20261223-page-translation-*`).
-
 ### Page editor phase 3: new page from a ready arrangement, copy a page, save as layout (PR 3.1, 23 Dec 2026)
 
 `POST storefront/admin/pages` takes an optional `startFrom`: `{kind:'arrangement', key}`, `{kind:'copy', pageId}`
