@@ -129,7 +129,9 @@ describe('a store Products tab', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
 
-    await waitFor(() => expect(screen.getByRole('link', { name: 'Item 13' })).toBeTruthy());
+    // The wait looks for the text: a by-role query names every link of the page, too slow to repeat.
+    await screen.findByText('Item 13');
+    expect(screen.getByRole('link', { name: 'Item 13' })).toBeTruthy();
     expect(loadMore).toHaveBeenCalledWith(
       expect.objectContaining({ scope: { store: 'kedron-halal' }, page: 2 }),
     );

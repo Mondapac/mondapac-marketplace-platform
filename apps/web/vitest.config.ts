@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    setupFiles: ['./test/warm-up.ts'],
     // Shared CI runners are slower and noisier than a laptop: on the Node minimum leg single tests
     // went over Vitest's 5 s default now and then. CI gets more time; locally the default stays.
     ...(process.env.GITHUB_ACTIONS ? { testTimeout: 30_000 } : {}),

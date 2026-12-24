@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Component, type ReactNode } from 'react';
@@ -192,7 +192,14 @@ const drawHome = () =>
   );
 const reads = () =>
   fetchMock.mock.calls.filter(([url]) => String(url) === '/api/memberships/me/club').length;
-const card = () => screen.findByRole('region', { name: 'Mondapac Club' });
+/**
+ * The card on the account home, once it is there. The wait looks for its class and the role is
+ * checked once after it: a by-role query reads the whole page, too slow to repeat inside a wait.
+ */
+const card = async () => {
+  await waitFor(() => expect(document.querySelector('.club-card') !== null).toBe(true));
+  return screen.getByRole('region', { name: 'Mondapac Club' });
+};
 const say = (region: HTMLElement) =>
   [...region.querySelectorAll('.club-say > *')].map((part) => part.textContent);
 
