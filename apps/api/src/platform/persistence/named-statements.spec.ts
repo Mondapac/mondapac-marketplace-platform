@@ -5,6 +5,7 @@ import {
   isApprovedStatement,
   lockStockItemsStatement,
   lockTimeoutStatement,
+  MAX_LOCKED_NET_REVENUE_ORDERS,
   MAX_LOCKED_STOCK_ITEMS,
   runNamedStatement,
   type RawRunner,
@@ -814,5 +815,62 @@ describe.each(['AU', 'ZZ'] as const)('ordering.buyer-first-with-sellers in marke
       await expect(call).rejects.toBeInstanceOf(NamedStatementRefusedError);
     }
     expect(seen).toHaveLength(0);
+  });
+});
+
+describe.each(['AU', 'ZZ'] as const)('reporting.lock-order-net-revenue in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+  const NAME = 'reporting.lock-order-net-revenue';
+
+  it('locks the rows in order id order, keyed on the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ order_id: ID(1) }, { order_id: ID(2) }]);
+    const rows = await runNamedStatement(runner, market, NAME, {
+      orderIds: [ID(2), ID(1), ID(2)],
+    });
+    expect(rows).toEqual([{ orderId: ID(1) }, { orderId: ID(2) }]);
+    expect(seen[0]!.sql).toMatch(/ORDER BY o\.order_id\s+FOR UPDATE OF o$/u);
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId, [ID(2), ID(1)]]);
+    const approved = (args: unknown, target = market, operation = '$queryRaw') =>
+      isApprovedStatement({ operation, args }, target);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    expect(approved(seen[0], market, '$executeRaw')).toBe(false);
+    const { sql } = seen[0]!;
+    const { marketId, tenantId } = market;
+    const ids = Array.from({ length: MAX_LOCKED_NET_REVENUE_ORDERS + 1 }, (_, n) => ID(n));
+    for (const values of [
+      [marketId, tenantId, ["x' OR '1"]],
+      [marketId, tenantId, []],
+      [marketId, tenantId, ids],
+      [marketId, tenantId, [ID(1)], 1],
+      [marketId, 'other', [ID(1)]],
+    ]) {
+      expect(approved({ sql, values })).toBe(false);
+    }
+    expect(approved({ sql: `${sql} NOWAIT`, values: [marketId, tenantId, [ID(1)]] })).toBe(false);
+  });
+
+  it.each([
+    ['ids-empty', []],
+    [
+      'ids-too-many',
+      Array.from({ length: MAX_LOCKED_NET_REVENUE_ORDERS + 1 }, (_, n) => ID(n + 1)),
+    ],
+    ['ids-malformed', ['not-a-uuid']],
+    ['ids-malformed', 'x' as never],
+  ])('refuses %s before any query', async (reason, orderIds) => {
+    const { runner, seen } = runnerAnswering([]);
+    await expect(runNamedStatement(runner, market, NAME, { orderIds })).rejects.toEqual(
+      new NamedStatementRefusedError(NAME, reason as never),
+    );
+    expect(seen).toHaveLength(0);
+  });
+
+  it('fails when a row is missing', async () => {
+    const { runner } = runnerAnswering([{ order_id: ID(1) }]);
+    await expect(
+      runNamedStatement(runner, market, NAME, { orderIds: [ID(1), ID(2)] }),
+    ).rejects.toEqual(new NamedStatementRefusedError(NAME, 'rows-missing'));
   });
 });

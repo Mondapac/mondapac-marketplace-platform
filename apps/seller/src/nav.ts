@@ -1,4 +1,5 @@
 import { CUSTOMERS_VIEW_PERMISSION } from './customers/types.ts';
+import { DISCOUNTS_HREF, DISCOUNTS_MANAGE } from './discounts/types.ts';
 import { PAYOUT_ACCOUNT_PATH, PAYOUT_VIEW_PERMISSION } from './payout/types.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
 import { SELLER_QUEUES } from './work-queue/queues.ts';
@@ -58,6 +59,15 @@ export const sellerNav: NavConfig = {
       href: '/offers',
       group: 'catalogue',
       anyOf: ['catalog.own-product.view'],
+    },
+    {
+      id: 's_discounts',
+      icon: 'zap',
+      labelKey: 'nav.discounts',
+      keywordsKey: 'nav.discountsWords',
+      href: DISCOUNTS_HREF,
+      group: 'catalogue',
+      anyOf: [DISCOUNTS_MANAGE],
     },
     {
       id: 's_import',

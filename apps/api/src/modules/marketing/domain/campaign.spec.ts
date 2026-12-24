@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
+import { NOTHING_SPENT } from './budget';
 import {
   budgetGrows,
   budgetNeedsProof,
@@ -33,6 +34,7 @@ const RECORD: CampaignRecord = {
   zones: [],
   status: 'PLANNED',
   currency: 'AUD',
+  spend: NOTHING_SPENT,
   version: 1,
   createdByAccountId: '01990000-0000-7000-8000-000000000002' as Id<'Account'>,
   createdAt: at('2026-12-01T00:00:00Z'),

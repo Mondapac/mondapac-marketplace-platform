@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-paused-edit-stays-paused",
+  "area": "seller",
+  "title": "Keep a discount the seller paused paused after its approval",
+  "desc": "When a seller edits a discount it paused itself and the edit needs approval, the approval puts the discount on sale. It should stay paused until the seller resumes it, and the resume must still respect the approval rules.",
+  "src": "Security review of PR 2279 (marketing plan 0.6)",
+  "date": "2026-12-24",
+  "trig": "Before promotions are switched on for sellers in a Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

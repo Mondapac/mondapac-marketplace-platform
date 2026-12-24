@@ -28,7 +28,8 @@ function useCommon(id: 'with-orders' | 'gmv-per-seller' | 'approved' | 'at-risk'
   };
 }
 
-const approvedOf = (widget: Widget<SellerCounts> | null): number | null =>
+/** How many sellers are approved now; null when the read failed or the keys are missing. */
+export const approvedOf = (widget: Widget<SellerCounts> | null): number | null =>
   widget?.kind === 'ok' ? (widget.value.stateCounts?.approved ?? null) : null;
 
 /** Sellers with a paid order in the period, beside how many are approved now (its own keys). */

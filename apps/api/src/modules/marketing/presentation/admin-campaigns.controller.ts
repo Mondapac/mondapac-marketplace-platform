@@ -41,6 +41,7 @@ import { CLOCK } from '../../../platform/clock/clock.module';
 import { CreateCampaign } from '../application/use-cases/create-campaign.use-case';
 import { DeleteCampaign } from '../application/use-cases/delete-campaign.use-case';
 import { EditCampaign } from '../application/use-cases/edit-campaign.use-case';
+import { EndCampaign } from '../application/use-cases/end-campaign.use-case';
 import { ScheduleCampaign } from '../application/use-cases/schedule-campaign.use-case';
 import { SetCampaignPromotions } from '../application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from '../application/use-cases/unschedule-campaign.use-case';
@@ -90,6 +91,7 @@ export class AdminCampaignsController {
     private readonly edit: EditCampaign,
     private readonly schedule: ScheduleCampaign,
     private readonly unschedule: UnscheduleCampaign,
+    private readonly end: EndCampaign,
     private readonly remove: DeleteCampaign,
     private readonly setPromotions: SetCampaignPromotions,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -257,6 +259,36 @@ export class AdminCampaignsController {
     const { expectedVersion } = bodyOf(request, requestBody, ['expectedVersion']);
     const result = await this.unschedule.execute(context, { campaignId, expectedVersion });
     return this.body(settle(this.#logger, 'marketing.unschedule-route', context, result));
+  }
+
+  @Post(':id/end')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'End a running campaign now (admin manager)',
+    description:
+      'Needs marketing.campaign.manage. Its promotions go on by their own terms. Audited.',
+  })
+  @ApiHeader(DOCS.csrf)
+  @ApiParam(ID)
+  @ApiBody({ type: CampaignVersionRequest })
+  @ApiOkResponse({ type: CampaignBody })
+  @ApiBadRequestResponse(DOCS.invalid)
+  @ApiUnauthorizedResponse(DOCS.unauthenticated)
+  @ApiForbiddenResponse(DOCS.denied)
+  @ApiNotFoundResponse(DOCS.notFound)
+  @ApiConflictResponse(CONFLICT)
+  @ApiServiceUnavailableResponse(DOCS.unavailable)
+  async postEnd(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('id') campaignId: string,
+    @Body() requestBody: unknown,
+  ): Promise<CampaignBody> {
+    noStore(response);
+    const { expectedVersion } = bodyOf(request, requestBody, ['expectedVersion']);
+    const result = await this.end.execute(context, { campaignId, expectedVersion });
+    return this.body(settle(this.#logger, 'marketing.end-route', context, result));
   }
 
   @Put(':id/promotions')

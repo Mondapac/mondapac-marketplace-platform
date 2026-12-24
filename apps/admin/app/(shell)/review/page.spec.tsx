@@ -33,10 +33,15 @@ vi.mock('../../../src/server/admin-shell.tsx', () => ({
   AdminShell: ({ children }: { readonly children: ReactNode }) => <main>{children}</main>,
 }));
 vi.mock('../../../src/catalog/review-queue-view.tsx', () => ({
-  ReviewQueueView: (props: Readonly<Record<string, string>>) => (
+  ReviewQueueView: (props: Readonly<Record<string, unknown>>) => (
     <p
       data-testid="view"
-      {...Object.fromEntries(Object.entries(props).map(([k, v]) => [`data-${k}`, v]))}
+      {...Object.fromEntries(
+        Object.entries(props).map(([k, v]) => [
+          `data-${k}`,
+          typeof v === 'string' ? v : JSON.stringify(v),
+        ]),
+      )}
     >
       view
     </p>
@@ -96,6 +101,54 @@ describe('review queue page', () => {
     expect(screen.queryByTestId('view')).toBeNull();
     expect(screen.getByText(messages.catalog.queue['no-access'])).toBeTruthy();
     expect(screen.getByRole('link', { name: messages.catalog.review['back-home'] })).toBeTruthy();
+  });
+
+  describe('the promotions of sellers', () => {
+    const MANAGE = 'promotions.promotion.manage';
+    const COUNT = 'promotions/admin/reviews/count';
+    const open = async (keys: string[], count: object, type?: string) => {
+      mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });
+      mocks.get.mockImplementation((path: string) =>
+        Promise.resolve(path === COUNT ? count : { kind: 'ok', body: { listPaging: 'pages' } }),
+      );
+      render(await ReviewQueuePage(search(type === undefined ? {} : { type })));
+      return screen.queryByTestId('view');
+    };
+    const ok = { kind: 'ok', body: { open: 3 } };
+
+    it('have their tab, with the open count, for who manages promotions', async () => {
+      const view = await open([VIEW, MANAGE], ok, 'promotion');
+      expect(view?.getAttribute('data-tab')).toBe('promotion');
+      expect(view?.getAttribute('data-promotions')).toBe('{"open":3}');
+      expect(view?.getAttribute('data-products')).toBe('true');
+    });
+
+    it('are the only tab without catalog.product.view, whatever the URL names', async () => {
+      const view = await open([MANAGE], ok);
+      expect(view?.getAttribute('data-tab')).toBe('promotion');
+      expect(view?.getAttribute('data-products')).toBe('false');
+    });
+
+    it('have no tab where promotions are off, and none for another admin', async () => {
+      const off = await open([VIEW, MANAGE], { kind: 'not-found' }, 'promotion');
+      expect(off?.getAttribute('data-tab')).toBe('revision');
+      expect(off?.getAttribute('data-promotions')).toBe('null');
+      cleanup();
+      mocks.get.mockClear();
+      const other = await open([VIEW], ok, 'promotion');
+      expect(other?.getAttribute('data-tab')).toBe('revision');
+      expect(mocks.get).not.toHaveBeenCalledWith(COUNT);
+    });
+
+    it('leave nothing to see without products while promotions are off', async () => {
+      expect(await open([MANAGE], { kind: 'not-found' })).toBeNull();
+      expect(screen.getByText(messages.catalog.queue['no-access'])).toBeTruthy();
+    });
+
+    it('keep their tab, without a number, when the count cannot be read now', async () => {
+      const view = await open([VIEW, MANAGE], { kind: 'unavailable' });
+      expect(view?.getAttribute('data-promotions')).toBe('{"open":null}');
+    });
   });
 
   it('shows an error when the session cannot be read', async () => {

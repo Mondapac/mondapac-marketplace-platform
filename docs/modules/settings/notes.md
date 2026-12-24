@@ -325,8 +325,9 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   listings) show to every admin today; hide a tab an admin may not view and keep the row on
   no-access and load-error screens.
 - Values are never empty: an unset link is the text `none`. Migration `settings_value_length` raised
-  the `market_settings` and history value limit from 64 to 400 characters (its down.sql cannot run
-  once the insert-only history holds a longer value).
+  the `market_settings` and history value limit from 64 to 400 characters, and
+  `marketing_campaign_budget` to 1,000 (the list of alert kinds); a down.sql cannot run once the
+  insert-only history holds a longer value.
 - Audit: the switches use `settings.market-setting.changed`; links and the ABN use
   `settings.market-text-setting.changed` (only "set or not set", never the text; the text is on the
   history row).

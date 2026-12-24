@@ -51,6 +51,15 @@ export class PromotionListRowBody {
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({
     nullable: true,
+    type: String,
+    format: 'uuid',
+    description:
+      'The entry of the review queue that waits for a decision; null for a caller without ' +
+      'promotions.promotion.manage.',
+  })
+  openReviewId!: string | null;
+  @ApiProperty({
+    nullable: true,
     type: PromotionListMoneyBody,
     description: 'Null for a caller without promotions.promotion.manage.',
   })
@@ -98,6 +107,7 @@ const rowBody = (row: PromotionListRow): PromotionListRowBody => ({
   endsAt: row.endsAt?.toString() ?? null,
   usesCount: row.usesCount,
   createdAt: row.createdAt.toString(),
+  openReviewId: row.openReviewId,
   money:
     row.money === null
       ? null
