@@ -27,6 +27,7 @@ const AU: AcceptanceRules = {
   businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
   readyGraceHours: 24,
   reminderMinutes: 10,
+  storeHoursEnabled: false,
 };
 const ZZ: AcceptanceRules = {
   enabled: true,
@@ -37,6 +38,7 @@ const ZZ: AcceptanceRules = {
   businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '17:00' },
   readyGraceHours: 36,
   reminderMinutes: 0,
+  storeHoursEnabled: false,
 };
 const at = (text: string) => Temporal.Instant.from(text);
 const local = (text: string, zone: string) =>

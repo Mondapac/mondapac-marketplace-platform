@@ -2964,7 +2964,25 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         businessHours: { days: [1, 2, 3, 4, 5, 6], open: '09:00', close: '18:00' },
         readyGraceHours: 24,
         reminderMinutes: 10,
+        storeHoursEnabled: false,
       });
+    });
+
+    it("reads the switch of the stores' own hours strictly: on only when stored as on (ADR-0064)", async () => {
+      const code = 'order-acceptance-store-hours';
+      const stored = (value: string) =>
+        store.rows.set(`${market.marketId}/${code}`, {
+          code,
+          value,
+          version: 1,
+          updatedAt: T0,
+          updatedBy: ADMIN,
+        });
+      stored('on');
+      expect((await facade().orderAcceptance(system()))?.storeHoursEnabled).toBe(true);
+      expect((await facade().orderAcceptance(anonymous))?.storeHoursEnabled).toBe(true);
+      stored('maybe');
+      expect(await facade().orderAcceptance(system())).toBeNull();
     });
 
     it('hands the same answer to a buyer or a visitor at checkout through the public twin', async () => {
@@ -3038,6 +3056,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         businessHours: { days: [1, 2, 3, 4, 5], open: '08:30', close: '18:00' },
         readyGraceHours: 48,
         reminderMinutes: 5,
+        storeHoursEnabled: false,
       });
     });
 
@@ -3073,6 +3092,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       ['a time without minutes', { code: 'order-acceptance-opens', value: '9' }],
       ['a time past midnight', { code: 'order-acceptance-closes', value: '24:00' }],
       ['a setting of another page', { code: 'list-paging', value: 'prev-next' }],
+      [
+        'the store hours switch, which no page sets before PR 1.7',
+        { code: 'order-acceptance-store-hours', value: 'on' },
+      ],
     ])('refuses %s and saves nothing', async (_name, change) => {
       const refused = await saveAcceptance({ changes: [{ ...change, expectedVersion: 0 }] });
       expect(!refused.ok && refused.error.code).toBe('validation.failed');

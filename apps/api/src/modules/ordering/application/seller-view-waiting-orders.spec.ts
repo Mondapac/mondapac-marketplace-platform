@@ -48,6 +48,7 @@ const RULES: AcceptanceRules = {
   businessHours: { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' },
   readyGraceHours: 24,
   reminderMinutes: 10,
+  storeHoursEnabled: false,
 };
 const group = (
   method: WaitingOrdersOfMethod['method'],
