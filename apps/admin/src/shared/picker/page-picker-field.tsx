@@ -3,7 +3,14 @@
 import type { SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { PickerField, serverOf, type PickerFieldProps } from './picker-field.tsx';
-import { LOOKUP_CHUNK, SEARCH_SIZE, useRowSource, type PickerReads } from './picker-lookup.ts';
+import { shortId } from '../short-id.ts';
+import {
+  LOOKUP_CHUNK,
+  SEARCH_SIZE,
+  useRowSource,
+  type PickerReads,
+  type RowSource,
+} from './picker-lookup.ts';
 
 /** One page of the buyer site a link may go to (`GET storefront/admin/link-pages`). */
 export interface LinkPage {
@@ -37,6 +44,22 @@ export const MENU_PAGES: PickerReads<LinkPage> = {
     }`,
 };
 
+/** What stands in for the title of a page that is not known: its key, or the end of its id. */
+const nameOf = (ref: string): string => {
+  const key = ref.slice(ref.indexOf(':') + 1);
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(key) ? shortId(key) : key;
+};
+
+/** The landing pages alone, each by its page id. */
+export const LANDING_PAGES: PickerReads<LinkPage> = {
+  idOf: (page) => page.key,
+  lookupPath: (ids) => LINK_PAGES.lookupPath(ids.map((id) => `landing-page:${id}`)),
+  // Only landing pages live under /l/, so nothing typed asks for them alone.
+  searchPath: (text) =>
+    `storefront/admin/link-pages?pageSize=50&q=${encodeURIComponent(text === '' ? '/l/' : text)}`,
+};
+export const isLandingPage = (page: LinkPage): boolean => page.kind === 'landing-page';
+
 /**
  * Pages of the buyer site an admin picks by name: fixed site pages, information pages and landing
  * pages in one list, each with its kind, its address and a note when buyers cannot open it now.
@@ -44,7 +67,6 @@ export const MENU_PAGES: PickerReads<LinkPage> = {
  */
 export function PagePickerField({
   reads = LINK_PAGES,
-  accepts = () => true,
   ...field
 }: Omit<PickerFieldProps, 'kind' | 'source'> & {
   /** Which pages: those a link may go to, or {@link MENU_PAGES}. A constant. */
@@ -52,13 +74,27 @@ export function PagePickerField({
   /** Leaves out the pages the caller may not use. */
   readonly accepts?: (page: LinkPage) => boolean;
 }) {
+  return <PageRowsPickerField {...field} reads={reads} rows={useRowSource(field.ids, reads)} />;
+}
+
+/** {@link PagePickerField} for a caller that holds the rows, to name the pages itself too. */
+export function PageRowsPickerField({
+  reads,
+  rows,
+  accepts = () => true,
+  ...field
+}: Omit<PickerFieldProps, 'kind' | 'source'> & {
+  /** What `rows` was read with. */
+  readonly reads: PickerReads<LinkPage>;
+  readonly rows: RowSource<LinkPage>;
+  readonly accepts?: (page: LinkPage) => boolean;
+}) {
   const t = useTranslations('picker');
-  const rows = useRowSource(field.ids, reads);
   const optionOf = (ref: string, page = rows.rowOf(ref)): SearchSelectOption =>
     page === null
       ? {
           value: ref,
-          label: t('page.unnamed', { name: ref.slice(ref.indexOf(':') + 1) }),
+          label: t('page.unnamed', { name: nameOf(ref) }),
           ...(rows.isMissing(ref) ? { note: t('not-live') } : {}),
         }
       : {

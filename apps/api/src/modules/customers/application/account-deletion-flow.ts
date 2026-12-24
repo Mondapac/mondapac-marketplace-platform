@@ -510,6 +510,11 @@ export async function executeAccountDeletions(
         failed += 1;
         continue;
       }
+      const uncounted = await deps.memberships.forgetBuyer(context, request.accountId);
+      if (!uncounted.ok) {
+        failed += 1;
+        continue;
+      }
       // The buyer's own rows first, in a READ COMMITTED unit of its own: the address-book lock is
       // taken first, and each delete then sees every row a writer that held the lock committed (a
       // serializable unit takes its snapshot before it waits for the lock, so it would miss one).

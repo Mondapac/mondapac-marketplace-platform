@@ -10,8 +10,8 @@ import { PRODUCT_SCOPES } from '../domain/product';
 // The request and answer of the admin product bulk action (catalog design 9.2c).
 
 export class AdminProductSelectorDto {
-  @ApiPropertyOptional({ enum: ADMIN_PRODUCT_VIEWS, description: 'The tab; default active.' })
-  view?: string;
+  @ApiProperty({ enum: ADMIN_PRODUCT_VIEWS, description: 'The tab.' })
+  view!: string;
 
   @ApiPropertyOptional({ description: 'Up to 100 characters; as the list reads `q`.' })
   q?: string;

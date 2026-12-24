@@ -89,6 +89,13 @@ export {
   type PromotionPopupOffers,
 } from './popup-offers';
 export type { PopupOfferRef } from '../domain/popups';
+// The numbers of the popups list (popup upgrade PR 3.6): engagement registers as their source.
+export {
+  POPUP_STATS,
+  type PopupSpanCounts,
+  type PopupStatsRegistry,
+  type PopupStatsSource,
+} from './popup-stats';
 // The offers buyer-site slides follow (slider PR 1.5): promotions and search register as sources.
 export {
   SITE_OFFERS,

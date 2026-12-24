@@ -236,6 +236,8 @@ describe.each([['AU'], ['ZZ']] as const)('review request mail in market %s', (co
             goods: 1000n,
             refundedGoods: 0n,
             succeededRefundedGoods: 0n,
+            paidGoods: 1100n,
+            paidGoodsRefunds: [],
             exclusiveSeller: false,
             placedAt: known.deliveredAt.subtract({ hours: 24 }),
             deliveredAt: known.deliveredAt,

@@ -70,6 +70,42 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
   status, retiring a plan and changing its rank need their own column grants and audit actions.
 
+## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
+
+Counts from the first real order, whether or not the club is on. Nothing shows it yet: PR 0.2's
+condition evaluator is the first reader.
+
+- **`memberships.club_counted_orders`**: one row per delivered seller order (unique per Market) with
+  what the buyer paid for the goods (after every discount, tax included, no delivery fee), what was
+  refunded of it and the part of the refund that is kept for the level. Rows are copied from the
+  orders, never incremented. The fields of a delivery never change; the refunded amounts only grow.
+- **Sources.** `ordering.seller-order-delivered.v1` (a collected pickup too) and
+  `ordering.refund-succeeded.v1` only say "read this seller order again", so a repeated event or a
+  refund before its delivery is harmless and there is no inbox. `memberships.reconcile-club-orders`
+  (hourly, at worker start too, one Market per run) starts a walk over the deliveries of the last 92
+  days once a day and goes on with an unfinished one from its page (`club_counting_sweeps`); the
+  first walk is the backfill. It logs counts, and the ids of rows that say something the orders
+  cannot (`memberships.order-counting.mismatch`), which it leaves alone.
+- **Never counted:** delivery fees, cancelled or undelivered orders, and anything that is not an
+  order (passes). There is no test order in ordering; if one is ever added, its facts must refuse it.
+- **An order counts once**, at the delivery that brings its delivered parts to the plan's minimum
+  together (`purchaseTotals`). Days are calendar days of the program's zone, today included
+  (`countingWindow`). A$30, 90 days and the zone are arguments from the plan's data, not constants.
+- **Two totals** (`PurchaseTotals`): `earned` takes every refund out (to reach a level, or to keep it
+  for the next period); `holding` leaves in refunds for a fault of the seller or the delivery, so
+  they never take a level away. Fault: not received, damaged, wrong item, not as described, cancelled
+  by the seller, or lost by the carrier, asked at or after the delivery. Every other reason lowers
+  both, a platform error with reason `other` too (the plan names only the seller and the delivery).
+- **For PR 0.2:** `readPurchaseTotals(deps, market, accountId, window, minimumOrder)` in
+  `application/counting/counting-flow.ts`.
+- **Wiring.** memberships never imports ordering (ordering imports promotions, which will ask
+  memberships). `MembershipsOrderEventsModule` binds the ports to ordering's
+  `deliveredSellerOrderFacts` and `deliveredPaidGoods` and to identity's `customerAccountExists`;
+  until then every answer is "unavailable" and events are retried.
+- **Erasure.** The customers deletion job calls `MembershipsPrivacyFacade.forgetBuyer`, which deletes
+  the buyer's rows. An event or a walk that runs meanwhile looks at the account before and after its
+  write, so it cannot bring them back.
+
 ## Deferred
 
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
@@ -77,3 +113,7 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   built: design v5.2, phase 0).
 - FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and stop writing it.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.
+- FE-20261224-club-counted-orders-retention: delete counted orders older than the longest period.
+- FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.
+- FE-20261224-club-counting-batch-account-check: one read for the accounts of a page, and a warning for
+  orders without a recorded amount (today only a count in the job's log).

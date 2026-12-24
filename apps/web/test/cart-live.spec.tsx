@@ -222,6 +222,66 @@ describe('the real cart', () => {
     });
   });
 
+  describe('the GST line of a guest', () => {
+    const withTax = (amount: string | null, quantity: number) => ({
+      ...cartBody(line(quantity)),
+      includedTax: amount === null ? null : aud(amount),
+    });
+    const gst = () => within(main()).queryByText('Includes GST')?.nextElementSibling ?? null;
+
+    it("shows the server's figure, not a share of the total", () => {
+      renderLive(liveCartOf(withTax('91', 2), null));
+      expect(gst()?.textContent).toBe('A$0.91');
+    });
+
+    it('shows a zero for a cart of GST-free goods', () => {
+      renderLive(liveCartOf(withTax('0', 2), null));
+      expect(gst()?.textContent).toBe('A$0.00');
+    });
+
+    it('has no line when the server gives no figure, or is too old to send one', () => {
+      renderLive(liveCartOf(withTax(null, 2), null));
+      expect(gst()).toBeNull();
+      cleanup();
+      renderLive(liveCartOf(cartBody(line(2)), null));
+      expect(gst()).toBeNull();
+    });
+
+    it('shows no old figure after a change: a placeholder, then the new one', async () => {
+      let answer: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      answers['PUT cart/items/' + LINE] = ok({ lineId: LINE, quantity: 3, changed: true });
+      answers['GET cart'] = ok(withTax('137', 3));
+      renderLive(liveCartOf(withTax('91', 2), null));
+      const send = fetchMock.getMockImplementation()!;
+      fetchMock.mockImplementation(async (url, init) => {
+        if (init?.method === 'PUT') await held;
+        return send(url, init);
+      });
+      try {
+        fireEvent.click(await screen.findByRole('button', { name: 'Increase quantity' }));
+        await waitFor(() => expect(shownQuantity()).toBe('3'));
+        expect(gst()?.textContent).toBe('');
+        expect(gst()?.querySelector('.sk')).not.toBeNull();
+        answer();
+        await waitFor(() => expect(gst()?.textContent).toBe('A$1.37'));
+      } finally {
+        fetchMock.mockImplementation(send);
+      }
+    });
+
+    it('drops the line when the changed cart cannot be read', async () => {
+      answers['PUT cart/items/' + LINE] = ok({ lineId: LINE, quantity: 3, changed: true });
+      answers['GET cart'] = { status: 503, body: { code: 'access.unavailable' } };
+      renderLive(liveCartOf(withTax('91', 2), null));
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Increase quantity' }));
+
+      await waitFor(() => expect(shownQuantity()).toBe('3'));
+      await waitFor(() => expect(gst()).toBeNull());
+    });
+  });
+
   it('reads the cart in the browser when the server could not', async () => {
     answers['GET cart'] = ok(cartBody(line(1)));
     renderLive(null);

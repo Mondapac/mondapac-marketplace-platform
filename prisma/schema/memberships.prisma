@@ -3,8 +3,8 @@
 // the admin overrides that give one seller an entitlement for a while (the assistant's pilot
 // sellers); and, from the plan builder (ADR-0063), programs, plans, plan versions and offers as data.
 // Until the contract step both are written: `plan_entitlements` keeps today's per-key versions, the
-// live plan version answers. A seller with no row is on the default plan (Starter). Every model is named Memberships<Name> and mapped to its
-// table with @@map. The CHECKs, the trigger and the grants are hand-written in the migration.
+// live plan version answers. A seller with no row is on the default plan (Starter). Every model is
+// named Memberships<Name> and mapped to its table with @@map. The CHECKs, the trigger and the grants are hand-written in the migration.
 
 /// What one plan of the Market gives for one entitlement key (today only `assistant.seller`). No
 /// row: the plan has no such entitlement (off). The value's shape belongs to the key and is checked
@@ -213,5 +213,55 @@ model MembershipsPlanOffer {
 
   @@unique([marketId, planVersionId, position])
   @@map("plan_offers")
+  @@schema("memberships")
+}
+
+
+/// The buyer club's order counting (membership plan v5.2 section 6): one row per delivered seller
+/// order with a recorded paid amount, copied from ordering by its events and the daily compare,
+/// never incremented. A buyer's level reads it. Personal spend data: the rows go with the account
+/// (the customers deletion job), and nothing but ids and amounts is kept.
+model MembershipsClubCountedOrder {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  /// ordering's seller order; counted at most once in the Market.
+  sellerOrderId      String   @map("seller_order_id") @db.Uuid
+  orderId            String   @map("order_id") @db.Uuid
+  accountId          String   @map("account_id") @db.Uuid
+  /// When it was delivered or collected; never changes.
+  deliveredAt        DateTime @map("delivered_at") @db.Timestamptz(6)
+  currency           String   @db.Char(3)
+  /// The goods as paid: after every discount, tax included, no delivery fee; never changes.
+  paidGoodsMinor     BigInt   @map("paid_goods_minor")
+  /// Refunded of the goods so far; only grows, at most `paid_goods_minor` (CHECK).
+  refundedGoodsMinor BigInt   @map("refunded_goods_minor")
+  /// The part refunded for a fault of the seller or the delivery, which never lowers a level the
+  /// buyer holds; only grows, at most `refunded_goods_minor` (CHECK).
+  refundKeptMinor    BigInt   @map("refund_kept_minor")
+  countedAt          DateTime @map("counted_at") @db.Timestamptz(6)
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@id([marketId, sellerOrderId])
+  @@index([marketId, accountId, deliveredAt])
+  @@map("club_counted_orders")
+  @@schema("memberships")
+}
+
+/// Where the daily compare of `club_counted_orders` with the delivered orders stands: one row per
+/// Market, overwritten by each new walk. The first walk is the backfill.
+model MembershipsClubCountingSweep {
+  marketId           String    @id @map("market_id") @db.VarChar(8)
+  tenantId           String    @map("tenant_id")
+  startedAt          DateTime  @map("started_at") @db.Timestamptz(6)
+  /// The walk covers deliveries from `window_from` up to, not including, `window_to`.
+  windowFrom         DateTime  @map("window_from") @db.Timestamptz(6)
+  windowTo           DateTime  @map("window_to") @db.Timestamptz(6)
+  /// The last seller order done, both or neither (CHECK).
+  afterDeliveredAt   DateTime? @map("after_delivered_at") @db.Timestamptz(6)
+  afterSellerOrderId String?   @map("after_seller_order_id") @db.Uuid
+  /// Null while pages are left.
+  finishedAt         DateTime? @map("finished_at") @db.Timestamptz(6)
+
+  @@map("club_counting_sweeps")
   @@schema("memberships")
 }

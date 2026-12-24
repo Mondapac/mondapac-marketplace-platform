@@ -91,6 +91,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // popup route reads a UUID only (see ALLOWED_WITH_ID).
     'storefront/admin/popups',
     'storefront/admin/popups/counts',
+    // The popups of a span of days and where they overlap (query: `from`, `to`).
+    'storefront/admin/popups/calendar',
     'storefront/admin/popups/export',
     // The offers a popup may advertise, for the editor's picker (query: `q`, `offer`: a key like
     // `first-order` or `promotion:<id>`).
@@ -1932,6 +1934,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
+  'storefront/admin/popups/calendar': ['from', 'to'],
   'storefront/admin/popups/offers': ['q', 'offer'],
   'storefront/admin/slide-images': ['before'],
   'storefront/admin/popups/export': [
@@ -2947,6 +2950,11 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
+  // A span of instants, as `Date.toISOString` writes them (strict).
+  'storefront/admin/popups/calendar': {
+    from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/,
+    to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/,
   },
   // The popup of the editor, or the popups of a list page, and a span of UTC days (strict).
   'engagement/admin/popup-stats': {
@@ -4588,6 +4596,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'engagement/admin/showcase-stats',
   // The slider numbers: a bad id or day refuses, never reads other sliders or days.
   'engagement/admin/slider-stats',
+  // The popup calendar: a bad instant refuses, never answers other days.
+  'storefront/admin/popups/calendar',
   // The popup numbers: a bad id or day refuses, never reads other popups or days.
   'engagement/admin/popup-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
@@ -4618,7 +4628,12 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'sellers/admin/:id/activity/export',
   // Business activities v2 phase 3: a bad `ids` or filter refuses, never widens the file.
   'sellers/admin/activity-requests/export',
+  // The Products export: a bad `ids` or filter refuses, never exports the whole tab.
+  'catalog/admin/products/export',
 ]);
+
+/** Strict targets that also refuse a key they do not know: it may be a filter the relay lacks. */
+const CLOSED_QUERY_TARGETS: ReadonlySet<string> = new Set(['catalog/admin/products/export']);
 
 /** The query keys a DELETE of a page route may carry. */
 const pageDeleteKeys = (target: string): Readonly<Record<string, RegExp>> | undefined =>
@@ -4643,7 +4658,12 @@ function strictQueryRefusal(method: string, target: string, requestUrl: string):
   if (method !== 'GET' || strict === null) return null;
   const shapes = QUERY_SHAPES[strict] ?? {};
   const source = new URL(requestUrl).searchParams;
-  for (const key of QUERY_KEYS[strict] ?? QUERY_KEYS_WITH_ID[strict] ?? []) {
+  const known = QUERY_KEYS[strict] ?? QUERY_KEYS_WITH_ID[strict] ?? [];
+  if (CLOSED_QUERY_TARGETS.has(strict)) {
+    const unknown = [...source.keys()].find((key) => !known.includes(key));
+    if (unknown !== undefined) return unknown;
+  }
+  for (const key of known) {
     const values = source.getAll(key);
     const value = values[0];
     if (value === undefined) continue;

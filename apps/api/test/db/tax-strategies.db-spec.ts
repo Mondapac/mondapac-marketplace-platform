@@ -1,10 +1,16 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import type { TaxDependencies } from '../../src/modules/tax/application/tax-dependencies';
+import { IncludedTaxPreview } from '../../src/modules/tax/application/use-cases/included-tax-preview.use-case';
+import { ConfigTaxPolicy } from '../../src/modules/tax/infrastructure/config-tax-policy';
 import { PrismaStrategyRepository } from '../../src/modules/tax/infrastructure/prisma-strategy.repository';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
-import { TEST_MARKETS } from '../support/test-config';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
   marketOf,
@@ -17,6 +23,7 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 // switch on and off, remove; at most one active strategy per Market (the partial unique index);
 // the value CHECKs; and never a read across Markets.
 
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-10-16T10:00:00Z');
 const CHECK = '23514';
 // Prisma reports a violated unique index as P2002.
@@ -106,6 +113,49 @@ describe.each(TEST_MARKETS)('tax strategy store in market %s (database)', (code)
 
     expect(await value(market, () => strategies.remove(market, id))).toBe(true);
     expect(await value(market, () => strategies.find(market, id))).toBeNull();
+  });
+
+  it("gives a guest's cart the included tax of the strategy in force, read as stored", async () => {
+    const policy = new ConfigTaxPolicy(markets);
+    const settings = policy.settings(market)!;
+    const taxed = settings.categoryCodes[0]!;
+    const free = settings.categoryCodes.at(-1)!;
+    const preview = new IncludedTaxPreview(
+      createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) }),
+      { unitOfWork: db.unitOfWork, strategies, policy } as unknown as TaxDependencies,
+    );
+    const included = (...codes: string[]) =>
+      preview.execute(testCallContext(market, 'anonymous'), {
+        lines: codes.map((categoryCode) => ({ amount: 1100n, categoryCode })),
+      });
+    const rate = BigInt(settings.defaultRateBps);
+    const inside = (2n * 1100n * rate + 10_000n + rate) / (2n * (10_000n + rate));
+
+    // No active strategy: the Market's built-in flat rate, for every category.
+    expect(await included(taxed, free)).toEqual(ok({ tax: 2n * inside }));
+
+    const id = ids.next<'TaxStrategy'>();
+    await value(market, async () => {
+      await strategies.insert(market, {
+        id,
+        name: 'By category',
+        params: {
+          kind: 'by-category',
+          defaultRateBps: settings.defaultRateBps,
+          categoryRatesBps: { [free]: 0 },
+        },
+        createdAt: T0,
+        updatedBy: by,
+      });
+      await strategies.activate(market, id, stamp(1));
+    });
+    expect(await included(taxed, free)).toEqual(ok({ tax: inside }));
+    expect(await included(free)).toEqual(ok({ tax: 0n }));
+
+    await value(market, async () => {
+      await strategies.deactivateAll(market, stamp(2));
+      await strategies.remove(market, id);
+    });
   });
 
   it('keeps at most one active strategy per Market', async () => {
