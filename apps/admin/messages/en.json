@@ -15432,6 +15432,14 @@
           "issue": "issue an agent join code"
         }
       },
+      "certification": {
+        "type": {
+          "self-approve": "approve this certificate type yourself"
+        },
+        "type-approval-rule": {
+          "change": "change whether new certificate types need a second admin"
+        }
+      },
       "languages": {
         "language": {
           "publish": "publish a buyer language"

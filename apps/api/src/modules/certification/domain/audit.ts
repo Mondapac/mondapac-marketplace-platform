@@ -1,7 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
 import { ISSUER_REQUEST_OUTCOME_VALUES, SUBMISSION_KINDS } from './events';
-import { PROPOSAL_SUBJECTS } from './registry';
+import { DECISION_MODES, PROPOSAL_SUBJECTS } from './registry';
 
 // The audited actions of certification's admin review (design 11; AC 22), registered at boot with
 // `registerAuditActions('certification', CERTIFICATION_AUDIT_ACTIONS)` and written through the
@@ -251,12 +251,29 @@ export const TypeReactivationRequestedAudit = defineAuditAction({
   after: { proposalId: auditField.id(), reasonGiven: auditField.boolean() },
 });
 
+/** The audit target type of the Market's type approval rule: one per Market. */
+export const TYPE_APPROVAL_RULE_TARGET = 'certification.type-approval-rule';
+
+/**
+ * How an approved type proposal was decided. `single-admin` is the proposer's own approval: the
+ * session and time of the two-step code that allowed it are named, and they are null for a
+ * second admin. The reason stays on the proposal, encrypted.
+ */
+const typeDecisionAfter = {
+  proposalId: auditField.id(),
+  proposalVersion: auditField.integer(),
+  decisionMode: auditField.enumOf(DECISION_MODES),
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.optional(auditField.id()),
+  stepUpVerifiedAt: auditField.optional(auditField.instant()),
+} as const;
+
 /** A second admin approved the reactivation; the type is active again (design 3.6; H1). */
 export const TypeReactivationApprovedAudit = defineAuditAction({
   action: 'certification.type.reactivation-approved',
   targetType: CERTIFICATION_TYPE_TARGET,
   actors: ['authenticated'],
-  after: { proposalId: auditField.id() },
+  after: typeDecisionAfter,
 });
 
 /**
@@ -293,12 +310,30 @@ export const TypeProposalRevisedAudit = defineAuditAction({
   },
 });
 
-/** A second admin approved a proposed type; it is active (FE-091; H1). */
+/** A proposed type was approved; it is active (FE-091; H1). `decisionMode` says by whom. */
 export const TypeCreatedAudit = defineAuditAction({
   action: 'certification.type.created',
   targetType: CERTIFICATION_TYPE_TARGET,
   actors: ['authenticated'],
-  after: { proposalId: auditField.id(), revisionId: auditField.id() },
+  after: { ...typeDecisionAfter, revisionId: auditField.id() },
+});
+
+/**
+ * An admin changed the Market's rule "New certificate types need a second admin", with the
+ * two-step code that allowed it. Only a real change is recorded.
+ */
+export const TypeApprovalRuleChangedAudit = defineAuditAction({
+  action: 'certification.type-approval-rule.changed',
+  targetType: TYPE_APPROVAL_RULE_TARGET,
+  targetId: auditField.enumOf(['market'] as const),
+  actors: ['authenticated'],
+  before: { secondAdminRequired: auditField.boolean() },
+  after: {
+    secondAdminRequired: auditField.boolean(),
+    version: auditField.integer(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
 });
 
 /** An issuer was added to the registry, `proposed` (design 3.5). */
@@ -638,6 +673,7 @@ export const CERTIFICATION_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Obj
   TypeProposedAudit,
   TypeProposalRevisedAudit,
   TypeCreatedAudit,
+  TypeApprovalRuleChangedAudit,
   IssuerCreatedAudit,
   IssuerSeededAudit,
   IssuerActivatedAudit,

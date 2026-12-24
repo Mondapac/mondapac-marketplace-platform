@@ -619,3 +619,12 @@ CERT-04: each Market may have a checked-in starting list of issuers. The worker 
 as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
 unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
 section "Starting list of issuers".
+
+### Change log: one admin may create or reactivate a type (2026-12-24)
+
+Owner decision (24 December 2026, Q2 of the certificate structure design). H1 changes for two subjects
+only: while the Market's new rule "New certificate types need a second admin" is off (default on),
+the admin who proposed a new type or a type's reactivation may approve it alone, with a reason and
+a two-step code given for that one proposal. Easing a type's conditions, a claim policy, an issuer's
+reactivation and product certificates still need a second admin. Details: `notes.md`, section "One
+admin creates or reactivates a type". Security review (Hassan): CERT-* enforcement path.

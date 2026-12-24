@@ -13,6 +13,7 @@ import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -113,6 +114,7 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
     const outbox = new MemoryOutbox();
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
+      stepUp: new SubjectStepUp(),
       registry,
       cipher,
       audit,

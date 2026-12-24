@@ -25,6 +25,22 @@ export class ReasonedVersionRequest extends VersionRequest {
   reason?: string;
 }
 
+export class TypeApprovalRequest extends VersionRequest {
+  @ApiPropertyOptional({
+    description:
+      'Required when the proposer approves their own proposal (selfApproval is set on the ' +
+      'pending proposal), refused otherwise; at most 500 characters, stored only encrypted.',
+  })
+  reason?: string;
+}
+
+export class TypeApprovalRuleRequest {
+  @ApiProperty({ description: 'false lets a proposer approve their own type.' })
+  secondAdminRequired!: boolean;
+  @ApiProperty({ description: 'The version as it was read; 0 while never changed.' })
+  version!: number;
+}
+
 // The review parts of the type and claim-policy saves (Admin Inbox › System requests, area
 // certification).
 
@@ -71,6 +87,19 @@ class AccountRefView {
   @ApiProperty({ format: 'uuid' }) accountId!: string;
 }
 
+export class TypeApprovalRuleView {
+  @ApiProperty() secondAdminRequired!: boolean;
+  @ApiProperty({ description: '0 while the Market has never changed the rule.' }) version!: number;
+  @ApiProperty({ nullable: true, type: String }) updatedAt!: string | null;
+  @ApiProperty({ type: AccountRefView, nullable: true }) updatedBy!: AccountRefView | null;
+}
+
+class SelfApprovalView {
+  @ApiProperty({ description: 'The action to ask a two-step code for.' }) actionKey!: string;
+  @ApiProperty({ description: 'The subject to give with that code, sent back as it is.' })
+  subject!: string;
+}
+
 class ChangeReasonView {
   @ApiProperty({ enum: ['given', 'erased'] }) state!: string;
   @ApiPropertyOptional({ description: 'Admin text, shown as plain text.' }) text?: string;
@@ -104,6 +133,14 @@ export class RelaxationProposalView {
   @ApiProperty({ nullable: true, type: String }) decidedAt!: string | null;
   @ApiProperty() version!: number;
   @ApiProperty({ type: ProposalActionsView }) actions!: ProposalActionsView;
+  @ApiProperty({
+    type: SelfApprovalView,
+    nullable: true,
+    description:
+      'Set when the reader may approve their own proposal: the approval then needs a reason and ' +
+      'a two-step code given for this action and subject.',
+  })
+  selfApproval!: SelfApprovalView | null;
 }
 
 const CONTENT_SCHEMA = {

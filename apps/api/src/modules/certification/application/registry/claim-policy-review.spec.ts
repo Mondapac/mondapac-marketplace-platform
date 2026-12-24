@@ -17,6 +17,7 @@ import {
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -101,6 +102,7 @@ describe.each(['AU', 'ZZ'] as const)('claim policy reviews in market %s', (code)
       policies,
       catalog,
       cipher: new FakeRegistryCipher(),
+      stepUp: new SubjectStepUp(),
       audit,
       outbox,
       clock,

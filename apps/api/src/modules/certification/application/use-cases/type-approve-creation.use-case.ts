@@ -1,14 +1,22 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type StepUpRefusal,
+  type UseCaseGate,
+} from '../../../../platform/authz';
 import { CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
 import { TypeCreatedAudit } from '../../domain/audit';
 import { CertificationTypeActivated } from '../../domain/events';
 import {
   approveTypeCreation,
+  changeReasonIn,
+  DEFAULT_TYPE_APPROVAL_RULE,
   type ProposalProblem,
   type TypeCreationProblem,
 } from '../../domain/registry';
+import { approveTypeProposal } from '../registry/approve-type-proposal';
 import type { StoredTypeRevision } from '../ports/registry.repository';
 import {
   adminOf,
@@ -24,8 +32,10 @@ import {
 export interface TypeApproveCreationInput {
   readonly typeId: unknown;
   readonly proposalId: unknown;
-  /** The proposal's version the second admin read. */
+  /** The proposal's version the approving admin read. */
   readonly version: unknown;
+  /** Required when the proposer approves alone, refused otherwise; at most 500 characters. */
+  readonly reason?: unknown;
 }
 
 export interface TypeApproveCreationOutput {
@@ -40,6 +50,7 @@ export type TypeApproveCreationFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'proposal.not-found' }
   | { readonly code: 'conflict.stale' }
+  | StepUpRefusal
   | ProposalProblem
   | TypeCreationProblem
   | ValidationFailure;
@@ -47,7 +58,9 @@ export type TypeApproveCreationFailure =
 /**
  * `type.approve-creation` (new-type design 2, 5; FE-091; H1): a second admin with
  * `certification.type.edit`, not the proposer (`review.second-admin-required`), makes a proposed
- * type active. The admin approves exactly what they read: a proposal the proposer has since
+ * type active; while the Market's rule "New certificate types need a second admin" is off, the
+ * proposer may do it alone with a reason and a two-step code (`approveTypeProposal`). The admin
+ * approves exactly what they read: a proposal the proposer has since
  * replaced (`superseded`, after an edit) or one whose type no longer points at the revision it was
  * based on answers `conflict.stale`, never `review.proposal-closed`. One unit: the status under
  * the type's version, the proposal `approved` under its version, audit `certification.type.created`,
@@ -87,6 +100,8 @@ export class TypeApproveCreation extends UseCase<
     if (proposalId === null) return invalid('proposalId', 'format');
     const version = versionIn(input.version);
     if (!version.ok) return err(version.error);
+    const reason = changeReasonIn(input.reason);
+    if (!reason.ok) return invalid('reason', reason.code);
     const { deps } = this;
     const { market } = context;
     const now = deps.clock.now();
@@ -106,25 +121,26 @@ export class TypeApproveCreation extends UseCase<
         // An edit by the proposer replaced this proposal: what this admin read is not what
         // would go live.
         if (proposal.state === 'superseded') return err({ code: 'conflict.stale' } as const);
-        const next = approveTypeCreation(type.status, proposal, admin.accountId);
-        if (!next.ok) return err(next.error);
+        const rule = (await deps.registry.typeApprovalRule(market)) ?? DEFAULT_TYPE_APPROVAL_RULE;
+        const mode = approveTypeCreation(type.status, proposal, admin.accountId, rule);
+        if (!mode.ok) return err(mode.error);
         if (proposal.version !== version.value) return err({ code: 'conflict.stale' } as const);
         if (type.publishedRevisionId !== proposal.basedOnRevisionId) {
           return err({ code: 'conflict.stale' } as const);
         }
         const revisionId = proposal.basedOnRevisionId as StoredTypeRevision['id'];
-        // Lock order: the type row, then its proposal (as for the reactivation).
-        await deps.registry.setTypeStatus(market, typeId, 'active', type.version);
-        await deps.registry.closeProposal(market, {
-          id: proposalId,
-          expectedVersion: version.value,
-          state: 'approved',
-          decidedByAccountId: admin.accountId,
-          decidedAt: now,
+        const decided = await approveTypeProposal(deps, context, {
+          proposal,
+          type,
+          mode: mode.value,
+          reason: reason.value,
+          accountId: admin.accountId,
+          now,
         });
+        if (!decided.ok) return err(decided.error);
         await deps.audit.record(
           context,
-          TypeCreatedAudit.entry(typeId, { after: { proposalId, revisionId } }),
+          TypeCreatedAudit.entry(typeId, { after: { ...decided.value, revisionId } }),
         );
         await deps.outbox.append(context, [
           CertificationTypeActivated.record({

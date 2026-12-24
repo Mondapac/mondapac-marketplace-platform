@@ -13,6 +13,7 @@ import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -97,6 +98,7 @@ describe.each(['AU', 'ZZ'] as const)('type revision reviews in market %s', (code
     let marketLocales: readonly string[] = locales;
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
+      stepUp: new SubjectStepUp(),
       registry,
       cipher: new FakeRegistryCipher(),
       audit,

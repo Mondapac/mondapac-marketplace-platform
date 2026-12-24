@@ -381,15 +381,34 @@ model CertificationRelaxationProposal {
   state                             String
   proposerAccountId                 String    @map("proposer_account_id") @db.Uuid
   proposedAt                        DateTime  @map("proposed_at") @db.Timestamptz(6)
-  /// A second admin: never the proposer (H1).
+  /// Never the proposer (H1), except in a `single-admin` decision.
   decidedByAccountId                String?   @map("decided_by_account_id") @db.Uuid
   decidedAt                         DateTime? @map("decided_at") @db.Timestamptz(6)
   changeReasonCiphertext            String?   @map("change_reason_ciphertext")
+  /// second-admin | single-admin. single-admin: the proposer approved their own new type or type
+  /// reactivation while the Market's type approval rule was off (CHECK).
+  decisionMode                      String    @default("second-admin") @map("decision_mode")
+  /// single-admin only, and required there: the reason, under the proposal's own key (CE8).
+  decisionReasonCiphertext          String?   @map("decision_reason_ciphertext")
   version                           Int
   createdAt                         DateTime  @map("created_at") @db.Timestamptz(6)
 
   @@unique([marketId, id])
   @@map("relaxation_proposals")
+  @@schema("certification")
+}
+
+/// The Market's rule "New certificate types need a second admin". No row: a second admin is needed.
+/// Not the `certification` area of system-requests' review policy.
+model CertificationTypeApprovalRule {
+  marketId            String   @id @map("market_id") @db.VarChar(8)
+  tenantId            String   @map("tenant_id")
+  secondAdminRequired Boolean  @map("second_admin_required")
+  version             Int
+  updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId  String   @map("updated_by_account_id") @db.Uuid
+
+  @@map("type_approval_rules")
   @@schema("certification")
 }
 

@@ -42,6 +42,11 @@ export const EXPERT_REFERENCE_LABELS = Object.freeze({
 
 export const CHANGE_REASON_LABEL = fieldLabel('certification.registry-change.reason');
 
+/** The reason of a proposer's own approval, under the same key as the proposal's change reason. */
+export const DECISION_REASON_LABEL = fieldLabel(
+  'certification.relaxation-proposal.decision-reason',
+);
+
 /**
  * A manufacturer certificate's number (data design 3.15, 3.16; slice 14), under the Market's
  * platform subject, one label per column; and the purpose of a revision's `content_hash`.
