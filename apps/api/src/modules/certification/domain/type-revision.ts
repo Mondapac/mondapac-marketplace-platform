@@ -402,9 +402,10 @@ function settingRelaxes(
 
 /**
  * The differences between the published revision and a proposed one, computed from the two
- * revisions (data design 3.20: the diff is never stored). Settings first, then dropped and added
+ * revisions (data design 3.20: the diff is never stored). Settings first, then the kind and required
+ * of each changed requirement, then dropped and added
  * locales, then per locale its name, description, guide and terms (removed, then added), then the
- * requirements and the limits. Terms compare
+ * limits and the wording of the requirements. Terms compare
  * after the matcher's normalisation, as {@link classifyTypeRevision} does; `relaxes` is that same
  * rule per line. `verificationMode` never differs (H1).
  */
@@ -423,6 +424,8 @@ export function typeRevisionDiff(
       });
     }
   }
+  const requirements = requirementsDiff(requirementsOf(before), requirementsOf(after));
+  entries.push(...requirements.rules);
   const beforeLocales = Object.keys(before.locales).sort();
   const afterLocales = Object.keys(after.locales).sort();
   for (const locale of beforeLocales) {
@@ -477,8 +480,9 @@ export function typeRevisionDiff(
       }
     }
   }
-  entries.push(...requirementsDiff(requirementsOf(before), requirementsOf(after)));
+  // Before the wording: a review request keeps a limited number of paths.
   entries.push(...limitsDiff(limitsOf(before), limitsOf(after)));
+  entries.push(...requirements.texts);
   return entries;
 }
 
