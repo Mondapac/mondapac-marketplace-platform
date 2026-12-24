@@ -592,12 +592,11 @@ function cellsOf(column: PromotionExportColumn, row: PromotionListRow): readonly
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/require-await -- the file builder reads an async source
 async function* inBatches(
   header: readonly ExportCell[],
   rows: readonly (readonly ExportCell[])[],
 ): AsyncGenerator<readonly (readonly ExportCell[])[]> {
-  yield [header];
+  yield await Promise.resolve([header]);
   for (let at = 0; at < rows.length; at += EXPORT_BATCH) yield rows.slice(at, at + EXPORT_BATCH);
 }
 

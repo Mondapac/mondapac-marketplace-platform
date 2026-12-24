@@ -86,9 +86,9 @@ function answers(
 ) {
   call.mockImplementation((method, path) => {
     const target = String(path);
-    if (method !== 'GET') return Promise.resolve(command(method, target)) as never;
-    if (target.startsWith('lists/')) return Promise.resolve(ok({ items: [] })) as never;
-    if (target.includes('/counts')) return Promise.resolve(ok(counts)) as never;
+    if (method !== 'GET') return Promise.resolve(command(method, target));
+    if (target.startsWith('lists/')) return Promise.resolve(ok({ items: [] }));
+    if (target.includes('/counts')) return Promise.resolve(ok(counts));
     return Promise.resolve(
       ok({
         items: rows,
@@ -98,7 +98,7 @@ function answers(
         paging: 'pages',
         hasNext: false,
       }),
-    ) as never;
+    );
   });
 }
 const commands = () => call.mock.calls.filter(([method]) => method !== 'GET');
@@ -382,13 +382,12 @@ describe('the page of one promotion', () => {
   });
 
   it('refuses a budget below what is used, then saves minor units and reads the page again', async () => {
-    call.mockImplementation(
-      (method) =>
-        Promise.resolve(
-          method === 'GET'
-            ? ok(detail({ budgetMinor: '400000', budgetUse: { percent: 42, level: 'ok' } }))
-            : ok({}),
-        ) as never,
+    call.mockImplementation((method) =>
+      Promise.resolve(
+        method === 'GET'
+          ? ok(detail({ budgetMinor: '400000', budgetUse: { percent: 42, level: 'ok' } }))
+          : ok({}),
+      ),
     );
     page(detail());
     fireEvent.click(screen.getByRole('button', { name: 'Change budget…' }));
@@ -459,7 +458,7 @@ describe('the page of one promotion', () => {
           },
         ],
         next: null,
-      }) as never,
+      }),
     );
     page(detail(), 'activity');
     expect(await screen.findByText('Budget: $1,000.00 → $2,000.00')).toBeTruthy();
@@ -469,7 +468,7 @@ describe('the page of one promotion', () => {
   });
 
   it('counts single-use codes, and pages the credits of a referral', async () => {
-    call.mockResolvedValue(ok({ total: 500, used: 120, maxPerPromotion: 10000 }) as never);
+    call.mockResolvedValue(ok({ total: 500, used: 120, maxPerPromotion: 10000 }));
     page(detail({ type: 'BATCH_CODE' }), 'codes');
     expect(await screen.findByText('380')).toBeTruthy();
     cleanup();
@@ -486,16 +485,15 @@ describe('the page of one promotion', () => {
       settledAt: null,
       ...patch,
     });
-    call.mockImplementation(
-      (_method, path) =>
-        Promise.resolve(
-          String(path).includes('cursor=next-1')
-            ? ok({
-                items: [credit('f2', { status: 'FAILED', failureCode: 'order-refunded' })],
-                nextCursor: null,
-              })
-            : ok({ items: [credit('f1')], nextCursor: 'next-1' }),
-        ) as never,
+    call.mockImplementation((_method, path) =>
+      Promise.resolve(
+        String(path).includes('cursor=next-1')
+          ? ok({
+              items: [credit('f2', { status: 'FAILED', failureCode: 'order-refunded' })],
+              nextCursor: null,
+            })
+          : ok({ items: [credit('f1')], nextCursor: 'next-1' }),
+      ),
     );
     page(detail({ type: 'CASHBACK' }), 'credits');
     fireEvent.click(await screen.findByRole('button', { name: 'Show older credits' }));

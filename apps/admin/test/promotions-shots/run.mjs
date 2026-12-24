@@ -68,11 +68,16 @@ for (const [name, scenario, ready, act, whole] of views) {
     await page.getByText(ready).first().waitFor();
     await act(page);
     const wide = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      () =>
+        globalThis.document.documentElement.scrollWidth -
+        globalThis.document.documentElement.clientWidth,
     );
     if (wide > 0) problems.push(`${name} at ${width}: ${wide}px wider than the window`);
     for (const scheme of ['light', 'dark']) {
-      await page.evaluate((s) => document.documentElement.setAttribute('data-theme', s), scheme);
+      await page.evaluate(
+        (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
+        scheme,
+      );
       await page.waitForTimeout(250);
       await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`), fullPage: whole });
     }
