@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotions-ends-date-filter",
+  "area": "admin",
+  "title": "Filter the Promotions list by end date",
+  "desc": "The list sorts by end date but has no Ends filter (for example: ends in the next 7 days). The list, counts, export and saved-filter parser need an endsFrom and endsTo pair.",
+  "src": "Marketing plan PR 0.3",
+  "date": "2026-12-24",
+  "trig": "More promotions run at once than fit on one page sorted by end",
+  "prio": "پایین",
+  "status": "موکول"
+}

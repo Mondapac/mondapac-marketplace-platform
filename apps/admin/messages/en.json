@@ -33956,7 +33956,7 @@
       "level": {
         "ok": "{percent} used",
         "warning": "{percent} used, running low",
-        "used-up": "{percent} used, all gone"
+        "used-up": "{percent} used"
       }
     },
     "done": {
