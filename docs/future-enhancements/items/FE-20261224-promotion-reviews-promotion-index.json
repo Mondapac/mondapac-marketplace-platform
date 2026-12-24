@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-reviews-promotion-index",
+  "area": "infra",
+  "title": "Index promotion reviews by promotion",
+  "desc": "The latest rejection of a promotion and the seller filter of the review queue read promotions.promotion_reviews without an index of their own. Add one on (market_id, promotion_id), and check the plan of the seller filter, when the table grows.",
+  "src": "Marketing plan PR 0.5, database review",
+  "date": "2026-12-24",
+  "trig": "promotions.promotion_reviews passes about 50,000 rows, or the review queue or a seller's discount page gets slow",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -296,6 +296,13 @@ export class OwnOfferController {
       'it), no duplicates. The other filters still apply; an id that is not one of the seller ' +
       'listed Offers is simply absent.',
   })
+  @ApiQuery({
+    name: 'productIds',
+    required: false,
+    description:
+      'List mode: only the Offers on these products, by the same rules as `offerIds`. A product ' +
+      'the seller has no listed Offer on is simply absent.',
+  })
   @ApiOkResponse({ type: OwnOfferList })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({

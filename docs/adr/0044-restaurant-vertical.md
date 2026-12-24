@@ -10,6 +10,8 @@ activity; switching `Eat` off lets placed orders finish; out-of-radius restauran
 pickup; a missed accept deadline counts as a seller cancellation). Sources in the Project folder:
 `design/restaurants/restaurants-one-account-plan-fa.html` and
 `reviews/2026-11-04-pr678-owner-answers.md`.
+**Amended by:** ADR-0064 (2026-12-24; supersedes decision 4: hours and store status belong to
+`sellers` for every seller, the restaurant vertical adds only last order time and cooking time).
 **Builds on:** ADR-0001 decisions 1 and 5 (extension points, no vertical name in core),
 ADR-0043 (the `Eat` section of the buyer site and the section key in core).
 **Relates to:** ADR-0012 (PREPARED offers always need a seller certificate), ADR-0018 decision 3
@@ -54,7 +56,7 @@ architecture, not implemented).
    time zone (ADR-0005), and compared at read time through the injected Clock: it is sold out
    while the current trading day is that date. A trading day is the opening period it started
    in, so a restaurant open past midnight is not reset mid-service. No reset job is needed.
-4. **Opening hours and preparation time** are restaurant data owned by the restaurant vertical,
+4. *(Superseded by ADR-0064, 2026-12-24.)* **Opening hours and preparation time** are restaurant data owned by the restaurant vertical,
    never columns in the core seller table. The architecture names seller custom attributes
    (SEL-20) for this; SEL-20 is P2 and not built, so package R3 decides between SEL-20 and a
    table owned by `verticals/restaurant/`, with a database-designer sign-off. The data is:

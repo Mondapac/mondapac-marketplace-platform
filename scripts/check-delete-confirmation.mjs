@@ -45,6 +45,7 @@ export const ASKED_BY = {
     'apps/admin/src/customers/group-members-dialog.tsx',
   'apps/admin/src/customers/customers-saved.tsx': 'packages/ui/src/list/saved-filter-dialogs.tsx',
   'apps/admin/src/customers/group-chips.tsx': 'apps/admin/src/customers/group-members-dialog.tsx',
+  'apps/admin/src/marketing/campaign-commands.ts': 'apps/admin/src/marketing/campaign-dialogs.tsx',
   'apps/admin/src/orders/orders-saved-views.tsx':
     'packages/ui/src/list-views/saved-view-dialogs.tsx',
   'apps/admin/src/sales/sales-saved-views.tsx': 'packages/ui/src/list-views/saved-view-dialogs.tsx',

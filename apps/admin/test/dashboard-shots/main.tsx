@@ -30,8 +30,9 @@ import type {
   MarketTargetKpis,
   SameDayShare,
 } from '../../src/dashboard/kpi-types.ts';
-import type { AdminDashboardData } from '../../src/dashboard/types.ts';
-import type { WorkQueueAnswer } from '../../src/work-queue/queues.ts';
+import { HIGHLIGHTS, THIN_HIGHLIGHTS } from '../../src/dashboard/highlights.fixture.ts';
+import { dashboardSections } from '../../src/dashboard/sections.ts';
+import { mayHaveWorkQueue, type WorkQueueAnswer } from '../../src/work-queue/queues.ts';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'full';
 const selection: KpiSelection =
@@ -387,7 +388,6 @@ const deliveryKpis: DeliveryCostsKpis = {
   history: { finished: true, completeFrom: null },
   costsToCheck: { status: 'ok', count: 2 },
 };
-const none = { waiting: 0, unknown: 0, notRecorded: 0, notCounted: 0 };
 const lastRow: Partial<AdminKpis> = {
   reviews: {
     status: 'ok',
@@ -407,25 +407,6 @@ const lastRow: Partial<AdminKpis> = {
     },
   },
   deliveryCosts: { status: 'ok', kpis: deliveryKpis },
-};
-const deliveryOf = (parts: Partial<DeliveryCostsKpis>): Partial<AdminKpis> => ({
-  deliveryCosts: { status: 'ok', kpis: { ...deliveryKpis, ...parts } },
-});
-/** The states of the delivery costs card (`?s=dc-…`). */
-const deliveryStates: Record<string, Partial<AdminKpis>> = {
-  'dc-empty': deliveryOf({
-    deliveries: 0,
-    averageCost: null,
-    notInResult: none,
-    costsToCheck: { status: 'ok', count: 0 },
-  }),
-  'dc-history': deliveryOf({
-    previousDeliveries: 0,
-    history: { finished: false, completeFrom: day(10) },
-    costsToCheck: { status: 'error' },
-  }),
-  'dc-failed': { deliveryCosts: { status: 'error' } },
-  'dc-alone': { reviews: null },
 };
 const phase2Failed: Partial<AdminKpis> = {
   marketTarget: { status: 'error' },
@@ -558,21 +539,19 @@ const partial: AdminKpis = {
   },
 };
 const picked =
-  scenario in deliveryStates
-    ? { ...base, ...deliveryStates[scenario] }
-    : scenario === 'p2-thin'
-      ? { ...base, ...phase2Thin }
-      : scenario === 'p2-failed'
-        ? { ...base, ...phase2Failed }
-        : scenario === 'empty'
-          ? empty
-          : scenario === 'sparse'
-            ? sparse
-            : scenario === 'thin'
-              ? thin
-              : scenario === 'partial'
-                ? partial
-                : base;
+  scenario === 'p2-thin'
+    ? { ...base, ...phase2Thin }
+    : scenario === 'p2-failed'
+      ? { ...base, ...phase2Failed }
+      : scenario === 'empty'
+        ? empty
+        : scenario === 'sparse'
+          ? sparse
+          : scenario === 'thin'
+            ? thin
+            : scenario === 'partial'
+              ? partial
+              : base;
 const kpis: KpiResult =
   selection.id === 'custom' &&
   validateRange({ from: selection.from, to: selection.to, today: '2026-11-23' }).length > 0
@@ -633,15 +612,6 @@ const queue = {
             q('catalog.pending-offers', 'review', 128, 0, 24),
           ],
 } as unknown as WorkQueueAnswer;
-const data = {
-  workQueue: { kind: 'ok', value: queue },
-  sellers: null,
-  holds: null,
-  offers: null,
-  accounts: null,
-  orders: null,
-} as unknown as AdminDashboardData;
-
 const EVERY_KEY = [
   'ordering.order.view',
   'commission-payouts.settlement.view',
@@ -666,6 +636,19 @@ const EVERY_KEY = [
 // `net-not-ready`, `net-failed` and `holds-failed`; Marketing `p2-thin` and `p2-failed`;
 // Orders and Sellers `ops-failed` (the order figures); Sellers `counts-failed` (the sellers list).
 const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
+/** The keys of the seeded Viewer role that open a card of these pages (platform-roles.seed.ts). */
+const VIEWER_KEYS = [
+  'ordering.order.view',
+  'commission-payouts.settlement.view',
+  'commission-payouts.dispute.view',
+  'sellers.seller.view',
+  'identity.seller-access.view',
+  'catalog.product.view',
+  'certification.seller-certificate.view',
+  'settings.monthly-revenue-target.view',
+  'pricing.price-hold.view',
+  'payments.connected-account.view',
+];
 const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
   'money-only': ['commission-payouts.settlement.view'],
   'orders-only': ['ordering.order.view'],
@@ -675,6 +658,10 @@ const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
   'reviews-only': ['reviews.settings.view'],
   'disputes-only': ['ordering.order.view', 'commission-payouts.dispute.view'],
   'dc-report-only': ['reporting.delivery-report.view'],
+  // The seeded Viewer role's keys that open a card .
+  viewer: VIEWER_KEYS,
+  // A role without one dashboard card.
+  'no-card': ['notifications.support-contact.view'],
 };
 const analyticsKeys = SOME_KEYS[scenario] ?? EVERY_KEY;
 // Finance: today the API has a source for the commission only.
@@ -830,16 +817,20 @@ function PanelShell({ children }: { readonly children: ReactNode }) {
             panelName={t('panel.name')}
             items={visibleNavItems(adminNav, new Set(analyticsKeys))}
             groups={adminNav.groups ?? []}
-            activeId={`analytics-${analytics ?? ''}`}
+            activeId={analytics === null ? 'home' : `analytics-${analytics}`}
             label={label}
-            openGroups={['analytics']}
+            openGroups={analytics === null ? [] : ['analytics']}
           />
         }
         topbar={
           <Topbar
-            pageTitle={label(`nav.analytics.${analytics ?? ''}`)}
-            trail={[{ label: t('nav.group.analytics') }]}
-            trailLabel={t('nav.breadcrumb')}
+            {...(analytics === null
+              ? { pageTitle: t('nav.home') }
+              : {
+                  pageTitle: label(`nav.analytics.${analytics}`),
+                  trail: [{ label: t('nav.group.analytics') }],
+                  trailLabel: t('nav.breadcrumb'),
+                })}
             hidePhoneTitle
           />
         }
@@ -857,7 +848,7 @@ const analyticsCards = {
 };
 /** The counts of the sellers list, as the Sellers page reads them. */
 const sellerCounts: SellerCountsSource =
-  analyticsKeys !== EVERY_KEY || kpis.kind === 'invalid'
+  !analyticsKeys.includes('identity.seller-access.view') || kpis.kind === 'invalid'
     ? null
     : scenario === 'loading'
       ? new Promise<never>(() => undefined)
@@ -955,27 +946,78 @@ const kpiPageView = (
   </PanelShell>
 );
 
+// The dashboard (no `?page=`): each session gets what the API would answer it, by its keys. `loading`,
+// `tile-failed` (one highlight and the target failed), `all-failed` (the whole read failed).
+const asked = new Set<string>(dashboardSections(analyticsKeys));
+const FIELDS = {
+  sales: 'sales',
+  orders: 'orders',
+  deliveryCosts: 'delivery-costs',
+  sellers: 'sellers',
+  catalogue: 'catalogue',
+  customers: 'customers',
+  marketing: 'marketing',
+  finance: 'finance',
+} as const;
+const allHighlights = {
+  ...(scenario === 'thin' || scenario === 'empty' ? THIN_HIGHLIGHTS : HIGHLIGHTS),
+  ...(scenario === 'tile-failed' ? { deliveryCosts: { status: 'error' as const } } : {}),
+};
+const homeKpis = (value: AdminKpis): AdminKpis => ({
+  ...value,
+  operations: asked.has('operations') ? value.operations : null,
+  finance: asked.has('finance') ? value.finance : null,
+  marketTarget: !asked.has('market-target')
+    ? null
+    : scenario === 'tile-failed'
+      ? { status: 'error' }
+      : (value.marketTarget ?? null),
+  highlights: Object.fromEntries(
+    Object.entries(FIELDS).map(([field, page]) => [
+      field,
+      asked.has(`highlight-${page}`) ? allHighlights[field as keyof typeof FIELDS] : null,
+    ]),
+  ) as unknown as NonNullable<AdminKpis['highlights']>,
+});
+const never = new Promise<never>(() => undefined);
+const homeSource =
+  asked.size === 0
+    ? null
+    : scenario === 'loading'
+      ? never
+      : scenario === 'all-failed'
+        ? ({ kind: 'error' } as const)
+        : kpis.kind === 'ok'
+          ? { ...kpis, value: homeKpis(kpis.value) }
+          : kpis;
+const dashboardView = (
+  <PanelShell>
+    <AdminDashboard
+      title="Dashboard"
+      data={{
+        workQueue: !mayHaveWorkQueue(analyticsKeys)
+          ? null
+          : scenario === 'loading'
+            ? never
+            : { kind: 'ok', value: queue },
+        sellerCounts,
+      }}
+      zone="Australia/Brisbane"
+      permissionKeys={analyticsKeys}
+      csrfToken="shots"
+      kpis={homeSource}
+      selection={selection}
+      today="2026-11-23"
+    />
+  </PanelShell>
+);
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
-    {analytics !== null ? (
-      analytics === 'delivery-costs' ? (
-        deliveryView
-      ) : (
-        kpiPageView
-      )
-    ) : (
-      <main className="mx-auto max-w-[1200px] p-4 md:p-6">
-        <AdminDashboard
-          title="Dashboard"
-          data={data}
-          zone="Australia/Brisbane"
-          permissionKeys={EVERY_KEY}
-          csrfToken="shots"
-          kpis={kpis}
-          selection={selection}
-          today="2026-11-23"
-        />
-      </main>
-    )}
+    {analytics === null
+      ? dashboardView
+      : analytics === 'delivery-costs'
+        ? deliveryView
+        : kpiPageView}
   </NextIntlClientProvider>,
 );

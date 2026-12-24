@@ -33,6 +33,8 @@ import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastr
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
+import type { ReviewSearch } from '../../src/modules/promotions/application/ports/review-queue.repository';
+import type { OwnPromotionView } from '../../src/modules/promotions/application/views';
 import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infrastructure/prisma-review-queue.repository';
 import {
   PrismaFirstOrderSettingsRepository,
@@ -511,6 +513,33 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(await review('MAYBE')).toBe(CHECK);
     });
 
+    it('keeps a rejection reason on a rejected review only, from the closed list, with its note', async () => {
+      const statement = promotionSql({
+        type: 'SELLER_SALE',
+        funding: 'SELLER',
+        owner_seller_id: ids.next<'Seller'>(),
+        budget_minor: null,
+      });
+      await sql.query(...statement);
+      const review = (status: string, reason: string | null, note: string | null) =>
+        state(
+          sql.query(
+            `INSERT INTO promotions.promotion_reviews (id, market_id, tenant_id, promotion_id, seller_id, reason, status, opened_at, decided_at, decided_by_account_id, rejection_reason, rejection_note)
+             VALUES ($1, $2, 'default', $3, $4, 'NEW_SELLER', $5, now(), now(), $6, $7, $8)`,
+            [ids.next(), mk, statement[1][0], ids.next(), status, ids.next(), reason, note],
+          ),
+        );
+      expect(await review('REJECTED', null, null)).toBe('allowed');
+      expect(await review('REJECTED', 'MISLEADING', null)).toBe('allowed');
+      expect(await review('REJECTED', 'OTHER', '🙂'.repeat(500))).toBe('allowed');
+      expect(await review('REJECTED', 'OTHER', null)).toBe(CHECK);
+      expect(await review('REJECTED', 'BORING', null)).toBe(CHECK);
+      expect(await review('REJECTED', null, 'Why')).toBe(CHECK);
+      expect(await review('REJECTED', 'MISLEADING', '')).toBe(CHECK);
+      expect(await review('REJECTED', 'MISLEADING', 'x'.repeat(501))).toBe(CHECK);
+      expect(await review('APPROVED', 'MISLEADING', null)).toBe(CHECK);
+    });
+
     it('keeps the thresholds per zone and the switch to its two states', async () => {
       const threshold = (zone: string, amount: number) =>
         state(
@@ -911,6 +940,87 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       expect(current.ok).toBe(true);
     });
 
+    it('searches, sorts and counts the review queue, and keeps why an entry was rejected', async () => {
+      const reviews = new PrismaReviewQueueRepository(db.service);
+      const inUnit = async <T>(work: () => Promise<T>): Promise<T> => {
+        const result = await db.unitOfWork.run(market, async () => ok(await work()));
+        if (!result.ok) throw new Error('unit failed');
+        return result.value;
+      };
+      await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+      const mark = `Queue ${run}`;
+      const made: OwnPromotionView[] = [];
+      for (const [name, starts, bps] of [
+        ['A', 24, 1000],
+        ['B', 72, rules.priorApprovalDiscountBps + 100],
+        ['C', 48, 1000],
+      ] as const) {
+        const created = await make(CreateOwnPromotion).execute(seller, {
+          type: 'SELLER_SALE',
+          name: `${mark} ${name}`,
+          funding: 'SELLER',
+          startsAt: clock.now().add({ hours: starts }).toString(),
+          reward: { kind: 'PERCENT', bps },
+          productIds: [ids.next<'Product'>()],
+        });
+        if (!created.ok) throw new Error(`create failed: ${JSON.stringify(created.error)}`);
+        made.push(created.value);
+        clock.advance(Temporal.Duration.from({ hours: 1 }));
+      }
+      const [a, b, c] = made.map((one) => one.id);
+      const base: ReviewSearch = {
+        text: mark.toLowerCase(),
+        status: null,
+        reasons: [],
+        types: [],
+        sellerId,
+        onlyIds: null,
+        sort: 'OPENED',
+        descending: false,
+        offset: 0,
+        limit: 10,
+      };
+      const found = async (extra: Partial<ReviewSearch> = {}) => {
+        const page = await inUnit(() => reviews.search(market, { ...base, ...extra }));
+        return page.entries.map((entry) => entry.promotionId);
+      };
+      expect(await found()).toEqual([a, b, c]);
+      expect(await found({ descending: true })).toEqual([c, b, a]);
+      expect(await found({ sort: 'STARTS' })).toEqual([a, c, b]);
+      expect(await found({ reasons: ['HIGH_DISCOUNT'] })).toEqual([b]);
+      expect(await found({ types: ['CART_CODE'] })).toEqual([]);
+      expect(await found({ types: ['SELLER_SALE'], offset: 1, limit: 1 })).toEqual([b]);
+      expect(await found({ sellerId: ids.next<'Seller'>() })).toEqual([]);
+
+      const open = await inUnit(() => reviews.openOf(market, [a!, b!, c!]));
+      expect([...open.keys()].sort()).toEqual([a, b, c].sort());
+      const decided = await make(DecidePromotionReview).execute(admin, {
+        reviewId: open.get(b!),
+        decision: 'REJECT',
+        promotionVersion: made[1]!.updatedAt.toString(),
+        rejectionReason: 'OTHER',
+        rejectionNote: 'Half price is too much for rice.',
+      });
+      expect(decided.ok).toBe(true);
+      const rejection = { reason: 'OTHER', note: 'Half price is too much for rice.' };
+      expect(await inUnit(() => reviews.rejectionsOf(market, [a!, b!]))).toEqual(
+        new Map([[b, rejection]]),
+      );
+      // Undecided entries come last, whichever way decisions are sorted.
+      expect((await found({ sort: 'DECIDED', descending: true }))[0]).toBe(b);
+      expect((await found({ sort: 'DECIDED' }))[0]).toBe(b);
+      expect(await found({ status: 'OPEN' })).toEqual([a, c]);
+      expect(
+        await inUnit(() => reviews.countByStatus(market, { ...base, status: 'OPEN' })),
+      ).toEqual(
+        new Map([
+          ['OPEN', 2],
+          ['REJECTED', 1],
+        ]),
+      );
+      expect(await inUnit(() => reviews.sellers(market, 200))).toContain(sellerId);
+    });
+
     it('withdraws the opt-ins of a campaign whose terms an admin changed', async () => {
       await make(SetPromotionsStatus).execute(admin, { status: 'active' });
       const campaign = (extra: Record<string, unknown> = {}) =>
@@ -1258,10 +1368,28 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
             clock.now(),
           ),
           budgets: await deps.promotions.runningBudgets(market, clock.now()),
+          // A seller's own list: its promotions only, in the search, the counts and the warning.
+          own: await found({ ownerSellerId: sellerId }),
+          others: await found({ ownerSellerId: ids.next<'Seller'>() }),
+          ownChosen: await found({ ownerSellerId: sellerId, onlyIds: [spent] }),
+          ownCounts: await deps.promotions.countByCriterion(
+            market,
+            { ...base, ownerSellerId: sellerId },
+            clock.now(),
+          ),
+          ownBudgets: await deps.promotions.runningBudgets(
+            market,
+            clock.now(),
+            ids.next<'Seller'>(),
+          ),
         };
       });
       if (!listed.ok) throw new Error('super list reads');
       expect(listed.value).toMatchObject({ both: [], shown: [spent], chosen: [paused], none: [] });
+      expect(listed.value).toMatchObject({ others: [], ownChosen: [], ownBudgets: [] });
+      expect(listed.value.own).toHaveLength(1);
+      expect(listed.value.ownCounts.get('ALL')).toBe(1);
+      expect(listed.value.ownCounts.get('PAUSED')).toBe(0);
       expect(listed.value.counts.get('ALL')).toBe(1);
       expect(listed.value.counts.get('ACTIVE')).toBe(0);
       const budgets = new Map(listed.value.budgets.map((one) => [one.id, one]));

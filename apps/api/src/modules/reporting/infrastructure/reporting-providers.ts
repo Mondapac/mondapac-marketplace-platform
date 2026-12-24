@@ -31,6 +31,20 @@ import { LEDGER_FACT_STORE, type LedgerFactStore } from '../application/ports/le
 import { LEDGER_KPI_READER, type LedgerKpiReader } from '../application/ports/ledger-kpi-reader';
 import { DeliveryCostRecorder } from '../application/delivery-cost-recorder';
 import {
+  OrderNetRevenueRecorder,
+  PlatformCreditRecorder,
+} from '../application/order-net-revenue-recorder';
+import {
+  ORDER_NET_REVENUE_STORE,
+  PLATFORM_CREDIT_STORE,
+  type OrderNetRevenueStore,
+  type PlatformCreditStore,
+} from '../application/ports/order-net-revenue-store';
+import {
+  PrismaOrderNetRevenueStore,
+  PrismaPlatformCreditStore,
+} from './prisma-order-net-revenue-store';
+import {
   COURIER_INVOICE_STORE,
   type CourierInvoiceStore,
 } from '../application/ports/courier-invoice-store';
@@ -101,9 +115,33 @@ export const reportingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: DeliveryCostRecorder,
-    inject: [DELIVERY_COST_STORE, MARKET_ZONE],
-    useFactory: (store: DeliveryCostStore, zone: MarketZone) =>
-      new DeliveryCostRecorder({ store, zone }),
+    inject: [DELIVERY_COST_STORE, MARKET_ZONE, OrderNetRevenueRecorder],
+    useFactory: (store: DeliveryCostStore, zone: MarketZone, orders: OrderNetRevenueRecorder) =>
+      new DeliveryCostRecorder({ store, zone, orders }),
+  },
+  {
+    provide: ORDER_NET_REVENUE_STORE,
+    inject: [PrismaService, CLOCK],
+    useFactory: (prisma: PrismaService, clock: Clock): OrderNetRevenueStore =>
+      new PrismaOrderNetRevenueStore(prisma, () => clock.now()),
+  },
+  {
+    provide: OrderNetRevenueRecorder,
+    inject: [ORDER_NET_REVENUE_STORE, MARKET_ZONE],
+    useFactory: (store: OrderNetRevenueStore, zone: MarketZone) =>
+      new OrderNetRevenueRecorder({ store, zone }),
+  },
+  {
+    provide: PLATFORM_CREDIT_STORE,
+    inject: [PrismaService, CLOCK],
+    useFactory: (prisma: PrismaService, clock: Clock): PlatformCreditStore =>
+      new PrismaPlatformCreditStore(prisma, () => clock.now()),
+  },
+  {
+    provide: PlatformCreditRecorder,
+    inject: [PLATFORM_CREDIT_STORE, MARKET_ZONE],
+    useFactory: (store: PlatformCreditStore, zone: MarketZone) =>
+      new PlatformCreditRecorder({ store, zone }),
   },
   {
     provide: ADMIN_KPI_READER,
@@ -155,9 +193,12 @@ export const reportingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: LedgerRecorder,
-    inject: [LEDGER_FACT_STORE, MARKET_ZONE],
-    useFactory: (store: LedgerFactStore, zone: MarketZone): LedgerRecorder =>
-      new LedgerRecorder({ store, zone }),
+    inject: [LEDGER_FACT_STORE, MARKET_ZONE, OrderNetRevenueRecorder],
+    useFactory: (
+      store: LedgerFactStore,
+      zone: MarketZone,
+      orders: OrderNetRevenueRecorder,
+    ): LedgerRecorder => new LedgerRecorder({ store, zone, orders }),
   },
   {
     provide: ENGAGEMENT_STORE,

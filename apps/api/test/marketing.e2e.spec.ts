@@ -11,6 +11,7 @@ import { CountCampaigns } from '../src/modules/marketing/application/use-cases/c
 import { CreateCampaign } from '../src/modules/marketing/application/use-cases/create-campaign.use-case';
 import { DeleteCampaign } from '../src/modules/marketing/application/use-cases/delete-campaign.use-case';
 import { EditCampaign } from '../src/modules/marketing/application/use-cases/edit-campaign.use-case';
+import { EndCampaign } from '../src/modules/marketing/application/use-cases/end-campaign.use-case';
 import { ExportCampaigns } from '../src/modules/marketing/application/use-cases/export-campaigns.use-case';
 import { ListCampaigns } from '../src/modules/marketing/application/use-cases/list-campaigns.use-case';
 import { ScheduleCampaign } from '../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
@@ -88,6 +89,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     ['edit', EditCampaign],
     ['schedule', ScheduleCampaign],
     ['unschedule', UnscheduleCampaign],
+    ['end', EndCampaign],
     ['delete', DeleteCampaign],
     ['promotions', SetCampaignPromotions],
   ] as const;
@@ -167,6 +169,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     currency: 'AUD',
     zones: [],
     status: 'PLANNED',
+    spend: { minor: 160000n, level: 'NEAR', checkedAt: START },
     version: 3,
     createdByAccountId: ADMIN,
     createdAt: START,
@@ -182,6 +185,9 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     startsAt: '2027-02-07T14:00:00Z',
     endsAt: '2027-03-10T14:00:00Z',
     budgetMinor: '200000',
+    spentMinor: '160000',
+    budgetLevel: 'NEAR',
+    spentCheckedAt: START.toString(),
     currency: 'AUD',
     zones: [],
     version: 3,
@@ -205,18 +211,20 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       await call('patch', ONE, { ...TERMS, ...version }),
       await call('post', `${ONE}/schedule`, version),
       await call('post', `${ONE}/unschedule`, version),
+      await call('post', `${ONE}/end`, version),
       await call('put', `${ONE}/promotions`, { ...version, promotionIds: [PROMOTION] }),
       await call('delete', `${ONE}?expectedVersion=2`),
     ];
-    expect(sent.map((one) => one.status)).toEqual([201, 200, 200, 200, 200, 204]);
+    expect(sent.map((one) => one.status)).toEqual([201, 200, 200, 200, 200, 200, 204]);
     for (const one of sent) expect(one.headers['cache-control']).toBe('no-store');
-    for (const one of sent.slice(0, 5)) expect(one.body).toEqual(BODY);
+    for (const one of sent.slice(0, 6)) expect(one.body).toEqual(BODY);
     const on = { campaignId: CAMPAIGN, ...version };
     expect(calls.map(({ name, input }) => [name, input])).toEqual([
       ['create', { terms: TERMS }],
       ['edit', { ...on, terms: TERMS }],
       ['schedule', on],
       ['unschedule', on],
+      ['end', on],
       ['promotions', { ...on, promotionIds: [PROMOTION] }],
       ['delete', on],
     ]);
@@ -230,6 +238,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       ['patch', ONE],
       ['post', `${ONE}/schedule`],
       ['post', `${ONE}/unschedule`],
+      ['post', `${ONE}/end`],
       ['put', `${ONE}/promotions`],
       ['put', `${BASE}/occasions/ramadan/2027`],
     ] as const;
@@ -301,8 +310,8 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       spentMinor: 1200n,
       platformSpentMinor: 1000n,
     };
-    const items = [{ promotionId: PROMOTION, offer, issues: ['paused'] }];
-    const read = { state: 'read', items, notReady: 1, platformSpentMinor: 1000n };
+    const items = [{ promotionId: PROMOTION, offer, countedMinor: 700n, issues: ['paused'] }];
+    const read = { state: 'read', items, notReady: 1 };
     next = ok({ ...details, parts: read });
     const shown = await call('get', ONE);
     expect(shown.status).toBe(200);
@@ -313,11 +322,11 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
         state: 'read',
         count: 1,
         notReady: 1,
-        platformSpentMinor: '1000',
         items: [
           {
             promotionId: PROMOTION,
             offer: { name: 'Free delivery', budgetMinor: '50000', spentMinor: '1200' },
+            countedMinor: '700',
             issues: ['paused'],
           },
         ],
@@ -326,7 +335,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     next = ok({ ...details, occasion: null, parts: { state: 'off', count: 2 } });
     expect((await call('get', ONE)).body).toMatchObject({
       occasionName: null,
-      offers: { state: 'off', count: 2, notReady: null, platformSpentMinor: null, items: [] },
+      offers: { state: 'off', count: 2, notReady: null, items: [] },
     });
   });
 
