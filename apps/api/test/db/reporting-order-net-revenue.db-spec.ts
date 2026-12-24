@@ -377,7 +377,7 @@ describe.each(TEST_MARKETS)('reporting net revenue in market %s (database)', (co
     await post(o.entry('commission', commission));
     const written = gate();
     const release = gate();
-    const write = (delivery: boolean) =>
+    const write = (delivery: boolean): Promise<unknown> =>
       delivery
         ? deliveries.record(market, [{ source: o.delivery(), readAt: NOW }])
         : orders.record(market, [o.read()]);

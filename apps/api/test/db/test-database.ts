@@ -105,6 +105,7 @@ function exported(
     | 'TEST_ABANDONED_CARTS_DATABASE_URL'
     | 'TEST_ABANDONED_CARTS_OWNER_DATABASE_URL'
     | 'TEST_FEATURE_SET_CREATE_DATABASE_URL'
+    | 'TEST_NET_REVENUE_SYNC_DATABASE_URL'
     | 'TEST_PRODUCT_PAIRS_DATABASE_URL'
     | 'TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL',
 ): string {
@@ -569,6 +570,15 @@ export function abandonedCartsOwnerTestDatabaseUrl(): string {
  */
 export function featureSetCreateTestDatabaseUrl(): string {
   return exported('TEST_FEATURE_SET_CREATE_DATABASE_URL');
+}
+
+/**
+ * The copy that reporting-net-revenue-sync.db-spec.ts checks and backfills the net revenue of whole
+ * Markets on (global-setup.ts), as the application login: the check reads every order that does not
+ * count yet, and the backfill's progress is one row per Market.
+ */
+export function netRevenueSyncTestDatabaseUrl(): string {
+  return exported('TEST_NET_REVENUE_SYNC_DATABASE_URL');
 }
 
 /**
