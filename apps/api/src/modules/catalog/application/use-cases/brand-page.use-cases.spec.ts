@@ -8,6 +8,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  brandLocales,
   brandState,
   MemoryBrandImages,
   MemoryBrands,
@@ -149,6 +150,7 @@ describe.each(['AU', 'ZZ'] as const)('brand page in market %s', (code) => {
       clock,
       audit,
       contentFilter: new ContentFilter(markets),
+      policy: brandLocales(),
     };
     return {
       upload: new BrandImageUpload(gate, {
@@ -168,6 +170,7 @@ describe.each(['AU', 'ZZ'] as const)('brand page in market %s', (code) => {
         brandReader: brands,
         brandImages: images,
         sellerNames,
+        policy: brandLocales(),
       }),
       aliases: new BrandAliasesSet(gate, { unitOfWork, brands, clock, audit }),
     };

@@ -2,8 +2,9 @@
 // document a saved view keeps, and the two conversions between it and the page's own query.
 
 import {
-  FILTER_FIELDS,
   PAGE_SIZE,
+  definedFilters,
+  type BrandState,
   type Direction,
   type PhotoFilter,
   type Query,
@@ -31,6 +32,8 @@ export interface SavedPayload {
     readonly categoryId?: string;
     readonly photo?: PhotoFilter;
     readonly brandId?: string;
+    readonly brandState?: BrandState;
+    readonly brandTextKey?: string;
   };
   readonly sort: Sort;
   readonly direction: Direction;
@@ -63,11 +66,7 @@ export function payloadOf(query: Query): SavedPayload {
     v: 1,
     view: query.view,
     ...(q === '' ? {} : { q }),
-    filters: Object.fromEntries(
-      FILTER_FIELDS.flatMap((field) =>
-        query.filters[field] === undefined ? [] : [[field, query.filters[field]]],
-      ),
-    ),
+    filters: definedFilters(query.filters),
     sort: query.sort,
     direction: query.direction,
   };

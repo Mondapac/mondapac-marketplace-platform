@@ -85,6 +85,7 @@ describe.each([['AU'], ['ZZ']] as const)('the plan builder in market %s', (code)
           return Promise.resolve();
         },
       },
+      liveAdmin: { holds: () => Promise.reject(new Error('no page preview is read here')) },
       stepUp: { consume: () => Promise.reject(new Error('no two-step code is asked here')) },
       ids: new SequenceIdGenerator(clock),
       clock,

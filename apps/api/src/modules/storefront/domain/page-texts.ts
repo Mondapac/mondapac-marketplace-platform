@@ -215,6 +215,8 @@ const TITLED_MODULES: ReadonlySet<string> = new Set([
   'product-shelf',
   'category-circles',
   'sellers-near-you',
+  'plan-comparison',
+  'plan-calculator',
 ]);
 
 /** The translatable units of one module config, with the path each is keyed by. */
@@ -241,6 +243,13 @@ function unitsOf(module: string, config: ModuleConfig): Unit[] {
     items.forEach((raw, index) => plain(`t${index}`, (raw as { title?: unknown } | null)?.title));
   } else if (TITLED_MODULES.has(module)) {
     plain('title', config.title);
+  } else if (module === 'plan-cards') {
+    plain('title', config.title);
+    plain('cta', config.ctaLabel);
+  } else if (module === 'my-membership') {
+    plain('title', config.title);
+    plain('out', config.signedOutText);
+    plain('in', config.signedInText);
   } else if (module === 'text-block') {
     const blocks = Array.isArray(config.blocks) ? (config.blocks as unknown[]) : [];
     blocks.forEach((raw, index) => {
@@ -344,6 +353,25 @@ function translatedConfig(
   }
   if (TITLED_MODULES.has(module)) {
     return config.title === undefined ? config : { ...config, title: plain('title', config.title) };
+  }
+  if (module === 'plan-cards') {
+    return {
+      ...config,
+      ...(config.title === undefined ? {} : { title: plain('title', config.title) }),
+      ...(config.ctaLabel === undefined ? {} : { ctaLabel: plain('cta', config.ctaLabel) }),
+    };
+  }
+  if (module === 'my-membership') {
+    return {
+      ...config,
+      ...(config.title === undefined ? {} : { title: plain('title', config.title) }),
+      ...(config.signedOutText === undefined
+        ? {}
+        : { signedOutText: plain('out', config.signedOutText) }),
+      ...(config.signedInText === undefined
+        ? {}
+        : { signedInText: plain('in', config.signedInText) }),
+    };
   }
   if (module === 'text-block' && Array.isArray(config.blocks)) {
     const blocks = (config.blocks as unknown[]).map((raw, index) => {

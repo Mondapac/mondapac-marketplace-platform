@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-evaluate-buyer-account-check",
+  "area": "users",
+  "title": "Refuse an erased account when one buyer is evaluated by hand",
+  "desc": "EvaluateBuyer has no caller yet and does not look whether the account still exists, so in a program that is on it could make a new row for an erased buyer. Give it the account check the order counting has (accounts.existing before and after the write).",
+  "src": "PR 2223 (Hassan)",
+  "date": "2026-12-24",
+  "trig": "before a pass, an invite or an admin grant calls memberships.evaluate-buyer",
+  "prio": "بالا",
+  "status": "موکول"
+}

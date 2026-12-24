@@ -9,6 +9,7 @@ import type { CategorySubtreeSource } from './ports/category-subtree';
 import type { OfferDocumentRepository } from './ports/offer-document.repository';
 import type { OfferFeed } from './ports/offer-feed';
 import type { OfferSearchIndex } from './ports/offer-search-index';
+import type { CategoryKeywordSource } from './ports/category-keywords';
 import type { CategoryTreeSource } from './ports/category-tree';
 import type { StoreDirectory } from './ports/store-directory';
 import type { StoreDocumentRepository } from './ports/store-document.repository';
@@ -50,6 +51,8 @@ export interface SearchDependencies {
   readonly categories: CategorySubtreeSource;
   /** The live category tree with public names, for "In categories" counts. */
   readonly categoryTree: CategoryTreeSource;
+  /** The admin's search keywords of categories, for the index only (system actor). */
+  readonly categoryKeywords: CategoryKeywordSource;
   /** The public stores (address and name) among sellers, for names in the index (search 1a). */
   readonly storeDirectory: StoreDirectory;
   /** The store read model, written with the Offers' sync (search 1a). */

@@ -8,6 +8,7 @@ import OldCategoryPath from '../app/c/[slug]/[sub]/page.tsx';
 // (category-redirect.spec.ts). Sample data here (API off).
 
 vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve('en'),
   getTranslations: () => Promise.resolve((key: string) => key),
 }));
 

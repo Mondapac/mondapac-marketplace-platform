@@ -13,8 +13,11 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
+import { BrandArchiveDialog } from './brand-archive-dialog.tsx';
 import { BrandBulkDialog } from './brand-bulk-dialog.tsx';
 import { BrandConfirmDialog } from './brand-confirm-dialog.tsx';
+import { BrandMergeDialog } from './brand-merge-dialog.tsx';
+import { BrandRestoreDialog } from './brand-restore-dialog.tsx';
 import { BrandsList, type RowDialog } from './brands-list.tsx';
 import {
   API_QUEUE,
@@ -22,8 +25,10 @@ import {
   DUPLICATES_PATH,
   NEW_BRAND_PATH,
   UNLINKED_PATH,
+  type BrandLanguage,
   type QueueBody,
 } from './types.ts';
+import { useBrandLanguages } from './use-brand-languages.ts';
 
 /**
  * The brands of the platform (shared by every Market): one list (Active, Proposed, Archived, All; a
@@ -42,6 +47,7 @@ export function BrandsView({
   marketId,
   zone,
   storefrontOrigin,
+  languages: readLanguages,
 }: {
   /** The page's h1; the header buttons sit in its row. */
   readonly title: string;
@@ -54,7 +60,10 @@ export function BrandsView({
   readonly zone: string;
   /** The storefront's origin for «View on site», or null. */
   readonly storefrontOrigin: string | null;
+  /** The Market's languages as read on the server; null when they could not be read. */
+  readonly languages: readonly BrandLanguage[] | null;
 }) {
+  const { languages } = useBrandLanguages(readLanguages, true);
   const t = useTranslations('brands');
   const [duplicates, setDuplicates] = useState<number | null>(null);
   const [unlinked, setUnlinked] = useState<number | null>(null);
@@ -96,6 +105,11 @@ export function BrandsView({
   }, [fetchDuplicates, fetchUnlinked]);
 
   const close = () => setDialog(null);
+  // A decision was made (or taken back): the list and the header's numbers are read again.
+  const changed = useCallback(() => {
+    setNotice(null);
+    refreshAll();
+  }, [refreshAll]);
   // The brand changed or vanished meanwhile: close, say so, and read the list again.
   const stale = () => {
     close();
@@ -158,6 +172,7 @@ export function BrandsView({
         onOpen={setDialog}
         canEdit={canEdit}
         storefrontOrigin={storefrontOrigin}
+        languages={languages}
         headerAction={actions}
         dialogs={
           <>
@@ -171,16 +186,46 @@ export function BrandsView({
                 onDone={(brand) => done(t(`done.${dialog.action}`, { name: brand.name }))}
               />
             ) : null}
+            {dialog?.kind === 'archive' ? (
+              <BrandArchiveDialog
+                rows={dialog.rows}
+                showNote={dialog.ticked}
+                csrfToken={csrfToken}
+                onClose={close}
+                onDone={(count) =>
+                  toast.success(t('done.archive', { count, name: dialog.rows[0]?.name ?? '' }))
+                }
+                onFinished={changed}
+              />
+            ) : null}
+            {dialog?.kind === 'merge' ? (
+              <BrandMergeDialog
+                rows={dialog.rows}
+                showNote={dialog.ticked}
+                csrfToken={csrfToken}
+                onClose={close}
+                onFinished={changed}
+              />
+            ) : null}
+            {dialog?.kind === 'restore' ? (
+              <BrandRestoreDialog
+                brand={dialog.brand}
+                csrfToken={csrfToken}
+                onClose={close}
+                onStale={stale}
+                onDone={() => {
+                  close();
+                  changed();
+                }}
+              />
+            ) : null}
             {dialog?.kind === 'bulk' ? (
               <BrandBulkDialog
                 kind={dialog.action}
                 rows={dialog.rows}
                 csrfToken={csrfToken}
                 onClose={close}
-                onFinished={() => {
-                  setNotice(null);
-                  refreshAll();
-                }}
+                onFinished={changed}
               />
             ) : null}
           </>

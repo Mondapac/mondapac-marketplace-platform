@@ -555,17 +555,6 @@
       {
         "v": 1,
         "tab": "all",
-        "sort": "buyer-paid",
-        "direction": "asc"
-      },
-      {
-        "v": 1,
-        "tab": "all",
-        "sort": "buyer-paid"
-      },
-      {
-        "v": 1,
-        "tab": "all",
         "sort": "fleet-price",
         "direction": "asc"
       },

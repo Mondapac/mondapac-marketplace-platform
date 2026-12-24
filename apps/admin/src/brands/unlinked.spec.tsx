@@ -243,5 +243,29 @@ describe('admin Unlinked brand names (brands v2 phase 3)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Ignore' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Create brand…' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'Open Nestlé' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'View products' })).toBeTruthy();
+  });
+
+  it('opens the products of a name with View products', async () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...window.location, assign },
+    });
+    try {
+      serve({
+        'GET catalog/admin/unlinked-brand-names': listOf([
+          row({ name: 'A & B', nameKey: 'aandb' }),
+        ]),
+      });
+      mount();
+      await act('A & B', 'View products');
+      expect(assign).toHaveBeenCalledWith(
+        '/catalog/products?brandTextKey=aandb&brandName=A%20%26%20B',
+      );
+    } finally {
+      Object.defineProperty(window, 'location', { configurable: true, value: original });
+    }
   });
 });

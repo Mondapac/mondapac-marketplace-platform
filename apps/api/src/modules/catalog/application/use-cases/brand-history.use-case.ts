@@ -21,6 +21,7 @@ import {
   BrandMergedIntoAudit,
   BrandMergeUndoneAudit,
   BrandProposedAudit,
+  BrandRestoredAudit,
 } from '../../domain/audit';
 import { brandIdOf, invalid, type ValidationFailure } from '../brands/brand-views';
 import type { BrandReader } from '../ports/brand.reader';
@@ -38,6 +39,7 @@ export const BRAND_HISTORY_ACTIONS = {
   [BrandEditedAudit.action]: 'edited',
   [BrandApprovedAudit.action]: 'approved',
   [BrandArchivedAudit.action]: 'archived',
+  [BrandRestoredAudit.action]: 'restored',
   [BrandMergedAudit.action]: 'merged',
   [BrandAliasesChangedAudit.action]: 'aliases-changed',
   [BrandMergeDismissedAudit.action]: 'merge-dismissed',
@@ -49,7 +51,17 @@ export const BRAND_HISTORY_ACTIONS = {
 export type BrandHistoryAction = (typeof BRAND_HISTORY_ACTIONS)[keyof typeof BRAND_HISTORY_ACTIONS];
 
 /** The parts of a brand an edit can change, as the audit row says (never the text). */
-export const BRAND_EDIT_PARTS = ['name', 'slug', 'summary', 'originCountry', 'pictures'] as const;
+export const BRAND_EDIT_PARTS = [
+  'name',
+  'slug',
+  'summary',
+  'originCountry',
+  'pictures',
+  // Brands upgrade PR 3.1.
+  'seo',
+  'headerFocus',
+  'translations',
+] as const;
 export type BrandEditPart = (typeof BRAND_EDIT_PARTS)[number];
 
 const EDIT_FLAGS: readonly (readonly [string, BrandEditPart])[] = [
@@ -58,6 +70,9 @@ const EDIT_FLAGS: readonly (readonly [string, BrandEditPart])[] = [
   ['summaryChanged', 'summary'],
   ['originCountryChanged', 'originCountry'],
   ['imagesChanged', 'pictures'],
+  ['seoChanged', 'seo'],
+  ['focusChanged', 'headerFocus'],
+  ['textsChanged', 'translations'],
 ];
 
 const STATUSES = new Set(['draft', 'active', 'archived']);
@@ -173,7 +188,11 @@ export function brandHistoryFacts(
             ? countsOf(after, ['added', 'removed', 'productsLinked'])
             : action === 'merge-dismissed'
               ? countsOf(after, ['groupSize'])
-              : {};
+              : action === 'archived'
+                ? countsOf(after, ['productsUnlinked', 'spellingsFreed'])
+                : action === 'restored'
+                  ? countsOf(after, ['spellingsBack'])
+                  : {};
   return {
     action,
     status,

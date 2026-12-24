@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { BrowseCrumb } from '../catalog/browse-crumb.tsx';
 import { LoadMoreGrid } from '../catalog/load-more-grid.tsx';
 import type { ListingSettings } from '../catalog/listing-settings.ts';
+import { directionOf } from '../i18n/locale.ts';
 import { NO_FILTERS } from '../catalog/listing-state.ts';
 import { Crumbs } from '../catalog/results.tsx';
 import { ProductCard } from '../home/product-card.tsx';
@@ -72,8 +73,17 @@ export function BrandPage({
           <div className="br-title">
             <h1>{brand.name}</h1>
             {brand.summary === undefined ? null : (
-              <p className="br-summary" dir="auto">
-                {brand.summary}
+              <p className="br-summary">
+                {/* A text with no translation yet stays in its own language: read and ordered as
+                    such, and still lined up with the name (the paragraph keeps the page's side). */}
+                <span
+                  lang={brand.summaryLocale === locale ? undefined : brand.summaryLocale}
+                  dir={
+                    brand.summaryLocale === undefined ? 'auto' : directionOf(brand.summaryLocale)
+                  }
+                >
+                  {brand.summary}
+                </span>
               </p>
             )}
             <p className="br-meta">

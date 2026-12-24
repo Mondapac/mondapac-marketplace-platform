@@ -221,3 +221,59 @@ describe('module layout options', () => {
     );
   });
 });
+
+describe('category circles with the pictures of the panel (panel-site links PR 5)', () => {
+  it('draws the category picture, and the illustration for a category without one', () => {
+    const picture = `/catalog/category-images/AU/${ID}`;
+    const row = (id: string, slug: string, imageUrl: string | null) => ({
+      id,
+      parentId: null,
+      slug,
+      name: slug,
+      imageUrl,
+    });
+    const content = homeFrom(
+      {
+        page: {
+          kind: 'ok',
+          body: {
+            kind: 'page',
+            page: {
+              linked: null,
+              slots: [
+                {
+                  key: 'main',
+                  kind: 'modules',
+                  modules: [{ id: 'c1', module: 'category-circles', config: {} }],
+                },
+              ],
+            },
+          },
+        },
+        tree: {
+          kind: 'ok',
+          body: { categories: [row(ID, 'meat', `${picture}/medium`), row(OTHER, 'bakery', null)] },
+        },
+        shelves: new Map(),
+      },
+      null,
+      MEDIA,
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <HomeSections
+          sections={content.sections}
+          categories={content.categories}
+          sellers={[]}
+          heading="Page"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    const [meat, bakery] = screen.getAllByRole('link');
+    expect(meat?.querySelector('img')?.getAttribute('src')).toBe(`${MEDIA}${picture}/thumb`);
+    expect(meat?.querySelector('svg')).toBeNull();
+    expect(bakery?.querySelector('img')).toBeNull();
+    expect(bakery?.querySelector('svg.vec')).not.toBeNull();
+  });
+});

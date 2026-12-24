@@ -82,6 +82,10 @@ export const MODULE_MIN_WIDTH: Readonly<Record<ModuleKey, ModuleWidth>> = {
   showcase: 'half',
   tiles: 'half',
   slider: 'half',
+  'plan-cards': 'two-thirds',
+  'plan-comparison': 'two-thirds',
+  'my-membership': 'half',
+  'plan-calculator': 'half',
   'nav-link': 'full',
   'nav-category': 'full',
 };

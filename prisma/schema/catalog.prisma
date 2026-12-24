@@ -2144,7 +2144,23 @@ model CatalogBrand {
   logoImageId        String?                      @map("logo_image_id") @db.Uuid
   logoAlt            String?                      @map("logo_alt")
   headerImageId      String?                      @map("header_image_id") @db.Uuid
+  /// The point of the header picture every crop keeps in view, in percent from its top left
+  /// (CHECK 0 to 100; brands upgrade PR 3.1). 50 and 50, the centre, until an admin moves it.
+  headerFocusX       Int                          @default(50) @map("header_focus_x") @db.SmallInt
+  headerFocusY       Int                          @default(50) @map("header_focus_y") @db.SmallInt
+  /// The short description in `summary_locale`: the text every translation (`brand_texts`) is made
+  /// from.
   summary            String?
+  /// The language of `summary`: the default one of the Market the brand was made in (`en` for the
+  /// brands made before PR 3.1). The default here only serves the release that does not write it yet.
+  summaryLocale      String                       @default("en") @map("summary_locale")
+  /// When `summary` last changed; null for a brand whose text did not change since PR 3.1.
+  summaryChangedAt   DateTime?                    @map("summary_changed_at") @db.Timestamptz(6)
+  /// The search texts, English for every Market; null is the automatic text.
+  seoTitle           String?                      @map("seo_title")
+  seoDescription     String?                      @map("seo_description")
+  /// True: the public page asks search engines not to list it.
+  seoNoindex         Boolean                      @default(false) @map("seo_noindex")
   /// ISO 3166-1 alpha-2 code, uppercase.
   originCountry      String?                      @map("origin_country") @db.Char(2)
   /// draft | active | archived.
@@ -2168,6 +2184,8 @@ model CatalogBrand {
   mergesAsSource     CatalogBrandMerge[]          @relation("BrandMergeSource")
   mergesAsTarget     CatalogBrandMerge[]          @relation("BrandMergeTarget")
   aliases            CatalogBrandAlias[]
+  archivedAliases    CatalogBrandArchivedAlias[]
+  texts              CatalogBrandText[]
   mergeCandidates    CatalogBrandMergeCandidate[]
   logoImage          CatalogBrandImage?           @relation("BrandLogo", fields: [logoImageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   headerImage        CatalogBrandImage?           @relation("BrandHeader", fields: [headerImageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -2177,6 +2195,27 @@ model CatalogBrand {
   /// The near-duplicate check.
   @@index([nameKey], map: "brands_name_key_idx")
   @@map("brands")
+  @@schema("catalog")
+}
+
+/// @market-scope none: a translation belongs to a brand, which is shared by every Market.
+/// The short description of a brand in one more language (brands upgrade PR 3.1): never the brand's
+/// own `summary_locale`, whose text is `brands.summary`. A cleared translation is a deleted row.
+/// Any language the languages module knows, no fixed list. CHECKs hand-written.
+model CatalogBrandText {
+  brandId           String       @map("brand_id") @db.Uuid
+  locale            String
+  summary           String
+  /// SHA-256 (hex, made by the server) of the source text and its language this translation was made
+  /// from; it differs from the brand's present one when the translation needs an update.
+  sourceFingerprint String       @map("source_fingerprint")
+  updatedAt         DateTime     @map("updated_at") @db.Timestamptz(6)
+  /// The admin account that wrote it.
+  updatedBy         String       @map("updated_by") @db.Uuid
+  brand             CatalogBrand @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([brandId, locale])
+  @@map("brand_texts")
   @@schema("catalog")
 }
 
@@ -2235,6 +2274,25 @@ model CatalogBrandAlias {
 
   @@index([brandId], map: "brand_aliases_brand_id_idx")
   @@map("brand_aliases")
+  @@schema("catalog")
+}
+
+/// @market-scope none: aliases belong to a brand, which is shared by every Market.
+/// A spelling that an archive (not a merge) set aside (brands upgrade PR 2.3): it no longer resolves
+/// and another brand may take it; a Restore of the brand gives it back. Rows exist only while the
+/// brand is archived. One row per brand and `lower(alias)` (a hand-written index, which Prisma cannot
+/// describe). The CHECK and the grants are hand-written in the migration.
+model CatalogBrandArchivedAlias {
+  /// The id the alias had, kept through a Restore.
+  id         String       @id @db.Uuid
+  brandId    String       @map("brand_id") @db.Uuid
+  alias      String
+  /// When the alias was first recorded.
+  createdAt  DateTime     @map("created_at") @db.Timestamptz(6)
+  archivedAt DateTime     @map("archived_at") @db.Timestamptz(6)
+  brand      CatalogBrand @relation(fields: [brandId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("brand_archived_aliases")
   @@schema("catalog")
 }
 

@@ -82,6 +82,10 @@ describe('showcase ids of a page', () => {
   });
   it('asks for the titles in the buyer language, and never sends English or a malformed code', () => {
     expect(showcasesPath([A], 'fa')).toBe(`search/showcases?ids=${A}&language=fa`);
+    // The request's locale carries Intl extensions; the read asks for the code alone.
+    expect(showcasesPath([A], 'fa-u-ca-gregory-nu-latn')).toBe(
+      `search/showcases?ids=${A}&language=fa`,
+    );
     expect(showcasesPath([A], 'en')).toBe(`search/showcases?ids=${A}`);
     for (const language of ['FA', 'fa-IR', 'f', 'abcd', '../x']) {
       expect(showcasesPath([A], language)).toBe(`search/showcases?ids=${A}`);
@@ -432,6 +436,7 @@ describe('brand and category showcases', () => {
     ).toEqual([]);
   });
 
+  const PICTURE = '/catalog/category-images/AU/01990000-0000-7000-8000-0000000000aa';
   it('takes a category picture only from the media origin or the site, else the built-in art', () => {
     const cat = (imageUrl: string | null, id: string) =>
       tile({ id, slug: 'bakery', name: 'Bakery', logoImageId: null, imageUrl });
@@ -447,6 +452,7 @@ describe('brand and category showcases', () => {
               cat('https://img.test/c/1.webp', BRAND),
               cat('https://evil.test/c.webp', A),
               cat('/art/c.webp', B),
+              cat(`${PICTURE}/medium`, '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4aff'),
               cat(null, C),
             ],
           }),
@@ -461,6 +467,8 @@ describe('brand and category showcases', () => {
       'https://img.test/c/1.webp',
       undefined,
       '/art/c.webp',
+      // The API's own path (panel-site links PR 5) loads from the media origin, small.
+      `https://img.test${PICTURE}/thumb`,
       undefined,
     ]);
     expect(view?.titleKey).toBe('categories');

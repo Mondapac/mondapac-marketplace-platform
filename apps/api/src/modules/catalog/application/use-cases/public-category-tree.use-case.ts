@@ -101,6 +101,7 @@ export async function readPublicCategoryTree(
         read.value.liveCounts,
         locale,
         locales.default,
+        market.marketId,
       ),
     });
   } catch (error) {

@@ -20,6 +20,14 @@ export interface DeliveryAreaOutlines {
   } | null;
 }
 
+/**
+ * The ServiceArea a postcode is delivered to in; `area` null: not delivered to, also when the
+ * postcode is in an area that is not open for delivery (which area that is stays unsaid).
+ */
+export interface DeliveryAnswer {
+  readonly area: string | null;
+}
+
 /** The Market settings shipping reads. */
 export interface ShippingPolicy {
   /** The currency of every delivery price of the Market. */
@@ -34,6 +42,13 @@ export interface ShippingPolicy {
    * not open for delivery, or areas that cannot be read, is false (fail closed).
    */
   deliversTo(market: MarketContext, postcode: string): Promise<boolean>;
+
+  /**
+   * As {@link deliversTo}, with the code of the area that is delivered to, but null when the areas
+   * could not be read: what a buyer is told must not turn an outage into "we do not deliver there".
+   * Taking an order keeps {@link deliversTo}.
+   */
+  deliveryAnswer(market: MarketContext, postcode: string): Promise<DeliveryAnswer | null>;
 
   /**
    * The outlines of the ServiceAreas open for delivery (the store's outlines, ADR-0060), for the

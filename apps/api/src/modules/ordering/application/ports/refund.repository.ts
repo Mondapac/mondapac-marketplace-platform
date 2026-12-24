@@ -16,6 +16,8 @@ export interface RefundForLedger {
   readonly sellerOrderLedgerState: LedgerState;
   /** What the customer paid for delivery on the seller order, tax included; null if unknown. */
   readonly shippingCharge: bigint | null;
+  /** Whether the platform's carrier delivers the seller order: it has a frozen delivery quote. */
+  readonly platformDelivered: boolean;
   /** Order lines of the seller order whose amount after discounts is 0: they wrote no ledger rows. */
   readonly freeLines: ReadonlySet<Id<'OrderLine'>>;
 }

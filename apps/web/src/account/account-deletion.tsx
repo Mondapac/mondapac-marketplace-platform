@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState, type Ref } from 'react';
 import { intlLocale } from '../i18n/locale.ts';
 import { Icon } from '../icons/icon.tsx';
+import { useSupportEmail } from '../shell/support-email.tsx';
 import { AccountFrame } from './account-area.tsx';
 import { useAccount } from './account-state.tsx';
 import * as api from './customer-api.ts';
@@ -190,7 +191,7 @@ export function DeletionEntry({ deletion }: { readonly deletion: Deletion }) {
   useEffect(() => {
     if (deletion.cancelled) cancelledBox.current?.focus();
   }, [deletion.cancelled]);
-  const footer = useTranslations('footer');
+  const supportEmail = useSupportEmail();
   const settings = useTranslations('account.settings');
   if (deletion.phase === 'loading')
     return (
@@ -219,7 +220,7 @@ export function DeletionEntry({ deletion }: { readonly deletion: Deletion }) {
     <div className="ac-del">
       {deletion.cancelled ? <CancelledNotice box={cancelledBox} /> : null}
       <p className="ac-sub">
-        {t('support-hint')} <a href={`mailto:${footer('email')}`}>{footer('email')}</a>
+        {t('support-hint')} <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
       </p>
     </div>
   );

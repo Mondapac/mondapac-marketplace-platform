@@ -87,6 +87,8 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
       values?: Record<string, unknown>;
       /** The address of the brand the product carries. */
       brandSlug?: string;
+      /** The topics (product tags) of the revision, in position order. */
+      topics?: readonly Id<'Topic'>[];
     },
   ): Promise<Id<'Product'>> {
     const created = Product.create({
@@ -166,6 +168,14 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
         position,
       });
     }
+    for (const [position, topicId] of (revision.topics ?? []).entries()) {
+      await insert('product_revision_topics', {
+        ...base,
+        revision_id: revisionId,
+        topic_id: topicId,
+        position,
+      });
+    }
     await owner.query(
       `UPDATE catalog.products SET status = 'published', published_revision_id = $3
          WHERE market_id = $1 AND id = $2`,
@@ -179,6 +189,42 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
       );
     }
     return created.value.state.id;
+  }
+
+  /** A topic with its terms: per locale the name, then the synonyms. */
+  async function topic(
+    target: typeof market,
+    terms: Record<string, readonly string[]>,
+    status = 'active',
+  ): Promise<Id<'Topic'>> {
+    const base = { market_id: target.marketId, tenant_id: target.tenantId };
+    const topicId = uuid7() as Id<'Topic'>;
+    await insert('topics', {
+      id: topicId,
+      ...base,
+      slug: `t-${uuid7().slice(-12)}`,
+      topic_group: 'use',
+      status,
+      intro: null,
+      created_by: uuid7(),
+      created_at: T0.toString(),
+      updated_at: T0.toString(),
+      version: 1,
+    });
+    for (const [locale, words] of Object.entries(terms)) {
+      for (const [position, term] of words.entries()) {
+        await insert('topic_terms', {
+          ...base,
+          topic_id: topicId,
+          locale,
+          kind: position === 0 ? 'name' : 'synonym',
+          term,
+          term_key: term.toLowerCase(),
+          position,
+        });
+      }
+    }
+    return topicId;
   }
 
   /** An attribute definition with one PUBLISHED revision (and its options); the code is the test's own. */
@@ -754,5 +800,72 @@ describe.each(TEST_MARKETS)('catalog search facts in market %s (database)', (cod
     );
 
     expect(ofSeller).toEqual([a, b].sort());
+  });
+
+  it('answers the words of the active topics of the published revision, names first', async () => {
+    const tag = uuid7().slice(-10);
+    const bbq = await topic(market, {
+      en: [`bbq ${tag}`, `barbecue ${tag}`],
+      fa: [`kabab ${tag}`],
+    });
+    const picnic = await topic(market, { en: [`picnic ${tag}`] });
+    const archived = await topic(market, { en: [`old ${tag}`] }, 'archived');
+    const productId = await product(market, {
+      texts: { en: ['Coals', null] },
+      categories: [],
+      topics: [bbq, archived, picnic],
+    });
+    const tagged = await offer(market, productId, 'published');
+    const plain = await offer(
+      market,
+      await product(market, { texts: { en: ['Plain', null] }, categories: [] }),
+      'published',
+    );
+    const unpublished = await offer(market, await product(market), 'published');
+
+    const map = await run(
+      market,
+      () => reader.read(market, [tagged, plain, unpublished], 'en'),
+      true,
+    );
+
+    expect(map.get(tagged)?.topicWords).toEqual([
+      `bbq ${tag}`,
+      `picnic ${tag}`,
+      `barbecue ${tag}`,
+      `kabab ${tag}`,
+    ]);
+    expect(map.get(plain)?.topicWords).toEqual([]);
+    expect(map.get(unpublished)?.topicWords).toEqual([]);
+  });
+
+  it("lists the published Offers of one topic's products only, in id order with keyset pages", async () => {
+    const tag = uuid7().slice(-10);
+    const wanted = await topic(market, { en: [`wanted ${tag}`] }, 'archived');
+    const elsewhere = await topic(market, { en: [`elsewhere ${tag}`] });
+    const withTopics = (topics: readonly Id<'Topic'>[]) =>
+      product(market, { texts: { en: ['P', null] }, categories: [], topics });
+    const first = await withTopics([elsewhere, wanted]);
+    const a = await offer(market, first, 'published');
+    const b = await offer(market, first, 'published');
+    const c = await offer(market, await withTopics([wanted]), 'published');
+    await offer(market, first, 'draft');
+    await offer(market, await withTopics([elsewhere]), 'published');
+    const sorted = [a, b, c].sort();
+    const page = (target: typeof market, after?: Id<'Offer'>) =>
+      run(
+        target,
+        () =>
+          reader.publishedOfferIds(target, {
+            topicId: wanted,
+            limit: 2,
+            ...(after === undefined ? {} : { after }),
+          }),
+        true,
+      );
+
+    expect(await page(market)).toEqual(sorted.slice(0, 2));
+    expect(await page(market, sorted[1])).toEqual(sorted.slice(2));
+    expect(await page(other)).toEqual([]);
   });
 });

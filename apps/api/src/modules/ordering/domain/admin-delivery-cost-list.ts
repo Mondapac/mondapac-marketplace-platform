@@ -1,16 +1,16 @@
 import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
-import type { DeliveryMethod } from './delivery-method';
+import type { DeliveryAttention, DeliveryMethod } from './delivery-method';
 import type { Fulfilment } from './order';
 import type { OrderCustomerView } from './order-views';
 import type { ParsedOrderReference } from './order-reference';
 import { fulfilmentStage, type ShipmentStage } from './fulfilment-stage';
 
 // The admin Delivery costs list (Fulfilment menu, phase 5; a super list, CLAUDE.md rule 14): one
-// row per paid seller order that has a courier delivery quote, with what the buyer paid for
-// delivery, the fleet's price and the platform's margin (all frozen on the seller order at
-// placement), and, from shipping, what the platform paid fleets beyond the quote (a fallback
-// booking, fleet fees). It only reads `ordering.seller_orders`; shipping's side is advisory and
-// fetched after the read unit, so a filter or a sort never uses it.
+// row per paid seller order that has a courier delivery quote, with the fleet's price and the
+// platform's margin (frozen on the seller order at placement), what the buyer paid for delivery
+// after free delivery and refunds, and, from shipping, what the platform paid fleets beyond the
+// quote (a fallback booking, fleet fees). It only reads `ordering`'s tables; shipping's side is
+// advisory and fetched after the read unit, so a filter or a sort never uses it.
 
 export const DELIVERY_COST_TABS = [
   'all',
@@ -21,7 +21,11 @@ export const DELIVERY_COST_TABS = [
 ] as const;
 export type DeliveryCostTab = (typeof DELIVERY_COST_TABS)[number];
 
-export const DELIVERY_COST_SORT_KEYS = ['paid', 'buyer-paid', 'fleet-price', 'margin'] as const;
+/**
+ * Not by what the buyer paid: it is the fee less the free delivery and the refunds, so ranking by
+ * it would need a sum over two tables on every read.
+ */
+export const DELIVERY_COST_SORT_KEYS = ['paid', 'fleet-price', 'margin'] as const;
 export type DeliveryCostSortKey = (typeof DELIVERY_COST_SORT_KEYS)[number];
 
 /** The sort keys that rank by the platform's own cost figures (they need shipping's key too). */
@@ -85,11 +89,17 @@ export interface DeliveryCostRecord {
   readonly fleetPrice: Money;
   /** The platform's margin on top of the quote at placement. */
   readonly margin: Money;
-  /** What the buyer paid for delivery, tax included. */
+  /**
+   * What the buyer paid for delivery, tax included: the delivery price, less the free delivery the
+   * platform gave and the delivery money given back by the refunds that succeeded.
+   */
   readonly buyerPaid: Money;
   /** The seller order's total and the gross of the refunds not failed: for the stage only. */
   readonly total: Money;
   readonly refunded: Money;
+  /** Whether ordering noted that shipping booked a courier (it can miss one, see `deliveryNet`). */
+  readonly courierBooked: boolean;
+  readonly deliveryAttention: DeliveryAttention | null;
   /** Ordering's own "Cost over cap" flag (shipping's event) while the part is still open. */
   readonly costOverCap: boolean;
 }
@@ -104,7 +114,21 @@ export interface DeliveryCostExtra {
   readonly feesPaid: Money | null;
 }
 
-export interface DeliveryCostRow extends Omit<DeliveryCostRecord, 'fleetPrice' | 'margin'> {
+/**
+ * Why a row has its net or none: `known`; `waiting` (no courier booked yet); `not-counted` (closed
+ * before a courier was booked, so there was no delivery); `unknown` (the courier's cost cannot be told).
+ */
+export const DELIVERY_NET_STATUSES = ['known', 'waiting', 'not-counted', 'unknown'] as const;
+export type DeliveryNetStatus = (typeof DELIVERY_NET_STATUSES)[number];
+
+export type DeliveryNet =
+  | { readonly status: 'known'; readonly amount: Money }
+  | { readonly status: Exclude<DeliveryNetStatus, 'known'>; readonly amount: null };
+
+export interface DeliveryCostRow extends Omit<
+  DeliveryCostRecord,
+  'fleetPrice' | 'margin' | 'courierBooked' | 'deliveryAttention'
+> {
   readonly stage: ShipmentStage;
   /**
    * The fleet's price and the platform's margin: financial detail that needs
@@ -115,10 +139,12 @@ export interface DeliveryCostRow extends Omit<DeliveryCostRecord, 'fleetPrice' |
   /** Null when shipping's side is not available (see `costsAvailable`). */
   readonly extra: DeliveryCostExtra | null;
   /**
-   * The platform's result on this delivery: the margin, less what it absorbed in a fallback and the
-   * fleet fees. Null while shipping's side is not available. Negative: the platform lost money.
+   * The platform's result on this delivery: what the buyer paid less the courier's cost
+   * (`deliveryNet`). Negative: the platform lost money. Null unless `netStatus` is `known`.
    */
   readonly net: Money | null;
+  /** Null while shipping's side is not available. */
+  readonly netStatus: DeliveryNetStatus | null;
   readonly storeName: string | null;
   /** PERSONAL DATA; null without the customer key or when the lookup failed. */
   readonly customer: OrderCustomerView | null;
@@ -171,6 +197,9 @@ export function tabTotal(counts: DeliveryCostTabCounts, tab: DeliveryCostTab): n
   }
 }
 
+const refundedInFull = (record: Pick<DeliveryCostRecord, 'total' | 'refunded'>): boolean =>
+  record.total.amount > 0n && record.refunded.amount === record.total.amount;
+
 /** The stage of a row: the shared rule of `fulfilmentStage`, the refund read from the amounts. */
 export function deliveryCostStage(
   record: Pick<
@@ -180,26 +209,64 @@ export function deliveryCostStage(
 ): ShipmentStage {
   return fulfilmentStage({
     ...record,
-    refundedInFull: record.total.amount > 0n && record.refunded.amount === record.total.amount,
+    refundedInFull: refundedInFull(record),
   });
 }
 
 /**
- * The net of one delivery: margin - absorbed - fleet fees, in the Market currency. Null when any
- * amount is in another currency (it never happens inside one Market, so nothing is shown rather
- * than a wrong number), and when a fallback happened but its absorbed cost is unknown.
+ * The platform's result on one delivery, `net` of the list: what the buyer paid less what the
+ * courier cost. Amounts include tax, so it is a gross margin before tax, not a profit.
+ *
+ * - The courier cost is the price of the fleet that was really booked (the fallback's own price when
+ *   the fleet changed, even when it is cheaper; else the quote), plus the fleet fees.
+ * - A courier cancelled after it was booked costs its fees only. A part that is still open then
+ *   waits for another courier.
+ * - No courier yet (`waiting`), a part closed before a courier was booked (`not-counted`) and a cost
+ *   nobody can tell (`unknown`) have no net: a number there would look better than it may be.
+ *
+ * Null while shipping's side is not available.
  */
-export function deliveryNet(margin: Money, extra: DeliveryCostExtra | null): Money | null {
+export function deliveryNet(
+  record: Pick<
+    DeliveryCostRecord,
+    | 'buyerPaid'
+    | 'fleetPrice'
+    | 'fulfilment'
+    | 'cancelledAt'
+    | 'total'
+    | 'refunded'
+    | 'courierBooked'
+    | 'deliveryAttention'
+  >,
+  extra: DeliveryCostExtra | null,
+): DeliveryNet | null {
   if (extra === null) return null;
-  // A fallback whose price could not be read: what was absorbed is unknown, so a net would look
-  // better than it may be. Show nothing rather than an optimistic number.
-  if (extra.fallbackFleet !== null && extra.absorbed === null) return null;
-  const parts = [extra.absorbed, extra.feesPaid];
-  let amount = margin.amount;
-  for (const part of parts) {
-    if (part === null) continue;
-    if (part.currency !== margin.currency) return null;
-    amount -= part.amount;
+  const without = (status: Exclude<DeliveryNetStatus, 'known'>) => ({ status, amount: null });
+  const toShip = record.fulfilment === 'to-ship';
+  const closed = record.cancelledAt !== null || refundedInFull(record);
+  // A picked-up parcel, or a fallback booking, proves a courier whose booking was not noted.
+  const booked = record.courierBooked || !toShip || extra.fallbackFleet !== null;
+  const attention = record.fulfilment === 'delivered' ? null : record.deliveryAttention;
+  // The fleet never answered a booking or a cancel: whether a courier is due is not known.
+  if (toShip && (attention === 'carrier-unknown' || attention === 'cancel-unknown')) {
+    return without('unknown');
   }
-  return { amount, currency: margin.currency };
+  if (!booked) return without(closed ? 'not-counted' : 'waiting');
+  const courierGone =
+    (toShip && closed) || attention === 'carrier-cancelled' || attention === 'no-carrier';
+  if (courierGone && !closed) return without('waiting');
+  let price: Money | null = null;
+  if (!courierGone) {
+    price = extra.fallbackFleet === null ? record.fleetPrice : extra.bookedPrice;
+    if (price === null) return without('unknown');
+  }
+  const { currency } = record.buyerPaid;
+  let amount = record.buyerPaid.amount;
+  for (const cost of [price, extra.feesPaid]) {
+    if (cost === null) continue;
+    // It never happens inside one Market: nothing is shown rather than a wrong number.
+    if (cost.currency !== currency) return without('unknown');
+    amount -= cost.amount;
+  }
+  return { status: 'known', amount: { amount, currency } };
 }

@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/storefront/config.ts';
 import { parseSellerSignInUrls } from '../src/storefront/seller-sign-in.ts';
+import { clearPageReadCache } from '../src/storefront/page-read-cache.ts';
 import {
   callSellerSignUp,
   mapSignUpAnswer,
@@ -30,6 +31,7 @@ const target = {
 };
 const ADDRESS = '203.0.113.9';
 const incoming = new Headers({ 'x-mp-client-address': ADDRESS, 'x-client-address': 'forged' });
+const AREAS = [{ names: { en: 'North' } }, { names: { en: 'Coast' } }];
 const NOW = 1_800_000_000_000;
 
 afterEach(() => {
@@ -37,6 +39,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.resetModules();
+  clearPageReadCache();
 });
 
 describe('seller sign-in pages', () => {
@@ -263,7 +266,7 @@ describe('sell page wired through the BFF', () => {
   }
 
   it('signs up and resends through the API for a listed host', async () => {
-    const { signUpSeller, resendSellerEmail, loadSellerSignUp, send } = await connected(
+    const { signUpSeller, resendSellerEmail, loadSellerSignInUrl, send } = await connected(
       'storefront.localhost:3003',
     );
     const form = {
@@ -282,7 +285,22 @@ describe('sell page wired through the BFF', () => {
       email: 'maryam@example.com',
       password: 'x'.repeat(20),
     });
-    expect((await loadSellerSignUp()).sellerSignInUrl).toBe('http://seller.localhost:3001/sign-in');
+    expect(await loadSellerSignInUrl()).toBe('http://seller.localhost:3001/sign-in');
+  });
+
+  it.each([
+    ['North and Coast', () => Response.json({ areas: AREAS, attribution: 'Test' })],
+    [null, () => new Response(null, { status: 503 })],
+  ])('names the open delivery areas on the sell page (%s)', async (names, answer) => {
+    vi.doMock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+    const { loadSellerSignUp, send } = await connected('storefront.localhost:3003');
+    send.mockImplementation(() => Promise.resolve(answer()));
+    const setup = await loadSellerSignUp();
+    expect(setup.serviceArea).toBe(names);
+    expect(setup.sellerSignInUrl).toBe('http://seller.localhost:3001/sign-in');
+    expect(send.mock.calls.map(([url]) => String(url))).toEqual([
+      'http://localhost:3000/shipping/delivery-area-map',
+    ]);
   });
 
   it('fails without a call for a host that is not listed', async () => {

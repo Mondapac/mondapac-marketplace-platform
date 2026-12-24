@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-memberships-pass-refund-window",
+  "area": "users",
+  "title": "A refund window for a pass",
+  "desc": "The design (example 7) shows a full refund window for an unused pass, but an offer has no such field. Add it to the offer with the sale of passes; the pass drawer then shows it.",
+  "src": "Plan builder admin pages, build PR 0.3 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "with the sale of passes (phase 3)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

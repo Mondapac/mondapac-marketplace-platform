@@ -374,8 +374,9 @@ export async function listDeliveryCosts(
         })
       : null;
   return ok({
-    rows: records.map((record) => {
+    rows: records.map(({ courierBooked, deliveryAttention, ...record }) => {
       const extra = extraOf(record.sellerOrderId);
+      const net = deliveryNet({ ...record, courierBooked, deliveryAttention }, extra);
       return {
         ...record,
         // The cost figures follow shipping's key: without it, "not available", never a number.
@@ -383,7 +384,8 @@ export async function listDeliveryCosts(
         margin: available ? record.margin : null,
         stage: deliveryCostStage(record),
         extra,
-        net: deliveryNet(record.margin, extra),
+        net: net?.amount ?? null,
+        netStatus: net?.status ?? null,
         storeName: storeNames?.get(record.sellerId) ?? null,
         customer: customers?.get(record.accountId) ?? null,
         actions: ['view-order'] as const,

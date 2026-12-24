@@ -1,3 +1,4 @@
+import { statesPriceOrRate } from '../../domain/plan-modules';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -73,17 +74,19 @@ describe('the checked-in starting texts', () => {
     );
   };
 
-  it('keeps the legal pages unpublishable (gaps) and the other pages ready to publish', () => {
+  it('keeps the legal and plan pages unpublishable (gaps) and the other pages ready to publish', () => {
     for (const [marketId, pages] of Object.entries(seeds)) {
       for (const [key, slots] of Object.entries(pages)) {
         const legal = SYSTEM_PAGES.get(key)!.legal;
-        expect(SYSTEM_PAGES.get(key)?.templateKey).toBe('system.info');
+        // A plan page waits for its programs and the answers of its questions.
+        const plans = SYSTEM_PAGES.get(key)!.templateKey === 'system.membership';
+        if (!plans) expect(SYSTEM_PAGES.get(key)?.templateKey).toBe('system.info');
         // A legal page waits for the lawyer and the company details; a help page has no gap.
         expect({
           marketId,
           key,
           gaps: placeholderProblems(placementsOf(key, slots)).length > 0,
-        }).toEqual({ marketId, key, gaps: legal });
+        }).toEqual({ marketId, key, gaps: legal || plans });
       }
     }
   });
@@ -97,8 +100,40 @@ describe('the checked-in starting texts', () => {
     expect(words).toContain('Decisions where our systems play a large part');
   });
 
+  it('starts the AU plan pages in the order of the design, with no program and no number', () => {
+    const modules = (key: string) =>
+      Object.values(seeds.AU![key] as Record<string, readonly { module: string }[]>)
+        .flat()
+        .map((entry) => entry.module);
+    expect(modules('club')).toEqual([
+      'banner',
+      'my-membership',
+      'plan-cards',
+      'plan-comparison',
+      'plan-calculator',
+      'faq',
+    ]);
+    expect(modules('sell-plans')).toEqual([
+      'banner',
+      'plan-cards',
+      'plan-calculator',
+      'text-block',
+      'plan-comparison',
+      'faq',
+    ]);
+    for (const key of ['club', 'sell-plans']) {
+      expect(JSON.stringify(seeds.AU![key])).not.toContain('programId');
+      for (const text of Object.values(textsOf(seeds.AU![key]))) {
+        expect(statesPriceOrRate(text)).toBe(false);
+      }
+    }
+  });
+
   it('has the AU help and company pages, ready to publish', () => {
-    const open = Object.keys(seeds.AU ?? {}).filter((key) => !SYSTEM_PAGES.get(key)?.legal);
+    const open = Object.keys(seeds.AU ?? {}).filter(
+      (key) =>
+        SYSTEM_PAGES.get(key)?.templateKey === 'system.info' && !SYSTEM_PAGES.get(key)?.legal,
+    );
     expect(open.sort()).toEqual([
       'about',
       'help',

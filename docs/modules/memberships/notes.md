@@ -125,6 +125,47 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   plan within a day; until then `buyerLevel` computes the same answer. `forgetBuyer` deletes the
   buyer's rows here too.
 
+## Plan builder admin pages (build PR 0.3)
+
+- Memberships › Programs, Plans and Library (`apps/admin/src/memberships/builder`), read key
+  `memberships.plan.view`; the edit controls show only with `memberships.plan.draft`. There is no
+  publish, no program switch and no member count yet. Settings › Membership plans stays until 0.4.
+- A plan's page has the tabs Details, Audience, Ways in, Benefits, Life cycle and Review and saves
+  the whole draft at the version seen. A stale save keeps what was typed and offers Load the latest.
+- Every condition and benefit is drawn from the library answer. A new piece needs no code here; a
+  sentence under `memberships.builder.piece.<key>` in `en.json` only makes its summary read better.
+  A field type the panel does not know is shown and kept as it was; a piece that left the library
+  can only be removed.
+- A `planned` piece cannot be picked in the Add menus. One that is in a draft already keeps its
+  numbers editable, with the badge Not available yet, so the buyer club can be tuned before launch.
+- A program's page shows its levels side by side and what is sold for them. Its drawers edit the
+  same drafts through the same hook (`use-plan-draft.ts`) as the plan's page.
+- Names for customer groups, areas and business activities come from the modules that own them, with
+  their own keys; without the key the ids show and cannot be changed.
+- Library reads every program to say where a piece is used (at most 50, a handful in practice).
+
+## Plans on the pages of the store (build PR 1.4)
+
+- The facade gives storefront three reads (`application/page-programs-flow.ts`): `publicProgram`
+  (anyone; the program is on, live versions only), `previewProgram` (drafts and programs that are off,
+  only for an admin session that holds `memberships.plan.view` now; anyone else gets the public
+  answer) and `programChoices` (admins; names only). An admin who edits pages without
+  `memberships.plan.view` therefore sees the names of programs that are off and of draft plans, on
+  purpose: a page is prepared before its program opens. No price, value or date is in it. None
+  of the three carries a member count. Off, retired, another Market or a fault: null.
+- `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
+  when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
+  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
+  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
+  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
+  `FE-20261224-plan-conditions-in-words`.
+- A benefit is public only when it works: today the two entitlement keys. When the library has states,
+  replace the key check with `state = available`. The daily AI spend cap of a seller is never
+  answered.
+- A plan without an offer is not the same as a free plan: PR 1.5 must not write "Free" from an empty
+  `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as soon as
+  the page is published and drawn.
+
 ## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
 
 Counts from the first real order, whether or not the club is on. The condition evaluator reads it.
@@ -190,12 +231,18 @@ On the buyer site (`apps/web/src/account/club`):
 
 ## Deferred
 
+- FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
+- FE-20261224-memberships-plan-rank-and-retire: rank, default and retire.
+- FE-20261224-memberships-pass-refund-window: a refund window for a pass.
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
 - FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
   built: design v5.2, phase 0).
 - FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and `seller_plans` and stop
   writing them.
 - FE-20261224-membership-conditions-without-data: the conditions that have no data yet.
+- FE-20261224-membership-evaluate-buyer-account-check: refuse an erased account in `EvaluateBuyer`
+  before a pass or a grant calls it.
+- FE-20261224-membership-members-due-index: an index for the hourly review when the table grows.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.
 - FE-20261224-club-counted-orders-retention: delete counted orders older than the longest period.
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.

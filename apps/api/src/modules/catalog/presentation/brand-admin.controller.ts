@@ -44,6 +44,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { BrandAliasesSet } from '../application/use-cases/brand-aliases-set.use-case';
 import { BrandApprove } from '../application/use-cases/brand-approve.use-case';
+import { BrandArchiveImpact } from '../application/use-cases/brand-archive-impact.use-case';
 import { BrandArchive } from '../application/use-cases/brand-archive.use-case';
 import { BrandBulk } from '../application/use-cases/brand-bulk.use-case';
 import { BrandCreate } from '../application/use-cases/brand-create.use-case';
@@ -51,6 +52,7 @@ import { BrandEdit } from '../application/use-cases/brand-edit.use-case';
 import {
   BRAND_EXPORT_COLUMNS,
   BRAND_EXPORT_MAX_IDS,
+  BRAND_EXPORT_MAX_PROPOSALS,
   BRAND_EXPORT_MAX_ROWS,
   BrandExport,
   EXPORT_FORMATS,
@@ -62,16 +64,22 @@ import {
   BrandImageUpload,
   type BrandImageUploadInput,
 } from '../application/use-cases/brand-image-upload.use-case';
+import { BrandLanguages } from '../application/use-cases/brand-languages.use-case';
 import { BrandList } from '../application/use-cases/brand-list.use-case';
 import { BrandMerge } from '../application/use-cases/brand-merge.use-case';
 import { BrandMergeImpact } from '../application/use-cases/brand-merge-impact.use-case';
 import { BrandMergeUndo } from '../application/use-cases/brand-merge-undo.use-case';
 import { BrandMerges } from '../application/use-cases/brand-merges.use-case';
+import { BrandPageSave } from '../application/use-cases/brand-page-save.use-case';
+import { BrandRestore } from '../application/use-cases/brand-restore.use-case';
+import { BrandSimilar } from '../application/use-cases/brand-similar.use-case';
 import { BrandMergeQueueDismiss } from '../application/use-cases/brand-merge-queue-dismiss.use-case';
 import { BrandMergeQueueList } from '../application/use-cases/brand-merge-queue-list.use-case';
 import {
   BrandAliasesBody,
   BrandAliasesRequest,
+  BrandArchiveBody,
+  BrandArchiveImpactBody,
   BrandArchiveRequest,
   BrandBulkRequest,
   BrandCreateRequest,
@@ -79,6 +87,7 @@ import {
   BrandEditRequest,
   BrandImageUploadBody,
   BrandImageUploadRequest,
+  BrandLanguagesBody,
   BrandListBody,
   BrandBulkBody,
   BrandMergeBody,
@@ -86,6 +95,10 @@ import {
   BrandMergesBody,
   BrandMergeUndoBody,
   BrandMergeRequest,
+  BrandPageSaveBody,
+  BrandPageSaveRequest,
+  BrandRestoreBody,
+  BrandSimilarBody,
   BrandVersionRequest,
   BrandWrapBody,
   MergeQueueBody,
@@ -133,6 +146,10 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'brand.archived': 409,
   'brand.already-archived': 409,
   'brand.archive-reason-invalid': 400,
+  'brand.products-choice-required': 409,
+  'brand.not-archived': 409,
+  'brand.restore-merged': 409,
+  'brand.proposal-limit': 409,
   'brand.merge-target-not-active': 409,
   'brand.merge-source-archived': 409,
   'brand.merge-not-current': 409,
@@ -144,6 +161,7 @@ export const BRAND_ADMIN_STATUS: Readonly<Record<string, number>> = Object.freez
   'conflict.retry': 409,
   'brand.merge-into-itself': 422,
   'batch.too-large': 413,
+  'brand.languages-unavailable': 503,
   'access.unavailable': 503,
 });
 
@@ -174,6 +192,14 @@ const FILTER_QUERIES = [
       'ISO 8601 instant with an offset or Z; brands created before it (exclusive). Must be ' +
       'after createdFrom.',
     example: '2026-12-01T00:00:00+10:00',
+  },
+  {
+    name: 'missingLocale',
+    required: false,
+    description:
+      'A language code: only brands with no short description in that language (a translation ' +
+      'that needs an update is not missing).',
+    example: 'fa',
   },
 ] as const;
 const SWITCH_QUERIES = [
@@ -247,6 +273,11 @@ export class BrandAdminController {
     private readonly undoMerge: BrandMergeUndo,
     private readonly mergeImpact: BrandMergeImpact,
     private readonly brandMerges: BrandMerges,
+    private readonly restoreBrand: BrandRestore,
+    private readonly archiveImpact: BrandArchiveImpact,
+    private readonly brandLanguages: BrandLanguages,
+    private readonly savePage: BrandPageSave,
+    private readonly similarBrands: BrandSimilar,
   ) {}
 
   @Get()
@@ -370,7 +401,8 @@ export class BrandAdminController {
     summary: 'Run one action on several brands',
     description:
       'Needs catalog.brand.edit. `action` is approve, turn-down (a seller proposal only), archive ' +
-      '(with an optional `reason`), merge (every row into `targetBrandId`, an active brand) or ' +
+      '(with an optional `reason`, and `products: "unlink"` to leave the products of the rows ' +
+      'without a brand; without it a row with products is skipped, brand.products-choice-required), merge (every row into `targetBrandId`, an active brand) or ' +
       'set-origin (`originCountry`, or null to clear). The rows are `items` (`{ id, version }`, 1 ' +
       'to 50) or a `selector` (the list filter; at most 50 matches). Each row goes through the ' +
       "single action with the caller's own keys and its own audit row, so a row that changed or is " +
@@ -396,7 +428,7 @@ export class BrandAdminController {
       request,
       body,
       ['action'],
-      ['items', 'selector', 'reason', 'targetBrandId', 'originCountry'],
+      ['items', 'selector', 'reason', 'products', 'targetBrandId', 'originCountry'],
     );
     let outcome: BrandBulkBody | HttpException;
     if (input instanceof HttpException) outcome = input;
@@ -458,6 +490,62 @@ export class BrandAdminController {
     return this.settle('catalog.brand-image-upload', context, outcome);
   }
 
+  @Get('languages')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the languages a brand text may have',
+    description:
+      "Needs catalog.brand.read. Every language of the request's Market with its names, direction " +
+      'and state, the default one first. When they cannot be read the answer is ' +
+      'brand.languages-unavailable, never a shorter list.',
+  })
+  @ApiOkResponse({ type: BrandLanguagesBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({
+    type: ApiErrorBody,
+    description: 'brand.languages-unavailable or access.unavailable',
+  })
+  async languages(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<BrandLanguagesBody> {
+    const result = await this.brandLanguages.execute(context);
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandLanguagesBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-languages', context, outcome);
+  }
+
+  @Get('archive-impact')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Count the products that archiving brands would leave without one',
+    description:
+      'Needs catalog.brand.read. `brandIds` is a comma-separated list of 1 to 50 brands. For the ' +
+      "request's Market: the products (any status) and sellers per brand and in total. Changes " +
+      'nothing.',
+  })
+  @ApiQuery({ name: 'brandIds', required: true, description: 'Comma-separated UUIDs.' })
+  @ApiOkResponse({ type: BrandArchiveImpactBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async impactOfArchive(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Query('brandIds') brandIds?: string,
+  ): Promise<BrandArchiveImpactBody> {
+    const result = await this.archiveImpact.execute(context, { brandIds: brandIds ?? '' });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandArchiveImpactBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-archive-impact', context, outcome);
+  }
+
   @Get('export')
   @ReadsSession()
   @ApiOperation({
@@ -470,7 +558,9 @@ export class BrandAdminController {
       'every brand the list filter matches (`status`, `originCountry`, `createdFrom`, ' +
       '`createdTo`, `q` or its older name `search`, `sort`, `direction`; read as the list reads ' +
       `them), at most ${BRAND_EXPORT_MAX_ROWS}; more is batch.too-large with ` +
-      '`details.total`. The file streams as an attachment. CSV: a text cell that starts with = + - @ ' +
+      '`details.total`. With the column `similar` at most ' +
+      `${BRAND_EXPORT_MAX_PROPOSALS} of them may be proposals; more is batch.too-large with that ` +
+      '`details.max`. The file streams as an attachment. CSV: a text cell that starts with = + - @ ' +
       'is written with a leading quote. XLSX: every cell is a string value, never a formula.',
   })
   @ApiQuery({ name: 'format', required: false, enum: EXPORT_FORMATS })
@@ -562,6 +652,35 @@ export class BrandAdminController {
     return this.settle('catalog.brand-image-read', context, outcome);
   }
 
+  @Get(':brandId/similar')
+  @Header('Cache-Control', 'no-store')
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'List the active brands similar to this brand',
+    description:
+      'Needs catalog.brand.read. Compares the name of this brand (any status) with the names and ' +
+      'other spellings of the active brands: the same letters, one or two letters apart, one word ' +
+      'more or less, or the same start. The nearest first, at most 5, with the total. A hint for ' +
+      'the admin who decides on a proposal; it changes nothing.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiOkResponse({ type: BrandSimilarBody })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async similar(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+  ): Promise<BrandSimilarBody> {
+    const result = await this.similarBrands.execute(context, { brandId });
+    const outcome = result.ok
+      ? (JSON.parse(JSON.stringify(result.value)) as BrandSimilarBody)
+      : refusal(result.error, response, context);
+    return this.settle('catalog.brand-similar', context, outcome);
+  }
+
   @Get(':brandId/merge-impact')
   @Header('Cache-Control', 'no-store')
   @ReadsSession()
@@ -569,9 +688,10 @@ export class BrandAdminController {
     summary: 'Preview what merging brands into this brand would do',
     description:
       'Needs catalog.brand.read. The brand of the path is the target. `sourceBrandIds` is a ' +
-      "comma-separated list of 1 to 10 brands. For the request's Market: the products and sellers " +
+      "comma-separated list of 1 to 50 brands. For the request's Market: the products and sellers " +
       'that would move, the spellings the target would take over, the Duplicates rows resolved ' +
-      'and the public pages that would forward, per source and summed. Changes nothing.',
+      'and the public pages that would forward, and the sliders, showcases and brand page menu ' +
+      'that would name the target, per source and summed. Changes nothing.',
   })
   @ApiParam(BRAND_PARAM)
   @ApiQuery({ name: 'sourceBrandIds', required: true, description: 'Comma-separated UUIDs.' })
@@ -871,6 +991,61 @@ export class BrandAdminController {
     return this.settle('catalog.brand-aliases-set', context, outcome);
   }
 
+  @Put(':brandId/page')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Save the whole brand page at once',
+    description:
+      'Needs catalog.brand.edit. The content, the translations, the search texts, the header focus ' +
+      'point and the other spellings in one request with one version: all of it is saved or ' +
+      'nothing. A part left out is untouched. `content` follows PUT /{brandId} (its field problems ' +
+      'are named `content.<field>`) and `aliases` PUT /{brandId}/aliases. In `texts` a language ' +
+      'that is not named keeps its text and `summary: null` removes it; the language must be one ' +
+      "the Market writes texts in and not the brand's source language. Each part of the public " +
+      'text is checked for blocked words. A save that changes nothing keeps the version.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BrandPageSaveRequest })
+  @ApiOkResponse({ type: BrandPageSaveBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'conflict.stale, conflict.retry, brand.archived, brand.slug-locked, brand.slug-taken, ' +
+      'brand.near-duplicate (details.brands), brand.alias-limit (details.max) or ' +
+      'brand.alias-taken (details.alias, details.brands)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async page(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+    @Body() body: unknown,
+  ): Promise<BrandPageSaveBody> {
+    const input = closedBody(
+      request,
+      body,
+      ['version'],
+      ['content', 'texts', 'seo', 'headerFocus', 'aliases'],
+    );
+    let outcome: BrandPageSaveBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.savePage.execute(context, { ...input, brandId });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandPageSaveBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-page-save', context, outcome);
+  }
+
   @Post(':brandId/archive')
   @HttpCode(200)
   @ReadsSession()
@@ -878,20 +1053,26 @@ export class BrandAdminController {
     summary: 'Archive a brand',
     description:
       'Needs catalog.brand.edit. A draft or active brand becomes archived: its public page stops ' +
-      'answering; products keep their brand. This also turns down a seller proposal. An ' +
-      "optional reason is kept on the brand for the proposing seller's notice.",
+      'answering, and its other spellings are free for other brands. When products of the ' +
+      "request's Market point at it, `products` must say what happens to them: `unlink` leaves " +
+      'them without a brand, and the published ones show under Unlinked names (to move them to ' +
+      'another brand, merge instead). Without it the answer is brand.products-choice-required ' +
+      'with their number. This also turns down a seller proposal. An optional reason is kept on ' +
+      "the brand for the proposing seller's notice.",
   })
   @ApiParam(BRAND_PARAM)
   @ApiHeader(CSRF)
   @ApiBody({ type: BrandArchiveRequest })
-  @ApiOkResponse({ type: BrandWrapBody })
+  @ApiOkResponse({ type: BrandArchiveBody })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
   @ApiConflictResponse({
     type: ApiErrorBody,
-    description: 'conflict.stale or brand.already-archived',
+    description:
+      'conflict.stale, brand.already-archived or brand.products-choice-required (details.products, ' +
+      'details.sellers)',
   })
   @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
@@ -901,21 +1082,70 @@ export class BrandAdminController {
     @Res({ passthrough: true }) response: Response,
     @Param('brandId') brandId: string,
     @Body() body: unknown,
-  ): Promise<BrandWrapBody> {
-    const input = closedBody(request, body, ['version'], ['reason']);
-    let outcome: BrandWrapBody | HttpException;
+  ): Promise<BrandArchiveBody> {
+    const input = closedBody(request, body, ['version'], ['reason', 'products']);
+    let outcome: BrandArchiveBody | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
       const result = await this.archiveBrand.execute(context, {
         brandId,
         version: input.version,
         ...(input.reason === undefined ? {} : { reason: input.reason }),
+        ...(input.products === undefined ? {} : { products: input.products }),
       });
       outcome = result.ok
-        ? (JSON.parse(JSON.stringify(result.value)) as BrandWrapBody)
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandArchiveBody)
         : refusal(result.error, response, context);
     }
     return this.settle('catalog.brand-archive', context, outcome);
+  }
+
+  @Post(':brandId/restore')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Restore an archived brand',
+    description:
+      'Needs catalog.brand.edit. A brand archived without a merge comes back with its other ' +
+      'spellings: active, or a draft that waits for a decision when it is a seller proposal that ' +
+      'was never approved (the seller gets a panel notice). Its products do not come back: ' +
+      "`unlinked` counts the published ones of the request's Market that wait under Unlinked " +
+      'names. A merged brand comes back only through the Undo of its merge.',
+  })
+  @ApiParam(BRAND_PARAM)
+  @ApiHeader(CSRF)
+  @ApiBody({ type: BrandVersionRequest })
+  @ApiOkResponse({ type: BrandRestoreBody })
+  @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
+  @ApiConflictResponse({
+    type: ApiErrorBody,
+    description:
+      'conflict.stale, conflict.retry, brand.not-archived, brand.restore-merged, brand.alias-taken ' +
+      '(details.alias and details.brands: another brand took the name or a spelling) or ' +
+      'brand.proposal-limit (details.max: the seller already has that many proposals waiting)',
+  })
+  @ApiUnsupportedMediaTypeResponse({ type: ApiErrorBody, description: 'Not application/json' })
+  @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
+  async restore(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('brandId') brandId: string,
+    @Body() body: unknown,
+  ): Promise<BrandRestoreBody> {
+    const input = closedBody(request, body, ['version']);
+    let outcome: BrandRestoreBody | HttpException;
+    if (input instanceof HttpException) outcome = input;
+    else {
+      const result = await this.restoreBrand.execute(context, { brandId, version: input.version });
+      outcome = result.ok
+        ? (JSON.parse(JSON.stringify(result.value)) as BrandRestoreBody)
+        : refusal(result.error, response, context);
+    }
+    return this.settle('catalog.brand-restore', context, outcome);
   }
 
   @Post(':brandId/approve')

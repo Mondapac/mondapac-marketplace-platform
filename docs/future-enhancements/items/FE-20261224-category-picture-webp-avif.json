@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-category-picture-webp-avif",
+  "area": "catalog",
+  "title": "Category pictures in WebP and AVIF",
+  "desc": "The public category picture route and its stored sizes are JPEG only; product photos and brand pictures also have WebP and AVIF. The category image pipeline would store both formats and the site would offer them in a picture element. Existing pictures need a reprocess.",
+  "src": "docs/modules/storefront/storefront.md (panel-site links PR 5)",
+  "date": "2026-12-24",
+  "trig": "Category pictures are used widely enough for their size to matter on phones, or the category image pipeline is touched",
+  "prio": "پایین",
+  "status": "موکول"
+}

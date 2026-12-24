@@ -233,6 +233,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.seller-access-reinstated-notice',
       'notifications.seller-activity-request-notice',
       'notifications.seller-brand-proposal-notice',
+      'notifications.seller-brand-proposal-reopened-notice',
       'notifications.seller-certificate-approved-notice',
       'notifications.seller-certificate-changes-notice',
       'notifications.seller-certificate-declined-notice',
@@ -298,6 +299,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-certificate-expired',
       'search.index-certificate-revoked',
       'search.index-changed-category',
+      'search.index-changed-topic',
       'search.index-culture-mark-changed',
       'search.index-culture-status-changed',
       'search.index-deleted-offer',
@@ -342,11 +344,16 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',
       // Footer management phase 1: the published footer's words go to translation.
+      // Brands upgrade PR 2.2: sliders, showcases and brand page menus follow a merge and its Undo.
+      'storefront.move-brand-references',
+      'storefront.return-brand-references',
       'storefront.sync-footer-texts',
       // Footer pages phase 0, PR 3: a published information page's words go to translation.
       'storefront.sync-info-page-texts',
       // Mega menu PR 1.3: a published menu's texts go to translation.
       'storefront.sync-mega-menu-texts',
+      // Popup upgrade PR 4.3: a popup's words go to translation.
+      'storefront.sync-popup-texts',
       // Showcases phase 2: a showcase's own titles go to translation.
       'storefront.sync-showcase-texts',
       // Menus PR 2.2: the labels of the left and Browse menus go to translation.
@@ -493,6 +500,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // ... and search re-syncs the documents that name a renamed or moved category (search 1a).
     expect(subscriptions.subscribersOf('catalog.platform-category-changed.v1')).toEqual([
       'search.index-changed-category',
+    ]);
+    // ... and the Offers of a product tag whose names, synonyms or status changed.
+    expect(subscriptions.subscribersOf('catalog.topic-changed.v1')).toEqual([
+      'search.index-changed-topic',
     ]);
     expect(subscriptions.subscribersOf('catalog.platform-category-moved.v1')).toEqual([
       'catalog.report-moved-category',

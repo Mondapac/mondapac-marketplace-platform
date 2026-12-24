@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-archived-area-attention",
+  "area": "storefront",
+  "title": "هشدار popup وقتی ناحیهٔ تحویل آن بایگانی می‌شود",
+  "desc": "اگر ناحیه‌ای که popup برای آن است بعد از تأیید بایگانی شود، آن popup برای کسی در آن ناحیه نمایش داده نمی‌شود و فهرست دلیل را نمی‌گوید (فقط not-seen بعد از ۷ روز). target-gone در popup-list-rows باید ناحیه‌ها را هم از ServiceAreaReader بخواند.",
+  "src": "docs/modules/storefront/storefront.md (Popup upgrade PR 4.2); PR 2210 (software-architect)",
+  "date": "2026-12-24",
+  "trig": "وقتی ناحیه‌ای با popup زنده بایگانی شود",
+  "prio": "پایین",
+  "status": "موکول"
+}

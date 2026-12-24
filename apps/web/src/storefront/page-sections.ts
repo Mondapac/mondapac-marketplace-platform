@@ -7,6 +7,7 @@ import { storefrontApiConfig } from './config.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { homeFrom, isObject, shelfPaths } from './home-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
+import { categoriesPath } from './language-query.ts';
 import { loadPageShowcases } from './page-showcases.ts';
 import type { ShowcasePage } from './page-showcase-limits.ts';
 import type { LayoutSection } from './page-layout.ts';
@@ -134,7 +135,7 @@ async function readPageSections(
         (slotModules(layout.body, slot).length > 0 || (showcases[slot]?.length ?? 0) > 0),
     );
     if (filled.length === 0) return {};
-    const tree = await apiGet<unknown>('catalog/categories', { share: keepInfoAnswer });
+    const tree = await apiGet<unknown>(categoriesPath(language), { share: keepInfoAnswer });
     const [photo, brands] = await Promise.all([photoUrls(), brandImages()]);
     const media = storefrontApiConfig()?.imageOrigin ?? null;
     const built = await Promise.all(

@@ -41,6 +41,11 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   blog public reads, the product page's certificate names). A certification type revision must carry
   the default and the Published languages and may also carry Draft ones; the checked-in seed carries
   the default only.
+- `CONTENT_LANGUAGES` (`platform/languages/content-languages.ts`, use case
+  `languages.read-content-languages`): every language of the Market with names, direction, state and
+  `writable`, for an admin page that keeps a text per language (the brand page). An unreadable store
+  or a caller who is not an admin answers null, never a shorter list; the asking module checks its
+  own key first.
 - The storefront keeps one table of language names and directions (`apps/web/src/i18n/supported-languages.ts`)
   that mirrors the registry until phase 8 reads it from the API (FE-20261206-language-site-registry-from-api).
   Mail layout direction and the assistant quick-prompt boot check still read config
@@ -308,3 +313,7 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
   `showcase.<lowercase uuid>.`; storefront syncs them through `syncPageTexts`. `pageTextsOf(context,
   language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREFIXES_READ`) read the
   Reviewed texts of several showcases in one query; a fault answers `null`.
+- Popup texts (popup upgrade PR 4.3, 24 Dec 2026): page keys `page.p-<popup id>.<part>`, synced by
+  storefront through `syncPageTexts`. `reviewedPageKeys(context, keys)` (at most 3,000 keys,
+  `MAX_PAGE_KEYS_READ`) says which of them are Reviewed, for each Published language but the default
+  one, in one query and without any text; a fault answers `null`.

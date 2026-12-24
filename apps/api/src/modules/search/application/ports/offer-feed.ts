@@ -26,6 +26,8 @@ export interface FeedFacts {
   };
   /** Empty when the Offer is not sellable. */
   readonly variants: readonly FeedVariant[];
+  /** The names and synonyms of the product's active tags, for the index only. */
+  readonly topicWords: readonly string[];
 }
 
 /**
@@ -39,12 +41,13 @@ export interface OfferFeed {
     offerIds: readonly Id<'Offer'>[],
     locale: string,
   ): Promise<ReadonlyMap<Id<'Offer'>, FeedFacts> | null>;
-  /** One page of the ids of published Offers (any, of one product or of one seller), after `after`. */
+  /** One page of the ids of published Offers (any, of one product, seller or tag), after `after`. */
   publishedIds(
     context: CallContext,
     input: {
       productId?: Id<'Product'>;
       sellerId?: Id<'Seller'>;
+      topicId?: Id<'Topic'>;
       after?: Id<'Offer'>;
       limit: number;
     },

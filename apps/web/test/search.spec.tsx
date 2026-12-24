@@ -22,6 +22,8 @@ import {
 } from '../src/storefront/catalog.ts';
 import { SAMPLE_CONTENT } from '../src/storefront/sample-home.ts';
 
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace: push }) }));
 

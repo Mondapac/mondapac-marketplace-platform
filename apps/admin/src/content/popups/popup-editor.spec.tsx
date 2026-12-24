@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -20,10 +20,10 @@ import {
   type PopupVersion,
 } from './popup-types.ts';
 
-// The lock of popup upgrade 1.4 (Y5) in the editor: delivery areas are not offered, what an old
-// draft holds can only be taken out, and a live popup aimed there says buyers do not see it.
+// What is left of the lock of popup upgrade 1.4 (Y5) in the editor: areas are named by code since
+// PR 4.2, so a live popup aimed at a UUID says buyers do not see it.
 
-const SELLER = '0190a000-0000-7000-8000-0000000000e1';
+const OLD_AREA = '0190a000-0000-7000-8000-0000000000e1';
 
 const version = (targeting: PopupTargeting): PopupVersion => ({
   id: '0190a000-0000-7000-8000-0000000000b1',
@@ -86,40 +86,28 @@ function mount(detail: PopupDetail) {
 
 afterEach(cleanup);
 
-describe('popup editor: targets the buyer site does not show yet', () => {
-  it('turns the delivery areas off with the reason, and lets old ones be taken out', () => {
+describe('popup editor: an area saved before areas had codes', () => {
+  it('says buyers do not see the live popup, and lets the area be taken out', () => {
     mount(
       popup(
         {
           audience: 'everyone',
           devices: 'all',
-          areas: [],
-          pages: [{ scope: 'home', scopeId: null, includeSubcategories: false }],
-        },
-        [],
-      ),
-    );
-    expect(screen.queryByText('Buyers do not see this popup everywhere it is aimed')).toBeNull();
-    const areas = () => within(screen.getByRole('group', { name: 'Delivery areas' }));
-    expect(areas().queryByRole('button')).toBeNull();
-    expect(screen.getByText(/does not use delivery areas yet, so this is off/u)).toBeTruthy();
-    cleanup();
-    mount(
-      popup(
-        {
-          audience: 'everyone',
-          devices: 'all',
-          areas: [SELLER],
+          areas: [OLD_AREA],
           pages: [{ scope: 'home', scopeId: null, includeSubcategories: false }],
         },
         ['target-not-served'],
       ),
     );
     expect(screen.getByText('Buyers do not see this popup everywhere it is aimed')).toBeTruthy();
-    expect(screen.getByText(/cannot be approved\. Remove them/u)).toBeTruthy();
-    expect(screen.getByText(/^Buyers would not see this popup while it holds/u)).toBeTruthy();
-    fireEvent.click(areas().getByRole('button', { name: 'Remove Area 000000E1' }));
-    expect(screen.getByText(/so this is off/u)).toBeTruthy();
-    expect(screen.getByText(/^Shows on the home page, on phones and desktops/u)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^Buyers do not see this popup: its delivery area was saved in an old form/u,
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: `Remove Area …${OLD_AREA.slice(-8).toUpperCase()}` }),
+    );
+    expect(screen.getByText(/^Shows on the home page, .* in every area\.$/u)).toBeTruthy();
   });
 });

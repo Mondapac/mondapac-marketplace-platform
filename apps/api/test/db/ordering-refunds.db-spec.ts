@@ -314,20 +314,107 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
   const shippingTax = inclusive ? 50n : 75n;
   const total = inclusive ? 3300n + 550n : 3300n + 451n + 500n + 75n;
 
-  /** A paid order of one seller with one line of three units; answers its ids. */
-  const paidOrder = async (
-    sellerId: Id<'Seller'> = ids.next<'Seller'>(),
-    pay = true,
-    accountId: Id<'Account'> = ids.next<'Account'>(),
+  interface PartOptions {
+    readonly sellerId?: Id<'Seller'>;
     /** The discounts the order was placed with (package T2): the seller funds the line's. */
-    discounts: { readonly line: bigint; readonly shipping: bigint } = { line: 0n, shipping: 0n },
+    readonly discounts?: { readonly line: bigint; readonly shipping: bigint };
     /** The buyer's delivery method (seller accept flow part B2 tests pickups). */
-    deliveryMethod: 'instant' | 'pickup' = 'instant',
-  ) => {
-    const orderId = ids.next<'Order'>();
+    readonly deliveryMethod?: 'instant' | 'pickup';
+    /** The platform's carrier delivers: the part keeps the delivery quote it was charged by. */
+    readonly courier?: boolean;
+    /** The delivery fee before its discount; the file's own fee unless given. */
+    readonly fee?: { readonly amount: bigint; readonly tax: bigint };
+    /** The line's tax; the file's own unless given. */
+    readonly tax?: bigint;
+  }
+
+  /** One seller's part of an order: one line of three units. */
+  const partOf = (position: number, options: PartOptions) => {
+    const {
+      sellerId = ids.next<'Seller'>(),
+      discounts = { line: 0n, shipping: 0n },
+      deliveryMethod = 'instant',
+      courier = false,
+      fee = { amount: shipping, tax: shippingTax },
+      tax = lineTax,
+    } = options;
     const sellerOrderId = ids.next<'SellerOrder'>();
     const lineId = ids.next<'OrderLine'>();
     owned.add(sellerOrderId);
+    const sellerOrder: OrderState['sellerOrders'][number] = {
+      id: sellerOrderId,
+      sellerId,
+      position,
+      subtotal: 3300n,
+      shipping: fee.amount,
+      discount: discounts.line,
+      shippingDiscount: discounts.shipping,
+      shippingTaxRateBps: inclusive ? 1000 : 1500,
+      shippingTax: fee.tax,
+      shippingTaxInclusive: inclusive,
+      total:
+        3300n + fee.amount + (inclusive ? 0n : tax + fee.tax) - discounts.line - discounts.shipping,
+      fulfilment: 'to-ship',
+      carrier: null,
+      trackingRef: null,
+      shippedAt: null,
+      deliveredAt: null,
+      inventoryRecordedAt: null,
+      cancelledAt: null,
+      ledgerState: 'pending',
+      deliveryMethod,
+      deliveryWindow: null,
+      readyAt: null,
+      readyPrepMinutes: null,
+      acceptedAt: null,
+      acceptBy: null,
+      acceptTargetAt: null,
+      cancelKind: null,
+      rejectReason: null,
+      deliveryAttention: null,
+      buyerFirst: null,
+      deliveryQuote: courier
+        ? {
+            quoteId: ids.next(),
+            fleet: 'mondapac_drive',
+            quoteAmount: fee.amount - 50n,
+            marginAmount: 50n,
+            quotedAt: T0,
+            expiresAt: T0.add({ minutes: 15 }),
+          }
+        : null,
+    };
+    const line: OrderState['lines'][number] = {
+      id: lineId,
+      sellerOrderId,
+      offerId: ids.next<'Offer'>(),
+      variantId: ids.next<'Variant'>(),
+      quantity: 3,
+      unitPrice: money(unit, currency),
+      lineAmount: 3300n,
+      discountAmount: discounts.line,
+      discountSellerShare: discounts.line,
+      discountPlatformShare: 0n,
+      taxInclusive: inclusive,
+      reservationLineId: ids.next<'ReservationLine'>(),
+      commissionRateBps: 1500,
+      commissionRateReason: 'standard',
+      exclusiveSeller: false,
+      taxRateBps: inclusive ? 1000 : 1500,
+      taxAmount: tax,
+      taxCategoryCode: inclusive ? 'taxable' : 'zz_standard',
+    };
+    return { sellerOrder, line, ids: { sellerOrderId, sellerId, lineId } };
+  };
+
+  /** A paid order of one part per entry; answers each part's ids, in order. */
+  const paidParts = async (
+    options: readonly PartOptions[],
+    pay = true,
+    accountId: Id<'Account'> = ids.next<'Account'>(),
+  ) => {
+    const orderId = ids.next<'Order'>();
+    const parts = options.map((part, index) => partOf(index + 1, part));
     const order: OrderState = {
       id: orderId,
       reference: testReference(),
@@ -336,7 +423,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       status: 'pending-payment',
       cancelReason: null,
       paymentState: 'none',
-      total: money(total - discounts.line - discounts.shipping, currency),
+      total: money(
+        parts.reduce((sum, part) => sum + part.sellerOrder.total, 0n),
+        currency,
+      ),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
       stripePaymentIntentId: null,
@@ -347,70 +437,16 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       version: 1,
       taxStrategyId: null,
       shipToSealed: null,
-      sellerOrders: [
-        {
-          id: sellerOrderId,
-          sellerId,
-          position: 1,
-          subtotal: 3300n,
-          shipping,
-          discount: discounts.line,
-          shippingDiscount: discounts.shipping,
-          shippingTaxRateBps: inclusive ? 1000 : 1500,
-          shippingTax,
-          shippingTaxInclusive: inclusive,
-          total: total - discounts.line - discounts.shipping,
-          fulfilment: 'to-ship',
-          carrier: null,
-          trackingRef: null,
-          shippedAt: null,
-          deliveredAt: null,
-          inventoryRecordedAt: null,
-          cancelledAt: null,
-          ledgerState: 'pending',
-          deliveryMethod,
-          deliveryWindow: null,
-          readyAt: null,
-          readyPrepMinutes: null,
-          acceptedAt: null,
-          acceptBy: null,
-          acceptTargetAt: null,
-          cancelKind: null,
-          rejectReason: null,
-          deliveryAttention: null,
-          buyerFirst: null,
-          deliveryQuote: null,
-        },
-      ],
-      lines: [
-        {
-          id: lineId,
-          sellerOrderId,
-          offerId: ids.next<'Offer'>(),
-          variantId: ids.next<'Variant'>(),
-          quantity: 3,
-          unitPrice: money(unit, currency),
-          lineAmount: 3300n,
-          discountAmount: discounts.line,
-          discountSellerShare: discounts.line,
-          discountPlatformShare: 0n,
-          taxInclusive: inclusive,
-          reservationLineId: ids.next<'ReservationLine'>(),
-          commissionRateBps: 1500,
-          commissionRateReason: 'standard',
-          exclusiveSeller: false,
-          taxRateBps: inclusive ? 1000 : 1500,
-          taxAmount: lineTax,
-          taxCategoryCode: inclusive ? 'taxable' : 'zz_standard',
-        },
-      ],
+      sellerOrders: parts.map((part) => part.sellerOrder),
+      lines: parts.map((part) => part.line),
     };
     const stored = await db.unitOfWork.run(market, async () => {
       await deps.orders.insert(market, order);
       return ok(undefined);
     });
     if (!stored.ok) throw new Error('could not store the order');
-    if (!pay) return { orderId, sellerOrderId, sellerId, lineId };
+    const answer = parts.map((part) => ({ orderId, ...part.ids }));
+    if (!pay) return answer;
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
@@ -419,8 +455,17 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     });
     if (!confirmed.ok) throw new Error(`could not confirm: ${confirmed.error.code}`);
     gateway.refunds.length = 0;
-    return { orderId, sellerOrderId, sellerId, lineId };
+    return answer;
   };
+
+  /** A paid order of one seller with one line of three units; answers its ids. */
+  const paidOrder = async (
+    sellerId: Id<'Seller'> = ids.next<'Seller'>(),
+    pay = true,
+    accountId: Id<'Account'> = ids.next<'Account'>(),
+    discounts: PartOptions['discounts'] = { line: 0n, shipping: 0n },
+    deliveryMethod: PartOptions['deliveryMethod'] = 'instant',
+  ) => (await paidParts([{ sellerId, discounts, deliveryMethod }], pay, accountId))[0]!;
 
   const refund = (
     o: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'>; lineId: Id<'OrderLine'> },
@@ -3889,6 +3934,120 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       );
       const sums = await value(() => ledger.sums(market, o.sellerId));
       expect(totalsOf(Object.fromEntries(sums.map((x) => [x.kind, x.amount]))).balance).toBe(-100n);
+    });
+
+    describe('the delivery fee when the platform delivers', () => {
+      // The seller's share of the goods: the sale less 15 % of the sale without its tax.
+      const goodsShare = 3300n - (inclusive ? 450n : 495n);
+      const balance = async (o: { sellerId: Id<'Seller'> }) => {
+        const sums = await value(() => ledger.sums(market, o.sellerId));
+        return totalsOf(Object.fromEntries(sums.map((x) => [x.kind, x.amount]))).balance;
+      };
+      /** What the payout run would pay for the seller order. */
+      const payable = async (o: { sellerOrderId: string; sellerId: Id<'Seller'> }) =>
+        (await value(() => ledger.netBySellerOrder(market, o.sellerId, currency))).find(
+          (row) => row.sellerOrderId === o.sellerOrderId,
+        )?.net;
+      const freeDelivery = {
+        courier: true,
+        discounts: { line: 0n, shipping },
+        ...(inclusive ? {} : { fee: { amount: shipping, tax: 0n } }),
+      };
+      const pickup = { deliveryMethod: 'pickup' as const, fee: { amount: 0n, tax: 0n } };
+      const shippingRows = async (o: { sellerOrderId: string; sellerId: Id<'Seller'> }) =>
+        (await kinds(o)).rows.filter((r) => r.kind === 'shipping' || r.kind === 'refund-shipping');
+
+      it('gives each seller of one order its goods only: courier, free delivery and pickup', async () => {
+        const parts = await paidParts([{ courier: true }, freeDelivery, pickup]);
+        await settle();
+        for (const o of parts) {
+          expect(await shippingRows(o)).toEqual([]);
+          expect(await balance(o)).toBe(goodsShare);
+          expect(await payable(o)).toBe(goodsShare);
+        }
+      });
+
+      it('refunds a courier order in parts, fee included, down to exactly zero', async () => {
+        const o = (await paidParts([{ courier: true }]))[0]!;
+        await settle();
+        const half = charge / 2n;
+        const a = await refund(o, 1, half.toString(), later(0));
+        const b = await refund(o, 0, (charge - half).toString(), later(5));
+        if (!a.ok || !b.ok) throw new Error('refund');
+        await settle();
+        // One unit of three is back; the fee moved nothing.
+        expect(await balance(o)).toBe((goodsShare * 2n) / 3n);
+        const c = await refund(o, 2, undefined, later(10));
+        if (!c.ok) throw new Error('refund');
+        await settle();
+        expect(await shippingRows(o)).toEqual([]);
+        expect(await balance(o)).toBe(0n);
+      });
+
+      it('leaves nothing with the seller once the goods, or a free delivery order, are refunded', async () => {
+        const [courier, free, other] = await paidParts([
+          { courier: true },
+          freeDelivery,
+          { courier: true },
+        ]);
+        await settle();
+        for (const o of [courier!, free!]) {
+          expect((await refund(o, 3)).ok).toBe(true);
+        }
+        await settle();
+        expect(await balance(courier!)).toBe(0n);
+        expect(await balance(free!)).toBe(0n);
+        expect(await balance(other!)).toBe(goodsShare);
+      });
+
+      it('keeps the goods share, without the fee, when the platform bears a full refund', async () => {
+        const o = (await paidParts([{ courier: true }]))[0]!;
+        const done = await refund(o, 3, charge.toString(), later(0), {
+          lossBearer: 'platform',
+          lossReasonCode: 'carrier-loss',
+        });
+        expect(done.ok).toBe(true);
+        await settle();
+        expect(await balance(o)).toBe(goodsShare);
+      });
+
+      it('handles a refund of the fee alone when every line was free (no ledger rows at all)', async () => {
+        const o = (
+          await paidParts([{ courier: true, discounts: { line: 3300n, shipping: 0n }, tax: 0n }])
+        )[0]!;
+        const done = await refund(o, 0, charge.toString());
+        if (!done.ok) throw new Error('refund');
+        await settle();
+        expect((await kinds(o)).rows).toEqual([]);
+        const marks = await sql.query<{ ledger_recorded_at: Date | null }>(
+          'SELECT ledger_recorded_at FROM ordering.refunds WHERE market_id = $1 AND id = $2',
+          [market.marketId, done.value.refundId],
+        );
+        expect(marks.rows[0]!.ledger_recorded_at).not.toBeNull();
+      });
+
+      it('still reverses the fee of a courier order recorded before this rule', async () => {
+        const o = (await paidParts([{ courier: true }]))[0]!;
+        // As the old ledger step sent it: the fee as the seller's.
+        const old: OrderingDependencies = {
+          ...real,
+          commission: {
+            ...real.commission,
+            recordSellerOrderPaid: (context, paid) =>
+              real.commission.recordSellerOrderPaid(context, { ...paid, shipping }),
+          },
+        };
+        const recorded = await new RecordLedger(gate, old).execute(system, {});
+        expect(recorded).toMatchObject({ ok: true, value: { failed: [] } });
+        expect(await balance(o)).toBe(goodsShare + shipping);
+        const half = charge / 2n;
+        const a = await refund(o, 1, half.toString(), later(0));
+        const b = await refund(o, 2, (charge - half).toString(), later(5));
+        if (!a.ok || !b.ok) throw new Error('refund');
+        await settle();
+        expect((await kinds(o)).by('refund-shipping')).toBe(shipping);
+        expect(await balance(o)).toBe(0n);
+      });
     });
   });
 

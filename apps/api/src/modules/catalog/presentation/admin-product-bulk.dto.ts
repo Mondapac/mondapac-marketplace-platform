@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ADMIN_PRODUCT_BRAND_STATES,
   ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_VIEWS,
   LISTED_STATUSES,
@@ -30,6 +31,18 @@ export class AdminProductSelectorDto {
 
   @ApiPropertyOptional({ format: 'uuid' })
   sellerId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  brandId?: string;
+
+  @ApiPropertyOptional({
+    enum: ADMIN_PRODUCT_BRAND_STATES,
+    description: 'Products without a brand, as the list reads it.',
+  })
+  brandState?: string;
+
+  @ApiPropertyOptional({ description: 'The nameKey of an Unlinked names row.' })
+  brandTextKey?: string;
 
   @ApiPropertyOptional({
     enum: ADMIN_PRODUCT_PHOTO_FILTERS,

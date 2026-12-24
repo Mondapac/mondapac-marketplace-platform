@@ -58,24 +58,36 @@ export function ResultsHead({
   title,
   crumbs,
   total,
+  picture,
   children,
 }: {
   readonly title: string;
   readonly crumbs?: ReactNode;
   /** The number of products, shown beside the title on a phone; left out when unknown. */
   readonly total?: number;
+  /** The URL of a picture beside the title (a category's own); decorative, the title names it. */
+  readonly picture?: string | undefined;
   readonly children?: ReactNode;
 }) {
   const t = useTranslations('catalog');
+  const heading =
+    total === undefined ? (
+      <h1>{title}</h1>
+    ) : (
+      <div className="rtitle">
+        <h1>{title}</h1>
+        <span className="hcount num">{t('products-total', { count: total })}</span>
+      </div>
+    );
   return (
     <div className="rhead">
       {crumbs}
-      {total === undefined ? (
-        <h1>{title}</h1>
+      {picture === undefined ? (
+        heading
       ) : (
-        <div className="rtitle">
-          <h1>{title}</h1>
-          <span className="hcount num">{t('products-total', { count: total })}</span>
+        <div className="rhead-pic">
+          <img src={picture} alt="" decoding="async" />
+          {heading}
         </div>
       )}
       {children}

@@ -2398,6 +2398,12 @@ a.scard-inner:hover h3 {
   width: 72%;
   height: 72%;
 }
+.cats .c img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
 .cats a:hover .c {
   border-color: var(--sf-teal);
 }
@@ -2506,6 +2512,10 @@ a.scard-inner:hover h3 {
 }
 .seller .lg.art {
   background: none;
+  border-radius: var(--sf-radius-tile);
+}
+/* An uploaded logo keeps its corners: a circle would cut a wide one. */
+.seller .lg.lg-img {
   border-radius: var(--sf-radius-tile);
 }
 .seller .lg svg {
@@ -3851,6 +3861,29 @@ html[data-tile-bg] .tile .photo {
   font-weight: 800;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
+}
+.rhead-pic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rhead-pic img {
+  flex: none;
+  inline-size: 56px;
+  block-size: 56px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--sf-mist-soft);
+}
+@media (min-width: 900px) {
+  .rhead-pic {
+    gap: 16px;
+  }
+  .rhead-pic img {
+    inline-size: 72px;
+    block-size: 72px;
+  }
 }
 .crumbs ol {
   display: flex;
@@ -9064,6 +9097,10 @@ button.login {
 }
 .ac-sub {
   color: var(--sf-slate);
+}
+.ac-sub a {
+  color: var(--sf-teal);
+  overflow-wrap: anywhere;
 }
 .ac-note {
   display: flex;
@@ -14904,11 +14941,11 @@ button.login {
   }
 }
 @media (max-width: 699.98px) and (orientation: portrait) {
-  .pu-scrim {
+  .pu-scrim:not(.pu-centred) {
     place-items: end stretch;
     padding: 0;
   }
-  .pu-dialog {
+  .pu-dialog:not(.pu-poster) {
     width: 100%;
     max-height: 60dvh;
     border-end-start-radius: 0;
@@ -14976,6 +15013,80 @@ button.login {
   (max-width: 699.98px) and (max-height: 699.98px) and (orientation: portrait) {
   .pu-img {
     display: none;
+  }
+}
+/* A picture-only popup (popup-upgrade v3, 5.9): the designed picture is the whole window, at most
+   480px wide and 80% of the screen high, and as much smaller as its own shape needs. It is centred on
+   a phone too (70% high, tall when it has a phone picture), never a sheet. */
+.pu-poster {
+  --pu-shape: var(--pu-ratio, 1);
+  --pu-high: 80dvh;
+  width: min(480px, 100%, max(240px, var(--pu-high) * var(--pu-shape)));
+  touch-action: auto;
+}
+/* Room for "Not now" and the terms under the picture, so they are in sight on a normal screen. */
+.pu-poster[data-foot] {
+  --pu-high: max(50dvh, min(80dvh, 100dvh - 190px));
+}
+/* Only a screen too short for the picture and the words under it scrolls. */
+.pu-poster-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pu-poster-link {
+  position: relative;
+  display: block;
+}
+.pu-poster-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--pu-shape);
+  object-fit: cover;
+  background: var(--sf-surface);
+}
+/* On the picture itself, whatever its colours: a light line and a dark one. */
+.pu-dialog .pu-poster-link:focus-visible {
+  outline: none;
+}
+.pu-poster-link:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--sf-saffron);
+  outline: 2px solid var(--sf-ink);
+  outline-offset: -5px;
+}
+.pu-poster .pu-x {
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+  background: var(--sf-white);
+  box-shadow: 0 1px 4px var(--sf-shadow-modal);
+}
+.pu-poster .pu-x:hover {
+  background: var(--sf-surface);
+}
+.pu-poster .pu-no {
+  display: block;
+  margin-inline: auto;
+  padding-inline: 16px;
+  font-size: calc(14px * var(--fs));
+}
+.pu-poster .pu-terms {
+  padding: 10px 16px 14px;
+}
+.pu-poster .pu-no + .pu-terms {
+  padding-block-start: 0;
+}
+@media (max-width: 699.98px) {
+  .pu-poster {
+    --pu-high: 70dvh;
+  }
+  .pu-poster[data-foot] {
+    --pu-high: max(50dvh, min(70dvh, 100dvh - 190px));
+  }
+  .pu-poster[data-phone='own'] {
+    --pu-shape: 0.8;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

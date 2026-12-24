@@ -100,6 +100,8 @@ export class PagePreviewController {
           slots: page.slots,
           layout: page.layout,
           sliders: page.sliders,
+          // `draft`: buyers do not see this program now.
+          programs: page.programs,
         },
       },
       showcases: {

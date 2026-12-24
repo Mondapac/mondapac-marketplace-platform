@@ -199,6 +199,7 @@ describe.each([
         brandOfSlug: (_c, slug) => outside('brand', { id: slug === 'zaytoun' ? BRAND : null }),
       },
       pageTranslations: {
+        reviewedKeys: () => Promise.resolve(null),
         texts: (_c, language, prefix) => outside(`texts ${language} ${prefix}`, translations),
         textsOf: () => Promise.resolve(null),
         sync: (_c, prefix, texts) => {

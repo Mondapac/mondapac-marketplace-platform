@@ -1,4 +1,4 @@
-import { SYSTEM_PAGES } from './templates';
+import { INFO_TEMPLATE_KEY, MEMBERSHIP_TEMPLATE_KEY, SYSTEM_PAGES } from './templates';
 
 // The page preview (page editor design v5 section 6, build PR 1.1). An admin who may read pages
 // asks for a preview of one version of one page (its draft or its published version); the API
@@ -20,7 +20,7 @@ export type PagePreviewVersion = (typeof PAGE_PREVIEW_VERSIONS)[number];
 
 /**
  * Whether the buyer site can draw a page alone, without a product, category, seller, search or
- * cart around it: the home page, every landing page and the information pages. The other system
+ * cart around it: the home page, every landing page, the information and the plan pages. The other system
  * pages draw their modules inside their own lists and are previewed later (future register).
  */
 export function previewablePage(page: {
@@ -30,5 +30,8 @@ export function previewablePage(page: {
   if (page.kind === 'dynamic') return true;
   if (page.systemKey === 'home') return true;
   const definition = page.systemKey === null ? undefined : SYSTEM_PAGES.get(page.systemKey);
-  return definition?.templateKey === 'system.info';
+  return (
+    definition?.templateKey === INFO_TEMPLATE_KEY ||
+    definition?.templateKey === MEMBERSHIP_TEMPLATE_KEY
+  );
 }

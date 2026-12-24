@@ -17,6 +17,8 @@ import { ActiveFilters, NumberedPager, ResultCount, pageWindow } from '../src/ca
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { findProducts, listingBanner, listingFacets } from '../src/storefront/catalog.ts';
 
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, push: replace }) }));
 
