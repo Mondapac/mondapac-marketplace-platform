@@ -78,6 +78,21 @@ const views = [
   ['analytics-delivery-failed', 'failed', [1440], 'page:delivery-costs'],
   ['analytics-delivery-empty', 'empty', [1440], 'page:delivery-costs'],
   ['analytics-delivery-range-refused', 'custom-bad', [390], 'page:delivery-costs'],
+  // Analytics > Finance and Marketing.
+  ['analytics-finance', 'full', [1440, 1280, 1024, 768, 390], 'page:finance'],
+  ['analytics-finance-complete', 'net-complete', [1440, 390], 'page:finance'],
+  ['analytics-finance-not-ready', 'net-not-ready', [1440], 'page:finance'],
+  ['analytics-finance-failed', 'failed', [1440], 'page:finance'],
+  ['analytics-finance-net-failed', 'net-failed', [1440], 'page:finance'],
+  ['analytics-finance-holds-failed', 'holds-failed', [1440], 'page:finance'],
+  ['analytics-finance-loading', 'loading', [1440], 'page:finance'],
+  ['analytics-finance-empty', 'empty', [1440], 'page:finance'],
+  ['analytics-finance-money-only', 'money-only', [1440], 'page:finance'],
+  ['analytics-finance-disputes-only', 'disputes-only', [1440], 'page:finance'],
+  ['analytics-marketing', 'full', [1440, 1280, 768, 390], 'page:marketing'],
+  ['analytics-marketing-thin', 'p2-thin', [1440], 'page:marketing'],
+  ['analytics-marketing-failed', 'p2-failed', [1440], 'page:marketing'],
+  ['analytics-marketing-loading', 'loading', [1440], 'page:marketing'],
 ];
 // SHOTS_ONLY: a comma-separated list of view names to take (all when unset).
 const only = process.env.SHOTS_ONLY?.split(',');

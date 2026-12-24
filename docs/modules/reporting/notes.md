@@ -752,6 +752,9 @@ denominator is 0.
   `commission` (minimum base 100.00), `total` (`na` unless both periods are complete), and
   `takeRateBp` in basis points of difference (`na` unless both rates have the same status and
   basis).
+- Shown on the panel's Analytics > Finance page too (analytics section, PR 5): the parts one by one, "Not
+  recorded yet" for a part that is `not-available`, and the total only from `total.amount` when it is
+  `complete` (docs/modules/dashboard/notes.md, "Finance and Marketing pages").
 - Orders by status (`reporting.view-marketplace-order-status`, key `ordering.order.view`, platform
   admin acting as themselves, counts only): the seller orders with `paid_day` in the period
   (`seller_orders` only, Market currency), each in one bucket by where it stands now, by priority

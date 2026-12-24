@@ -106,7 +106,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
     id: 'marketing',
     icon: 'tag',
     cards: { 'discount-cost': { allOf: [money, KPI_PROMOTIONS_PERMISSION] } },
-    ready: false,
+    ready: true,
   },
   {
     id: 'finance',
@@ -116,7 +116,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'payouts-on-hold': money,
       'dispute-rate': { allOf: ['commission-payouts.dispute.view', orders] },
     },
-    ready: false,
+    ready: true,
   },
 ];
 

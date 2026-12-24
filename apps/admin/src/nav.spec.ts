@@ -230,6 +230,8 @@ describe('admin nav: daily work only', () => {
       'system-requests',
       'analytics-sales',
       'analytics-delivery-costs',
+      'analytics-marketing',
+      'analytics-finance',
       'orders',
       'shipments',
       'pickups',

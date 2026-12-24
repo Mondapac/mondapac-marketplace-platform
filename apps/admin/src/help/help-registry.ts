@@ -6,6 +6,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/', slug: 'home' },
     { route: '/analytics/sales', slug: 'analytics-sales' },
     { route: '/analytics/delivery-costs', slug: 'analytics-delivery-costs' },
+    { route: '/analytics/marketing', slug: 'analytics-marketing' },
+    { route: '/analytics/finance', slug: 'analytics-finance' },
     { route: '/work-queue', slug: 'work-queue' },
     { route: '/sellers', slug: 'sellers' },
     { route: '/sellers/[sellerId]', slug: 'sellers-sellerId' },
