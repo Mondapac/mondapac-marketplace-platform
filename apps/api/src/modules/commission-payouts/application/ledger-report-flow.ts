@@ -7,6 +7,7 @@ import {
   MAX_LEDGER_REPORT_PAGE,
   MAX_LEDGER_REPORT_SELLER_ORDERS,
   type DeliveryCredit,
+  type LedgerNetRevenueEntry,
   type LedgerReportEntry,
   type LedgerReportFailure,
   type LedgerReportPage,
@@ -81,6 +82,21 @@ export async function deliveryCredits(
   return deps.unitOfWork.run<readonly DeliveryCredit[], LedgerReportFailure>(
     context.market,
     async () => ok(await deps.reader.deliveryCreditsOf(context.market, ids)),
+    { readOnly: true },
+  );
+}
+
+/** The refund and dispute rows net revenue needs of the seller orders: the same request check. */
+export async function ledgerNetRevenueEntries(
+  deps: LedgerReportDependencies,
+  context: CallContext,
+  input: LedgerReportEntriesInput,
+): Promise<Result<readonly LedgerNetRevenueEntry[], LedgerReportFailure>> {
+  const ids = sellerOrderIdsOf(input);
+  if (ids === null) return invalid;
+  return deps.unitOfWork.run<readonly LedgerNetRevenueEntry[], LedgerReportFailure>(
+    context.market,
+    async () => ok(await deps.reader.netRevenueEntriesOf(context.market, ids)),
     { readOnly: true },
   );
 }

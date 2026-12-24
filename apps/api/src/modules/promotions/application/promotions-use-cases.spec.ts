@@ -88,6 +88,7 @@ import { SetPromotionBudget } from './use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './use-cases/view-first-order-settings.use-case';
 import { ViewPromotion } from './use-cases/view-promotion.use-case';
+import { ViewPromotionFormOptions } from './use-cases/view-promotion-form-options.use-case';
 import { ViewPromotionsSettings } from './use-cases/view-promotions-settings.use-case';
 
 // The promotions core in memory on both Market fixtures (AU: step-up at 200 000, new seller under
@@ -1826,6 +1827,185 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         ok: false,
         error: { code: 'validation.failed' },
       });
+    });
+
+    describe('an unsaved promotion in the test cart', () => {
+      const cart = (unitPriceMinor = '10000', quantity = 2) => ({
+        lines: [{ id: 'l1', sellerId: SELLER, productId: product(1), unitPriceMinor, quantity }],
+      });
+      const tryIt = (promotion: object, extra: object = {}) =>
+        make(PreviewQuote).execute(admin(), { ...cart(), promotion, ...extra });
+      const discountOf = async (promotion: object, extra: object = {}) => {
+        const result = await tryIt(promotion, extra);
+        if (!result.ok) throw new Error(JSON.stringify(result.error));
+        const { draft, applied } = result.value;
+        return applied.find((one) => one.promotionId === draft?.promotionId)?.amount ?? 0n;
+      };
+
+      it('prices the cart as if the draft were live, and saves nothing', async () => {
+        const later = T0.add({ hours: 24 * 30 }).toString();
+        expect(await discountOf(platformCart({ startsAt: later }))).toBe(1000n);
+        expect(
+          await discountOf(platformCart({ type: 'CART_CODE', code: 'WELCOME5', name: 'Code' })),
+        ).toBe(1000n);
+        expect(await discountOf(platformCart({ type: 'BATCH_CODE' }))).toBe(1000n);
+        expect(promotions.records.size).toBe(0);
+        // Only switching promotions on is in the audit trail.
+        expect(audit.entries).toHaveLength(1);
+      });
+
+      it('counts the stores of the cart as joined in a co-funded campaign', async () => {
+        const result = await tryIt(
+          platformCart({
+            type: 'CO_FUNDED_CAMPAIGN',
+            funding: 'CO_FUNDED',
+            platformSplitBps: 5000,
+          }),
+        );
+        expect(result.ok && result.value.totals).toMatchObject({
+          sellerShare: 500n,
+          platformShare: 500n,
+        });
+      });
+
+      it('holds the discount to the standard commission of the Market, and says so', async () => {
+        const standard = policy.settings(market)!.standardCommission!;
+        const big = await tryIt(platformCart({ reward: { kind: 'PERCENT', bps: 5000 } }));
+        const base = policy.settings(market)!.pricesIncludeTax
+          ? (20000 * 10000) / (10000 + standard.taxRateBps)
+          : 20000;
+        expect(big.ok && big.value.totals.platformShare).toBe(
+          BigInt(Math.round((Math.round(base) * standard.rateBps) / 10000)),
+        );
+        expect(big.ok && big.value.draft?.limitedByCommission).toBe(true);
+        const small = await tryIt(platformCart());
+        expect(small.ok && small.value.draft?.limitedByCommission).toBe(false);
+      });
+
+      it('replaces the saved version when an edit is tried, and keeps what it spent', async () => {
+        const saved = await make(CreatePromotion).execute(admin(), platformCart());
+        if (!saved.ok) throw new Error('not saved');
+        const edit = platformCart({ reward: { kind: 'PERCENT', bps: 800 } });
+        const extra = { promotionId: saved.value.id };
+        expect(await discountOf(edit, extra)).toBe(1600n);
+        promotions.usage.set(saved.value.id, {
+          usesCount: 1,
+          spentMinor: 99900n,
+          sellerShareMinor: 0n,
+          platformShareMinor: 99900n,
+        });
+        expect(await discountOf(edit, extra)).toBe(100n);
+      });
+
+      it('finds no seller promotion and no unknown one to replace', async () => {
+        const own = await make(CreateOwnPromotion).execute(seller(), sale());
+        if (!own.ok) throw new Error('not saved');
+        for (const promotionId of [own.value.id, id<'Promotion'>(0xdead)]) {
+          expect(await tryIt(platformCart(), { promotionId })).toEqual({
+            ok: false,
+            error: { code: 'promotions.not-found' },
+          });
+        }
+      });
+
+      it('reports the problems of the draft under its own path, and refuses an acting-as admin', async () => {
+        expect(await tryIt(platformCart({ budgetMinor: undefined }))).toEqual({
+          ok: false,
+          error: {
+            code: 'validation.failed',
+            fields: [{ path: 'promotion.budgetMinor', code: 'required' }],
+          },
+        });
+        expect(
+          await make(PreviewQuote).execute(actingAs(admin()), {
+            ...cart(),
+            promotion: platformCart(),
+          }),
+        ).toEqual({ ok: false, error: { code: 'access.denied' } });
+      });
+    });
+  });
+
+  describe('the admin form of a promotion', () => {
+    beforeEach(switchOn);
+
+    it('reads the limits of the Market, and refuses while promotions are off', async () => {
+      const options = await make(ViewPromotionFormOptions).execute(admin(), {});
+      expect(options.ok && options.value).toEqual({
+        currency,
+        timeZone: config.timezone,
+        testModeOnly: !rules.gstRulingConfirmed,
+        stepUpAbove: BigInt(rules.platformBudgetStepUpMinor),
+        sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
+        codeWarningBps: 1000,
+        returningDays: rules.customerGroup?.defaultReturningDays ?? null,
+        batchCodes: rules.batchCodes
+          ? {
+              maxPerBatch: rules.batchCodes.maxPerBatch,
+              maxPerPromotion: rules.batchCodes.maxPerPromotion,
+            }
+          : null,
+      });
+      expect((await make(ViewPromotionFormOptions).execute(actingAs(admin()), {})).ok).toBe(false);
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await make(ViewPromotionFormOptions).execute(admin(), {})).toEqual({
+        ok: false,
+        error: { code: 'promotions.disabled' },
+      });
+    });
+
+    it('refuses to call a promotion with an exclusion sitewide', async () => {
+      const limited = platformCart({ name: 'Site-wide spring', productIds: [product(1)] });
+      expect(await make(CreatePromotion).execute(admin(), limited)).toEqual({
+        ok: false,
+        error: {
+          code: 'validation.failed',
+          fields: [{ path: 'name', code: 'whole-site-claim' }],
+        },
+      });
+      const open = platformCart({ name: 'Site-wide spring' });
+      expect((await make(CreatePromotion).execute(admin(), open)).ok).toBe(true);
+    });
+
+    it('does not overwrite a promotion that changed since the form was opened', async () => {
+      const saved = await make(CreatePromotion).execute(admin(), platformCart());
+      if (!saved.ok) throw new Error('not saved');
+      const edit = (expectedUpdatedAt: string) =>
+        make(EditPromotion).execute(admin(), {
+          ...platformCart({ name: 'Renamed' }),
+          promotionId: saved.value.id,
+          expectedUpdatedAt,
+        });
+      const opened = saved.value.updatedAt.toString();
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      expect((await edit(opened)).ok).toBe(true);
+      expect(await edit(opened)).toEqual({
+        ok: false,
+        error: { code: 'promotions.invalid-state' },
+      });
+      expect(await edit('yesterday')).toMatchObject({
+        error: { fields: [{ path: 'expectedUpdatedAt', code: 'value' }] },
+      });
+    });
+
+    it('does not lower the budget below what is spent', async () => {
+      const saved = await make(CreatePromotion).execute(admin(), platformCart());
+      if (!saved.ok) throw new Error('not saved');
+      promotions.usage.set(saved.value.id, {
+        usesCount: 3,
+        spentMinor: 5000n,
+        sellerShareMinor: 0n,
+        platformShareMinor: 5000n,
+      });
+      const edit = (budgetMinor: string) =>
+        make(EditPromotion).execute(admin(), {
+          ...platformCart({ budgetMinor }),
+          promotionId: saved.value.id,
+        });
+      expect(await edit('4999')).toMatchObject({
+        error: { fields: [{ path: 'budgetMinor', code: 'below-spent' }] },
+      });
+      expect((await edit('5000')).ok).toBe(true);
     });
   });
 

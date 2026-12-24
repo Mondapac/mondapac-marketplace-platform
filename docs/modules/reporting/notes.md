@@ -269,13 +269,19 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - **Speed** (200,000 rows in one Market, local PostgreSQL 16): newest page, cursor page and losses by
   size under 1 ms; all rows by result and the tab counts 20 to 35 ms each. No new index.
 
-### Delivery cost report: the Report tab (PR 2.1)
+### Delivery cost report: the report page (PR 2.1, moved by analytics section PR 6)
 
-- **Where**: `/delivery-costs` in the admin panel, `apps/admin/src/sales/delivery-costs/report/`. The
-  addresses are in docs/design/domain/ordering-admin-delivery-costs.md and `report-href.ts`; both tab
-  links carry the period, so going to the list and back keeps it. The menu item shows for either key.
+- **Where**: Analytics > Delivery costs, `/analytics/delivery-costs?period=` (`from`, `to`) in the admin
+  panel, `apps/admin/src/sales/delivery-costs/report/`. It opens on 30 days. The old address
+  `/delivery-costs?tab=report` redirects to it on the same range
+  (docs/design/domain/ordering-admin-delivery-costs.md, `report-href.ts`). Links to the list carry the
+  period, and "View report" on the list leads back to it.
+- **Higher courier costs to check** (`src/analytics/costs-to-check.tsx`) is one line above the report,
+  for who also holds `ordering.order.view`: the open deliveries over the cost cap now, whatever the
+  period, with a link to them. It is `costsToCheck` of the KPI section `delivery-costs`, asked for
+  `period=today` so a long or refused range neither slows nor hides it; it fails alone.
 - **One read** answers the whole report, so its cards load, or fail, together: a failure is one error
-  with Try again, and the title, the tabs and the period stay.
+  with Try again, and the title and the period stay.
 - **The result** has no percentage against the period before (it can cross zero): the card prints the
   amount before, or says there were no deliveries. The other changes are neutral, neither good nor bad.
 - **The chart** is `LineAreaChart` with `compareAs="measure"`: two measures of the same days, the gap
@@ -352,9 +358,53 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   settled in the seven days, and the invoices themselves are recorded again.
 - **Deliveries list**: the filters `costStatus=confirmed` and `known` (confirmed or estimate), and each row and the file show how a cost is
   made up: `courierPrice` + `fees` + `otherInvoiceCharges` = `courierCost`.
-- **Report tab**: the note at the top says how many costs are confirmed and how many are estimates,
+- **The report page**: the note at the top says how many costs are confirmed and how many are estimates,
   and the bridge card names the charges in dispute under the result ("Billed, not counted"). With no
   delivery in the result, the note names them.
+
+### Net revenue: the reads of ordering and the seller ledger (net revenue, PR 1.1)
+
+Two new reads for `reporting.order_net_revenue` (PR 2.1; nothing calls them yet), rule `system`, at
+most 100 ids a call, no HTTP. The older reads and `LEDGER_REPORT_KINDS` are unchanged: the readiness
+check and the nightly match compare exactly those kinds.
+
+- `ORDERING_REPORTING_FACADE.orderNetRevenueFacts`, by ORDER id: a paid order with every seller
+  order (`ledgerState`) and its lines (goods charged, `taxInclusive`, the platform's share of the
+  discount) and every SUCCEEDED refund (`lossBearer`, `ledgerRecordedAt`, goods per line). The
+  delivery part of a refund is not here: it is in the delivery result.
+- `COMMISSION_PAYOUTS_REPORTING_FACADE.ledgerNetRevenueEntries`, by seller order id (1 to 100): the
+  `refund-sale`, `dispute-debit` and `dispute-reinstate` rows, each with its line and its refund or
+  dispute.
+- **One tax basis.** `platformDiscount` and `refund-sale` are on the price as set. What went back to
+  the buyer includes the tax, so where `taxInclusive` is false take the refund line's tax out before
+  comparing it with a `refund-sale`.
+- **Read ordering first, the ledger second.** Ordering marks a sale or refund only after its rows are
+  written, so what is marked has its rows. A refund that succeeds between the two reads can have rows
+  and be absent from the facts: leave out a `refund-sale` whose `sourceId` is not a refund read, and
+  the `refund-commission` of the same refund with it, or the commission comes out too low.
+- 100 orders can hold more than 100 seller orders: split the ledger read into batches of 100.
+- A line placed before its tax was recorded has `goods.tax` 0. Where tax comes on top of the price its
+  `goods.amount` is short by that tax too: do not take it as known.
+- `ledgerRecordedAt` is also set on a refund with nothing to post, such as one the platform bears.
+
+**Gaps in the events, for PR 2.2.** `commission-payouts.ledger-recorded.v1` alone does not tell
+reporting that an order stopped waiting:
+
+- It is published with the rows, BEFORE ordering marks the seller order or the refund in a unit of
+  its own. A quick subscriber still reads `pending`, or a null `ledgerRecordedAt`, and no later event
+  comes.
+- A posting without rows publishes nothing: a refund the platform bears, a seller order or refund
+  whose lines were all free. Ordering still marks it.
+- `decide-dispute` writes its `dispute-debit` or `dispute-reinstate` row without any event
+  (`seller-order-disputed` is about the hold), and `LEDGER_POSTING_CAUSES` has no cause for it.
+- The nightly windows do not see the marks either: `refundsSucceeded` goes by the time the refund
+  succeeded, and `ledger_state` has no time at all.
+
+Proposed there: ordering publishes an ids-only event in the unit that marks a seller order or a
+refund; commission-payouts publishes `ledger-recorded` with a new cause for a dispute decision; the
+nightly check reads every order still waiting again, whatever its age. The cause is a closed list in
+the event: check that a worker of the older release does not refuse the new one during a deploy, or
+give the dispute decision an event of its own.
 
 ## Event worker and nightly reconcile (PR 10b)
 
@@ -702,6 +752,9 @@ denominator is 0.
   `commission` (minimum base 100.00), `total` (`na` unless both periods are complete), and
   `takeRateBp` in basis points of difference (`na` unless both rates have the same status and
   basis).
+- Shown on the panel's Analytics > Finance page too (analytics section, PR 5): the parts one by one, "Not
+  recorded yet" for a part that is `not-available`, and the total only from `total.amount` when it is
+  `complete` (docs/modules/dashboard/notes.md, "Finance and Marketing pages").
 - Orders by status (`reporting.view-marketplace-order-status`, key `ordering.order.view`, platform
   admin acting as themselves, counts only): the seller orders with `paid_day` in the period
   (`seller_orders` only, Market currency), each in one bucket by where it stands now, by priority
@@ -983,6 +1036,13 @@ kind), so the shares shown add up to 10000 basis points.
   `notifications.cart_reminders` records a stage when it is taken, before consent and address are
   checked, so counting it would overstate the mails sent
   (FE-20261125-dashboards-abandoned-carts-reminders-sent).
+
+## Where the panel shows the catalogue and customer figures (analytics section, PR 4)
+
+Zero-result searches are on Analytics > Catalogue; the shopping funnel, abandoned carts and the
+reviews of the last 30 days are on Analytics > Customers. The reads, keys and minimums are the same;
+until the dashboard is slimmed (PR 7) the same cards are there too. `averageChangeTimes100` is a
+difference in hundredths of a star: show it in stars, never as a percentage.
 
 ## One-figure reads for the analytics highlights (analytics section, PR 1b)
 

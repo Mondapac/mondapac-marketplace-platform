@@ -192,6 +192,11 @@ import { CustomerOrderStatsQuery } from './application/use-cases/customer-order-
 import { CustomerSellerStatsQuery } from './application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from './application/use-cases/seller-customer-orders.use-case';
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
+import {
+  CapturedPaymentsQuery,
+  type CapturedPaymentsDependencies,
+} from './application/use-cases/captured-payments.use-case';
+import { CAPTURED_PAYMENTS_READER } from './application/ports/captured-payments.reader';
 import { OrderPaymentRefQuery } from './application/use-cases/order-payment-ref.use-case';
 import { DeliveredPaidGoodsQuery } from './application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from './application/use-cases/delivered-seller-order-facts.use-case';
@@ -267,6 +272,8 @@ import {
   DELIVERY_REPORT_READER,
   type DeliveryReportReader,
 } from './application/ports/delivery-report.reader';
+import { NET_REVENUE_READER, type NetRevenueReader } from './application/ports/net-revenue.reader';
+import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
 import { DeliveryReportFactsQuery } from './application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
 import type { ReportingChangesDependencies } from './application/reporting-changes';
@@ -1101,6 +1108,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OwnOrderStatuses,
         WaitingOrderCounts,
         DeliveredPaidGoodsQuery,
+        CapturedPaymentsQuery,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1126,6 +1134,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ownStatuses: OwnOrderStatuses,
         waitingCounts: WaitingOrderCounts,
         paidGoods: DeliveredPaidGoodsQuery,
+        captured: CapturedPaymentsQuery,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1151,6 +1160,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           ownStatuses,
           waitingCounts,
           paidGoods,
+          captured,
         ),
     },
     {
@@ -1373,6 +1383,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           overCap,
         ),
     },
+    // Net revenue PR 1.3: the captured payments whose Stripe fee payments reads.
+    {
+      provide: CapturedPaymentsQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CAPTURED_PAYMENTS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: CapturedPaymentsDependencies['unitOfWork'],
+        payments: CapturedPaymentsDependencies['payments'],
+      ) => new CapturedPaymentsQuery(gate, { unitOfWork, payments }),
+    },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
     ...[SellerOrdersChangedQuery, RefundsSucceededQuery, CheckoutsStartedQuery].map((type) => ({
       provide: type,
@@ -1410,6 +1430,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ) => new type(gate, { unitOfWork, deliveries }),
       }),
     ),
+    // Net revenue: what reporting reads of a paid order (ids and money, rule `system`).
+    {
+      provide: OrderNetRevenueFactsQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, NET_REVENUE_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ReportingChangesDependencies['unitOfWork'],
+        netRevenue: NetRevenueReader,
+      ) => new OrderNetRevenueFactsQuery(gate, { unitOfWork, netRevenue }),
+    },
     ...[DeliveryRowLabelsQuery, DeliveriesMatchingQuery].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER, ORDER_LABELS],
@@ -1433,6 +1463,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveryRowLabelsQuery,
         DeliveriesMatchingQuery,
         DeliveriesOverCostCapQuery,
+        OrderNetRevenueFactsQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1445,6 +1476,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         rowLabels: DeliveryRowLabelsQuery,
         matches: DeliveriesMatchingQuery,
         overCap: DeliveriesOverCostCapQuery,
+        netRevenue: OrderNetRevenueFactsQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1457,6 +1489,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           rowLabels,
           matches,
           overCap,
+          netRevenue,
         ),
     },
     {

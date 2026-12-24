@@ -1,7 +1,8 @@
 import { HelpTab, LoadError, PageHeader, Tabs } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
-import { marketToday, selectionOf } from '../../../src/dashboard/kpi-range.ts';
+import { redirect } from 'next/navigation';
+import { selectionOf } from '../../../src/dashboard/kpi-range.ts';
 import { DeliveryCostsList } from '../../../src/sales/delivery-costs/delivery-costs-list.tsx';
 import {
   COSTS_PERMISSION,
@@ -19,12 +20,7 @@ import {
   reportHref,
   viewOf,
 } from '../../../src/sales/delivery-costs/report/report-href.ts';
-import { startDeliveryReport } from '../../../src/sales/delivery-costs/report/report-load.ts';
-import { ReportTab } from '../../../src/sales/delivery-costs/report/report-tab.tsx';
-import {
-  REPORT_EXPORT_PERMISSION,
-  REPORT_PERMISSION,
-} from '../../../src/sales/delivery-costs/report/report-types.ts';
+import { REPORT_PERMISSION } from '../../../src/sales/delivery-costs/report/report-types.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import { AdminShell } from '../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../src/server/bff.ts';
@@ -61,6 +57,9 @@ export default async function DeliveryCostsPage({
   const view = viewOf(params, may);
   const selection = selectionOf(params, DEFAULT_REPORT_PERIOD);
 
+  // The report is a page of Analytics: an old address leads to it, on the same period or range.
+  if (view?.kind === 'report') redirect(reportHref(selection));
+
   if (view === null) {
     return (
       <AdminShell session={session} activeId="delivery-costs" title={title}>
@@ -75,9 +74,8 @@ export default async function DeliveryCostsPage({
     );
   }
 
-  // With one of the three keys there is one view and no tab row; the Help panel still knows it.
+  // With one of the two keys there is one view and no tab row; the Help panel still knows it.
   const views = [
-    ...(may.report ? [{ id: 'report', href: reportHref(selection) } as const] : []),
     ...(may.list ? [{ id: 'deliveries', href: deliveriesHref(selection) } as const] : []),
     ...(may.invoices ? [{ id: 'invoices', href: invoicesHref(selection) } as const] : []),
   ];
@@ -97,26 +95,6 @@ export default async function DeliveryCostsPage({
       <HelpTab label={t(`delivery-costs.page-tab.${view.kind}`)} />
     );
 
-  if (view.kind === 'report') {
-    // The Market's day (never the viewer's): a range may end today at the latest.
-    const today = marketToday(session.marketTimezone);
-    return (
-      <AdminShell session={session} activeId="delivery-costs" title={title}>
-        <ReportTab
-          title={title}
-          source={startDeliveryReport(selection, today)}
-          selection={selection}
-          today={today}
-          zone={zone}
-          canExport={keys.includes(REPORT_EXPORT_PERMISSION)}
-          canOpenOrders={may.list}
-          canOpenRows={may.list && canSeeCosts}
-          tabs={tabs}
-        />
-      </AdminShell>
-    );
-  }
-
   // List paging (settings): page numbers only when the Market says so. A value that cannot be
   // read means Previous and next, which works for any number of rows.
   const mode = await serverGet<{ readonly listPaging: string }>('settings/admin/list-paging');
@@ -124,7 +102,21 @@ export default async function DeliveryCostsPage({
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   return (
     <AdminShell session={session} activeId="delivery-costs" title={title}>
-      <PageHeader title={title} className="mb-4" />
+      <PageHeader
+        title={title}
+        className="mb-4"
+        actions={
+          may.report ? (
+            // The way back to the report, on the period its link brought here.
+            <a
+              className="inline-flex min-h-11 items-center text-sm font-medium text-link underline lg:min-h-0"
+              href={reportHref(selection)}
+            >
+              {t('delivery-costs.view-report')}
+            </a>
+          ) : null
+        }
+      />
       <div className="mb-4 empty:hidden">{tabs}</div>
       {view.kind === 'invoices' ? (
         <InvoicesTab

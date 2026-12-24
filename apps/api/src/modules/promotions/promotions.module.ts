@@ -147,6 +147,7 @@ import { SetPromotionBudget } from './application/use-cases/set-promotion-budget
 import { SetPromotionsStatus } from './application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './application/use-cases/view-first-order-settings.use-case';
 import { ViewPromotion } from './application/use-cases/view-promotion.use-case';
+import { ViewPromotionFormOptions } from './application/use-cases/view-promotion-form-options.use-case';
 import { ViewPromotionsSettings } from './application/use-cases/view-promotions-settings.use-case';
 import {
   PROMOTIONS_AUDIT_ACTIONS,
@@ -345,6 +346,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       SetFreeShippingMode,
       SetSellerShippingThreshold,
       PreviewQuote,
+      ViewPromotionFormOptions,
       CreateOwnPromotion,
       EditOwnPromotion,
       PauseOwnPromotion,

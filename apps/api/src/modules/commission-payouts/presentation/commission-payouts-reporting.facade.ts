@@ -1,6 +1,7 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { DeliveryCreditsQuery } from '../application/use-cases/delivery-credits.use-case';
 import type { LedgerEntriesRecordedQuery } from '../application/use-cases/ledger-entries-recorded.use-case';
+import type { LedgerNetRevenueEntriesQuery } from '../application/use-cases/ledger-net-revenue-entries.use-case';
 import type { LedgerReportEntriesQuery } from '../application/use-cases/ledger-report-entries.use-case';
 import type {
   CommissionPayoutsReportingFacade,
@@ -13,6 +14,7 @@ export class CommissionPayoutsReportingFacadeImplementation implements Commissio
     private readonly entries: LedgerReportEntriesQuery,
     private readonly recorded: LedgerEntriesRecordedQuery,
     private readonly credits: DeliveryCreditsQuery,
+    private readonly netRevenue: LedgerNetRevenueEntriesQuery,
   ) {}
 
   ledgerReportEntries(
@@ -27,6 +29,13 @@ export class CommissionPayoutsReportingFacadeImplementation implements Commissio
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ) {
     return this.credits.execute(context, request);
+  }
+
+  ledgerNetRevenueEntries(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ) {
+    return this.netRevenue.execute(context, request);
   }
 
   ledgerEntriesRecorded(

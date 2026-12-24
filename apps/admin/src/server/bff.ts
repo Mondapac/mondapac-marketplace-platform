@@ -48,7 +48,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The export of the Shipments list as a CSV or XLSX file (ordering): the list's own filter,
     // the visible columns, the chosen ids and the zone (see QUERY_KEYS).
     'ordering/admin/shipments/export',
-    // The Market's delivery costs (ordering, Fulfilment > Delivery costs), read-only: the list
+    // The Market's delivery costs (ordering, Fulfilment > Deliveries), read-only: the list
     // (query: the tab, search, filters and paging; see QUERY_KEYS) and its export.
     'ordering/admin/delivery-costs',
     'ordering/admin/delivery-costs/export',
@@ -324,6 +324,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/list',
     'promotions/admin/list/counts',
     'promotions/admin/list/export',
+    // What the form of a promotion says before a save: the Market's limits (marketing plan PR 0.4).
+    'promotions/admin/form-options',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -647,6 +649,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set([]),
   POST: new Set([
+    // A new platform promotion, and a cart to try one on before it is saved (marketing plan PR 0.4).
+    // A budget above the Market limit asks a fresh two-step code.
+    'promotions/admin/promotions',
+    'promotions/admin/preview-quote',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
     // `catalog.photo-cutout.manage`, and a press that queues photos asks a fresh two-step code.
     'catalog/admin/photo-studio/reprocess',
@@ -895,6 +901,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // Single-use codes of a promotion, answered once as a CSV file; platform money above the Market
+    // limit asks a fresh two-step code (promotions, marketing plan PR 0.4).
+    'promotions/admin/promotions/:id/batch-codes',
     // A promotion taken off carts, and put back (promotions, marketing plan PR 0.3).
     'promotions/admin/promotions/:id/pause',
     'promotions/admin/promotions/:id/resume',
@@ -1397,7 +1406,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'certification/admin/product-certificates/:id/draft',
   ],
   // The details of one platform category (catalog, categories C3), with the version seen.
-  PATCH: ['catalog/admin/categories/:id'],
+  PATCH: [
+    'catalog/admin/categories/:id',
+    // A platform promotion, its whole definition with the version seen (marketing plan PR 0.4).
+    'promotions/admin/promotions/:id',
+  ],
   DELETE: [
     // One seller's extra category removed (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions/:id',
@@ -5454,6 +5467,11 @@ const CUSTOMERS_EXPORT_PATH = 'customers/admin/export';
 /** The attributions export takes up to 1000 ticked ids (customers, phase 4a): the same cap. */
 const ATTRIBUTIONS_EXPORT_PATH = 'customers/admin/seller-attributions/export';
 const MAX_EXPORT_BODY_BYTES = 48 * 1024;
+/**
+ * A promotion (promotions, marketing plan PR 0.4) names up to 500 products and 100 stores by id:
+ * about 24 kB as JSON. The same body goes with the test cart. The API caps the ids itself.
+ */
+const PROMOTION_PATH = /^promotions\/admin\/(preview-quote|promotions(\/[0-9a-f-]{36})?)$/i;
 /** The email change of a customer carries one address (at most 254 characters): 1 KB is plenty. */
 const EMAIL_CHANGE_PATH = /^customers\/admin\/customers\/[0-9a-f-]{36}\/email$/i;
 const MAX_EMAIL_CHANGE_BODY_BYTES = 1024;
@@ -5477,6 +5495,9 @@ const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {
   if (method === 'POST' && target === UPLOAD_PATH) return MAX_UPLOAD_BODY_BYTES;
+  if ((method === 'POST' || method === 'PATCH') && PROMOTION_PATH.test(target)) {
+    return MAX_EXPORT_BODY_BYTES;
+  }
   if (method === 'POST' && target === CUSTOMERS_EXPORT_PATH) return MAX_EXPORT_BODY_BYTES;
   if (method === 'POST' && target === ATTRIBUTIONS_EXPORT_PATH) return MAX_EXPORT_BODY_BYTES;
   if (method === 'POST' && GROUP_MEMBERS_PATH.test(target)) return MAX_EXPORT_BODY_BYTES;

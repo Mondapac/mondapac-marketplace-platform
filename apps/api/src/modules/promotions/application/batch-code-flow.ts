@@ -44,6 +44,8 @@ export interface BatchCodeSummary {
   readonly maxUses: number;
   /** The most codes the Market lets one promotion hold. */
   readonly maxPerPromotion: number;
+  /** The most codes of one call; 0 where the Market makes none. */
+  readonly maxPerBatch: number;
 }
 
 const invalid = (path: string, code: string): PromotionsFailure => ({
@@ -174,6 +176,7 @@ export async function batchCodeSummary(
   const id = promotionIdOf(input?.promotionId);
   if (id === null) return err(invalid('promotionId', 'value'));
   const maxPerPromotion = switched.value.batchCodes?.maxPerPromotion ?? 0;
+  const maxPerBatch = switched.value.batchCodes?.maxPerBatch ?? 0;
   return deps.unitOfWork.run<BatchCodeSummary, PromotionsFailure>(
     context.market,
     async () => {
@@ -182,7 +185,7 @@ export async function batchCodeSummary(
         return err({ code: 'promotions.not-found' });
       }
       const held = await deps.batchCodes.count(context.market, id);
-      return ok({ promotionId: id, ...held, maxPerPromotion });
+      return ok({ promotionId: id, ...held, maxPerPromotion, maxPerBatch });
     },
     { readOnly: true },
   );

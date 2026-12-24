@@ -40,6 +40,11 @@ export interface PromotionsSettings {
   readonly firstOrderDefaults: FirstOrderSettings | null;
   /** The Market's IANA zone: the first-order budget is per calendar month in it. */
   readonly timeZone: string;
+  /**
+   * The Market's standard commission, for the test cart of the admin form only (an estimate: a
+   * seller may carry its own rate). Null when the Market configures no commission.
+   */
+  readonly standardCommission: { readonly rateBps: number; readonly taxRateBps: number } | null;
 }
 
 export interface PromotionsPolicy {

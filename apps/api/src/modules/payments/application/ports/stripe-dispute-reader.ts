@@ -1,5 +1,5 @@
 import type { Result, Temporal } from '@mondapac/shared-kernel';
-import type { ReadFailure } from './stripe-intent-reader';
+import type { BalanceTransactionFee, ReadFailure } from './stripe-intent-reader';
 
 /**
  * What payments needs of a dispute, read again from Stripe with its PaymentIntent expanded. The
@@ -25,6 +25,11 @@ export interface DisputeSnapshot {
   readonly fundsWithdrawn: boolean;
   /** A balance transaction of category `dispute_reversal` exists: the amount came back. */
   readonly fundsReinstated: boolean;
+  /**
+   * The fees on the dispute's balance transactions, those above zero only; null when one of them
+   * cannot be understood. The state of the dispute is still good then: its money moves first.
+   */
+  readonly fees: readonly BalanceTransactionFee[] | null;
   /** The charge's PaymentIntent and the metadata ordering set on it; null when it has none. */
   readonly paymentIntent: {
     readonly id: string;

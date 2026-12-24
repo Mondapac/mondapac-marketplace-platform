@@ -75,6 +75,7 @@ import { SetPromotionBudget } from '../application/use-cases/set-promotion-budge
 import { SetPromotionsStatus } from '../application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from '../application/use-cases/view-first-order-settings.use-case';
 import { ViewPromotion } from '../application/use-cases/view-promotion.use-case';
+import { ViewPromotionFormOptions } from '../application/use-cases/view-promotion-form-options.use-case';
 import { ViewPromotionsSettings } from '../application/use-cases/view-promotions-settings.use-case';
 import { closedBody, closedQuery, limitOf, refusal } from './http-answers';
 import {
@@ -114,6 +115,9 @@ import {
   usagePageBody,
   QuoteBody,
   quoteBody,
+  formOptionsBody,
+  PromotionEditRequest,
+  PromotionFormOptionsBody,
   QuoteRequestBody,
   ReviewDecisionRequest,
   ReviewItemBody,
@@ -312,7 +316,31 @@ export class AdminPromotionsController {
     private readonly activity: ViewPromotionActivity,
     private readonly customerCredits: ListCustomerPromotionCredits,
     private readonly customerUsages: ListCustomerPromotionUsages,
+    private readonly formOptions: ViewPromotionFormOptions,
   ) {}
+
+  @Get('form-options')
+  @ApiOperation({
+    summary: 'What the form of a new promotion needs to know about the Market (admin manager)',
+    description:
+      'Needs promotions.promotion.manage. The currency, the time zone and the limits the create ' +
+      'and edit rules check, so that the form can say them before the admin saves.',
+  })
+  @ApiOkResponse({ type: PromotionFormOptionsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'promotions.disabled' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'promotions.unavailable' })
+  async getFormOptions(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    noStore(response);
+    const result = await this.formOptions.execute(context, {});
+    return formOptionsBody(
+      settle(this.#logger, 'promotions.form-options-route', context, result, 'read'),
+    );
+  }
 
   @Get('settings')
   @ApiOperation({
@@ -547,11 +575,12 @@ export class AdminPromotionsController {
     description:
       'The whole definition is sent again. Only the fields the promotion type allows to change ' +
       'after it started are accepted; promotions.not-editable (409) otherwise. The same step-up ' +
-      'rule as create applies to the new terms.',
+      'rule as create applies to the new terms. With `expectedUpdatedAt` (the `updatedAt` the ' +
+      'form was filled from) a promotion changed since is promotions.invalid-state (409).',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiBody({ type: PromotionRequest })
+  @ApiBody({ type: PromotionEditRequest })
   @ApiOkResponse({ type: PromotionBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
@@ -574,7 +603,7 @@ export class AdminPromotionsController {
     @Body() requestBody: unknown,
   ) {
     noStore(response);
-    const body = bodyOf(request, requestBody, PROMOTION_FIELDS);
+    const body = bodyOf(request, requestBody, [...PROMOTION_FIELDS, 'expectedUpdatedAt']);
     const result = await this.edit.execute(context, { ...body, promotionId: id });
     return promotionBody(settle(this.#logger, 'promotions.edit-route', context, result, 'edited'));
   }
@@ -1138,8 +1167,8 @@ export class AdminPromotionsController {
     summary: 'Preview the discounts of a cart (admin manager)',
     description:
       'Runs the same calculation checkout will, on a cart the admin types in. The default is ' +
-      'test mode, so test-mode promotions are included. Nothing is stored. With the switch off ' +
-      'the answer carries `enabled: false` and no discount.',
+      'test mode, so test-mode promotions are included. Nothing is stored. With `promotion` the ' +
+      'cart is priced as if that unsaved promotion were live. Refused while promotions are off.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: QuoteRequestBody })
@@ -1163,6 +1192,8 @@ export class AdminPromotionsController {
       'testMode',
       'orderCommissionMinor',
       'customer',
+      'promotion',
+      'promotionId',
     ]);
     const result = await this.preview.execute(context, body);
     return quoteBody(settle(this.#logger, 'promotions.preview-route', context, result, 'read'));

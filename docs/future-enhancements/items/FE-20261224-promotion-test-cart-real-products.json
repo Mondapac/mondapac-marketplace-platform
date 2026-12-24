@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-test-cart-real-products",
+  "area": "admin",
+  "title": "Test cart with real products and stores",
+  "desc": "The test cart of the promotion form prices made-up items. Let the admin pick a real product, store and address, with the real price and that seller's commission.",
+  "src": "Marketing plan PR 0.4",
+  "date": "2026-12-24",
+  "trig": "After platform-funded promotions are switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

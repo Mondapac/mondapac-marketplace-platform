@@ -570,6 +570,28 @@ describe('the reviews card', () => {
     expect(within(r).getByText('5★')).toBeTruthy();
   });
 
+  it('names the figure of each change: the rating in stars, the count in percent', () => {
+    page(
+      withKpis({
+        ...available,
+        averageChangeTimes100: { value: -30, direction: 'down', state: 'ok' },
+      }),
+      KEYS,
+    );
+    const changes = [...region('Reviews').querySelectorAll('dt')].map((name) => [
+      name.textContent,
+      name.nextElementSibling?.textContent,
+    ]);
+    expect(changes).toEqual([
+      ['Average rating', expect.stringContaining('−0.30 stars')],
+      ['Number of reviews', expect.stringContaining('+25%')],
+    ]);
+    expect(changes[0]?.[1]).toContain('worse, vs previous 30 days');
+    cleanup();
+    page(withKpis(available), KEYS);
+    expect(region('Reviews').querySelector('dd')?.textContent).toContain('n/a');
+  });
+
   it('says off and not enough data in words, never as figures', () => {
     page(withKpis({ status: 'off' }), KEYS);
     expect(

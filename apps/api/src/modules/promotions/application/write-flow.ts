@@ -14,6 +14,7 @@ import {
   approvalRewardOf,
   checkDraft,
   countsTowardSellerCap,
+  instantOf,
   isCreditType,
   needsFreshSecondFactor,
   parseDraft,
@@ -139,6 +140,19 @@ function promotionIdOf(raw: unknown): Id<'Promotion'> | null {
   return parsed !== null && parsed.ok ? parsed.value : null;
 }
 
+/** What a promotion has spent; a wallet-credit promotion's is the credits it reserved or paid. */
+async function spentOf(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  promotion: PromotionRecord,
+): Promise<bigint> {
+  if (isCreditType(promotion.type)) {
+    return deps.credits.reservedTotal(context.market, promotion.id);
+  }
+  const usage = await deps.promotions.usageOf(context.market, [promotion.id]);
+  return usage.get(promotion.id)?.spentMinor ?? 0n;
+}
+
 export async function createPromotion(
   deps: PromotionsDependencies,
   context: CallContext,
@@ -254,6 +268,14 @@ export async function editPromotion(
   if (id === null) return err(invalid([{ path: 'promotionId', code: 'value' }]));
   const draftInput: Record<string, unknown> = { ...body };
   delete draftInput.promotionId;
+  // The version the admin's form was filled from: a promotion somebody changed since is not
+  // overwritten (the whole definition is sent, so a stale form would undo the other change).
+  let expected: Temporal.Instant | null = null;
+  if (as === 'admin' && body.expectedUpdatedAt !== undefined) {
+    expected = instantOf(body.expectedUpdatedAt);
+    if (expected === null) return err(invalid([{ path: 'expectedUpdatedAt', code: 'value' }]));
+  }
+  delete draftInput.expectedUpdatedAt;
   const parsed = parseDraft(draftInput);
   if (!parsed.ok) return err(invalid(parsed.error));
   const draft = withMarketDefaults(parsed.value, settings.rules);
@@ -283,12 +305,23 @@ export async function editPromotion(
       return err({ code: 'promotions.not-editable' });
     }
     if (before.status === 'REJECTED') return err({ code: 'promotions.not-editable' });
+    if (expected !== null && Temporal.Instant.compare(expected, before.updatedAt) !== 0) {
+      return err({ code: 'promotions.invalid-state' });
+    }
     // What a promotion is, who pays and its code never change.
     const frozen: { path: string; code: string }[] = [];
     if (draft.type !== before.type) frozen.push({ path: 'type', code: 'immutable' });
     if (draft.funding !== before.funding) frozen.push({ path: 'funding', code: 'immutable' });
     if (draft.code !== before.code) frozen.push({ path: 'code', code: 'immutable' });
     if (frozen.length > 0) return err(invalid(frozen));
+    if (
+      as === 'admin' &&
+      draft.budgetMinor !== null &&
+      draft.budgetMinor !== before.budgetMinor &&
+      draft.budgetMinor < (await spentOf(deps, context, before))
+    ) {
+      return err(invalid([{ path: 'budgetMinor', code: 'below-spent' }]));
+    }
 
     let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
     if (as === 'admin' && needsFreshSecondFactor(before, draft, settings.rules)) {
@@ -453,12 +486,7 @@ export async function setBudget(
       return err({ code: 'promotions.not-editable' });
     }
     if (before.budgetMinor === budget.value) return ok(before);
-    const usage = (await deps.promotions.usageOf(context.market, [id])).get(id);
-    // A wallet-credit promotion's spend is the credits it has reserved or paid.
-    const spentMinor = isCreditType(before.type)
-      ? await deps.credits.reservedTotal(context.market, id)
-      : (usage?.spentMinor ?? 0n);
-    if (budget.value < spentMinor) {
+    if (budget.value < (await spentOf(deps, context, before))) {
       return err(invalid([{ path: 'budgetMinor', code: 'below-spent' }]));
     }
     const after: PromotionRecord = { ...before, budgetMinor: budget.value, updatedAt: now };

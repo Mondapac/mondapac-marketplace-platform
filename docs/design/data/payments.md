@@ -316,6 +316,9 @@ Indexes: `refund_commands_market_id_payment_id_idx (market_id, payment_id) WHERE
 `id uuid` PK; `kind` CHECK `payment-processing`, `connect-active-account`, `connect-payout`, `dispute`, `other` (payments' names, Ali PC); `amount_minor` (> 0), `tax_minor` (NULL or `BETWEEN 0 AND amount_minor`, when the provider states it, F-1), `currency`; `payment_id` (FK, nullable), `dispute_id` (FK, nullable), `bank_payout_id` (FK, nullable), `seller_id` (nullable, identifier); `provider_code`, `provider_balance_txn_ref` (`txn_`, unique per Market: one fee per balance transaction, PD7, idempotent); `provider_created_at`, `recorded_at`.
 - CHECK `fee_charges_shape_check`: `payment-processing` has `payment_id`; `dispute` has `dispute_id`; `connect-payout` has `bank_payout_id` or `seller_id` (F-1 unverified, so not stricter).
 - Insert-only (O5). `feeChargesOf` answers `orderId` for payment fees from the payment row (Ali PC P-f).
+- **As built (net revenue PR 1.3, migration `20261225110000_payments_fee_charges`):** kinds `payment-processing` and `dispute`; `order_id` instead of `payment_id` (there is no payment row), `dispute_id` with its FK, and no `bank_payout_id`, `seller_id` or `provider_code` (they come with the Connect kinds). `amount_minor` includes `tax_minor`; `currency` is the Stripe balance's. Index `(market_id, order_id)`.
+- `payments.fee_reads`, the work list: PK `(market_id, kind, subject_id)` (the order, or the dispute), `provider_ref`, `state` `pending`/`read`/`failed`, `attempts`, `next_attempt_at`; partial index on what is pending; UPDATE grant on the state columns only. It tells "no fee" from "not read yet".
+- `payments.fee_backfill`, one row per Market: the window and the last order id of the pass over ordering's captured payments.
 
 ## 4. What is never stored
 
@@ -565,7 +568,7 @@ Mohammad, 2026-10-08: **Y1, Y4 and Y9 accepted** and applied in D (see D's recon
 | # | Point | Who |
 |---|---|---|
 | S1 | Prisma 7: the three-column regime relation, the self-relation on `breached_key`, `skipDuplicates` counts on tombstones and events, drift with constraint triggers | Hossein, with me, slice 1 and slice 6 PRs |
-| F-1 | Whether Connect fees and their GST arrive as balance transactions (`fee_charges.tax_minor`, the shape CHECK) | Slice 7 test-mode check |
+| F-1 | Whether Connect fees and their GST arrive as balance transactions (`fee_charges.tax_minor`, the shape CHECK). Processing and dispute fees do, with their GST (checked 2026-12-24, D 4.10) | Slice 7 test-mode check |
 | K1 | Pool sizing for the worker's jobs; `lock_timeout` 3 s on the units of 5.1 | Kazem |
 
 ## 12. Follow-up changes

@@ -83,7 +83,8 @@
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
-      "system-requests-words": "maker checker, approval, review, change request, revert"
+      "system-requests-words": "maker checker, approval, review, change request, revert",
+      "delivery-costs-words": "delivery costs, courier costs, courier invoices, loss"
     }
   },
   "theme": {
@@ -117,7 +118,7 @@
     "orders": "Orders",
     "shipments": "Shipments",
     "pickups": "Pickups",
-    "delivery-costs": "Delivery costs",
+    "delivery-costs": "Deliveries",
     "refunds": "Refunds",
     "invoices": "Invoices",
     "price-holds": "Pricing",
@@ -200,7 +201,89 @@
   "analytics": {
     "page-name": "Analytics / {page}",
     "no-access": "You don't have access to these figures.",
-    "back-home": "Back to dashboard"
+    "back-home": "Back to dashboard",
+    "orders": {
+      "too-few": "Shown once {count} or more orders were paid.",
+      "on-time": {
+        "label": "Shipped on time",
+        "definition": "Seller orders shipped in the period by the delivery promise, of all shipped in the period. An order that is late and still not shipped is not counted yet.",
+        "scope": "{count} shipped",
+        "scope-none": "Of orders shipped in the period",
+        "none": "No orders were shipped in this period."
+      },
+      "cancelled": {
+        "label": "Cancelled",
+        "definition": "Seller orders cancelled in the period, for the seller orders paid in it. Each counts on its own day, so an order can be paid in one period and cancelled in the next. Orders by status follows the orders paid in the period instead, so its count can differ.",
+        "scope": "{count, number} cancelled · {paid} paid",
+        "scope-none": "Against orders paid in the period"
+      },
+      "refunded": {
+        "label": "Refunded",
+        "definition": "Refunds made in the period, for the seller orders paid in it. Each counts on its own day, and an order refunded twice counts twice. Orders by status counts each order paid in the period once, so its count can differ.",
+        "scope": "{count, plural, one {# refund} other {# refunds}} · {paid} paid",
+        "scope-none": "Against orders paid in the period"
+      }
+    },
+    "sellers": {
+      "with-orders": {
+        "label": "Sellers with orders",
+        "definition": "Sellers with at least one paid order in the period. The approved sellers beside it are counted now, not in the period.",
+        "scope": "At least one paid order in the period",
+        "scope-approved": "Of {count, plural, one {# seller} other {# sellers}} approved now"
+      },
+      "gmv-per-seller": {
+        "label": "GMV per seller",
+        "definition": "Goods sold in the period, with GST and before refunds, divided by the sellers with orders. Sellers without an order are not in it.",
+        "scope": "GMV ÷ sellers with orders",
+        "none": "No seller had a paid order in this period."
+      },
+      "approved": {
+        "label": "Approved sellers",
+        "definition": "Sellers whose access is approved now, whatever the period.",
+        "scope": "Now, of {count, plural, one {# seller account} other {# seller accounts}}",
+        "scope-none": "Now"
+      },
+      "at-risk": {
+        "label": "Sellers at risk",
+        "definition": "Sellers in the health queue now, whatever the period: their latest health score needs a look.",
+        "scope": "Now, in the health queue"
+      },
+      "states": {
+        "scope": "Now · {count, plural, one {# seller} other {# sellers}} with a decision",
+        "scope-none": "Now"
+      }
+    },
+    "catalogue": {
+      "now": "Now",
+      "active": {
+        "label": "Active listings",
+        "scope": "Now, offers a shopper can buy",
+        "definition": "Offers a shopper can buy right now, of every seller. The count does not follow the period."
+      },
+      "out-of-stock": {
+        "label": "Out of stock",
+        "scope": "Now, {rate} of active listings",
+        "scope-none": "Now, of active listings",
+        "definition": "Active listings with nothing left to sell right now. The count does not follow the period."
+      },
+      "expiring": {
+        "label": "Certificates expiring",
+        "scope": "Now, ending in the next {days} days",
+        "definition": "Approved seller certificates that end soon, counted from today. The count does not follow the period."
+      },
+      "lapsed": {
+        "label": "Lapsed certificate",
+        "scope": "Now, listings still tagged",
+        "definition": "Listings that still carry a certification tag after the certificate behind it ended. It should be 0. The count does not follow the period."
+      }
+    },
+    "costs-to-check": {
+      "count": "Higher courier costs to check now: {count, plural, one {# open delivery} other {# open deliveries}}.",
+      "none": "No higher courier costs to check now.",
+      "failed": "Higher courier costs to check could not be loaded.",
+      "view": "View deliveries",
+      "loading": "Checking for higher courier costs..."
+    }
   },
   "home": {
     "title": "Dashboard",
@@ -323,6 +406,10 @@
         "categories": "Goods sold with GST, before refunds, grouped by category. The five biggest are named; the rest are one Other slice.",
         "categories-change": "Change is what a category sold less what the same category sold in the period before, wherever it ranked then.",
         "refunded": "Goods refunded in the period, with GST, counted on the day of the refund. The order can be from an earlier period.",
+        "take": "Mondapac net revenue as a share of GMV without GST. While a part of net revenue is not recorded, the rate is worked out only from the parts named under it, so it is not the full take rate.",
+        "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
+        "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
+        "breakdown": "Net revenue is commission plus delivery margin, less discounts and cashback Mondapac paid and fleet fees, all without GST. Commission is after what refunds gave back. A part that is not recorded yet has no amount, and net revenue has none until every part is recorded.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "health": "Counts right now, except sellers with orders and the dispute rate, which follow the period.",
@@ -354,7 +441,7 @@
         "scope-empty": "Without GST, from the commission ledger",
         "not-ready": "Shown after a week of matching ledger records.",
         "partial": "Not complete yet: {missing} not recorded.",
-        "failed": "Net revenue could not be loaded. GMV still shows."
+        "failed": "Net revenue could not be loaded. Reload the page to try again."
       },
       "aov": {
         "label": "Average order (incl. GST)",
@@ -366,11 +453,48 @@
         "scope": "{rate} of GMV",
         "scope-none": "Goods refunded, incl. GST"
       },
+      "take": {
+        "label": "Take rate",
+        "scope": "Of GMV excl. GST",
+        "scope-partial": "From {basis} only, of GMV excl. GST",
+        "none": "No sales in this period yet."
+      },
+      "holds": {
+        "label": "Payouts on hold",
+        "scope": "Now, active payout holds",
+        "scope-no-amount": "Now, the amount held is not recorded"
+      },
+      "disputes": {
+        "label": "Dispute rate",
+        "scope": "Of paid seller orders",
+        "of": "{disputes} of {paid, plural, one {# paid seller order} other {# paid seller orders}}",
+        "none": "No paid seller orders in this period."
+      },
+      "breakdown": {
+        "title": "Net revenue breakdown",
+        "scope": "Excl. GST",
+        "col": {
+          "part": "Part",
+          "amount": "Amount"
+        },
+        "part": {
+          "commission": "Commission",
+          "deliveryMargin": "Delivery margin",
+          "platformFundedDiscounts": "Discounts Mondapac paid",
+          "platformFundedCashback": "Cashback Mondapac paid",
+          "fleetFees": "Fleet fees"
+        },
+        "commission-hint": "After refunded commission",
+        "not-recorded": "Not recorded yet",
+        "total": "Net revenue",
+        "total-hint": "Shown as an amount once every part above is recorded",
+        "not-complete": "Not complete"
+      },
       "component": {
         "commission": "commission",
         "deliveryMargin": "delivery margin",
-        "platformFundedDiscounts": "platform-funded discounts",
-        "platformFundedCashback": "platform-funded cashback",
+        "platformFundedDiscounts": "discounts Mondapac paid",
+        "platformFundedCashback": "cashback Mondapac paid",
         "fleetFees": "fleet fees"
       },
       "chart": {
@@ -614,6 +738,9 @@
         "scope": "Last 30 days",
         "average": "{average} average",
         "count": "{count, plural, one {# review} other {# reviews}}",
+        "change-average": "Average rating",
+        "change-count": "Number of reviews",
+        "change-stars": "{value} stars",
         "low-star": "{share} of 1 or 2 stars",
         "stars": "{stars}★",
         "off": "Reviews are switched off in this market.",
@@ -1915,7 +2042,7 @@
           "disputes": "Disputes",
           "invoices": "Invoices",
           "shipments": "Shipments",
-          "delivery-costs": "Delivery costs",
+          "delivery-costs": "Deliveries",
           "payout-account": "Payout account"
         }
       }
@@ -26392,10 +26519,11 @@
     }
   },
   "delivery-costs": {
-    "title": "Delivery costs",
-    "page-title": "Delivery costs",
-    "no-access": "You don't have access to delivery costs.",
+    "title": "Deliveries",
+    "page-title": "Deliveries",
+    "no-access": "You don't have access to deliveries.",
     "back-home": "Back to home",
+    "view-report": "View report",
     "tabs": "Delivery cost views",
     "tab": {
       "all": "All",
@@ -26583,9 +26711,9 @@
     "search-stores": "Only store names were searched. Searching customer names needs access to customer accounts.",
     "search-capped": "More than 2,000 deliveries match, so some results are left out. Type more of the name.",
     "too-many": "Page numbers stop at the first {limit} deliveries. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",
-    "loading": "Loading delivery costs...",
+    "loading": "Loading deliveries...",
     "error": {
-      "unavailable": "Delivery costs couldn't be loaded.",
+      "unavailable": "Deliveries couldn't be loaded.",
       "refused": "This search can't be run. Change the text or the filters, or clear them.",
       "search-unavailable": "Name search isn't available right now. Try again, or search by ID."
     },
@@ -26615,8 +26743,7 @@
       }
     },
     "page-tab": {
-      "label": "Delivery costs pages",
-      "report": "Report",
+      "label": "Deliveries pages",
       "deliveries": "Deliveries",
       "invoices": "Invoices"
     },
@@ -27829,6 +27956,79 @@
           }
         ]
       },
+      "analytics-sellers": {
+        "title": "Seller analytics",
+        "about": "How many sellers are selling, how much each sells, who sells the most, and how many can sell now.",
+        "good": [
+          "The period you choose moves Sellers with orders, GMV per seller and Top sellers. The cards marked Now do not follow it.",
+          "GMV per seller divides by the sellers with orders, not by every approved seller.",
+          "Sellers by access state leaves out sellers who still wait for a first decision.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Sellers",
+            "href": "/sellers"
+          },
+          {
+            "label": "Sellers that need a look",
+            "href": "/sellers/needs-a-look"
+          }
+        ]
+      },
+      "analytics-catalogue": {
+        "title": "Catalogue analytics",
+        "about": "Whether there is enough to sell, whether its certificates are in order, and what shoppers searched for and did not find.",
+        "good": [
+          "The four counts at the top are right now. The period you choose moves only Searches with no results.",
+          "A search text is shown only on days at least 10 signed-in shoppers searched it, as they typed it, but in lower case.",
+          "Lapsed certificate should be 0. Any other number needs action today; the Work queue counts the same listings as Certified listings without a valid certificate.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Products",
+            "href": "/catalog/products"
+          },
+          {
+            "label": "Certification",
+            "href": "/certificates"
+          },
+          {
+            "label": "Work queue",
+            "href": "/work-queue"
+          }
+        ]
+      },
+      "analytics-customers": {
+        "title": "Customer analytics",
+        "about": "At which step shoppers leave before they pay, what stays behind in carts, and how buyers rate what they bought.",
+        "good": [
+          "The funnel counts signed-in shoppers with personalization on. Today is counted tomorrow.",
+          "A step with fewer than 5 shoppers is hidden, and so is every step after it. Hidden does not mean 0.",
+          "Abandoned carts is a level on the day the card names, not a total of the period.",
+          "Reviews always covers the last 30 days, whatever period you choose. Its rating and its number of reviews each have their own change.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Customers",
+            "href": "/customers"
+          },
+          {
+            "label": "Reviews",
+            "href": "/reviews/moderation"
+          },
+          {
+            "label": "Orders",
+            "href": "/orders"
+          }
+        ]
+      },
       "analytics-sales": {
         "title": "Sales analytics",
         "about": "How much the marketplace sold in a period, from which categories, and whether the month will reach its target.",
@@ -27851,6 +28051,104 @@
           {
             "label": "Refunds",
             "href": "/refunds"
+          }
+        ]
+      },
+      "analytics-orders": {
+        "title": "Order analytics",
+        "about": "How many seller orders were paid in a period, how many shipped on time, and how many were cancelled or refunded.",
+        "good": [
+          "The period you choose moves every card.",
+          "Cancelled and Refunded at the top count what happened in the period. Orders by status follows the orders paid in the period to where they are now, so the counts can differ.",
+          "A rise in Cancelled or Refunded is shown as worse.",
+          "Select a status to open the orders placed in the same days.",
+          "The link on Cancelled opens orders placed in those days that are now cancelled. The card counts cancellations made in those days, so the list can be longer or shorter.",
+          "Orders by state uses the delivery address. A pickup counts in the store's state."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Orders",
+            "href": "/orders"
+          },
+          {
+            "label": "Refunds",
+            "href": "/refunds"
+          }
+        ]
+      },
+      "analytics-delivery-costs": {
+        "title": "Delivery cost analytics",
+        "about": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
+        "good": [
+          "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money. Amounts include GST, so it is a gross margin before tax, not profit.",
+          "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
+          "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
+          "Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
+          "Higher courier costs to check counts open deliveries now, whatever the period. It needs access to orders.",
+          "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to orders and to delivery costs.",
+          "The exported file has the period and the breakdown you see, or one row for each day."
+        ],
+        "related": [
+          {
+            "label": "Deliveries",
+            "href": "/delivery-costs"
+          },
+          {
+            "label": "Shipments",
+            "href": "/shipments"
+          },
+          {
+            "label": "Dashboard",
+            "href": "/"
+          }
+        ]
+      },
+      "analytics-marketing": {
+        "title": "Marketing analytics",
+        "about": "What discounts cost in a period, and who paid for them: Mondapac or the sellers.",
+        "good": [
+          "Discount cost counts the discounts of orders paid in the period that still stand, with GST.",
+          "Discounts given back by refunded or cancelled orders are shown on their own line and are not in the total.",
+          "A kind of discount with fewer than 5 uses shows no amount.",
+          "The page needs access to both sales figures and promotions management."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          }
+        ]
+      },
+      "analytics-finance": {
+        "title": "Finance analytics",
+        "about": "What Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.",
+        "good": [
+          "Net revenue has no amount until every part of it is recorded. The breakdown says which parts are missing.",
+          "Until then the take rate comes only from the parts named under it.",
+          "Payouts on hold is the count right now. It does not follow the period you choose.",
+          "Dispute rate is the disputes opened in the period out of the seller orders paid in it.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          },
+          {
+            "label": "Disputes",
+            "href": "/disputes"
           }
         ]
       },
@@ -29617,7 +29915,7 @@
         "related": [
           {
             "label": "Review moderation",
-            "href": "/reviews"
+            "href": "/reviews/moderation"
           }
         ]
       },
@@ -29987,11 +30285,33 @@
           }
         ]
       },
+      "promotions-form": {
+        "title": "Promotion form",
+        "about": "Create or change a promotion of the platform: what it gives, who can use it, its limits and its dates.",
+        "good": [
+          "Try a cart shows what a buyer would pay before you save. Nothing is saved by it.",
+          "The type, the code and who pays cannot be changed after creation. Duplicate the promotion to change them.",
+          "What Mondapac pays on an item never goes above its own commission on that item.",
+          "A change applies to new orders only."
+        ],
+        "related": [
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          },
+          {
+            "label": "Promotion rules",
+            "href": "/settings/promotions"
+          }
+        ]
+      },
       "promotions": {
         "title": "Promotions",
         "about": "Every discount in this Market: the platform’s own and the ones sellers create.",
         "good": [
           "A promotion with a budget stops on its own when the budget is used up. From 80% it is marked “running low” and counted at the top.",
+          "New promotion opens a form with a test cart: try the discount there before you save it.",
+          "The codes of a single-use promotion can be downloaded only once, when they are made.",
           "Test marks a promotion the platform pays for: it stays in test mode until the GST ruling is in.",
           "A seller can pause its own promotion, but cannot resume one that Mondapac paused.",
           "Promotions are never deleted, because orders keep a record of the discount they got."
@@ -30480,10 +30800,14 @@
         ]
       },
       "t-delivery-costs": {
-        "page": "Delivery costs",
-        "about": "What courier deliveries earned or cost the platform, as a report, as a list of deliveries and against the invoices couriers send.",
+        "page": "Deliveries",
+        "about": "What each courier delivery earned or cost the platform, as a list and against the invoices couriers send.",
         "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
+          {
+            "label": "Delivery cost analytics",
+            "href": "/analytics/delivery-costs"
+          },
           {
             "label": "Shipments",
             "href": "/shipments"
@@ -30494,19 +30818,6 @@
           }
         ],
         "tabs": [
-          {
-            "label": "Report",
-            "text": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
-            "points": [
-              "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money.",
-              "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
-              "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
-              "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
-              "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to delivery costs.",
-              "The exported file has the period and the breakdown you see, or one row for each day."
-            ],
-            "related": []
-          },
           {
             "label": "Deliveries",
             "text": "What each courier delivery cost the platform, one row for each seller in each paid order.",
@@ -34077,7 +34388,7 @@
       },
       "quick": {
         "label": "Quick filters",
-        "budget": "Budget running low"
+        "budget": "Budget low or used up"
       },
       "sort": {
         "by": "Sort by",
@@ -34154,7 +34465,9 @@
         "pause": "Pause…",
         "resume": "Resume…",
         "budget": "Change budget…",
-        "seller": "Open seller"
+        "seller": "Open seller",
+        "edit": "Edit",
+        "duplicate": "Duplicate"
       },
       "bulk": {
         "button": "Bulk action",
@@ -34232,7 +34545,8 @@
       "more": "and {count} more",
       "result": "{done, plural, =0 {Nothing was paused.} one {# promotion was paused.} other {# promotions were paused.}} {failed, plural, =0 {} one {# could not be paused and stays as it was.} other {# could not be paused and stay as they were.}}",
       "cancel": "Cancel",
-      "close": "Close"
+      "close": "Close",
+      "other-pages": "{count, plural, one {# promotion ticked on another page is not included.} other {# promotions ticked on other pages are not included.}} Only the ticked rows of the page you see are paused."
     },
     "detail": {
       "back": "Promotions",
@@ -34267,7 +34581,9 @@
       "starts": "Starts",
       "ends": "Ends",
       "no-end": "No end",
-      "created": "Created"
+      "created": "Created",
+      "edit": "Edit",
+      "duplicate": "Duplicate"
     },
     "rule": {
       "off": "{amount} off",
@@ -34324,7 +34640,31 @@
       "made": "Made",
       "used": "Used",
       "left": "Left",
-      "most": "Most for one promotion"
+      "most": "Most for one promotion",
+      "generate": "Generate codes…",
+      "generate-more": "Generate more…",
+      "full": "This promotion holds as many codes as the market allows.",
+      "none": "No codes yet. Generate them and hand them out.",
+      "dialog": {
+        "title": "Generate single-use codes",
+        "body": "You get the new codes once, as a CSV file. They cannot be shown again, so keep the file safe.",
+        "label": "How many codes",
+        "help": "Up to {max, number} now.",
+        "action": "Generate and download",
+        "done": "{count, plural, one {# code was made and downloaded.} other {# codes were made and downloaded.}}",
+        "error": {
+          "count": "Enter a whole number from 1 to {max, number}.",
+          "too-many": "That is more codes than this promotion can hold. Enter a smaller number."
+        },
+        "problem": {
+          "network": "The connection failed. Check the number of codes made on this tab before you try again.",
+          "denied": "You do not have permission to do this, or you are signed in as a seller.",
+          "disabled": "Promotions were switched off in this market. No code was made.",
+          "changed": "This promotion changed while you were looking. Reload to see the latest.",
+          "unavailable": "Single-use codes are not set up in this market yet. No code was made.",
+          "generic": "Something went wrong. Check the number of codes made on this tab before you try again."
+        }
+      }
     },
     "credits": {
       "title": "Store credits",
@@ -34416,6 +34756,228 @@
         "rewardBps": "Percentage",
         "rewardAmount": "Amount",
         "budget": "Budget"
+      }
+    },
+    "new": {
+      "action": "New promotion",
+      "title": "New promotion",
+      "body": "Choose what the promotion does. The type cannot be changed later.",
+      "goal": {
+        "cart": "Get bigger or more orders",
+        "products": "Move chosen products",
+        "delivery": "Cheaper delivery",
+        "customers": "Reach some customers"
+      },
+      "help": {
+        "CART_CODE": "One code that buyers type in the cart, such as WELCOME10.",
+        "CART_DISCOUNT": "Money off the cart on its own, with no code.",
+        "TIERED_CART": "A bigger discount as the cart grows, up to 10 steps.",
+        "BATCH_CODE": "Many unique codes, each good for one order.",
+        "CO_FUNDED_CAMPAIGN": "Sellers who join share the cost with Mondapac.",
+        "FLASH_SALE": "A short sale of chosen products with a limited number of units.",
+        "FREE_SHIPPING": "Free or cheaper delivery from a minimum spend.",
+        "CUSTOMER_GROUP": "For customers who come back, live in chosen zones or are in a customer group."
+      }
+    },
+    "form": {
+      "title-new": "New promotion: {type}",
+      "title-edit": "Edit promotion",
+      "copy-name": "Copy of {name}",
+      "unnamed": "New promotion",
+      "back": "Promotions",
+      "back-one": "Back to the promotion",
+      "no-access": "You do not have access to create or change a promotion.",
+      "cannot-edit": "This promotion cannot be edited here.",
+      "cannot-duplicate": "This promotion cannot be duplicated here.",
+      "test-mode-only": "Platform-funded promotions run in test mode until the GST ruling is in: they are shown and counted, but no buyer gets money off.",
+      "optional": "optional",
+      "not-set": "Not set",
+      "locked": "Can’t be changed after creation.",
+      "locked-both": "The type, the code and who pays can’t be changed after creation.",
+      "basics": "Basics",
+      "type": "Type",
+      "name": {
+        "label": "Name",
+        "help": "Only admins see this name. Buyers see the discount, not the name.",
+        "help-campaign": "Admins and the sellers you invite see this name. Buyers do not."
+      },
+      "code": {
+        "label": "Code",
+        "help": "4 to 32 capital letters, digits or hyphens. Buyers type it in the cart."
+      },
+      "batch": "You generate the codes after you create the promotion, on its Codes tab.",
+      "discount": "Discount",
+      "kind": {
+        "label": "Kind of discount"
+      },
+      "percent": "Percentage off (%)",
+      "amount": "Amount off ({currency})",
+      "tier": {
+        "title": "Step {number}",
+        "threshold": "Cart from ({currency})",
+        "add": "Add a step",
+        "remove": "Remove step {number}"
+      },
+      "large-code": "This code gives more than {percent} off. Codes are shared quickly, so check the budget and the uses per customer.",
+      "max-per-order": "Most off one order ({currency})",
+      "cap": "Most the discount can be ({currency})",
+      "who": "Who can use it",
+      "segment": {
+        "label": "Customers",
+        "days": "Days without an order",
+        "days-help": "Customers whose last order is at least this many days ago.",
+        "option": {
+          "RETURNING_CUSTOMER": "Customers who come back",
+          "DELIVERY_ZONE": "Customers in chosen delivery zones",
+          "MANUAL_GROUP": "A customer group"
+        }
+      },
+      "group": {
+        "label": "Customer group",
+        "help": "You manage the groups under Customers.",
+        "choose": "Choose a group",
+        "failed": "The groups could not be loaded.",
+        "unknown": "The chosen group",
+        "archived": "Archived",
+        "members": "{count, plural, one {# customer} other {# customers}}",
+        "no-access": "You need access to customers to choose a group."
+      },
+      "min-spend": "Minimum spend ({currency})",
+      "products": {
+        "label": "Products",
+        "help": "Leave empty for all products.",
+        "help-required": "Choose at least one product for the flash sale.",
+        "no-access": "{count, plural, =0 {All products. You need access to products to choose some.} one {# chosen product. You need access to products to change it.} other {# chosen products. You need access to products to change them.}}"
+      },
+      "sellers": {
+        "label": "Sellers",
+        "help": "Leave empty for all sellers.",
+        "add": "Add sellers…",
+        "help-campaign": "Only these sellers may join. Leave empty to let every seller join.",
+        "no-access": "{count, plural, =0 {All sellers. You need access to sellers to choose some.} one {# chosen seller. You need access to sellers to change it.} other {# chosen sellers. You need access to sellers to change them.}}"
+      },
+      "zones": {
+        "label": "Delivery zones",
+        "help": "Leave empty for all zones.",
+        "help-required": "Choose at least one zone.",
+        "no-access": "{count, plural, =0 {All zones. You need access to sellers to choose some.} one {# chosen zone. You need access to sellers to change it.} other {# chosen zones. You need access to sellers to change them.}}"
+      },
+      "limits": "Limits",
+      "budget": {
+        "label": "Total budget ({currency})",
+        "help": "The promotion stops on its own when the budget is used up.",
+        "help-spent": "{spent} is already used. The promotion stops on its own when the budget is used up."
+      },
+      "unit-limit": {
+        "label": "Units on sale",
+        "help": "The sale stops when this many units are sold."
+      },
+      "total-uses": "Total uses",
+      "uses-per-customer": "Uses per customer",
+      "step-up": "A budget above {amount} of platform money asks for a fresh sign-in code when you save.",
+      "combine": {
+        "label": "Combine with other discounts",
+        "help": "Off: a cart gets either this promotion or the others, whichever is better for the buyer."
+      },
+      "pays": {
+        "title": "Who pays",
+        "platform": "Mondapac pays the whole discount. Sellers are paid as if there were no discount.",
+        "split": "Mondapac’s share (%)",
+        "split-help": "Less than 100%. The sellers who join pay the rest.",
+        "split-example": "Of a discount of {ten}, Mondapac pays {platform} and the seller {sellers}.",
+        "campaign": "A seller takes part only after joining the campaign in the seller panel.",
+        "rejoin": "If you change the terms, the sellers who joined leave the campaign and must join again.",
+        "limit": "What Mondapac pays on an item never goes above its own commission on that item, so a buyer can get less than the discount you set.",
+        "limit-delivery": "Mondapac pays the delivery discount in full. There is no commission limit on it, so set a budget with care."
+      },
+      "test-mode": {
+        "label": "Test mode",
+        "help": "On: the discount is shown and counted, but no buyer gets money off."
+      },
+      "zone": "Times are in {zone}.",
+      "ends-help": "Leave empty for no end.",
+      "ends-required": "A flash sale needs an end.",
+      "summary": {
+        "title": "Summary",
+        "empty": "Fill in the discount to see it in plain words.",
+        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+      },
+      "new-orders": "Changes apply to new orders only.",
+      "create": "Create promotion",
+      "save": "Save changes",
+      "created": "Created “{name}”.",
+      "saved": "Saved “{name}”.",
+      "error": {
+        "required": "Fill in this field.",
+        "too-long": "Use at most 120 characters.",
+        "code": "Use 4 to 32 capital letters, digits or hyphens, starting with a letter or digit.",
+        "code-taken": "This code is already used. Try another.",
+        "amount": "Enter an amount such as {example}.",
+        "percent": "Enter a percentage above 0 and up to 100, such as 10.",
+        "count": "Enter a whole number, 1 or more.",
+        "split": "Enter less than 100, or make a promotion that the platform pays.",
+        "products": "Choose at least one product.",
+        "zones": "Choose at least one zone.",
+        "group": "Choose a customer group.",
+        "date": "Enter a date and time.",
+        "before-start": "The end must be after the start.",
+        "whole-site-claim": "This promotion leaves some products or sellers out, so do not call it sitewide or storewide.",
+        "exceeds-seller-maximum": "The sellers’ part cannot be more than {max} of the price.",
+        "not-increasing": "Each step needs a bigger cart and a bigger discount than the step before.",
+        "exceeds-threshold": "The discount must be less than the cart it starts from.",
+        "below-spent": "The budget cannot be less than the {spent} already used.",
+        "too-many": "Choose fewer.",
+        "value": "Check this value."
+      },
+      "problem": {
+        "fields": "Check the marked fields. Nothing was saved.",
+        "code-taken": "This code is already used by another promotion. Nothing was saved.",
+        "network": "The connection failed. Look at the Promotions list before you try again.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller. Nothing was saved.",
+        "disabled": "Promotions were switched off in this market. Nothing was saved.",
+        "changed": "This promotion changed while you were editing. Reload to see the latest; your changes here are lost.",
+        "too-many-active": "The market allows no more active promotions. Pause another one first.",
+        "not-editable": "This promotion cannot be changed any more.",
+        "below-spent": "The budget cannot be less than what is already used.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      }
+    },
+    "try": {
+      "title": "Try a cart",
+      "body": "See what a buyer would pay with this promotion before you save it. Nothing is saved.",
+      "price": "Item price ({currency})",
+      "price-in": "Price of an item in the promotion ({currency})",
+      "quantity": "Quantity",
+      "other": "An item outside the promotion ({currency})",
+      "delivery": "Delivery fee ({currency})",
+      "zone": "Delivery address",
+      "zone-in": "In a chosen zone",
+      "zone-out": "Outside the chosen zones",
+      "in-group": "The customer belongs to the group",
+      "action": "Try this cart",
+      "old": "The promotion or the cart changed. Try it again.",
+      "none": "This cart gets nothing from this promotion.",
+      "commission": "The discount is limited to Mondapac’s commission, taken here as the market’s standard {rate}. Real carts use each seller’s own rate.",
+      "error": {
+        "amount": "Enter an amount such as {example}.",
+        "delivery": "Enter a delivery fee to try this promotion, such as {example}.",
+        "quantity": "Enter a whole number from 1 to 9999."
+      },
+      "problem": {
+        "form": "Fill in the marked fields of the promotion first.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "disabled": "Promotions were switched off in this market.",
+        "generic": "The cart could not be tried. Try again."
+      },
+      "row": {
+        "goods": "Goods",
+        "delivery": "Delivery",
+        "mine": "This promotion",
+        "others": "Other promotions",
+        "pays": "Buyer pays",
+        "platform": "Mondapac pays",
+        "sellers": "Sellers pay"
       }
     }
   }

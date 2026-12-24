@@ -22,11 +22,15 @@ import { DeliveriesOverCostCapQuery } from '../../src/modules/ordering/applicati
 import { DeliveryRowLabelsQuery } from '../../src/modules/ordering/application/use-cases/delivery-row-labels.use-case';
 import { SellerOrderReferencesQuery } from '../../src/modules/ordering/application/use-cases/seller-order-references.use-case';
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
+import { OrderNetRevenueFactsQuery } from '../../src/modules/ordering/application/use-cases/order-net-revenue-facts.use-case';
+import { PrismaNetRevenueReader } from '../../src/modules/ordering/infrastructure/prisma-net-revenue.reader';
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
 import { RefundsSucceededQuery } from '../../src/modules/ordering/application/use-cases/refunds-succeeded.use-case';
+import { CapturedPaymentsQuery } from '../../src/modules/ordering/application/use-cases/captured-payments.use-case';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';
 import { SellerOrdersChangedQuery } from '../../src/modules/ordering/application/use-cases/seller-orders-changed.use-case';
 import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
+import { PrismaCapturedPaymentsReader } from '../../src/modules/ordering/infrastructure/prisma-captured-payments.reader';
 import { PrismaDeliveryReportReader } from '../../src/modules/ordering/infrastructure/prisma-delivery-report.reader';
 import { PrismaReportingChangesReader } from '../../src/modules/ordering/infrastructure/prisma-reporting-changes.reader';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
@@ -161,6 +165,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       /** Off the delivery price; the tax is on what is left. */
       readonly shippingDiscount?: bigint;
       readonly freeDeliveryReason?: FreeDeliveryReason;
+      /** Changes the order before it is stored: a line discount, another seller's part. */
+      readonly alter?: (order: OrderState) => OrderState;
     } = {},
   ) => {
     const orderId = ids.next<'Order'>();
@@ -170,7 +176,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     const charged = shipping - discount;
     const deliveryTax = inclusive ? charged / 11n : (charged * 15n) / 100n;
     const orderTotal = total - shipping - (inclusive ? 0n : shippingTax - deliveryTax) + charged;
-    const order: OrderState = {
+    const plain: OrderState = {
       id: orderId,
       reference: testReference(),
       marketId: market.marketId,
@@ -248,6 +254,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         },
       ],
     };
+    const order = options.alter?.(plain) ?? plain;
     const stored = await db.unitOfWork.run(market, async () => {
       await deps.orders.insert(market, order);
       return ok(undefined);
@@ -748,6 +755,217 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(elsewhere.ok && elsewhere.value).toEqual([]);
   });
 
+  describe('the net revenue facts of an order', () => {
+    const query = () =>
+      new OrderNetRevenueFactsQuery(gate, {
+        unitOfWork: db.unitOfWork,
+        netRevenue: new PrismaNetRevenueReader(db.service),
+      });
+    const netFacts = async (orderIds: readonly Id<'Order'>[], context = system) => {
+      const read = await query().execute(context, { orderIds });
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value;
+    };
+    /** 3300 less 500 (seller 200, platform 300) as priced, and the tax on what is left. */
+    const charged = 2800n;
+    const chargedTax = inclusive ? 255n : 420n;
+    const discounted = (order: OrderState): OrderState => {
+      const line = {
+        ...order.lines[0]!,
+        discountAmount: 500n,
+        discountSellerShare: 200n,
+        discountPlatformShare: 300n,
+        taxAmount: chargedTax,
+      };
+      const part = order.sellerOrders[0]!;
+      const off = 500n + (inclusive ? 0n : lineTax - chargedTax);
+      return {
+        ...order,
+        total: money(order.total.amount - off, currency),
+        sellerOrders: [{ ...part, discount: 500n, total: part.total - off }],
+        lines: [line],
+      };
+    };
+    const goodsOfLine = {
+      amount: inclusive ? charged : charged + chargedTax,
+      tax: chargedTax,
+    };
+    const refund = async (
+      o: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'>; lineId: Id<'OrderLine'> },
+      units: number,
+      options: {
+        answer?: 'succeeded' | 'pending';
+        platform?: boolean;
+        shippingAmount?: string;
+      } = {},
+    ) => {
+      gateway.refundAnswers = options.answer ?? 'succeeded';
+      const result = await new AdminRefundOrder(gate, deps).execute(admin, {
+        orderId: o.orderId,
+        sellerOrderId: o.sellerOrderId,
+        lines: units === 0 ? [] : [{ orderLineId: o.lineId, quantity: units }],
+        shippingAmount: options.shippingAmount,
+        reason: 'damaged',
+        ...(options.platform === true
+          ? { lossBearer: 'platform', lossReasonCode: 'goodwill' }
+          : {}),
+      });
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value.refundId;
+    };
+
+    it("answers the platform's share of a line's discount on the price as set, ids and money only", async () => {
+      const sellerId = ids.next<'Seller'>();
+      const o = await paidOrder(sellerId, undefined, { alter: discounted });
+      const [fact, ...rest] = await netFacts([o.orderId, o.orderId]);
+      expect(rest).toEqual([]);
+      // Exactly these fields: no account, reference, address or Offer.
+      expect(fact).toEqual({
+        orderId: o.orderId,
+        currency,
+        paidAt: fact?.paidAt,
+        sellerOrders: [
+          {
+            sellerOrderId: o.sellerOrderId,
+            sellerId,
+            ledgerState: 'pending',
+            lines: [
+              {
+                orderLineId: o.lineId,
+                quantity: 3,
+                goods: goodsOfLine,
+                taxInclusive: inclusive,
+                platformDiscount: 300n,
+              },
+            ],
+          },
+        ],
+        refunds: [],
+      });
+      expect(fact?.paidAt.epochMilliseconds).toBe(clock.now().epochMilliseconds);
+    });
+
+    it('answers who bears each succeeded refund, its goods per line and when the ledger had it', async () => {
+      const o = await paidOrder(ids.next<'Seller'>(), undefined, { alter: discounted });
+      const byPlatform = await refund(o, 1, { platform: true });
+      const bySeller = await refund(o, 2);
+      const deliveryOnly = await refund(o, 0, { shippingAmount: '100' });
+      await refund(o, 0, { shippingAmount: '50', answer: 'pending' });
+
+      const read = async () => (await netFacts([o.orderId]))[0]!;
+      const before = await read();
+      const of = (facts: typeof before, id: string) =>
+        facts.refunds.find((item) => item.refundId === id);
+      // The pending refund is not there.
+      expect(before.refunds.map((item) => item.refundId).sort()).toEqual(
+        [byPlatform, bySeller, deliveryOnly].sort(),
+      );
+      expect(before.refunds.map((item) => item.ledgerRecordedAt)).toEqual([null, null, null]);
+      expect(of(before, byPlatform)).toMatchObject({
+        sellerOrderId: o.sellerOrderId,
+        lossBearer: 'platform',
+        lines: [{ orderLineId: o.lineId, quantity: 1 }],
+      });
+      expect(of(before, bySeller)).toMatchObject({
+        lossBearer: 'seller',
+        lines: [{ orderLineId: o.lineId, quantity: 2 }],
+      });
+      expect(of(before, deliveryOnly)).toMatchObject({ lossBearer: 'seller', lines: [] });
+      // One unit, then two of three: together the whole line to the last cent, on both tax bases.
+      const goods = [byPlatform, bySeller].map((id) => of(before, id)!.lines[0]!.goods);
+      const sum = (key: 'amount' | 'tax') => goods.reduce((total, item) => total + item[key], 0n);
+      expect({ amount: sum('amount'), tax: sum('tax') }).toEqual(goodsOfLine);
+
+      const at = clock.now().add({ minutes: 3 });
+      await db.unitOfWork.run(market, async () => {
+        await deps.orders.markLedgerRecorded(market, o.sellerOrderId);
+        await deps.refunds.markLedgerRecorded(market, bySeller, at);
+        return ok(undefined);
+      });
+      const after = await read();
+      expect(after.sellerOrders[0]?.ledgerState).toBe('recorded');
+      expect(of(after, bySeller)?.ledgerRecordedAt?.epochMilliseconds).toBe(at.epochMilliseconds);
+      expect(of(after, byPlatform)?.ledgerRecordedAt).toBeNull();
+    });
+
+    it("keeps each seller's lines, ledger state and refunds apart, and each order's", async () => {
+      const [first, second] = [ids.next<'Seller'>(), ids.next<'Seller'>()];
+      const twoSellers = (order: OrderState): OrderState => {
+        const [part, line] = [order.sellerOrders[0]!, order.lines[0]!];
+        const sellerOrderId = ids.next<'SellerOrder'>();
+        const { amount } = order.total;
+        return {
+          ...order,
+          total: money(amount * 2n, currency),
+          sellerOrders: [
+            part,
+            {
+              ...part,
+              id: sellerOrderId,
+              sellerId: second,
+              position: 2,
+              ledgerState: 'not-applicable',
+            },
+          ],
+          lines: [
+            line,
+            {
+              ...line,
+              id: ids.next<'OrderLine'>(),
+              sellerOrderId,
+              offerId: ids.next<'Offer'>(),
+              variantId: ids.next<'Variant'>(),
+              reservationLineId: ids.next<'ReservationLine'>(),
+            },
+          ],
+        };
+      };
+      const o = await paidOrder(first, undefined, { alter: twoSellers });
+      const single = await paidOrder(first);
+      const refundId = await refund(o, 1);
+      const singleRefundId = await refund(single, 3);
+
+      const facts = await netFacts([single.orderId, o.orderId]);
+      expect(facts.map((fact) => fact.orderId)).toEqual([o.orderId, single.orderId].sort());
+      const both = facts.find((fact) => fact.orderId === o.orderId)!;
+      expect(both.sellerOrders).toHaveLength(2);
+      const partOf = (sellerId: string) =>
+        both.sellerOrders.find((part) => part.sellerId === sellerId);
+      expect(partOf(first)).toMatchObject({
+        sellerOrderId: o.sellerOrderId,
+        ledgerState: 'pending',
+        lines: [{ orderLineId: o.lineId, platformDiscount: 0n }],
+      });
+      expect(partOf(second)?.ledgerState).toBe('not-applicable');
+      expect(partOf(second)?.lines).toHaveLength(1);
+      expect(partOf(second)?.lines[0]?.orderLineId).not.toBe(o.lineId);
+      expect(both.refunds).toMatchObject([{ refundId, sellerOrderId: o.sellerOrderId }]);
+      expect(facts.find((fact) => fact.orderId === single.orderId)?.refunds).toMatchObject([
+        { refundId: singleRefundId, sellerOrderId: single.sellerOrderId },
+      ]);
+    });
+
+    it("leaves out an unpaid, an unknown and another Market's order", async () => {
+      const paid = await paidOrder(ids.next<'Seller'>());
+      const unpaid = await paidOrder(ids.next<'Seller'>(), undefined, { pay: false });
+      const asked = [paid.orderId, unpaid.orderId, ids.next<'Order'>()];
+      expect((await netFacts(asked)).map((fact) => fact.orderId)).toEqual([paid.orderId]);
+      expect(await netFacts(asked, otherSystem())).toEqual([]);
+    });
+
+    it('takes at most 100 well-formed ids, and only from the system', async () => {
+      const many = (length: number) => Array.from({ length }, () => ids.next<'Order'>());
+      for (const orderIds of [null, ['not-an-id'], many(101)]) {
+        expect(await query().execute(system, { orderIds } as never)).toEqual(
+          err({ code: 'validation.failed' }),
+        );
+      }
+      expect(await query().execute(system, { orderIds: many(100) })).toEqual(ok([]));
+      expect(await query().execute(system, { orderIds: [] })).toEqual(ok([]));
+      await expectSystemOnly(code, (context) => query().execute(context, { orderIds: [] }));
+    });
+  });
+
   it('denies every reporting read to a human actor, admin or seller', async () => {
     const seller = testCallContext(
       market,
@@ -891,6 +1109,64 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       limit: 500,
     });
     expect(elsewhere.ok && elsewhere.value.items).not.toEqual(expect.arrayContaining([a.refundId]));
+  });
+
+  it('pages the captured payments of a window by id, for the system only (net revenue PR 1.3)', async () => {
+    const query = new CapturedPaymentsQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      payments: new PrismaCapturedPaymentsReader(db.service),
+    });
+    // Ids sort by their millisecond only: one for the cursor, after the orders of the other tests,
+    // and one for each order.
+    clock.advance(Temporal.Duration.from({ milliseconds: 1 }));
+    const before = ids.next<'Order'>();
+    const paid: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      clock.advance(Temporal.Duration.from({ milliseconds: 1 }));
+      paid.push((await paidOrder(ids.next<'Seller'>())).orderId);
+    }
+    const open = await paidOrder(ids.next<'Seller'>(), undefined, { pay: false });
+    const window = { from: null, to: T0.add({ seconds: 1 }) };
+    const ask = async (request: Parameters<typeof query.execute>[1], context = system) => {
+      const page = await query.execute(context, request);
+      if (!page.ok) throw new Error(page.error.code);
+      return page.value;
+    };
+
+    const first = await ask({ window, after: before, limit: 2 });
+    expect(first).toEqual({
+      items: paid.slice(0, 2).map((orderId) => ({
+        orderId,
+        paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
+      })),
+      next: paid[1],
+    });
+    const second = await ask({ window, after: first.next, limit: 2 });
+    expect(second.items.map((item) => item.orderId)).toEqual([paid[2]]);
+    expect(second.items.map((item) => item.orderId)).not.toContain(open.orderId);
+    expect(second.next).toBeNull();
+    // The window is half open on the time the order was placed.
+    expect(await ask({ window: { from: null, to: T0 }, after: before, limit: 5 })).toEqual({
+      items: [],
+      next: null,
+    });
+    expect(
+      (await ask({ window: { from: T0, to: window.to }, after: before, limit: 5 })).items,
+    ).toHaveLength(3);
+    const elsewhere = await ask({ window, after: before, limit: 500 }, otherSystem());
+    expect(elsewhere.items.filter((item) => paid.includes(item.orderId))).toEqual([]);
+
+    for (const bad of [
+      { window: { from: T0, to: T0 }, after: null, limit: 5 },
+      { window, after: 'nope', limit: 5 },
+      { window, after: null, limit: 0 },
+      { window, after: null, limit: 501 },
+    ]) {
+      expect(await query.execute(system, bad)).toEqual(err({ code: 'validation.failed' }));
+    }
+    await expectSystemOnly(code, (context) =>
+      query.execute(context, { window, after: null, limit: 5 }),
+    );
   });
 
   it('refuses a backwards window, a bad cursor and an oversized page', async () => {

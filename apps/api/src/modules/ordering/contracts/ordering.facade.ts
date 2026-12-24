@@ -261,6 +261,25 @@ export type OrderPaymentRefFailure =
   | { readonly code: 'validation.failed' }
   | { readonly code: 'ordering.order-not-found' };
 
+/** The most captured payments one page holds. */
+export const MAX_CAPTURED_PAYMENTS = 500;
+
+/** Orders placed in `[from, to)` (`from` null: from the first one), by order id after `after`. */
+export interface CapturedPaymentsRequest {
+  readonly window: { readonly from: Temporal.Instant | null; readonly to: Temporal.Instant };
+  readonly after: string | null;
+  /** 1 to {@link MAX_CAPTURED_PAYMENTS}. */
+  readonly limit: number;
+}
+
+export interface CapturedPaymentsPage {
+  readonly items: readonly OrderPaymentRef[];
+  /** The order id to pass as `after` for the next page; null on the last page. */
+  readonly next: string | null;
+}
+
+export type CapturedPaymentsFailure = AccessDenied | { readonly code: 'validation.failed' };
+
 /**
  * What is still open for the calling customer: orders waiting for payment or not yet delivered in
  * every seller order, and refunds still pending. Counts only.
@@ -481,6 +500,15 @@ export interface OrderingFacade {
     context: CallContext,
     orderId: string,
   ): Promise<Result<OrderPaymentRef, OrderPaymentRefFailure>>;
+
+  /**
+   * The orders whose payment was captured, cancelled or refunded later included, with the
+   * PaymentIntent each holds: for payments' history of Stripe fees. Rule `system`. Ids only.
+   */
+  capturedPayments(
+    context: CallContext,
+    request: CapturedPaymentsRequest,
+  ): Promise<Result<CapturedPaymentsPage, CapturedPaymentsFailure>>;
 
   /**
    * The facts of one delivered seller order (rule `system`), for promotions' credits on delivery

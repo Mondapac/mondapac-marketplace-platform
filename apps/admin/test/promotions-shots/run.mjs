@@ -47,7 +47,35 @@ const views = [
   ['page-seller', 'seller', 'Rule', async () => undefined, true],
   ['page-sellers-tab', 'campaign', 'Kuraby Fresh Halal', async () => undefined, true],
   ['page-activity', 'activity', 'Budget changed', async () => undefined, true],
+  ['new-dialog', 'list', 'Local Produce Week', newDialog, false],
+  ['form-code', 'form&type=CART_CODE', 'Try a cart', filled, true],
+  ['form-errors', 'form&type=CART_CODE', 'Try a cart', create, true],
+  ['form-tiers', 'form&type=TIERED_CART', 'Try a cart', async () => undefined, true],
+  ['form-campaign', 'form&type=CO_FUNDED_CAMPAIGN', 'Try a cart', async () => undefined, true],
+  ['form-group', 'form&type=CUSTOMER_GROUP', 'Try a cart', async () => undefined, true],
+  ['form-delivery', 'form&type=FREE_SHIPPING', 'Try a cart', async () => undefined, true],
+  ['form-flash', 'form&type=FLASH_SALE', 'Try a cart', async () => undefined, true],
+  ['form-edit', 'edit', 'Try a cart', async () => undefined, true],
+  ['codes', 'codes', 'Single-use codes', generate, false],
 ];
+async function newDialog(page) {
+  await page.getByRole('button', { name: 'New promotion' }).click();
+}
+const field = (page, name) => page.getByRole('textbox', { name, exact: true });
+async function filled(page) {
+  await field(page, 'Name').fill('Spring 15% off');
+  await field(page, 'Code').fill('SPRING15');
+  await field(page, 'Percentage off (%)').fill('15');
+  await field(page, 'Total budget (AUD)').fill('2000');
+  await page.getByRole('button', { name: 'Try this cart' }).click();
+  await page.getByText('Buyer pays').waitFor();
+}
+async function create(page) {
+  await page.getByRole('button', { name: 'Create promotion' }).click();
+}
+async function generate(page) {
+  await page.getByRole('button', { name: 'Generate more…' }).click();
+}
 async function budget(page) {
   await page.getByRole('tab', { name: 'Overview' }).click();
   await page.getByRole('button', { name: 'Change budget…' }).click();

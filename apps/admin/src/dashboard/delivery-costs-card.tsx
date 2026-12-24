@@ -1,10 +1,11 @@
 import { ChartEmpty, DashboardCard, StatDelta, formatCount } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { analyticsHref } from '../analytics/pages.ts';
 import { PERIOD_KEY, kpiMoney, longDay } from './kpi-format.ts';
 import { CardSkeleton, Slot, part, useRange, type CardProps } from './kpi-parts.tsx';
 import { FIGURE, Hint, MUTED, Tile, failedCard, joined } from './kpi-phase2.tsx';
-import { COSTS_TO_CHECK_PATH, deliveryReportHref, type KpiSelection } from './kpi-range.ts';
+import { COSTS_TO_CHECK_PATH, type KpiSelection } from './kpi-range.ts';
 import type { AdminKpis, DeliveryCostsKpis, KpiPeriodId } from './kpi-types.ts';
 
 // The delivery costs card (delivery cost report, PR 2.2): what buyers paid for courier delivery
@@ -144,7 +145,7 @@ function CostsToCheck({ count }: { readonly count: DeliveryCostsKpis['costsToChe
 
 /**
  * The delivery result of the dashboard's period (`reporting.delivery-report.view`, which the Viewer
- * role does not hold). View report opens the Report tab of Delivery costs on the same period.
+ * role does not hold). View report opens Analytics > Delivery costs on the same period.
  */
 export function DeliveryCostsCard({ source, allowed, period }: CardProps) {
   const t = useTranslations('dashboard.kpis');
@@ -166,7 +167,12 @@ export function DeliveryCostsCard({ source, allowed, period }: CardProps) {
             titleAdornment={<Hint name={frame.title} definition={t('def.delivery')} />}
             {...(shown === null
               ? {}
-              : { action: { href: deliveryReportHref(shown), label: t('delivery.view-report') } })}
+              : {
+                  action: {
+                    href: analyticsHref('delivery-costs', shown),
+                    label: t('delivery.view-report'),
+                  },
+                })}
           >
             <div className="flex flex-col gap-3">
               {k.deliveries === 0 ? (

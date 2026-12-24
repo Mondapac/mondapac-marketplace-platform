@@ -20,6 +20,7 @@ import {
   EXTERNAL_ACCOUNT_KEYRING,
   type ExternalAccountKeyring,
 } from '../application/ports/external-account-keyring';
+import { FEE_STORE, type FeeStore } from '../application/ports/fee-store';
 import { PAYMENTS_POLICY, type PaymentsPolicy } from '../application/ports/payments-policy';
 import {
   STRIPE_DISPUTE_READER,
@@ -49,6 +50,7 @@ import { SellersSellerNames } from './sellers-seller-names';
 import { PrismaConnectedAccountStore } from './prisma-connected-account-store';
 import { HmacExternalAccountKeyring } from './hmac-external-account-keyring';
 import { PrismaDisputeStore } from './prisma-dispute-store';
+import { PrismaFeeStore } from './prisma-fee-store';
 import { PrismaStripeEventInbox } from './prisma-stripe-event-inbox';
 import { PrismaTransferStore } from './prisma-transfer-store';
 import { StripeConnectGateway } from './stripe-connect-gateway';
@@ -96,6 +98,11 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     provide: DISPUTE_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DisputeStore => new PrismaDisputeStore(prisma),
+  },
+  {
+    provide: FEE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): FeeStore => new PrismaFeeStore(prisma),
   },
   {
     provide: CONNECTED_ACCOUNT_STORE,

@@ -1,5 +1,6 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
+import { FEE_KINDS } from '../fee-charge';
 import { TRANSFER_STATES } from '../transfer';
 
 /**
@@ -34,5 +35,27 @@ export const TransferChanged = defineEvent({
   },
 });
 
+/**
+ * A fee Stripe took was recorded (net revenue PR 1.3; payments.md 4.10): once per Stripe balance
+ * transaction, in the unit that stores it, so always version 1. Ids and the kind only: no amount,
+ * tax, currency or Stripe id. `reporting` reads the amounts through `orderFeeFacts`. A payment on
+ * which Stripe took nothing has no event.
+ */
+export const FeeCharged = defineEvent({
+  type: 'payments.fee-charged.v1',
+  aggregateType: 'fee-charge',
+  payload: {
+    feeChargeId: eventField.id(),
+    kind: eventField.enumOf(FEE_KINDS),
+    orderId: eventField.id(),
+    /** Set for a dispute fee only. */
+    disputeId: eventField.optional(eventField.id()),
+  },
+});
+
 /** Every event type payments publishes, registered with the event catalogue at boot. */
-export const PAYMENTS_EVENTS: readonly EventDefinition[] = [DisputeChanged, TransferChanged];
+export const PAYMENTS_EVENTS: readonly EventDefinition[] = [
+  DisputeChanged,
+  TransferChanged,
+  FeeCharged,
+];

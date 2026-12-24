@@ -9,6 +9,7 @@ import {
   KPI_REVIEWS_PERMISSION,
   KPI_SELLERS_PERMISSION,
   KPI_TARGET_PERMISSION,
+  SELLER_ACCESS_PERMISSION,
 } from '../dashboard/kpi-types.ts';
 
 // The pages of the Analytics section: the one list the menu, the command palette and each page's
@@ -63,7 +64,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
     id: 'orders',
     icon: 'clipboard',
     cards: { orders },
-    ready: false,
+    ready: true,
   },
   {
     id: 'delivery-costs',
@@ -72,7 +73,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       report: KPI_DELIVERY_COSTS_PERMISSION,
       'costs-to-check': { allOf: [KPI_DELIVERY_COSTS_PERMISSION, orders] },
     },
-    ready: false,
+    ready: true,
   },
   {
     id: 'sellers',
@@ -81,10 +82,10 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'with-orders': orders,
       'gmv-per-seller': { allOf: [money, orders] },
       'top-sellers': money,
-      'access-state': { allOf: ['identity.seller-access.view', KPI_SELLERS_PERMISSION] },
+      'access-state': { allOf: [SELLER_ACCESS_PERMISSION, KPI_SELLERS_PERMISSION] },
       'at-risk': KPI_SELLERS_PERMISSION,
     },
-    ready: false,
+    ready: true,
   },
   {
     id: 'catalogue',
@@ -94,19 +95,19 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       searches: KPI_CATALOG_PERMISSION,
       'certificates-expiring': 'certification.seller-certificate.view',
     },
-    ready: false,
+    ready: true,
   },
   {
     id: 'customers',
     icon: 'users',
     cards: { funnel: orders, 'abandoned-carts': orders, reviews: KPI_REVIEWS_PERMISSION },
-    ready: false,
+    ready: true,
   },
   {
     id: 'marketing',
     icon: 'tag',
     cards: { 'discount-cost': { allOf: [money, KPI_PROMOTIONS_PERMISSION] } },
-    ready: false,
+    ready: true,
   },
   {
     id: 'finance',
@@ -116,7 +117,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'payouts-on-hold': money,
       'dispute-rate': { allOf: ['commission-payouts.dispute.view', orders] },
     },
-    ready: false,
+    ready: true,
   },
 ];
 
@@ -145,6 +146,19 @@ export const maySeeAnalyticsPage = (
 ): boolean => {
   const { anyOf, allOf } = analyticsAccess(analyticsPage(id));
   return permits(anyOf, new Set(permissionKeys), allOf);
+};
+
+/** Whether the session sees this card of the page: the rule the API checks again. */
+export const maySeeCard = (
+  id: AnalyticsPageId,
+  card: string,
+  permissionKeys: readonly string[],
+): boolean => {
+  const rule = analyticsPage(id).cards[card];
+  if (rule === undefined) throw new Error(`No card ${card} on Analytics page ${id}`);
+  return (typeof rule === 'string' ? [rule] : rule.allOf).every((key) =>
+    permissionKeys.includes(key),
+  );
 };
 
 /** The address of a page, on a period or range when one is given. */
