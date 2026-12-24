@@ -115,12 +115,12 @@ export class PrismaPublicCategoryReader implements PublicCategoryReader {
       orderBy: { id: 'asc' },
       take: limit,
     });
-    return new Map(
-      rows.flatMap((row) => {
-        const texts = row.publishedRevision?.texts ?? [];
-        return texts.length === 0 ? [] : [[row.id as Id<'Category'>, texts] as const];
-      }),
-    );
+    const result = new Map<Id<'Category'>, readonly CategoryKeywords[]>();
+    for (const row of rows) {
+      const texts = row.publishedRevision?.texts ?? [];
+      if (texts.length > 0) result.set(row.id as Id<'Category'>, texts);
+    }
+    return result;
   }
 
   async slugHistory(market: MarketContext, slug: string): Promise<Id<'Category'> | null> {

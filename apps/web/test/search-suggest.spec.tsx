@@ -11,6 +11,8 @@ import { StoreProvider } from '../src/shell/store-context.tsx';
 import { suggestOf } from '../src/storefront/suggest-source.ts';
 import { sampleSuggestions } from '../src/storefront/sample-suggest.ts';
 
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 const push = vi.fn();
 const place = vi.hoisted(() => ({ path: '/', q: '' }));
 vi.mock('next/navigation', () => ({

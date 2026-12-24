@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   /** The request's locale, as src/i18n/request.ts answers it. */
   locale: 'en',
   /** The category tree of the asked language; null: the English one. */
-  farsi: null as unknown,
+  farsi: null as Record<string, unknown> | null,
   /** The answer of the listing settings route; null = refused. */
   settings: null as Record<string, unknown> | null,
 }));

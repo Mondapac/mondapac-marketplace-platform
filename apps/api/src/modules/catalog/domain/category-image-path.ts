@@ -1,5 +1,6 @@
 /** The stored sizes of a category picture (JPEG): 240, 800 and 1600 pixels on the long side. */
-export type CategoryPictureSize = 'thumb' | 'medium' | 'large';
+export const CATEGORY_PICTURE_SIZES = ['thumb', 'medium', 'large'] as const;
+export type CategoryPictureSize = (typeof CATEGORY_PICTURE_SIZES)[number];
 
 /**
  * The public path of a category picture, built by code. The Market is in the path because an

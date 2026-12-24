@@ -13,8 +13,8 @@ import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
 import { MarketFromPath } from '../../../platform/http/market-from-path.decorator';
 import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
-import { RENDITION_SIZES } from '../application/ports/product-image.repository';
 import { PublicCategoryImageView } from '../application/use-cases/public-category-image.use-case';
+import { CATEGORY_PICTURE_SIZES } from '../domain/category-image-path';
 import { refusalWith } from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
 
@@ -50,7 +50,7 @@ export class PublicCategoryImageController {
   })
   @ApiParam({ name: 'market', description: 'The Market id: two capital letters' })
   @ApiParam({ name: 'imageId', description: 'A category picture id. A UUID v7.' })
-  @ApiParam({ name: 'size', enum: RENDITION_SIZES })
+  @ApiParam({ name: 'size', enum: CATEGORY_PICTURE_SIZES })
   @ApiOkResponse({ description: 'image/jpeg bytes' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'category-image.not-found' })
   @ApiServiceUnavailableResponse({ type: ApiErrorBody, description: 'access.unavailable' })
