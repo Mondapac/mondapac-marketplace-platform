@@ -6,6 +6,8 @@
 // so one request carries the page's showcases; a click or cart add is sent at once (the page may be leaving).
 // Nothing is sent when the browser asks not to be tracked (Global Privacy Control).
 
+import { onPopupPreview } from '../popup/preview-path.ts';
+
 export const SHOWCASE_EVENTS_PATH = '/api/engagement/showcases';
 /** The API's limits: 16 events naming at most 8 showcases per request. */
 const MAX_EVENTS = 16;
@@ -58,9 +60,12 @@ export function showcaseBatches(events: readonly ShowcaseEvent[]): ShowcaseEvent
   return batches;
 }
 
-/** Whether the browser asks not to be tracked (Global Privacy Control). */
+/**
+ * Whether this page view must not be counted: the browser asks not to be tracked (Global Privacy
+ * Control), or an admin is looking at a popup preview over a real page (popup upgrade PR 2.3).
+ */
 export function privacyControlOn(nav: { readonly globalPrivacyControl?: unknown } | undefined) {
-  return nav?.globalPrivacyControl === true;
+  return nav?.globalPrivacyControl === true || onPopupPreview();
 }
 
 type Send = (path: string, init: RequestInit) => Promise<unknown>;

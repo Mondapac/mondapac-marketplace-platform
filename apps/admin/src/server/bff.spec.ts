@@ -2981,6 +2981,7 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups', 'view=live&q=sale'],
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
+      ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(
@@ -2998,6 +2999,8 @@ describe('relay of the storefront popups', () => {
     const base = `storefront/admin/popups/${id}`;
     for (const [method, path] of [
       ['POST', 'storefront/admin/popups'],
+      ['POST', 'storefront/admin/popups/preview'],
+      ['GET', base],
       ['PUT', base],
       ['POST', `${base}/submit`],
       ['POST', `${base}/approve`],
@@ -3013,6 +3016,8 @@ describe('relay of the storefront popups', () => {
   it('refuses a popup id that is not a UUID and an unknown action', async () => {
     for (const [method, path] of [
       ['PUT', 'storefront/admin/popups/not-an-id'],
+      ['GET', 'storefront/admin/popups/not-an-id'],
+      ['GET', 'storefront/admin/popups/preview'],
       ['POST', `storefront/admin/popups/${id}/delete`],
     ] as const) {
       const ok = upstreamOk();

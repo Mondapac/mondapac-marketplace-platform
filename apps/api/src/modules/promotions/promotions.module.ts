@@ -83,6 +83,7 @@ import { ViewBatchCodeSummary } from './application/use-cases/view-batch-code-su
 import { CheckWasPrice } from './application/use-cases/check-was-price.use-case';
 import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
+import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
 import { ViewFreeShippingThreshold } from './application/use-cases/view-free-shipping-threshold.use-case';
@@ -296,6 +297,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       CheckWasPrice,
       DescribeOffer,
       DescribeSiteOffers,
+      ListAdvertisableOffers,
       ListPublicOffers,
       ListStoreOffers,
       ViewFreeShippingThreshold,
@@ -332,6 +334,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListPublicOffers,
         ListStoreOffers,
         DescribeSiteOffers,
+        ListAdvertisableOffers,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -346,6 +349,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         publicOffers: ListPublicOffers,
         storeOffers: ListStoreOffers,
         siteOffers: DescribeSiteOffers,
+        advertisable: ListAdvertisableOffers,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -360,6 +364,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           publicOffers,
           storeOffers,
           siteOffers,
+          advertisable,
         ),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.

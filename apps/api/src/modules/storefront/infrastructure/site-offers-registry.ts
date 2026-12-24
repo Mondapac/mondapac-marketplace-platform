@@ -1,5 +1,10 @@
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { SiteOfferSource, SiteOffersRegistry } from '../application/ports/site-offers';
+import type {
+  SiteOfferList,
+  SiteOfferReadOptions,
+  SiteOfferSource,
+  SiteOffersRegistry,
+} from '../application/ports/site-offers';
 import { refsByKind, UNAVAILABLE_OFFER, type SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey, type SlideOfferRef } from '../domain/sliders';
 
@@ -15,9 +20,19 @@ export class OfferSourcesRegistry implements SiteOffersRegistry {
     for (const kind of kinds) this.#sources.set(kind, source);
   }
 
+  async list(context: CallContext, ask: { readonly text: string | null }): Promise<SiteOfferList> {
+    try {
+      const listed = await this.#sources.get('promotion')?.list?.(context, ask);
+      return listed ?? { status: 'unavailable' };
+    } catch {
+      return { status: 'unavailable' };
+    }
+  }
+
   async describeMany(
     context: CallContext,
     refs: readonly SlideOfferRef[],
+    options?: SiteOfferReadOptions,
   ): Promise<ReadonlyMap<string, SiteOfferAnswer>> {
     const answers = new Map<string, SiteOfferAnswer>();
     // Every ref starts unavailable: what a source does not answer stays so.
@@ -27,7 +42,7 @@ export class OfferSourcesRegistry implements SiteOffersRegistry {
         const source = this.#sources.get(kind);
         if (source === undefined) return;
         try {
-          const read = await source.describeMany(context, ofKind);
+          const read = await source.describeMany(context, ofKind, options);
           for (const ref of ofKind) {
             const key = slideOfferKey(ref);
             const answer = read.get(key);

@@ -9,6 +9,7 @@ import {
   gatesOf,
   type PopupDetail,
 } from '../../../../../src/content/popups/popup-types.ts';
+import { PopupPreviewFrame } from '../../../../../src/content/popups/popup-preview-frame.tsx';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
@@ -53,15 +54,17 @@ export default async function PopupPage({
   }
   return (
     <AdminShell session={gate.session} activeId="popups" title={title}>
-      <PopupEditor
-        // A new key after a refused command (the popup changed meanwhile) shows it as it is now.
-        key={`${read.body.updatedAt}:${read.body.status}:${read.body.versions.length}`}
-        popup={read.body}
-        gates={gatesOf(permissionKeys)}
-        csrfToken={csrfToken}
-        zone={localZone(timezone, marketTimezone)}
-        startReview={review === '1'}
-      />
+      <PopupPreviewFrame>
+        <PopupEditor
+          // A new key after a refused command (the popup changed meanwhile) shows it as it is now.
+          key={`${read.body.updatedAt}:${read.body.status}:${read.body.versions.length}`}
+          popup={read.body}
+          gates={gatesOf(permissionKeys)}
+          csrfToken={csrfToken}
+          zone={localZone(timezone, marketTimezone)}
+          startReview={review === '1'}
+        />
+      </PopupPreviewFrame>
     </AdminShell>
   );
 }

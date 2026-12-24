@@ -89,18 +89,13 @@ function cameFromSearch(): boolean {
 }
 
 export function PromoPopup({ consentPending }: { readonly consentPending: boolean }) {
-  const t = useTranslations('popup');
   const pathname = usePathname();
-  const { layers, setDialogOpen } = useStore();
+  const { layers } = useStore();
   const [view, setView] = useState<PopupView | null>(null);
   const [open, setOpen] = useState(false);
   const [pages, setPages] = useState(1);
-  const panel = useRef<HTMLDivElement | null>(null);
-  const bar = useRef<HTMLElement | null>(null);
-  const drag = useRef<number | null>(null);
   // Whether this showing was already counted as used or closed.
   const answered = useRef(false);
-  const [dragged, setDragged] = useState(0);
 
   const modal = view?.format === 'modal';
   // Two questions, answered per layer in open-layers.ts: must a closed popup wait, and must an open
@@ -115,7 +110,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     setView(null);
     setPages(countPage());
     pruneMemory(local(), Date.now());
-    if (popupPageOf(pathname) === null) return;
+    // Inside a frame the page is a preview in the admin panel: no live popup, so none is counted.
+    if (popupPageOf(pathname) === null || window.top !== window.self) return;
     const controller = new AbortController();
     const device = window.matchMedia(under('tablet')).matches ? 'mobile' : 'desktop';
     void (async () => {
@@ -190,36 +186,6 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     if (open && taken) setOpen(false);
   }, [open, taken]);
 
-  // While a modal is open the page behind is inert and does not scroll, and the assistant bubble hides.
-  useEffect(() => {
-    if (!open) return;
-    document.documentElement.dataset.popup = 'open';
-    if (modal) setDialogOpen(true);
-    return () => {
-      delete document.documentElement.dataset.popup;
-      if (modal) setDialogOpen(false);
-    };
-  }, [open, modal, setDialogOpen]);
-
-  // A top bar sits above the header and pushes the page down by its height (it scrolls away with
-  // the page); the height is measured, as its text may wrap to two lines on a phone.
-  const barShown = open && view?.format === 'top-bar';
-  useEffect(() => {
-    const element = bar.current;
-    if (!barShown || element === null) return;
-    const root = document.documentElement;
-    const measure = () => root.style.setProperty('--pu-bar-h', `${element.offsetHeight}px`);
-    measure();
-    root.dataset.popupBar = 'open';
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(element);
-    return () => {
-      observer?.disconnect();
-      delete root.dataset.popupBar;
-      root.style.removeProperty('--pu-bar-h');
-    };
-  }, [barShown]);
-
   const answer = useCallback((popup: PopupView, type: 'used' | 'closed') => {
     if (answered.current) return;
     answered.current = true;
@@ -237,8 +203,6 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     setOpen(false);
   }, [view, answer]);
 
-  useDialog(open && modal, close, panel, (root) => root.querySelector('h2'));
-
   if (view === null || !open) return null;
 
   const used = () => {
@@ -253,6 +217,64 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     recordClicked(local(), view.id, Date.now());
     answer(view, 'used');
   };
+
+  return <PopupFrame view={view} onClose={close} onUse={used} onUseInNewTab={usedInNewTab} />;
+}
+
+/**
+ * The popup as it looks and behaves while open, and nothing of when it opens, what is remembered or
+ * counted: {@link PromoPopup} decides those for buyers, and the admin's preview shows this alone
+ * (./popup-preview-stage.tsx).
+ */
+export function PopupFrame({
+  view,
+  onClose: close,
+  onUse,
+  onUseInNewTab,
+}: {
+  readonly view: PopupView;
+  readonly onClose: () => void;
+  readonly onUse: (event: ReactMouseEvent) => void;
+  /** Any other mouse button on the button's link; the middle one opens a new tab. */
+  readonly onUseInNewTab: (event: ReactMouseEvent) => void;
+}) {
+  const t = useTranslations('popup');
+  const { setDialogOpen } = useStore();
+  const panel = useRef<HTMLDivElement | null>(null);
+  const bar = useRef<HTMLElement | null>(null);
+  const drag = useRef<number | null>(null);
+  const [dragged, setDragged] = useState(0);
+  const modal = view.format === 'modal';
+
+  // While a modal is open the page behind is inert and does not scroll, and the assistant bubble hides.
+  useEffect(() => {
+    document.documentElement.dataset.popup = 'open';
+    if (modal) setDialogOpen(true);
+    return () => {
+      delete document.documentElement.dataset.popup;
+      if (modal) setDialogOpen(false);
+    };
+  }, [modal, setDialogOpen]);
+
+  // A top bar sits above the header and pushes the page down by its height (it scrolls away with
+  // the page); the height is measured, as its text may wrap to two lines on a phone.
+  useEffect(() => {
+    const element = bar.current;
+    if (modal || element === null) return;
+    const root = document.documentElement;
+    const measure = () => root.style.setProperty('--pu-bar-h', `${element.offsetHeight}px`);
+    measure();
+    root.dataset.popupBar = 'open';
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => {
+      observer?.disconnect();
+      delete root.dataset.popupBar;
+      root.style.removeProperty('--pu-bar-h');
+    };
+  }, [modal]);
+
+  useDialog(modal, close, panel, (root) => root.querySelector('h2'));
 
   const offer =
     view.offerText === undefined || view.terms === undefined
@@ -281,14 +303,19 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       </p>
     );
   const cta = (
-    <Link className="btn" href={view.href} onClick={used} onAuxClick={usedInNewTab}>
+    <Link className="btn" href={view.href} onClick={onUse} onAuxClick={onUseInNewTab}>
       {view.ctaLabel}
     </Link>
   );
 
   if (!modal) {
     return (
-      <section className="pu-bar" aria-label={t('region')} ref={bar}>
+      <section
+        className="pu-bar"
+        data-align={view.alignment ?? 'center'}
+        aria-label={t('region')}
+        ref={bar}
+      >
         <div className="pu-line">
           {offerBadge}
           {headline}

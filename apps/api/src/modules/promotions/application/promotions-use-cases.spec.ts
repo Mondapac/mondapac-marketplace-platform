@@ -48,6 +48,7 @@ import { setStatus } from './settings-flow';
 import { createPromotion } from './write-flow';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './use-cases/describe-site-offers.use-case';
+import { ListAdvertisableOffers } from './use-cases/list-advertisable-offers.use-case';
 import { ListPublicOffers } from './use-cases/list-public-offers.use-case';
 import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
@@ -1966,6 +1967,64 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(
         await siteOffers(Array.from({ length: 51 }, () => ({ kind: 'first-order' }))),
       ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    });
+  });
+
+  describe('the platform promotions a popup may advertise (popup upgrade 2.2)', () => {
+    beforeEach(switchOn);
+
+    const list = (text: unknown = null) => make(ListAdvertisableOffers).execute(admin(), { text });
+    const create = async (extra: Record<string, unknown> = {}) => {
+      const created = await make(CreatePromotion).execute(admin(), platformCart(extra));
+      if (!created.ok) throw new Error(`create failed: ${created.error.code}`);
+      return created.value.id;
+    };
+    const ruled = rules.gstRulingConfirmed;
+
+    it('lists them with why one is not shown, never a code, an ended one or a seller sale', async () => {
+      const open = await create({ name: 'Spring cart' });
+      const paused = await create({ name: 'Winter cart' });
+      await make(PausePromotion).execute(admin(), { promotionId: paused });
+      const ending = await create({ endsAt: T0.add(DAY).toString() });
+      await create({ type: 'CART_CODE', code: 'SPRING10' });
+      await make(CreateOwnPromotion).execute(seller(), sale());
+      clock.set(T0.add({ hours: 48 }));
+      const answer = await list();
+      if (!answer.ok) throw new Error(answer.error.code);
+      const found = new Map(
+        answer.value.offers.map((offer) => [
+          offer.ref.kind === 'promotion' ? offer.ref.id : '',
+          offer.heldBy,
+        ]),
+      );
+      expect(answer.value.more).toBe(false);
+      expect(found.has(ending)).toBe(false);
+      // While the tax ruling is open a platform promotion is a test one, and the panel says so.
+      expect([...found].sort()).toEqual(
+        [
+          [open, ruled ? null : 'test-mode'],
+          [paused, 'paused'],
+        ].sort(),
+      );
+      const searched = await list('spring');
+      expect(searched.ok && searched.value.offers.map((offer) => offer.name)).toEqual([
+        'Spring cart',
+      ]);
+      expect(await list(7)).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    });
+
+    it('answers a test promotion as held only when asked, and disabled with the switch off', async () => {
+      const id = await create();
+      const refs = [{ kind: 'promotion', id }];
+      const plain = await make(DescribeSiteOffers).execute(anonymous, { refs });
+      expect(plain.ok && plain.value.has(id)).toBe(ruled);
+      const withTest = await make(DescribeSiteOffers).execute(anonymous, {
+        refs,
+        includeTest: true,
+      });
+      expect(withTest.ok && withTest.value.get(id)?.heldBy).toBe(ruled ? null : 'test-mode');
+      await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+      expect(await list()).toEqual({ ok: false, error: { code: 'promotions.disabled' } });
     });
   });
 
