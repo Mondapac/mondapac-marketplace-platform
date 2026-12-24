@@ -75,7 +75,7 @@ const CRITERION: Readonly<Record<PromotionListView, StatusCriterion | null>> = {
 export const PROMOTION_LIST_SORTS = ['created', 'name', 'starts', 'ends', 'uses'] as const;
 export type PromotionListSort = (typeof PROMOTION_LIST_SORTS)[number];
 
-const SORT: Readonly<Record<PromotionListSort, PromotionSort>> = {
+export const SORT: Readonly<Record<PromotionListSort, PromotionSort>> = {
   created: 'CREATED',
   name: 'NAME',
   starts: 'STARTS',
@@ -105,14 +105,14 @@ export const PROMOTION_LIST_PAGE_SIZE = 25;
 export const PROMOTION_LIST_MAX_PAGE_SIZE = 100;
 /** Chosen rows one export may name: the same cap as the selection of a page. */
 export const PROMOTION_EXPORT_MAX_IDS = 200;
-const EXPORT_BATCH = 500;
+export const EXPORT_BATCH = 500;
 const TEXT_MAX = 100;
 
 export type PromotionListFailure =
   | PromotionsFailure
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };
 
-type Query = Readonly<Record<string, unknown>>;
+export type Query = Readonly<Record<string, unknown>>;
 
 export interface PromotionSelector {
   readonly view: PromotionListView;
@@ -131,10 +131,15 @@ const SELECTOR_KEYS: readonly string[] = ['view', ...COUNT_KEYS];
 const LIST_KEYS = [...SELECTOR_KEYS, 'sort', 'direction', 'page', 'pageSize', 'paging'];
 const EXPORT_KEYS = [...SELECTOR_KEYS, 'sort', 'direction', 'format', 'columns', 'ids'];
 
-const absent = (value: unknown): boolean => value === undefined || value === null || value === '';
+export const absent = (value: unknown): boolean =>
+  value === undefined || value === null || value === '';
 
 /** A closed query: only these keys, each once (a repeated key arrives as an array). */
-function closedQuery(query: unknown, allowed: readonly string[], fields: FieldIssue[]): Query {
+export function closedQuery(
+  query: unknown,
+  allowed: readonly string[],
+  fields: FieldIssue[],
+): Query {
   if (query === undefined) return {};
   if (typeof query !== 'object' || query === null || Array.isArray(query)) {
     fields.push({ path: 'query', code: 'type' });
@@ -152,7 +157,7 @@ function closedQuery(query: unknown, allowed: readonly string[], fields: FieldIs
 }
 
 /** The page numbers of a query string are text; the list contract reads whole numbers. */
-function numbered(query: Query): Query {
+export function numbered(query: Query): Query {
   const out: Record<string, unknown> = { ...query };
   for (const key of ['page', 'pageSize']) {
     const value = out[key];
@@ -163,7 +168,7 @@ function numbered(query: Query): Query {
   return out;
 }
 
-function oneOf<T extends string>(
+export function oneOf<T extends string>(
   query: Query,
   key: string,
   allowed: readonly T[],
@@ -175,30 +180,51 @@ function oneOf<T extends string>(
   return found ?? null;
 }
 
+/** The search text: part of a name or the start of a code; at most 100 characters. */
+export function readSearchText(query: Query, fields: FieldIssue[]): string | null {
+  if (absent(query['q'])) return null;
+  const text = String(query['q']).trim();
+  if (Array.from(text).length > TEXT_MAX) fields.push({ path: 'q', code: 'length' });
+  else if (/\p{Cc}/u.test(text)) fields.push({ path: 'q', code: 'format' });
+  else return text === '' ? null : text;
+  return null;
+}
+
+/** A filter with several values, comma-separated: each from the closed list, each once. */
+export function someOf<T extends string>(
+  query: Query,
+  key: string,
+  allowed: readonly T[],
+  fields: FieldIssue[],
+): readonly T[] {
+  const found = new Set<T>();
+  if (absent(query[key])) return [];
+  for (const part of String(query[key]).split(',')) {
+    const value = allowed.find((candidate) => candidate === part);
+    if (value === undefined) {
+      fields.push({ path: key, code: 'value' });
+      break;
+    }
+    found.add(value);
+  }
+  return [...found];
+}
+
+/** The type filter: names from `allowed`, comma-separated, each once. */
+export function readTypes(
+  query: Query,
+  allowed: readonly CreatableType[],
+  fields: FieldIssue[],
+): readonly CreatableType[] {
+  return someOf(query, 'type', allowed, fields);
+}
+
 /** The tab, search and filters the list, its counts, its file and its saved filters all share. */
 export function readPromotionSelector(query: Query, fields: FieldIssue[]): PromotionSelector {
-  let q: string | null = null;
-  if (!absent(query['q'])) {
-    const text = String(query['q']).trim();
-    if (Array.from(text).length > TEXT_MAX) fields.push({ path: 'q', code: 'length' });
-    else if (/\p{Cc}/u.test(text)) fields.push({ path: 'q', code: 'format' });
-    else q = text === '' ? null : text;
-  }
-  const types = new Set<CreatableType>();
-  if (!absent(query['type'])) {
-    for (const part of String(query['type']).split(',')) {
-      const type = CREATABLE_TYPES.find((candidate) => candidate === part);
-      if (type === undefined) {
-        fields.push({ path: 'type', code: 'value' });
-        break;
-      }
-      types.add(type);
-    }
-  }
   return {
     view: oneOf(query, 'view', PROMOTION_LIST_VIEWS, fields) ?? 'all',
-    q,
-    types: [...types],
+    q: readSearchText(query, fields),
+    types: readTypes(query, CREATABLE_TYPES, fields),
     owner: oneOf(query, 'owner', PROMOTION_OWNERS, fields),
     funding: oneOf(query, 'funding', FUNDINGS, fields),
     status: oneOf(query, 'status', DISPLAY_STATUSES, fields),
@@ -213,7 +239,7 @@ const asksForMoney = (selector: PromotionSelector): boolean =>
   selector.budget !== null ||
   selector.status === 'BUDGET_USED_UP';
 
-const defaultDirection = (sort: PromotionListSort): SortDirection =>
+export const defaultDirection = (sort: PromotionListSort): SortDirection =>
   sort === 'name' || sort === 'ends' ? 'asc' : 'desc';
 
 export interface PromotionListMoney {
@@ -239,6 +265,8 @@ export interface PromotionListRow {
   readonly endsAt: Temporal.Instant | null;
   readonly usesCount: number;
   readonly createdAt: Temporal.Instant;
+  /** The entry of the review queue that waits for a decision; a manager's fact, else null. */
+  readonly openReviewId: Id<'PromotionReview'> | null;
   /** Null for a caller without `promotions.promotion.manage`. */
   readonly money: PromotionListMoney | null;
 }
@@ -256,13 +284,15 @@ async function managesPromotions(
 }
 
 /** The running promotions that have used 80% of their budget or more. Inside the read unit. */
-async function budgetWarningIds(
+export async function budgetWarningIds(
   deps: PromotionsDependencies,
   context: CallContext,
   now: Temporal.Instant,
+  /** Only this seller's promotions, when given. */
+  ownerSellerId?: Id<'Seller'>,
 ): Promise<readonly Id<'Promotion'>[]> {
   const ids: Id<'Promotion'>[] = [];
-  for (const one of await deps.promotions.runningBudgets(context.market, now)) {
+  for (const one of await deps.promotions.runningBudgets(context.market, now, ownerSellerId)) {
     // The spend of a wallet-credit promotion is the credits it has reserved or paid.
     const spent = isCreditType(one.type)
       ? await deps.credits.reservedTotal(context.market, one.id)
@@ -305,6 +335,7 @@ type UnnamedRow = Omit<PromotionListRow, 'seller'> & { readonly sellerId: Id<'Se
 function rowOf(
   record: PromotionRecord,
   usage: UsageRecord | undefined,
+  openReviewId: Id<'PromotionReview'> | null,
   manager: boolean,
   now: Temporal.Instant,
 ): UnnamedRow {
@@ -323,6 +354,7 @@ function rowOf(
     endsAt: record.endsAt,
     usesCount: usage?.usesCount ?? 0,
     createdAt: record.createdAt,
+    openReviewId,
     money: manager
       ? {
           funding: record.funding,
@@ -352,7 +384,15 @@ async function rowsOf(
       records.map((record) => record.id),
     ),
   );
-  return records.map((record) => rowOf(record, usage.get(record.id), manager, now));
+  const open = manager
+    ? await deps.reviews.openOf(
+        context.market,
+        records.map((record) => record.id),
+      )
+    : null;
+  return records.map((record) =>
+    rowOf(record, usage.get(record.id), open?.get(record.id) ?? null, manager, now),
+  );
 }
 
 /** The rows with their sellers' store names; a name that cannot be read is null, never a refusal. */
@@ -376,7 +416,7 @@ async function named(
   }));
 }
 
-const invalid = (fields: readonly FieldIssue[]) =>
+export const invalid = (fields: readonly FieldIssue[]) =>
   err({ code: 'validation.failed', fields: fields.slice(0, 10) } as const);
 
 /** Who asks, whether promotions are on, and whether the caller may see money. */
@@ -514,7 +554,7 @@ const HEADERS: Readonly<Record<PromotionExportColumn, readonly string[]>> = {
   budget: ['Budget', 'Budget used', 'Budget used (%)', 'Currency'],
   created: ['Created (UTC)'],
 };
-const TYPE_LABELS: Readonly<Record<CreatableType, string>> = {
+export const TYPE_LABELS: Readonly<Record<CreatableType, string>> = {
   SELLER_SALE: 'Sale',
   CART_DISCOUNT: 'Cart discount',
   CART_CODE: 'Discount code',
@@ -536,7 +576,7 @@ const FUNDING_LABELS: Readonly<Record<Funding, string>> = {
   SELLER: 'Seller',
   CO_FUNDED: 'Shared',
 };
-const STATUS_LABELS: Readonly<Record<DisplayStatus, string>> = {
+export const STATUS_LABELS: Readonly<Record<DisplayStatus, string>> = {
   ACTIVE: 'Active',
   SCHEDULED: 'Scheduled',
   PAUSED: 'Paused',
@@ -547,7 +587,7 @@ const STATUS_LABELS: Readonly<Record<DisplayStatus, string>> = {
 };
 
 /** An amount as a plain decimal text in its currency's digits (1050 AUD is `10.50`). */
-function amountCell(amount: bigint | null, currency: string): ExportCell {
+export function amountCell(amount: bigint | null, currency: string): ExportCell {
   if (amount === null) return null;
   const exponent = minorUnitExponent(currency);
   const digits = amount.toString().padStart(exponent + 1, '0');
@@ -592,7 +632,7 @@ function cellsOf(column: PromotionExportColumn, row: PromotionListRow): readonly
   }
 }
 
-async function* inBatches(
+export async function* inBatches(
   header: readonly ExportCell[],
   rows: readonly (readonly ExportCell[])[],
 ): AsyncGenerator<readonly (readonly ExportCell[])[]> {

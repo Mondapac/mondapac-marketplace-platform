@@ -717,3 +717,31 @@ describe('AdminNotifications slider notice', () => {
     }
   });
 });
+
+describe('AdminNotifications campaign notice', () => {
+  const CAMPAIGN = '0190a000-0000-7000-8000-0000000000c1';
+  const alert = (id: string, value: 'near-limit' | 'used-up', campaignId: string = CAMPAIGN) =>
+    notice(id, { kind: 'admin.campaign-budget-alert', params: { campaignId, alert: value } });
+
+  it('words both budget notices and links to the campaign, and to nothing for a broken id', async () => {
+    const items = [
+      alert('0190a000-0000-7000-8000-000000000041', 'near-limit'),
+      alert('0190a000-0000-7000-8000-000000000042', 'used-up'),
+      alert('0190a000-0000-7000-8000-000000000043', 'used-up', '../settings'),
+    ];
+    counts = [{ unread: items.length, newest: items[0]! }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+    const near = await screen.findByRole('link', { name: /A campaign has used 80% of its budget/ });
+    expect(near.getAttribute('href')).toBe(`/campaigns/${CAMPAIGN}`);
+    const used = screen.getAllByRole('link', { name: /has used its whole budget/ });
+    expect(used.map((link) => link.getAttribute('href'))).toEqual([`/campaigns/${CAMPAIGN}`]);
+  });
+});

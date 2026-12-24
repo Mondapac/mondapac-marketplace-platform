@@ -152,6 +152,17 @@ import {
   ShippingModule,
   type ShippingReportingFacade,
 } from '../shipping';
+import {
+  PAYMENTS_REPORTING_FACADE,
+  PaymentsModule,
+  type PaymentsReportingFacade,
+} from '../payments';
+import { WALLET_REPORTING_FACADE, WalletModule, type WalletReportingFacade } from '../wallet';
+import {
+  ORDER_NET_REVENUE_SOURCES,
+  type OrderNetRevenueSources,
+} from './application/ports/order-net-revenue-sources';
+import { FacadeOrderNetRevenueSources } from './infrastructure/facade-order-net-revenue-sources';
 import type { AdminKpiDependencies } from './application/admin-kpi-flow';
 import type { BackfillDependencies } from './application/backfill-history';
 import { FactRecorder } from './application/fact-recorder';
@@ -213,7 +224,9 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
  * (ordering's order and refund events) and the nightly reconcile; the ledger facts come from
  * commission-payouts' reporting facade (its `ledger-recorded` event and the ledger backfill); the
  * delivery costs from the reporting facades of ordering, shipping and commission-payouts (their
- * order, refund and courier events, a nightly reconcile and a backfill of their own); the
+ * order, refund and courier events, a nightly reconcile and a backfill of their own); the net
+ * revenue of each order from the reporting facades of ordering, commission-payouts, promotions,
+ * payments and the wallet, added up with those delivery costs and ledger facts; the
  * shopping funnel's daily counts from ordering's checkouts and engagement's count (dashboards v2,
  * phase 2: a nightly snapshot, counts only); the zero-result searches from search's texts and
  * engagement's searcher counts (the same phase: texts at least ten customers searched); the
@@ -239,6 +252,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     ReviewsModule,
     SearchModule,
     PromotionsModule,
+    PaymentsModule,
+    WalletModule,
     CartModule,
     SellersModule,
   ],
@@ -462,6 +477,26 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         shipping: ShippingReportingFacade,
         ledger: CommissionPayoutsReportingFacade,
       ): DeliveryCostSources => new FacadeDeliveryCostSources(ordering, shipping, ledger),
+    },
+    // Net revenue per order (PR 2.1). The delivery and ledger writers add the orders up again; the
+    // subscribers, the nightly check and the backfill that read the other owners are PR 2.2.
+    {
+      provide: ORDER_NET_REVENUE_SOURCES,
+      inject: [
+        ORDERING_REPORTING_FACADE,
+        COMMISSION_PAYOUTS_REPORTING_FACADE,
+        PROMOTIONS_REPORTING_FACADE,
+        PAYMENTS_REPORTING_FACADE,
+        WALLET_REPORTING_FACADE,
+      ],
+      useFactory: (
+        ordering: OrderingReportingFacade,
+        ledger: CommissionPayoutsReportingFacade,
+        promotions: PromotionsReportingFacade,
+        payments: PaymentsReportingFacade,
+        wallet: WalletReportingFacade,
+      ): OrderNetRevenueSources =>
+        new FacadeOrderNetRevenueSources(ordering, ledger, promotions, payments, wallet),
     },
     {
       provide: DELIVERY_COSTS_DEPENDENCIES,

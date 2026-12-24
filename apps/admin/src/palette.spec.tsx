@@ -57,9 +57,9 @@ describe('admin palette index', () => {
   it('shows a setting and an action only with the permission behind them', () => {
     const labels = (keys: string[]) => adminPaletteEntries(keys, text).map((entry) => entry.label);
     expect(labels([])).not.toContain('Support email address');
-    expect(labels([])).not.toContain('Create role');
+    expect(labels([])).not.toContain('Create a role');
     expect(labels(['notifications.support-contact.view'])).toContain('Support email address');
-    expect(labels(['identity.platform-role.create'])).toContain('Create role');
+    expect(labels(['identity.platform-role.create'])).toContain('Create a role');
     expect(labels([])).toContain('Two-step sign-in');
   });
 
@@ -71,11 +71,11 @@ describe('admin palette index', () => {
     expect(context('page:settings/account-profile')).toBe('Account');
   });
 
-  it('lists Invite admin before Create role', () => {
+  it('lists Invite an admin before Create a role', () => {
     const actions = adminPaletteEntries(ALL_KEYS, text)
       .filter((entry) => entry.kind === 'action')
       .map((entry) => entry.label);
-    expect(actions).toEqual(['Invite admin', 'Create role']);
+    expect(actions).toEqual(['Invite an admin', 'Create a role']);
   });
 
   it('has a unique id for every registered setting, each on a page of the settings map or the account', () => {
@@ -239,11 +239,21 @@ describe('PanelTools', () => {
     // A pinned page is not listed again under Recent.
     expect(rows(groups[1]!)).toEqual(['SellersSellers']);
     expect(rows(groups[2]!)).toEqual([
-      'Invite admin',
-      'Create role',
+      'Invite an admin',
+      'Create a role',
       expect.stringContaining('Keyboard shortcuts'),
     ]);
   });
+
+  it.each(['Create a role', 'Invite an admin'])(
+    'finds "%s" by the name the dashboard had for it',
+    (name) => {
+      mount({ keys: [...KEYS, 'identity.admin-account.invite', 'identity.platform-role.create'] });
+      key(document, { key: 'k', ctrlKey: true });
+      fireEvent.change(within(dialog()!).getByRole('combobox'), { target: { value: name } });
+      expect(within(dialog()!).getByRole('option', { name })).toBeTruthy();
+    },
+  );
 
   it('lists actions after settings and pages while typing, and ends the footer with "? for shortcuts"', () => {
     mount({ keys: [...KEYS, 'identity.platform-role.create'] });

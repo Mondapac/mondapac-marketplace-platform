@@ -1209,6 +1209,41 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'unplaced_charges',
       ],
     },
+    // Net revenue, PR 2.1: an order's id, currency and payment are written once; its parts and the
+    // reads behind them change. A credit's key, kind, currency and day are written once.
+    'reporting.order_net_revenue': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'cashback_amount',
+        'cashback_read_at',
+        'cashback_state',
+        'commission_amount',
+        'commission_state',
+        'courier_seller_orders',
+        'delivery_result_amount',
+        'delivery_state',
+        'dispute_read_at',
+        'dispute_state',
+        'fee_amount',
+        'fee_read_at',
+        'fee_state',
+        'gmv_amount',
+        'goods_read_at',
+        'goods_state',
+        'ledger_commission_amount',
+        'lost_dispute_amount',
+        'net_amount',
+        'platform_discount_amount',
+        'platform_refund_amount',
+        'seller_order_ids',
+        'status',
+        'updated_at',
+      ],
+    },
+    'reporting.platform_credits': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['amount', 'read_at', 'taken_back_amount'],
+    },
     // Dashboards v2, phase 2: a seller's own monthly goal, changed in place, never deleted.
     'reporting.seller_monthly_goals': {
       table: ['INSERT', 'SELECT'],
@@ -1235,7 +1270,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.promotion_reviews': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'opened_at', 'reason', 'status'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'opened_at',
+        'reason',
+        'rejection_note',
+        'rejection_reason',
+        'status',
+      ],
     },
     'promotions.first_order_settings': {
       table: ['INSERT', 'SELECT'],
@@ -1796,6 +1839,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'marketing.campaigns': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
+        'budget_level',
         'budget_minor',
         'ends_at',
         'goal',
@@ -1803,6 +1847,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'name',
         'occasion_key',
         'occasion_year',
+        'spent_checked_at',
+        'spent_minor',
+        'spent_unlinked_minor',
         'starts_at',
         'status',
         'updated_at',
@@ -1812,8 +1859,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: [],
+      columnUpdate: ['spent_from_minor', 'spent_minor'],
     },
+    'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],

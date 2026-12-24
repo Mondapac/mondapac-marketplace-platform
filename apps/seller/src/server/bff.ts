@@ -56,6 +56,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/seller/invite-link',
     // The seller's own promotions (query: `type`, `limit`): the exclusive discount and cashback are two of them.
     'promotions/seller/promotions',
+    // The Discounts super list with its tab counts and its export as a file, and what the form of a
+    // discount says before a save (marketing plan PR 0.6).
+    'promotions/seller/list',
+    'promotions/seller/list/counts',
+    'promotions/seller/list/export',
+    'promotions/seller/form-options',
     // The Offer list (list mode: tabs, search, filters, sort and page; the API validates every value).
     'catalog/seller/offers',
     // The Offers export (file): the list's selector, the format, the columns and the selected ids.
@@ -195,6 +201,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'customers/seller/invite-link/refresh',
     // A seller promotion (the exclusive discount is of type CUSTOMER_GROUP, the cashback of type CASHBACK).
     'promotions/seller/promotions',
+    // "You receive" of the discount form: prices a sample sale and saves nothing.
+    'promotions/seller/preview',
     // The packing slips of a selection of orders (up to 50 ids in the body; a read).
     'ordering/seller/orders/documents',
     // One message to the seller assistant: conversation id and text in, checked plain sentences and
@@ -435,6 +443,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // (see ATTACHMENT_TEMPLATES).
     'certification/seller/certificates/:id',
     'certification/seller/certificates/:id/documents/:id',
+    // One of the seller's own discounts, read again after a change of it.
+    'promotions/seller/promotions/:id',
   ],
 };
 
@@ -465,6 +475,23 @@ const PRESET_CATEGORY_IDS =
 // Any seller list key (dotted, lower case); the API owns the registered keys and answers an unknown
 // one with its own 400. A closed list here silently dropped the key of every other list (BUG-008).
 const GENERIC_LIST_KEY = /^seller(\.[a-z][a-z0-9-]*){2,3}$/;
+/** The Discounts list's filters: the ten types a seller has, a display status, the budget warning. */
+const OWN_DISCOUNT_TYPE =
+  '(SELLER_SALE|FLASH_SALE|BUY_X_GET_Y|MULTI_BUY|BUNDLE|CART_DISCOUNT|CART_CODE|STORE_FOLLOWER|CUSTOMER_GROUP|CASHBACK)';
+const OWN_DISCOUNT_FILTERS: Readonly<Record<string, RegExp | null>> = {
+  // Free text up to the API's 100 characters (it refuses control characters itself).
+  q: null,
+  type: new RegExp(`^${OWN_DISCOUNT_TYPE}(,${OWN_DISCOUNT_TYPE}){0,9}$`),
+  status: /^(ACTIVE|SCHEDULED|PAUSED|PENDING_APPROVAL|REJECTED|ENDED|BUDGET_USED_UP)$/,
+  budget: /^warning$/,
+};
+const OWN_DISCOUNT_SELECTOR: Readonly<Record<string, RegExp | null>> = {
+  ...OWN_DISCOUNT_FILTERS,
+  view: /^(all|active|scheduled|paused|waiting|ended)$/,
+  sort: /^(created|name|starts|ends|uses)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>>>> = {
   // "View history" of the store profile: the older pages ("Show older changes"). The cursor is
   // the last change's id.
@@ -527,6 +554,21 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     type: /^(CUSTOMER_GROUP|CASHBACK)$/,
     limit: /^[0-9]{1,3}$/,
   },
+  'promotions/seller/list': {
+    ...OWN_DISCOUNT_SELECTOR,
+    page: /^([1-9][0-9]?|100)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/seller/list/counts': OWN_DISCOUNT_FILTERS,
+  // The Discounts export: the ids of the ticked rows (at most 200) or the list's selector.
+  'promotions/seller/list/export': {
+    ...OWN_DISCOUNT_SELECTOR,
+    format: /^(csv|xlsx)$/,
+    columns:
+      /^(type|status|runs|uses|budget|created)(,(type|status|runs|uses|budget|created)){0,5}$/,
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
+  },
   'ordering/seller/saved-filters': { listKey: /^seller\.ordering\.orders$/ },
   'commission-payouts/seller/ledger': { limit: null, cursor: null },
   // The own certificates list: the API's page request (`afterId`, a numeric `limit`).
@@ -572,6 +614,8 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     limit: /^[0-9]{1,2}$/,
     // The Offers of one page of the seller assistant's bulk edit review (at most 100).
     offerIds: OFFER_PAGE_IDS,
+    // The Offers of the products a discount names (at most 100 a read).
+    productIds: OFFER_PAGE_IDS,
   },
   // At most 100 Offer ids, one list page (Offer page PR 8; see QUERY_VALUE_MAX_FOR).
   'catalog/seller/food-facts/category-presets': { categoryIds: PRESET_CATEGORY_IDS },
@@ -704,6 +748,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'ordering/seller/orders/export:ids': 3700,
   'catalog/seller/offers/export:offerIds': 3700,
   'catalog/seller/offers:offerIds': 3700,
+  'catalog/seller/offers:productIds': 3700,
+  'promotions/seller/list/export:ids': 7400,
   'pricing/seller/offer-prices:offerIds': 3700,
   'inventory/seller/offer-stock:offerIds': 3700,
   // 20 pairs of a 36-character id, a colon and up to 13 digits, and 19 commas.
@@ -719,6 +765,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   // A bad period or day refuses: the file is never the default period when a range was asked.
   'reporting/seller/daily/export',
   'commission-payouts/seller/payouts/export',
+  'promotions/seller/list/export',
 ]);
 
 /** The first known key of a strict target whose value cannot cross, or null. */

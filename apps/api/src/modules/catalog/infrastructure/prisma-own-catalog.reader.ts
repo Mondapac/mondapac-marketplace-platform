@@ -149,6 +149,7 @@ function offersWhere(
     status: { in: [...filter.statuses] },
     ...(filter.listed === null ? {} : { listed: filter.listed }),
     ...(filter.offerIds == null ? {} : { id: { in: [...filter.offerIds] } }),
+    ...(filter.productIds == null ? {} : { productId: { in: [...filter.productIds] } }),
     ...(part === null
       ? {}
       : {
