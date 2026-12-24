@@ -117,3 +117,34 @@ Deviations:
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
 - The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
+
+## Organic in the seed (certificate structure, PR 0.5)
+
+`config/certification-seed/AU.json` holds `organic`: active, third-party document, issuer, document
+and expiry date required, artwork `organic`, terms `organic` and `certified organic`. The worker's
+seed job creates it at the next start; `scripts/demo-seed/claim-vocabulary.mjs` no longer writes it,
+so sample and real installations get the same type. No migration.
+
+**What the words do.** From then on a text with one of the terms is refused at its next save, on
+every surface that asks `matchClaimTerms` (product, Offer, category, topic, store, blog, showcase).
+What is published stays published. As for every term, the word is also found split
+(`o-r-g-a-n-i-c`), inside a longer word (`organically`, `inorganic`) and across a word break
+(`Morgan ice cream` holds "organic"): such a text needs other wording. Arabic and Persian words for
+organic are not terms (FE-20261224-organic-terms-ar-fa).
+
+**Before the release that brings it to a database with products**, run the read-only
+`scripts/db/reports/claim-word-product-texts.sql`: it shows the type's row, if any, and counts the
+products and Offers whose texts use the words.
+
+**If the code is already there** (the report's first answer):
+
+- `active` or `inactive` (every sample database): the job leaves it as it is, with its own texts and
+  terms.
+- `proposed` (an admin proposed it by hand): the job logs `certification.seed-types.code-not-live`
+  and fails with `type.seed-code-not-live` at each run; the other types are still created. Read the
+  proposal: a second admin approves it, and the job is quiet from the next run. Rejecting it or
+  withdrawing it closes the code for good (next line), so do that only on purpose.
+- `rejected` or `withdrawn`: a closed type is frozen by a trigger and its code is never reused, so
+  the panel cannot repair it. Organic stays missing and the job keeps failing until a reviewed
+  migration deals with the row (Mojtaba, Hassan). A new installation cannot get here: the job
+  creates `organic` at the worker's first start and the code is then reserved.

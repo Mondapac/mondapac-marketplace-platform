@@ -617,6 +617,9 @@ known; the subject is needed with the first encrypted issuer reference). Seeded 
 nil UUID as `author_account_id` (the column is NOT NULL and the seed has no account). ZZ types:
 `qorvane` (document, expiry, issuer registry) and `zedpure` (active `SELF_DECLARATION`, auto-approve).
 
+**Amended 2026-12-24.** AU also seeds Organic, active, in the shape of Halal (THIRD_PARTY_DOCUMENT,
+registry, document, expiry, `SELLER_REQUIRED`), with the terms `organic` and `certified organic`.
+
 ## 6. `ActorContext` and `MarketContext`
 
 | Caller | Context | Where the seller id comes from |
