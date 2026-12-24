@@ -408,7 +408,8 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   and reviewed after publish like the store-follower offer. No days, group or zones.
 - A seller may make `CUSTOMER_GROUP` only with this segment (any other: `segment.kind`
   not-allowed); an admin may not use this segment.
-- The quote asks `customers.exclusiveSellerOf` (port `ExclusiveCustomers`, system actor only) once
+- The quote asks `customers.exclusiveSellerOf` (port `ExclusiveCustomers`; at checkout the buyer's
+  own read, see "Customer groups at checkout") once
   per quote, only when such a discount is live; unknown or failing answers fail closed (no
   discount). The admin preview takes `customer.exclusiveSellerId` and reads nothing.
 - Migration `20261117060000_promotions_seller_exclusive_segment`: `promotions_type_funding_check`
@@ -539,8 +540,7 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   counter, applied or not), so the code answer is no guessing oracle. An order the discounts make free is
   refused (`ordering.check-unavailable`) before anything is reserved; a seller part at no cost sends no Stripe
   line.
-- Follow-ups: orders at no cost (a 100% voucher) need an owner decision; manual-group audiences do not match under the customer's context yet (customers' group check is
-  system-only); the web checkout's code box still checks the sample codes, because the storefront's Pay is not
+- Follow-ups: orders at no cost (a 100% voucher) need an owner decision; the web checkout's code box still checks the sample codes, because the storefront's Pay is not
   wired to `POST /orders/pay` yet (the live checkout sends the code once it is); the refund release waits for the
   owner's decision.
 - **Part C (panels)**: the admin and seller order pages and the admin order document show each line's discount
@@ -630,3 +630,19 @@ customer group, follower or credit type, no delivery-zone limit, not in test mod
 flash units left, and platform money only where the Market's GST ruling is confirmed. A platform
 discount for every store is left out (it says nothing about one store). It never answers a promotion,
 a reward, a budget or a funding split.
+
+## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
+
+- **What was wrong.** Checkout has quoted and redeemed under the buyer's own context since package
+  T2, but the adapters behind `CustomerGroupMembership` and `ExclusiveCustomers` answered only the
+  system actor. Every other caller got "unknown", so a `MANUAL_GROUP` or `SELLER_EXCLUSIVE`
+  discount never applied to a real order. The account id was never lost.
+- **Now.** For the buyer asking about their own account the adapters call customers' own-account
+  reads: `CustomersReadFacade.isOwnGroupMember` and `CustomersCheckoutFacade.ownExclusiveSeller`
+  (the read ordering takes the exclusive commission from). An admin's preview, an acting-as session,
+  a question about another account and any failure stay "unknown" (no discount, checkout goes on).
+- **Unchanged.** Group discounts are the platform's money: nothing is given while
+  `gstRulingConfirmed` is false. A seller's exclusive-customer discount is the seller's money and
+  does not wait for it. The buyer sees an amount, never the group, the promotion or its name.
+- Proved through ordering's own checkout summary and Pay on the real stores:
+  `test/db/promotions-customer-groups-checkout.db-spec.ts`.
