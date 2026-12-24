@@ -387,12 +387,13 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
         .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), cookie: session().cookie });
 
     it('answers a page with its amounts as text, and reads the page numbers', async () => {
-      next = ok({ ...page, items: [invoice], counts: { all: 51 } });
+      const market = { currency: 'AUD', fleets: ['zoom2u'] };
+      next = ok({ ...page, ...market, items: [invoice], counts: { all: 51 } });
       const res = await get('?view=all&page=2&pageSize=50');
       expect(res.status).toBe(200);
       expect(res.headers['cache-control']).toBe('no-store');
       expect(inputs).toEqual([{ view: 'all', page: 2, pageSize: 50 }]);
-      expect(res.body).toMatchObject({ ...page, counts: { all: 51 } });
+      expect(res.body).toMatchObject({ ...page, ...market, counts: { all: 51 } });
       expect(res.body).toHaveProperty('items.0.differenceMinor', '-100');
       expect(res.body).toHaveProperty('items.0.createdAt', at);
       expect(actors).toEqual(['authenticated']);

@@ -189,6 +189,10 @@ const INVOICE_KEYS = ['view', 'q', ...INVOICE_FILTER_KEYS];
 const LINE_KEYS = ['view', 'q', ...INVOICE_LINE_FILTER_KEYS];
 
 export interface CourierInvoicePage extends ListPage<CourierInvoice> {
+  /** The Market's currency: what the total of a new invoice is typed in. */
+  readonly currency: string;
+  /** The fleets an invoice can be added for; the test fleet only where the Market enables it. */
+  readonly fleets: readonly FleetCode[];
   readonly counts: Readonly<Record<InvoiceView, number>>;
 }
 
@@ -196,6 +200,15 @@ export interface CourierInvoiceLinePage extends ListPage<CourierInvoiceLine> {
   readonly currency: string;
   readonly counts: Readonly<Record<InvoiceLineView, number>>;
 }
+
+const invoicedFleets = (
+  { fleets }: Pick<CourierInvoiceDependencies, 'fleets'>,
+  market: MarketContext,
+): readonly FleetCode[] =>
+  FLEET_CODES.filter((code) => {
+    const gateway = fleets.get(code);
+    return gateway !== undefined && (code !== 'fake_test' || gateway.capabilities(market) !== null);
+  });
 
 /** `shipping.list-courier-invoices`: one page of the Invoices tab with the count of each tab. */
 export async function listCourierInvoices(
@@ -223,6 +236,8 @@ export async function listCourierInvoices(
       ) as [number, number, number];
       return ok({
         ...listPage(rows, list, total),
+        currency: deps.policy.currency(market),
+        fleets: invoicedFleets(deps, market),
         counts: { all: open + confirmed + voided, 'not-finished': open, confirmed, voided },
       });
     },

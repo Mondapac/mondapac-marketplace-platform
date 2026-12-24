@@ -32,12 +32,20 @@ vi.mock('./delivery-costs-list.tsx', () => ({
     </p>
   ),
 }));
+vi.mock('./invoices/invoices-tab.tsx', () => ({
+  InvoicesTab: (props: { paging: string; canManage: boolean }) => (
+    <p>
+      the invoices, {props.paging}, {props.canManage ? 'may add' : 'read only'}
+    </p>
+  ),
+}));
 
 import DeliveryCostsPage from '../../../app/(shell)/delivery-costs/page.tsx';
 import { requireSession } from '../../server/session.ts';
 import { REPORT } from './report/report.fixture.ts';
 
 const LIST = 'ordering.order.view';
+const INVOICES = 'shipping.courier-invoice.view';
 const REPORT_KEY = 'reporting.delivery-report.view';
 
 async function show(keys: string[], params: Record<string, string> = {}) {
@@ -127,7 +135,22 @@ describe('Delivery costs page', () => {
     expect(screen.queryByRole('link', { name: 'View deliveries' })).toBeNull();
   });
 
-  it('refuses a session with neither key', async () => {
+  it('opens the invoices in their own tab, with the period for the way back', async () => {
+    await show([LIST, REPORT_KEY, INVOICES], { tab: 'invoices', period: '7d' });
+    expect(screen.getByText('the invoices, pages, read only')).toBeTruthy();
+    const link = (name: string) => screen.getByRole('link', { name });
+    expect(link('Invoices').getAttribute('aria-current')).toBe('page');
+    expect(link('Report').getAttribute('href')).toBe('/delivery-costs?tab=report&period=7d');
+    expect(asked()).toEqual(['settings/admin/list-paging']);
+  });
+
+  it('shows only the invoices with their key alone, and Add with the manage key', async () => {
+    await show([INVOICES, 'shipping.courier-invoice.manage']);
+    expect(screen.getByText('the invoices, pages, may add')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Invoices' })).toBeNull();
+  });
+
+  it('refuses a session with none of the keys', async () => {
     await show(['sellers.seller.view']);
     expect(screen.getByText("You don't have access to delivery costs.")).toBeTruthy();
     expect(asked()).toEqual([]);
