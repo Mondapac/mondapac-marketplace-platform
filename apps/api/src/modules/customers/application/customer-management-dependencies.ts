@@ -12,6 +12,7 @@ import type { CustomerGroupRepository } from './ports/customer-groups.repository
 import type { CustomerListReader } from './ports/customer-list.reader';
 import type { IdentityManagementPeer } from './ports/customer-management-peers';
 import type { CustomerNoteCipher, CustomerNoteRepository } from './ports/customer-notes.repository';
+import type { CustomerStandingPeers } from './ports/customer-standing-peers';
 import type { CustomerTimelineRepository } from './ports/customer-timeline.repository';
 import type { SheetWriter } from './ports/sheet-writer';
 import type { AccessProbe } from './saved-views/saved-view-shared';
@@ -56,4 +57,6 @@ export interface CustomerManagementDependencies {
   readonly consentEventsCheck: AccessProbe;
   /** Bound at start by `CustomersReadModelsModule`; fails closed until then. */
   readonly identity: IdentityManagementPeer;
+  /** The club and credit filters of "select all matching", from their owners; bound at start. */
+  readonly standing: CustomerStandingPeers;
 }

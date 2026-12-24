@@ -545,8 +545,8 @@ still answers.
   refunds (the card says so). The dashboard joins names from `catalog` `categoryTree`; the nil UUID
   (goods whose category could not be read) and a deleted category show as "Uncategorised".
 - Change per category (Analytics > Sales, PR 2): each row also has `previousSalesWithTax`, the SAME
-  category in the period before (`categorySales`, at most five ids), not that period's own top five;
-  `other` is both periods' total (`categorySalesTotal`) less the rows, null when neither period sold
+  category in the period before (`categorySalesOf`, at most five ids), not that period's own top five;
+  `other` is both periods' total (`categorySales` of every category) less the rows, null when neither period sold
   anything outside them. Four statements in one read-only unit on `daily_category_sales`, scoped by
   Market, tenant, currency and days; no migration. The unit has no snapshot (ADR-0025), so a remainder
   below zero is read as none. Before this the answer had the five rows only, so the donut's Other was
@@ -983,3 +983,24 @@ kind), so the shares shown add up to 10000 basis points.
   `notifications.cart_reminders` records a stage when it is taken, before consent and address are
   checked, so counting it would overstate the mails sent
   (FE-20261125-dashboards-abandoned-carts-reminders-sent).
+
+## One-figure reads for the analytics highlights (analytics section, PR 1b)
+
+Six reads behind the dashboard's `highlight-` sections (docs/modules/dashboard/notes.md has the table
+of names, figures and keys). Each is its own use case under the key of its figure's card, for a
+platform admin acting as themselves, in one read-only unit (`application/highlight-flow.ts`); no
+new key, table, index or stored figure. The Marketing highlight uses
+`reporting.view-marketplace-discount-cost` as it is.
+
+- `view-marketplace-on-time-rate`: two `dailyTotals`; the rate and minimum of the operations card.
+- `view-marketplace-active-sellers`: `sellersWithOrders` of the period and of the one before.
+- `view-marketplace-viewers-who-paid`: the funnel's days; paid ÷ viewed, held back below 20 viewers,
+  and null below 5 who paid, exactly where the funnel hides its last step.
+- `view-marketplace-top-category`: `topCategories` with limit 1 and `categorySales` three times (all
+  categories now and before, and the SAME category before). The share is of every category's sales,
+  not of the card's five. `orders` counts a seller order once per category, as the card does.
+- `view-marketplace-delivery-result`: the card's `tallyOf` over two `totals`, the unplaced charges
+  and where the backfill stands; no free delivery or cancelled quotes.
+- `view-marketplace-paid-orders`: `paidSellerOrders` (the `paid` of `orderStatusTallies` in one count
+  instead of its five reads or more) with the instants of each range, so the dashboard counts
+  chargebacks over the same Market days.

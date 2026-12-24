@@ -1,6 +1,7 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { DayTotals } from '../../domain/admin-kpi';
 import type { OrderStatusRead } from '../../domain/admin-health';
+import type { CategorySales } from '../../domain/highlights';
 import type { StateTallies } from '../../domain/orders-by-state';
 import type { DayRange } from '../../domain/period';
 
@@ -59,18 +60,29 @@ export interface AdminKpiReader {
   ): Promise<CategoryTotals[]>;
 
   /**
-   * The same sums in `range` for exactly the categories asked for, in no order. One with no sale in
-   * the range has no entry.
+   * The goods sold in one category, or in every category (null), in `range` and `currency` only.
+   * `orders` counts a seller order once for each of its categories.
    */
   categorySales(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+    categoryId: string | null,
+  ): Promise<CategorySales>;
+
+  /**
+   * The sums of {@link topCategories} in `range` for exactly the categories asked for, in no order.
+   * One with no sale in the range has no entry.
+   */
+  categorySalesOf(
     market: MarketContext,
     currency: string,
     range: DayRange,
     categoryIds: readonly string[],
   ): Promise<CategoryTotals[]>;
 
-  /** The goods sold in every category together in `range` (gross, with GST), in `currency` only. */
-  categorySalesTotal(market: MarketContext, currency: string, range: DayRange): Promise<bigint>;
+  /** The seller orders PAID on a day of `range`: the `paid` of {@link orderStatusTallies} alone. */
+  paidSellerOrders(market: MarketContext, currency: string, range: DayRange): Promise<number>;
 }
 
 /** One seller's summed numbers over a range (the top-sellers read). Refund goods are NEGATIVE. */

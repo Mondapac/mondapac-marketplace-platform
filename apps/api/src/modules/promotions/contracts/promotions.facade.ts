@@ -128,6 +128,56 @@ export interface QuoteResult extends CalculationOutput {
   readonly enabled: boolean;
 }
 
+/**
+ * Why the entered code took nothing off, as a buyer may be told (a closed list).
+ *
+ * `not-usable` is one identical answer for every code this buyer cannot use and may not learn
+ * about: one that does not exist, a customer group's code for somebody outside the group, another
+ * person's code, a single-use code (used or not), a paused one or one that has not started. The
+ * other reasons are given only for a public code, or for one that is this buyer's own.
+ */
+export const CODE_REFUSAL_REASONS = [
+  'not-usable',
+  /** It ended, or everything it had to give is taken. */
+  'ended',
+  /** This customer has used it as often as each customer may. */
+  'own-limit-reached',
+  /** The goods it covers are below its minimum: see `remaining`. */
+  'minimum-spend',
+  /** It is valid, and takes nothing off this cart (other products, or a better offer won). */
+  'no-saving',
+] as const;
+export type CodeRefusalReason = (typeof CODE_REFUSAL_REASONS)[number];
+
+export interface CodeRefusal {
+  readonly reason: CodeRefusalReason;
+  /** `minimum-spend` only: the minor units still to add; null for every other reason. */
+  readonly remaining: bigint | null;
+}
+
+/** What a discount is called on the buyer's summary. */
+export const BUYER_DISCOUNT_KINDS = ['code', 'first-order', 'offer', 'delivery'] as const;
+export type BuyerDiscountKind = (typeof BUYER_DISCOUNT_KINDS)[number];
+
+/**
+ * One line of the discounts a buyer sees. It never names the promotion, the customer group it is
+ * for, or who pays for it.
+ */
+export interface BuyerDiscount {
+  readonly kind: BuyerDiscountKind;
+  /** `offer` only: the seller whose offer it is; null for an offer of the platform. */
+  readonly sellerId: string | null;
+  readonly amount: bigint;
+}
+
+/** The answer of {@link PromotionsFacade.quote}: the calculation, and what the buyer is told. */
+export interface CartQuote extends QuoteResult {
+  /** Null without a code and for a code that applies. */
+  readonly codeRefusal: CodeRefusal | null;
+  /** Every discount of the cart; the amounts add up to all of its discounts. */
+  readonly discounts: readonly BuyerDiscount[];
+}
+
 export type PromotionsFacadeFailure =
   | AccessDenied
   | {
@@ -187,7 +237,7 @@ export interface PromotionsFacade {
   quote(
     context: CallContext,
     request: QuoteRequest,
-  ): Promise<Result<QuoteResult, PromotionsFacadeFailure>>;
+  ): Promise<Result<CartQuote, PromotionsFacadeFailure>>;
 
   /**
    * The checkout saga's redemption (package T2, rule `system`): after ordering stored the order

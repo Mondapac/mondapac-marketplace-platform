@@ -355,6 +355,38 @@ const orderStatus: OrderStatusAnswer = {
   sameDayShare: { status: 'available', sameDay: 80, paid: 400, rateBp: 2000 },
 };
 
+// The highlights (analytics section, PR 1).
+const UP = { value: 150, direction: 'up' as const, state: 'ok' as const };
+const RATES = { rateBp: 9_640, previousRateBp: 9_490, change: UP };
+const highlight = <T>(value: T) => ({
+  period: finance.period,
+  currency: 'AUD',
+  generatedAt: NOW,
+  highlight: value,
+});
+const topCategory = highlight({
+  status: 'available' as const,
+  categoryId: id(0x61),
+  salesWithTax: 6_120_000n,
+  shareBp: 3_210,
+  previousShareBp: 3_060,
+  change: UP,
+});
+const deliveryResult = highlight({
+  result: -114_850n,
+  deliveries: 412,
+  previousResult: -87_400n,
+  previousDeliveries: 390,
+  history: { finished: true, completeFrom: null },
+});
+const paidOrders = highlight({
+  current: { window: orderStatus.window, paid: 400 },
+  previous: {
+    window: { from: orderStatus.window.from.subtract({ hours: 168 }), to: orderStatus.window.from },
+    paid: 500,
+  },
+});
+
 const CATALOG_VIEW = 'catalog.product.view' as PermissionKey;
 const SELLERS_VIEW = 'sellers.seller.view' as PermissionKey;
 const CERTS_VIEW = 'certification.seller-certificate.view' as PermissionKey;
@@ -521,6 +553,30 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('top-sellers');
         return Promise.resolve(ok(topSellers));
       },
+      marketplaceOnTimeRate: () => {
+        asked.push('on-time-rate');
+        return Promise.resolve(ok(highlight({ ...RATES, shipped: 90 })));
+      },
+      marketplaceActiveSellers: () => {
+        asked.push('active-sellers');
+        return Promise.resolve(ok(highlight({ sellers: 214, previousSellers: 201, change: UP })));
+      },
+      marketplaceViewersWhoPaid: () => {
+        asked.push('viewers-who-paid');
+        return Promise.resolve(ok(highlight({ status: 'available' as const, ...RATES })));
+      },
+      marketplaceTopCategory: () => {
+        asked.push('top-category');
+        return Promise.resolve(ok(topCategory));
+      },
+      marketplaceDeliveryResult: () => {
+        asked.push('delivery-result');
+        return Promise.resolve(ok(deliveryResult));
+      },
+      marketplacePaidOrders: () => {
+        asked.push('paid-orders');
+        return Promise.resolve(ok(paidOrders));
+      },
       // Not composed by the dashboard yet (dashboards v2, PR 6 and PR 8).
       marketplaceNetRevenue: () => Promise.reject(new Error('not used')),
       sellerNetEarnings: () => Promise.reject(new Error('not used')),
@@ -571,8 +627,24 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'payouts-on-hold': { at: (a) => a.health?.payoutsOnHold, reads: ['holds'] },
       // Its denominator is read for it, and stays out of the answer.
       'dispute-rate': { at: (a) => a.health?.disputeRate, reads: ['disputes', 'orders-by-status'] },
+      'highlight-sales': { at: (a) => a.highlights?.sales, reads: ['top-category'] },
+      'highlight-orders': { at: (a) => a.highlights?.orders, reads: ['on-time-rate'] },
+      'highlight-delivery-costs': {
+        at: (a) => a.highlights?.deliveryCosts,
+        reads: ['delivery-result'],
+      },
+      'highlight-sellers': { at: (a) => a.highlights?.sellers, reads: ['active-sellers'] },
+      'highlight-catalogue': { at: (a) => a.highlights?.catalogue, reads: ['listings'] },
+      'highlight-customers': { at: (a) => a.highlights?.customers, reads: ['viewers-who-paid'] },
+      'highlight-marketing': { at: (a) => a.highlights?.marketing, reads: ['discount-cost'] },
+      // The chargebacks of the period and of the one before.
+      'highlight-finance': {
+        at: (a) => a.highlights?.finance,
+        reads: ['disputes', 'disputes', 'paid-orders'],
+      },
     };
     const NAMES = Object.keys(SECTIONS) as AdminKpiSectionName[];
+    const HIGHLIGHTS = NAMES.filter((name) => name.startsWith('highlight-'));
     const EVERY_KEY = [...new Set(Object.values(ADMIN_KPI_SECTION_KEYS).flat())];
     const tracked = () => {
       const note = (name: string, answer: unknown) => () => {
@@ -602,12 +674,15 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       return out.value;
     };
 
-    it('reads every section when none is named', async () => {
+    it('reads every section but the highlights when none is named', async () => {
       const answer = await read(EVERY_KEY, null);
+      const usual = NAMES.filter((name) => !HIGHLIGHTS.includes(name));
       expect([...asked].sort()).toEqual(
-        [...new Set(NAMES.flatMap((n) => SECTIONS[n].reads))].sort(),
+        [...new Set(usual.flatMap((n) => SECTIONS[n].reads))].sort(),
       );
-      for (const name of NAMES) expect(SECTIONS[name].at(answer)).toMatchObject({ status: 'ok' });
+      for (const name of usual) expect(SECTIONS[name].at(answer)).toMatchObject({ status: 'ok' });
+      expect(answer.highlights).toBeNull();
+      expect(adminKpisBody({ ...answer, operations: null }).highlights).toBeNull();
     });
 
     it.each(NAMES)('reads and answers only %s when it is the one asked for', async (name) => {
@@ -630,6 +705,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         expect(asked).toEqual([]);
         expect(SECTIONS[name].at(answer) ?? null).toBeNull();
         expect(answer.health).toBeNull();
+        expect(answer.highlights).toBeNull();
       },
     );
 
@@ -661,6 +737,142 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       const answer = await read(EVERY_KEY, ['finance', 'top-sellers'], 20);
       expect(answer.finance).toEqual({ status: 'error' });
       expect(answer.topSellers?.status).toBe('ok');
+    });
+
+    it('maps the eight highlights to one figure each, with its previous value', async () => {
+      const answer = await read(EVERY_KEY, HIGHLIGHTS);
+      const money = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
+      const body = adminKpisBody(answer);
+      // A highlight alone still names the period.
+      expect(body.period?.current).toEqual(finance.period.current);
+      expect(body.highlights).toEqual({
+        sales: {
+          status: 'ok',
+          kpis: {
+            status: 'available',
+            categoryId: id(0x61),
+            name: 'Fresh meat',
+            salesWithTax: money('6120000'),
+            shareBp: 3_210,
+            previousShareBp: 3_060,
+            change: UP,
+          },
+        },
+        orders: {
+          status: 'ok',
+          kpis: { shipped: 90, onTimeRateBp: 9_640, previousOnTimeRateBp: 9_490, change: UP },
+        },
+        deliveryCosts: {
+          status: 'ok',
+          kpis: {
+            result: money('-114850'),
+            deliveries: 412,
+            previousResult: money('-87400'),
+            previousDeliveries: 390,
+            history: { finished: true, completeFrom: null },
+          },
+        },
+        sellers: {
+          status: 'ok',
+          kpis: { sellersWithOrders: 214, previousSellersWithOrders: 201, change: UP },
+        },
+        catalogue: { status: 'ok', kpis: { active: 10, outOfStock: 1, outOfStockRateBp: 1_000 } },
+        customers: {
+          status: 'ok',
+          kpis: {
+            status: 'available',
+            paidRateBp: 9_640,
+            previousPaidRateBp: 9_490,
+            change: UP,
+          },
+        },
+        marketing: {
+          status: 'ok',
+          kpis: {
+            status: 'available',
+            orders: 42,
+            amount: money('50000'),
+            previousAmount: money('40000'),
+            change: { value: 2500, direction: 'up', state: 'ok' },
+          },
+        },
+        finance: {
+          status: 'ok',
+          // 2 of 400 against 2 of 500.
+          kpis: {
+            disputes: 2,
+            paidSellerOrders: 400,
+            disputeRateBp: 50,
+            previousDisputeRateBp: 40,
+            change: { value: 10, direction: 'up', state: 'ok' },
+          },
+        },
+      });
+    });
+
+    it('counts the chargebacks of each period over the days its paid orders were counted in', async () => {
+      await build(EVERY_KEY).execute(admin, {
+        period: '7d',
+        sections: new Set(['highlight-finance']),
+      });
+      expect(disputeQueries).toEqual([
+        paidOrders.highlight.current.window,
+        paidOrders.highlight.previous.window,
+      ]);
+    });
+
+    it('holds figures of too few back, and never shows a rate of nothing as 0', async () => {
+      facade.marketplaceTopCategory = () =>
+        Promise.resolve(ok(highlight({ status: 'not-enough-data', orders: 3, minimum: 5 })));
+      facade.marketplaceViewersWhoPaid = () =>
+        Promise.resolve(ok(highlight({ status: 'not-enough-data', minimum: 20 })));
+      facade.marketplacePaidOrders = () =>
+        Promise.resolve(
+          ok(
+            highlight({
+              current: { ...paidOrders.highlight.current, paid: 0 },
+              previous: { ...paidOrders.highlight.previous, paid: 4 },
+            }),
+          ),
+        );
+      const { highlights } = adminKpisBody(await read(EVERY_KEY, HIGHLIGHTS));
+      expect(highlights?.sales?.kpis).toEqual({
+        status: 'not-enough-data',
+        orders: 3,
+        minimum: 5,
+      });
+      expect(highlights?.customers?.kpis).toEqual({ status: 'not-enough-data', minimum: 20 });
+      expect(highlights?.finance?.kpis).toMatchObject({ disputeRateBp: null, change: NA });
+    });
+
+    it('fails one highlight alone: slow, thrown, or refused by its owner', async () => {
+      facade.marketplaceOnTimeRate = () => new Promise(() => undefined);
+      facade.marketplacePaidOrders = () => Promise.reject(new TypeError('boom'));
+      facade.marketplaceDeliveryResult = () => Promise.resolve(err({ code: 'access.denied' }));
+      const { highlights } = adminKpisBody(await read(EVERY_KEY, HIGHLIGHTS, 20));
+      expect(highlights).toMatchObject({
+        sales: { status: 'ok' },
+        orders: { status: 'error' },
+        deliveryCosts: null,
+        sellers: { status: 'ok' },
+        catalogue: { status: 'ok' },
+        customers: { status: 'ok' },
+        marketing: { status: 'ok' },
+        finance: { status: 'error' },
+      });
+    });
+
+    it('starts no chargeback count once the time is up', async () => {
+      let answerPaid: () => void = () => undefined;
+      facade.marketplacePaidOrders = () =>
+        new Promise((resolve) => {
+          answerPaid = () => resolve(ok(paidOrders));
+        });
+      const answer = await read(EVERY_KEY, ['highlight-finance'], 10);
+      expect(answer.highlights?.finance).toEqual({ status: 'error' });
+      answerPaid();
+      await new Promise(setImmediate);
+      expect(asked).toEqual([]);
     });
   });
 

@@ -1,7 +1,10 @@
 import type { UseCaseGate } from '../../src/platform/authz';
+import type { MembersDependencies } from '../../src/modules/memberships/application/members-dependencies';
 import type { MembershipsDependencies } from '../../src/modules/memberships/application/memberships-dependencies';
 import { ListProgramChoices } from '../../src/modules/memberships/application/use-cases/list-program-choices.use-case';
 import { ReadBuyerLevel } from '../../src/modules/memberships/application/use-cases/read-buyer-level.use-case';
+import { ReadBuyerPlans } from '../../src/modules/memberships/application/use-cases/read-buyer-plans.use-case';
+import { ReadBuyersOnPlan } from '../../src/modules/memberships/application/use-cases/read-buyers-on-plan.use-case';
 import { ReadMemberBenefits } from '../../src/modules/memberships/application/use-cases/read-member-benefits.use-case';
 import { ReadOwnBuyerLevel } from '../../src/modules/memberships/application/use-cases/read-own-buyer-level.use-case';
 import { ReadOwnEntitlements } from '../../src/modules/memberships/application/use-cases/read-own-entitlements.use-case';
@@ -12,7 +15,11 @@ import { ReadSellerEntitlements } from '../../src/modules/memberships/applicatio
 import { MembershipsFacadeImplementation } from '../../src/modules/memberships/presentation/memberships.facade';
 
 /** The memberships facade over one dependency object, as the module builds it. */
-export const facadeOf = (gate: UseCaseGate, deps: MembershipsDependencies) =>
+export const facadeOf = (
+  gate: UseCaseGate,
+  /** The two admin reads of the Customers list also need the Members list's ports. */
+  deps: MembershipsDependencies & Partial<MembersDependencies>,
+) =>
   new MembershipsFacadeImplementation({
     own: new ReadOwnEntitlements(gate, deps),
     ofSeller: new ReadSellerEntitlements(gate, deps),
@@ -23,4 +30,6 @@ export const facadeOf = (gate: UseCaseGate, deps: MembershipsDependencies) =>
     program: new ReadPublicProgram(gate, deps),
     preview: new ReadPreviewProgram(gate, deps),
     choices: new ListProgramChoices(gate, deps),
+    buyerPlans: new ReadBuyerPlans(gate, deps as MembersDependencies),
+    buyersOnPlan: new ReadBuyersOnPlan(gate, deps as MembersDependencies),
   });

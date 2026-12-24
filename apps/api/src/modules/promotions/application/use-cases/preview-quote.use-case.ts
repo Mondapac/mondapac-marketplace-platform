@@ -6,7 +6,7 @@ import { adminAccountId } from '../caller';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 import { parseQuoteRequest, parseSimulatedCustomer } from '../quote-input';
-import type { QuoteResult } from '../../contracts/promotions.facade';
+import type { CartQuote } from '../../contracts/promotions.facade';
 import { quote } from '../quote-flow';
 
 /**
@@ -14,7 +14,7 @@ import { quote } from '../quote-flow';
  * the Market, calculated on the server (nothing is reserved, saved or charged). Test mode is the
  * default so that test-mode promotions show; refused while promotions are off.
  */
-export class PreviewQuote extends UseCase<unknown, QuoteResult, PromotionsFailure> {
+export class PreviewQuote extends UseCase<unknown, CartQuote, PromotionsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.preview-quote',
     rule: { kind: 'permissions', allOf: [PROMOTIONS_PROMOTION_MANAGE.key] },
@@ -30,7 +30,7 @@ export class PreviewQuote extends UseCase<unknown, QuoteResult, PromotionsFailur
   protected async handle(
     context: CallContext,
     input: unknown,
-  ): Promise<Result<QuoteResult, PromotionsFailure>> {
+  ): Promise<Result<CartQuote, PromotionsFailure>> {
     if (adminAccountId(context) === null) return err({ code: 'access.denied' });
     const settings = this.deps.policy.settings(context.market);
     if (settings === null) return err({ code: 'promotions.unavailable' });

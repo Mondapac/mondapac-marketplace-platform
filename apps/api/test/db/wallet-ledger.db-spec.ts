@@ -31,7 +31,12 @@ import { ConfigWalletPolicy } from '../../src/modules/wallet/infrastructure/conf
 import { PrismaMarketSettingRepository } from '../../src/modules/wallet/infrastructure/prisma-market-setting.repository';
 import { PrismaWalletRepository } from '../../src/modules/wallet/infrastructure/prisma-wallet.repository';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
-import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // The wallet ledger as the application role, in both Market fixtures: the tables' own guards (a
@@ -2421,5 +2426,46 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
       }
       expect(await reconcile()).toEqual(ok([]));
     });
+  });
+
+  // ---- the admin Customers list -------------------------------------------------------------
+
+  it('reads the credit of many customers, of this Market only', async () => {
+    await turn('active');
+    const [rich, empty, never] = [
+      ids.next<'Account'>(),
+      ids.next<'Account'>(),
+      ids.next<'Account'>(),
+    ];
+    const order = ids.next<'Order'>();
+    expect((await grant(rich, 100n)).ok).toBe(true);
+    expect((await grant(empty, 40n)).ok).toBe(true);
+    expect((await hold(empty, order, 40n)).ok).toBe(true);
+    const read = async <T>(target: typeof market, work: () => Promise<T>) => {
+      const result = await db.unitOfWork.run(target, async () => ok(await work()), {
+        readOnly: true,
+      });
+      if (!result.ok) throw new Error('unit failed');
+      return result.value;
+    };
+    const asked = [rich, empty, never];
+    expect(await read(market, () => deps.wallet.availableOf(market, asked))).toEqual(
+      new Map([
+        [rich, 100n],
+        [empty, 0n],
+      ]),
+    );
+    const found = await read(market, () => deps.wallet.customersWithCredit(market, 10_000));
+    expect(found).toContain(rich);
+    expect(found).not.toContain(empty);
+    expect(await read(market, () => deps.wallet.customersWithCredit(market, 1))).toHaveLength(1);
+    const elsewhere = marketOf(otherMarketOf(code));
+    expect(await read(elsewhere, () => deps.wallet.availableOf(elsewhere, asked))).toEqual(
+      new Map(),
+    );
+    expect(
+      await read(elsewhere, () => deps.wallet.customersWithCredit(elsewhere, 10_000)),
+    ).not.toContain(rich);
+    expect((await settle('release', empty, order)).ok).toBe(true);
   });
 });

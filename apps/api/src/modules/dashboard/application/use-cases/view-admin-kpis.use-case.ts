@@ -43,17 +43,25 @@ import type {
   WorkQueueCount,
   WorkQueueCountQuery,
 } from '../../../../platform/work-queue/work-queue-count';
-import { ADMIN_KPI_SECTION_KEYS, type AdminKpiSectionName } from '../admin-kpi-sections';
+import {
+  ADMIN_KPI_SECTION_KEYS,
+  isHighlightSection,
+  type AdminKpiSectionName,
+} from '../admin-kpi-sections';
+import {
+  readAnalyticsHighlights,
+  readCategoryNames,
+  type AnalyticsHighlights,
+} from '../analytics-highlights';
+import { nameOf, rateBp, section, sectionWithSignal, type KpiSection } from '../kpi-section';
 import type { ViewerPermissions } from '../ports/viewer-permissions';
 
 export { ADMIN_KPI_SECTIONS, parseSectionsQuery } from '../admin-kpi-sections';
+export type { AnalyticsHighlights } from '../analytics-highlights';
+export { rateBp, type KpiSection } from '../kpi-section';
 
 /** How long one KPI read may take before its section answers `error` (design section 6). */
 export const KPI_TIMEOUT_MS = 1_500;
-
-/** One section of the KPI answer: its numbers, or `error` when it failed or took too long. */
-export type KpiSection<T> =
-  { readonly status: 'ok'; readonly value: T } | { readonly status: 'error' };
 
 /** One row of the top-sellers table, with the seller's public store name (null: not known). */
 export interface NamedTopSeller {
@@ -148,7 +156,10 @@ export interface MarketHealth {
 
 export interface AdminKpisInput {
   readonly period: PeriodRequest;
-  /** Only these sections are read, the others answer null; absent or null: every section. */
+  /**
+   * Only these sections are read, the others answer null; absent or null: every section but the
+   * highlights, which are read only by name.
+   */
   readonly sections?: ReadonlySet<AdminKpiSectionName> | null;
 }
 
@@ -212,6 +223,8 @@ export interface AdminKpisAnswer {
   readonly topCategories: KpiSection<NamedTopCategories> | null;
   /** Null when the viewer holds none of the keys of its numbers ({@link MarketHealth}). */
   readonly health: MarketHealth | null;
+  /** Null unless a highlight was asked for by name and the viewer holds the keys of its figure. */
+  readonly highlights: AnalyticsHighlights | null;
 }
 
 export interface AdminKpisDependencies {
@@ -237,62 +250,13 @@ export interface AdminKpisDependencies {
 
 const logger = new Logger('AdminKpis');
 
-/** A ratio in basis points (1250 is 12.5%), rounded half up; null when the denominator is 0. */
-export function rateBp(numerator: number, denominator: number): number | null {
-  if (!(denominator > 0)) return null;
-  return Math.round((numerator * 10_000) / denominator);
-}
-
-/** The class name of a thrown value (never its message). */
-const nameOf = (error: unknown): string => {
-  const name = error instanceof Error ? error.constructor.name : typeof error;
-  return /^[A-Za-z0-9_]{1,64}$/.test(name) ? name : 'unknown';
-};
-
-/**
- * Runs one read with a time limit. A read the owner refuses (`access.denied`) is left out like a
- * key the viewer does not hold; one that fails, takes too long or throws is `error`, so one slow
- * section never fails the other.
- */
-async function section<T>(
-  name: string,
-  timeoutMs: number,
-  read: () => Promise<Result<T, KpiFailure>>,
-): Promise<KpiSection<T> | null> {
-  let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<'timed-out'>((resolve) => {
-    timer = setTimeout(() => resolve('timed-out'), timeoutMs);
-    timer.unref();
-  });
-  try {
-    const answer = await Promise.race([read(), limit]);
-    if (answer === 'timed-out') {
-      logger.warn({ msg: 'dashboard.admin-kpis.section', section: name, outcome: 'timeout' });
-      return { status: 'error' };
-    }
-    if (answer.ok) return { status: 'ok', value: answer.value };
-    if (answer.error.code === 'access.denied') return null;
-    logger.warn({ msg: 'dashboard.admin-kpis.section', section: name, outcome: answer.error.code });
-    return { status: 'error' };
-  } catch (error) {
-    logger.warn({
-      msg: 'dashboard.admin-kpis.section',
-      section: name,
-      outcome: 'threw',
-      error: nameOf(error),
-    });
-    return { status: 'error' };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
  * `GET dashboard/admin/kpis` (dashboards upgrade, phase 5; dashboards v2 PR 6): the admin KPI
  * strip and trend, orders by status, net revenue, the supply and health numbers and the month against the
  * Market's monthly revenue target (dashboards v2 phase 2). Rule
  * `own-resources` and a platform admin acting as themselves, like the work queue. Each section is
- * read only when it is asked for (`sections`, analytics section PR 1; every one when left out) and
+ * read only when it is asked for (`sections`, analytics section PR 1; every one but the highlights
+ * when left out) and
  * the viewer holds its keys ({@link ADMIN_KPI_SECTION_KEYS}), and its owner checks the key again. Nothing is cached here.
  */
 export class ViewAdminKpis extends UseCase<
@@ -328,7 +292,7 @@ export class ViewAdminKpis extends UseCase<
     const input = { period };
     const held = new Set<string>(viewer.value.permissionKeys);
     const may = (name: AdminKpiSectionName) =>
-      (sections === null || sections.has(name)) &&
+      (sections === null ? !isHighlightSection(name) : sections.has(name)) &&
       ADMIN_KPI_SECTION_KEYS[name].every((key) => held.has(key));
     const { reporting, timeoutMs } = this.deps;
     const ask = <T>(
@@ -360,6 +324,7 @@ export class ViewAdminKpis extends UseCase<
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,
+      highlights,
     ] = await Promise.all([
       ask('operations', () => reporting.marketplaceOperations(context, input)),
       ask('finance', () => reporting.marketplaceFinance(context, input)),
@@ -380,6 +345,7 @@ export class ViewAdminKpis extends UseCase<
             this.deps.queues.ordering.costOverCap(context, query),
           )
         : null,
+      readAnalyticsHighlights(this.deps, context, input, may),
     ]);
     return ok({
       generatedAt: this.deps.clock.now(),
@@ -399,6 +365,7 @@ export class ViewAdminKpis extends UseCase<
       topSellers,
       topCategories,
       health,
+      highlights,
     });
   }
 
@@ -527,12 +494,10 @@ export class ViewAdminKpis extends UseCase<
     name: string,
     read: (signal: AbortSignal, now: Temporal.Instant) => Promise<Result<T, AccessDenied>>,
   ): Promise<HealthMetric<T>> {
-    const controller = new AbortController();
     const now = this.deps.clock.now();
-    const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs);
-    timer.unref();
-    const result = await section(name, this.deps.timeoutMs, () => read(controller.signal, now));
-    clearTimeout(timer);
+    const result = await sectionWithSignal(name, this.deps.timeoutMs, (signal) =>
+      read(signal, now),
+    );
     if (result === null || result.status === 'error') return { status: 'error' };
     return { status: 'ok', ...result.value };
   }
@@ -546,16 +511,12 @@ export class ViewAdminKpis extends UseCase<
     read: (query: WorkQueueCountQuery) => Promise<Result<WorkQueueCount, AccessDenied>>,
   ): Promise<HealthCount> {
     // The signal only stops an owner before it starts its next read; a query already running is
-    // not cancelled. `section()` below is what bounds the wait. `staleBefore` is `now` because
+    // not cancelled. `sectionWithSignal` is what bounds the wait. `staleBefore` is `now` because
     // only `count` is used here, never the overdue figure.
-    const controller = new AbortController();
     const now = this.deps.clock.now();
-    const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs);
-    timer.unref();
-    const result = await section(name, this.deps.timeoutMs, () =>
-      read({ now, staleBefore: now, signal: controller.signal }),
+    const result = await sectionWithSignal(name, this.deps.timeoutMs, (signal) =>
+      read({ now, staleBefore: now, signal }),
     );
-    clearTimeout(timer);
     if (result === null || result.status === 'error') return { status: 'error' };
     return { status: 'ok', count: result.value.count };
   }
@@ -570,23 +531,10 @@ export class ViewAdminKpis extends UseCase<
   ): Promise<Result<NamedTopCategories, KpiFailure>> {
     const top = await this.deps.reporting.marketplaceTopCategories(context, input);
     if (!top.ok) return top;
-    const names = new Map<string, string>();
-    if (top.value.rows.length > 0) {
-      try {
-        const tree = await this.deps.catalog.categoryTree(context);
-        if (tree.ok) {
-          for (const category of tree.value) names.set(category.id, category.name);
-        } else {
-          logger.warn({ msg: 'dashboard.admin-kpis.category-names', outcome: tree.error.code });
-        }
-      } catch (error) {
-        logger.warn({
-          msg: 'dashboard.admin-kpis.category-names',
-          outcome: 'threw',
-          error: nameOf(error),
-        });
-      }
-    }
+    const names =
+      top.value.rows.length > 0
+        ? await readCategoryNames(this.deps.catalog, context)
+        : new Map<string, string>();
     return ok({
       period: top.value.period,
       currency: top.value.currency,

@@ -27,7 +27,7 @@ export type DeliveryAddressFailure =
   | { readonly code: 'customers.address-not-found' }
   | { readonly code: 'customers.unavailable' };
 
-/** The address book as `ordering` reads it at checkout. */
+/** What a buyer's checkout reads of the buyer: `ordering`, and `promotions` for its discounts. */
 export interface CustomersCheckoutFacade {
   /** One of the signed-in customer's own addresses, by id. Customer only. */
   deliveryAddress(
@@ -38,7 +38,7 @@ export interface CustomersCheckoutFacade {
   /**
    * The seller whose exclusive customer the signed-in customer is now (an active attribution), or
    * null; customers phase 4b. Customer only, the session's own account. A failure means "not
-   * exclusive" to the caller (fail closed: the standard commission).
+   * exclusive" to the caller (fail closed: the standard commission, no exclusive discount).
    */
   ownExclusiveSeller(
     context: CallContext,

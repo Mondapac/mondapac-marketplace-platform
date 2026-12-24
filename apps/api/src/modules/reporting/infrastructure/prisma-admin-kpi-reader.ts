@@ -7,6 +7,7 @@ import type {
   CategoryTotals,
 } from '../application/ports/admin-kpi-reader';
 import type { OrderStatusRead } from '../domain/admin-health';
+import type { CategorySales } from '../domain/highlights';
 import type { StateTallies } from '../domain/orders-by-state';
 import type { DayRange } from '../domain/period';
 import { dateToDay, dayToDate } from './prisma-fact-store';
@@ -257,6 +258,36 @@ export class PrismaAdminKpiReader implements AdminKpiReader {
     market: MarketContext,
     currency: string,
     range: DayRange,
+    categoryId: string | null,
+  ): Promise<CategorySales> {
+    const { _sum: sum } = await this.prisma.tx(market).reportingDailyCategorySales.aggregate({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        marketDay: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
+        ...(categoryId === null ? {} : { categoryId }),
+      },
+      _sum: { orders: true, salesAmount: true },
+    });
+    return { salesAmount: sum.salesAmount ?? 0n, orders: sum.orders ?? 0 };
+  }
+
+  paidSellerOrders(market: MarketContext, currency: string, range: DayRange): Promise<number> {
+    return this.prisma.tx(market).reportingSellerOrder.count({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        paidDay: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
+      },
+    });
+  }
+
+  async categorySalesOf(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
     categoryIds: readonly string[],
   ): Promise<CategoryTotals[]> {
     if (categoryIds.length === 0) return [];
@@ -277,22 +308,5 @@ export class PrismaAdminKpiReader implements AdminKpiReader {
       salesAmount: group._sum.salesAmount ?? 0n,
       refundAmount: group._sum.refundAmount ?? 0n,
     }));
-  }
-
-  async categorySalesTotal(
-    market: MarketContext,
-    currency: string,
-    range: DayRange,
-  ): Promise<bigint> {
-    const sums = await this.prisma.tx(market).reportingDailyCategorySales.aggregate({
-      where: {
-        marketId: market.marketId,
-        tenantId: market.tenantId,
-        currency,
-        marketDay: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
-      },
-      _sum: { salesAmount: true },
-    });
-    return sums._sum.salesAmount ?? 0n;
   }
 }

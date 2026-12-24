@@ -12912,7 +12912,9 @@
           "spentMin": "Spent",
           "group": "Group",
           "orderNumber": "Order number",
-          "follows": "Store followed"
+          "follows": "Store followed",
+          "club": "Club level",
+          "credit": "Wallet balance"
         },
         "chip": {
           "status": "Status",
@@ -12927,7 +12929,9 @@
           "spentMax": "Spent at most",
           "group": "Group",
           "orderNumber": "Order",
-          "follows": "Store followed"
+          "follows": "Store followed",
+          "club": "Club level",
+          "credit": "Wallet balance"
         },
         "status": {
           "active": "Active",
@@ -12951,7 +12955,13 @@
           "help": "Finds the customer who placed this order.",
           "error": "Enter the order ID, up to 64 characters."
         },
-        "follows-unknown": "Store {id}"
+        "follows-unknown": "Store {id}",
+        "credit": {
+          "yes": "Has credit",
+          "no": "No credit"
+        },
+        "club-unknown": "A level that is no longer there",
+        "club-unnamed": "Selected level"
       },
       "sort": {
         "button": "Sort",
@@ -12999,7 +13009,9 @@
         "verified": "Email verified",
         "refunds": "Refunds",
         "actions": "Actions",
-        "groups": "Groups"
+        "groups": "Groups",
+        "club": "Club level",
+        "credit": "Wallet"
       },
       "never": "Never",
       "chip": "{field}: {value}",
@@ -13012,7 +13024,9 @@
       "error": {
         "denied": "You don't have access to customers.",
         "invalid": "This search or filter can't be used. Change it and try again.",
-        "unavailable": "Customers could not be loaded. Try again."
+        "unavailable": "Customers could not be loaded. Try again.",
+        "filter-denied": "You don't have access to one of these filters. Remove it and try again.",
+        "too-broad": "Too many customers match the club or wallet filter. Choose another one."
       },
       "empty": {
         "none": "No customers yet",
@@ -13137,7 +13151,15 @@
         "narrow-title": "Narrow the list to see more",
         "narrow-body": "Page numbers stop at 10,000 customers. Search or filter to reach the rest."
       },
-      "group-subtitle": "{count, plural, one {# member} other {# members}} of {group}"
+      "group-subtitle": "{count, plural, one {# member} other {# members}} of {group}",
+      "level-in-program": "{program}: {level}",
+      "no-level": "No level",
+      "not-in-club": "Not in the club",
+      "no-club": "No club in this market",
+      "club-off": "Program off",
+      "club-paused": "Paused",
+      "wallet-off": "Off",
+      "not-read": "Could not be read"
     },
     "page": {
       "page-title": "Customer",
@@ -13198,7 +13220,8 @@
         "joined": "Joined",
         "account-id": "Account ID",
         "not-given": "Not given",
-        "first-order-on": "First order {date}"
+        "first-order-on": "First order {date}",
+        "wallet-off": "Wallet off"
       },
       "range": "{from}–{to} of {total}",
       "paging": {

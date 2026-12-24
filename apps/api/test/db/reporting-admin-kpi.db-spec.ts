@@ -287,8 +287,8 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
         market,
         async () =>
           ok({
-            rows: await reader.categorySales(market, rowCurrency, days, ids),
-            total: await reader.categorySalesTotal(market, rowCurrency, days),
+            rows: await reader.categorySalesOf(market, rowCurrency, days, ids),
+            total: (await reader.categorySales(market, rowCurrency, days, null)).salesAmount,
           }),
         { readOnly: true },
       );
@@ -309,6 +309,21 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
     });
     expect(await sales(currency, '28', [])).toEqual({ rows: [], total: 55_000n });
     expect(await sales('XXX', '28', [meat])).toEqual({ rows: [], total: 0n });
+
+    // The sums behind the top category's share: every category, or one, over the same rows.
+    const salesOf = async (rowCurrency: string, categoryId: string | null) => {
+      const unit = await db.unitOfWork.run(
+        market,
+        async () => ok(await reader.categorySales(market, rowCurrency, range, categoryId)),
+        { readOnly: true },
+      );
+      if (!unit.ok) throw new Error('read failed');
+      return unit.value;
+    };
+    expect(await salesOf(currency, null)).toEqual({ salesAmount: 67_000n, orders: 5 });
+    expect(await salesOf(currency, meat)).toEqual({ salesAmount: 50_000n, orders: 2 });
+    expect(await salesOf(currency, idOf<'Category'>())).toEqual({ salesAmount: 0n, orders: 0 });
+    expect(await salesOf('XXX', null)).toEqual({ salesAmount: 0n, orders: 0 });
   });
 
   it('tallies the seller orders paid in the range by where they stand, refunded apart', async () => {
@@ -385,6 +400,16 @@ describe.each(TEST_MARKETS)('the admin KPI reader in market %s (database)', (cod
       if (!unit.ok) throw new Error('read failed');
       return unit.value;
     };
+    // The dispute rate's light count is the same `paid`.
+    const count = async (rowCurrency: string) => {
+      const unit = await db.unitOfWork.run(
+        market,
+        async () => ok(await reader.paidSellerOrders(market, rowCurrency, range)),
+        { readOnly: true },
+      );
+      return unit.ok && unit.value;
+    };
+    expect([await count(currency), await count('XXX')]).toEqual([6, 0]);
     expect(await read(market, currency)).toEqual({
       paid: 6,
       cancelled: 1,

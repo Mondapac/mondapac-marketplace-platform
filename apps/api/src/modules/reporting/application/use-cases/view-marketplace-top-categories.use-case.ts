@@ -74,6 +74,8 @@ export class ViewMarketplaceTopCategories extends UseCase<
         async () => {
           const { market } = context;
           const { reader } = deps;
+          const soldIn = async (range: typeof period.current): Promise<bigint> =>
+            (await reader.categorySales(market, currency, range, null)).salesAmount;
           const top = await reader.topCategories(
             market,
             currency,
@@ -83,15 +85,15 @@ export class ViewMarketplaceTopCategories extends UseCase<
           return ok(
             topCategoriesOf({
               top,
-              total: await reader.categorySalesTotal(market, currency, period.current),
+              total: await soldIn(period.current),
               // The same categories, not that period's own top five.
-              previousOfTop: await reader.categorySales(
+              previousOfTop: await reader.categorySalesOf(
                 market,
                 currency,
                 period.previous,
                 top.map((row) => row.categoryId),
               ),
-              previousTotal: await reader.categorySalesTotal(market, currency, period.previous),
+              previousTotal: await soldIn(period.previous),
             }),
           );
         },

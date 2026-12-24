@@ -2,7 +2,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
-import type { QuoteRequest, QuoteResult } from '../../contracts/promotions.facade';
+import type { CartQuote, QuoteRequest } from '../../contracts/promotions.facade';
 import { quote } from '../quote-flow';
 
 /**
@@ -11,7 +11,7 @@ import { quote } from '../quote-flow';
  * browser, so no client amount is trusted). With the Market switch off, or no promotions
  * settings, the answer is the cart with no discount and `enabled: false`.
  */
-export class QuoteDiscounts extends UseCase<QuoteRequest, QuoteResult, PromotionsFailure> {
+export class QuoteDiscounts extends UseCase<QuoteRequest, CartQuote, PromotionsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.quote-discounts',
     rule: { kind: 'system' },
@@ -27,7 +27,7 @@ export class QuoteDiscounts extends UseCase<QuoteRequest, QuoteResult, Promotion
   protected handle(
     context: CallContext,
     input: QuoteRequest,
-  ): Promise<Result<QuoteResult, PromotionsFailure>> {
+  ): Promise<Result<CartQuote, PromotionsFailure>> {
     return quote(this.deps, context, input, false);
   }
 }

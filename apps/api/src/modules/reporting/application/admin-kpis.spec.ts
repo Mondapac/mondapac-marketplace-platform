@@ -20,6 +20,7 @@ import { emptyDay, type DayTotals } from '../domain/admin-kpi';
 import type { OrderStatusRead, OrderStatusTallies } from '../domain/admin-health';
 import type { MarketDay } from '../domain/facts';
 import { EMPTY_LEDGER_SUMS, type LedgerKindSums } from '../domain/ledger';
+import type { CategorySales } from '../domain/highlights';
 import type { StateTallies } from '../domain/orders-by-state';
 import { windowOf, type DayRange } from '../domain/period';
 import { RegistryMarketZone } from '../infrastructure/registry-market-zone';
@@ -38,6 +39,10 @@ import {
 import { ViewMarketplaceOrdersByState } from './use-cases/view-marketplace-orders-by-state.use-case';
 import { ViewMarketplaceOrderStatus } from './use-cases/view-marketplace-order-status.use-case';
 import { ViewMarketplaceOperationsKpis } from './use-cases/view-marketplace-operations-kpis.use-case';
+import { ViewMarketplaceActiveSellers } from './use-cases/view-marketplace-active-sellers.use-case';
+import { ViewMarketplaceOnTimeRate } from './use-cases/view-marketplace-on-time-rate.use-case';
+import { ViewMarketplacePaidOrders } from './use-cases/view-marketplace-paid-orders.use-case';
+import { ViewMarketplaceTopCategory } from './use-cases/view-marketplace-top-category.use-case';
 import { ViewMarketplaceTopCategories } from './use-cases/view-marketplace-top-categories.use-case';
 import { ViewMarketplaceTopSellers } from './use-cases/view-marketplace-top-sellers.use-case';
 
@@ -113,10 +118,8 @@ class FakeReader implements AdminKpiReader {
   }
   previousCategories: CategoryTotals[] = [];
   readonly categorySalesCalls: { currency: string; range: DayRange; ids: readonly string[] }[] = [];
-  /** By the first day of the range. */
-  readonly categoryTotals = new Map<string, bigint>();
 
-  categorySales(
+  categorySalesOf(
     _market: { marketId: string },
     currency: string,
     range: DayRange,
@@ -126,13 +129,30 @@ class FakeReader implements AdminKpiReader {
     return Promise.resolve(this.previousCategories.filter((row) => ids.includes(row.categoryId)));
   }
 
-  categorySalesTotal(
+  /** The sales of every category, or of one, by the range's first day. */
+  sales: (from: string, categoryId: string | null) => CategorySales = () => ({
+    salesAmount: 0n,
+    orders: 0,
+  });
+  paid: (from: string) => number = () => 0;
+
+  categorySales(
     _market: { marketId: string },
     _currency: string,
     range: DayRange,
-  ): Promise<bigint> {
-    return Promise.resolve(this.categoryTotals.get(String(range.from)) ?? 0n);
+    categoryId: string | null,
+  ): Promise<CategorySales> {
+    return Promise.resolve(this.sales(range.from, categoryId));
   }
+
+  paidSellerOrders(
+    _market: { marketId: string },
+    _currency: string,
+    range: DayRange,
+  ): Promise<number> {
+    return Promise.resolve(this.paid(range.from));
+  }
+
   readonly topCalls: { currency: string; range: DayRange; limit: number }[] = [];
 
   topSellers(
@@ -752,23 +772,25 @@ describe.each(TEST_MARKETS)('the top categories read in market %s', (code) => {
     reader.categories = [row(1, 90_000n), row(2, 50_000n)];
     // The biggest category of the period before is not in the list now: it belongs to `other`.
     reader.previousCategories = [row(9, 400_000n), row(1, 60_000n)];
+    const totals = new Map<string, bigint>();
+    reader.sales = (from) => ({ salesAmount: totals.get(from) ?? 0n, orders: 0 });
     const view = () =>
       new ViewMarketplaceTopCategories(gate, deps).execute(actor('admin'), { period: '30d' });
     const plain = await view();
     if (!plain.ok) throw new Error('read failed');
     const { current, previous } = plain.value.period;
     // Nothing outside the rows in either period: no `other`.
-    reader.categoryTotals.set(String(current.from), 140_000n);
-    reader.categoryTotals.set(String(previous.from), 60_000n);
+    totals.set(current.from, 140_000n);
+    totals.set(previous.from, 60_000n);
     const alone = await view();
     expect(alone.ok && alone.value.other).toBeNull();
     // A day rebuilt between two statements: a total below its own rows is no negative sale.
-    reader.categoryTotals.set(String(current.from), 139_000n);
+    totals.set(current.from, 139_000n);
     const rebuilt = await view();
     expect(rebuilt.ok && rebuilt.value.other).toBeNull();
 
-    reader.categoryTotals.set(String(current.from), 147_000n);
-    reader.categoryTotals.set(String(previous.from), 460_000n);
+    totals.set(current.from, 147_000n);
+    totals.set(previous.from, 460_000n);
     reader.categorySalesCalls.length = 0;
     const out = await view();
     if (!out.ok) throw new Error('read failed');
@@ -802,5 +824,166 @@ describe.each(TEST_MARKETS)('the top categories read in market %s', (code) => {
       ).ok,
     ).toBe(false);
     expect(reader.categoryCalls).toHaveLength(0);
+  });
+});
+
+// Analytics section, PR 1: the figures of the dashboard's highlights, each equal to its full card.
+describe.each(TEST_MARKETS)('the one-figure reads of the highlights in market %s', (code) => {
+  const market = testMarketContext(code, PLATFORM_TENANT_ID);
+  const zone = new RegistryMarketZone(markets);
+  const person = (population: 'admin' | 'seller') =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population,
+        accountId: id(0xa1),
+        sessionId: id(0x10a1),
+        sellerId: population === 'seller' ? id(0x5e11) : null,
+      }),
+    );
+  const admin = person('admin');
+  let reader: FakeReader;
+  let units: number;
+  let deps: AdminKpiDependencies;
+  beforeEach(() => {
+    reader = new FakeReader();
+    units = 0;
+    deps = {
+      unitOfWork: {
+        run: (_market: unknown, work: () => unknown, options: unknown) => {
+          units += 1;
+          expect(options).toEqual({ readOnly: true });
+          return work();
+        },
+      } as never,
+      reader,
+      zone,
+      clock: new FixedClock(NOW),
+    };
+  });
+
+  it('has the on-time rate and the paid count of their cards, now and before', async () => {
+    const operations = await new ViewMarketplaceOperationsKpis(gate, deps).execute(admin, {
+      period: '7d',
+    });
+    if (!operations.ok) throw new Error('read failed');
+    const { period } = operations.value;
+    reader.rows = [
+      { ...emptyDay(period.current.to), ordersShipped: 8, ordersShippedOnTime: 6 },
+      { ...emptyDay(period.previous.to), ordersShipped: 10, ordersShippedOnTime: 9 },
+    ];
+    const card = await new ViewMarketplaceOperationsKpis(gate, deps).execute(admin, {
+      period: '7d',
+    });
+    const out = await new ViewMarketplaceOnTimeRate(gate, deps).execute(admin, { period: '7d' });
+    expect(out.ok && out.value).toMatchObject({
+      period,
+      highlight: {
+        shipped: 8,
+        rateBp: 7_500,
+        previousRateBp: 9_000,
+        change: { value: -1_500, direction: 'down', state: 'ok' },
+      },
+    });
+    expect(out.ok && out.value.highlight.change).toEqual(card.ok && card.value.deltas.onTimeRateBp);
+
+    reader.paid = (from) => (from === period.current.from ? 40 : 50);
+    const paid = await new ViewMarketplacePaidOrders(gate, deps).execute(admin, { period: '7d' });
+    const tz = zone.zoneOf(market);
+    expect(paid.ok && paid.value.highlight).toEqual({
+      current: { window: windowOf(period.current, tz), paid: 40 },
+      previous: { window: windowOf(period.previous, tz), paid: 50 },
+    });
+  });
+
+  it('counts the sellers with orders of both periods', async () => {
+    const counts = [214, 200];
+    reader.sellersWithOrders = () => Promise.resolve(counts.shift() ?? 0);
+    const out = await new ViewMarketplaceActiveSellers(gate, deps).execute(admin, { period: '7d' });
+    expect(out.ok && out.value.highlight).toEqual({
+      sellers: 214,
+      previousSellers: 200,
+      change: { value: 700, direction: 'up', state: 'ok' },
+    });
+  });
+
+  it('reads one category only, and compares it with itself before', async () => {
+    const meat = id(0x61) as string;
+    reader.categories = [
+      { categoryId: meat, orders: 9, salesAmount: 30_000n, refundAmount: 0n },
+      { categoryId: id(0x62), orders: 3, salesAmount: 20_000n, refundAmount: 0n },
+    ];
+    let first = '';
+    const topCategories = reader.topCategories.bind(reader);
+    reader.topCategories = (_market, currency, range, limit) => {
+      first = range.from;
+      return topCategories(_market, currency, range, limit);
+    };
+    reader.sales = (from, categoryId) => {
+      if (categoryId !== null) {
+        expect([from === first, categoryId]).toEqual([false, meat]);
+        return { salesAmount: 10_000n, orders: 4 };
+      }
+      return from === first
+        ? { salesAmount: 100_000n, orders: 30 }
+        : { salesAmount: 50_000n, orders: 20 };
+    };
+    const out = await new ViewMarketplaceTopCategory(gate, deps).execute(admin, { period: '7d' });
+    expect(out.ok && out.value.currency).toBe(zone.currencyOf(market));
+    expect(out.ok && out.value.highlight).toEqual({
+      status: 'available',
+      categoryId: meat,
+      salesWithTax: 30_000n,
+      shareBp: 3_000,
+      previousShareBp: 2_000,
+      change: { value: 1_000, direction: 'up', state: 'ok' },
+    });
+    expect(reader.categoryCalls.map((call) => call.limit)).toEqual([1]);
+  });
+
+  it('answers not-enough-data for a period with no sale', async () => {
+    const out = await new ViewMarketplaceTopCategory(gate, deps).execute(admin, { period: '7d' });
+    expect(out.ok && out.value.highlight).toEqual({
+      status: 'not-enough-data',
+      orders: 0,
+      minimum: 5,
+    });
+  });
+
+  it('refuses a seller before any read, a future range, and answers a failure by its class only', async () => {
+    const views = [
+      new ViewMarketplaceOnTimeRate(gate, deps),
+      new ViewMarketplaceActiveSellers(gate, deps),
+      new ViewMarketplaceTopCategory(gate, deps),
+      new ViewMarketplacePaidOrders(gate, deps),
+    ];
+    for (const view of views) {
+      expect(await view.execute(person('seller'), { period: '7d' })).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+      expect(
+        await view.execute(admin, { period: { from: '2026-11-20', to: '2027-01-01' } as never }),
+      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+    }
+    expect(units).toBe(0);
+    const warnings = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      reader.paidSellerOrders = () => Promise.reject(new TypeError('secret text'));
+      expect(
+        await new ViewMarketplacePaidOrders(gate, deps).execute(admin, { period: '7d' }),
+      ).toEqual({ ok: false, error: { code: 'access.unavailable' } });
+      expect(warnings.mock.calls.map(([entry]) => entry as unknown)).toEqual([
+        {
+          msg: 'reporting.highlight.read-failed',
+          highlight: 'paid-orders',
+          thrown: 'TypeError',
+          marketId: market.marketId,
+          correlationId: admin.correlationId,
+        },
+      ]);
+    } finally {
+      warnings.mockRestore();
+    }
   });
 });

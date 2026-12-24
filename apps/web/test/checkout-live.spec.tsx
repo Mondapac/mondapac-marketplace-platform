@@ -527,6 +527,129 @@ describe('live checkout', () => {
     ).toEqual([aud('3490'), aud('3240')]);
   });
 
+  describe('with a discount code', () => {
+    const priced = (total: string, off: string, extra: object) => ({
+      status: 200,
+      body: { ...summaryOf(total, off).body, discountCodes: true, ...extra },
+    });
+    const applied = priced('3240', '250', {
+      code: { status: 'applied', reason: null, remaining: null, retryAfterSeconds: null },
+      discounts: [
+        { kind: 'code', sellerId: null, amount: aud('150') },
+        { kind: 'offer', sellerId: SELLER, amount: aud('100') },
+      ],
+    });
+    const keepCode = () =>
+      window.sessionStorage.setItem(
+        'sf-checkout-draft',
+        JSON.stringify({ v: 1, discount: { code: 'SPRING10', percentOff: 0 } }),
+      );
+    afterEach(() => window.sessionStorage.clear());
+
+    it("sends the cart's code, names each discount and pays with the code", async () => {
+      stubStripe({});
+      keepCode();
+      answers['POST orders/summary'] = applied;
+      answers['POST orders/pay'] = {
+        status: 200,
+        body: { orderId: ORDER, status: 'authorised', clientSecret: null },
+      };
+      renderCard();
+      await readyToPay();
+
+      expect((await screen.findAllByText('Discount (SPRING10)')).length).toBeGreaterThan(0);
+      expect(screen.getAllByText('Offer from Halal Corner').length).toBeGreaterThan(0);
+      expect(screen.queryByText('Discounts')).toBeNull();
+      expect(posted('orders/summary').at(-1)!.body).toMatchObject({ code: 'SPRING10' });
+      fireEvent.click(payButtons()[0]!);
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+      expect(posted('orders/pay')[0]!.body).toMatchObject({
+        code: 'SPRING10',
+        expectedTotal: aud('3240'),
+      });
+    });
+
+    it('keeps the code after a declined card', async () => {
+      stubStripe({});
+      keepCode();
+      answers['POST orders/summary'] = applied;
+      answers['POST orders/pay'] = {
+        status: 422,
+        body: { statusCode: 422, code: 'ordering.card-declined' },
+      };
+      renderCard();
+      await readyToPay();
+      await screen.findAllByText('Discount (SPRING10)');
+      fireEvent.click(payButtons()[0]!);
+
+      expect(await screen.findByText('Your card was declined.')).toBeTruthy();
+      expect(screen.getAllByText('Discount (SPRING10)').length).toBeGreaterThan(0);
+      fireEvent.click(payButtons()[0]!);
+      await waitFor(() => expect(posted('orders/pay')).toHaveLength(2));
+      expect(posted('orders/pay')[1]!.body).toMatchObject({ code: 'SPRING10' });
+    });
+
+    it('says why a code gives nothing, and pays without it', async () => {
+      stubStripe({});
+      keepCode();
+      answers['POST orders/summary'] = priced('3490', '0', {
+        code: {
+          status: 'refused',
+          reason: 'minimum-spend',
+          remaining: aud('1250'),
+          retryAfterSeconds: null,
+        },
+        discounts: [],
+      });
+      answers['POST orders/pay'] = {
+        status: 200,
+        body: { orderId: ORDER, status: 'authorised', clientSecret: null },
+      };
+      renderCard();
+      await readyToPay();
+
+      expect((await screen.findAllByText('Add A$12.50 more to use this code.')).length).toBe(2);
+      fireEvent.click(payButtons()[0]!);
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/checkout/confirmation'));
+      expect(posted('orders/pay')[0]!.body).not.toHaveProperty('code');
+    });
+
+    it('asks again when Pay refuses the code, so the next Pay goes without it', async () => {
+      stubStripe({});
+      keepCode();
+      answers['POST orders/summary'] = applied;
+      answers['POST orders/pay'] = {
+        status: 422,
+        body: {
+          statusCode: 422,
+          code: 'ordering.discount-code-not-applied',
+          details: { reason: 'ended', remaining: null },
+        },
+      };
+      renderCard();
+      await readyToPay();
+      await screen.findAllByText('Discount (SPRING10)');
+      answers['POST orders/summary'] = priced('3390', '100', {
+        code: { status: 'refused', reason: 'ended', remaining: null, retryAfterSeconds: null },
+        discounts: [{ kind: 'offer', sellerId: SELLER, amount: aud('100') }],
+      });
+      fireEvent.click(payButtons()[0]!);
+
+      expect(
+        await screen.findByText('Your discount code does not apply to this order now.'),
+      ).toBeTruthy();
+      expect((await screen.findAllByText('This code has ended.')).length).toBe(2);
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$33.90'));
+      await waitFor(() =>
+        expect(payButtons().every((b) => b.getAttribute('aria-disabled') !== 'true')).toBe(true),
+      );
+      fireEvent.click(payButtons()[0]!);
+      await waitFor(() => expect(posted('orders/pay')).toHaveLength(2));
+      expect(posted('orders/pay')[1]!.body).not.toHaveProperty('code');
+      expect(posted('orders/pay')[1]!.body).toMatchObject({ expectedTotal: aud('3390') });
+    });
+  });
+
   it('asks for a new log-in when the session ended during Pay', async () => {
     stubStripe({});
     answers['POST orders/pay'] = { status: 401, body: { code: 'session.invalid' } };

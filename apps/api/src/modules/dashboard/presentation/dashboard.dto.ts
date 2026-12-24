@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
+import { AnalyticsHighlightsBody, analyticsHighlightsBody } from './analytics-highlights.dto';
+import { DeliveryCostsHistoryBody, DeltaBody, MoneyBody, money } from './kpi-values.dto';
 import type { WorkQueueAnswer } from '../application/use-cases/view-admin-work-queue.use-case';
 import type { AdminKpisAnswer } from '../application/use-cases/view-admin-kpis.use-case';
 import type {
@@ -84,16 +86,6 @@ export function workQueueBody(answer: WorkQueueAnswer): WorkQueueBody {
 // The admin KPIs (dashboards upgrade, phase 5). Money is minor units as a string with its
 // currency; rates are basis points (1250 is 12.5%); a rate or average with nothing to divide is null.
 
-export class DeltaBody {
-  @ApiProperty({ description: 'Change against the previous period, basis points.' }) value!: number;
-  @ApiProperty({ enum: ['up', 'down', 'flat'] }) direction!: string;
-  @ApiProperty({
-    enum: ['ok', 'na'],
-    description: '`na`: the base is zero or too small; show "n/a", never 0%.',
-  })
-  state!: string;
-}
-
 export class KpiRangeBody {
   @ApiProperty({ description: 'First Market day, YYYY-MM-DD.' }) from!: string;
   @ApiProperty({ description: 'Last Market day (inclusive), YYYY-MM-DD.' }) to!: string;
@@ -103,11 +95,6 @@ export class KpiPeriodBody {
   @ApiProperty({ enum: ['today', '7d', '30d', 'month', 'custom'] }) id!: string;
   @ApiProperty({ type: KpiRangeBody }) current!: KpiRangeBody;
   @ApiProperty({ type: KpiRangeBody }) previous!: KpiRangeBody;
-}
-
-export class MoneyBody {
-  @ApiProperty({ description: 'Minor units, as a string.' }) amountMinor!: string;
-  @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
 }
 
 export class OperationsKpiValuesBody {
@@ -921,18 +908,6 @@ export class DeliveriesLeftOutBody {
   notCounted!: number;
 }
 
-export class DeliveryCostsHistoryBody {
-  @ApiProperty({ description: 'False while older deliveries are still being added.' })
-  finished!: boolean;
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description:
-      'While not finished, the first Market day the figures are complete from; null when not started.',
-  })
-  completeFrom!: string | null;
-}
-
 export class DeliveryCostsKpiBody {
   @ApiProperty({
     description: 'Courier deliveries whose cost can be told: the only ones in the amounts.',
@@ -1074,12 +1049,14 @@ export class AdminKpisBody {
     description: 'Null when the viewer holds none of the keys of its numbers.',
   })
   health!: MarketHealthBody | null;
+  @ApiProperty({
+    type: AnalyticsHighlightsBody,
+    nullable: true,
+    description:
+      'Null unless `sections` names a highlight whose keys the admin holds: never read otherwise.',
+  })
+  highlights!: AnalyticsHighlightsBody | null;
 }
-
-const money = (amount: bigint, currency: string): MoneyBody => ({
-  amountMinor: amount.toString(),
-  currency,
-});
 
 const instantOf = (at: Temporal.Instant | null): string | null =>
   at === null ? null : at.toString();
@@ -1513,6 +1490,14 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.abandonedCarts,
     answer.topSellers,
     answer.topCategories,
+    // `catalogue` is now, whatever the period.
+    answer.highlights?.sales ?? null,
+    answer.highlights?.orders ?? null,
+    answer.highlights?.deliveryCosts ?? null,
+    answer.highlights?.sellers ?? null,
+    answer.highlights?.customers ?? null,
+    answer.highlights?.marketing ?? null,
+    answer.highlights?.finance ?? null,
   ].find((section) => section !== null && section.status === 'ok');
   const period = resolved && resolved.status === 'ok' ? resolved.value.period : null;
   return {
@@ -1546,5 +1531,6 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
               answer.health.payoutsOnHold === null ? null : { ...answer.health.payoutsOnHold },
             disputeRate: answer.health.disputeRate,
           },
+    highlights: analyticsHighlightsBody(answer.highlights),
   };
 }

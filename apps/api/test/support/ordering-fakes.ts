@@ -2509,6 +2509,11 @@ export class FakeAttemptLimits implements PaymentAttemptLimits {
     this.counts.set(subject, count);
     return Promise.resolve({ count, retryAfterSeconds: 120 });
   }
+  giveBack(subject: string) {
+    if (this.breaks) return Promise.reject(new Error('counter down'));
+    this.counts.set(subject, Math.max(0, (this.counts.get(subject) ?? 0) - 1));
+    return Promise.resolve();
+  }
 }
 
 /**
