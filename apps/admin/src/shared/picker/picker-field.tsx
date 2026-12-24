@@ -14,7 +14,15 @@ import type { RowSource } from './picker-lookup.ts';
 
 /** The things a picker offers and names. */
 export type PickerKind =
-  'product' | 'brand' | 'category' | 'collection' | 'page' | 'store' | 'offer' | 'area';
+  | 'product'
+  | 'brand'
+  | 'category'
+  | 'collection'
+  | 'page'
+  | 'store'
+  | 'offer'
+  | 'area'
+  | 'promotion';
 
 /** Where a picker's rows come from: a list held whole, or a search of the server. */
 export interface PickerSource {
