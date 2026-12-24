@@ -5,7 +5,8 @@ import { useCallback, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../../api/client.ts';
 import { commandPath, type PopupCommand, type PopupDetail } from './popup-types.ts';
 
-// How the panel reads a refused popup command (submit, approve, pause, resume, archive): one
+// How the panel reads a refused popup command (submit, approve, pause, resume, archive,
+// duplicate, restore): one
 // message id per answer of the API (apps/api storefront `http-answers.ts`). The panel never
 // guesses from the text of an error; it reads the code.
 
@@ -15,6 +16,8 @@ export type CommandMessage =
   | 'not-found'
   | 'archived'
   | 'version-limit'
+  | 'version-not-found'
+  | 'version-unreadable'
   | 'no-draft'
   | 'draft-changed'
   | 'not-submitted'
@@ -34,6 +37,8 @@ const BY_CODE: Readonly<Record<string, CommandMessage>> = {
   'storefront.popup-not-found': 'not-found',
   'storefront.popup-archived': 'archived',
   'storefront.popup-version-limit': 'version-limit',
+  'storefront.popup-version-not-found': 'version-not-found',
+  'storefront.popup-version-unreadable': 'version-unreadable',
   'storefront.popup-no-draft': 'no-draft',
   'storefront.popup-draft-changed': 'draft-changed',
   'storefront.popup-not-submitted': 'not-submitted',

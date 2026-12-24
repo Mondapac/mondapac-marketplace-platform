@@ -200,7 +200,7 @@ export function SlidePictureFields({
         </p>
       )}
       {upload.dialog}
-      {picture === null || isReadyPicture(picture.ref) ? null : (
+      {picture === null ? null : (
         <FocusField
           src={tools.pictureUrl(picture.ref)}
           focus={picture.focus}

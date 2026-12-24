@@ -14,7 +14,7 @@ import { sliderVersionKey, type SliderRecord } from '../ports/slider.store';
 import type { SliderUpkeepDependencies } from '../storefront-dependencies';
 import { targetPageFacts } from '../target-facts';
 import { sliderAlert } from './slider-events';
-import { linksOf, offerAnswers, ownerFacts } from './slider-flow';
+import { linksOf, offerAnswers, ownerFacts, tallPictures } from './slider-flow';
 
 // What runs without an admin for the sliders (slider design v5, section 9, PR 4.2): the words of a
 // published slider go to translation, and an hourly check rings the admin panel's bell once for
@@ -133,6 +133,11 @@ export async function checkSliderHealth(
           off: await deps.sliders.slidesOff(market, ids),
           shown: await deps.sliders.shownOnPages(market, ids),
           health: await deps.sliders.healthOf(market, ids),
+          tall: await tallPictures(
+            deps,
+            market,
+            looked.map(({ document }) => document),
+          ),
           pages: await targetPageFacts(deps, market, targets),
           targets,
         });
@@ -140,7 +145,7 @@ export async function checkSliderHealth(
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    const { looked, off, shown, health, pages, targets } = read.value;
+    const { looked, off, shown, health, tall, pages, targets } = read.value;
     const [owners, answers] = await Promise.all([
       ownerFacts(deps, context, targets),
       offerAnswers(
@@ -170,6 +175,7 @@ export async function checkSliderHealth(
         off: off.get(slider.id) ?? new Set(),
         links,
         offers,
+        tall,
         now,
         zone: deps.zones?.zoneOf(context.market.marketId) ?? null,
       });

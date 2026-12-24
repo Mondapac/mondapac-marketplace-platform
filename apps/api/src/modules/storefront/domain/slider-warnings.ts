@@ -1,6 +1,12 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { SliderLinkStatus } from './slider-targets';
-import { slideEndOf, slideStatuses, type SlideOfferState, type SliderDocument } from './sliders';
+import {
+  slideEndOf,
+  slideStatuses,
+  type SlideOfferState,
+  type SliderDocument,
+  type SlideSiteStatus,
+} from './sliders';
 
 // What a slider needs an admin for (slider design v5, section 9, PR 4.2), worked out from the
 // published version, the switches, the link owners' answers and the clock, never stored in the
@@ -8,7 +14,12 @@ import { slideEndOf, slideStatuses, type SlideOfferState, type SliderDocument } 
 // and rings the panel's bell once for each new one. Pure.
 
 /** The warnings that ring the bell, in the order the panel lists them. */
-export const SLIDER_ALERTS = ['no-live-slide', 'link-broken', 'ending-soon'] as const;
+export const SLIDER_ALERTS = [
+  'no-live-slide',
+  'link-broken',
+  'ending-soon',
+  'no-phone-picture',
+] as const;
 export type SliderAlert = (typeof SLIDER_ALERTS)[number];
 
 /** A slide shown now that ends within this many hours is "ending soon". */
@@ -20,7 +31,24 @@ export type SliderWarning =
   /** A slide that is switched on and has not ended has a link that no longer opens. */
   | { readonly code: 'link-broken'; readonly slideId: string }
   /** A slide buyers see now ends within {@link ENDING_SOON_HOURS} hours. */
-  | { readonly code: 'ending-soon'; readonly slideId: string; readonly endsAt: string };
+  | { readonly code: 'ending-soon'; readonly slideId: string; readonly endsAt: string }
+  /** A slide phones show has a picture, and none in the tall shape made for a phone. */
+  | { readonly code: 'no-phone-picture'; readonly slideId: string };
+
+/**
+ * A slide in one of these is not coming to a phone as it stands: over, switched off, held by its
+ * link (a warning of its own) or not known. Any other shows or waits its turn, so its missing phone
+ * picture stays one warning, which does not come and go (and ring) with weekly hours or the
+ * fallback's turns.
+ */
+const NOT_COMING: ReadonlySet<SlideSiteStatus | undefined> = new Set<SlideSiteStatus | undefined>([
+  'ended',
+  'off',
+  'link-problem',
+  'unknown',
+  'offer-ended',
+  undefined,
+]);
 
 export interface SliderWarningFacts {
   /** The published version; null before the first publish. */
@@ -36,6 +64,8 @@ export interface SliderWarningFacts {
    * `unknown`. A slide that follows an offer ends with it, so it is never "ending soon" by dates.
    */
   readonly offers?: ReadonlyMap<string, SlideOfferState>;
+  /** The main pictures (their refs) whose upload has its own tall size, which phones show. */
+  readonly tall: ReadonlySet<string>;
   readonly now: Temporal.Instant;
   /** The Market's zone, for weekly hours (PR 3.1); null: a weekly slide is `unknown`. */
   readonly zone?: string | null;
@@ -68,6 +98,17 @@ export function sliderWarnings(facts: SliderWarningFacts): SliderWarning[] {
     if (status === 'link-problem' && !facts.off.has(slide.id)) {
       warnings.push({ code: 'link-broken', slideId: slide.id });
     }
+    // A card always draws its wide picture, also on a phone.
+    if (
+      document.view !== 'cards' &&
+      slide.show.device !== 'desktop' &&
+      slide.picture !== null &&
+      slide.picture.phone === null &&
+      !facts.tall.has(slide.picture.ref) &&
+      !NOT_COMING.has(status)
+    ) {
+      warnings.push({ code: 'no-phone-picture', slideId: slide.id });
+    }
     // A dated or weekly slide's own last day; an offer slide ends with its offer.
     const endsAt = slideEndOf(slide);
     if (status !== 'live' || endsAt === null) continue;
@@ -87,13 +128,17 @@ export function warningKey(warning: SliderWarning): string {
     case 'no-live-slide':
       return warning.code;
     case 'link-broken':
+    case 'no-phone-picture':
       return `${warning.code}:${warning.slideId}`;
     case 'ending-soon':
       return `${warning.code}:${warning.slideId}:${warning.endsAt}`;
   }
 }
 
-/** The most alert keys kept per slider (30 slides, two kinds each, and the slider's own). */
+/**
+ * The most alert keys kept per slider: 30 slides, at most two kinds each at one time (a broken link
+ * comes alone), and the slider's own. A CHECK of `storefront.slider_health` says the same.
+ */
 export const MAX_ALERT_KEYS = 61;
 
 /**

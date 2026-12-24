@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { localToInstant } from '../slides/zone-time.ts';
 import { EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
-import { triggerAllowed } from './popup-form.ts';
+import { followsOffer, triggerAllowed } from './popup-form.ts';
 import {
   FREQUENCIES,
   FREQUENCY_PRESETS,
@@ -13,7 +13,18 @@ import {
   frequencyOf,
   windowOf,
 } from './popup-schedule.ts';
-import { MAX_WINDOW_DAYS, TRIGGERS } from './popup-types.ts';
+import { MAX_WINDOW_DAYS, TRIGGERS, namesOffer, type PopupOfferView } from './popup-types.ts';
+
+/** Why the popup cannot end with its offer; null: it can. */
+function offerEndProblem(
+  offer: PopupSectionProps['form']['offer'],
+  view: PopupOfferView | undefined,
+): 'no-offer' | 'first-order' | 'unknown' | 'no-end' | null {
+  if (offer === null || !namesOffer(offer)) return 'no-offer';
+  if (offer.kind === 'first-order') return 'first-order';
+  if (view?.status !== 'found') return 'unknown';
+  return view.endsAt === null ? 'no-end' : null;
+}
 
 /**
  * "When and how often": what opens the popup, how often one browser sees it (three ready choices or
@@ -25,9 +36,15 @@ export function PopupTimingSection({
   errorOf,
   change,
   zone,
+  offer,
+  endsAt,
 }: PopupSectionProps & {
   /** The IANA zone dates are shown and typed in. */
   readonly zone: string;
+  /** The linked offer as it stands now, when it could be read. */
+  readonly offer: PopupOfferView | undefined;
+  /** The end approval would set now: the form's own, or the offer's (`withOfferEnd`). */
+  readonly endsAt: string;
 }) {
   const t = useTranslations('content.popups.editor');
   const locale = useLocale();
@@ -46,7 +63,16 @@ export function PopupTimingSection({
         }).format(new Date(instant));
   };
   const starts = written(form.startsAt);
-  const ends = written(form.endsAt);
+  const ends = written(endsAt);
+  const following = followsOffer(form);
+  const offerProblem = offerEndProblem(form.offer, offer);
+  const offerEnds = offer?.endsAt ?? null;
+  const start = localToInstant(form.startsAt, zone);
+  const capped =
+    following &&
+    offerEnds !== null &&
+    start !== null &&
+    Date.parse(offerEnds) - Date.parse(start) > MAX_WINDOW_DAYS * 86_400_000;
 
   return (
     <EditorCard section="timing" title={t('section.timing')}>
@@ -133,7 +159,11 @@ export function PopupTimingSection({
               size="sm"
               variant="secondary"
               onClick={() =>
-                change(windowOf(preset, form.startsAt, new Date(), zone), 'startsAt', 'endsAt')
+                change(
+                  { ...windowOf(preset, form.startsAt, new Date(), zone), endsWithOffer: false },
+                  'startsAt',
+                  'endsAt',
+                )
               }
             >
               {t(`window-option.${preset}`)}
@@ -151,12 +181,28 @@ export function PopupTimingSection({
           <TextField
             label={t('ends')}
             type="datetime-local"
-            value={form.endsAt}
+            value={endsAt}
+            readOnly={following}
             error={errorOf('endsAt')}
-            help={t('ends-help', { days: MAX_WINDOW_DAYS })}
+            help={
+              following
+                ? t(capped ? 'ends-offer-capped' : 'ends-offer', { days: MAX_WINDOW_DAYS })
+                : t('ends-help', { days: MAX_WINDOW_DAYS })
+            }
             onChange={(event) => change({ endsAt: event.target.value }, 'endsAt')}
           />
         </div>
+        <SwitchRow
+          label={t('ends-with-offer')}
+          help={t(`ends-with-offer-help.${offerProblem ?? 'ready'}`, { days: MAX_WINDOW_DAYS })}
+          checked={following}
+          changed={following !== followsOffer(baseline)}
+          disabled={offerProblem !== null && !following}
+          // Turned off, the end the offer gave stays in the field to be changed from.
+          onCheckedChange={(checked) =>
+            change({ endsWithOffer: checked, ...(checked ? {} : { endsAt }) }, 'endsAt')
+          }
+        />
         <p className="m-0 text-sm text-fg-muted" aria-live="polite">
           {t('zone', { zone })}
           {starts === null || ends === null ? null : ` ${t('window-written', { starts, ends })}`}

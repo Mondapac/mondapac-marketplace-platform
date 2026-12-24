@@ -11,9 +11,10 @@ import {
   requestOf,
   sameForm,
   validate,
+  withOfferEnd,
   type PopupFormState,
 } from './popup-form.ts';
-import type { PopupDetail, PopupVersion } from './popup-types.ts';
+import type { PopupDetail, PopupOfferView, PopupVersion } from './popup-types.ts';
 
 const ZONE = 'Australia/Brisbane';
 const NOW = new Date('2026-12-04T00:00:00.000Z');
@@ -123,6 +124,32 @@ describe('popup form', () => {
     expect(requestOf(filled({ startsAt: '' }), ZONE, true)).toBeNull();
   });
 
+  it('ends with the offer: its end, at most 90 days after the start, and only beside one', () => {
+    const promotion = { kind: 'promotion', id: UUID } as const;
+    const view = (endsAt: string | null, status: PopupOfferView['status'] = 'found') =>
+      ({ status, endsAt }) as PopupOfferView;
+    const form = filled({ offer: promotion, endsWithOffer: true });
+    const end = (offer: PopupOfferView | undefined, of = form) =>
+      withOfferEnd(of, offer, ZONE).endsAt;
+    expect(end(view('2026-12-20T13:59:00Z'))).toBe('2026-12-20T23:59');
+    // 90 days after 4 Dec 2026, 10:00 in Brisbane.
+    expect(end(view('2027-06-01T00:00:00Z'))).toBe('2027-03-04T10:00');
+    expect(end(view(null))).toBe('2027-03-04T10:00');
+    // The end stays as it stands while the offer cannot be read, or when it is not followed.
+    expect(end(undefined)).toBe(form.endsAt);
+    expect(end(view(null, 'unavailable'))).toBe(form.endsAt);
+    const own = filled({ offer: promotion });
+    expect(end(view('2026-12-20T13:59:00Z'), own)).toBe(own.endsAt);
+
+    expect(requestOf(form, ZONE, false)).toMatchObject({ endsWithOffer: true });
+    for (const offer of [null, { kind: 'first-order' }, { kind: 'promotion', id: '' }] as const) {
+      expect(requestOf({ ...form, offer }, ZONE, false)).toMatchObject({ endsWithOffer: false });
+    }
+    expect(mapProblems(form, [{ path: 'endsWithOffer', code: 'required' }]).fields).toEqual({
+      endsAt: 'required',
+    });
+  });
+
   it('keeps the linked offer: reads it from the draft and sends it back on every save', () => {
     const offer = { kind: 'promotion', id: UUID } as const;
     const version: PopupVersion = {
@@ -145,6 +172,7 @@ describe('popup form', () => {
       priority: 50,
       startsAt: '2026-12-04T00:00:00.000Z',
       endsAt: '2026-12-11T00:00:00.000Z',
+      endsWithOffer: false,
       createdAt: '2026-12-04T00:00:00.000Z',
       approvedAt: null,
     };
@@ -164,6 +192,8 @@ describe('popup form', () => {
       blockedFields: [],
       offers: {},
       pending: false,
+      submittedBy: null,
+      ownDraft: false,
       versions: [],
     };
     const form = formOf(popup, ZONE);

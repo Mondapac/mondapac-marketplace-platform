@@ -214,8 +214,8 @@ export class SliderBody {
     items: { type: 'object' },
     description:
       'What the published slider needs an admin for now: { code: no-live-slide } | { code: ' +
-      'link-broken, slideId } | { code: ending-soon, slideId, endsAt }. Empty for a draft or a ' +
-      'paused slider.',
+      'link-broken, slideId } | { code: ending-soon, slideId, endsAt } | { code: no-phone-picture, ' +
+      'slideId }. Empty for a draft or a paused slider.',
   })
   warnings!: Record<string, unknown>[];
   @ApiProperty({
