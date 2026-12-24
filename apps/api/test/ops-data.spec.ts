@@ -1532,6 +1532,7 @@ describe('the ops-data reviews pack', () => {
       const reviews = {
         fast: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL] },
         words: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL, 'repeated-text'] },
+        byHand: { status: 'held', signalCodes: [] },
         live: { status: 'published', signalCodes: [FAST_DELIVERY_SIGNAL] },
         fastToo: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL] },
       };

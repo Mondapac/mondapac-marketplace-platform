@@ -22,7 +22,7 @@ and `lib.mjs`.
 | `products` | 107 platform products on level-3 categories (texts, attributes, pack-size or volume variants, the sample photos), 142 offers on the 18 stores (handling, first-publish approval, halal tags on certified sellers' meat and poultry), stock, regular prices, two-week special prices for the sample's "was" prices, and one price rise held for the admin | 2 |
 | `orders` | 30 buyers (Alex Nguyen and the buyer site's account sample first) with their address books; 33 orders paid by card on the MondaPac page (`POST /orders/pay`) with Stripe test ConfirmationTokens, Stripe's test events delivered to the local webhook, each order taken as far as its scenario says by the store and the admin: paid and waiting, ready (pickup code live), collected, refunded (one line, damaged), cancelled; two declined cards and two 3D Secure payments left waiting; 6 open carts | 3 |
 | `content` | Through the storefront editor: the Home top slider (3 slides with ready-made pictures, published by the reviewer, first in the home page's Top), the home page (category circles, sellers near you, best sellers and special-price shelves, the information strip), the navigation (rail, every department in the Browse drawer), the popular searches, the Delivery and Returns information pages (About is the footer's own system page), and the blog (2 categories, 4 posts with cover pictures, product and store cards, one featured); the old slide library (CMS › Slides) is no longer filled. The admin writes and submits, the reviewer approves and publishes | 4 |
-| `reviews` | Switches buyer reviews on for the Market (the admin, with a fresh two-step code), then on the collected orders: 13 product reviews (with and without text, one anonymous, one held for a moderator by the Market's repeated-letters check; the ones held only because the loader collects an order minutes after paying are published by the two admins, about 15 seconds each), 7 seller ratings (one "did not arrive OK", temperature), 2 store replies, 1 store report (abusive) and 6 helpful votes from other buyers. Needs the `orders` pack (Stripe test mode); without it the reviews wait. | reviews v2 phase 0 |
+| `reviews` | Switches buyer reviews on for the Market (the admin, with a fresh two-step code), then on the collected orders: 13 product reviews (with and without text, one anonymous, one held for a moderator by the Market's repeated-letters check; the ones held only because the loader collects an order seconds after paying are published by the two admins, about 15 seconds each), 7 seller ratings (one "did not arrive OK", temperature), 2 store replies, 1 store report (abusive) and 6 helpful votes from other buyers. Needs the `orders` pack (Stripe test mode); without it the reviews wait. | reviews v2 phase 0 |
 
 Each pack creates only what is missing, so a rerun changes nothing. Catalogue changes are
 reviewed in every Market (Admin Inbox › System requests): the admin makes them and the reviewer
@@ -92,7 +92,7 @@ STOREFRONT_ORIGIN=http://storefront.localhost:3003 LOCAL_MAIL_ORIGIN_LIMIT=200 \
   test mode only), so for AU it changes nothing; it is kept for a Market whose committed file is
   off.
 
- The API holds stock for at most 30 checkouts per client address in 15 minutes and the scenario
+The API holds stock for at most 30 checkouts per client address in 15 minutes and the scenario
 has more, so a fast run may pause up to 15 minutes in the `orders` pack; it says so and goes on.
 
  The cards are
@@ -204,7 +204,8 @@ it: `--only orders` with the profile stops with an error instead of quietly buil
 
 Because CI never sends the content pack to a running API, `apps/api/test/ops-data.spec.ts` runs that
 pack (full scenario and pilot profile) against a stand-in and checks every body it sends with the
-API's own parsers. A new required field in a slider, page, menu or post turns that test red.
+API's own domain parsers. A new required field in a slider, page, menu or post turns that test red. It
+does not see a refusal of the controller layer or a changed answer: only a real build does.
 
 The `ops-data-smoke` job of `.github/workflows/ci.yml` runs it on every pull request, on the
 job's own PostgreSQL, a Mailpit container, and the built API and worker (`MAIL_CATCHER_URL`,

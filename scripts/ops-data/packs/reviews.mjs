@@ -52,7 +52,8 @@ export async function publishFastDeliveries({ moderators, reviewIds, log }) {
     const path = `/reviews/admin/moderation/${id}`;
     const review = await session.ok('GET', path);
     if (review.status !== 'held') continue;
-    if (review.signalCodes.some((code) => code !== FAST_DELIVERY_SIGNAL)) continue;
+    const { signalCodes } = review;
+    if (signalCodes.length !== 1 || signalCodes[0] !== FAST_DELIVERY_SIGNAL) continue;
     if (published === 0)
       log('  publishing the reviews held for a fast delivery (a two-step code each, some minutes)');
     await stepUp(session, secret, 'reviews.review.moderate');
