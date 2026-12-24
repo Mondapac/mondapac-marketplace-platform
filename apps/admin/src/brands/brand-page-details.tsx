@@ -42,7 +42,11 @@ export function BrandDetailsTab({
       <TextField
         name="slug"
         label={tf('slug')}
-        help={slugEditable ? tf('slug-help') : tf('slug-locked')}
+        {...(slugEditable
+          ? { help: tf('slug-help') }
+          : editable
+            ? { help: tf('slug-locked') }
+            : {})}
         prefix="/brands/"
         value={form.slug}
         disabled={!slugEditable}

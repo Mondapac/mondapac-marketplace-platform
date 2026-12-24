@@ -33,6 +33,14 @@ export interface PageTranslations {
     language: string,
     prefixes: readonly string[],
   ): Promise<Readonly<Record<string, string>> | null>;
+  /**
+   * Which of these text keys have a Reviewed translation, for every Published language but the
+   * default one (none: an empty list; no key asked: the languages alone), or null for a fault.
+   */
+  reviewedKeys(
+    context: CallContext,
+    keys: readonly string[],
+  ): Promise<Readonly<Record<string, readonly string[]>> | null>;
 }
 
 export const PAGE_TRANSLATIONS = Symbol('STOREFRONT_PAGE_TRANSLATIONS');

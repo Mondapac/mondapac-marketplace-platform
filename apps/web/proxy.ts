@@ -15,7 +15,11 @@ import {
   frameOriginFor,
   isPagePreviewPath,
 } from './src/page-preview/frame-origins.ts';
-import { isPopupPreviewPath } from './src/popup/preview-path.ts';
+import {
+  POPUP_LANGUAGE_HEADER,
+  isPopupPreviewPath,
+  popupPreviewLanguage,
+} from './src/popup/preview-path.ts';
 import { mapIsOn } from './src/delivery/map-config.ts';
 import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
 import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
@@ -253,6 +257,13 @@ function pagePreviewResponse(request: NextRequest): NextResponse {
   const headers = new Headers(request.headers);
   headers.set('content-security-policy', policy);
   headers.delete(MENU_PATH_HEADER);
+  headers.delete(POPUP_LANGUAGE_HEADER);
+  // The popup preview shows the whole site in the language its address names, never in the admin's
+  // own buyer language: without one it is English (popup upgrade PR 4.3).
+  if (isPopupPreviewPath(request.nextUrl.pathname)) {
+    const language = request.nextUrl.searchParams.get('language');
+    headers.set(POPUP_LANGUAGE_HEADER, popupPreviewLanguage(language));
+  }
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   response.headers.set('Cache-Control', 'private, no-store');
@@ -281,6 +292,7 @@ function pageResponse(
     // The root layout does not know its page's address: it reads the mega menu for this one. Always
     // set here, so a value the browser sent never arrives.
     headers.set(MENU_PATH_HEADER, menuPathOf(request.nextUrl.pathname));
+    headers.delete(POPUP_LANGUAGE_HEADER);
     if (missing === null) response = NextResponse.next({ request: { headers } });
     else {
       const target = request.nextUrl.clone();
@@ -289,9 +301,13 @@ function pageResponse(
     }
     response.headers.set('Content-Security-Policy', policy);
     if (multilingual) response.headers.set('Cache-Control', 'private, no-store');
-  } else if (request?.headers.has(MENU_PATH_HEADER)) {
+  } else if (
+    request?.headers.has(MENU_PATH_HEADER) ||
+    request?.headers.has(POPUP_LANGUAGE_HEADER)
+  ) {
     const headers = new Headers(request.headers);
     headers.delete(MENU_PATH_HEADER);
+    headers.delete(POPUP_LANGUAGE_HEADER);
     response = NextResponse.next({ request: { headers } });
   } else response = NextResponse.next();
   if (!indexingOnFor(site)) response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);

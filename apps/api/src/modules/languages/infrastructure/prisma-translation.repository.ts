@@ -391,6 +391,28 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return new Map(rows.map((row) => [row.key, row.text]));
   }
 
+  async reviewedPageKeys(
+    market: MarketContext,
+    languages: readonly string[],
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>> {
+    if (languages.length === 0 || keys.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: {
+        marketId: market.marketId,
+        language: { in: [...languages] },
+        key: { in: [...keys] },
+        status: 'reviewed',
+        translationKey: { kind: 'page', state: 'active' },
+      },
+      select: { language: true, key: true },
+      orderBy: [{ language: 'asc' }, { key: 'asc' }],
+    });
+    const found = new Map<string, string[]>();
+    for (const row of rows) found.set(row.language, [...(found.get(row.language) ?? []), row.key]);
+    return found;
+  }
+
   async noteChange(
     market: MarketContext,
     language: string,

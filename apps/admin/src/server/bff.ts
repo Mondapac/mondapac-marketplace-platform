@@ -161,6 +161,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/pages/counts',
     'storefront/admin/pages/export',
     'storefront/admin/catalogue',
+    // The programs, plans and benefits a page's plan modules may name (storefront.page.read).
+    'storefront/admin/plan-programs',
     // The saved page layouts "New page" lists (storefront.page.read; page editor PR 3.1).
     'storefront/admin/page-layouts',
     // The Market's wallet switch, and the admin credit requests (query: `status`, `cursor`, `limit`).
@@ -337,6 +339,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // queue. One brand is not read by the panel: the list rows carry the version a change needs.
     'catalog/admin/brands',
     'catalog/admin/brands/merge-queue',
+    // The languages a brand text may have, with names and direction (brands upgrade 3.2).
+    'catalog/admin/brands/languages',
+    // What an archive of these brands would leave without a brand (brands upgrade 2.5).
+    'catalog/admin/brands/archive-impact',
     // Brand names sellers typed that match no brand (brands v2 phase 3; query: `view`,
     // `onlyFromSeveralSellers`, `q`, `sort`, `direction`, `page`, `pageSize`, `paging`) and their
     // export as a file.
@@ -650,6 +656,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'memberships/admin/plans/pro/entitlements/catalog.photo-studio',
     'memberships/admin/plans/business/entitlements/catalog.photo-studio',
     'memberships/admin/overrides',
+    // A new membership program, off and without members (memberships, plan builder; protected key
+    // memberships.plan.draft).
+    'memberships/admin/programs',
     // A restore of an earlier AI Gateway setting (settings; protected key
     // settings.ai-gateway.manage; every restore asks a fresh two-step code).
     'settings/admin/ai-gateway/revert',
@@ -876,6 +885,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // access away) (memberships, M1; protected key memberships.plan.manage).
     'memberships/admin/sellers/:id/plan',
     'memberships/admin/overrides/:id/end',
+    // A plan added to a program, as a draft (memberships, plan builder; protected key
+    // memberships.plan.draft).
+    'memberships/admin/programs/:id/plans',
     // Acknowledge or resolve a security alert (security); the body carries the version seen.
     'security/admin/alerts/:id/acknowledge',
     'security/admin/alerts/:id/resolve',
@@ -1056,6 +1068,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/brands/:id/approve',
     'catalog/admin/brands/:id/archive',
     'catalog/admin/brands/:id/merge',
+    // Bring an archived brand back, and undo one merge (brands upgrade 2.5).
+    'catalog/admin/brands/:id/restore',
+    'catalog/admin/brands/merges/:id/undo',
     // Publish or discard a draft attribute, with the version seen (catalog, attributes A2).
     'catalog/admin/attributes/:id/publish',
     'catalog/admin/attributes/:id/discard',
@@ -1207,6 +1222,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // A plan's draft saved as a whole at the version seen; it reaches no member (memberships, plan
+    // builder; protected key memberships.plan.draft).
+    'memberships/admin/plans/:id/draft',
     // A slider's draft saved as a whole, and its name for admins (storefront).
     'storefront/admin/sliders/:id/draft',
     'storefront/admin/sliders/:id/name',
@@ -1310,6 +1328,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/brands/:id',
     // The whole list of a brand's other spellings, with the version seen (brands v2 phase 2).
     'catalog/admin/brands/:id/aliases',
+    // The brand page's one save: content, translations, search texts, focus point and spellings
+    // with one version (brands upgrade 3.1 and 3.2).
+    'catalog/admin/brands/:id/page',
     // The whole content of a business activity, with the version seen (catalog).
     'catalog/admin/business-activities/:id',
     // The whole content of a product tag, with the version seen (catalog topics).
@@ -1378,6 +1399,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One seller's membership: plan, what it gets now and its open overrides (memberships, M1),
     // read again by the seller page card after a change.
     'memberships/admin/sellers/:id',
+    // One membership program with its plans and drafts, read again after a stale save
+    // (memberships, plan builder).
+    'memberships/admin/programs/:id',
     // One AI evaluation run of the Market, with its capabilities and samples (settings).
     'settings/admin/ai-models/evaluations/:id',
     // One held edit of a live Offer with its live values, a seller's review standing and flags
@@ -1488,6 +1512,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/products/:id/revision-history',
     // The History card of the brand page (brands v2 phase 5).
     'catalog/admin/brands/:id/history',
+    // What a merge into this brand would do, and the merges it took part in (brands upgrade 2.5).
+    'catalog/admin/brands/:id/merge-impact',
+    'catalog/admin/brands/:id/merges',
+    // The active brands a proposal looks like (brands upgrade 4.2).
+    'catalog/admin/brands/:id/similar',
     'catalog/admin/feature-sets/:id',
     // The feature set and filters of one category, with what it ends up with (attributes A4).
     'catalog/admin/categories/:id/attribute-links',
@@ -1936,7 +1965,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
   'storefront/admin/popups/calendar': ['from', 'to'],
   'storefront/admin/popups/offers': ['q', 'offer'],
-  'storefront/admin/slide-images': ['before'],
+  'storefront/admin/slide-images': ['before', 'shape'],
   'storefront/admin/popups/export': [
     'format',
     'columns',
@@ -2400,6 +2429,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'typeCode',
     'sellerId',
     'brandId',
+    'brandState',
+    'brandTextKey',
     'photo',
     'ids',
     'sort',
@@ -2422,6 +2453,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'typeCode',
     'sellerId',
     'brandId',
+    'brandState',
+    'brandTextKey',
     'photo',
   ],
   // The view, search, filters and page mode of the Payouts super list (the API validates them).
@@ -2492,6 +2525,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  'catalog/admin/brands/archive-impact': ['brandIds'],
   'catalog/admin/brands': [
     'status',
     'originCountry',
@@ -2500,6 +2534,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'onlyWithoutLogo',
     'onlyWithoutProducts',
     'onlyProposedBySellers',
+    'missingLocale',
     'ids',
     'search',
     'afterId',
@@ -2749,7 +2784,9 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'onlyWithoutLogo',
     'onlyWithoutProducts',
     'onlyProposedBySellers',
+    'missingLocale',
     'q',
+    'columns',
   ],
   'catalog/admin/reports/products-missing-details/export': [
     'format',
@@ -2793,6 +2830,8 @@ const ATTRIBUTE_CHANGE_PAGE_SHAPES: Readonly<Record<string, RegExp>> = {
   pageSize: /^([1-9][0-9]?|1[0-9]{2}|200)$/,
   paging: /^(pages|prev-next)$/,
 };
+/** The `nameKey` of an Unlinked names row: letters and digits of any script (API `brandNameKey`). */
+const BRAND_NAME_KEY = /^[\p{L}\p{N}]{1,480}$/u;
 /** The review queue's search text: 2 to 100 characters once trimmed (the API judges the minimum). */
 const QUEUE_SEARCH_TEXT = /^[\s\S]{1,100}$/;
 /** The review reasons of a held edit (`reasons` of the offer-changes list), comma-separated. */
@@ -2807,6 +2846,8 @@ const DIET_REVIEW_REASON =
 const DIET_REVIEW_REASONS_LIST = new RegExp(`^${DIET_REVIEW_REASON}(,${DIET_REVIEW_REASON}){0,6}$`);
 /** An instant as the API takes it: ISO 8601 date and time with a zone (`Z` or an offset). */
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
+/** A language code of the Brands filter «Missing text in…», as the API reads it. */
+const BRAND_LOCALE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 /** At most 200 ids, the cap of a selection. */
 const UUID_LIST_200 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i;
@@ -2847,6 +2888,9 @@ const EXPORT_IDS =
 /** A lookup by ids: up to 100 UUIDs, one full page of the list. */
 const LOOKUP_IDS =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i;
+/** The brands of one bulk decision: up to 50 UUIDs. */
+const BULK_IDS =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,49}$/i;
 /** An IANA time zone name such as `Australia/Brisbane` or `Etc/GMT+10`. */
 const EXPORT_ZONE = /^[A-Za-z][A-Za-z0-9_+-]*(\/[A-Za-z0-9_+-]+){0,2}$/;
 /** The columns an export may name, in any order (the list may show none: the server adds the fixed ones). */
@@ -3095,7 +3139,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     shippedTo: ISO_INSTANT,
   },
   'ordering/admin/delivery-costs': {
-    sort: /^(paid|buyer-paid|fleet-price|margin)$/,
+    sort: /^(paid|fleet-price|margin)$/,
     direction: /^(asc|desc)$/,
     tab: /^(all|cost-over-cap|in-progress|delivered|cancelled)$/,
     deliveryMethod: /^(instant|same_day|scheduled)$/,
@@ -3698,6 +3742,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
     brandId: UUID,
+    brandState: /^(none|unlinked)$/,
+    brandTextKey: BRAND_NAME_KEY,
     photo: /^needs-attention$/,
     // The names and photos of products a form holds.
     ids: LOOKUP_IDS,
@@ -3733,6 +3779,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     typeCode: /^[a-z0-9][a-z0-9_-]{0,63}$/,
     sellerId: UUID,
     brandId: UUID,
+    brandState: /^(none|unlinked)$/,
+    brandTextKey: BRAND_NAME_KEY,
     photo: /^needs-attention$/,
   },
   'catalog/admin/offer-changes': {
@@ -3922,6 +3970,9 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     onlyWithoutLogo: /^(true|false)$/,
     onlyWithoutProducts: /^(true|false)$/,
     onlyProposedBySellers: /^(true|false)$/,
+    missingLocale: BRAND_LOCALE,
+    // The Similar column of a proposal (brands upgrade 4.2).
+    columns: exportColumns(['similar']),
     // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
     q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
   },
@@ -4002,6 +4053,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     before: /^([2-9]|[1-9][0-9]{1,8})$/,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
   },
+  'catalog/admin/brands/:id/merge-impact': { sourceBrandIds: BULK_IDS },
   'catalog/admin/brands/:id/history': {
     after: UUID,
     limit: /^([1-9]|[1-4][0-9]|50)$/,
@@ -4127,6 +4179,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^created$/,
     direction: /^(asc|desc)$/,
   },
+  'catalog/admin/brands/archive-impact': { brandIds: BULK_IDS },
   'catalog/admin/brands': {
     status: /^(draft|active|archived)$/,
     originCountry: /^[A-Z]{2}$/,
@@ -4135,6 +4188,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     onlyWithoutLogo: /^(true|false)$/,
     onlyWithoutProducts: /^(true|false)$/,
     onlyProposedBySellers: /^(true|false)$/,
+    // A language code: brands with no short description in it.
+    missingLocale: BRAND_LOCALE,
     // The names and logos of brands a form holds.
     ids: LOOKUP_IDS,
     limit: /^[0-9]{1,3}$/,
@@ -4340,6 +4395,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   // The ticks stored for the revision under review (business activities v2, phase 5).
   'sellers/admin/:id/review/checklist': ['revisionId'],
   'catalog/admin/brands/:id/history': ['after', 'limit'],
+  'catalog/admin/brands/:id/merge-impact': ['sourceBrandIds'],
   'catalog/admin/attributes/:id/revisions': ['after', 'limit', 'bulkOnly'],
   'catalog/admin/attributes/:id/changes': [
     'group',
@@ -4495,6 +4551,9 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   // 100 category ids of 36 characters and 99 commas.
   'catalog/admin/business-activities/reach:categoryIds': 3700,
   'catalog/admin/brands:ids': 3700,
+  // 50 brand ids (one bulk decision) and 49 commas.
+  'catalog/admin/brands/archive-impact:brandIds': 1850,
+  'catalog/admin/brands/:id/merge-impact:sourceBrandIds': 1850,
   'catalog/admin/products/export:ids': 7400,
   'ordering/admin/orders/export:ids': 3700,
   'ordering/admin/documents/export:ids': 7400,
@@ -4843,10 +4902,15 @@ function pageRouteOf(method: string, path: readonly string[]): string | undefine
   });
 }
 
-/** The sizes the editors show: a wide picture, and a slide's phone picture (4:5). */
-const LIBRARY_PICTURE_SIZES: ReadonlySet<string> = new Set(['desktop-small', 'mobile-small']);
+/** The sizes the editors show, and the whole picture of a popup, which its approver reads. */
+const LIBRARY_PICTURE_SIZES: ReadonlySet<string> = new Set([
+  'desktop-small',
+  'mobile-small',
+  'popup-small',
+  'popup',
+]);
 
-/** A picture of the slide library, small, as buyers get it: only of the Market of this host. */
+/** A picture of the slide library as buyers get it: only of the Market of this host. */
 const isLibraryPicture = (path: readonly string[], marketId: string): boolean =>
   path.length === 5 &&
   path[0] === 'storefront' &&
@@ -4949,6 +5013,8 @@ const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 /** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
 const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
+/** A brand's page: its short description in every language, 1,000 characters each (catalog). */
+const BRAND_PAGE_PATH = /^catalog\/admin\/brands\/[0-9a-f-]{36}\/page$/i;
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
 /**
  * A category image (categories C3c) is a picture of at most 4 MiB as base64 (about 5.6 MB). The API
@@ -5010,6 +5076,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && EMAIL_CHANGE_PATH.test(target)) return MAX_EMAIL_CHANGE_BODY_BYTES;
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && BRAND_PAGE_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SITE_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;

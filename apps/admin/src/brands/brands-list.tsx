@@ -22,8 +22,10 @@ import { presetRange, DATE_PRESETS } from '../sales/date-presets.ts';
 import { shortId } from '../shared/short-id.ts';
 import { When } from '../shared/when.tsx';
 import type { BulkKind } from './brand-bulk-dialog.tsx';
+import { initialsOf } from './brand-initials.ts';
 import {
   API_BRANDS,
+  EXPORT_SIMILAR_MAX,
   NEW_BRAND_PATH,
   STATUS_OF,
   brandPath,
@@ -31,6 +33,7 @@ import {
   productsHref,
   TABS,
   type Tab,
+  type BrandLanguage,
   type BrandListRow,
   type BrandRow,
   type BrandStatus,
@@ -39,8 +42,15 @@ import {
 export type RowDialog =
   | {
       readonly kind: 'confirm';
-      readonly action: 'approve' | 'reject' | 'archive';
+      readonly action: 'approve' | 'reject';
       readonly brand: BrandRow;
+    }
+  | { readonly kind: 'restore'; readonly brand: BrandListRow }
+  /** `ticked`: from the bulk menu, not one row's own menu. */
+  | {
+      readonly kind: 'archive' | 'merge';
+      readonly rows: readonly BrandListRow[];
+      readonly ticked: boolean;
     }
   | { readonly kind: 'bulk'; readonly action: BulkKind; readonly rows: readonly BrandListRow[] };
 
@@ -50,21 +60,14 @@ const STATUS_TONE: Record<BrandStatus, 'success' | 'attention' | 'neutral'> = {
   archived: 'neutral',
 };
 
-const initialsOf = (name: string): string =>
-  name
-    .split(/\s+/)
-    .filter((word) => /[\p{L}\p{N}]/u.test(word))
-    .slice(0, 2)
-    .map((word) => (Array.from(word.replace(/[^\p{L}\p{N}]/gu, ''))[0] ?? '').toUpperCase())
-    .join('');
-
 /**
  * The brands list as a super list (brands v2, phase 1): one view row (Active, Proposed, Archived,
  * All), search by name, slug or alias, filters (origin, created, no logo, no products, proposed by
- * a seller; the last three also as one-press chips under the views), sort (also by products), the
+ * a seller, no text in a language; three of them also as one-press chips under the views), sort (also by products), the
  * logo of each row (a grey «No logo» label where there is none), column picker, selection with the bulk decisions (Approve,
  * Turn down, Archive, Merge into…, Set origin country) and the row Actions menu: Open, View on
  * site, View products, Approve… (a proposal), Merge into…, Archive… (Turn down… for a proposal),
+ * Restore… (an archived brand that was not merged),
  * as many as the API names for the row. The page owns the dialogs they open.
  */
 export function BrandsList({
@@ -79,6 +82,7 @@ export function BrandsList({
   dialogs,
   canEdit,
   storefrontOrigin,
+  languages,
 }: {
   readonly paging: ListPagingMode;
   readonly accountId: string;
@@ -95,6 +99,8 @@ export function BrandsList({
   readonly canEdit: boolean;
   /** The storefront's origin for «View on site», or null when the panel has none. */
   readonly storefrontOrigin: string | null;
+  /** The Market's languages for «Missing text in»; null (no such filter) while not known. */
+  readonly languages: readonly BrandLanguage[] | null;
 }) {
   const t = useTranslations('brands');
   const tl = useTranslations('brands.list');
@@ -134,7 +140,7 @@ export function BrandsList({
         items.push({
           id: 'merge',
           label: tl('actions.merge'),
-          onSelect: () => onOpen({ kind: 'bulk', action: 'merge', rows: [row] }),
+          onSelect: () => onOpen({ kind: 'merge', rows: [row], ticked: false }),
         });
       }
       if (can('deactivate')) {
@@ -144,7 +150,19 @@ export function BrandsList({
           label: tl(proposal ? 'actions.reject' : 'actions.archive'),
           tone: 'critical',
           onSelect: () =>
-            onOpen({ kind: 'confirm', action: proposal ? 'reject' : 'archive', brand: row }),
+            onOpen(
+              proposal
+                ? { kind: 'confirm', action: 'reject', brand: row }
+                : { kind: 'archive', rows: [row], ticked: false },
+            ),
+        });
+      }
+      // An archived brand that was not merged: a merged one comes back with Undo on its page.
+      if (can('restore')) {
+        items.push({
+          id: 'restore',
+          label: tl('actions.restore'),
+          onSelect: () => onOpen({ kind: 'restore', brand: row }),
         });
       }
       return items;
@@ -238,6 +256,45 @@ export function BrandsList({
           return { id, header, cell: (row) => <span>{row.sellerCount}</span> };
         case 'aliases':
           return { id, header, cell: (row) => <span>{row.aliasCount}</span> };
+        case 'translations':
+          // The source language is not counted; a text that needs an update is not done.
+          return {
+            id,
+            header,
+            cell: (row) =>
+              row.translations.total === 0 ? (
+                <span aria-label={t('not-set')}>{'—'}</span>
+              ) : (
+                <span>{tl('translations', { ...row.translations })}</span>
+              ),
+          };
+        case 'similar':
+          // The live brand nearest to a proposal; the proposal's page shows the rest.
+          return {
+            id,
+            header,
+            cell: (row) =>
+              row.similar === null ? (
+                <span aria-label={tl('similar.none')}>{'—'}</span>
+              ) : (
+                <span className="wrap-anywhere">
+                  <a className="text-link underline" href={brandPath(row.similar.id)}>
+                    {row.similar.name}
+                  </a>
+                  {row.similar.others === 0 ? null : (
+                    <>
+                      {' '}
+                      <span aria-hidden="true" className="whitespace-nowrap">
+                        {tl('similar.others', { count: row.similar.others })}
+                      </span>
+                      <span className="sr-only">
+                        {tl('similar.others-label', { count: row.similar.others })}
+                      </span>
+                    </>
+                  )}
+                </span>
+              ),
+          };
         case 'origin':
           return {
             id,
@@ -258,11 +315,21 @@ export function BrandsList({
           };
       }
     },
-    [t, zone],
+    [t, tl, zone],
   );
 
   // Origin country: the names are in English (the panel is English); the value is the code.
   const fields: readonly PagedFilterField[] = useMemo(() => {
+    // The languages texts are written in first; a turned-off one keeps its texts and says so.
+    const missingIn = [...(languages ?? [])]
+      .sort((a, b) => Number(b.writable) - Number(a.writable))
+      .map(({ code, englishName, nativeName, state }) => {
+        const language = englishName ?? nativeName ?? code;
+        return {
+          value: code,
+          label: state === 'turned-off' ? tl('filter.turned-off', { language }) : language,
+        };
+      });
     return [
       {
         id: 'originCountry',
@@ -284,6 +351,9 @@ export function BrandsList({
         label: tl('filter.name.onlyProposedBySellers'),
         options: [{ value: 'true', label: tl('filter.value.onlyProposedBySellers') }],
       },
+      ...(languages === null || languages.length === 0
+        ? []
+        : [{ id: 'missingLocale', label: tl('filter.name.missingLocale'), options: missingIn }]),
       {
         id: 'created',
         label: tl('filter.name.created'),
@@ -291,7 +361,7 @@ export function BrandsList({
         options: DATE_PRESETS.map((preset) => ({ value: preset, label: tp(preset) })),
       },
     ];
-  }, [tl, tp]);
+  }, [tl, tp, languages]);
 
   // A preset is read on the clock of the list's zone at each load (ADR-0005).
   const dateRange = useCallback(
@@ -307,7 +377,12 @@ export function BrandsList({
       (['approve', 'turn-down', 'archive', 'merge', 'set-origin'] as const).map((action) => ({
         id: action,
         label: tl(`bulk.${action}`),
-        run: (rows: readonly BrandListRow[]) => onOpen({ kind: 'bulk', action, rows }),
+        run: (rows: readonly BrandListRow[]) =>
+          onOpen(
+            action === 'archive' || action === 'merge'
+              ? { kind: action, rows, ticked: true }
+              : { kind: 'bulk', action, rows },
+          ),
       })),
     [tl, onOpen],
   );
@@ -318,6 +393,7 @@ export function BrandsList({
       endpoint: API_BRANDS,
       exportEndpoint: `${API_BRANDS}/export`,
       exportName: 'brands',
+      exportColumns: { similar: EXPORT_SIMILAR_MAX },
       rowId: (row) => row.id,
       rowName: (row) => row.name,
       tabs: TABS,
@@ -353,8 +429,27 @@ export function BrandsList({
       defaultSort: 'name',
       // The status column is the card's corner on a phone; status is also the tab, so it is optional.
       fixedColumns: ['brand'],
-      optionalColumns: ['products', 'sellers', 'aliases', 'origin', 'status', 'updated'],
-      defaultColumns: ['products', 'sellers', 'aliases', 'origin', 'status', 'updated'],
+      columnTabs: { similar: ['draft'] },
+      optionalColumns: [
+        'similar',
+        'products',
+        'sellers',
+        'aliases',
+        'translations',
+        'origin',
+        'status',
+        'updated',
+      ],
+      defaultColumns: [
+        'similar',
+        'products',
+        'sellers',
+        'aliases',
+        'translations',
+        'origin',
+        'status',
+        'updated',
+      ],
       columnDefs,
       rowActions,
       bulk: canEdit ? bulkActions : [],

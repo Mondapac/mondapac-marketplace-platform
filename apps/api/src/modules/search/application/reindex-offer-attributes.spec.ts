@@ -119,6 +119,7 @@ describe.each(TEST_MARKETS)('attribute reindex in market %s', (code) => {
         deleteMany: () => Promise.resolve(0),
       },
       categoryTree: { tree: () => Promise.resolve([]) },
+      categoryKeywords: { keywords: () => Promise.resolve(new Map()) },
       cultures: {
         visibleCodes: () => Promise.resolve(new Map()),
       },

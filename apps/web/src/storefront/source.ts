@@ -20,6 +20,7 @@ import { validChatUrl, validSupportEmail, type AssistantBase } from '../assistan
 import { liveCartOf, type LiveCart } from '../cart/live-cart.ts';
 import { categoriesOf, loadHome, type HomeContent } from './home-source.ts';
 import { readOnce, treeOf } from './category-tree.ts';
+import { categoriesPath } from './language-query.ts';
 import { departmentsOf } from './departments.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { tileBackgroundOf } from './tile-background.ts';
@@ -29,7 +30,7 @@ import { sampleSuggestions } from './sample-suggest.ts';
 import { suggestOf } from './suggest-source.ts';
 import type { SuggestAnswer } from '../search/suggest-types.ts';
 import { loadSlides as readSlides, type SlideScope } from './slides-source.ts';
-import { loadShellContent } from './shell-source.ts';
+import { loadShellContent, SUPPORT_CONTACT_PATH, supportEmailOf } from './shell-source.ts';
 import { STORE_PAGE_SIZE, storeProductsPath } from './store-products.ts';
 import type { ProductPage } from './catalog.ts';
 import { productsPage, walkPage, WALK_CHUNK } from './product-walk.ts';
@@ -49,6 +50,7 @@ import { SAMPLE_ACCOUNT } from './sample-account.ts';
 import { SAMPLE_CART_SOURCE, SAMPLE_CHECKOUT } from './sample-cart.ts';
 import { sampleDeliveryOptions } from './sample-delivery-options.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from './sample-delivery.ts';
+import { openAreaNames } from '../delivery/open-areas.ts';
 import { lookupIsLive, placesDeps } from '../delivery/places-server.ts';
 import { mapConfig } from '../delivery/map-config.ts';
 import { sampleProduct } from './sample-product.ts';
@@ -66,7 +68,12 @@ import { localeParam } from '../i18n/locale.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
-import { keepBrandAnswer, keepProductAnswer, keepStoreAnswer } from './page-read-cache.ts';
+import {
+  keepAreaMapAnswer,
+  keepBrandAnswer,
+  keepProductAnswer,
+  keepStoreAnswer,
+} from './page-read-cache.ts';
 import { orderReferencesOf } from '../account/customer-api.ts';
 import { isTimeZone } from '../format/instant.ts';
 import {
@@ -77,6 +84,7 @@ import {
   shipToLine,
 } from '../account/live-orders.ts';
 import type {
+  AreaCheckSource,
   AccountOrder,
   AccountSource,
   BrandIndex,
@@ -109,20 +117,24 @@ import type {
  * calls the API. It is the indexing lock: search engines cannot be let in while it is true
  * (src/seo/indexing.ts).
  *
- * Still true because, with the API on, these reads answer sample values: the shell's sellers and
- * delivery area, the home and slides fallbacks, `loadCartSource` and `loadCheckout`, the delivery
- * locator's launch area, and the seller sign-up page's Market values (see the register rows).
+ * Still true because, with the API on, these reads answer sample values: the shell's sellers, the
+ * home and slides fallbacks, `loadCartSource`, `loadCheckout`'s customer, the start place of the
+ * delivery locator, and the seller sign-up page's Market values except its area (see
+ * docs/modules/storefront/storefront.md, "Delivery area on the buyer site").
  */
 export const SAMPLE_DATA: boolean = true;
 
 /**
  * The shell's content: delivery area, popular searches and the drawer categories. With API_BASE_URL set the
  * categories come from the published Browse menu and the live category tree, and the popular searches
- * from the site search settings; the delivery area is still the sample's label, and the
- * shell holds no sellers. See ./shell-source.ts.
+ * from the site search settings; the delivery area is the names of the areas open for delivery, and
+ * the shell holds no sellers. See ./shell-source.ts.
  */
 export async function loadStorefrontContent(): Promise<StorefrontContent> {
-  return loadShellContent(readOnce, await getLocale());
+  const content = loadShellContent(readOnce, await getLocale());
+  if (storefrontApiConfig() === null) return content;
+  const [shell, label] = await Promise.all([content, loadOpenAreaNames()]);
+  return { ...shell, delivery: { label } };
 }
 
 /**
@@ -173,14 +185,14 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
     if (read.status === 404) return undefined;
     throw new Error('product detail unavailable');
   }
-  const [locale, t, tp, photo, tree] = await Promise.all([
-    getLocale(),
+  const locale = await getLocale();
+  const [t, tp, photo, tree] = await Promise.all([
     getTranslations('seller'),
     getTranslations('product'),
     photoUrls(),
     // The same read the shell makes for the menu (one per request): the product's department
     // and its breadcrumb path. A failed tree gives a page without a category.
-    readOnce('catalog/categories'),
+    readOnce(categoriesPath(locale)),
   ]);
   const rows = (tree.kind === 'ok' ? treeOf(tree.body) : null) ?? [];
   const detail = productDetailOf(
@@ -209,7 +221,7 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
  */
 export async function loadDepartments(): Promise<Readonly<Record<string, string>>> {
   if (!storefrontIsLive()) return {};
-  const tree = await readOnce('catalog/categories');
+  const tree = await readOnce(categoriesPath(await getLocale()));
   return Object.fromEntries(departmentsOf((tree.kind === 'ok' ? treeOf(tree.body) : null) ?? []));
 }
 
@@ -234,9 +246,31 @@ export async function loadLiveCart(): Promise<LiveCart | null> {
   return read.kind === 'ok' ? liveCartOf(read.body, photo, departments) : null;
 }
 
+const AREA_MAP_PATH = 'shipping/delivery-area-map';
+
+/** The names of the areas open for delivery, in the buyer's language; null when none is known. */
+async function loadOpenAreaNames(): Promise<string | null> {
+  const [read, locale] = await Promise.all([
+    apiGet<unknown>(AREA_MAP_PATH, { share: keepAreaMapAnswer }),
+    getLocale(),
+  ]);
+  return read.kind === 'ok' ? openAreaNames(read.body, locale) : null;
+}
+
+/** The delivery area of the address forms: with the API, its names; each postcode is asked. */
+async function loadServiceArea(): Promise<AreaCheckSource> {
+  const sample = SAMPLE_CHECKOUT.serviceArea;
+  if (storefrontApiConfig() === null) return { areaCheck: 'sample', serviceArea: sample };
+  return {
+    areaCheck: 'api',
+    serviceArea: { ...sample, name: await loadOpenAreaNames(), regionCode: null, postcodes: [] },
+  };
+}
+
 /**
- * The checkout's customer, address book and service area. Sample data until the buyer's session
- * reaches the API; with API_BASE_URL set, a new address's postcode is checked by the API.
+ * The checkout's customer, address book and delivery area. The customer is sample data until the
+ * buyer's session reaches the API; with API_BASE_URL set, the area's names, a new address's region
+ * and whether its postcode is delivered to come from the API.
  */
 export async function loadCheckout(): Promise<CheckoutSource> {
   const config = storefrontApiConfig();
@@ -248,7 +282,7 @@ export async function loadCheckout(): Promise<CheckoutSource> {
   }
   return {
     ...SAMPLE_CHECKOUT,
-    areaCheck: config === null ? 'sample' : 'api',
+    ...(await loadServiceArea()),
     card: country === undefined || card.kind !== 'stripe' ? card : { ...card, country },
   };
 }
@@ -256,14 +290,19 @@ export async function loadCheckout(): Promise<CheckoutSource> {
 /** What the API's postcode rule accepts (shipping `delivery-area`): printable ASCII, 1 to 16. */
 const POSTCODE = /^[\x20-\x7e]{1,16}$/u;
 
+/** A region code as the API sends it (ISO 3166-2 suffix): 1 to 3 capital letters or digits. */
+const REGION = /^[A-Z0-9]{1,3}$/u;
+
 /** The answer of a `shipping/delivery-area` read; anything but a yes or a no is `failed`. */
 export function deliveryAreaAnswer(
-  read: ApiRead<{ readonly delivers?: unknown }>,
+  read: ApiRead<{ readonly delivers?: unknown; readonly region?: unknown }>,
 ): DeliveryAreaAnswer {
   if (read.kind !== 'ok') return { kind: read.kind };
-  const delivers = read.body.delivers;
+  const { delivers, region } = read.body;
   if (typeof delivers !== 'boolean') return { kind: 'failed' };
-  return { kind: delivers ? 'in' : 'out' };
+  // An API older than the field does not send the region: the buyer is then asked for it.
+  const known = typeof region === 'string' && REGION.test(region) ? region : null;
+  return { kind: delivers ? 'in' : 'out', region: known };
 }
 
 /**
@@ -272,9 +311,9 @@ export function deliveryAreaAnswer(
  */
 export async function checkDeliveryArea(postcode: string): Promise<DeliveryAreaAnswer> {
   const value = postcode.trim();
-  if (!POSTCODE.test(value)) return { kind: 'out' };
+  if (!POSTCODE.test(value)) return { kind: 'out', region: null };
   return deliveryAreaAnswer(
-    await apiGet<{ readonly delivers?: unknown }>(
+    await apiGet<{ readonly delivers?: unknown; readonly region?: unknown }>(
       `shipping/delivery-area?postcode=${encodeURIComponent(value)}`,
     ),
   );
@@ -356,7 +395,7 @@ export async function loadDeliveryLocator(): Promise<DeliveryLocatorSource> {
       ? SAMPLE_DELIVERY_LOCATOR
       : {
           ...SAMPLE_DELIVERY_LOCATOR,
-          area: { ...SAMPLE_DELIVERY_LOCATOR.area, boundary: [] },
+          area: { name: await loadOpenAreaNames(), boundary: [] },
           outlineFromApi: true,
           addresses: [],
           suburbs: [],
@@ -435,7 +474,7 @@ export async function loadSeller(
       ? await loadSellerRings(store.sellerId)
       : null;
   return {
-    ...shopOf(store, areaName(store.serviceAreaCode)),
+    ...shopOf(store, store.serviceAreaName ?? areaName(store.serviceAreaCode)),
     ...(rings === null ? {} : { ratings: rings }),
     storeProducts,
   };
@@ -463,7 +502,8 @@ export async function loadBrands(): Promise<BrandIndex> {
 /**
  * A brand page's read, or undefined when there is no such active brand; for a merged brand, where
  * it went. `GET catalog/brands/:slug`
- * gives the brand and its live product count in the buyer's Market, and `GET
+ * gives the brand (its short description in every published language; the request's is picked here)
+ * and its live product count in the buyer's Market, and `GET
  * search/products?brand=<slug>` one page of its products: the short list of 8 under the header, or,
  * with `all`, page `page` of 24. Only the catalog module's own not-found means "no such brand"; a
  * bare 404 is a missing route and throws like any other failure. A failed products read does not
@@ -482,10 +522,11 @@ export async function loadBrand(
   const size = all ? list.pageSize : BRAND_PREVIEW_SIZE;
   const span = all ? list.span : 1;
   const shown = all ? page : 1;
-  const [answer, products, images] = await Promise.all([
+  const [answer, products, images, locale] = await Promise.all([
     apiGet<unknown>(brandReadPath(slug), { share: keepBrandAnswer }),
     loadBrandProducts(slug, shown, size, span),
     brandImages(),
+    getLocale(),
   ]);
   if (answer.kind === 'off') return sampleBrandPage(slug, shown, size, all, span);
   if (answer.kind === 'failed') {
@@ -494,7 +535,7 @@ export async function loadBrand(
   }
   const move = brandMoveOf(answer.body, slug);
   if (move !== null) return move;
-  const brand = brandOf(answer.body, images);
+  const brand = brandOf(answer.body, images, locale);
   if (brand === null) throw new BrandReadFailed('brand');
   return brandPageOf(brand, products, all);
 }
@@ -532,7 +573,10 @@ export async function loadOffers(
   return { kind: 'ok', items: walked.items, page, pageSize, hasMore: walked.hasMore };
 }
 
-/** Only for the illustration of a card without a photo; a failed tree gives plain cards. */
+/**
+ * Only for the illustration of a card without a photo; a failed tree gives plain cards. It reads
+ * ids and slugs, never a name, so it asks for no language.
+ */
 async function departmentSlugs(): Promise<ReadonlyMap<string, string>> {
   const tree = await apiGet<unknown>('catalog/categories');
   return categoriesOf(tree.kind === 'ok' ? tree.body : null).departments;
@@ -803,11 +847,12 @@ export async function loadSellers(query: SellerQuery): Promise<SellerResults> {
  */
 export async function loadAccount(): Promise<AccountSource> {
   if (!storefrontIsLive()) return { ...SAMPLE_ACCOUNT, live: false };
-  const [read, counted, labels, departments, session] = await Promise.all([
+  const [read, counted, labels, departments, area, session] = await Promise.all([
     sessionGet('orders?limit=100'),
     sessionGet('orders/counts'),
     orderLabels(),
     loadDepartments(),
+    loadServiceArea(),
     sessionGet<{ marketTimezone?: unknown; passwordSet?: unknown }>('identity/customer/session'),
   ]);
   const orders = read.kind === 'ok' ? accountOrdersOf(read.body, labels, departments) : null;
@@ -818,18 +863,18 @@ export async function loadAccount(): Promise<AccountSource> {
   // Only an explicit false switches Settings to "Set a password"; anything else keeps the change.
   const passwordSet =
     session.kind === 'ok' && session.body.passwordSet === false ? false : undefined;
-  // Live, nothing of the sample reaches the page: the named lists and email choices have no API
+  // Live, nothing of the sample reaches the page: the named lists have no API
   // yet (they show an honest "not available yet" state), and the profile and address book are the
   // session's (account-area.tsx replaces the sample customer and mobile).
   return {
     ...SAMPLE_ACCOUNT,
+    ...area,
     live: true,
     orders: orders ?? [],
     ...(orderCounts === null ? {} : { orderCounts }),
     ...(marketTimezone === undefined ? {} : { marketTimezone }),
     ...(passwordSet === undefined ? {} : { passwordSet }),
     lists: [],
-    emails: { offers: false, recommendations: false, sellerMessages: false },
   };
 }
 
@@ -906,17 +951,31 @@ export function storefrontIsLive(): boolean {
   return storefrontApiConfig() !== null;
 }
 
+/** The seller password's length rule, checked again when the form is sent (sample, FE-097). */
+export function sellerPasswordRule(): { readonly min: number; readonly max: number } {
+  const { passwordMinLength: min, passwordMaxLength: max } = SAMPLE_SELLER_SIGN_UP;
+  return { min, max };
+}
+
 /**
  * The sell page's Market values: password rule, area, business identifier, seller sign-in page.
- * With API_BASE_URL set, the sign-in page is the request Market's from SELLER_SIGN_IN_URLS; the
- * rest stays sample until the storefront reads the Market config.
+ * With API_BASE_URL set, the sign-in page is the request Market's from SELLER_SIGN_IN_URLS and the
+ * area is the open delivery areas' names; the rest stays sample until the storefront reads the Market config.
  */
 export async function loadSellerSignUp(): Promise<SellerSignUpSetup> {
+  if (storefrontApiConfig() === null) return SAMPLE_SELLER_SIGN_UP;
+  const [sellerSignInUrl, serviceArea] = await Promise.all([
+    loadSellerSignInUrl(),
+    loadOpenAreaNames(),
+  ]);
+  return { ...SAMPLE_SELLER_SIGN_UP, sellerSignInUrl, serviceArea };
+}
+
+/** The seller sign-in page of the request's Market (SELLER_SIGN_IN_URLS), else the sample one. */
+export async function loadSellerSignInUrl(): Promise<string> {
   const config = storefrontApiConfig();
-  if (config === null) return SAMPLE_SELLER_SIGN_UP;
-  const host = storefrontHostFor(config, (await headers()).get('host'));
-  const sellerSignInUrl = host && sellerSignInUrls(config)[host.marketId];
-  return sellerSignInUrl ? { ...SAMPLE_SELLER_SIGN_UP, sellerSignInUrl } : SAMPLE_SELLER_SIGN_UP;
+  const host = config && storefrontHostFor(config, (await headers()).get('host'));
+  return (host && sellerSignInUrls(config)[host.marketId]) || SAMPLE_SELLER_SIGN_UP.sellerSignInUrl;
 }
 
 /**
@@ -1029,8 +1088,10 @@ export async function loadAssistant(): Promise<AssistantBase | null> {
     const host = storefrontHostFor(config, incoming.get('host'));
     if (host === undefined) return null;
     const chatUrl = validChatUrl(ASSISTANT_CHAT_URL);
-    // The Market's support address is the footer's: the storefront has no other Market config for it.
-    const supportEmail = validSupportEmail((await getTranslations('footer'))('email'));
+    // The admin's support address, as in the footer (one read per page view); else the built-in one.
+    const supportEmail =
+      supportEmailOf(await readOnce(SUPPORT_CONTACT_PATH)) ??
+      validSupportEmail((await getTranslations('footer'))('email'));
     if (chatUrl === null || supportEmail === null) return null;
     // Only a browser that holds a session cookie has a customer to read.
     const jar = await cookies();

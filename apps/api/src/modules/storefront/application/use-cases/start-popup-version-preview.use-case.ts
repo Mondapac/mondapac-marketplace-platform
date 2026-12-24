@@ -12,6 +12,7 @@ interface Input {
   readonly popupId?: unknown;
   readonly versionId?: unknown;
   readonly page?: unknown;
+  readonly language?: unknown;
 }
 
 /**

@@ -3,6 +3,7 @@ import type {
   MenuPageRow,
   MenuSettings,
 } from '../src/content/mega-menus/menu-settings-types.ts';
+import type { AreaNames, AreaRow } from '../src/service-area-names/types.ts';
 import type {
   LinkStatus,
   MenuBarItem,
@@ -295,6 +296,24 @@ export const PAGE_CHOICES: readonly MenuPageRow[] = [
   pageRow('site-page:cart', 'Cart', { menuId: null, path: '/cart' }),
 ];
 
+const areaRow = (code: string, name: string, deliveryEnabled = true): AreaRow => ({
+  code,
+  region: 'QLD',
+  sellerOnboardingEnabled: true,
+  deliveryEnabled,
+  names: { en: { name, configuredName: null, edited: false } },
+  actions: [],
+});
+/** `GET sellers/admin/service-areas`: one area with delivery, one not open yet. */
+const AREAS: AreaNames = {
+  defaultLanguage: 'en',
+  languages: ['en'],
+  areas: [
+    areaRow('greater-brisbane', 'Greater Brisbane'),
+    areaRow('gold-coast', 'Gold Coast', false),
+  ],
+};
+
 /** What the API answers to the reads of the editor, by path; null for any other path. */
 export function answerOf(path: string): unknown {
   const query = new URLSearchParams(path.split('?')[1] ?? '');
@@ -321,6 +340,7 @@ export function answerOf(path: string): unknown {
       (row) => `${row.title} ${row.path}`,
     );
   }
+  if (path === 'sellers/admin/service-areas') return AREAS;
   if (path === 'sellers/admin/sellers/list') {
     const items = ['Halal Fields', 'Harvest Lane'].map((storeName, index) => ({
       sellerId: uuid(61 + index),

@@ -314,6 +314,19 @@ describe('the catalog phase 2 saved-filter lists', () => {
       expect(result.ok).toBe(true);
       if (result.ok) expect(list.parsePayload(result.value)).toEqual(result);
     });
+    it('keeps the switches and the missing language, and drops a switch that is off', () => {
+      const result = list.parsePayload({
+        v: 1,
+        filters: { onlyWithoutLogo: 'true', onlyWithoutProducts: 'false', missingLocale: 'fa' },
+        sort: 'name',
+        direction: 'asc',
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        value: { filters: { onlyWithoutLogo: 'true', missingLocale: 'fa' } },
+      });
+      expect(JSON.stringify(result)).not.toContain('onlyWithoutProducts');
+    });
     it.each([
       [{ status: 'x' }, 'payload.filters.status', 'unknown'],
       [{ originCountry: 'au' }, 'payload.filters.originCountry', 'format'],

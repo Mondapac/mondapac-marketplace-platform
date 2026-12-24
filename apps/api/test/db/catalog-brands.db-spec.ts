@@ -32,6 +32,7 @@ const ANY = {
   onlyWithoutLogo: false,
   onlyWithoutProducts: false,
   onlyProposedBySellers: false,
+  missingLocale: null,
 } as const;
 const T1 = Temporal.Instant.from('2026-10-28T01:00:00Z');
 let sequence = 0;
@@ -100,6 +101,7 @@ describe.each(TEST_MARKETS)('catalog brands in market %s (database integration)'
         overrides.seller === undefined
           ? { kind: 'admin', accountId: uuid7() as Id<'Account'> }
           : { kind: 'seller', sellerId: overrides.seller },
+      summaryLocale: 'en',
       now: T0,
     });
     if (!created.ok) throw new Error(created.error.code);

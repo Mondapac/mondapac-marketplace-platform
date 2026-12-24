@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  areaIds,
+  areaCodes,
   ctaPathAllowed,
   emptyForm,
   formOf,
@@ -80,8 +80,15 @@ describe('popup form', () => {
   });
 
   it('checks areas and page rows', () => {
-    expect(validate(filled({ areas: 'nope' }), ZONE).fields.areas).toBe('format');
-    expect(validate(filled({ areas: `${UUID}, ${UUID}` }), ZONE).fields.areas).toBe('duplicate');
+    expect(validate(filled({ areas: 'greater-brisbane' }), ZONE).fields.areas).toBeUndefined();
+    expect(validate(filled({ areas: 'greater_brisbane' }), ZONE).fields.areas).toBe('format');
+    expect(validate(filled({ areas: 'north, north' }), ZONE).fields.areas).toBe('duplicate');
+    const refused = [{ path: 'targeting.areas[1]', code: 'format' }];
+    expect(mapProblems(filled({}), refused)).toEqual({
+      fields: { areas: 'format' },
+      rows: {},
+      other: [],
+    });
     const seller = newRow('seller');
     expect(validate(filled({ pages: [seller] }), ZONE).rows[seller.key]).toBe('required');
     const a = newRow('seller');
@@ -111,12 +118,12 @@ describe('popup form', () => {
   });
 
   it('builds the create and update bodies', () => {
-    const create = requestOf(filled({ areas: UUID.toUpperCase() }), ZONE, true);
+    const create = requestOf(filled({ areas: 'north\nsouth' }), ZONE, true);
     expect(create?.format).toBe('modal');
     expect(requestOf(filled(), ZONE, false)).not.toHaveProperty('format');
     expect(create).toMatchObject({
       internalName: 'Summer offer',
-      targeting: { areas: [UUID], devices: 'all' },
+      targeting: { areas: ['north', 'south'], devices: 'all' },
       timing: { trigger: 'delay', delaySeconds: 8, restDays: 7, maxViews: 3 },
     });
     const never = requestOf(filled({ neverAgain: true, trigger: 'scroll' }), ZONE, false);
@@ -216,7 +223,7 @@ describe('popup form', () => {
   });
 
   it('splits area ids on commas and whitespace', () => {
-    expect(areaIds(' A,\nb  c ')).toEqual(['a', 'b', 'c']);
+    expect(areaCodes(' A,\nb  c ')).toEqual(['a', 'b', 'c']);
   });
 
   it('maps API problems onto fields and rows', () => {

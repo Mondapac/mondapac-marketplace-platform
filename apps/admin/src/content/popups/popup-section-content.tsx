@@ -1,11 +1,12 @@
 'use client';
 
-import { TextAreaField, TextField } from '@mondapac/ui';
+import { SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { PopupButtonPath } from './popup-button-path.tsx';
 import { CountedHelp, EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
-import { PopupPictureFields, type PopupPictureTools } from './popup-picture.tsx';
+import { PopupDesignFields, PopupPictureFields, type PopupPictureTools } from './popup-picture.tsx';
 import {
   BODY_MAX,
   CTA_MAX,
@@ -18,7 +19,9 @@ import {
 /**
  * What buyers read, and the name only admins see. The format was chosen when the popup was started
  * and cannot be changed; a top bar has no small line, text, picture or "No thanks", and is the only
- * one with a choice of where its text stands.
+ * one with a choice of where its text stands. A picture-only popup has its designed picture, what
+ * the picture opens and "Not now" instead of the words. `translations` stands under the fields
+ * and stays usable where they are read-only: a translator needs no popup permission to edit.
  */
 export function PopupContentSection({
   form,
@@ -28,16 +31,22 @@ export function PopupContentSection({
   categories,
   disabled,
   pictures,
+  translations,
 }: PopupSectionProps & {
   readonly categories: SiteCategories;
   readonly disabled: boolean;
   readonly pictures: PopupPictureTools;
+  readonly translations: ReactNode;
 }) {
   const t = useTranslations('content.popups.editor');
   const tformat = useTranslations('content.popups.format');
-  return (
-    <EditorCard section="content" title={t('section.content')}>
-      <p className="m-0 text-sm text-fg">{t('format-fixed', { format: tformat(form.format) })}</p>
+  const start = (
+    <>
+      <p className="m-0 text-sm text-fg">
+        {t('format-fixed', {
+          format: form.layout === 'picture' ? t('format-picture') : tformat(form.format),
+        })}
+      </p>
       <TextField
         label={t('name')}
         value={form.internalName}
@@ -46,6 +55,51 @@ export function PopupContentSection({
         help={<CountedHelp text={t('name-help')} value={form.internalName} max={NAME_MAX} />}
         onChange={(event) => change({ internalName: event.target.value }, 'internalName')}
       />
+    </>
+  );
+  if (form.layout === 'picture') {
+    return (
+      <ContentCard title={t('section.content')} disabled={disabled} translations={translations}>
+        {start}
+        <PopupDesignFields
+          form={form}
+          errorOf={errorOf}
+          change={change}
+          disabled={disabled}
+          tools={pictures}
+        />
+        <SwitchRow
+          label={t('linked')}
+          help={t('linked-help')}
+          checked={form.linked}
+          changed={form.linked !== baseline.linked}
+          onCheckedChange={(linked) => change({ linked }, 'linkPath')}
+        />
+        {form.linked ? (
+          <PopupButtonPath
+            label={t('link-path')}
+            path={form.linkPath}
+            error={errorOf('linkPath')}
+            categories={categories}
+            disabled={disabled}
+            onChange={(linkPath) => change({ linkPath }, 'linkPath')}
+          />
+        ) : null}
+        <TextField
+          label={t('not-now')}
+          optionalLabel={t('optional')}
+          value={form.dismissLabel}
+          autoComplete="off"
+          error={errorOf('dismissLabel')}
+          help={<CountedHelp text={t('not-now-help')} value={form.dismissLabel} max={CTA_MAX} />}
+          onChange={(event) => change({ dismissLabel: event.target.value }, 'dismissLabel')}
+        />
+      </ContentCard>
+    );
+  }
+  return (
+    <ContentCard title={t('section.content')} disabled={disabled} translations={translations}>
+      {start}
       {form.format === 'top-bar' ? null : (
         <TextField
           label={t('eyebrow')}
@@ -137,6 +191,27 @@ export function PopupContentSection({
           tools={pictures}
         />
       )}
+    </ContentCard>
+  );
+}
+
+function ContentCard({
+  title,
+  disabled,
+  translations,
+  children,
+}: {
+  readonly title: string;
+  readonly disabled: boolean;
+  readonly translations: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <EditorCard section="content" title={title}>
+      <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+        {children}
+      </fieldset>
+      {translations}
     </EditorCard>
   );
 }

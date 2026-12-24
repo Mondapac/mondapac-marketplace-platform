@@ -10,7 +10,12 @@ import {
 } from '../domain/page-texts';
 import { readContent, servedLayout, type ServedSection } from '../domain/layout';
 import { servedSlots, type ServedSlot } from '../domain/placements';
-import { INFO_TEMPLATE_KEY, isLegalPage, templateOf } from '../domain/templates';
+import {
+  INFO_TEMPLATE_KEY,
+  isLegalPage,
+  MEMBERSHIP_TEMPLATE_KEY,
+  templateOf,
+} from '../domain/templates';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The translation of the information pages (footer pages phase 0, PR 3), the home page, the
@@ -25,7 +30,7 @@ const HOME_KEY = 'home';
 
 /**
  * The key prefix of a page's translatable texts, or null for a page that has none: an information
- * page (`page.<key>.` or `legal.<key>.`), the home page (`page.home.`) or a landing page
+ * page (`page.<key>.` or `legal.<key>.`), a plan page (`page.<key>.`), the home page (`page.home.`) or a landing page
  * (`page.l-<id>.`). Also what the buyer read answers as `textPrefix`.
  */
 export function translationPrefixOf(page: {
@@ -36,7 +41,7 @@ export function translationPrefixOf(page: {
 }): string | null {
   if (page.kind === 'dynamic') return landingTextPrefix(page.id);
   if (page.systemKey === null) return null;
-  if (page.templateKey === INFO_TEMPLATE_KEY) {
+  if (page.templateKey === INFO_TEMPLATE_KEY || page.templateKey === MEMBERSHIP_TEMPLATE_KEY) {
     return pageTextPrefix(page.systemKey, isLegalPage(page));
   }
   return page.systemKey === HOME_KEY ? pageTextPrefix(HOME_KEY, false) : null;

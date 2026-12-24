@@ -174,6 +174,7 @@ describe.each([
         currency: () => markets.get(market.marketId).defaultCurrency,
         timeZone: () => markets.get(market.marketId).timezone,
         deliversTo: () => Promise.resolve(true),
+        deliveryAnswer: () => Promise.resolve({ area: 'any' }),
         fleetNoUpdateMinutes: () => 30,
         fleetFallbackCapMinor: () => 1000,
         quoteBounds: () => null,

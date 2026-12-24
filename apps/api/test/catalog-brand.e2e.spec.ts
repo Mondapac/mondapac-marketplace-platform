@@ -6,6 +6,13 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { BRAND_PICKER } from '../src/modules/catalog/application/ports/brand-picker';
 import { BRAND_IMAGE_STORE } from '../src/modules/catalog/application/ports/brand-image.store';
+import { MemoryMegaMenuSettingsStore } from '../src/modules/storefront/application/mega-menu/memory-mega-menu-settings-store';
+import { MEGA_MENU_SETTINGS_STORE } from '../src/modules/storefront/application/ports/mega-menu-settings.store';
+import { SHOWCASE_REPOSITORY } from '../src/modules/storefront/application/ports/showcase.repository';
+import { SLIDER_STORE } from '../src/modules/storefront/application/ports/slider.store';
+import { MemorySliderStore } from '../src/modules/storefront/application/slider/memory-slider-store';
+import { InMemoryShowcases } from '../src/modules/storefront/application/testing/in-memory-showcases';
+import { EMPTY_SLIDER } from '../src/modules/storefront/domain/sliders';
 import { BRAND_MERGE_STORE } from '../src/modules/catalog/application/ports/brand-merge.store';
 import { BRAND_READER } from '../src/modules/catalog/application/ports/brand.reader';
 import { BRAND_REPOSITORY } from '../src/modules/catalog/application/ports/brand.repository';
@@ -20,6 +27,11 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import {
+  CONTENT_LANGUAGES,
+  type ContentLanguage,
+} from '../src/platform/languages/content-languages';
+import { MARKET_LOCALES } from '../src/platform/languages/market-locales';
 import { MemoryObjectStore } from '../src/platform/storage/disk-object-store';
 import { OBJECT_STORE } from '../src/platform/storage/object-store';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -60,6 +72,22 @@ const DRAFT = id<'Brand'>(0xc803);
 const ARCHIVED = id<'Brand'>(0xc804);
 const MISSING = id<'Brand'>(0xc8ff);
 
+const LANGUAGES: ContentLanguage[] = (
+  [
+    ['en', 'English', 'English', 'ltr', 'published'],
+    ['fa', 'فارسی', 'Persian', 'rtl', 'published'],
+    ['ar', 'العربية', 'Arabic', 'rtl', 'draft'],
+  ] as const
+).map(([code, nativeName, englishName, direction, state]) => ({
+  code,
+  nativeName,
+  englishName,
+  direction,
+  state,
+  isDefault: code === 'en',
+  writable: true,
+}));
+
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
@@ -67,8 +95,10 @@ describe('brand routes over HTTP (integration)', () => {
   let app: NestExpressApplication;
   let clock: FixedClock;
   let eligible: boolean;
+  let languagesReadable = true;
   const brands = new MemoryBrands();
   const merges = new MemoryBrandMerges(brands);
+  const sliders = new MemorySliderStore();
   const brandImages = new MemoryBrandImages();
   let unlinked = new MemoryUnlinkedBrandNames();
   const objects = new MemoryObjectStore();
@@ -91,8 +121,20 @@ describe('brand routes over HTTP (integration)', () => {
           .useValue(brands)
           .overrideProvider(BRAND_MERGE_STORE)
           .useValue(merges)
+          .overrideProvider(SLIDER_STORE)
+          .useValue(sliders)
+          .overrideProvider(SHOWCASE_REPOSITORY)
+          .useValue(new InMemoryShowcases())
+          .overrideProvider(MEGA_MENU_SETTINGS_STORE)
+          .useValue(new MemoryMegaMenuSettingsStore())
           .overrideProvider(BRAND_IMAGE_STORE)
           .useValue(brandImages)
+          .overrideProvider(CONTENT_LANGUAGES)
+          .useValue({
+            contentLanguages: () => Promise.resolve(languagesReadable ? LANGUAGES : null),
+          })
+          .overrideProvider(MARKET_LOCALES)
+          .useValue({ writable: () => ['en', 'fa', 'ar'], published: () => ['en', 'fa'] })
           .overrideProvider(OBJECT_STORE)
           .useValue(objects)
           .overrideProvider(SELLER_ELIGIBILITY_READER)
@@ -120,7 +162,7 @@ describe('brand routes over HTTP (integration)', () => {
       seedVersion: null,
       sellerId: null,
       name: 'Brand editor',
-      permissionKeys: ['catalog.brand.read', 'catalog.brand.edit'],
+      permissionKeys: ['catalog.brand.read', 'catalog.brand.edit', 'storefront.slide.read'],
       version: 1,
       createdAt: START,
     });
@@ -249,6 +291,7 @@ describe('brand routes over HTTP (integration)', () => {
     unlinked = new MemoryUnlinkedBrandNames();
     clock = new FixedClock(START);
     eligible = true;
+    languagesReadable = true;
   });
   afterEach(async () => {
     await app?.close();
@@ -279,9 +322,14 @@ describe('brand routes over HTTP (integration)', () => {
     expect(document.paths[ADMIN]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}`]).toHaveProperty('put');
     expect(document.paths[`${ADMIN}/{brandId}/archive`]).toHaveProperty('post');
+    expect(document.paths[`${ADMIN}/{brandId}/restore`]).toHaveProperty('post');
+    expect(document.paths[`${ADMIN}/{brandId}/page`]).toHaveProperty('put');
+    expect(document.paths[`${ADMIN}/languages`]).toHaveProperty('get');
+    expect(document.paths[`${ADMIN}/archive-impact`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/{brandId}/approve`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/{brandId}/merge-impact`]).toHaveProperty('get');
+    expect(document.paths[`${ADMIN}/{brandId}/similar`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/{brandId}/merges`]).toHaveProperty('get');
     expect(document.paths[`${ADMIN}/merges/{mergeId}/undo`]).toHaveProperty('post');
     expect(document.paths[`${ADMIN}/bulk`]).toHaveProperty('post');
@@ -690,6 +738,139 @@ describe('brand routes over HTTP (integration)', () => {
         expect(brands.brands.get(BRAND_B)).toMatchObject({ archiveReason: null });
       });
 
+      it('asks about the products of an archived brand, frees its spellings and restores it', async () => {
+        await boot();
+        await seeded(code);
+        brands.productCounts.set(`${code}:${BRAND_B}`, 14);
+        brands.sellerCounts.set(`${code}:${BRAND_B}`, 3);
+        brands.seedAlias(BRAND_B, 'Bee Spelling');
+        const editor = adminSession(code, EDITOR, 14);
+        const viewer = adminSession(code, VIEWER, 15);
+
+        const impact = await http()
+          .get(`${ADMIN}/archive-impact`)
+          .query({ brandIds: `${BRAND_B},${DRAFT}` })
+          .set(viewer)
+          .expect(200);
+        expect(impact.headers['cache-control']).toContain('no-store');
+        expect(impact.body).toEqual({
+          brands: [
+            { id: BRAND_B, products: 14, sellers: 3 },
+            { id: DRAFT, products: 0, sellers: 0 },
+          ],
+          totals: { products: 14, sellers: 3 },
+        });
+        await http().get(`${ADMIN}/archive-impact`).set(viewer).expect(400);
+
+        const asked = await http()
+          .post(`${ADMIN}/${BRAND_B}/archive`)
+          .set(editor)
+          .send({ version: 1 })
+          .expect(409);
+        expect(asked.body).toMatchObject({
+          code: 'brand.products-choice-required',
+          details: { products: 14, sellers: 3 },
+        });
+        const archived = await http()
+          .post(`${ADMIN}/${BRAND_B}/archive`)
+          .set(editor)
+          .send({ version: 1, products: 'unlink' })
+          .expect(200);
+        expect(archived.body).toMatchObject({
+          brand: { status: 'archived' },
+          productsUnlinked: 14,
+          spellingsFreed: 1,
+        });
+        const detail = await http().get(`${ADMIN}/${BRAND_B}`).set(viewer).expect(200);
+        expect(detail.body).toMatchObject({ aliases: [], archivedAliases: ['Bee Spelling'] });
+        const list = await http().get(`${ADMIN}?ids=${BRAND_B}`).set(editor).expect(200);
+        expect((list.body as { items: { actions: string[] }[] }).items[0]!.actions).toEqual([
+          'restore',
+        ]);
+
+        // Another brand took the spelling meanwhile: the refusal names it.
+        brands.seedAlias(BRAND_A, 'bee spelling');
+        const taken = await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(editor)
+          .send({ version: 2 })
+          .expect(409);
+        expect(taken.body).toMatchObject({
+          code: 'brand.alias-taken',
+          details: { alias: 'Bee Spelling', brands: [{ id: BRAND_A }] },
+        });
+        brands.aliases.delete('bee spelling');
+
+        await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(viewer)
+          .send({ version: 2 })
+          .expect(403);
+        const restored = await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(editor)
+          .send({ version: 2 })
+          .expect(200);
+        expect(restored.body).toMatchObject({
+          brand: { status: 'active', version: 3 },
+          spellingsBack: 1,
+          unlinked: { products: 14, names: 1 },
+        });
+        const again = await http()
+          .post(`${ADMIN}/${BRAND_B}/restore`)
+          .set(editor)
+          .send({ version: 3 })
+          .expect(409);
+        expect(again.body).toMatchObject({ code: 'brand.not-archived' });
+      });
+
+      it('lists the active brands similar to a proposal, with the read key only', async () => {
+        await boot();
+        await seeded(code);
+        const nearest = id<'Brand'>(0xc811);
+        const byAlias = id<'Brand'>(0xc812);
+        const name = 'Zembla Tea';
+        brands.seed(brandState(DRAFT, name, { status: 'draft', proposedBySellerId: SELLER }));
+        brands.seed(brandState(nearest, `${name}s`));
+        brands.seed(brandState(byAlias, 'Qqqq'));
+        brands.seedAlias(byAlias, `The ${name}`);
+        brands.productCounts.set(`${code}:${nearest}`, 36);
+        const viewer = adminSession(code, VIEWER, 16);
+
+        const answer = await http().get(`${ADMIN}/${DRAFT}/similar`).set(viewer).expect(200);
+        expect(answer.headers['cache-control']).toContain('no-store');
+        const { items, total } = answer.body as { items: { id: string }[]; total: number };
+        expect(total).toBe(items.length);
+        expect(items[0]).toEqual({
+          id: nearest,
+          slug: brands.brands.get(nearest)!.slug,
+          name: `${name}s`,
+          logoImageId: null,
+          logoAlt: null,
+          productCount: 36,
+          similarity: 'close-spelling',
+          lettersApart: 1,
+          matchedAlias: null,
+        });
+        expect(items.find((item) => item.id === byAlias)).toMatchObject({
+          similarity: 'one-word',
+          lettersApart: null,
+          matchedAlias: `The ${name}`,
+        });
+        const list = await http().get(`${ADMIN}?ids=${DRAFT}`).set(viewer).expect(200);
+        expect((list.body as { items: unknown[] }).items[0]).toMatchObject({
+          similar: { id: nearest, name: `${name}s`, others: total - 1 },
+        });
+
+        await http().get(`${ADMIN}/${MISSING}/similar`).set(viewer).expect(404);
+        await http().get(`${ADMIN}/nope/similar`).set(viewer).expect(404);
+        await http()
+          .get(`${ADMIN}/${DRAFT}/similar`)
+          .set(adminSession(code, MODERATOR, 17))
+          .expect(403);
+        await http().get(`${ADMIN}/${DRAFT}/similar`).set({ 'x-market-id': code }).expect(401);
+      });
+
       it('runs a bulk action row by row: done, skipped, and the audit trail per row', async () => {
         await boot();
         await seeded(code);
@@ -828,16 +1009,60 @@ describe('brand routes over HTTP (integration)', () => {
         const editor = adminSession(code, EDITOR, 8);
         const viewer = adminSession(code, VIEWER, 9);
 
+        // PR 2.2: storefront answers through catalog's registry which content names the source.
+        const sliderId = id<'StorefrontSlider'>(code === 'AU' ? 0xc8a1 : 0xc8a2);
+        await sliders.create(
+          marketOf(code),
+          { id: sliderId, name: 'Home top' },
+          {
+            version: 1,
+            kind: 'draft',
+            restoredFrom: null,
+            changedAt: START,
+            changedBy: EDITOR,
+            document: {
+              ...EMPTY_SLIDER,
+              display: { ...EMPTY_SLIDER.display, seeAll: { kind: 'brand', id: BRAND_B } },
+            },
+          },
+        );
         const impact = await http()
           .get(`${ADMIN}/${BRAND_A}/merge-impact`)
           .query({ sourceBrandIds: BRAND_B })
-          .set(viewer)
+          .set(editor)
           .expect(200);
         expect(impact.headers['cache-control']).toContain('no-store');
         expect(impact.body).toMatchObject({
           undoDays: 30,
-          sources: [{ id: BRAND_B, products: 3, refusal: null, repeat: false }],
+          sources: [
+            {
+              id: BRAND_B,
+              products: 3,
+              refusal: null,
+              repeat: false,
+              content: {
+                sliderCount: 1,
+                sliders: [{ id: sliderId, name: 'Home top' }],
+                showcaseCount: 0,
+                showcases: [],
+                menuPage: false,
+              },
+            },
+          ],
+          totals: { content: { sliders: 1, showcases: 0, menuPages: 0 } },
         });
+        // An admin with catalog.brand.read but not storefront.slide.read gets the count alone.
+        const counted = await http()
+          .get(`${ADMIN}/${BRAND_A}/merge-impact`)
+          .query({ sourceBrandIds: BRAND_B })
+          .set(viewer)
+          .expect(200);
+        expect(counted.body).toMatchObject({
+          sources: [{ content: { sliderCount: 1, sliders: [] } }],
+          totals: { content: { sliders: 1 } },
+        });
+        expect(JSON.stringify(counted.body)).not.toContain('Home top');
+        expect(JSON.stringify(counted.body)).not.toContain(sliderId);
         await http()
           .get(`${ADMIN}/${BRAND_A}/merge-impact`)
           .query({ sourceBrandIds: 'not-an-id' })
@@ -1056,6 +1281,71 @@ describe('brand routes over HTTP (integration)', () => {
           .set(reader)
           .send({ slot: 'logo', image: (await png(100, 100)).toString('base64') })
           .expect(403);
+      });
+
+      it('lists the languages and saves the whole page in one version', async () => {
+        await boot();
+        await seeded(code);
+        const editor = adminSession(code, EDITOR, 25);
+        const viewer = adminSession(code, VIEWER, 26);
+        const languages = await http().get(`${ADMIN}/languages`).set(viewer).expect(200);
+        expect(languages.body).toEqual({ languages: LANGUAGES });
+        const url = `${ADMIN}/${BRAND_A}/page`;
+        const body = {
+          version: 1,
+          content: { name: 'Acme Tea', summary: 'Fine tea.' },
+          texts: [{ locale: 'fa', summary: 'چای خوب' }],
+          seo: { title: 'Acme', description: null, noindex: false },
+          headerFocus: { x: 10, y: 90 },
+          aliases: ['Acme Co'],
+        };
+        await http().put(url).set(viewer).send(body).expect(403);
+        const noToken = Object.fromEntries(
+          Object.entries(editor).filter(([name]) => name !== 'x-csrf-token'),
+        );
+        await http().put(url).set(noToken).send(body).expect(403);
+        const saved = await http().put(url).set(editor).send(body).expect(200);
+        expect(saved.body).toMatchObject({
+          brand: { version: 2, summary: 'Fine tea.', headerFocus: { x: 10, y: 90 } },
+          texts: [{ locale: 'fa', summary: 'چای خوب', status: 'translated' }],
+          translations: { done: 1, total: 2 },
+          aliases: ['Acme Co'],
+        });
+        const { texts } = saved.body as { texts: readonly object[] };
+        expect(texts[0]).not.toHaveProperty('updatedBy');
+        const page = await http().get(`${ADMIN}/${BRAND_A}`).set(viewer).expect(200);
+        expect(page.body).toMatchObject({
+          summaryLocale: 'en',
+          seo: { title: 'Acme' },
+          texts,
+          translations: { done: 1, total: 2 },
+        });
+        const missing = await http().get(`${ADMIN}?missingLocale=fa`).set(viewer).expect(200);
+        const list = missing.body as { items: readonly { id: string }[]; total: number };
+        expect(list.items.map((item) => item.id)).not.toContain(BRAND_A);
+        expect(list.total).toBeGreaterThan(0);
+        await http().put(url).set(editor).send(body).expect(409);
+        const refused = await http()
+          .put(url)
+          .set(editor)
+          .send({ version: 2, texts: [{ locale: 'tr', summary: 'x' }] })
+          .expect(400);
+        expect(refused.body).toMatchObject({
+          code: 'validation.failed',
+          details: { fields: [{ path: 'texts.0.locale', code: 'not-writable' }] },
+        });
+        await http().put(url).set(editor).send({ version: 2, extra: 1 }).expect(400);
+      });
+
+      it('says when the languages cannot be read', async () => {
+        await boot();
+        await seeded(code);
+        languagesReadable = false;
+        const answer = await http()
+          .get(`${ADMIN}/languages`)
+          .set(adminSession(code, VIEWER, 27))
+          .expect(503);
+        expect(answer.body).toMatchObject({ code: 'brand.languages-unavailable' });
       });
 
       it('replaces the other spellings and names the brand holding a taken one', async () => {
@@ -1440,16 +1730,23 @@ describe('brand routes over HTTP (integration)', () => {
         await boot();
         await seeded(code);
         brands.liveCounts.set(`${code}:${BRAND_A}`, 7);
+        brands.seedText(BRAND_A, 'fa', 'چای خوب');
+        brands.seedText(BRAND_A, 'ar', 'شاي');
         const response = await http().get('/catalog/brands/acme-tea').set(asVisitor).expect(200);
         expect(response.headers['cache-control']).toContain('no-store');
         expect(response.body).toEqual({
           slug: 'acme-tea',
           name: 'Acme Tea',
           summary: null,
+          summaryLocale: 'en',
+          // `ar` is a draft language here: its text is not public.
+          texts: [{ locale: 'fa', summary: 'چای خوب' }],
+          seo: { title: null, description: null, noindex: false },
           originCountry: null,
           logoImageId: null,
           logoAlt: null,
           headerImageId: null,
+          headerFocus: { x: 50, y: 50 },
           productCount: 7,
         });
         // No private field leaks into the public answer.

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-members-due-index",
+  "area": "users",
+  "title": "Check the hourly member review with EXPLAIN when the table grows",
+  "desc": "due() orders by member and program and filters on review_at or an old evaluated_at, so no index gives the order and it may read the whole primary key. Look at EXPLAIN with real rows and weigh a partial index on evaluated_at or another order. If plans can ever be deleted, member_sources also needs indexes on plan_id and plan_version_id for its foreign keys.",
+  "src": "PR 2223 (Mojtaba)",
+  "date": "2026-12-24",
+  "trig": "when memberships.members passes about 100,000 rows or the review job is slow",
+  "prio": "پایین",
+  "status": "موکول"
+}

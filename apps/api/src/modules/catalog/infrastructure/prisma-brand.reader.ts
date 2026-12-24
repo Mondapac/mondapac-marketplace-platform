@@ -9,12 +9,14 @@ import type {
   BrandPageQuery,
   BrandReader,
   BrandRowStats,
+  BrandTextMark,
   MergeQueueRecord,
   PublicBrandRecord,
 } from '../application/ports/brand.reader';
 import type { BrandState } from '../domain/brand';
+import type { BrandSpellings } from '../domain/brand-similarity';
 import { likeLiteral } from './like-literal';
-import { brandStateOf } from './prisma-brand.repository';
+import { brandStateOf, brandTextOf } from './prisma-brand.repository';
 
 /**
  * The instant as a `Date`, rounded up to the millisecond: rows written by the application have
@@ -29,6 +31,9 @@ function ceilDate(instant: Temporal.Instant): Date {
 
 /** The most brands a list sorted by product count reads before it sorts them. */
 const SORT_BY_PRODUCTS_MAX = 20_000;
+
+/** Brands per statement when the translations of a long list (an export) are read. */
+const TEXT_BRANDS_PAGE = 1000;
 
 /** A published product counts for its brand; a draft, a retired or a withdrawn one does not. */
 const PUBLISHED = 'published';
@@ -49,6 +54,15 @@ function brandFilters(
   if (filter.createdFrom !== null)
     filters.push({ createdAt: { gte: ceilDate(filter.createdFrom) } });
   if (filter.createdTo !== null) filters.push({ createdAt: { lt: ceilDate(filter.createdTo) } });
+  if (filter.missingLocale !== null) {
+    const locale = filter.missingLocale;
+    filters.push({
+      OR: [
+        { summaryLocale: locale, summary: null },
+        { summaryLocale: { not: locale }, texts: { none: { locale } } },
+      ],
+    });
+  }
   if (filter.search !== null) {
     const typed = likeLiteral(filter.search);
     filters.push({
@@ -207,6 +221,26 @@ export class PrismaBrandReader implements BrandReader {
     return stats;
   }
 
+  async textMarks(
+    market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>> {
+    const marks = new Map<Id<'Brand'>, BrandTextMark[]>();
+    for (let at = 0; at < ids.length; at += TEXT_BRANDS_PAGE) {
+      const rows = await this.prisma.tx(market).catalogBrandText.findMany({
+        where: { brandId: { in: ids.slice(at, at + TEXT_BRANDS_PAGE) } },
+        orderBy: [{ brandId: 'asc' }, { locale: 'asc' }],
+        select: { brandId: true, locale: true, sourceFingerprint: true },
+      });
+      for (const { brandId, ...mark } of rows) {
+        const own = marks.get(brandId as Id<'Brand'>);
+        if (own === undefined) marks.set(brandId as Id<'Brand'>, [mark]);
+        else own.push(mark);
+      }
+    }
+    return marks;
+  }
+
   async count(market: MarketContext, filter: BrandPageFilter): Promise<number> {
     const filters = brandFilters(filter, await this.#brandsWithProducts(market, filter));
     return this.prisma
@@ -222,11 +256,33 @@ export class PrismaBrandReader implements BrandReader {
     return rows.map(brandStateOf);
   }
 
+  async activeSpellings(market: MarketContext, limit: number): Promise<readonly BrandSpellings[]> {
+    const rows = await this.prisma.tx(market).catalogBrand.findMany({
+      where: { status: 'active' },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+      select: {
+        id: true,
+        name: true,
+        aliases: { orderBy: { alias: 'asc' }, select: { alias: true } },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'Brand'>,
+      name: row.name,
+      aliases: row.aliases.map((alias) => alias.alias),
+    }));
+  }
+
   async detail(market: MarketContext, id: Id<'Brand'>): Promise<BrandDetailRecord | null> {
     const tx = this.prisma.tx(market);
     const row = await tx.catalogBrand.findFirst({
       where: { id },
-      include: { aliases: { orderBy: [{ alias: 'asc' }], select: { alias: true } } },
+      include: {
+        aliases: { orderBy: [{ alias: 'asc' }], select: { alias: true } },
+        archivedAliases: { orderBy: [{ alias: 'asc' }], select: { alias: true } },
+        texts: { orderBy: { locale: 'asc' } },
+      },
     });
     if (row === null) return null;
     const productCount = await tx.catalogProduct.count({
@@ -235,6 +291,8 @@ export class PrismaBrandReader implements BrandReader {
     return {
       brand: brandStateOf(row),
       aliases: row.aliases.map((alias) => alias.alias),
+      archivedAliases: row.archivedAliases.map((alias) => alias.alias),
+      texts: row.texts.map(brandTextOf),
       productCount,
     };
   }
@@ -277,7 +335,10 @@ export class PrismaBrandReader implements BrandReader {
 
   async publicBySlug(market: MarketContext, slug: string): Promise<PublicBrandRecord | null> {
     const tx = this.prisma.tx(market);
-    const row = await tx.catalogBrand.findFirst({ where: { slug, status: 'active' } });
+    const row = await tx.catalogBrand.findFirst({
+      where: { slug, status: 'active' },
+      include: { texts: { orderBy: { locale: 'asc' }, select: { locale: true, summary: true } } },
+    });
     if (row === null) return null;
     // Live in this Market: published, with a published revision and an Offer that is on sale. The
     // same facts the storefront reads decide an Offer's and a product's visibility.
@@ -290,7 +351,7 @@ export class PrismaBrandReader implements BrandReader {
         offers: { some: { marketId: market.marketId, status: 'published', listed: true } },
       },
     });
-    return { brand: brandStateOf(row), liveProductCount };
+    return { brand: brandStateOf(row), texts: row.texts, liveProductCount };
   }
 
   async mergedBySlug(market: MarketContext, slug: string): Promise<BrandState | null> {

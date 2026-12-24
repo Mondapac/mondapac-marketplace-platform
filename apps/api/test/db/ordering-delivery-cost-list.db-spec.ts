@@ -8,6 +8,8 @@ import {
 import { AdminListDeliveryCosts } from '../../src/modules/ordering/application/use-cases/admin-list-delivery-costs.use-case';
 import {
   deliveryCostStage,
+  deliveryNet,
+  type DeliveryCostExtra,
   type DeliveryCostFilter,
   type DeliveryCostSort,
 } from '../../src/modules/ordering/domain/admin-delivery-cost-list';
@@ -100,6 +102,8 @@ describe.each(TEST_MARKETS)('admin delivery cost list in market %s (database)', 
       fleet?: string;
       /** The fleet's price and the platform's margin frozen on the seller order. */
       quote?: { price: bigint; margin: bigint };
+      /** The free delivery the platform gave, off the fee. */
+      freeDelivery?: bigint;
       total?: bigint;
       tracking?: string;
       attention?: 'no-carrier' | 'carrier-exception' | 'carrier-cancelled';
@@ -121,7 +125,8 @@ describe.each(TEST_MARKETS)('admin delivery cost list in market %s (database)', 
     const total = options.total ?? 1000n;
     // The goods: the total less the fee and any tax outside it.
     const subtotal =
-      total -
+      total +
+      (options.freeDelivery ?? 0n) -
       (options.fee?.amount ?? 0n) -
       (options.fee !== undefined && options.fee.tax !== null && !options.fee.inclusive
         ? options.fee.tax
@@ -154,7 +159,7 @@ describe.each(TEST_MARKETS)('admin delivery cost list in market %s (database)', 
           subtotal,
           shipping: options.fee?.amount ?? 0n,
           discount: 0n,
-          shippingDiscount: 0n,
+          shippingDiscount: options.freeDelivery ?? 0n,
           shippingTaxRateBps: feeTax === null ? null : 1000,
           shippingTax: feeTax?.tax ?? null,
           shippingTaxInclusive: feeTax?.inclusive ?? null,
@@ -251,6 +256,85 @@ describe.each(TEST_MARKETS)('admin delivery cost list in market %s (database)', 
     total: 20000n,
   });
 
+  /** A refund of `shipping` delivery money (tax inside it) and `goods` more, in `state`. */
+  const refund = async (
+    sellerId: Id<'Seller'>,
+    order: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'> },
+    state: 'pending' | 'succeeded' | 'failed',
+    amounts: { shipping: bigint; goods?: bigint; total?: bigint },
+  ) => {
+    const gross = amounts.shipping + (amounts.goods ?? 0n);
+    const at = new Date(clock.now().epochMilliseconds);
+    const id = ids.next<'Refund'>();
+    const stored = await db.unitOfWork.run(market, async () => {
+      const tx = db.service.tx(market);
+      if (state !== 'failed') {
+        await tx.orderingSellerOrder.updateMany({
+          where: { marketId: market.marketId, id: order.sellerOrderId },
+          data: {
+            refundedAmount: { increment: gross },
+            ...(gross === amounts.total ? { refundedInFull: true } : {}),
+          },
+        });
+      }
+      await tx.orderingRefund.create({
+        data: {
+          id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          orderId: order.orderId,
+          sellerOrderId: order.sellerOrderId,
+          sellerId,
+          currency,
+          grossAmount: gross,
+          taxAmount: 0n,
+          shippingGrossAmount: amounts.shipping,
+          shippingTaxAmount: 0n,
+          // The rate is set exactly when delivery money goes back (CHECK).
+          shippingTaxRateBps: amounts.shipping === 0n ? null : 0,
+          shippingTaxInclusive: amounts.shipping === 0n ? null : true,
+          reason: 'other',
+          actorPopulation: 'admin',
+          actorAccountId: ids.next<'Account'>(),
+          state,
+          stripeIdempotencyKey: `refund-${id}`,
+          stripeRefundId: state === 'succeeded' ? `re_${id.replaceAll('-', '')}` : null,
+          requestedAt: at,
+          settledAt: state === 'pending' ? null : at,
+        },
+      });
+      return ok(undefined);
+    });
+    if (!stored.ok) throw new Error('could not store the refund');
+  };
+
+  const rowsOf = async (sellerId: Id<'Seller'>) => {
+    const rows = await db.unitOfWork.run(
+      market,
+      async () =>
+        ok(
+          await reader.page(
+            market,
+            { ...NO_FILTER, sellerId },
+            { key: 'paid', direction: 'asc' },
+            0,
+            50,
+          ),
+        ),
+      { readOnly: true },
+    );
+    if (!rows.ok) throw new Error('read failed');
+    return rows.value;
+  };
+  const NO_EXTRA: DeliveryCostExtra = {
+    fallbackFleet: null,
+    bookedPrice: null,
+    absorbed: null,
+    capMinor: null,
+    overCap: false,
+    feesPaid: null,
+  };
+
   const idsOf = async (filter: Partial<DeliveryCostFilter>, sort: DeliveryCostSort = NEWEST) => {
     const rows = await db.unitOfWork.run(
       market,
@@ -298,6 +382,68 @@ describe.each(TEST_MARKETS)('admin delivery cost list in market %s (database)', 
       costOverCap: false,
     });
     expect(deliveryCostStage(row!)).toBe('to-prepare');
+  });
+
+  it('takes free delivery, whole or in part, off what the buyer paid', async () => {
+    const sellerId = ids.next<'Seller'>();
+    await shipment(sellerId, 'delivered', { ...quoted(), freeDelivery: 1300n });
+    await shipment(sellerId, 'delivered', { ...quoted(), freeDelivery: 500n });
+    await shipment(sellerId, 'delivered', quoted());
+    const rows = await rowsOf(sellerId);
+    expect(rows.map((row) => row.buyerPaid.amount)).toEqual([0n, 800n, 1300n]);
+    // The courier cost 1000 each time.
+    expect(rows.map((row) => deliveryNet(row, NO_EXTRA)?.amount?.amount)).toEqual([
+      -1000n,
+      -200n,
+      300n,
+    ]);
+  });
+
+  it('takes off the delivery money of the refunds that succeeded, and of no other', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const part = await shipment(sellerId, 'delivered', quoted());
+    await refund(sellerId, part, 'succeeded', { shipping: 300n });
+    await refund(sellerId, part, 'succeeded', { shipping: 200n, goods: 700n });
+    await refund(sellerId, part, 'pending', { shipping: 100n });
+    await refund(sellerId, part, 'failed', { shipping: 400n });
+    const goodsOnly = await shipment(sellerId, 'delivered', quoted());
+    await refund(sellerId, goodsOnly, 'succeeded', { shipping: 0n, goods: 500n });
+    // Free delivery in part, then everything the buyer did pay for delivery goes back.
+    const whole = await shipment(sellerId, 'delivered', { ...quoted(), freeDelivery: 500n });
+    await refund(sellerId, whole, 'succeeded', { shipping: 800n });
+    const rows = await rowsOf(sellerId);
+    expect(rows.map((row) => row.buyerPaid.amount)).toEqual([800n, 1300n, 0n]);
+    expect(rows.map((row) => deliveryNet(row, NO_EXTRA)?.amount?.amount)).toEqual([
+      -200n,
+      300n,
+      -1000n,
+    ]);
+  });
+
+  it('reads whether a courier was booked, and the delivery flag', async () => {
+    const sellerId = ids.next<'Seller'>();
+    await shipment(sellerId, 'ready', quoted());
+    const booked = await shipment(sellerId, 'ready', {
+      ...quoted(),
+      attention: 'carrier-cancelled',
+    });
+    await db.unitOfWork.run(market, async () =>
+      ok(await orders.saveCourierBooked(market, booked.sellerOrderId, clock.now())),
+    );
+    const rows = await rowsOf(sellerId);
+    expect(rows.map((row) => [row.courierBooked, row.deliveryAttention])).toEqual([
+      [false, null],
+      [true, 'carrier-cancelled'],
+    ]);
+  });
+
+  it('counts a part closed before a courier was booked as no delivery', async () => {
+    const sellerId = ids.next<'Seller'>();
+    const closed = await shipment(sellerId, 'to-prepare', quoted());
+    await refund(sellerId, closed, 'succeeded', { shipping: 1300n, goods: 18700n, total: 20000n });
+    const [row] = await rowsOf(sellerId);
+    expect(deliveryCostStage(row!)).toBe('refunded');
+    expect(deliveryNet(row!, NO_EXTRA)).toEqual({ status: 'not-counted', amount: null });
   });
 
   it('splits the tabs: over cap, in progress, delivered, cancelled', async () => {
@@ -409,15 +555,13 @@ describe.each(TEST_MARKETS)('admin delivery cost list in market %s (database)', 
     expect((await idsOf({ parties: { accountIds: [], sellerIds: [sellerId] } })).length).toBe(2);
   });
 
-  it('sorts by buyer paid, fleet price and margin, ties by id', async () => {
+  it('sorts by payment time, fleet price and margin, ties by id', async () => {
     const sellerId = ids.next<'Seller'>();
     const low = await shipment(sellerId, 'to-prepare', quoted('uber_direct', 500n, 900n));
     const mid = await shipment(sellerId, 'to-prepare', quoted('uber_direct', 800n, 100n));
     const high = await shipment(sellerId, 'to-prepare', quoted('uber_direct', 1500n, 400n));
     const by = (key: DeliveryCostSort['key'], direction: 'asc' | 'desc') =>
       idsOf({ sellerId }, { key, direction });
-    // Buyer paid (the fee): 1400, 900, 1900.
-    expect(await by('buyer-paid', 'desc')).toEqual([high, low, mid].map((o) => o.sellerOrderId));
     expect(await by('fleet-price', 'asc')).toEqual([low, mid, high].map((o) => o.sellerOrderId));
     expect(await by('margin', 'desc')).toEqual([low, high, mid].map((o) => o.sellerOrderId));
     expect(await by('paid', 'asc')).toEqual([low, mid, high].map((o) => o.sellerOrderId));

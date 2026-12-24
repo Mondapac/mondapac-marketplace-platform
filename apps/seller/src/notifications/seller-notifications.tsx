@@ -18,6 +18,7 @@ import { callApi } from '../api/client.ts';
 import {
   ACCESS_CHANGED,
   BRAND_PROPOSAL_DECIDED,
+  BRAND_PROPOSAL_REOPENED,
   DELIVERY_PROBLEM,
   FOOD_FACTS_CONFIRMATION_DUE,
   CERTIFICATE_DECIDED,
@@ -106,6 +107,8 @@ function lookOf(notice: ListedNotice): Look {
         tone: outcome === 'turned-down' ? 'attention' : 'success',
         category: 'catalogue',
       };
+    case BRAND_PROPOSAL_REOPENED:
+      return { icon: 'store', tone: 'info', category: 'catalogue' };
     case PRICE_HOLD_DECIDED:
       return { icon: 'tag', tone: bad ? 'attention' : 'success', category: 'prices' };
     case ACCESS_CHANGED:
@@ -157,6 +160,7 @@ function hrefOf(notice: ListedNotice): string | null {
     case FOOD_FACTS_CONFIRMATION_DUE:
       return productId ? `/products/${productId}` : null;
     case BRAND_PROPOSAL_DECIDED:
+    case BRAND_PROPOSAL_REOPENED:
       // No brand page for sellers: their products, where the Brand field shows the proposal.
       return '/products';
     case ACCESS_CHANGED:
@@ -280,6 +284,8 @@ export function SellerNotifications({
         });
       case BRAND_PROPOSAL_DECIDED:
         return t.rich('kind.brand-proposal-decided', { strong, outcome: key(p.outcome) });
+      case BRAND_PROPOSAL_REOPENED:
+        return t.rich('kind.brand-proposal-reopened', { strong });
       case ACCESS_CHANGED:
         return t.rich('kind.access-changed', { strong, change: key(p.change) });
       case REVIEW_POSTED:

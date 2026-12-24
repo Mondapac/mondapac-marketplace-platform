@@ -26,6 +26,7 @@ export type CommandMessage =
   | 'not-live'
   | 'not-paused'
   | 'target-invalid'
+  | 'area-invalid'
   | 'target-not-served'
   | 'offer-invalid'
   | 'offer-ended'
@@ -53,17 +54,20 @@ const BY_CODE: Readonly<Record<string, CommandMessage>> = {
 
 export function messageOf(failure: ApiFailure): CommandMessage {
   if (failure.code === 'network') return 'network';
-  // The approval refuses a page or the offer with one code; the refused field says which.
-  const offer =
-    failure.code === 'storefront.popup-target-invalid'
-      ? failure.details?.fields?.find((field) => field.path === 'content.offer')
-      : undefined;
+  // The approval refuses a page, an area or the offer with one code; the refused field says which.
+  const refused =
+    failure.code === 'storefront.popup-target-invalid' ? (failure.details?.fields ?? []) : [];
+  const offer = refused.find((field) => field.path === 'content.offer');
   if (offer !== undefined) {
     return offer.code === 'ended'
       ? 'offer-ended'
       : offer.code === 'unverifiable'
         ? 'offer-unverifiable'
         : 'offer-invalid';
+  }
+  // Only areas: a refused page as well keeps the text about pages.
+  if (refused.length > 0 && refused.every((field) => field.path.startsWith('targeting.areas['))) {
+    return 'area-invalid';
   }
   const known = BY_CODE[failure.code];
   if (known !== undefined) return known;

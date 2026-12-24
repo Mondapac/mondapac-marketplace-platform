@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { popupAnswerOf, popupOf, popupsOf } from '../src/popup/popup-answer.ts';
+import { popupAnswerOf, popupOf, popupsOf, type PopupCard } from '../src/popup/popup-answer.ts';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const base = {
@@ -19,6 +19,9 @@ const base = {
   maxViews: 3,
 };
 const answer = (over: Record<string, unknown> = {}) => ({ ...base, ...over });
+
+/** The popup as a card, for its own fields. */
+const cardOf = (raw: unknown, media: string | null) => popupOf(raw, media) as PopupCard | null;
 
 describe('the popup answer', () => {
   it('reads a well-formed popup', () => {
@@ -111,7 +114,7 @@ describe('the popup answer', () => {
   });
 
   it('reads where a top bar stands; anything else is the middle, and a modal has no choice', () => {
-    const alignmentOf = (patch: object) => popupOf({ ...base, ...patch }, null)?.alignment;
+    const alignmentOf = (patch: object) => cardOf({ ...base, ...patch }, null)?.alignment;
     expect(alignmentOf({ format: 'top-bar', alignment: 'start' })).toBe('start');
     expect(alignmentOf({ format: 'top-bar', alignment: 'center' })).toBeUndefined();
     expect(alignmentOf({ format: 'top-bar' })).toBeUndefined();
@@ -144,7 +147,7 @@ describe('the popup answer', () => {
   it('reads a phone picture with the same checks and description, ready-made or uploaded', () => {
     const media = 'https://media.example';
     const main = { key: 'fruits', alt: 'Fruit', decorative: false };
-    const phoneOf = (phone: unknown) => popupOf(answer({ image: { ...main, phone } }), media);
+    const phoneOf = (phone: unknown) => cardOf(answer({ image: { ...main, phone } }), media);
     const desktopUrl = `/storefront/slide-images/AU/${ID}/desktop`;
     expect(phoneOf({ key: ID, desktopUrl })?.image).toMatchObject({
       src: '/placeholders/fruits.jpg',
@@ -162,5 +165,79 @@ describe('the popup answer', () => {
     ]) {
       expect(phoneOf(bad)).toBeNull();
     }
+  });
+});
+
+describe('a picture-only popup', () => {
+  const MEDIA = 'https://media.example';
+  const TALL = '1f8fad5b-d9cb-469f-a165-70867728950e';
+  const path = (id: string, size: string) => `/storefront/slide-images/AU/${id}/${size}`;
+  const picture = {
+    key: ID,
+    popupUrl: path(ID, 'popup'),
+    popupSmallUrl: path(ID, 'popup-small'),
+    width: 1200,
+    height: 900,
+    description: 'Eid Mubarak from Mondapac',
+  };
+  const phone = {
+    key: TALL,
+    mobileUrl: path(TALL, 'mobile'),
+    mobileSmallUrl: path(TALL, 'mobile-small'),
+  };
+  const poster = (over: object = {}, drawn: object = {}) =>
+    popupOf(
+      answer({
+        layout: 'picture',
+        headline: null,
+        ctaLabel: null,
+        picture: { ...picture, ...drawn },
+        ...over,
+      }),
+      MEDIA,
+    );
+
+  it('reads its picture in every size and format, its words and its page', () => {
+    const popup = poster({}, { phone });
+    expect(popup).toMatchObject({
+      href: '/offers',
+      design: {
+        src: `${MEDIA}${path(ID, 'popup')}`,
+        alt: 'Eid Mubarak from Mondapac',
+        set: {
+          srcSet: `${MEDIA}${path(ID, 'popup-small')} 600w, ${MEDIA}${path(ID, 'popup')} 1200w`,
+          sources: [{ type: 'image/avif' }, { type: 'image/webp' }],
+        },
+        phone: { src: `${MEDIA}${path(TALL, 'mobile')}`, alt: 'Eid Mubarak from Mondapac' },
+      },
+    });
+    expect(popup?.design?.ratio).toBeCloseTo(4 / 3);
+    expect(popup).not.toHaveProperty('headline');
+  });
+
+  it('names the real widths of a picture smaller than the largest size', () => {
+    const small = poster({}, { width: 800, height: 800 })?.design?.set.srcSet;
+    expect(small).toMatch(/popup-small 600w, .*popup 800w$/u);
+  });
+
+  it('may have no link', () => {
+    expect(poster({ href: null })).not.toBeNull();
+    expect(poster({ href: null })).not.toHaveProperty('href');
+  });
+
+  it.each([
+    ["another picture's path", {}, { popupUrl: path(TALL, 'popup') }],
+    ['another size', {}, { popupUrl: path(ID, 'desktop') }],
+    ['another address', {}, { popupUrl: `https://evil.example${path(ID, 'popup')}` }],
+    ['no picture', { picture: null }, {}],
+    ['no words', {}, { description: '' }],
+    ['a banner shape', {}, { height: 450 }],
+    ['a size that is no number', {}, { width: '1200' }],
+    ['a bad phone picture', {}, { phone: { ...phone, mobileUrl: path(ID, 'mobile') } }],
+    ['a page off the list', { href: '/account' }, {}],
+    ['a top bar', { format: 'top-bar' }, {}],
+    ['a layout this site does not know', { layout: 'video' }, {}],
+  ])('is dropped whole with %s', (_what, over, drawn) => {
+    expect(poster(over, drawn)).toBeNull();
   });
 });

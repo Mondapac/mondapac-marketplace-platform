@@ -1,4 +1,4 @@
-import { ok } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
@@ -46,11 +46,33 @@ describe.each([['AU'], ['ZZ']] as const)('shipping delivery area in market %s', 
     // AU's only area is listed but not open for delivery until the owner opens it; ZZ has two
     // open areas with seven-digit and letter postcodes.
     const inside = code === 'AU' ? '4031' : ' zz1 9aa ';
-    expect(await ask(inside)).toEqual(ok({ delivers: code === 'ZZ' }));
-    expect(await ask(code === 'AU' ? '2000' : '3000000')).toEqual(ok({ delivers: false }));
+    expect(await ask(inside)).toEqual(
+      ok({
+        delivers: code === 'ZZ',
+        region: code === 'AU' ? 'QLD' : null,
+        // An area that is not open is not named.
+        area: code === 'AU' ? null : 'zz-central',
+      }),
+    );
+    expect(await ask(code === 'AU' ? '2000' : '3000000')).toEqual(
+      ok({ delivers: false, region: code === 'AU' ? 'NSW' : 'ZA', area: null }),
+    );
     for (const bad of ['', '   ', 'x'.repeat(17), 'ä', 4031, null, undefined]) {
       expect(await ask(bad)).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
     }
+  });
+
+  it('says the areas could not be read instead of answering no', async () => {
+    const reader = new FixedServiceAreaReader(areas);
+    reader.directoryOf = () => Promise.reject(new Error('the store is down'));
+    const policy = new ConfigShippingPolicy(markets, reader);
+    const anonymous = testCallContext(market, 'anonymous', 'ship-anon-down');
+    const answer = await new DeliveryArea(gate, { ...deps, policy }).execute(anonymous, {
+      postcode: '4031',
+    });
+    expect(answer).toEqual(err({ code: 'shipping.unavailable' }));
+    // Taking an order still fails closed.
+    expect(await policy.deliversTo(market, '4031')).toBe(false);
   });
 
   it('gives anyone the outlines of the areas open for delivery only, with their box', async () => {

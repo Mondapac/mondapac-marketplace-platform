@@ -19,7 +19,7 @@ import { parseAssistantSeller, type AssistantSellerEntitlement } from '../domain
 import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
 import { parseReason } from '../domain/reason';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
-import { facadeOver } from '../../../../test/support/memberships-facade';
+import { facadeOf } from '../../../../test/support/memberships-facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
@@ -236,6 +236,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
           ),
       },
       audit,
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp,
       ids: new SequenceIdGenerator(clock),
       clock,
@@ -276,7 +277,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
     new EndOverride(gate, deps).execute(context, { overrideId, expectedVersion });
   const viewSeller = (sellerId: unknown = SELLER, context = admin()) =>
     new ViewSellerMembership(gate, deps).execute(context, { sellerId });
-  const facade = () => facadeOver(gate, deps);
+  const facade = () => facadeOf(gate, deps);
 
   describe('plans', () => {
     it('lists every registry plan with no entitlement (off, version 0) before any change', async () => {

@@ -10,7 +10,9 @@ import {
 
 interface Input {
   readonly draft?: unknown;
+  readonly popupId?: unknown;
   readonly page?: unknown;
+  readonly language?: unknown;
 }
 
 /**

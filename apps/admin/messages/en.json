@@ -146,7 +146,8 @@
       "marketing": "Marketing",
       "accounting": "Accounting",
       "cms": "CMS",
-      "audit-logs": "Audit Logs"
+      "audit-logs": "Audit Logs",
+      "memberships": "Memberships"
     },
     "wallet-credits": "Issue credit",
     "wallet-requests": "Credit approvals",
@@ -168,7 +169,10 @@
     "customer-attributions": "Suspicious attributions",
     "offer-reviews": "Offer reviews",
     "translations": "Translations",
-    "diet-reviews": "Diet reviews"
+    "diet-reviews": "Diet reviews",
+    "membership-programs": "Programs",
+    "membership-plans": "Plans",
+    "membership-library": "Library"
   },
   "home": {
     "title": "Dashboard",
@@ -3819,7 +3823,8 @@
         "body": "Text",
         "ctaLabel": "Button text",
         "dismissLabel": "Dismiss text",
-        "image-alt": "Image description"
+        "image-alt": "Image description",
+        "picture-description": "What the picture says"
       }
     },
     "slides": {
@@ -4577,6 +4582,7 @@
           "title-phone": "Choose the part for phones",
           "help": "The frame has the shape the site shows. Drag it, or move it with the arrow keys, to the part to keep.",
           "help-phone": "The frame has the shape of a phone picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "help-popup": "The frame is the whole popup. Drag it, or move it with the arrow keys, to the part to keep.",
           "frame": "Part to keep, starting {x}% across and {y}% down. Use the arrow keys to move it.",
           "size": "Frame size",
           "result": "The picture will be {width} × {height} px.",
@@ -5889,6 +5895,7 @@
         "not-seen": "Not seen for 7 days",
         "ends-soon": "Ends soon: {date}",
         "offer-extended": "Offer extended",
+        "no-translation": "No translation",
         "unknown": "Needs attention"
       },
       "list": {
@@ -6098,6 +6105,10 @@
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it.",
           "preview": "Preview",
+          "picture-desktop": "On desktops",
+          "picture-phone": "On phones",
+          "picture-both": "On desktops, and smaller on phones",
+          "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it."
         },
         "problem": {
@@ -6118,7 +6129,8 @@
           "target-invalid": "A page this popup is aimed at is not live in this Market any more, so nothing was approved. Change the pages and send it again.",
           "invalid": "The dates or pages saved with this draft are not valid. Ask the editor to fix them.",
           "generic": "This could not be done. Nothing was changed; try again.",
-          "target-not-served": "This popup is aimed at delivery areas, which the buyer site does not use yet, so nothing was changed. Remove the areas and send it again.",
+          "area-invalid": "A delivery area of this popup was removed, or the areas could not be checked now, so nothing was approved. Check the delivery areas and send it again.",
+          "target-not-served": "This popup is aimed at a delivery area saved in an old form, which the buyer site cannot use, so nothing was changed. Remove that area, pick it again by name and send the popup again.",
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute."
@@ -6163,6 +6175,10 @@
           "image": "Picture",
           "alt": "Picture description",
           "phoneImage": "Phone picture",
+          "picture": "Designed picture",
+          "picturePhone": "Phone picture",
+          "description": "What the picture says",
+          "link": "Picture opens",
           "alignment": "Alignment",
           "offer": "Offer",
           "devices": "Devices",
@@ -6208,6 +6224,11 @@
         "device-mobile": "Phone",
         "show-on": "Show on",
         "shown-on": "Shown on: {page}",
+        "language": "Language",
+        "translation": {
+          "none": "No {language} text yet — buyers see English.",
+          "some": "Some parts have no reviewed {language} text yet — buyers see those in English."
+        },
         "page": {
           "home": "Home page",
           "category": "A category",
@@ -6254,6 +6275,8 @@
         "not-live": "Not live yet",
         "pending-title": "Waiting for approval",
         "pending-body": "A second platform admin must approve this draft. Buyers keep seeing the live version until then, and saving a change withdraws the request.",
+        "no-translation-title": "Not fully translated",
+        "no-translation-body": "Buyers who read the site in another language see the untranslated parts in English. Add them under Translations in the Content section.",
         "form": "Popup",
         "read-only": "You can view popups but not change them.",
         "archived": "This popup is archived. It cannot be changed.",
@@ -6269,6 +6292,7 @@
         },
         "format": "Format",
         "format-fixed": "Format: {format} · chosen when the popup was created",
+        "format-picture": "Popup window, picture only",
         "format-help": {
           "modal": "A window in the middle of the page on a desktop, a bottom sheet on a phone.",
           "top-bar": "One line at the top of the page. For small messages."
@@ -6292,6 +6316,13 @@
         "decorative-help": "Screen readers skip it. The words say everything.",
         "alt": "Picture description",
         "alt-help": "What the picture shows, for people who cannot see it.",
+        "description": "What the picture says",
+        "description-help": "Type the words on the picture. People who cannot see it hear this, and it is the name of the popup and of its link.",
+        "linked": "The picture opens a page",
+        "linked-help": "The whole picture is the link. Turned off, the popup is only an announcement.",
+        "link-path": "Picture opens",
+        "not-now": "“Not now” text",
+        "not-now-help": "Small words under the picture that close the popup. Leave empty to show only the ✕.",
         "devices": "Devices",
         "devices-help": "Which devices see this popup.",
         "device": {
@@ -6301,7 +6332,7 @@
         },
         "audience-note": "Everyone sees it. Narrowing it to first-time or returning customers is planned.",
         "areas": "Delivery areas",
-        "areas-help": "Leave empty for every area.",
+        "areas-help": "Leave empty for every area. Otherwise only buyers whose Deliver to postcode is in a chosen area see it.",
         "pages": "Pages",
         "pages-help": "Never on the cart, checkout, sign-in, account or legal pages.",
         "subcategories": "Include subcategories",
@@ -6382,13 +6413,15 @@
           "areas-format": "One of these areas is not valid. Remove it.",
           "pages-count": "Choose at least one page, and at most {max} in all.",
           "pages-row": "One of these cannot be used. Remove it and choose again.",
-          "gone": "This picture is no longer in the library. Choose another one."
+          "gone": "This picture is no longer in the library. Choose another one.",
+          "shape": "This picture does not have the shape needed here. Upload it here, or choose another one.",
+          "picture-required": "Choose or upload the picture.",
+          "description-required": "Type what the picture says. Without it, some buyers cannot know what the popup is about.",
+          "link-path": "Choose what the picture opens: a page of this site, such as /offers. Or turn the link off."
         },
         "preview": "Preview",
-        "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
-        "areas-not-served-clear": "The buyer site does not use delivery areas yet, so a popup with areas cannot be approved. Remove them.",
         "not-served-title": "Buyers do not see this popup everywhere it is aimed",
-        "not-served-body": "The live version is aimed at delivery areas, which the buyer site does not use yet, so it is not seen. It cannot be resumed after a pause, and a new version must leave them out to be approved.",
+        "not-served-body": "The live version is aimed at a delivery area saved in an old form, which the buyer site cannot use. It cannot be resumed after a pause. Pick the area again by name and send a new version for approval.",
         "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
         "offer-missing-body": "Pick another offer or choose None, then send the new version for approval.",
         "sections": "Parts of this popup",
@@ -6480,8 +6513,6 @@
           "product": "Product",
           "address": "Address on this site"
         },
-        "area-unnamed": "Area {id}",
-        "not-on-site": "Not on the site yet",
         "pages-option": {
           "every": "Every page",
           "chosen": "Chosen pages"
@@ -6502,6 +6533,7 @@
         "categories-help": "A category you add includes its subcategories until you turn that off.",
         "summary": {
           "shown": "Shows on {pages}, on {devices}, {areas}.",
+          "old-areas": "Buyers do not see this popup: its delivery area was saved in an old form. Remove it and pick the area again by name.",
           "page": {
             "home": "the home page",
             "every-category": "every category page",
@@ -6520,8 +6552,7 @@
             "mobile": "phones only"
           },
           "areas": "{count, plural, =0 {in every area} one {in # delivery area} other {in # delivery areas}}",
-          "none": "No page is chosen yet, so buyers would not see this popup.",
-          "areas-not-served": "Buyers would not see this popup while it holds delivery areas. Remove them above."
+          "none": "No page is chosen yet, so buyers would not see this popup."
         },
         "picture": {
           "optional": "(optional)",
@@ -6542,6 +6573,23 @@
             "upload": "Upload a phone picture",
             "remove": "Remove phone picture",
             "help": "Shown on phones instead of the main picture. Phones show a wide strip of it, about 3.5 times as wide as high, so keep what matters in the middle. The description above serves both, so both must show the same thing."
+          },
+          "design": {
+            "title": "Designed picture",
+            "choose": "Choose a designed picture",
+            "choose-title": "Choose a designed picture",
+            "upload": "Upload a designed picture",
+            "remove": "Remove designed picture",
+            "help": "The whole popup, up to 480 px wide on the site. JPEG, PNG or WebP, at least 800 px wide, from square to 4:3; you choose the part to use before it is sent. Don’t write dates or prices that the offer doesn’t match."
+          },
+          "design-phone": {
+            "title": "Phone picture",
+            "choose": "Choose a phone picture",
+            "choose-title": "Choose a phone picture",
+            "upload": "Upload a phone picture",
+            "remove": "Remove phone picture",
+            "help": "Shown on phones instead. Tall (4:5), at least 640 px wide, with the same words on it.",
+            "missing": "Without a phone picture, phones show the designed picture smaller. Text may be too small on phones."
           }
         }
       },
@@ -6733,6 +6781,7 @@
           "category": "Category sale",
           "delivery": "Delivery notice",
           "announcement": "Announcement",
+          "picture": "Picture only",
           "blank": "Blank"
         },
         "template-help": {
@@ -6741,8 +6790,10 @@
           "category": "For one category and its subcategories, when the buyer scrolls.",
           "delivery": "No offer. Its button opens the delivery help page.",
           "announcement": "No offer: holiday hours, a new area or a new seller, on every page.",
+          "picture": "One designed picture, the whole picture is the link.",
           "blank": "An empty form."
         },
+        "not-top-bar": "Not for a top bar.",
         "words": {
           "welcome": {
             "eyebrow": "New here?",
@@ -6765,6 +6816,45 @@
             "button": "Shop now"
           }
         }
+      },
+      "translations": {
+        "label": "Translations:",
+        "open": "Translations",
+        "loading": "reading…",
+        "failed": "could not be read. Try again shortly.",
+        "no-languages": "the Market has no other language yet.",
+        "new": "save the popup first, then translate its words.",
+        "after-save": "the words are ready to translate shortly after a save. Open this page again in a moment.",
+        "after-approval": "the words are ready to translate shortly after the next approval.",
+        "no-access": "Translations: your role cannot translate texts.",
+        "language-state": "{language} {status}",
+        "status": {
+          "missing": "missing",
+          "draft": "draft",
+          "reviewed": "reviewed",
+          "needs-approval": "needs approval",
+          "changed": "English changed",
+          "obsolete": "no longer used"
+        },
+        "title": "Popup text in other languages",
+        "kind": {
+          "eyebrow": "Small line above the headline",
+          "headline": "Headline",
+          "body": "Text",
+          "button": "Button label",
+          "dismiss": "“No thanks” text",
+          "alt": "Picture description",
+          "description": "What the picture says"
+        },
+        "english": "English:",
+        "add": "Add a translation",
+        "second-person": "A second person approves it",
+        "buyers-note": "Buyers see English until a translation is reviewed. The offer amount and its terms are translated by the site itself.",
+        "unsaved": "These are the saved words. Save the draft to translate your changes.",
+        "unsaved-approved": "These are the live words. Words you change are translated after approval.",
+        "all-translations": "All texts in Content › Translations",
+        "cancel": "Cancel",
+        "save": "Save translations"
       }
     },
     "pages": {
@@ -6926,7 +7016,8 @@
           "done": "File downloaded",
           "too-large": "More than {max} pages match. Narrow the filter and export again.",
           "unavailable": "The file could not be made. Try again in a moment."
-        }
+        },
+        "template-membership": "Plan page"
       },
       "new": {
         "title": "New page",
@@ -7274,7 +7365,20 @@
           "columns-help": "Two columns show only in a section as wide as the page.",
           "align": "Text alignment",
           "backdrop": "Background picture",
-          "tone-help": "A colour of the site, never a free one."
+          "tone-help": "A colour of the site, never a free one.",
+          "programId": "Program",
+          "planIds": "Plans",
+          "featuredPlanId": "Recommended plan",
+          "rows": "Rows",
+          "benefitCount": "Benefits on each card",
+          "benefitCount-help": "From {min} to {max}. Leave it empty to show all.",
+          "show": "Show",
+          "signedOutText": "Text for people who are not signed in",
+          "signedInText": "Text for signed-in members",
+          "start": "Number at the start",
+          "start-help": "Orders for a buyer program, monthly sales for a seller program.",
+          "max": "Highest number",
+          "max-help": "The most a visitor can choose in the calculator."
         },
         "option": {
           "icon": {
@@ -7350,6 +7454,10 @@
           "columns": {
             "1": "One column",
             "2": "Two columns"
+          },
+          "show": {
+            "all": "Every row",
+            "differences": "Only what differs between plans"
           }
         },
         "module": {
@@ -7365,7 +7473,11 @@
           "faq": "FAQ",
           "brand-header": "Brand header",
           "product-spotlight": "Product spotlight",
-          "tiles": "Tiles"
+          "tiles": "Tiles",
+          "plan-cards": "Plan cards",
+          "plan-comparison": "Plan comparison",
+          "my-membership": "My membership",
+          "plan-calculator": "Plan calculator"
         },
         "slot": {
           "hero": "Hero",
@@ -7563,13 +7675,49 @@
             "type": "Use a JPEG, PNG or WebP picture.",
             "too-large": "This picture is too large. Use one under 25 MB.",
             "too-small": "This picture is too small. Use one at least 960 px wide.",
-            "too-small-width": "This picture is {width} px wide. Use one at least 960 px wide.",
+            "too-small-width": "This picture is {width} px wide. Use one at least {min} px wide.",
             "too-many-pixels": "This picture has too many pixels. Use a smaller one.",
             "unreadable": "This file could not be read as a picture.",
             "need-main": "Choose the main picture first.",
             "denied": "You don’t have permission to upload pictures.",
             "other": "The picture could not be uploaded. Try again."
           }
+        },
+        "summary-no-program": "No program chosen yet",
+        "plans": {
+          "loading": "Loading programs",
+          "failed": "The programs could not be loaded.",
+          "retry": "Try again",
+          "program": "Program",
+          "program-choose": "Choose a program",
+          "program-gone": "A program that is no longer available",
+          "program-off": "{name} (off)",
+          "program-help": "Prices, rates and benefits come from this program. They are never typed here.",
+          "program-off-help": "This program is off. Buyers see this module once the program is switched on.",
+          "program-none": "There is no program yet. Make one in the plan builder first.",
+          "program-none-buyer": "There is no buyer program yet. Make one in the plan builder first.",
+          "plans": "Plans",
+          "plans-help": "Tick the plans to show and set their order. Tick none to show every plan.",
+          "plans-none": "This program has no plan yet.",
+          "plan-gone": "A plan that is no longer available",
+          "plan-unpublished": "Not published. Buyers don’t see it yet.",
+          "featured": "Recommended plan",
+          "featured-none": "None",
+          "featured-help": "Its card stands out from the others.",
+          "rows": "Rows",
+          "rows-help": "Tick the benefits to compare. Tick none to compare them all.",
+          "rows-none": "This program has no benefit to compare yet.",
+          "benefit": {
+            "assistant-seller": "Seller assistant",
+            "catalog-photo-studio": "Photo studio"
+          },
+          "error-not-found": "This is no longer available. Choose another one.",
+          "error-needs-buyer-program": "Choose a buyer program for this module.",
+          "error-unavailable": "The programs could not be checked. Try again.",
+          "error-required": "Choose a program first.",
+          "error-other": "This value is not accepted.",
+          "price-title": "A price or percentage is typed in the text",
+          "price-body": "This number will not change when the plan changes. Prices, rates and benefits already come from the program, so it is safer to take it out of the text."
         }
       },
       "settings": {
@@ -7761,7 +7909,12 @@
         "waiting-keep": "Keep the schedule",
         "waiting-keep-help": "The scheduled version still goes live at its time, over what you publish now.",
         "waiting-cancel": "Cancel the schedule",
-        "waiting-required": "Choose what happens to the schedule."
+        "waiting-required": "Choose what happens to the schedule.",
+        "error-needs-program": "A plan module has no program. Choose one in its settings, then publish.",
+        "error-needs-buyer-program": "My membership needs a buyer program. Choose one in its settings, then publish.",
+        "error-programs-unavailable": "The programs could not be checked. Try again.",
+        "error-too-many-programs": "This page shows more than 4 programs. Remove one, then publish.",
+        "error-plan-gone": "A plan module shows a program or plan that is no longer available. Choose another one in its settings, then publish."
       },
       "schedule": {
         "waiting": "Scheduled: draft v{version} goes live on {when}.",
@@ -8749,11 +8902,13 @@
       "uploaded": "Uploaded pictures",
       "ready": "Ready-made pictures",
       "empty": "No picture has been uploaded yet.",
+      "empty-shape": "No picture of this shape has been uploaded yet.",
       "loading": "Loading pictures…",
       "failed": "The uploaded pictures could not be loaded.",
       "retry": "Try again",
       "more": "Show more",
       "no-browse": "You can choose a ready-made picture. Seeing the uploaded ones needs permission to view slides.",
+      "no-browse-shape": "Seeing the uploaded pictures needs permission to view slides.",
       "cancel": "Cancel",
       "use": "Use this picture"
     }
@@ -9663,7 +9818,9 @@
           "scope": "Scope",
           "categoryId": "Category",
           "photo": "Photo status",
-          "brandId": "Brand"
+          "brandId": "Brand",
+          "brandState": "Brand",
+          "brandTextKey": "Brand"
         }
       },
       "sort": {
@@ -9937,6 +10094,18 @@
           "resume": "{name} activated.",
           "delete": "{name} deleted."
         }
+      },
+      "brand": {
+        "without": "Without a brand",
+        "option": {
+          "none": "No brand typed",
+          "unlinked": "Typed, not linked"
+        },
+        "chip": {
+          "none": "not typed",
+          "unlinked": "typed, not linked"
+        },
+        "typed": "“{name}”, not linked"
       }
     },
     "import": {
@@ -17692,7 +17861,16 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "unavailable": "The service is unavailable. Nothing was saved. Try again in a moment.",
       "unknown": "Something went wrong. Nothing was saved.",
-      "alias-limit": "A brand has at most 20 other spellings. Remove one first."
+      "alias-limit": "A brand has at most 20 other spellings. Remove one first.",
+      "language-off": "A language was turned off in Settings › Languages, so its text was not saved and is back as it was. Save again to save the rest.",
+      "products-choice": "This brand has products now. Choose what happens to them.",
+      "restore-merged": "This brand was merged. Undo its merge to bring it back.",
+      "proposal-limit": "This seller already has 5 proposals waiting. Decide one of them first.",
+      "merge-gone": "This merge no longer exists.",
+      "merge-undone": "This merge was already undone.",
+      "undo-expired": "The 30 days to undo this merge are over.",
+      "later-merge": "Undo the later merge first: the brand that took these products was merged into another one since.",
+      "merge-not-current": "The brand changed since this merge, so it cannot be undone."
     },
     "more": "Load more",
     "more-error": "More brands could not be loaded. Try again.",
@@ -17736,8 +17914,7 @@
       "saved": "{name} was saved.",
       "approve": "{name} is approved and live.",
       "reject": "The proposal {name} was turned down.",
-      "archive": "{name} was archived.",
-      "merged": "{count, plural, one {# brand was} other {# brands were}} merged into {name}. {moved, plural, one {# product moved.} other {# products moved.}}"
+      "archive": "{count, plural, one {{name} was archived.} other {# brands were archived.}}"
     },
     "form": {
       "name": "Name",
@@ -17761,7 +17938,9 @@
         "alt-required": "Describe the logo.",
         "alt-long": "The description is too long (200 characters at most).",
         "refused": "The server did not accept this value.",
-        "blocked-term": "This text has a word that is not allowed. Change the wording."
+        "blocked-term": "This text has a word that is not allowed. Change the wording.",
+        "seo-long": "The text is too long for a search result.",
+        "english-only": "Write this in English letters only."
       },
       "reload": "Reload"
     },
@@ -17774,20 +17953,30 @@
       },
       "reject": {
         "title": "Turn down {name}?",
-        "body": "The proposal is archived and its page stays off the site. Products keep the brand they have.",
+        "body": "The proposal is archived and its page stays off the site. Any products that point at it are left without a brand.",
         "yes": "Turn down proposal",
-        "cancel": "Cancel"
-      },
-      "archive": {
-        "title": "Archive {name}?",
-        "body": "The brand page stops answering. Products keep their brand. To fold it into another brand, merge instead.",
-        "yes": "Archive brand",
         "cancel": "Cancel"
       },
       "reason": {
         "label": "Reason",
         "optional": "optional",
-        "help": "One line, up to 500 characters. It is kept with the brand."
+        "help": "One line, up to 500 characters. It is kept with the brand.",
+        "help-seller": "Up to 500 characters. The seller reads it in the email and beside the proposal.",
+        "presets": {
+          "label": "Ready reasons",
+          "already-listed": {
+            "name": "Already listed",
+            "text": "This brand is already in the brand list, perhaps with a slightly different spelling."
+          },
+          "not-a-brand": {
+            "name": "Not a brand name",
+            "text": "It looks like a product name or a description. The brand list holds only names that a maker puts on its products."
+          },
+          "not-enough-detail": {
+            "name": "Not enough detail",
+            "text": "We could not confirm this brand from the details given. Please propose it again with the full brand name, the origin country and a short summary."
+          }
+        }
       }
     },
     "queue": {
@@ -17797,25 +17986,17 @@
       "intro": "These brand values look like one brand:",
       "products": "{count, plural, one {# product} other {# products}}",
       "view-only": "Your role can read this list but not merge brands.",
-      "target": "Merge into",
-      "merge": "Merge {count} into {name}",
+      "merge": "Merge…",
       "keep-apart": "Not the same",
       "alias-note": "The old values are kept as other spellings so search still finds them.",
-      "merged": "{count, plural, one {# value was} other {# values were}} merged into {name}. {moved, plural, one {# product moved.} other {# products moved.}}",
       "kept": "These brands will stay apart.",
-      "cancel": "Cancel",
-      "confirm-title": "Merge into {name}?",
-      "confirm-yes": "{count, plural, one {Merge # value} other {Merge # values}}",
-      "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as other spellings.",
       "sellers": "{count, plural, one {# seller} other {# sellers}}",
-      "logo-alt": "Logo of {name}",
-      "target-help": "Usually the live brand of this group with the most products. Any live brand can be picked."
+      "logo-alt": "Logo of {name}"
     },
     "bulk": {
       "reason": {
         "label": "Reason",
-        "optional": "optional",
-        "help": "One line, up to 500 characters. It is kept with each brand."
+        "optional": "optional"
       },
       "approve": {
         "title": "{count, plural, one {Approve {name}?} other {Approve # brands?}}",
@@ -17824,20 +18005,17 @@
       },
       "turn-down": {
         "title": "{count, plural, one {Turn down {name}?} other {Turn down # proposals?}}",
-        "body": "The proposals are archived and their pages stay off the site. Products keep the brand they have. Only proposals are turned down; live brands are skipped.",
-        "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}"
-      },
-      "archive": {
-        "title": "{count, plural, one {Archive {name}?} other {Archive # brands?}}",
-        "body": "The brand pages stop answering. Products keep their brand. To fold a brand into another one, merge instead.",
-        "confirm": "{count, plural, one {Archive brand} other {Archive # brands}}"
+        "body": "The proposals are archived and their pages stay off the site. Any products that point at them are left without a brand. Only proposals are turned down; live brands are skipped.",
+        "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}",
+        "reason-help": "Up to 500 characters. The sellers who proposed these brands read it in the email and beside the proposal."
       },
       "merge": {
-        "title": "{count, plural, one {Merge {name} into another brand?} other {Merge # brands into one?}}",
-        "body": "{count, plural, one {{name} is archived, its products move to the brand you pick, and its name stays as another spelling so search still finds it.} other {The ticked brands are archived, their products move to the brand you pick, and their names stay as other spellings so search still finds them.}}",
-        "confirm": "{count, plural, one {Merge brand} other {Merge # brands}}",
-        "target": "Merge into",
-        "help": "A live brand. Type its name or another spelling."
+        "title": "{count, plural, =0 {Merge brands} one {Merge {name} into another brand?} other {Merge # brands into one?}}",
+        "body": "{count, plural, =0 {Pick the brand to keep.} one {{name} is archived and its products move to the brand you keep.} other {These brands are archived and their products move to the brand you keep.}}",
+        "confirm": "{count, plural, =0 {Merge brand} one {Merge brand} other {Merge # brands}}",
+        "target": "Brand to keep",
+        "help": "A live brand. Type its name or another spelling.",
+        "too-many": "Choose up to {max} brands at a time."
       },
       "set-origin": {
         "title": "{count, plural, one {Set the origin country of {name}?} other {Set the origin country of # brands?}}",
@@ -17851,7 +18029,8 @@
         "not-draft": "{count, plural, one {# brand is not a proposal and was left as it is.} other {# brands are not proposals and were left as they are.}}",
         "archived": "{count, plural, one {# brand is already archived.} other {# brands are already archived.}}",
         "itself": "A brand cannot be merged into itself.",
-        "alias-taken": "{count, plural, one {# brand could not be merged because a name it carries belongs to another brand.} other {# brands could not be merged because a name they carry belongs to another brand.}}"
+        "alias-taken": "{count, plural, one {# brand could not be merged because a name it carries belongs to another brand.} other {# brands could not be merged because a name they carry belongs to another brand.}}",
+        "products-choice": "{count, plural, one {# brand got products meanwhile and was left as it is. Archive it again to choose what happens to them.} other {# brands got products meanwhile and were left as they are. Archive them again to choose what happens to them.}}"
       }
     },
     "not-set": "Not set",
@@ -17875,13 +18054,15 @@
           "onlyWithoutLogo": "Logo",
           "onlyWithoutProducts": "Products",
           "onlyProposedBySellers": "Proposed by",
-          "created": "Created"
+          "created": "Created",
+          "missingLocale": "Missing text in"
         },
         "value": {
           "onlyWithoutLogo": "Missing",
           "onlyWithoutProducts": "None published",
           "onlyProposedBySellers": "A seller"
-        }
+        },
+        "turned-off": "{language} (turned off)"
       },
       "sort": {
         "by": "Sort by",
@@ -17909,9 +18090,11 @@
       "sorted": "Sorted by {field}, {order}",
       "col": {
         "brand": "Brand",
+        "similar": "Similar",
         "products": "Products",
         "sellers": "Sellers",
         "aliases": "Other spellings",
+        "translations": "Translations",
         "origin": "Origin",
         "status": "Status",
         "updated": "Updated"
@@ -17954,7 +18137,8 @@
         "approve": "Approve…",
         "merge": "Merge into…",
         "archive": "Archive…",
-        "reject": "Turn down…"
+        "reject": "Turn down…",
+        "restore": "Restore…"
       },
       "bulk": {
         "button": "Bulk action",
@@ -17980,6 +18164,7 @@
         "pending": "Preparing the file",
         "done": "File downloaded",
         "too-large": "More than {max} brands match. Narrow the filter and export again.",
+        "too-large-similar": "The file was not made: {total, number} proposals match, and the Similar column can be exported for at most {max, number} at a time. Narrow the filter, or hide the Similar column and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
       },
       "no-logo": "No logo",
@@ -17988,6 +18173,12 @@
         "onlyWithoutLogo": "Without logo",
         "onlyWithoutProducts": "No products",
         "onlyProposedBySellers": "From sellers"
+      },
+      "translations": "{done} of {total}",
+      "similar": {
+        "none": "No similar brand",
+        "others": "+{count, number}",
+        "others-label": "and {count, number} more"
       }
     },
     "page": {
@@ -18054,12 +18245,12 @@
         "title": "Status",
         "status": "Status",
         "created": "Created",
+        "merged-into": "Merged into",
         "updated": "Last changed"
       },
       "archived": "This brand is archived. It cannot be changed.",
-      "merged": "This brand was merged into {name}. It cannot be changed.",
+      "merged": "This brand was merged into <link>{name}</link>. Its page on the site forwards there.",
       "reload": "Show the latest version",
-      "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again.",
       "tabs": "Brand page sections",
       "tab": {
         "details": "Details",
@@ -18072,12 +18263,65 @@
       "tab-unsaved": ", unsaved changes",
       "tab-errors": "{count, plural, one {, # mistake} other {, # mistakes}}",
       "translations": {
-        "source-language": "English",
-        "source": "Source",
-        "help": "The site shows this text in every language."
+        "help": "Languages come from Settings › Languages. A new language shows here as Missing.",
+        "languages-failed": "Languages could not be loaded",
+        "languages-failed-help": "You can read the saved translations here, by language code, but not change them. The source text and the other sections can still be edited.",
+        "languages-loading": "Loading…",
+        "search": "Search languages",
+        "filters": "Show only",
+        "filter-count": "{status} ({count})",
+        "table": "Short description by language",
+        "col": {
+          "language": "Language",
+          "text": "Short description",
+          "status": "Status",
+          "changed": "Changed",
+          "action": "Action"
+        },
+        "status": {
+          "source": "Source",
+          "translated": "Translated",
+          "missing": "Missing",
+          "needs-update": "Needs update"
+        },
+        "default": "Default",
+        "draft-language": "Draft language",
+        "source-text": "Source text",
+        "no-text": "No text yet",
+        "has-mistake": "Has a mistake",
+        "no-match": "No language matches.",
+        "turned-off": "Turned off ({count})",
+        "turned-off-help": "This language is turned off in Settings › Languages. Its text is kept and cannot be changed.",
+        "edit": "Edit",
+        "add": "Add",
+        "view": "View",
+        "edit-name": "Edit {language}",
+        "add-name": "Add {language}",
+        "view-name": "View {language}",
+        "will-need-update": "{count, plural, one {# translation} other {# translations}} will need an update.",
+        "editor": "Short description",
+        "close": "Close",
+        "source-of": "Source text ({language})",
+        "changed": "Changed",
+        "no-source": "No text yet.",
+        "source-changed": "The {language} text changed after this translation was made.",
+        "source-unsaved": "The {language} text has unsaved changes. Save the page first, then you can keep this translation as it is.",
+        "source-help": "The other languages are translated from this text.",
+        "field": "Short description in {language}",
+        "counter": "{count} / {max}",
+        "still-correct": "Still correct",
+        "confirmed": "Marked as correct. Save the page to keep it.",
+        "done": "Done",
+        "done-next": "Done and next missing"
       },
       "seo": {
-        "automatic": "The site makes the search title and description from the brand name and its short description. Roughly how a search result looks:",
+        "help": "In English only: the site has one address for every language. Leave a field empty for the automatic text.",
+        "title": "Search title",
+        "description": "Search description",
+        "noindex": "Hide from search engines",
+        "noindex-help": "Buyers still find the brand on the site. Google and others are asked to leave its page out.",
+        "preview": "Preview in Google",
+        "preview-hidden": "Hidden: the page will not show in search results.",
         "no-name": "Brand name",
         "no-description": "No short description yet."
       },
@@ -18089,16 +18333,19 @@
         "count": "{done} of {total} done",
         "short": "Ready: {done} of {total}",
         "see-missing": "See what’s missing",
-        "search-auto": "Search text: automatic",
         "done": {
           "logo": "Logo",
           "header": "Header image",
-          "description": "English description"
+          "description": "{known, select, yes {{language} description} other {Short description}}",
+          "translations": "Translations: {done} of {total}",
+          "search": "Search title"
         },
         "missing": {
           "logo": "No logo yet",
           "header": "No header image yet",
-          "description": "No English description yet"
+          "description": "{known, select, yes {No {language} description yet} other {No short description yet}}",
+          "translations": "Translations: {done} of {total}",
+          "search": "Search title not set (automatic text used)"
         }
       },
       "header": {
@@ -18108,6 +18355,42 @@
         "copy-link": "Copy link to brand page",
         "copied": "Link copied.",
         "copy-failed": "The link could not be copied."
+      },
+      "created-rest-left": "The brand was created. The rest of the page is not saved yet: fix it and save again.",
+      "tab-translations": "Translations {done} of {total}",
+      "focus": {
+        "label": "Point that stays in view",
+        "help": "Click the picture, or focus the ring and use the arrow keys (Shift moves it further). Solid frame: computer. Dashed frame: phone.",
+        "frames": "Solid frame: computer. Dashed frame: phone.",
+        "x": "From the left (%)",
+        "y": "From the top (%)",
+        "preview": {
+          "computer": "On a computer",
+          "phone": "On a phone"
+        }
+      },
+      "merged-proposal": "This proposal was merged into <link>{name}</link>.",
+      "another-brand": "another brand",
+      "archived-restore": "This brand is archived. Restore it to change it.",
+      "similar": {
+        "title": "Similar brands ({count, number})",
+        "title-plain": "Similar brands",
+        "help": "Live brands with a name like this one. If the seller means one of them, use it instead of approving a second brand.",
+        "none": "No live brand has a name like this one.",
+        "loading": "Looking for similar brands",
+        "failed": "The similar brands could not be read.",
+        "products": "{count, plural, =0 {No published products} one {# published product} other {# published products}}",
+        "why": {
+          "same-name": "same name",
+          "close-spelling": "{letters, plural, one {one letter apart} other {# letters apart}}",
+          "one-word": "one word more or less",
+          "same-start": "similar start"
+        },
+        "alias": "other spelling “{alias}”",
+        "use": "Use this brand…",
+        "use-label": "Use this brand… {name}",
+        "more": "{count, plural, one {# more live brand is similar.} other {# more live brands are similar.}}",
+        "save-first": "Save or discard your changes first."
       }
     },
     "unlinked": {
@@ -18199,6 +18482,7 @@
           "for": "Actions for {name}",
           "link": "Link to brand…",
           "create": "Create brand…",
+          "products": "View products",
           "open-closest": "Open {name}",
           "ignore": "Ignore",
           "unignore": "Stop ignoring"
@@ -18261,7 +18545,8 @@
         "aliases-changed": "Spellings changed",
         "merge-dismissed": "Not a duplicate",
         "merged-into": "Merged into another brand",
-        "merge-undone": "Merge undone"
+        "merge-undone": "Merge undone",
+        "restored": "Restored"
       },
       "summary": {
         "created": "New brand",
@@ -18277,6 +18562,8 @@
         "merged-into": "Merged into another brand and archived",
         "merge-undone-source": "The merge that archived this brand was undone",
         "merge-undone-target": "A brand merged into this one was taken out again",
+        "restored": "Back from the archive",
+        "restored-draft": "Back under review",
         "kept-apart": "Kept apart from {others, plural, one {# similar brand} other {# similar brands}}"
       },
       "part": {
@@ -18284,7 +18571,10 @@
         "slug": "Page address",
         "summary": "Short description",
         "originCountry": "Country of origin",
-        "pictures": "Logo or header"
+        "pictures": "Logo or header",
+        "headerFocus": "Header focus point",
+        "seo": "Search text",
+        "translations": "Translations"
       },
       "fact": {
         "status": "Status",
@@ -18297,6 +18587,9 @@
         "products-linked": "Products linked",
         "products-back": "Products back",
         "products-kept": "Products not moved back",
+        "products-unlinked": "Products left without a brand",
+        "spellings-freed": "Spellings set free",
+        "spellings-back": "Spellings back",
         "group-size": "Brands in the group",
         "time": "Time"
       },
@@ -18312,10 +18605,102 @@
       "failed": "The history could not be loaded.",
       "retry": "Try again",
       "load-more": "Show older",
-      "more-failed": "Older changes could not be loaded. Try again."
+      "more-failed": "Older changes could not be loaded. Try again.",
+      "merge": {
+        "into": "Merged into <link>{name}</link>.",
+        "from": "<link>{name}</link> was merged into this brand.",
+        "undone": "Undone on {date}.",
+        "blocked": "Undo the later merge of {name} first."
+      }
     },
     "new-short": "New",
-    "more-pages": "More brand pages"
+    "more-pages": "More brand pages",
+    "impact": {
+      "title": "What happens",
+      "loading": "Working out what would change",
+      "failed": "What this merge would change could not be read. Nothing was merged.",
+      "retry": "Try again",
+      "products": "{products, plural, one {# product} other {# products}} from {sellers, plural, one {# seller} other {# sellers}} in this Market {products, plural, one {moves} other {move}} to {name}.",
+      "no-products": "No products in this Market move.",
+      "spellings": "{count, plural, one {{names} is kept as another spelling, so search still finds it.} other {{names} are kept as other spellings, so search still finds them.}}",
+      "and-more": "{names} and {count, number} more",
+      "duplicates": "{count, plural, one {# entry in Duplicates is closed.} other {# entries in Duplicates are closed.}}",
+      "content": "On the site, {parts} will show {name}.",
+      "sliders": "{count, plural, one {# slider} other {# sliders}}",
+      "showcases": "{count, plural, one {# showcase} other {# showcases}}",
+      "menu": "the brand page’s own menu",
+      "content-unknown": "The sliders, showcases and menus that name these brands could not be read. Any that do will show {name}.",
+      "forward": "{from} forwards to {to}.",
+      "forward-many": "{count, plural, one {# brand page forwards} other {# brand pages forward}} to {to}.",
+      "repeat": "{names}: merged already in another Market. Only this Market’s products move now.",
+      "undo": "You can undo this for {days, plural, one {# day} other {# days}}.",
+      "skipped": "{count, plural, one {{names} is already archived and is left out.} other {{names} are already archived and are left out.}}",
+      "proposal-products": "Published products with no brand that name {names} are linked to {name}."
+    },
+    "undo": {
+      "action": "Undo",
+      "merged": "{count, plural, one {Merged into {name}} other {# brands merged into {name}}} · {moved, plural, one {# product moved} other {# products moved}}",
+      "running": "{count, plural, one {Undoing the merge…} other {Undoing # merges…}}",
+      "done": "Merge undone. {name} has {back, plural, one {# product} other {# products}} back.",
+      "done-kept": "{kept, plural, one {# product stays} other {# products stay}} with {target}.",
+      "done-other-market": "{name} stays archived until the other Market undoes the merge too.",
+      "done-many": "{count, number} merges undone. {back, plural, one {# product is} other {# products are}} back.",
+      "some-failed": "{done, number} of {count, number} merges undone",
+      "open": "Undo merge…",
+      "open-for": "Undo merge of {name}…",
+      "open-later": "Open the later merge",
+      "title": "Undo the merge of {source} into {target}?",
+      "body": "{source} comes back as it was before the merge, with its name, spellings and page address. The sliders, showcases and menus that changed name it again.",
+      "returnable": "{back, number} of {total, plural, one {# product} other {# products}} can come back.",
+      "returnable-kept": "{kept, plural, one {# was published again since and stays with {target}.} other {# were published again since and stay with {target}.}}",
+      "returnable-none": "No products moved with this merge.",
+      "returnable-unknown": "Its products come back, except any that were published again since: those stay with {target}.",
+      "until": "Undo until {date}.",
+      "yes": "Undo merge",
+      "cancel": "Cancel",
+      "merged-by": "Merged by {name}, {date}",
+      "merged-in": "Merged into this brand",
+      "more-in-history": "{count, plural, one {# more in History.} other {# more in History.}}",
+      "load-failed": "The details of the merge could not be loaded.",
+      "no-record": "This merge is older than Undo, so it cannot be undone.",
+      "blocked": "Undo the later merge first: <link>{name}</link> was merged into another brand since.",
+      "expired": "The 30 days to undo this merge are over.",
+      "not-here": "This merge moved no products in this Market, so there is nothing to undo here.",
+      "undone-here": "This Market’s part is undone. The brand stays archived until the other Market undoes its part too."
+    },
+    "restore": {
+      "title": "Restore {name}?",
+      "body": "{name} will be active again and its page comes back to the site, with the spellings it had.",
+      "body-proposed": "{name} was never approved, so it goes back to Proposed and waits for a decision.",
+      "products": "Products left without a brand do not come back by themselves. Their typed names wait in Unlinked names.",
+      "yes": "Restore brand",
+      "cancel": "Cancel",
+      "refused": "Can’t restore",
+      "taken-spelling": "“{taken}” is now a spelling of <link>{other}</link>. Remove it there first, then restore this brand.",
+      "taken-name": "“{taken}” is now the name of <link>{other}</link>. This brand can’t come back while that brand has the name.",
+      "done": "{name} restored.",
+      "done-proposed": "{name} is back under Proposed.",
+      "done-names": "{count, plural, one {# typed name waits} other {# typed names wait}} in Unlinked names.",
+      "open": "Open"
+    },
+    "archive": {
+      "title": "{count, plural, =0 {Archive brands?} one {Archive {name}?} other {Archive # brands?}}",
+      "body": "{count, plural, one {It has no products in this Market. Its page leaves the site.} other {They have no products in this Market. Their pages leave the site.}}",
+      "body-products": "{count, plural, one {It has} other {They have}} {products, plural, one {# product} other {# products}} from {sellers, plural, one {# seller} other {# sellers}} in this Market. {count, plural, one {Its page leaves the site.} other {Their pages leave the site.}}",
+      "body-page": "{count, plural, one {Its page leaves the site.} other {Their pages leave the site.}}",
+      "nothing": "The ticked brands are archived already.",
+      "question": "What happens to the products?",
+      "move": "Move them to another brand…",
+      "move-help": "Opens Merge. You can undo for 30 days.",
+      "leave": "Leave them without a brand",
+      "leave-help": "Their typed names show in Unlinked names, ready to link again.",
+      "reason-help": "{count, plural, one {One line, up to 500 characters. It is kept with the brand.} other {One line, up to 500 characters. It is kept with each brand.}}",
+      "choose": "Choose a brand…",
+      "confirm": "{count, plural, =0 {Archive brand} one {Archive brand} other {Archive # brands}}",
+      "loading": "Counting the products",
+      "failed": "The products could not be counted. Nothing was archived.",
+      "retry": "Try again"
+    }
   },
   "reviews-moderation": {
     "title": "Reviews",
@@ -20465,7 +20850,7 @@
       "group": "Group",
       "group-placeholder": "Choose a group",
       "synonyms": "Synonyms",
-      "synonyms-help": "Other words buyers search for, such as barbecue for BBQ.",
+      "synonyms-help": "Other words buyers search for, such as barbecue for BBQ. Search finds the products with this tag by them.",
       "synonyms-in": "Synonyms in {language}",
       "synonym-label": "Synonym {n} ({language})",
       "remove-synonym": "Remove synonym {n}",
@@ -20475,13 +20860,13 @@
       "synonyms-count": "{count} / {max}",
       "synonyms-limit": "Up to {max} synonyms per language.",
       "intro": "Intro",
-      "intro-help": "Shown on the tag's page. Written in {language} by a person; no links.",
+      "intro-help": "Not shown to buyers yet: the site has no tag pages. Written in {language} by a person; no links.",
       "optional": "optional",
       "slug": "Address",
-      "slug-help": "Part of the page address. Leave empty to build it from the name. It cannot be changed later.",
+      "slug-help": "Kept for a future tag page; buyers do not see it yet. Leave empty to build it from the name. It cannot be changed later.",
       "slug-locked": "The address is fixed after creation.",
       "active": "Active",
-      "active-help": "An archived tag is not offered to sellers.",
+      "active-help": "An archived tag is not offered to sellers, and buyers no longer find products by its words.",
       "cancel": "Cancel",
       "create": "Create tag",
       "save": "Save",
@@ -20528,7 +20913,7 @@
       "unknown-product": "No product code",
       "cancel": "Cancel",
       "name": "Tag name",
-      "name-help": "Shown to shoppers in the default language ({language}).",
+      "name-help": "In the default language ({language}). Buyers find products with this tag by it in search.",
       "group-label": "Group",
       "group-choose": "Choose a group",
       "group": {
@@ -20537,7 +20922,7 @@
         "use": "Use"
       },
       "slug": "Slug",
-      "slug-help": "Used in addresses and filters. Letters, digits and hyphens.",
+      "slug-help": "Kept for a future tag page; buyers do not see it yet. Letters, digits and hyphens.",
       "slug-bad": "Use lower case letters, digits and single hyphens.",
       "map-to": "Existing tag",
       "map-placeholder": "Search tags",
@@ -22255,7 +22640,8 @@
         "dailySpendCapUsd": "Enter an amount from 0.00 to {max}, with at most 2 decimals.",
         "reason": "Enter a reason of 1 to {max} characters.",
         "ends-on": "Choose the day the override ends."
-      }
+      },
+      "draft-stale": "Someone else saved this draft after you opened it. Your changes are not saved. Load the latest draft and make them again."
     },
     "photo": {
       "section": "Photo studio",
@@ -22293,6 +22679,271 @@
       },
       "error": {
         "count": "Enter a whole number from 0 to {max, number}."
+      }
+    },
+    "builder": {
+      "programs": "Programs",
+      "plans": "Plans",
+      "library": "Library",
+      "plan": "Plan",
+      "conditions": "Conditions",
+      "unavailable": "This page could not be loaded. Try again later.",
+      "programs-empty": "No programs yet",
+      "plans-empty": "No plans yet",
+      "levels-empty": "{audience, select, buyer {No levels yet} other {No plans yet}}",
+      "parts": "Parts",
+      "draft": "Draft",
+      "on": "On",
+      "off": "Off",
+      "none": "None",
+      "edit": "Edit",
+      "cancel": "Cancel",
+      "choose": "Choose",
+      "and": "and",
+      "or": "or",
+      "everyone": "Everyone",
+      "edit-name": "Edit {name}",
+      "remove": "Remove {name}",
+      "open-plan": "Open {name}",
+      "load-latest": "Load the latest",
+      "save": "Save draft",
+      "saved": "Draft saved",
+      "next": "Next: {part}",
+      "tab-dirty": ", unsaved changes",
+      "tab-errors": ", {count, plural, one {# mistake} other {# mistakes}}",
+      "available": "Available",
+      "not-available": "Not available yet",
+      "already-in-plan": "Already in this plan",
+      "not-live": "Not live",
+      "version": "Version {number}",
+      "no-plan": "No plan",
+      "no-limit": "No limit",
+      "empty-no-limit": "Empty: no limit",
+      "retired": "This plan is retired. You can see it but not change it.",
+      "program-retired": "This program is retired. You can see it but not change it.",
+      "view-only": {
+        "title": "View only",
+        "body": "You can see plans and their drafts. Changing them needs the permission to edit membership drafts."
+      },
+      "stale-basis": "{basis, plural, =0 {This draft was made before the live version {live}.} other {This draft was made from version {basis}. Version {live} is live now.}} Check it before you go on.",
+      "state": {
+        "never-live": "Not live yet.",
+        "live": "Live version: {number}, since {date}.",
+        "draft": "Draft saved. {live}",
+        "no-draft": "No draft. {live}"
+      },
+      "status": {
+        "retired": "Retired"
+      },
+      "audience-name": {
+        "buyer": "Buyers",
+        "seller": "Sellers"
+      },
+      "levels": "{audience, select, buyer {Levels} other {Plans}}",
+      "add-level": "{audience, select, buyer {Add level} other {Add plan}}",
+      "add-plan": "Add plan",
+      "add-plan-to": "Add plan to {program}",
+      "col": {
+        "program": "Program",
+        "for": "For",
+        "status": "Status",
+        "plan": "{audience, select, buyer {Level} other {Plan}}",
+        "enter": "To enter",
+        "live": "Live",
+        "rank": "Rank",
+        "default": "Default",
+        "actions": "Actions",
+        "name": "Name",
+        "settings": "Settings",
+        "used": "Used in"
+      },
+      "sale": {
+        "title": "{audience, select, buyer {Passes} other {Fees}}",
+        "add": "{audience, select, buyer {Add pass} other {Add fee}}",
+        "for": "{audience, select, buyer {Which level does it give?} other {For which plan?}}",
+        "empty": "{audience, select, buyer {No passes yet} other {No fees yet}}",
+        "length": "Length",
+        "edit": "Edit {plan}, {price}"
+      },
+      "tab": {
+        "details": "Details",
+        "audience": "Audience",
+        "ways-in": "Ways in",
+        "benefits": "Benefits",
+        "life-cycle": "Life cycle",
+        "review": "Review"
+      },
+      "details": {
+        "name": "Name",
+        "description": "Description",
+        "add-language": "Add a language",
+        "look": "On the site",
+        "tone": "Colour",
+        "visible": "Show to everyone",
+        "visible-help": "Off: only people who are invited see this plan."
+      },
+      "audience": {
+        "title": "Who it is for",
+        "everyone": "{audience, select, buyer {Every buyer.} other {Every seller.}}"
+      },
+      "ways": {
+        "by-conditions": "{audience, select, buyer {By shopping} other {By results}}",
+        "default": "This is the default plan. Everyone who has no other plan is on it.",
+        "none": "No way in yet"
+      },
+      "match": {
+        "label": "How the conditions of {name} join",
+        "all": "All of these",
+        "any": "Any of these"
+      },
+      "group": "Group {number}",
+      "add-condition": "Add condition",
+      "add-group": "Add group",
+      "add-to-group": "Add to group",
+      "full": "{max, plural, one {# condition} other {# conditions}} at most.",
+      "full-offers": "{max, plural, one {# price} other {# prices}} at most in a plan.",
+      "benefits": {
+        "empty": "This plan gives nothing yet.",
+        "add": "Add benefit"
+      },
+      "life": {
+        "title": "Membership period",
+        "lengthDays": "Length in days",
+        "lengthDays-help": "1 to 3,660. Empty: no end.",
+        "graceDays": "Extra days after the end",
+        "graceDays-help": "0 to 90. The member keeps the plan in these days.",
+        "reminders": "Reminders, days before the end",
+        "reminders-help": "Up to 5, with commas, such as 30, 7.",
+        "stay": "To stay",
+        "stay-empty": "No condition here: the conditions to enter are checked again at the end of the period.",
+        "no-end": "No end"
+      },
+      "offer": {
+        "kind": {
+          "pass": "Buy a pass",
+          "fee": "Monthly fee",
+          "invite": "Invite"
+        },
+        "price-number": "Price {number}",
+        "invite-number": "Invite {number}",
+        "price": "Price",
+        "price-help": "Tax included.",
+        "months": "Months",
+        "trialDays": "Free days first",
+        "capacity": "Most members",
+        "trial": "{count, plural, one {# free day first} other {# free days first}}",
+        "up-to": "up to {count, plural, one {# member} other {# members}}",
+        "add-price": "Add price",
+        "add-invite": "Add invite",
+        "new": "{kind, select, pass {New pass} fee {New fee} other {New price}}: {plan}",
+        "edit": "{kind, select, pass {Edit pass} fee {Edit fee} other {Edit price}}: {plan}"
+      },
+      "review": {
+        "name": "Name, {language}",
+        "open": "Edit {part}",
+        "view": "View",
+        "view-part": "View {part}",
+        "before-live": "Check before this plan goes live",
+        "waiting": "Not available yet: {pieces}.",
+        "untranslated": "No name in: {languages}."
+      },
+      "new": {
+        "program": "New program",
+        "create-program": "Create program",
+        "create-plan": "{audience, select, buyer {Create level} other {Create plan}}",
+        "plan-title": "{audience, select, buyer {New level in {program}} other {New plan in {program}}}",
+        "name": "Name",
+        "key": "Key",
+        "key-help": "Small letters, digits and hyphens. It cannot be changed later.",
+        "audience": "For",
+        "start-from": "Start from",
+        "empty": "Empty",
+        "copy-of": "Copy of {name}"
+      },
+      "unknown-piece": {
+        "short": "No longer in the library",
+        "named": "{key} (no longer in the library)",
+        "body": "This part is no longer in the library. Remove it from the plan."
+      },
+      "field-unknown": "This page cannot change this setting. It is kept as it is.",
+      "refs-unavailable": "The list could not be loaded, so this cannot be changed now.",
+      "field-value": "{label}: {value}",
+      "range": "{min} to {max}",
+      "unit": {
+        "days": "{count, plural, one {# day} other {# days}}",
+        "months": "{count, plural, one {# month} other {# months}}",
+        "hours": "{count, plural, one {# hour} other {# hours}}"
+      },
+      "option": {
+        "neutral": "Neutral",
+        "manual": "When the seller asks",
+        "automatic": "Automatic",
+        "off": "Off",
+        "no-cutout": "Keep the background",
+        "below-free-delivery": "Below free delivery",
+        "always": "Always",
+        "price-list": "Price list import",
+        "bulk-edit": "Bulk edits",
+        "today": "Today card",
+        "photo-pdf": "Photo and PDF price lists",
+        "MON": "Monday",
+        "TUE": "Tuesday",
+        "WED": "Wednesday",
+        "THU": "Thursday",
+        "FRI": "Friday",
+        "SAT": "Saturday",
+        "SUN": "Sunday"
+      },
+      "piece": {
+        "orders": {
+          "spend": "Spend {amount} in {days}",
+          "count": "{count} orders in {days}, each from {minOrder}",
+          "sellers": "Orders from {count} stores in {days}",
+          "refund-rate": "At most {maxBps} refunded or cancelled in {days}"
+        },
+        "customers": {
+          "account-age": "Account at least {minDays} old",
+          "group": "In group {groupIds}"
+        },
+        "area": {
+          "service-area": "Area is {codes}"
+        },
+        "sellers": {
+          "health-score": "Health score {minScore} or more for {months} in a row",
+          "sales": "Sales of {amount} in {days}",
+          "business-activity": "Business activity is {codes}",
+          "store-age": "Approved at least {minDays} ago"
+        },
+        "assistant": {
+          "seller": "{enabled, select, true {{messagesPerMonth} messages and {filesPerMonth} files a month} other {Off}}"
+        },
+        "delivery": {
+          "free": "Over {minimum}{perMonth, select, none {} other {, {perMonth} a month}}",
+          "discount": "{when}: {rateBps} off"
+        },
+        "wallet": {
+          "member-day": "{rateBps} on {weekdays}, up to {perOrder} an order"
+        },
+        "promotions": {
+          "coupon-pack": "{count} of {amount}, one every {everyMonths}, order from {minOrder}, valid for {validDays}"
+        }
+      },
+      "error": {
+        "name": "Enter a name.",
+        "name-length": "Enter a name of 1 to {max} characters.",
+        "text": "Use {max} characters or fewer.",
+        "number": "Enter a number that fits: {bounds}",
+        "choose": "Choose at least one.",
+        "price": "Enter a price above zero.",
+        "lengthDays": "Enter 1 to 3,660 days, or leave it empty.",
+        "graceDays": "Enter 0 to 90 days.",
+        "reminders": "Enter up to 5 different days from 1 to 90, with commas.",
+        "no-condition": "Add a condition, or turn this way in off.",
+        "no-offer": "Add a price or an invite, or turn this way in off.",
+        "refused-piece": "This part was refused. Remove it and save again.",
+        "key": "Start with a letter. Use 2 to 32 small letters, digits and hyphens.",
+        "key-taken": "This key is already used. Choose another.",
+        "elsewhere": "Another part of this plan needs a fix before it can be saved."
       }
     }
   },
@@ -25245,6 +25896,16 @@
     "loss": "Loss",
     "not-available": "Unavailable",
     "not-available-title": "Not available: this needs access to delivery costs, or shipping did not answer.",
+    "no-net": {
+      "waiting": "Not yet",
+      "not-counted": "No delivery",
+      "unknown": "Unknown"
+    },
+    "no-net-title": {
+      "waiting": "No courier is booked yet, so there is no courier cost.",
+      "not-counted": "Closed before a courier was booked, so there was no delivery.",
+      "unknown": "The courier's cost is not known."
+    },
     "none": "None",
     "no-fallback": "No fallback",
     "price-unreadable": "Price not readable",
@@ -25272,7 +25933,6 @@
       "order": "Order",
       "field": {
         "paid": "Paid",
-        "buyer-paid": "Buyer paid",
         "fleet-price": "Fleet price",
         "margin": "Margin"
       },
@@ -26180,7 +26840,9 @@
         "title": "Delivery costs",
         "about": "What each courier delivery cost the platform, one row for each seller in each paid order.",
         "good": [
-          "Net is the platform's margin less what it paid a pricier fleet than the buyer was charged for, and less fleet fees. A negative net is marked Loss.",
+          "Buyer paid is the delivery price after free delivery and after delivery refunds. When Mondapac paid for the whole delivery it is zero.",
+          "Net is what the buyer paid less what the courier cost, including courier fees. Amounts include tax, so it is a gross margin before tax, not profit. A negative net is marked Loss.",
+          "Net has no amount while no courier is booked, when the order closed before a courier was booked, or when the courier's cost is not known. Later refunds and courier changes can change it.",
           "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
           "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
           "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first.",
@@ -26379,7 +27041,9 @@
       "catalog-products": {
         "title": "Products",
         "about": "Every product in this Market's catalogue. Open one to see its versions, offers and details.",
-        "good": [],
+        "good": [
+          "The Brand filter finds the products of one brand, those with no brand typed, and those whose typed brand is not linked yet."
+        ],
         "related": [
           {
             "label": "Catalogue requests",
@@ -26495,7 +27159,13 @@
       "catalog-brands": {
         "title": "Brands",
         "about": "Brands are shared by all Markets. Products link to a brand instead of typing its name. Tick brands to approve, turn down, archive, merge or set their origin country in one go.",
-        "good": ["The Products column counts published products in this Market."],
+        "good": [
+          "The Products column counts published products in this Market.",
+          "A merge can be undone for 30 days, from the message after it or from either brand’s page.",
+          "Archive asks what happens to the brand’s products. An archived brand can be restored.",
+          "In Proposed, the Similar column names the live brand nearest to each proposal.",
+          "The Missing text in filter finds brands with no short description in a language."
+        ],
         "related": [
           {
             "label": "Products",
@@ -26510,7 +27180,7 @@
       "catalog-brands-duplicates": {
         "title": "Duplicate brands",
         "about": "Brand values that look like one brand. Merge them so products point to one, or mark them as different brands.",
-        "good": [],
+        "good": ["Merge shows what changes before you confirm, and can be undone for 30 days."],
         "related": [
           {
             "label": "Brands",
@@ -26520,11 +27190,16 @@
       },
       "catalog-brands-brandId": {
         "title": "Brand page",
-        "about": "One brand: its name and page address, country of origin, logo and header image, and the other spellings sellers type for it. Save applies every change at once.",
+        "about": "One brand, in tabs: its details, pictures, short description in each language, search texts, other spellings and history. Save applies the changes of every tab at once.",
         "good": [
           "The page address of a live brand does not change, so links keep working.",
           "Adding a spelling links published products whose brand was typed that way.",
-          "The logo needs a short description for screen readers."
+          "The logo needs a short description for screen readers.",
+          "The Status card and History offer Undo for a merge while there is time.",
+          "When the source text changes, its translations show Needs update. Buyers still see them until you change them.",
+          "Empty search texts mean the automatic ones. Hide from search engines keeps the page on the site.",
+          "The point you set on the header image stays in view on computers and phones.",
+          "On a proposal, check Similar brands first. Use this brand joins the proposal to a live one."
         ],
         "related": [
           {
@@ -27699,8 +28374,11 @@
       },
       "catalog-brands-unlinked": {
         "title": "Unlinked brand names",
-        "about": "Brand names sellers typed on published products that match no brand. Link a name to a brand (its spellings become aliases and the products get the brand), create a brand from it, or ignore it.",
-        "good": [],
+        "about": "Brand names sellers typed on published products that match no brand. Link a name to a brand (its spellings are added to that brand and the products get it), create a brand from it, or ignore it.",
+        "good": [
+          "View products in the row menu opens every product with that name. It can show more than the Products column, which counts published products only.",
+          "Archiving a brand and leaving its products without one brings their typed names here."
+        ],
         "related": [
           {
             "label": "Brands",
@@ -27812,6 +28490,97 @@
           {
             "label": "Sliders",
             "href": "/content/sliders"
+          }
+        ]
+      },
+      "memberships-programs": {
+        "title": "Programs",
+        "about": "A program is a set of plans for buyers or for sellers, such as the buyer club or the seller plans. A new program is off and has no members.",
+        "good": [
+          "Open a program to see its plans side by side.",
+          "The key names the program in the system and cannot be changed later."
+        ],
+        "related": [
+          {
+            "label": "Plans",
+            "href": "/memberships/plans"
+          },
+          {
+            "label": "Library",
+            "href": "/memberships/library"
+          }
+        ]
+      },
+      "memberships-programs-programId": {
+        "title": "One program",
+        "about": "The plans of a program side by side, with how a member enters each one and what it gives. The second tab lists what can be bought.",
+        "good": [
+          "Edit changes the draft of one plan. The plan’s own page shows the same draft.",
+          "A draft reaches no buyer or seller."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Plans",
+            "href": "/memberships/plans"
+          }
+        ]
+      },
+      "memberships-programs-programId-plans-planId": {
+        "title": "One plan",
+        "about": "The draft of a plan: its names, who it is for, the ways in, the benefits and how long a membership lasts. Review shows all of it on one page.",
+        "good": [
+          "Save draft saves every tab at once.",
+          "A part marked Not available yet can stay in a draft, but the plan cannot go live with it.",
+          "If someone else saved the draft first, your save is refused and you load the latest."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Library",
+            "href": "/memberships/library"
+          }
+        ]
+      },
+      "memberships-plans": {
+        "title": "Plans",
+        "about": "Every plan, under its program. When a member has more than one way into plans, the plan with the higher rank wins.",
+        "good": [
+          "Draft means the plan has changes that are not live.",
+          "What a seller plan gives today is still set in Settings, Membership plans."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Membership plans",
+            "href": "/settings/membership-plans"
+          }
+        ]
+      },
+      "memberships-library": {
+        "title": "Library",
+        "about": "The conditions and benefits a plan can be made of, with the numbers each one accepts and the plans that use it.",
+        "good": [
+          "Not available yet means the part is planned and does nothing today.",
+          "A new kind of condition or benefit is added by the Mondapac team."
+        ],
+        "related": [
+          {
+            "label": "Programs",
+            "href": "/memberships/programs"
+          },
+          {
+            "label": "Plans",
+            "href": "/memberships/plans"
           }
         ]
       }
@@ -31540,7 +32309,8 @@
       "choose": "Choose a brand…",
       "search": "Search brands by name",
       "no-results": "No brands found.",
-      "unnamed": "Brand {id}"
+      "unnamed": "Brand {id}",
+      "published": "{count, number} published"
     },
     "store": {
       "add": "Add stores…",

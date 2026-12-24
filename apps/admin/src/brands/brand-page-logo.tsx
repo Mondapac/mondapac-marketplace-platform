@@ -2,13 +2,14 @@
 
 import { Button, FileButton, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { BrandHeaderFocus } from './brand-header-focus.tsx';
 import type { BrandTabProps } from './brand-page-fields.ts';
 import { ALT_MAX, IMAGE_ACCEPT, previewUrl, type BrandSlot } from './types.ts';
 
 /**
  * The Logo & header tab of the brand page: the logo with its description for screen readers, and
- * the header picture. A picture is uploaded when chosen (the page does it) and takes effect only
- * when the page is saved.
+ * the header picture with the point that stays in view. A picture is uploaded when chosen (the page
+ * does it) and takes effect only when the page is saved.
  */
 export function BrandLogoTab({
   form,
@@ -40,15 +41,21 @@ export function BrandLogoTab({
         </span>
         {picture === null ? (
           <span className="text-sm text-fg-muted">{t('picture.none')}</span>
+        ) : slot === 'header' ? (
+          <BrandHeaderFocus
+            header={picture}
+            logo={form.logo}
+            name={form.name.trim()}
+            focus={form.headerFocus}
+            editable={editable}
+            error={errorOf('headerFocus')}
+            onChange={(focus) => set('headerFocus', focus)}
+          />
         ) : (
           <img
             src={previewUrl(slot, picture.imageId)}
-            alt={slot === 'logo' ? t('picture.logo.preview') : t('picture.header.preview')}
-            className={
-              slot === 'logo'
-                ? 'max-h-24 max-w-48 self-start rounded-md border border-line bg-surface p-2'
-                : 'aspect-[4/1] w-full max-w-xl rounded-md border border-line object-cover'
-            }
+            alt={t('picture.logo.preview')}
+            className="max-h-24 max-w-48 self-start rounded-md border border-line bg-surface p-2"
           />
         )}
         <p id={helpId} className="m-0 text-sm text-fg-muted">

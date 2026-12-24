@@ -71,6 +71,14 @@ import {
   StorefrontInfoPagePublishedEvent,
   StorefrontSiteMenuTextsChangedEvent,
 } from '../domain/events';
+import {
+  knownPrograms,
+  programsNamedIn,
+  publishedPlanProblems,
+  savedPlanProblems,
+  type KnownPrograms,
+} from './page-programs';
+import { showsPlans, statesPriceOrRate } from '../domain/plan-modules';
 import { referenceProblems, syncReferences } from './page-references';
 import { holdsSlider, withHomeSlider } from '../domain/home-slider';
 import { homeTopForOldVersion } from './slider/home-top';
@@ -226,6 +234,24 @@ export function blockedPageFields(
   );
 }
 
+/**
+ * The draft's texts that state a price or a percentage, on a page that shows plans: the number
+ * does not follow the plan when it changes (a warning only; membership plan section 13).
+ */
+export function pricePageFields(
+  templateKey: string,
+  placements: Placements,
+): readonly BlockedPageField[] {
+  if (!showsPlans(templateKey, placements)) return [];
+  return Object.entries(placements).flatMap(([slot, list]) =>
+    list.flatMap((entry) =>
+      Object.entries(textsOf(entry.config))
+        .filter(([, text]) => statesPriceOrRate(text))
+        .map(([path]) => ({ slot, placementId: entry.id, module: entry.module, path })),
+    ),
+  );
+}
+
 export interface PageDetailView extends PageSummaryView {
   readonly seo: Seo;
   readonly linked: Linked | null;
@@ -265,6 +291,8 @@ export interface PageDetailView extends PageSummaryView {
   readonly layoutRules: LayoutRules | null;
   /** The draft's module texts with a blocked word: a warning, the draft is saved all the same. */
   readonly blockedFields: readonly BlockedPageField[];
+  /** The draft's module texts with a price or a percentage, on a page that shows plans: a warning. */
+  readonly priceFields: readonly BlockedPageField[];
   /** Newest first, at most {@link MAX_VERSIONS_SHOWN}. */
   readonly versions: readonly VersionView[];
   /** The page's active schedule (page editor PR 4.1); null: none. */
@@ -582,6 +610,7 @@ export async function detailOf(
       published: null,
       layoutRules: rules,
       blockedFields: [],
+      priceFields: [],
       versions: [],
       schedule: null,
     };
@@ -653,6 +682,7 @@ export async function detailOf(
       draftPlacements === null
         ? []
         : blockedPageFields(draftPlacements, deps.blockedWords.termsFor(market)),
+    priceFields: draftPlacements === null ? [] : pricePageFields(template.key, draftPlacements),
     versions: versionViews(template, legal, versions),
     schedule: scheduleView(await deps.schedules?.findActive(market, page.id), draft),
   };
@@ -1091,7 +1121,7 @@ const slotKeyOf = (value: unknown): string | null =>
  * stored or implied layout) it goes there and the layout is stored; with a stored layout and no
  * target it gets a new one-column section; with neither, the page stays one column.
  */
-export function addModule(
+export async function addModule(
   deps: StorefrontDependencies,
   context: CallContext,
   input: {
@@ -1104,6 +1134,7 @@ export function addModule(
   const { target: rawTarget, layoutRevision, ...body } = input?.body ?? ({} as AddInput);
   const problems: Problems = [];
   const target = rawTarget === undefined ? undefined : parseTarget(problems, rawTarget);
+  const programs = await programsNamedIn(deps, context, body.config);
   return changeDraft(
     deps,
     context,
@@ -1118,6 +1149,8 @@ export function addModule(
       const changed = addPlacement(state.template, state.placements, slot, body, id);
       if (!changed.ok) return changed;
       const module = body.module as ModuleKey;
+      const wrong = planRefusal(changed.value, slot, id, programs);
+      if (wrong !== null) return wrong;
       if (state.layout === null && target === undefined) {
         return { ...changed, module, moves: true };
       }
@@ -1152,8 +1185,23 @@ export function addModule(
   );
 }
 
+/** The refusal of a module just saved whose program or plans are not ones it may show, or null. */
+function planRefusal(
+  placements: Placements,
+  slot: string,
+  placementId: string,
+  programs: KnownPrograms,
+): { readonly ok: false; readonly error: PageFailure } | null {
+  const saved = (placements[slot] ?? []).find((entry) => entry.id === placementId);
+  const problems =
+    saved === undefined ? [] : savedPlanProblems(saved.module, saved.config, programs);
+  return problems.length === 0
+    ? null
+    : { ok: false, error: { code: 'validation.failed', fields: problems } };
+}
+
 /** Changes a module's settings, switches it on or off, or both. */
-export function updateModule(
+export async function updateModule(
   deps: StorefrontDependencies,
   context: CallContext,
   input: {
@@ -1169,6 +1217,7 @@ export function updateModule(
   },
 ) {
   const slot = slotKeyOf(input?.slot);
+  const programs = await programsNamedIn(deps, context, input?.body?.config);
   return changeDraft(deps, context, input?.page, 'update', ({ template, placements }) => {
     if (slot === null) return { ok: false, error: { code: 'storefront.slot-not-found' } };
     const changed = updatePlacement(
@@ -1178,8 +1227,15 @@ export function updateModule(
       String(input.placementId),
       input.body,
     );
+    if (!changed.ok) return changed;
+    // Switching a module on or off names nothing new.
+    const wrong =
+      input.body.config === undefined
+        ? null
+        : planRefusal(changed.value, slot, String(input.placementId), programs);
+    if (wrong !== null) return wrong;
     const module = (placements[slot] ?? []).find((entry) => entry.id === input.placementId)?.module;
-    return changed.ok ? { ...changed, module: module ?? null } : changed;
+    return { ...changed, module: module ?? null };
   });
 }
 
@@ -1839,11 +1895,13 @@ export async function publishPage(
   if (ref === null) return err({ code: 'storefront.page-not-found' });
   const reviewed = reviewedOf(input.body);
   if (Array.isArray(reviewed)) return err({ code: 'validation.failed', fields: reviewed });
+  const programs = await knownPrograms(deps, context);
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageFailure>(context.market, async () => {
     const published = await publishPageInUnit(deps, context, {
       ref,
       reviewed,
+      programs,
       stamp,
       navigation,
     });
@@ -1948,6 +2006,8 @@ export async function publishPageInUnit(
     | {
         readonly ref: PageRef;
         readonly reviewed: ReviewedDraft;
+        /** {@link knownPrograms}, read before the unit. */
+        readonly programs: KnownPrograms;
         readonly stamp: Stamp;
         readonly navigation: boolean;
       }
@@ -2045,6 +2105,7 @@ export async function publishPageInUnit(
     context,
     page,
     stored,
+    'programs' in input ? input.programs : undefined,
   );
   const { placements } = content;
   if (problems.length > 0) return err({ code: 'validation.failed', fields: problems } as const);
@@ -2146,6 +2207,11 @@ export async function checkedContent(
   context: CallContext,
   page: PageRecord,
   stored: Pick<VersionRecord, 'placements' | 'layout' | 'layoutRevision' | 'settings'>,
+  /**
+   * The programs an admin may name. The worker passes none: they were checked when the page was
+   * scheduled, and buyers never see a module whose program is not live.
+   */
+  programs?: KnownPrograms,
 ): Promise<{
   readonly pending: PendingSettings | null;
   readonly template: TemplateDefinition;
@@ -2165,6 +2231,7 @@ export async function checkedContent(
     // Every showcase and slider the version names must still exist and not be archived (locked here, so an
     // archive waits for this publish and then sees the page).
     ...(await referenceProblems(deps, context, template, placements)),
+    ...(programs === undefined ? [] : publishedPlanProblems(placements, programs)),
   ];
   return { pending, template, content, problems };
 }

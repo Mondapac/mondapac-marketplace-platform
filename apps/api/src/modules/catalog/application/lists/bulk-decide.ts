@@ -102,6 +102,7 @@ const SKIPPED_CODES = new Set([
   'brand.merge-into-itself',
   'brand.merge-source-archived',
   'brand.alias-taken',
+  'brand.products-choice-required',
 ]);
 
 const isSkipped = (code: string): boolean =>

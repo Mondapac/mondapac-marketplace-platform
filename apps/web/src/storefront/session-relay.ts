@@ -54,6 +54,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'wallet/me',
     // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
     'customers/me/food-preferences',
+    // The customer's marketing email consent, for the switch in Settings.
+    'customers/me/email-preferences',
   ]),
   POST: new Set([
     // A photo of a handwritten shopping list for the buyer assistant (stage 3): the larger photo
@@ -121,7 +123,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/customer/profile/display-name',
     'identity/customer/profile/appearance',
     'identity/customer/profile/language',
-    // Marketing email consent: the Welcome step's box, sent only when the buyer ticked it.
+    // Marketing email consent: the Welcome step's box (sent only when ticked) and the switch in
+    // Settings.
     'customers/me/email-preferences',
     // Keep the food preferences; the body carries the ticked consent and its text version.
     'customers/me/food-preferences',

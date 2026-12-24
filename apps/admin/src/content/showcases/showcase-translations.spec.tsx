@@ -7,11 +7,8 @@ import messages from '../../../messages/en.json';
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
-import {
-  ShowcaseTranslationsLine,
-  languageStatus,
-  type ShowcaseTranslationRow,
-} from './showcase-translations.tsx';
+import { ShowcaseTranslationsLine, type ShowcaseTranslationRow } from './showcase-translations.tsx';
+import { languageStatus } from '../../translations/own-texts.tsx';
 
 const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-0000000000a1';

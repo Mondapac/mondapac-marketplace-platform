@@ -50,6 +50,12 @@ const LIVE_SHOWCASE = id<'StorefrontShowcase'>(0xa1);
 const DRAFT_SHOWCASE = id<'StorefrontShowcase'>(0xa2);
 const PAUSED_SHOWCASE = id<'StorefrontShowcase'>(0xa3);
 const LIBRARY_PICTURE = '01990000-0000-7000-8000-0000000000aa';
+const DRAFT_PROGRAM = {
+  id: '01990000-0000-7000-8000-0000000000c1',
+  audience: 'buyer',
+  plans: [],
+  draft: true,
+} as const;
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
 
 class RecordingAudit implements AuditWriter {
@@ -200,6 +206,7 @@ describe.each([
   let showcases: InMemoryShowcases;
   let sliders: MemorySliderStore;
   let pages: Map<string, { record: PageRecord; marketId: string; versions: VersionRecord[] }>;
+  let programHolders: { accountId: string; sessionId: string }[];
   let staffHolds: boolean;
   let staffAsked: { accountId: string; sessionId: string }[];
   let origin: string | null;
@@ -254,6 +261,7 @@ describe.each([
     audit = new RecordingAudit();
     showcases = new InMemoryShowcases();
     sliders = new MemorySliderStore();
+    programHolders = [];
     staffHolds = true;
     staffAsked = [];
     origin = 'https://shop.example';
@@ -321,6 +329,12 @@ describe.each([
           Promise.resolve(
             new Map(ids.filter((v) => v === LIBRARY_PICTURE).map((v) => [v, { hasMobile: true }])),
           ),
+      },
+      planPrograms: {
+        preview: (_context: CallContext, holder: { accountId: string; sessionId: string }) => {
+          programHolders.push(holder);
+          return Promise.resolve(DRAFT_PROGRAM);
+        },
       },
       audit,
       previews,
@@ -638,5 +652,43 @@ describe.each([
       ok: false,
       error: { code: 'storefront.preview-invalid' },
     });
+  });
+
+  it('draws a plan page from its draft, with its program as the admin may read it', async () => {
+    const CLUB_PAGE = id<'StorefrontPage'>(0xd6);
+    pages.set(CLUB_PAGE, {
+      record: page({
+        id: CLUB_PAGE,
+        kind: 'system',
+        systemKey: 'club',
+        slug: null,
+        templateKey: 'system.membership',
+      }),
+      marketId: market.marketId,
+      versions: [
+        version({
+          id: id<'StorefrontPageVersion'>(0xd7),
+          pageId: CLUB_PAGE,
+          placements: {
+            main: [
+              {
+                id: 'pl-1',
+                module: 'plan-cards',
+                enabled: true,
+                config: { programId: DRAFT_PROGRAM.id },
+              },
+            ],
+          },
+        }),
+      ],
+    });
+    const link = await start.execute(reader, { page: 'club', body: { version: 'draft' } });
+    if (!link.ok) throw new Error(link.error.code);
+    const read = await redeem.execute(site(market), { token: tokenOf(link.value.url) });
+    if (!read.ok) throw new Error(read.error.code);
+    expect(read.value.page.programs).toEqual([DRAFT_PROGRAM]);
+    expect(read.value.page.slots.flatMap((slot) => slot.modules)).toHaveLength(1);
+    // Asked as the admin who opened the link, never as the site's visitor.
+    expect(programHolders).toEqual([{ accountId: READER, sessionId: SESSION }]);
   });
 });

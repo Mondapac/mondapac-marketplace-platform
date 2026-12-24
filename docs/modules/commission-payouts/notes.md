@@ -13,13 +13,19 @@ minor units; the kind gives the direction. `market_id` and `tenant_id` are on ev
 | Kind                | Direction | Line | Source     | Written by                                                     |
 | ------------------- | --------- | ---- | ---------- | -------------------------------------------------------------- |
 | `sale`              | credit    | yes  | none       | paid seller order (package 5)                                  |
-| `shipping`          | credit    | no   | none       | paid seller order, non-zero fee                                |
+| `shipping`          | credit    | no   | none       | paid seller order, non-zero fee that is the seller's (see below) |
 | `commission`        | debit     | yes  | none       | paid seller order; carries `rate_bps` and `base_amount`        |
 | `refund-sale`       | debit     | yes  | refund id  | succeeded refund the seller bears (package 6a)                 |
 | `refund-shipping`   | debit     | no   | refund id  | same, for a shipping part                                      |
 | `refund-commission` | credit    | yes  | refund id  | same; carries the original `rate_bps` and the base reversed    |
 | `dispute-debit`     | debit     | no   | dispute id | not written yet: allowed by the CHECK for the disputes package |
 | `dispute-reinstate` | credit    | no   | dispute id | not written yet                                                |
+
+When the platform's carrier delivers (the seller order has a frozen delivery quote), the platform pays
+the carrier, so the delivery fee is not the seller's: ordering sends `shipping` 0 and no `shipping` row
+is written, also for free delivery. The stored quote decides, never the method's name. A refund goes
+by the stored row: with a `shipping` row (an order paid before 24 Dec 2026) the fee is reversed; with
+none, a carrier order reverses only its goods, and any other order is refused as inconsistent.
 
 Balance = sales + shipping − commission − refunded sales − refunded shipping + refunded
 commission − dispute debits + dispute reinstated. It may be negative. The seller and admin ledger

@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { StepUpRefusal } from '../../../platform/authz';
+import type { ContentLanguage } from '../../../platform/languages/content-languages';
 import { MarketLanguageAdded, MarketLanguageStateChanged } from '../domain/audit';
 import {
   LanguageAdded,
@@ -155,7 +156,7 @@ const addableOf = (entry: SupportedLanguage): AddableLanguageView => ({
 
 /** The Market's languages for Settings › Languages (the caller holds the view key). */
 export async function viewMarketLanguages(
-  deps: LanguagesDependencies,
+  deps: Pick<LanguagesDependencies, 'unitOfWork' | 'languages' | 'defaults'>,
   context: CallContext,
 ): Promise<Result<MarketLanguagesView, LanguagesFailure>> {
   const defaultLanguage = deps.defaults.defaultLanguage(context.market);
@@ -175,6 +176,35 @@ export async function viewMarketLanguages(
     languages: [defaultView(defaultLanguage), ...rows.map(viewOf)],
     addable: SUPPORTED_LANGUAGES.filter((entry) => !present.has(entry.code)).map(addableOf),
   });
+}
+
+/**
+ * The Market's languages as a page that keeps a text per language shows them: `languages` as
+ * {@link viewMarketLanguages} lists them, and each language that is `writable` without a row (the
+ * Market file lists it) as a Draft. The default language first, then registry order.
+ */
+export function contentLanguagesOf(
+  languages: readonly MarketLanguageView[],
+  writable: readonly string[],
+): readonly ContentLanguage[] {
+  const missing = writable.filter((code) => !languages.some((language) => language.code === code));
+  return [
+    ...languages,
+    ...missing.map((code) => ({ ...defaultView(code), state: 'draft' as const, isDefault: false })),
+  ]
+    .map(({ code, nativeName, englishName, direction, state, isDefault }) => ({
+      code,
+      nativeName,
+      englishName,
+      direction,
+      state,
+      isDefault,
+      writable: writable.includes(code),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.isDefault) - Number(a.isDefault) || registryOrder(a.code) - registryOrder(b.code),
+    );
 }
 
 /** The newest changes of one language of the Market (at most 100). */

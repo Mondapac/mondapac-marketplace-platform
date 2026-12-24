@@ -7,6 +7,9 @@ import { LINK_TARGETS, type LinkTargets } from '../application/ports/link-target
 import { PAGE_TRANSLATIONS, type PageTranslations } from '../application/ports/page-translations';
 import { LANGUAGES_FACADE, type LanguagesFacade } from '../../languages';
 import { FacadePageTranslations } from './facade-page-translations';
+import { MEMBERSHIPS_FACADE, type MembershipsFacade } from '../../memberships';
+import { PLAN_PROGRAMS, type PlanPrograms } from '../application/ports/plan-programs';
+import { FacadePlanPrograms } from './facade-plan-programs';
 import { PAGE_SEEDS, type PageSeeds } from '../application/ports/page-seeds';
 import { FilePageSeeds } from './seed/file-page-seeds';
 import { FileFooterDefaults } from './seed/file-footer-defaults';
@@ -41,6 +44,11 @@ import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-tar
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
+import {
+  BRAND_REFERENCE_STORE,
+  type BrandReferenceStore,
+} from '../application/ports/brand-reference.store';
+import { PrismaBrandReferenceStore } from './prisma-brand-reference.store';
 import { POPUP_STATS } from '../application/ports/popup-stats';
 import { PopupStatsSourceRegistry } from './popup-stats-registry';
 import { SITE_OFFERS, type SiteOffersRegistry } from '../application/ports/site-offers';
@@ -263,6 +271,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): SliderStore => new PrismaSliderStore(prisma),
   },
   {
+    provide: BRAND_REFERENCE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BrandReferenceStore =>
+      new PrismaBrandReferenceStore(prisma),
+  },
+  {
     provide: BRAND_TARGETS,
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): BrandTargets => new FacadeBrandTargets(catalog),
@@ -329,6 +343,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     inject: [LANGUAGES_FACADE],
     useFactory: (languages: LanguagesFacade): PageTranslations =>
       new FacadePageTranslations(languages),
+  },
+  {
+    provide: PLAN_PROGRAMS,
+    inject: [MEMBERSHIPS_FACADE],
+    useFactory: (memberships: MembershipsFacade): PlanPrograms =>
+      new FacadePlanPrograms(memberships),
   },
   { provide: PAGE_SEEDS, inject: [], useFactory: (): PageSeeds => new FilePageSeeds() },
   {

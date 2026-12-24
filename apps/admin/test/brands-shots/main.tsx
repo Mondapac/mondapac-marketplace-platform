@@ -1,15 +1,18 @@
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
+import { Toaster } from '@mondapac/ui';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { BrandPage } from '../../src/brands/brand-page.tsx';
 import { BrandsView } from '../../src/brands/brands-view.tsx';
 import type { BrandDetail } from '../../src/brands/types.ts';
+import { BRAND_LANGUAGES, BRAND_TEXT_PARTS } from '../brand-fixtures.ts';
 import { DuplicatesView } from '../../src/brands/duplicates-view.tsx';
 import { UnlinkedView } from '../../src/brands/unlinked-view.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const brand = (n: number, name: string, status: string, origin: string | null, extra = {}) => ({
+  ...BRAND_TEXT_PARTS,
   id: id(n),
   slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
   name,
@@ -34,13 +37,16 @@ const brand = (n: number, name: string, status: string, origin: string | null, e
   productCount: n % 3 === 0 ? 0 : 14 + n * 3,
   sellerCount: n % 3 === 0 ? 0 : 1 + (n % 4),
   aliasCount: n % 2,
+  translations: { done: n % 4, total: 3 },
   proposedBySellerName: null,
   mergedIntoName: null,
+  similar: null,
   ...extra,
 });
 const q = new URLSearchParams(location.search);
 const draft = q.get('tab') === 'draft';
 const empty = q.get('tab') === 'empty';
+const archivedList = q.get('tab') === 'archived';
 const queued = (n: number, name: string, products: number, status = 'active', logo = false) => ({
   ...brand(n, name, status, 'AU', logo ? { logoImageId: id(500 + n) } : {}),
   productCount: products,
@@ -102,24 +108,35 @@ const unlinkedItems = (ignored: boolean) =>
       ];
 const items = empty
   ? []
-  : draft
-    ? [
-        brand(11, 'Saffron Road Foods', 'draft', 'AU', {
-          proposedBySellerId: id(77),
-          proposedBySellerName: 'Mira Foods',
-        }),
-        brand(12, 'Medina Spice House', 'draft', null, {
-          proposedBySellerId: id(78),
-          proposedBySellerName: 'Zahra Pantry',
-        }),
-      ]
-    : [
-        brand(1, 'Al Noor Foods', 'active', 'AU', { logoImageId: id(501) }),
-        brand(2, 'Baraka Dates', 'active', 'SA', { logoImageId: id(503) }),
-        brand(3, 'Cedar Kitchen', 'active', 'LB'),
-        brand(4, 'Dar Al Sham Sweets', 'active', null),
-        brand(5, 'Eastern Harvest', 'active', 'MY'),
-      ];
+  : q.get('view') === 'page-draft'
+    ? [brand(2, 'Saffron Road Food', 'active', 'AU', { logoImageId: id(503) })]
+    : draft
+      ? [
+          brand(11, 'Saffron Road Foods', 'draft', 'AU', {
+            proposedBySellerId: id(77),
+            proposedBySellerName: 'Mira Foods',
+            similar: { id: id(1), name: 'Saffron Road Food', others: 1 },
+          }),
+          brand(12, 'Medina Spice House', 'draft', null, {
+            proposedBySellerId: id(78),
+            proposedBySellerName: 'Zahra Pantry',
+          }),
+        ]
+      : archivedList
+        ? [
+            brand(3, 'Cedar Kitchen', 'archived', 'LB', { actions: ['restore'] }),
+            brand(6, 'Al-Noor Foods', 'archived', 'AU', {
+              mergedIntoId: id(1),
+              mergedIntoName: 'Al Noor Foods',
+            }),
+          ]
+        : [
+            brand(1, 'Al Noor Foods', 'active', 'AU', { logoImageId: id(501) }),
+            brand(2, 'Baraka Dates', 'active', 'SA', { logoImageId: id(503) }),
+            brand(3, 'Cedar Kitchen', 'active', 'LB'),
+            brand(4, 'Dar Al Sham Sweets', 'active', null),
+            brand(5, 'Eastern Harvest', 'active', 'MY'),
+          ];
 function historyRow(
   n: number,
   action: string,
@@ -139,6 +156,178 @@ function historyRow(
     ...over,
   };
 }
+const ref = (n: number, name: string, status: string) => ({
+  id: id(n),
+  name,
+  slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  status,
+});
+const mergeRow = (role: 'source' | 'target', over: Record<string, unknown> = {}) => ({
+  mergeId: id(801),
+  role,
+  source: ref(6, 'Al-Noor Foods', 'archived'),
+  target: ref(1, 'Al Noor Foods', 'active'),
+  mergedAt: '2026-12-14T01:30:00Z',
+  mergedBy: { kind: 'member', displayName: 'Sara Ahmadi' },
+  undoneAt: null,
+  here: {
+    mergedAt: '2026-12-14T01:30:00Z',
+    undoUntil: '2027-01-13T01:30:00Z',
+    productsMoved: 11,
+    productsLinked: 0,
+    undoneAt: null,
+    productsBack: null,
+    productsKept: null,
+    returnable: { back: 9, total: 11 },
+  },
+  canUndo: true,
+  undoBlockedBy: null,
+  ...over,
+});
+function upgradeAnswer(
+  method: string,
+  path: string,
+  input: string,
+): { readonly status: number; readonly body: unknown } | null {
+  const state = q.get('state');
+  if (method === 'GET' && path.endsWith('/merges')) {
+    const items =
+      q.get('view') === 'page-merged'
+        ? [
+            mergeRow(
+              'source',
+              state === 'chain'
+                ? { canUndo: false, undoBlockedBy: { mergeId: id(802), brandId: id(2) } }
+                : {},
+            ),
+          ]
+        : q.get('view') === 'page'
+          ? [mergeRow('target')]
+          : [];
+    return { status: 200, body: { items } };
+  }
+  if (path.endsWith('/merge-impact')) {
+    const count = input.split('sourceBrandIds=')[1]?.split(',').length ?? 1;
+    // The Duplicates group keeps Al Noor Foods; its own page merges it into Baraka Dates.
+    const own = !path.includes(id(1));
+    // «Use this brand…» of the proposal: it has no page on the site and no products yet.
+    if (q.get('view') === 'page-draft')
+      return {
+        status: 200,
+        body: {
+          target: ref(2, 'Saffron Road Food', 'active'),
+          sources: [
+            {
+              ...ref(11, 'Saffron Road Foods', 'draft'),
+              products: 0,
+              sellers: 0,
+              spellings: ['Saffron Road Foods'],
+              redirect: null,
+              refusal: null,
+              repeat: false,
+              content: { sliders: [], showcases: [] },
+            },
+          ],
+          totals: {
+            products: 0,
+            sellers: 0,
+            spellings: 1,
+            duplicatesClosed: 0,
+            redirects: 0,
+            content: { sliders: 0, showcases: 0, menuPages: 0 },
+          },
+          undoDays: 30,
+        },
+      };
+    const target = own ? ref(2, 'Baraka Dates', 'active') : ref(1, 'Al Noor Foods', 'active');
+    const names = own ? ['Al Noor Foods'] : ['Al-Noor Foods', 'AL NOOR FOODS.', 'Alnoor'];
+    return {
+      status: 200,
+      body: {
+        target,
+        sources: names.slice(0, count).map((name, index) => ({
+          ...ref(6 + index, name, 'active'),
+          products: 11,
+          sellers: 2,
+          spellings: index === 0 ? [name, 'AL-NOOR', 'Alnoor Foods Pty Ltd'] : [name],
+          redirect: { from: own ? 'al-noor-foods' : `al-noor-foods-${index + 2}`, to: target.slug },
+          refusal: null,
+          repeat: false,
+          content: {
+            sliders: [{ id: id(61), name: 'Home slider' }],
+            showcases: [{ id: id(62), name: 'Popular brands' }],
+          },
+        })),
+        totals: {
+          products: 11 * count,
+          sellers: 2 + count,
+          spellings: 2 + count,
+          duplicatesClosed: 1,
+          redirects: count,
+          content: { sliders: 1, showcases: 1, menuPages: 0 },
+        },
+        undoDays: 30,
+      },
+    };
+  }
+  // Brands upgrade 4.2: the live brands the proposal looks like.
+  if (path.endsWith('/similar')) {
+    const like = (n: number, name: string, over: object) => ({
+      ...ref(n, name, 'active'),
+      logoImageId: null,
+      logoAlt: null,
+      productCount: 36,
+      similarity: 'close-spelling',
+      lettersApart: 1,
+      matchedAlias: null,
+      ...over,
+    });
+    const items =
+      state === 'none'
+        ? []
+        : [
+            like(2, 'Saffron Road Food', { logoImageId: id(503) }),
+            like(8, 'Saffron Mart', {
+              productCount: 3,
+              similarity: 'same-start',
+              lettersApart: null,
+            }),
+          ];
+    return { status: 200, body: { items, total: items.length } };
+  }
+  if (path.endsWith('/archive-impact'))
+    return { status: 200, body: { brands: [], totals: { products: 14, sellers: 3 } } };
+  if (method === 'POST' && path.endsWith('/bulk'))
+    return {
+      status: 200,
+      body: {
+        action: 'merge',
+        counts: { done: state === 'many' ? 3 : 1, skipped: 0, failed: 0 },
+        results: [],
+        mergeIds: [id(801)],
+        productsMoved: 11,
+      },
+    };
+  if (method === 'POST' && path.endsWith('/restore'))
+    return state === 'taken'
+      ? {
+          status: 409,
+          body: {
+            statusCode: 409,
+            code: 'brand.alias-taken',
+            details: { alias: 'Cedar Kitchen', brands: [ref(7, 'Cedar House Kitchen', 'active')] },
+          },
+        }
+      : {
+          status: 200,
+          body: {
+            brand: brand(3, 'Cedar Kitchen', 'active', 'LB'),
+            spellingsBack: 2,
+            unlinked: { products: 20, names: 14 },
+          },
+        };
+  return null;
+}
 window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
   const method = init?.method ?? 'GET';
@@ -147,7 +336,7 @@ window.fetch = ((input: string, init?: RequestInit) => {
     return Promise.resolve(
       new Response(JSON.stringify({ statusCode: 422, code: 'file.bad-shape' }), { status: 422 }),
     );
-  if (method === 'PUT' && path.endsWith('/aliases'))
+  if (method === 'PUT' && path.endsWith('/page'))
     return Promise.resolve(
       new Response(
         JSON.stringify({
@@ -161,6 +350,10 @@ window.fetch = ((input: string, init?: RequestInit) => {
         { status: 409 },
       ),
     );
+  // Brands upgrade 2.5: the previews, the merges, a merge and its Undo, Archive and Restore.
+  const upgrade = upgradeAnswer(method, path, input);
+  if (upgrade !== null)
+    return Promise.resolve(new Response(JSON.stringify(upgrade.body), { status: upgrade.status }));
   let body: unknown = { code: 'not-found' };
   if (path === 'catalog/admin/unlinked-brand-names') {
     const ignored = input.includes('view=ignored');
@@ -221,6 +414,8 @@ window.fetch = ((input: string, init?: RequestInit) => {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
+// `?lang=none`: the languages could not be read.
+const languages = q.get('lang') === 'none' ? null : BRAND_LANGUAGES;
 const duplicatesPage = q.get('view') === 'duplicates';
 // The brand page (brands v2 phase 2): a live brand with pictures, a proposal, and a new brand.
 const view = q.get('view');
@@ -232,6 +427,30 @@ const detail = {
   headerImageId: id(502),
   approvedBy: id(900),
   aliases: ['Al-Noor Foods', 'AL NOOR', 'Alnoor Foods Pty Ltd'],
+  texts: [
+    {
+      locale: 'fa',
+      summary: 'تولیدکنندهٔ خانوادگی خرما، ارده و شیرینی از غرب سیدنی.',
+      status: 'translated',
+      sourceFingerprint: BRAND_TEXT_PARTS.sourceFingerprint,
+      updatedAt: '2026-10-12T01:00:00.000Z',
+    },
+    {
+      locale: 'ar',
+      summary: 'شركة عائلية لصناعة التمور والحلويات في غرب سيدني.',
+      status: 'needs-update',
+      sourceFingerprint: 'b'.repeat(64),
+      updatedAt: '2026-10-02T01:00:00.000Z',
+    },
+    {
+      locale: 'fr',
+      summary: 'Fabricant familial de dattes et de douceurs.',
+      status: 'translated',
+      sourceFingerprint: BRAND_TEXT_PARTS.sourceFingerprint,
+      updatedAt: '2026-09-20T01:00:00.000Z',
+    },
+  ],
+  headerFocus: { x: 70, y: 40 },
   publishedProductCount: 148,
   sellerCount: 23,
   logo: { imageId: id(501), width: 256, height: 128 },
@@ -243,20 +462,39 @@ const proposal = {
     proposedBySellerName: 'Mira Foods',
   }),
   aliases: [],
+  texts: [],
   publishedProductCount: 0,
   sellerCount: 0,
   logo: null,
   header: null,
 };
+const archivedBrand = (n: number, name: string, extra: object) => ({
+  ...proposal,
+  ...brand(n, name, 'archived', 'AU', { approvedBy: id(900) }),
+  proposedBySellerId: null,
+  proposedBySellerName: null,
+  ...extra,
+});
+const others: Readonly<Record<string, unknown>> = {
+  'page-merged': archivedBrand(6, 'Al-Noor Foods', {
+    mergedIntoId: id(1),
+    mergedIntoName: 'Al Noor Foods',
+  }),
+  'page-archived': archivedBrand(3, 'Cedar Kitchen', {}),
+  'page-draft': proposal,
+};
 const brandPage =
-  view === 'page' || view === 'page-draft' || view === 'page-new' || view === 'page-readonly' ? (
+  view === 'page-merged' ||
+  view === 'page-archived' ||
+  view === 'page' ||
+  view === 'page-draft' ||
+  view === 'page-new' ||
+  view === 'page-readonly' ? (
     <BrandPage
       brand={
         (view === 'page' || view === 'page-readonly'
           ? detail
-          : view === 'page-draft'
-            ? proposal
-            : null) as BrandDetail | null
+          : (others[view] ?? null)) as BrandDetail | null
       }
       canEdit={view !== 'page-readonly'}
       fromName={
@@ -267,6 +505,7 @@ const brandPage =
       csrfToken="tok"
       zone="Australia/Brisbane"
       storefrontOrigin="https://shop.example"
+      languages={languages}
       initialTab={q.get('pt')}
     />
   ) : null;
@@ -295,8 +534,10 @@ createRoot(document.getElementById('root')!).render(
             marketId="AU"
             zone="Australia/Brisbane"
             storefrontOrigin="https://shop.example"
+            languages={languages}
           />
         ))}
     </main>
+    <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
   </NextIntlClientProvider>,
 );

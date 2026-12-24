@@ -3,7 +3,14 @@
 // a healthy API. The site still drops one that does: a picture path is accepted only for the Market
 // the request came to, so a wrong or tampered answer shows no picture instead of another Market's.
 
-const PICTURE_KEYS = ['desktopUrl', 'desktopSmallUrl', 'mobileUrl', 'mobileSmallUrl'] as const;
+const PICTURE_KEYS = [
+  'desktopUrl',
+  'desktopSmallUrl',
+  'mobileUrl',
+  'mobileSmallUrl',
+  'popupUrl',
+  'popupSmallUrl',
+] as const;
 const PICTURE_PATH = /^\/storefront\/slide-images\/([A-Z]{2})\//u;
 /** The routes that carry module pictures: public pages, landing pages and the staff previews. */
 const PICTURE_ROUTES =

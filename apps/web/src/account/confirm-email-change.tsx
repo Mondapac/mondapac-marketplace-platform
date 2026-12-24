@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { useSupportEmail } from '../shell/support-email.tsx';
 import { confirmEmailChange } from './customer-api.ts';
 import { PasswordField } from './fields.tsx';
 import { useLinkToken } from './link-token.ts';
@@ -26,7 +27,7 @@ type Refusal = 'wrong' | 'throttled' | 'failed';
 export function ConfirmEmailChange() {
   const t = useTranslations('account.auth.email-change');
   const auth = useTranslations('account.auth');
-  const footer = useTranslations('footer');
+  const supportEmail = useSupportEmail();
   const { live, checkSessionEnded } = useStore();
   const link = useLinkToken();
   const [password, setPassword] = useState('');
@@ -78,8 +79,8 @@ export function ConfirmEmailChange() {
         </h1>
         <p>{t('rejected-body')}</p>
         <div>
-          <a className="btn" href={`mailto:${footer('email')}`}>
-            {t('contact', { email: footer('email') })}
+          <a className="btn" href={`mailto:${supportEmail}`}>
+            {t('contact', { email: supportEmail })}
           </a>
         </div>
         <Link className="lnk" href="/account">
@@ -124,8 +125,8 @@ export function ConfirmEmailChange() {
           <Icon name="info" />
           <span>
             {t.rich('not-you', {
-              email: footer('email'),
-              mail: (chunks) => <a href={`mailto:${footer('email')}`}>{chunks}</a>,
+              email: supportEmail,
+              mail: (chunks) => <a href={`mailto:${supportEmail}`}>{chunks}</a>,
             })}
           </span>
         </p>

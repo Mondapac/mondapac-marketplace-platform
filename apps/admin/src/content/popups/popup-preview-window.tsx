@@ -31,6 +31,18 @@ const SCREEN: Readonly<Record<Device, { width: number; min: number; max: number 
 /** A site that has not answered by then is treated as a failure (a frame says nothing itself). */
 export const FRAME_PATIENCE_MS = 20_000;
 
+/** English, the language every popup is written in. */
+const DEFAULT_LANGUAGE = 'en';
+
+/** The English name of a language code, or the code itself. */
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 /** How big the frame is and how much it is scaled down, for the room there is. */
 export function fitFrame(device: Device, roomWidth: number, roomHeight: number) {
   const { width, min, max } = SCREEN[device];
@@ -42,7 +54,7 @@ export function fitFrame(device: Device, roomWidth: number, roomHeight: number) 
 /**
  * The Preview window of a popup (popup upgrade design section 5.3, PR 2.3): the buyer site itself
  * in a frame, at a real desktop or phone size, with the popup shown at once. Each opening, each
- * change of page, Show again and Open on site ask the API for a new link: a link works once.
+ * change of page or language, Show again and Open on site ask the API for a new link: a link works once.
  */
 export function PopupPreviewWindow({
   name,
@@ -68,6 +80,9 @@ export function PopupPreviewWindow({
   const router = useRouter();
   const frameOrigin = usePreviewFrameOrigin();
   const [chosen, setChosen] = useState(0);
+  const [language, setLanguage] = useState(DEFAULT_LANGUAGE);
+  // The languages the last answer named: a failed read keeps the choice in place.
+  const [languages, setLanguages] = useState<readonly string[]>([]);
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [tabProblem, setTabProblem] = useState(false);
   // On a phone the window starts at the phone size: the desktop one is tiny there.
@@ -79,11 +94,12 @@ export function PopupPreviewWindow({
     async (
       of: PreviewSubject,
       page: PreviewPage,
+      asked: string,
     ): Promise<PopupPreviewLink | FailReason | null> => {
       const result = await callApi<PopupPreviewLink>(
         'POST',
         POPUP_PREVIEW_PATH,
-        { ...of.request, page },
+        { ...of.request, page, ...(asked === DEFAULT_LANGUAGE ? {} : { language: asked }) },
         csrfToken,
       );
       if (result.ok) {
@@ -110,13 +126,15 @@ export function PopupPreviewWindow({
   );
 
   const show = useCallback(
-    async (of: PreviewSubject, index: number) => {
+    async (of: PreviewSubject, index: number, asked: string) => {
       const call = ++latest.current;
       setChosen(index);
+      setLanguage(asked);
       setTabProblem(false);
       setLoad({ state: 'loading' });
-      const answer = await mint(of, of.pages[index] ?? { kind: 'home' });
+      const answer = await mint(of, of.pages[index] ?? { kind: 'home' }, asked);
       if (call !== latest.current || answer === null) return;
+      if (typeof answer !== 'string') setLanguages(answer.languages ?? []);
       setLoad(
         typeof answer === 'string'
           ? { state: 'failed', reason: answer }
@@ -131,7 +149,7 @@ export function PopupPreviewWindow({
   useEffect(() => {
     if (subject === null || started.current) return;
     started.current = true;
-    void show(subject, 0);
+    void show(subject, 0, DEFAULT_LANGUAGE);
   }, [subject, show]);
 
   const frameFailed = useCallback(() => setLoad({ state: 'failed', reason: 'other' }), []);
@@ -146,7 +164,7 @@ export function PopupPreviewWindow({
       return;
     }
     tab.opener = null;
-    const answer = await mint(subject, subject.pages[chosen] ?? { kind: 'home' });
+    const answer = await mint(subject, subject.pages[chosen] ?? { kind: 'home' }, language);
     if (answer !== null && typeof answer !== 'string') {
       tab.location.replace(answer.url);
     } else {
@@ -157,6 +175,7 @@ export function PopupPreviewWindow({
 
   const shown: Load = failed ? { state: 'failed', reason: 'other' } : load;
   const offer = shown.state === 'ready' ? shown.link.offer : 'none';
+  const translation = shown.state === 'ready' ? (shown.link.translation ?? null) : null;
   const labelOf = (page: PreviewPage): string =>
     page.id === undefined
       ? t(`page.${page.kind}`)
@@ -186,22 +205,39 @@ export function PopupPreviewWindow({
         close: t('close'),
       }}
       toolbar={
-        subject === null ? undefined : subject.pages.length === 1 ? (
-          <span className="py-1.5 text-sm text-fg-muted">
-            {t('shown-on', { page: labelOf(subject.pages[0]!) })}
-          </span>
-        ) : (
-          <div className="min-w-48">
-            <Select
-              label={t('show-on')}
-              value={String(chosen)}
-              options={subject.pages.map((page, index) => ({
-                value: String(index),
-                label: labelOf(page),
-              }))}
-              onChange={(event) => void show(subject, Number(event.target.value))}
-            />
-          </div>
+        subject === null ? undefined : (
+          <>
+            {subject.pages.length === 1 ? (
+              <span className="py-1.5 text-sm text-fg-muted">
+                {t('shown-on', { page: labelOf(subject.pages[0]!) })}
+              </span>
+            ) : (
+              <div className="min-w-48">
+                <Select
+                  label={t('show-on')}
+                  value={String(chosen)}
+                  options={subject.pages.map((page, index) => ({
+                    value: String(index),
+                    label: labelOf(page),
+                  }))}
+                  onChange={(event) => void show(subject, Number(event.target.value), language)}
+                />
+              </div>
+            )}
+            {languages.length === 0 ? null : (
+              <div className="min-w-40">
+                <Select
+                  label={t('language')}
+                  value={language}
+                  options={[DEFAULT_LANGUAGE, ...languages].map((code) => ({
+                    value: code,
+                    label: languageName(code),
+                  }))}
+                  onChange={(event) => void show(subject, chosen, event.target.value)}
+                />
+              </div>
+            )}
+          </>
         )
       }
       footerNote={
@@ -216,7 +252,7 @@ export function PopupPreviewWindow({
             variant="secondary"
             disabled={subject === null || shown.state !== 'ready'}
             onClick={() => {
-              if (subject !== null) void show(subject, chosen);
+              if (subject !== null) void show(subject, chosen, language);
             }}
           >
             {t('show-again')}
@@ -233,6 +269,11 @@ export function PopupPreviewWindow({
           {subject !== null && subject.devices !== 'all' && subject.devices !== device ? (
             <Banner tone="info">{t(`not-on.${device}`)}</Banner>
           ) : null}
+          {translation === 'none' || translation === 'some' ? (
+            <Banner tone="info">
+              {t(`translation.${translation}`, { language: languageName(language) })}
+            </Banner>
+          ) : null}
           {subject?.otherPages === true ? (
             <p className="m-0 text-sm text-fg-muted">{t('other-pages')}</p>
           ) : null}
@@ -244,7 +285,7 @@ export function PopupPreviewWindow({
                   variant="secondary"
                   onClick={() => {
                     if (failed) onRetry?.();
-                    else if (subject !== null) void show(subject, chosen);
+                    else if (subject !== null) void show(subject, chosen, language);
                   }}
                 >
                   {t('retry')}

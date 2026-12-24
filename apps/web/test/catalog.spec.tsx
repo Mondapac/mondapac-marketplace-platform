@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { FilterChips } from '../src/catalog/filter-chips.tsx';
 import { Crumbs, EmptyResults, ProductResults } from '../src/catalog/results.tsx';
@@ -9,6 +9,8 @@ import { StoreProvider } from '../src/shell/store-context.tsx';
 import { findProducts, pageOf, queryOf } from '../src/storefront/catalog.ts';
 import { SAMPLE_PRODUCTS, SAMPLE_SUBCATEGORY } from '../src/storefront/sample-catalog.ts';
 import { SAMPLE_CONTENT } from '../src/storefront/sample-home.ts';
+
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
 
 afterEach(cleanup);
 

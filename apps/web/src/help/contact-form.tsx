@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useActionState, useId } from 'react';
+import { useSupportEmail } from '../shell/support-email.tsx';
 import { sendContactMessage } from './contact-actions.ts';
 import {
   CONTACT_LIMITS,
@@ -39,6 +40,7 @@ export function ContactForm({
     sendContactMessage,
     IDLE_CONTACT_FORM,
   );
+  const supportEmail = useSupportEmail();
   const id = useId();
   if (state.kind === 'sent') {
     return (
@@ -75,7 +77,7 @@ export function ContactForm({
       <h2 id={`${id}-title`}>{t('form-title')}</h2>
       {state.kind === 'failed' || state.kind === 'throttled' ? (
         <p role="alert" className="contact-alert">
-          {t(state.kind)}
+          {state.kind === 'failed' ? t('failed', { email: supportEmail }) : t('throttled')}
         </p>
       ) : null}
       <form action={action} noValidate>

@@ -26,6 +26,7 @@ import { ViewStorefrontSlideOrder } from '../src/modules/storefront/application/
 import { ResumeStorefrontSlide } from '../src/modules/storefront/application/use-cases/resume-slide.use-case';
 import { SubmitStorefrontSlide } from '../src/modules/storefront/application/use-cases/submit-slide.use-case';
 import { CreateStorefrontSlide } from '../src/modules/storefront/application/use-cases/create-slide.use-case';
+import { ListStorefrontPlanPrograms } from '../src/modules/storefront/application/use-cases/list-plan-programs.use-case';
 import { ListStorefrontSlides } from '../src/modules/storefront/application/use-cases/list-slides.use-case';
 import { PrepareStorefrontSlideCopy } from '../src/modules/storefront/application/use-cases/prepare-slide-copy.use-case';
 import { UpdateStorefrontSlideDraft } from '../src/modules/storefront/application/use-cases/update-slide-draft.use-case';
@@ -205,6 +206,8 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .useValue(clock)
           .overrideProvider(CreateStorefrontPage)
           .useValue(stub('create'))
+          .overrideProvider(ListStorefrontPlanPrograms)
+          .useValue(stub('plan-programs'))
           .overrideProvider(CreateStorefrontSlide)
           .useValue(stub('create-slide'))
           .overrideProvider(UpdateStorefrontSlideDraft)
@@ -367,6 +370,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       maxModules: 40,
     },
     blockedFields: [],
+    priceFields: [{ slot: 'main', placementId: 'p-1', module: 'banner', path: 'title' }],
     versions: [
       {
         id: id(0xe1),
@@ -415,6 +419,28 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     await app?.close();
   });
 
+  it('names the programs a page may show, or says that they cannot be read', async () => {
+    await boot();
+    const programs = [
+      {
+        id: id(0xc1),
+        name: 'Club',
+        audience: 'buyer',
+        status: 'off',
+        plans: [{ id: id(0xc2), name: 'Gold', published: false }],
+        benefits: ['assistant.seller'],
+      },
+    ];
+    next = ok(programs);
+    const path = '/storefront/admin/plan-programs';
+    const read = await call('get', path, adminSession());
+    expect(read.status).toBe(200);
+    expect(read.headers['cache-control']).toBe('no-store');
+    expect(read.body).toEqual({ programs });
+    next = ok(null);
+    expect((await call('get', path, adminSession())).body).toEqual({ programs: null });
+  });
+
   it('lets an admin create a page, add and reorder modules and publish, and no longer serves the navigation routes', async () => {
     await boot();
     const session = adminSession();
@@ -426,6 +452,7 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
       updatedAt: START.toString(),
       draft: { versionNo: 1, updatedAt: START.toString(), layoutRevision: 1, layout: { main: [] } },
       layoutRules: { maxColumns: 4 },
+      priceFields: [{ slot: 'main', placementId: 'p-1', module: 'banner', path: 'title' }],
       versions: [{ versionNo: 1, createdAt: START.toString() }],
     });
     const module = { module: 'faq', config: { items: [] } };

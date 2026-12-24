@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-memberships-program-copy-and-templates",
+  "area": "users",
+  "title": "Start a program from a copy or a template",
+  "desc": "New program makes an empty program; only a plan can be copied, and only inside its program. Let an admin copy a whole program (names, plans, drafts) or start from a ready template such as a buyer club with three levels.",
+  "src": "Plan builder admin pages, build PR 0.3 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "when a second buyer or seller program is planned",
+  "prio": "پایین",
+  "status": "موکول"
+}

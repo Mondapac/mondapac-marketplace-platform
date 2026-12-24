@@ -15,7 +15,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { BUYER_CLUB_KEY, buyerClubPlans } from '../domain/buyer-club';
 import { SELLER_PROGRAM_KEY } from '../domain/programs';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
-import { facadeOver } from '../../../../test/support/memberships-facade';
+import { facadeOf } from '../../../../test/support/memberships-facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { evaluateMember } from './member-evaluation';
 import { InMemoryMembers } from './testing/in-memory-members';
@@ -98,6 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
           return Promise.resolve();
         },
       },
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp: {
         consume: () => Promise.resolve(ok({ sessionId: id<'Session'>(0x61), verifiedAt: T0 })),
       },
@@ -128,7 +129,7 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
   const evaluate = () => new EvaluateBuyer(gate, deps).execute(system(), { accountId: BUYER });
   const review = () => new ReviewMembers(gate, deps).execute(system(), {});
   const level = (context = as('customer', BUYER)) =>
-    facadeOver(gate, deps).buyerLevel(context, BUYER);
+    facadeOf(gate, deps).buyerLevel(context, BUYER);
   const hourAgo = () => clock.now().subtract({ hours: 1 });
 
   describe('one evaluation', () => {
@@ -197,7 +198,7 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       await openClub();
       ledger.buy(hourAgo(), 250 * unit);
       await evaluate();
-      const elsewhere = await facadeOver(gate, deps).buyerLevel(system(other), BUYER);
+      const elsewhere = await facadeOf(gate, deps).buyerLevel(system(other), BUYER);
       expect(elsewhere).toEqual({ state: 'none' });
       const key = { programId: members.members[0]!.programId, memberId: BUYER };
       expect(await evaluateMember(deps, other, key)).toEqual(
@@ -319,7 +320,7 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       ];
       for (const context of strangers) {
         expect(await level(context)).toEqual({ state: 'unknown' });
-        const benefits = await facadeOver(gate, deps).memberBenefits(context, {
+        const benefits = await facadeOf(gate, deps).memberBenefits(context, {
           kind: 'buyer',
           accountId: BUYER,
         });
@@ -331,7 +332,7 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       await openClub();
       members.broken = true;
       expect(await level()).toEqual({ state: 'unknown' });
-      const facade = facadeOver(gate, deps);
+      const facade = facadeOf(gate, deps);
       expect(await facade.memberBenefits(system(), { kind: 'buyer', accountId: BUYER })).toEqual({
         state: 'unknown',
       });
@@ -340,11 +341,11 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
 
   describe('the benefits of a member', () => {
     const ofSeller = (context = system()) =>
-      facadeOver(gate, deps).memberBenefits(context, { kind: 'seller', sellerId: SELLER });
+      facadeOf(gate, deps).memberBenefits(context, { kind: 'seller', sellerId: SELLER });
 
     it('gives a buyer nothing while the pieces of its plan do not work yet', async () => {
       await openClub();
-      const facade = facadeOver(gate, deps);
+      const facade = facadeOf(gate, deps);
       expect(await facade.memberBenefits(system(), { kind: 'buyer', accountId: BUYER })).toEqual({
         state: 'known',
         benefits: [],
@@ -355,7 +356,7 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       expect(await ofSeller()).toEqual({ state: 'unknown' });
       await new SeedSellerPlans(gate, deps).execute(system(), {});
       const plan = await ofSeller(as('seller', ADMIN, SELLER));
-      const { photoStudio } = await facadeOver(gate, deps).sellerEntitlements(system(), SELLER);
+      const { photoStudio } = await facadeOf(gate, deps).sellerEntitlements(system(), SELLER);
       expect(plan).toMatchObject({
         state: 'known',
         benefits: [
