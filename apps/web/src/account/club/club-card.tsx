@@ -74,11 +74,14 @@ export function ClubBenefits({ benefits }: { readonly benefits: readonly ClubBen
 export function ClubCard({
   club,
   ordered,
+  title,
   focus = false,
   children,
 }: {
   readonly club: Club;
   readonly ordered: boolean;
+  /** The heading, where the club's name already heads the page. */
+  readonly title?: string;
   /** Take the focus when it appears: it took the place of the Try again button. */
   readonly focus?: boolean;
   readonly children?: ReactNode;
@@ -94,7 +97,7 @@ export function ClubCard({
   return (
     <section className="ac-card club-card" aria-labelledby={id} ref={card} tabIndex={-1}>
       <div className="club-head">
-        <h2 id={id}>{t('name')}</h2>
+        <h2 id={id}>{title ?? t('name')}</h2>
         <ClubBadge tone={club.plan.tone}>
           <span className="sr-only">{t('your-level')} </span>
           {words.plan}
@@ -113,9 +116,11 @@ export function ClubCard({
 
 /** The level could not be read: said plainly, never drawn as a level. */
 export function ClubUnknown({
+  title,
   retry,
   retrying,
 }: {
+  readonly title?: string;
   readonly retry: () => void;
   readonly retrying: boolean;
 }) {
@@ -123,7 +128,7 @@ export function ClubUnknown({
   const id = useId();
   return (
     <section className="ac-card club-card" aria-labelledby={id}>
-      <h2 id={id}>{t('name')}</h2>
+      <h2 id={id}>{title ?? t('name')}</h2>
       <p className="club-note" role="status">
         {t(retrying ? 'checking' : 'unknown')}
       </p>

@@ -811,6 +811,7 @@
     "club": {
       "name": "Mondapac Club",
       "your-level": "Your level:",
+      "level": "Your level",
       "checking": "Checking your club benefits…",
       "unknown": "We could not check your club benefits.",
       "retry": "Try again",

@@ -370,7 +370,11 @@ describe('a level that could not be worked out', () => {
     expect(screen.queryByRole('region', { name: 'Mondapac Club' })).toBeNull();
     cleanup();
     draw(<ClubPage />);
-    expect(within(await card()).getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(
+      within(await screen.findByRole('region', { name: 'Your level' })).getByRole('button', {
+        name: 'Try again',
+      }),
+    ).toBeTruthy();
   });
 });
 
@@ -413,7 +417,7 @@ describe('the club page', () => {
   it('shows the card, the benefits and how the level is counted with its own numbers', async () => {
     answers[CLUB] = known(ON_THE_WAY);
     draw(<ClubPage />);
-    await card();
+    await screen.findByRole('region', { name: 'Your level' });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Mondapac Club');
     const benefits = screen.getByRole('region', { name: 'Your benefits' });
     expect(benefits.textContent).toContain('over A$89');

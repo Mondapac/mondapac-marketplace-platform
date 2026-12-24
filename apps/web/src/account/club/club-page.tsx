@@ -38,7 +38,7 @@ export function ClubPage() {
   if (state.kind !== 'ok') {
     return (
       <AccountFrame title={title}>
-        <ClubUnknown retry={again} retrying={retrying} />
+        <ClubUnknown title={t('level')} retry={again} retrying={retrying} />
       </AccountFrame>
     );
   }
@@ -46,7 +46,7 @@ export function ClubPage() {
   const rules = rulesOf(club);
   return (
     <AccountFrame title={title}>
-      <ClubCard club={club} ordered={ordered} focus={asked} />
+      <ClubCard club={club} ordered={ordered} title={t('level')} focus={asked} />
       {club.benefits !== null && club.benefits.length === 0 ? null : (
         <section className="ac-card club-card" aria-labelledby="club-benefits-h">
           <h2 id="club-benefits-h">{t('benefits.title')}</h2>
