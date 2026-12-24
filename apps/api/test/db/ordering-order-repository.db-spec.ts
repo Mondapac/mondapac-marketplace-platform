@@ -1492,8 +1492,9 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     const entry = queued.find((r) => r.sellerOrder.id === seller.id);
     expect(entry?.lines.map((l) => l.commissionRateBps)).toEqual([1500]);
 
-    await value(market, () => repository.markLedgerRecorded(market, seller.id));
-    await value(market, () => repository.markLedgerRecorded(market, seller.id));
+    // True for the first mark only: the event of the mark is published once.
+    const mark = () => value(market, () => repository.markLedgerRecorded(market, seller.id));
+    expect([await mark(), await mark()]).toEqual([true, false]);
     const after = await value(market, () => repository.findUnrecordedLedger(market, 500));
     const read = await value(market, () =>
       repository.findForSeller(market, seller.sellerId, seller.id),

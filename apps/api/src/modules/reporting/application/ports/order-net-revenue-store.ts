@@ -34,6 +34,18 @@ export interface OrderReads {
 export interface StoredOrder {
   readonly order: PaidOrder;
   readonly reads: OrderReads;
+  /** The figure stored before this write: `net` is null unless the order counted. */
+  readonly figure: Pick<OrderNetRevenue, 'status' | 'net'>;
+}
+
+/** An order that a later read can still settle. */
+export interface UnsettledOrder {
+  readonly orderId: Id<'Order'>;
+  /**
+   * Its seller orders when only reporting's own ledger facts keep its commission waiting; else
+   * empty. Usually their event is on its way; when it was lost, only a new read brings the rows.
+   */
+  readonly ledgerBehind: readonly Id<'SellerOrder'>[];
 }
 
 /**
@@ -61,6 +73,22 @@ export interface OrderNetRevenueStore {
   ): Promise<ReadonlyMap<string, bigint>>;
   /** The paid orders of the seller orders, as far as the sales facts know them. */
   ordersOf(market: MarketContext, sellerOrderIds: readonly string[]): Promise<readonly PaidOrder[]>;
+  /**
+   * The orders that wait, are disputed or have an unknown part, whatever their age, by order id
+   * after `after`: what the nightly check reads again.
+   */
+  unsettled(
+    market: MarketContext,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly UnsettledOrder[]>;
+  /** The recorded orders paid on that day, by order id after `after`. */
+  paidOn(
+    market: MarketContext,
+    day: MarketDay,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly Id<'Order'>[]>;
   /** Writes the figure of a locked order with the reads it was made of. */
   save(
     market: MarketContext,

@@ -434,7 +434,8 @@ export function orderNetRevenueOf(input: OrderNetRevenueInput): OrderNetRevenue 
 export const PLATFORM_CREDIT_KINDS = ['referrer-reward', 'referee-reward', 'admin-credit'] as const;
 export type PlatformCreditKind = (typeof PLATFORM_CREDIT_KINDS)[number];
 /** The module that owns the credit: an id is unique within it only. */
-export type PlatformCreditSource = 'promotions' | 'wallet';
+export const PLATFORM_CREDIT_SOURCES = ['promotions', 'wallet'] as const;
+export type PlatformCreditSource = (typeof PLATFORM_CREDIT_SOURCES)[number];
 
 /**
  * One credit the platform gave outside an order: it counts on the day it was given. A cashback is

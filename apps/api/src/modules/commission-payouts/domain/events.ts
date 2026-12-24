@@ -47,6 +47,23 @@ export const SellerReinstatedHoldRemains = defineEvent({
   },
 });
 
+/**
+ * An admin decided who bears a disputed payment on one seller order, or reversed that (net revenue,
+ * PR 2.2): the decision can post a ledger row that {@link LedgerRecorded} does not announce. Once
+ * per decision, in its unit. Ids only: no bearer, amount or reason; `reporting` reads the rows back
+ * through the facade. The aggregate is the decision (version 1).
+ */
+export const SellerOrderDisputeDecided = defineEvent({
+  type: 'commission-payouts.seller-order-dispute-decided.v1',
+  aggregateType: 'dispute-decision',
+  payload: {
+    decisionId: eventField.id(),
+    disputeId: eventField.id(),
+    orderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+  },
+});
+
 /** What posted rows to a seller order's ledger. */
 export const LEDGER_POSTING_CAUSES = ['paid', 'refund', 'cashback', 'cashback-return'] as const;
 
@@ -74,6 +91,7 @@ export const LedgerRecorded = defineEvent({
 /** Every event type commission-payouts publishes, registered with the event catalogue at boot. */
 export const COMMISSION_PAYOUTS_EVENTS: readonly EventDefinition[] = [
   SellerOrderDisputed,
+  SellerOrderDisputeDecided,
   PayoutTermsChanged,
   SellerReinstatedHoldRemains,
   LedgerRecorded,

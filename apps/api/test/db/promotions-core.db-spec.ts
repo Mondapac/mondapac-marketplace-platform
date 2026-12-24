@@ -18,6 +18,7 @@ import { ListPromotionReviews } from '../../src/modules/promotions/application/u
 import { PauseOwnPromotion } from '../../src/modules/promotions/application/use-cases/pause-own-promotion.use-case';
 import { PausePromotion } from '../../src/modules/promotions/application/use-cases/pause-promotion.use-case';
 import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
+import { ListSellerCampaigns } from '../../src/modules/promotions/application/use-cases/list-seller-campaigns.use-case';
 import { SetCoFundingOptIn } from '../../src/modules/promotions/application/use-cases/set-co-funding-opt-in.use-case';
 import { SetFreeShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-free-shipping-threshold.use-case';
 import { SetSellerShippingThreshold } from '../../src/modules/promotions/application/use-cases/set-seller-shipping-threshold.use-case';
@@ -768,6 +769,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       const opted = await make(SetCoFundingOptIn).execute(seller, {
         promotionId: campaign.value.id,
         optIn: true,
+        expectedUpdatedAt: campaign.value.updatedAt.toString(),
       });
       expect(opted.ok && opted.value.optedIn).toBe(true);
       const live = await rows(
@@ -785,6 +787,18 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         [campaign.value.id, sellerId],
       );
       expect(withdrawn[0]?.withdrawn_at).not.toBeNull();
+      const listed = await make(ListSellerCampaigns).execute(seller, {});
+      if (!listed.ok) throw new Error('list failed');
+      const own = listed.value.find((view) => view.id === campaign.value.id);
+      expect(own?.optedIn).toBe(false);
+      expect(own?.leftAt?.epochMilliseconds).toBe((withdrawn[0]?.withdrawn_at as Date).getTime());
+      // Joining names the terms the seller read; the stored version is the one that was read.
+      const joined = await make(SetCoFundingOptIn).execute(seller, {
+        promotionId: campaign.value.id,
+        optIn: true,
+        expectedUpdatedAt: own?.updatedAt.toString(),
+      });
+      expect(joined.ok).toBe(true);
     });
 
     it('stores a zone threshold and removes it again', async () => {
@@ -1033,7 +1047,11 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         });
       const created = await make(CreatePromotion).execute(admin, campaign());
       if (!created.ok) throw new Error('create failed');
-      await make(SetCoFundingOptIn).execute(seller, { promotionId: created.value.id, optIn: true });
+      await make(SetCoFundingOptIn).execute(seller, {
+        promotionId: created.value.id,
+        optIn: true,
+        expectedUpdatedAt: created.value.updatedAt.toString(),
+      });
       const live = () =>
         rows(
           `SELECT 1 FROM promotions.co_funding_opt_ins WHERE promotion_id = $1 AND withdrawn_at IS NULL`,
@@ -1415,6 +1433,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       await make(SetCoFundingOptIn).execute(seller, {
         promotionId: campaign.value.id,
         optIn: true,
+        expectedUpdatedAt: campaign.value.updatedAt.toString(),
       });
       const members = await make(ViewCampaignMembers).execute(admin, {
         promotionId: campaign.value.id,
