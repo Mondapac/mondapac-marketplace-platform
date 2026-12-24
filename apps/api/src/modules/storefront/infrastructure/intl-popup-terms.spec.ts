@@ -1,10 +1,10 @@
 import { Temporal, money } from '@mondapac/shared-kernel';
-import type { PopupOfferFacts } from '../application/ports/popup-offers';
+import type { PopupPriceFacts, PopupRewardFacts } from '../application/ports/popup-offers';
 import { rewardText, termsLine } from './intl-popup-terms';
 
 const LOCALE = 'en-AU';
 
-const base: PopupOfferFacts = {
+const base: PopupRewardFacts = {
   reward: { kind: 'fixed', amount: money(1000n, 'AUD') },
   cap: null,
   minSpend: money(3500n, 'AUD'),
@@ -61,5 +61,28 @@ describe('the terms line of an offer', () => {
     expect(
       rewardText(LOCALE, { ...base, reward: { kind: 'fixed', amount: money(500n, 'NZD') } }),
     ).toMatch(/\$5 off/u);
+  });
+
+  it('writes the price of a product on special with its name, and keeps the name plain and short', () => {
+    const price: PopupPriceFacts = {
+      kind: 'price',
+      productName: 'Lamb shoulder',
+      price: money(1250n, 'AUD'),
+      was: money(1500n, 'AUD'),
+      from: false,
+      taxInclusive: true,
+      endsAt: base.endsAt,
+      timeZone: base.timeZone,
+      live: true,
+    };
+    expect(rewardText(LOCALE, price)).toBe('$12.50');
+    expect(rewardText(LOCALE, { ...price, from: true })).toBe('From $12.50');
+    expect(termsLine(LOCALE, price)).toBe('Lamb shoulder · Was $15 · Ends 31 Dec 2026.');
+    expect(termsLine(LOCALE, { ...price, was: null, endsAt: null, taxInclusive: false })).toBe(
+      'Lamb shoulder · Tax not included.',
+    );
+    const long = termsLine(LOCALE, { ...price, productName: `<b>${'x'.repeat(400)}` });
+    expect(long).not.toMatch(/[<>]/u);
+    expect(long.length).toBeLessThan(200);
   });
 });

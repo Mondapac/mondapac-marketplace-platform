@@ -288,12 +288,17 @@ export const PAGE_SCHEDULE_ALERT_CODES = [
 
 /**
  * A slider that buyers see needs an admin (slider PR 4.2): a slide ends soon, a slide's link no
- * longer opens, or a page shows it with no slide to show. The slider id and the alert only; the
+ * longer opens, a slide has no phone picture, or a page shows it with no slide to show. The slider id and the alert only; the
  * admins open the slider to see more.
  */
 export const ADMIN_SLIDER_ALERT = 'admin.slider-alert';
 /** storefront's alert codes; in-app-notice-use-cases.spec checks they match storefront's event. */
-export const SLIDER_ALERT_CODES = ['no-live-slide', 'link-broken', 'ending-soon'] as const;
+export const SLIDER_ALERT_CODES = [
+  'no-live-slide',
+  'link-broken',
+  'ending-soon',
+  'no-phone-picture',
+] as const;
 
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';

@@ -8,7 +8,13 @@ import type { SlideOfferRef, SlideOfferState } from './sliders';
 
 /** Why an offer that has not ended cannot be used now (see promotions' `OfferHold`). */
 export type SiteOfferHold =
-  'paused' | 'pending-approval' | 'promotions-off' | 'first-order-off' | 'tax-ruling';
+  | 'paused'
+  | 'pending-approval'
+  | 'promotions-off'
+  | 'first-order-off'
+  | 'tax-ruling'
+  /** A test promotion; only in a read that asks for test ones (the popups), else `missing`. */
+  | 'test-mode';
 
 /**
  * The facts the server writes the offer line from; an admin never types them. `reward`: a platform
@@ -52,7 +58,10 @@ export interface SiteOffer {
   readonly timeZone: string;
   /** Null when there is nothing to write (a product with no special now). */
   readonly line: SiteOfferLine | null;
-  /** The offer's name or the product's, for the panel only: never sent to a buyer. */
+  /**
+   * The offer's name or the product's. A promotion's name is for staff only and never reaches a
+   * buyer; a product's name is public, and the terms of a popup on its special price name it.
+   */
   readonly label: string;
 }
 

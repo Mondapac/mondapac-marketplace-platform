@@ -92,18 +92,19 @@ describe('who may frame the page preview', () => {
     expect(storefrontCsp('n', false, null)).toContain("frame-ancestors 'none'");
   });
 
-  it('keeps X-Frame-Options DENY on every path but the preview', async () => {
+  it('keeps X-Frame-Options DENY on every path but the page and popup previews', async () => {
     const rules = await nextConfig.headers!();
     const deny = rules.find((rule) =>
       rule.headers.some((header) => header.key === 'X-Frame-Options'),
     )!;
-    expect(deny.source).toBe('/((?!page-preview).*)');
+    expect(deny.source).toBe('/((?!page-preview|popup-preview).*)');
     // Next anchors the source; the same lookahead as a plain regular expression.
-    const pattern = /^\/(?:(?!page-preview).*)$/u;
+    const pattern = /^\/(?:(?!page-preview|popup-preview).*)$/u;
     for (const path of ['/', '/cart', '/l/eid-gifts', '/info/about']) {
       expect(pattern.test(path)).toBe(true);
     }
     expect(pattern.test('/page-preview')).toBe(false);
+    expect(pattern.test('/popup-preview')).toBe(false);
   });
 
   it('answers the route private, no-store, noindex and referrer-free, framed by the admin', async () => {

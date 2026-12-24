@@ -3,13 +3,21 @@
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent,
+} from 'react';
 import { Icon } from '../icons/icon.tsx';
 import { useDialog } from '../account/use-dialog.ts';
 import { under } from '../shell/breakpoints.ts';
 import { closesPopup, holdsPopup } from '../shell/open-layers.ts';
 import { useStore } from '../shell/store-context.tsx';
 import { Picture } from '../storefront/picture.tsx';
+import { reportPopupEvent } from '../storefront/popup-stats.ts';
 import type { PopupView } from './popup-answer.ts';
 import {
   firstAllowed,
@@ -35,7 +43,9 @@ import { popupPageOf } from './popup-page.ts';
 // this browser only (./popup-memory.ts). A modal is a centred dialog from 700px and a bottom sheet
 // on a phone held upright, whose button, "No, thanks" and terms never scroll away; a top bar is a
 // region that takes no focus. A linked offer shows its big number and the terms line the API wrote
-// from the offer itself, never one without the other.
+// from the offer itself, never one without the other. Each showing is counted without anything about
+// the buyer (../storefront/popup-stats.ts): shown, then used or closed, whichever comes first. A popup
+// that leaves for another panel or page is neither.
 
 const VISIT_FLAG = 'mp-popup-visit';
 const PAGE_COUNT = 'mp-popup-pages';
@@ -79,16 +89,13 @@ function cameFromSearch(): boolean {
 }
 
 export function PromoPopup({ consentPending }: { readonly consentPending: boolean }) {
-  const t = useTranslations('popup');
   const pathname = usePathname();
-  const { layers, setDialogOpen } = useStore();
+  const { layers } = useStore();
   const [view, setView] = useState<PopupView | null>(null);
   const [open, setOpen] = useState(false);
   const [pages, setPages] = useState(1);
-  const panel = useRef<HTMLDivElement | null>(null);
-  const bar = useRef<HTMLElement | null>(null);
-  const drag = useRef<number | null>(null);
-  const [dragged, setDragged] = useState(0);
+  // Whether this showing was already counted as used or closed.
+  const answered = useRef(false);
 
   const modal = view?.format === 'modal';
   // Two questions, answered per layer in open-layers.ts: must a closed popup wait, and must an open
@@ -103,7 +110,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     setView(null);
     setPages(countPage());
     pruneMemory(local(), Date.now());
-    if (popupPageOf(pathname) === null) return;
+    // Inside a frame the page is a preview in the admin panel: no live popup, so none is counted.
+    if (popupPageOf(pathname) === null || window.top !== window.self) return;
     const controller = new AbortController();
     const device = window.matchMedia(under('tablet')).matches ? 'mobile' : 'desktop';
     void (async () => {
@@ -133,6 +141,8 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       // Without session storage the visit cap cannot be kept; one popup per page still holds.
     }
     recordShown(local(), view.id, now);
+    answered.current = false;
+    reportPopupEvent(view, 'shown');
     setOpen(true);
   }, [view]);
 
@@ -176,23 +186,81 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     if (open && taken) setOpen(false);
   }, [open, taken]);
 
+  const answer = useCallback((popup: PopupView, type: 'used' | 'closed') => {
+    if (answered.current) return;
+    answered.current = true;
+    reportPopupEvent(popup, type);
+  }, []);
+
+  // A close by the buyer rests this popup by its own rule and every popup for the global rest.
+  const close = useCallback(() => {
+    if (view !== null) {
+      const now = Date.now();
+      recordClosed(local(), view.id, now);
+      recordRest(local(), now);
+      answer(view, 'closed');
+    }
+    setOpen(false);
+  }, [view, answer]);
+
+  if (view === null || !open) return null;
+
+  const used = () => {
+    recordClicked(local(), view.id, Date.now());
+    answer(view, 'used');
+    setOpen(false);
+  };
+
+  // The middle button opens the path in a new tab: used, and the popup stays until it is closed.
+  const usedInNewTab = (event: ReactMouseEvent) => {
+    if (event.button !== 1) return;
+    recordClicked(local(), view.id, Date.now());
+    answer(view, 'used');
+  };
+
+  return <PopupFrame view={view} onClose={close} onUse={used} onUseInNewTab={usedInNewTab} />;
+}
+
+/**
+ * The popup as it looks and behaves while open, and nothing of when it opens, what is remembered or
+ * counted: {@link PromoPopup} decides those for buyers, and the admin's preview shows this alone
+ * (./popup-preview-stage.tsx).
+ */
+export function PopupFrame({
+  view,
+  onClose: close,
+  onUse,
+  onUseInNewTab,
+}: {
+  readonly view: PopupView;
+  readonly onClose: () => void;
+  readonly onUse: (event: ReactMouseEvent) => void;
+  /** Any other mouse button on the button's link; the middle one opens a new tab. */
+  readonly onUseInNewTab: (event: ReactMouseEvent) => void;
+}) {
+  const t = useTranslations('popup');
+  const { setDialogOpen } = useStore();
+  const panel = useRef<HTMLDivElement | null>(null);
+  const bar = useRef<HTMLElement | null>(null);
+  const drag = useRef<number | null>(null);
+  const [dragged, setDragged] = useState(0);
+  const modal = view.format === 'modal';
+
   // While a modal is open the page behind is inert and does not scroll, and the assistant bubble hides.
   useEffect(() => {
-    if (!open) return;
     document.documentElement.dataset.popup = 'open';
     if (modal) setDialogOpen(true);
     return () => {
       delete document.documentElement.dataset.popup;
       if (modal) setDialogOpen(false);
     };
-  }, [open, modal, setDialogOpen]);
+  }, [modal, setDialogOpen]);
 
   // A top bar sits above the header and pushes the page down by its height (it scrolls away with
   // the page); the height is measured, as its text may wrap to two lines on a phone.
-  const barShown = open && view?.format === 'top-bar';
   useEffect(() => {
     const element = bar.current;
-    if (!barShown || element === null) return;
+    if (modal || element === null) return;
     const root = document.documentElement;
     const measure = () => root.style.setProperty('--pu-bar-h', `${element.offsetHeight}px`);
     measure();
@@ -204,26 +272,9 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       delete root.dataset.popupBar;
       root.style.removeProperty('--pu-bar-h');
     };
-  }, [barShown]);
+  }, [modal]);
 
-  // A close by the buyer rests this popup by its own rule and every popup for the global rest.
-  const close = useCallback(() => {
-    if (view !== null) {
-      const now = Date.now();
-      recordClosed(local(), view.id, now);
-      recordRest(local(), now);
-    }
-    setOpen(false);
-  }, [view]);
-
-  useDialog(open && modal, close, panel, (root) => root.querySelector('h2'));
-
-  if (view === null || !open) return null;
-
-  const used = () => {
-    recordClicked(local(), view.id, Date.now());
-    setOpen(false);
-  };
+  useDialog(modal, close, panel, (root) => root.querySelector('h2'));
 
   const offer =
     view.offerText === undefined || view.terms === undefined
@@ -252,7 +303,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
       </p>
     );
   const cta = (
-    <Link className="btn" href={view.href} onClick={used}>
+    <Link className="btn" href={view.href} onClick={onUse} onAuxClick={onUseInNewTab}>
       {view.ctaLabel}
     </Link>
   );

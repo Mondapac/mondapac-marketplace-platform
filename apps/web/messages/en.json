@@ -2542,6 +2542,22 @@
     "decline": "No thanks",
     "joining": "Joining…"
   },
+  "popup-preview": {
+    "label": "Preview",
+    "only-you": "Only you can see this. Buyers do not get this popup from here.",
+    "page-missing": "That page is not on the site now, so this is the home page.",
+    "offer": {
+      "hidden": "Buyers cannot use this offer now, so they do not see this popup.",
+      "missing": "This offer no longer exists, so buyers do not see this popup.",
+      "unavailable": "The offer could not be read. Its amount and terms are not shown here."
+    },
+    "closed": "You closed the popup.",
+    "leads-to": "The button takes buyers to {path}.",
+    "show-again": "Show again",
+    "ended-title": "This preview has ended",
+    "ended-body": "A preview link works once and for 10 minutes. Choose Preview again in the popup editor.",
+    "failed": "The preview could not be loaded. Try again in a moment."
+  },
   "popup": {
     "close": "Close offer",
     "details": "Details",

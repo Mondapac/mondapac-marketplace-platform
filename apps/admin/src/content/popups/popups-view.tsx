@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { ListPagingMode } from '../../shared/paged-list/types.ts';
 import { PopupBulkDialog } from './popup-bulk-dialog.tsx';
 import { PopupConfirmDialog } from './popup-dialogs.tsx';
+import { SavedPopupPreview } from './popup-preview-window.tsx';
 import { PopupsList, type PopupDialog } from './popups-list.tsx';
 import { NEW_POPUP_PATH, gatesOf } from './popup-types.ts';
 
@@ -58,7 +59,10 @@ export function PopupsView({
         headerAction={gates.edit ? <LinkButton href={NEW_POPUP_PATH}>{t('new')}</LinkButton> : null}
         dialogs={
           <>
-            {dialog !== null && !dialog.kind.startsWith('bulk') && 'popup' in dialog ? (
+            {dialog?.kind === 'preview' ? (
+              <SavedPopupPreview popup={dialog.popup} csrfToken={csrfToken} onClose={close} />
+            ) : null}
+            {dialog !== null && dialog.kind !== 'preview' && 'popup' in dialog ? (
               <PopupConfirmDialog
                 kind={dialog.kind}
                 open

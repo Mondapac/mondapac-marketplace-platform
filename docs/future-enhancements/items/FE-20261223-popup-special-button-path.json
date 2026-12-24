@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-special-button-path",
+  "area": "admin",
+  "title": "دکمهٔ popup خودکار صفحهٔ محصول ویژه را باز کند",
+  "desc": "وقتی پیشنهاد popup یک محصول دارای قیمت ویژه است، ادمین باید «Button opens» را دستی به صفحهٔ همان محصول بگذارد؛ ویرایشگر می‌تواند نشانی را از محصول انتخاب‌شده پر کند.",
+  "src": "docs/modules/storefront/storefront.md (Offer picker)",
+  "date": "2026-12-23",
+  "trig": "پس از استفادهٔ واقعی از popup محصول ویژه",
+  "prio": "پایین",
+  "status": "موکول"
+}

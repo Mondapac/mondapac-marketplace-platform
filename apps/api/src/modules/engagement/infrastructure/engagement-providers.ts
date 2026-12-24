@@ -15,7 +15,12 @@ import {
 } from '../application/ports/block-count.repository';
 import { SERVED_PLACEMENTS, type ServedPlacements } from '../application/ports/served-placements';
 import { LIVE_SHOWCASE_IDS, type LiveShowcaseIds } from '../application/ports/live-showcases';
+import { LIVE_POPUP_VERSION, type LivePopupVersion } from '../application/ports/live-popup';
 import { LIVE_SLIDE_IDS, type LiveSlideIds } from '../application/ports/live-slides';
+import {
+  POPUP_COUNT_REPOSITORY,
+  type PopupCountRepository,
+} from '../application/ports/popup-count.repository';
 import {
   SLIDER_COUNT_REPOSITORY,
   type SliderCountRepository,
@@ -37,7 +42,9 @@ import { CryptoEngagementGuestTokens } from './crypto-guest-tokens';
 import { FacadeServedPlacements } from './facade-served-placements';
 import { PrismaBlockCountRepository } from './prisma-block-count.repository';
 import { FacadeLiveShowcases } from './facade-live-showcases';
+import { FacadeLivePopup } from './facade-live-popup';
 import { FacadeLiveSlides } from './facade-live-slides';
+import { PrismaPopupCountRepository } from './prisma-popup-count.repository';
 import { PrismaSliderCountRepository } from './prisma-slider-count.repository';
 import { PrismaShowcaseCountRepository } from './prisma-showcase-count.repository';
 import { PrismaBehaviourEventRepository } from './prisma-behaviour-event.repository';
@@ -91,6 +98,17 @@ export const engagementProviders: readonly FactoryProvider[] = [
     provide: LIVE_SLIDE_IDS,
     inject: [STOREFRONT_FACADE],
     useFactory: (storefront: StorefrontFacade): LiveSlideIds => new FacadeLiveSlides(storefront),
+  },
+  {
+    provide: POPUP_COUNT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PopupCountRepository =>
+      new PrismaPopupCountRepository(prisma),
+  },
+  {
+    provide: LIVE_POPUP_VERSION,
+    inject: [STOREFRONT_FACADE],
+    useFactory: (storefront: StorefrontFacade): LivePopupVersion => new FacadeLivePopup(storefront),
   },
   {
     provide: STORE_FOLLOW_REPOSITORY,
