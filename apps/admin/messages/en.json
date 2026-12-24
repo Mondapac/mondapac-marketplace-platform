@@ -15652,6 +15652,11 @@
           "approve": "approve platform promotion funding"
         }
       },
+      "marketing": {
+        "campaign-budget": {
+          "approve": "plan a campaign with this budget"
+        }
+      },
       "blog": {
         "post": {
           "self-approve": "approve a blog post you wrote"
