@@ -1,6 +1,7 @@
 import { err, ok, parseId, parseMinorUnits, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { PromotionType, Reward } from './calculation/types';
+import { goodsKindsOf, GOODS_FIELDS, hasGoodsTarget, type GoodsTargets } from './goods-target';
 
 // The promotion aggregate's vocabulary and rules (promotions package T1): what a promotion is,
 // how a draft from a seller or an admin is parsed and checked, which layer a type belongs to,
@@ -125,7 +126,7 @@ export interface BundleItemDraft {
   readonly quantity: number;
 }
 
-export interface PromotionDraft {
+export interface PromotionDraft extends GoodsTargets {
   readonly type: CreatableType;
   readonly name: string;
   readonly funding: Funding;
@@ -143,8 +144,6 @@ export interface PromotionDraft {
   readonly maxUsesPerCustomer: number | null;
   readonly budgetMinor: bigint | null;
   readonly minSpendMinor: bigint | null;
-  /** Empty is any product. */
-  readonly productIds: readonly Id<'Product'>[];
   /** Empty is any seller (a co-funded campaign still needs the sellers' opt-in). */
   readonly sellerIds: readonly Id<'Seller'>[];
   /** Empty is any delivery zone. */
@@ -233,6 +232,9 @@ export type Owner =
 
 export const MAX_NAME_LENGTH = 120;
 export const MAX_PRODUCT_TARGETS = 500;
+export const MAX_CATEGORY_TARGETS = 50;
+export const MAX_BRAND_TARGETS = 50;
+export const MAX_COLLECTION_TARGETS = 10;
 export const MAX_SELLER_TARGETS = 100;
 export const MAX_ZONE_TARGETS = 50;
 export const MAX_BPS = 10000;
@@ -259,12 +261,31 @@ export const ADMIN_ONLY_TYPES: readonly CreatableType[] = [
   'REFERRAL',
   'CASHBACK',
 ];
-/** Types an owner must aim at products (a seller's own; the platform's flash sale names them too). */
-const NEEDS_PRODUCTS: readonly CreatableType[] = [
+/** Every type a seller may own (the last two only for its own exclusive customers). */
+export const SELLER_TYPES: readonly CreatableType[] = [
+  ...SELLER_ONLY_TYPES,
+  'CART_DISCOUNT',
+  'CART_CODE',
+  'FLASH_SALE',
+  'CUSTOMER_GROUP',
+  'CASHBACK',
+];
+/** Types an owner must aim at some goods (a seller's own; the platform's flash sale names them too). */
+const NEEDS_GOODS: readonly CreatableType[] = [
   'SELLER_SALE',
   'BUY_X_GET_Y',
   'MULTI_BUY',
   'FLASH_SALE',
+];
+/**
+ * Types that take no category, brand or collection: a bundle is made of its own items, delivery
+ * has no goods, and wallet credit is on the whole order.
+ */
+const NO_GOODS_GROUP: readonly CreatableType[] = [
+  'BUNDLE',
+  'FREE_SHIPPING',
+  'REFERRAL',
+  'CASHBACK',
 ];
 const CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{3,31}$/;
 const ZONE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
@@ -689,6 +710,19 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     type === 'BUNDLE'
       ? bundleItems.map((item) => item.productId)
       : idList<'Product'>(raw.productIds, 'productIds', MAX_PRODUCT_TARGETS, issues);
+  const categoryIds = idList<'Category'>(
+    raw.categoryIds,
+    'categoryIds',
+    MAX_CATEGORY_TARGETS,
+    issues,
+  );
+  const brandIds = idList<'Brand'>(raw.brandIds, 'brandIds', MAX_BRAND_TARGETS, issues);
+  const collectionIds = idList<'StorefrontShowcase'>(
+    raw.collectionIds,
+    'collectionIds',
+    MAX_COLLECTION_TARGETS,
+    issues,
+  );
   const sellerIds = idList<'Seller'>(raw.sellerIds, 'sellerIds', MAX_SELLER_TARGETS, issues);
   const zones: string[] = [];
   if (raw.zones !== undefined && raw.zones !== null) {
@@ -734,6 +768,9 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     budgetMinor,
     minSpendMinor,
     productIds,
+    categoryIds,
+    brandIds,
+    collectionIds,
     sellerIds,
     zones,
     tiers,
@@ -973,6 +1010,30 @@ function checkTypeFields(
 }
 
 /**
+ * A promotion names one kind of goods, so "which products?" always has one plain answer. A
+ * collection is the admin's: sellers do not see showcases, and sellers who opted in to a campaign
+ * agreed to its goods, which an edit of a showcase would change without asking them.
+ */
+function checkGoodsGroups(
+  draft: PromotionDraft,
+  seller: boolean,
+  bad: (path: string, code: string) => unknown,
+): void {
+  const [, ...more] = goodsKindsOf(draft);
+  for (const kind of more) bad(GOODS_FIELDS[kind], 'one-kind-only');
+  for (const kind of ['CATEGORY', 'BRAND', 'COLLECTION'] as const) {
+    const field = GOODS_FIELDS[kind];
+    if (draft[field].length === 0) continue;
+    if (
+      NO_GOODS_GROUP.includes(draft.type) ||
+      (kind === 'COLLECTION' && (seller || draft.type === 'CO_FUNDED_CAMPAIGN'))
+    ) {
+      bad(field, 'not-allowed');
+    }
+  }
+}
+
+/**
  * The business rules of a draft, for the owner who makes it (at create and at edit):
  * - a seller promotes its own products with its own money, at most the Market's seller maximum;
  * - a platform promotion is platform-funded (or a co-funded campaign with a split), has a total
@@ -1029,17 +1090,14 @@ export function checkDraft(
     if (draft.budgetMinor === null) bad('budgetMinor', 'required');
     // A platform promotion that leaves something out may not say it is on everything (R3).
     const leavesOut =
-      draft.productIds.length > 0 ||
-      draft.sellerIds.length > 0 ||
-      draft.type === 'CO_FUNDED_CAMPAIGN';
+      hasGoodsTarget(draft) || draft.sellerIds.length > 0 || draft.type === 'CO_FUNDED_CAMPAIGN';
     if (leavesOut) {
       if (promisesWholeSite(draft.name)) bad('name', 'whole-site-claim');
       if (draft.code !== null && promisesWholeSite(draft.code)) bad('code', 'whole-site-claim');
     }
   }
-  if (NEEDS_PRODUCTS.includes(draft.type) && draft.productIds.length === 0) {
-    bad('productIds', 'required');
-  }
+  if (NEEDS_GOODS.includes(draft.type) && !hasGoodsTarget(draft)) bad('productIds', 'required');
+  checkGoodsGroups(draft, seller, bad);
   checkTypeFields(draft, bad, rules);
   if (draft.type === 'FREE_SHIPPING' && draft.minSpendMinor === null)
     bad('minSpendMinor', 'required');

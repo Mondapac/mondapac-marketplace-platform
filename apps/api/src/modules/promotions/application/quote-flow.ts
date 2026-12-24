@@ -24,9 +24,16 @@ import {
   type DiscountType,
   type PromotionRecord,
 } from '../domain/promotion';
+import {
+  coveredProductIds,
+  coversProduct,
+  NO_GOODS_FACTS,
+  type GoodsFacts,
+} from '../domain/goods-target';
 import type { PromotionsFailure } from './failures';
 import { adminAccountId } from './caller';
 import { buyerDiscountsOf, codeRefusalOf, NOT_USABLE } from './code-answer';
+import { readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import { budgetMonthOf } from '../domain/redemption';
 import type { BatchCodeRecord } from './ports/batch-code.repository';
@@ -51,6 +58,8 @@ export interface PromotionExtras {
   /** The entered generated code this promotion answers to, and whether no use of it is left. */
   readonly code?: string;
   readonly codeUsed?: boolean;
+  /** Which categories, brands and collections the products of the cart are in. */
+  readonly goods?: GoodsFacts;
 }
 
 /** A stored promotion that is a discount (the credit types never reach the calculation). */
@@ -172,7 +181,7 @@ export function calculationPromotionOf(
     maxPerOrder: record.maxPerOrderMinor,
     budgetRemaining: remaining,
     minSpend: record.minSpendMinor,
-    productIds: record.productIds.length > 0 ? record.productIds : null,
+    productIds: coveredProductIds(record, extra.goods ?? NO_GOODS_FACTS),
     sellerIds,
     // The zones of a customer-group promotion are its audience, not a shipping target.
     zones: record.type !== 'CUSTOMER_GROUP' && record.zones.length > 0 ? record.zones : null,
@@ -214,6 +223,8 @@ export function promotionsForCart(args: {
     readonly code: string;
     readonly used: boolean;
   } | null;
+  /** See {@link PromotionExtras.goods}; absent: promotions aimed at a group of goods cover none. */
+  readonly goods?: GoodsFacts;
 }): CalculationPromotion[] {
   const { settings, testMode } = args;
   // Platform money is test-mode only until the Market confirms the tax ruling; checked again here
@@ -252,7 +263,9 @@ export function promotionsForCart(args: {
     ) {
       continue;
     }
-    const extra: { unitLimit?: number; code?: string; codeUsed?: boolean } = {};
+    const extra: { -readonly [K in keyof PromotionExtras]: PromotionExtras[K] } = {
+      goods: args.goods ?? NO_GOODS_FACTS,
+    };
     if (record.type === 'BATCH_CODE') {
       // Only the entered code's promotion is a candidate; the others are not looked at.
       if (args.batch == null || args.batch.promotionId !== record.id) continue;
@@ -272,6 +285,8 @@ export function promotionsForCart(args: {
       extra,
     );
     if (promotion.sellerIds !== null && promotion.sellerIds.length === 0) continue;
+    // Aimed at a category, a brand or a collection that nothing in this cart is in.
+    if (promotion.productIds !== null && promotion.productIds.length === 0) continue;
     // The engine refuses a malformed promotion for the whole cart; one bad row must not fail the
     // quote of every cart in the Market, so it is checked here and left out (the id is logged).
     const malformed = validatePhase2(promotion);
@@ -564,6 +579,7 @@ export function priceCart(
   /** Units sold per flash sale; a sale missing here is unknown. */
   sold: ReadonlyMap<Id<'Promotion'>, number> | null,
   customer: CustomerFacts | null,
+  goods: GoodsFacts,
   code: string | null,
 ): Result<QuoteResult, PromotionsFailure> {
   const zones = [...new Set(request.shipping.map((charge) => charge.zoneCode))].sort();
@@ -590,6 +606,7 @@ export function priceCart(
     freeShipping: loaded.freeShipping,
     testMode: request.testMode,
     flashRemaining,
+    goods,
     batch:
       code === null || loaded.found === null
         ? null
@@ -709,17 +726,42 @@ export async function quote(
   const customer =
     simulated ??
     (await customerFactsOf(deps, context, request, recordsInPlay(loaded.value, code), now));
+  const goods = await readGoodsFacts(
+    deps,
+    context,
+    request.lines.map((line) => line.productId),
+    loaded.value.records,
+  );
   const cart = loaded.value;
-  const priced = priceCart(request, settings, cart, sold, customer, code);
+  const priced = priceCart(request, settings, cart, sold, customer, goods, code);
   if (!priced.ok) return priced;
   let codeRefusal: CodeRefusal | null = null;
   if (code !== null && priced.value.code !== 'APPLIED') {
-    const refused = await refusalOf(deps, context, request, settings, cart, customer, code, now, {
-      price: (records) => {
-        const again = priceCart(request, settings, { ...cart, records }, sold, customer, code);
-        return again.ok ? again.value : null;
+    const refused = await refusalOf(
+      deps,
+      context,
+      request,
+      settings,
+      cart,
+      customer,
+      goods,
+      code,
+      now,
+      {
+        price: (records) => {
+          const again = priceCart(
+            request,
+            settings,
+            { ...cart, records },
+            sold,
+            customer,
+            goods,
+            code,
+          );
+          return again.ok ? again.value : null;
+        },
       },
-    });
+    );
     if (!refused.ok) return refused;
     codeRefusal = refused.value;
   }
@@ -748,6 +790,7 @@ async function refusalOf(
   settings: PromotionsSettings,
   cart: LoadedCart,
   customer: CustomerFacts | null,
+  goods: GoodsFacts,
   code: string,
   now: Temporal.Instant,
   again: { price(records: readonly PromotionRecord[]): QuoteResult | null },
@@ -782,6 +825,7 @@ async function refusalOf(
           ? null
           : (cart.customerUses.get(record.id) ?? 0),
       request,
+      covers: (refused, productId) => coversProduct(refused, productId, goods),
       withoutMinimum: (refused) =>
         again.price(
           cart.records.map((r) => (r.id === refused.id ? { ...r, minSpendMinor: null } : r)),

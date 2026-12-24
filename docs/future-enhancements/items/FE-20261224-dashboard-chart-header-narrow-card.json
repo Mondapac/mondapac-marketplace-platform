@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-dashboard-chart-header-narrow-card",
+  "area": "admin",
+  "title": "سربرگ نمودار درآمد در کارت باریک",
+  "desc": "در عرض ۷۶۸ با منوی باز، عنوان و تاریخ Revenue analytics در ستونی باریک چند خطی می‌شود؛ بهتر است کلیدهای GMV و Orders زیر عنوان بروند (سربرگ stackedHeader در DashboardCard بر پایهٔ عرض کارت، نه عرض صفحه).",
+  "src": "بازبینی PR 2282 (داشبورد خلوت، رضا)",
+  "date": "2026-12-24",
+  "trig": "هنگام تغییر بعدی سربرگ کارت‌های داشبورد یا Analytics > Sales",
+  "prio": "پایین",
+  "status": "موکول"
+}

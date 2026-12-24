@@ -14,7 +14,8 @@ type Value =
 export interface ActivityItem {
   readonly id: string;
   readonly at: string;
-  readonly kind: 'created' | 'edited' | 'paused' | 'resumed' | 'budget-changed';
+  readonly kind:
+    'created' | 'edited' | 'paused' | 'stopped-for-budget' | 'resumed' | 'budget-changed';
   readonly byDisplayName: string | null;
   readonly byKind: 'member' | 'platform' | 'system';
   readonly changes: readonly {
@@ -32,6 +33,7 @@ const FIELDS: ReadonlySet<string> = new Set([
   'platformSplitBps',
   'ownerSellerId',
   'combinable',
+  'goodsTarget',
   'hasCode',
   'startsAt',
   'endsAt',
@@ -48,6 +50,7 @@ const WORDS: Readonly<Record<string, string>> = {
   status: 'status',
   funding: 'funding',
   rewardKind: 'reward-kind',
+  goodsTarget: 'form.goods.option',
 };
 
 /**
@@ -75,7 +78,7 @@ export function PromotionActivity({
   );
 
   const words = (field: string, value: Value): string => {
-    if (value === null) return ta('none');
+    if (value === null) return field === 'goodsTarget' ? t('rule.goods.ALL') : ta('none');
     if (typeof value === 'boolean') return ta(value ? 'yes' : 'no');
     if (typeof value === 'object') return formatMinor(value.amount, value.currency, locale);
     if (typeof value === 'number') {
@@ -87,7 +90,9 @@ export function PromotionActivity({
     }
     if (field === 'startsAt' || field === 'endsAt') return formatInstantInZone(value, locale, zone);
     const group = WORDS[field];
-    if (group !== undefined && t.has(`${group}.${value}`)) return t(`${group}.${value}`);
+    // The audit log writes `CART_CODE` as `cart-code`.
+    const code = value.toUpperCase().replaceAll('-', '_');
+    if (group !== undefined && t.has(`${group}.${code}`)) return t(`${group}.${code}`);
     return value;
   };
   const who = (item: ActivityItem): string =>

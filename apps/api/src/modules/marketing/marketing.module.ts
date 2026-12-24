@@ -9,24 +9,31 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { registerEvents } from '../../platform/events/event-catalogue';
+import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
+import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
+import type { BudgetCheckDependencies } from './application/budget-check-flow';
 import type { MarketingDependencies } from './application/marketing-dependencies';
 import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
 import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
 import { MARKETING_POLICY } from './application/ports/marketing-policy';
+import { OFFER_SPEND } from './application/ports/offer-spend';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
 import { MARKETING_LISTS } from './application/saved-filters/list-definitions';
+import { CheckCampaignBudgets } from './application/use-cases/check-campaign-budgets.use-case';
 import { ConfirmOccasionDates } from './application/use-cases/confirm-occasion-dates.use-case';
 import { CountCampaigns } from './application/use-cases/count-campaigns.use-case';
 import { CreateCampaign } from './application/use-cases/create-campaign.use-case';
 import { DeleteCampaign } from './application/use-cases/delete-campaign.use-case';
 import { EditCampaign } from './application/use-cases/edit-campaign.use-case';
+import { EndCampaign } from './application/use-cases/end-campaign.use-case';
 import { ExportCampaigns } from './application/use-cases/export-campaigns.use-case';
 import { ListCampaigns } from './application/use-cases/list-campaigns.use-case';
 import { ScheduleCampaign } from './application/use-cases/schedule-campaign.use-case';
@@ -38,10 +45,12 @@ import { ViewMarketingCalendar } from './application/use-cases/view-marketing-ca
 import { MARKETING_PERMISSIONS } from './contracts/permissions';
 import { MARKETING_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MARKETING_AUDIT_ACTIONS } from './domain/audit';
+import { MARKETING_EVENTS } from './domain/events';
 import { marketingProviders } from './infrastructure/marketing-providers';
 import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
 import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
 import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
+import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budgets.job';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MarketingDependencies) => U;
 
@@ -76,7 +85,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
 /**
  * Marketing (marketing plan PR 4.1; docs/modules/marketing/notes.md): campaigns, one name, time,
  * goal and budget over some of the platform's promotions, and the occasion calendar. It reads
- * promotions through their campaign facade as the caller and never prices, starts or stops one. No
+ * promotions through their campaign facade as the caller and never prices or starts one; only the
+ * budget check stops them, as the system, when the campaign's budget is used up. No
  * buyer or seller sees anything of it.
  */
 @Module({
@@ -88,6 +98,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   ],
   providers: [
     PersistenceModule.auditWriterFor('marketing'),
+    PersistenceModule.outboxWriterFor('marketing'),
+    registerEvents('marketing', MARKETING_EVENTS),
     registerAuditActions('marketing', MARKETING_AUDIT_ACTIONS),
     registerPermissions('marketing', MARKETING_PERMISSIONS),
     registerStepUpActions('marketing', MARKETING_STEP_UP_ACTIONS),
@@ -105,9 +117,34 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       EditCampaign,
       ScheduleCampaign,
       UnscheduleCampaign,
+      EndCampaign,
       DeleteCampaign,
       SetCampaignPromotions,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    {
+      provide: CheckCampaignBudgets,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CAMPAIGN_REPOSITORY,
+        OFFER_SPEND,
+        OUTBOX_WRITER,
+        ID_GENERATOR,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: BudgetCheckDependencies['unitOfWork'],
+        campaigns: BudgetCheckDependencies['campaigns'],
+        spend: BudgetCheckDependencies['spend'],
+        outbox: BudgetCheckDependencies['outbox'],
+        ids: BudgetCheckDependencies['ids'],
+        clock: BudgetCheckDependencies['clock'],
+      ) => new CheckCampaignBudgets(gate, { unitOfWork, campaigns, spend, outbox, ids, clock }),
+    },
+    registerJobsFrom('marketing', [CheckCampaignBudgets], (check: CheckCampaignBudgets) => [
+      checkCampaignBudgetsJob(check),
+    ]),
   ],
 })
 export class MarketingModule {}

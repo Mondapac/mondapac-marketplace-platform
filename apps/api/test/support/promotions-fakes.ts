@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../src/platform/authz';
+import type {
+  CatalogGroups,
+  GoodsGroups,
+} from '../../src/modules/promotions/application/ports/goods-groups';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
+import type { ReviewRejection } from '../../src/modules/promotions/domain/review-rejection';
 import type {
   BatchCodeCount,
   BatchCodeLimits,
@@ -69,6 +74,8 @@ import type {
 import type { FirstOrderSettings } from '../../src/modules/promotions/application/ports/promotions-policy';
 import type {
   ReviewEntry,
+  ReviewSearch,
+  ReviewStatus,
   ReviewQueueRepository,
 } from '../../src/modules/promotions/application/ports/review-queue.repository';
 import type { PayoutAnchors } from '../../src/modules/promotions/application/ports/payout-anchors';
@@ -169,6 +176,9 @@ export class MemoryPromotions implements PromotionRepository {
       ) {
         return false;
       }
+      if (search.ownerSellerId !== undefined && r.ownerSellerId !== search.ownerSellerId) {
+        return false;
+      }
       if (search.types.length > 0 && !search.types.includes(r.type)) return false;
       if (search.owner === 'PLATFORM' && r.ownerSellerId !== null) return false;
       if (search.owner === 'SELLER' && r.ownerSellerId === null) return false;
@@ -202,10 +212,11 @@ export class MemoryPromotions implements PromotionRepository {
       (search.hideBudget && criterion === 'ACTIVE' && shown === 'BUDGET_USED_UP')
     );
   }
-  runningBudgets(_market: MarketContext, now: Temporal.Instant) {
+  runningBudgets(_market: MarketContext, now: Temporal.Instant, ownerSellerId?: Id<'Seller'>) {
     return Promise.resolve(
       [...this.records.values()].flatMap((r) =>
         r.budgetMinor === null ||
+        (ownerSellerId !== undefined && r.ownerSellerId !== ownerSellerId) ||
         r.status !== 'ACTIVE' ||
         r.startsAt.epochMilliseconds > now.epochMilliseconds ||
         (r.endsAt !== null && r.endsAt.epochMilliseconds <= now.epochMilliseconds)
@@ -403,6 +414,16 @@ export class MemoryOptIns implements OptInRepository {
         .sort((a, b) => a.optedInAt.epochMilliseconds - b.optedInAt.epochMilliseconds),
     );
   }
+  ofSeller(
+    _market: MarketContext,
+    sellerId: Id<'Seller'>,
+    promotionIds: readonly Id<'Promotion'>[],
+  ) {
+    const rows = [...this.rows.values()].filter(
+      (row) => row.sellerId === sellerId && promotionIds.includes(row.promotionId),
+    );
+    return Promise.resolve(new Map(rows.map((row) => [row.promotionId, row] as const)));
+  }
   liveSellers(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
     const map = new Map<Id<'Promotion'>, Id<'Seller'>[]>();
     for (const row of this.rows.values()) {
@@ -447,10 +468,82 @@ export class MemoryReviewQueue implements ReviewQueueRepository {
     id: Id<'PromotionReview'>,
     status: 'APPROVED' | 'REJECTED',
     at: Temporal.Instant,
+    _by: Id<'Account'>,
+    rejection: ReviewRejection | null,
   ) {
     const entry = this.entries.get(id);
-    if (entry) this.entries.set(id, { ...entry, status, decidedAt: at });
+    if (entry) this.entries.set(id, { ...entry, status, decidedAt: at, rejection });
     return Promise.resolve();
+  }
+  /** Set by a test that searches: the filters and a sort read the promotion itself. */
+  promotions: MemoryPromotions | null = null;
+  private matching(search: ReviewSearch) {
+    const of = (entry: ReviewEntry) => this.promotions?.records.get(entry.promotionId);
+    const text = search.text?.toLowerCase() ?? null;
+    const at = (entry: ReviewEntry) =>
+      (search.sort === 'STARTS'
+        ? of(entry)?.startsAt
+        : search.sort === 'DECIDED'
+          ? entry.decidedAt
+          : entry.openedAt
+      )?.epochMilliseconds ?? null;
+    const sign = search.descending ? -1 : 1;
+    return [...this.entries.values()]
+      .filter(
+        (entry) =>
+          (search.reasons.length === 0 || search.reasons.includes(entry.reason)) &&
+          (search.types.length === 0 || search.types.includes(of(entry)!.type)) &&
+          (search.sellerId === null || search.sellerId === entry.sellerId) &&
+          (search.onlyIds === null || search.onlyIds.includes(entry.id)) &&
+          (text === null ||
+            of(entry)!.name.toLowerCase().includes(text) ||
+            (of(entry)!.code ?? '').toLowerCase().startsWith(text)),
+      )
+      .sort((a, b) => {
+        const [x, y] = [at(a), at(b)];
+        if (x === y) return sign * a.id.localeCompare(b.id);
+        // Undecided entries come last in either direction, as in the database.
+        if (x === null) return 1;
+        return y === null ? -1 : sign * (x - y);
+      });
+  }
+  search(_market: MarketContext, search: ReviewSearch) {
+    const found = this.matching(search).filter(
+      (entry) => search.status === null || entry.status === search.status,
+    );
+    return Promise.resolve({
+      entries: found.slice(search.offset, search.offset + search.limit),
+      total: found.length,
+    });
+  }
+  countByStatus(_market: MarketContext, search: ReviewSearch) {
+    const counts = new Map<ReviewStatus, number>();
+    for (const { status } of this.matching(search)) {
+      counts.set(status, (counts.get(status) ?? 0) + 1);
+    }
+    return Promise.resolve(counts);
+  }
+  sellers(_market: MarketContext, limit: number) {
+    const ids = [...new Set([...this.entries.values()].map((entry) => entry.sellerId))];
+    return Promise.resolve(ids.sort().slice(0, limit));
+  }
+  openOf(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    return Promise.resolve(
+      new Map(
+        [...this.entries.values()]
+          .filter((e) => e.status === 'OPEN' && promotionIds.includes(e.promotionId))
+          .map((e) => [e.promotionId, e.id] as const),
+      ),
+    );
+  }
+  rejectionsOf(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    const found = new Map<Id<'Promotion'>, ReviewRejection>();
+    for (const entry of this.entries.values()) {
+      if (entry.rejection !== null && promotionIds.includes(entry.promotionId)) {
+        found.set(entry.promotionId, entry.rejection);
+      }
+    }
+    return Promise.resolve(found);
   }
 }
 
@@ -609,11 +702,13 @@ export class FakeSellerCatalogue implements SellerCatalogue {
   /** Null = unknown. */
   sells: ReadonlySet<Id<'Product'>> | null = new Set();
   owns = true;
+  /** The product of the sell unit asked about. */
+  product = '01990000-0000-7000-8000-0000000000d1' as Id<'Product'>;
   sellsProducts() {
     return Promise.resolve(this.sells);
   }
-  ownsSellUnit() {
-    return Promise.resolve(this.owns);
+  productOfSellUnit() {
+    return Promise.resolve(this.owns ? this.product : null);
   }
 }
 
@@ -1045,6 +1140,32 @@ export class FakeCustomerOrderHistory implements CustomerOrderHistory {
       known: true,
       value: this.lastOrder.get(accountId)!,
     } as Known<Temporal.Instant | null>);
+  }
+}
+
+/** Which goods the categories, brands and collections of a test stand for; `broken` is unknown. */
+export class FakeGoodsGroups implements GoodsGroups {
+  readonly products = new Map<string, CatalogGroups>();
+  readonly lists = new Map<string, readonly string[]>();
+  broken = false;
+  throws = false;
+  catalogReads = 0;
+  collectionReads = 0;
+  #answer<V>(value: ReadonlyMap<string, V>): Promise<Known<ReadonlyMap<string, V>>> {
+    if (this.throws) return Promise.reject(new Error('catalog unreachable'));
+    return Promise.resolve(this.broken ? { known: false } : { known: true, value });
+  }
+  catalogGroups(_context: CallContext, productIds: readonly Id<'Product'>[]) {
+    this.catalogReads += 1;
+    return this.#answer(
+      new Map([...this.products].filter(([id]) => (productIds as readonly string[]).includes(id))),
+    );
+  }
+  collections(_context: CallContext, collectionIds: readonly Id<'StorefrontShowcase'>[]) {
+    this.collectionReads += 1;
+    return this.#answer(
+      new Map([...this.lists].filter(([id]) => (collectionIds as readonly string[]).includes(id))),
+    );
   }
 }
 
@@ -1636,6 +1757,7 @@ export function phase3Fakes() {
   payoutAnchors.sellerOf = (sellerOrderId) => orderFacts.orders.get(sellerOrderId)?.sellerId;
   return {
     ...NO_ACTIVITY,
+    goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),
     groupMembership: new FakeGroupMembership(),

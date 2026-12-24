@@ -1324,6 +1324,16 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
     for await (const chunk of xlsx.value.chunks) bytes.push(chunk as Uint8Array);
     expect(Buffer.concat(bytes).subarray(0, 2).toString()).toBe('PK');
 
+    // The list by product: the Offers on the named products, never another seller's.
+    const byProduct = await listOffers.execute(sellerContext(), {
+      productIds: [made[0]!, made[2]!, foreign].map((offer) => offer.state.productId).join(','),
+      paging: 'prev-next',
+    });
+    if (!byProduct.ok) throw new Error(JSON.stringify(byProduct.error));
+    expect(byProduct.value.items.map((offer) => offer.offerId).sort()).toEqual(
+      [made[0]!.state.id, made[2]!.state.id].sort(),
+    );
+
     // Refusals: another seller's id is one answer with an unknown id; keys of the list are refused.
     const notFound = { ok: false, error: { code: 'offer.not-found' } };
     expect(await run({ offerIds: foreign.state.id })).toEqual(notFound);
@@ -1335,6 +1345,7 @@ describe.each(TEST_MARKETS)('catalog seller reads in market %s (database integra
     });
     expect(await run({ page: 1 })).toEqual(refused('page', 'unknown'));
     expect(await run({ paging: 'prev-next' })).toEqual(refused('paging', 'unknown'));
+    expect(await run({ productIds: uuid7() })).toEqual(refused('productIds', 'unknown'));
     expect(await run({ columns: 'price' })).toEqual(refused('columns', 'value'));
     expect(await run({ format: 'pdf' })).toEqual(refused('format', 'value'));
     expect(await run({ offerIds: 'nope' })).toEqual(refused('offerIds', 'format'));

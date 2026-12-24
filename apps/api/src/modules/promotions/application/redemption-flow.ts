@@ -17,6 +17,7 @@ import {
   type ReleaseReason,
 } from '../domain/redemption';
 import type { PromotionsFailure } from './failures';
+import { readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
 import { LockContendedError } from './ports/promotion.repository';
@@ -129,8 +130,8 @@ export async function redeem(
   const now = deps.clock.now();
   const code = request.code === null ? null : normaliseCode(request.code);
 
-  // The customer's facts come from other modules, so they are read before the unit opens; which
-  // of them are needed follows from the live promotions.
+  // The customer's facts and the groups of the goods come from other modules, so they are read
+  // before the unit opens; which of them are needed follows from the live promotions.
   const preview = await deps.unitOfWork.run(
     context.market,
     async () => ok(await loadCart(deps, context, request, settings, now, code, true)),
@@ -143,6 +144,12 @@ export async function redeem(
     request,
     recordsInPlay(preview.value, code),
     now,
+  );
+  const goods = await readGoodsFacts(
+    deps,
+    context,
+    request.lines.map((line) => line.productId),
+    preview.value.records,
   );
 
   // Only promotions that are live now are locked: an expected one that is gone fails the
@@ -182,7 +189,7 @@ export async function redeem(
         .filter((record) => record.type === 'FLASH_SALE')
         .map((record) => record.id);
       const sold = await deps.redemptions.unitsSold(context.market, flashIds);
-      const priced = priceCart(priceAs, settings, loaded, sold, customer, code);
+      const priced = priceCart(priceAs, settings, loaded, sold, customer, goods, code);
       if (!priced.ok) return priced;
       if (!sameDiscounts(summaryOf(priced.value), input.expected)) {
         return err({ code: 'promotions.quote-changed' as const, quote: priced.value });
@@ -195,7 +202,8 @@ export async function redeem(
         sold,
         priced: priced.value,
         code,
-        recalc: (taken: LoadedCart) => priceCart(priceAs, settings, taken, sold, customer, code),
+        recalc: (taken: LoadedCart) =>
+          priceCart(priceAs, settings, taken, sold, customer, goods, code),
         budgetMonth: budgetMonthOf(now, settings.timeZone),
       });
     });

@@ -7,6 +7,18 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const fromDate = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+const toOptIn = (row: {
+  readonly promotionId: string;
+  readonly sellerId: string;
+  readonly optedInAt: Date;
+  readonly withdrawnAt: Date | null;
+}): OptInRecord => ({
+  promotionId: row.promotionId as Id<'Promotion'>,
+  sellerId: row.sellerId as Id<'Seller'>,
+  optedInAt: fromDate(row.optedInAt),
+  withdrawnAt: row.withdrawnAt === null ? null : fromDate(row.withdrawnAt),
+});
+
 /** {@link OptInRepository} on `promotions.co_funding_opt_ins`, scoped by `marketId`. */
 export class PrismaOptInRepository implements OptInRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -19,14 +31,7 @@ export class PrismaOptInRepository implements OptInRepository {
     const row = await this.prisma.tx(market).promotionsCoFundingOptIn.findFirst({
       where: { marketId: market.marketId, promotionId, sellerId },
     });
-    return row === null
-      ? null
-      : {
-          promotionId,
-          sellerId,
-          optedInAt: fromDate(row.optedInAt),
-          withdrawnAt: row.withdrawnAt === null ? null : fromDate(row.withdrawnAt),
-        };
+    return row === null ? null : toOptIn(row);
   }
 
   async optIn(
@@ -98,12 +103,19 @@ export class PrismaOptInRepository implements OptInRepository {
       where: { marketId: market.marketId, promotionId },
       orderBy: [{ optedInAt: 'asc' }, { sellerId: 'asc' }],
     });
-    return rows.map((row) => ({
-      promotionId: row.promotionId as Id<'Promotion'>,
-      sellerId: row.sellerId as Id<'Seller'>,
-      optedInAt: fromDate(row.optedInAt),
-      withdrawnAt: row.withdrawnAt === null ? null : fromDate(row.withdrawnAt),
-    }));
+    return rows.map(toOptIn);
+  }
+
+  async ofSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    promotionIds: readonly Id<'Promotion'>[],
+  ): Promise<ReadonlyMap<Id<'Promotion'>, OptInRecord>> {
+    if (promotionIds.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).promotionsCoFundingOptIn.findMany({
+      where: { marketId: market.marketId, promotionId: { in: [...promotionIds] }, sellerId },
+    });
+    return new Map(rows.map((row) => [row.promotionId as Id<'Promotion'>, toOptIn(row)]));
   }
 
   async liveSellers(

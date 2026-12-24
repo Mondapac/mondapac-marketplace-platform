@@ -1,7 +1,16 @@
 import { instantToLocal, localToInstant } from '../../content/slides/zone-time.ts';
 import { bpsOf, decimalOf, percentOf } from '../../promotions-settings/form.ts';
 import { isMore, parseAmount } from '../../wallet/money.ts';
-import type { PromotionDetail, PromotionOwner, PromotionStatus, Reward } from '../types.ts';
+import {
+  GOODS_FIELDS,
+  GOODS_KINDS,
+  goodsKindOf,
+  type GoodsKind,
+  type PromotionDetail,
+  type PromotionOwner,
+  type PromotionStatus,
+  type Reward,
+} from '../types.ts';
 
 // The admin form of a platform promotion (marketing plan PR 0.4): what the fields hold as typed,
 // what fails before anything is sent, and the body the create, edit and test-cart routes take. The
@@ -24,7 +33,8 @@ export const SEGMENTS = ['RETURNING_CUSTOMER', 'DELIVERY_ZONE', 'MANUAL_GROUP'] 
 export type Segment = (typeof SEGMENTS)[number];
 
 export const MAX_TIERS = 10;
-export const MAX_PRODUCTS = 500;
+/** The most picks of each kind of goods. */
+export const MAX_GOODS = { PRODUCT: 500, CATEGORY: 50, BRAND: 50, COLLECTION: 10 } as const;
 export const MAX_SELLERS = 100;
 export const MAX_ZONES = 50;
 const MAX_NAME = 120;
@@ -47,6 +57,9 @@ export const FORM_OPTIONS_PATH = 'promotions/admin/form-options';
 export const PREVIEW_PATH = 'promotions/admin/preview-quote';
 export const PROMOTIONS_WRITE_PATH = 'promotions/admin/promotions';
 
+/** "Any product", or what names the goods. */
+export type GoodsChoice = 'ALL' | GoodsKind;
+
 export interface TierRow {
   readonly threshold: string;
   readonly value: string;
@@ -65,7 +78,12 @@ export interface PromotionForm {
   /** A cap on the discount itself, shown only for a saved promotion that has one. */
   readonly cap: string;
   readonly minSpend: string;
+  /** What names the goods. The picks of the other kinds stay in the form, and are not sent. */
+  readonly goods: GoodsChoice;
   readonly productIds: readonly string[];
+  readonly categoryIds: readonly string[];
+  readonly brandIds: readonly string[];
+  readonly collectionIds: readonly string[];
   readonly sellerIds: readonly string[];
   readonly zones: readonly string[];
   readonly segment: Segment;
@@ -96,9 +114,28 @@ export const isCode = (type: FormType): boolean => type === 'CART_CODE' || type 
 /** Delivery zones belong to free delivery and to customers by zone. */
 export const hasZones = (form: Pick<PromotionForm, 'type' | 'segment'>): boolean =>
   isDelivery(form.type) || (form.type === 'CUSTOMER_GROUP' && form.segment === 'DELIVERY_ZONE');
+/** What a type can be aimed at: delivery has no groups, and sellers may not see a collection. */
+export const goodsChoices = (type: FormType): readonly GoodsChoice[] => {
+  if (isDelivery(type)) return ['ALL', 'PRODUCT'];
+  if (type === 'FLASH_SALE') return GOODS_KINDS;
+  return [
+    'ALL',
+    ...GOODS_KINDS.filter((kind) => kind !== 'COLLECTION' || type !== 'CO_FUNDED_CAMPAIGN'),
+  ];
+};
 /** Whether the promotion leaves some products or stores out. */
-export const isLimited = (form: Pick<PromotionForm, 'productIds' | 'sellerIds'>): boolean =>
-  form.productIds.length > 0 || form.sellerIds.length > 0;
+export const isLimited = (form: Pick<PromotionForm, 'goods' | 'sellerIds'>): boolean =>
+  form.goods !== 'ALL' || form.sellerIds.length > 0;
+/** The ids that are sent: those of the chosen kind of goods. */
+const goodsOf = (form: PromotionForm) => {
+  const sent = (kind: GoodsKind) => (form.goods === kind ? form[GOODS_FIELDS[kind]] : []);
+  return {
+    productIds: sent('PRODUCT'),
+    categoryIds: sent('CATEGORY'),
+    brandIds: sent('BRAND'),
+    collectionIds: sent('COLLECTION'),
+  };
+};
 
 export function emptyForm(type: FormType, options: FormOptions, now: string): PromotionForm {
   return {
@@ -115,7 +152,11 @@ export function emptyForm(type: FormType, options: FormOptions, now: string): Pr
     maxPerOrder: '',
     cap: '',
     minSpend: '',
+    goods: type === 'FLASH_SALE' ? 'PRODUCT' : 'ALL',
     productIds: [],
+    categoryIds: [],
+    brandIds: [],
+    collectionIds: [],
     sellerIds: [],
     zones: [],
     segment: 'RETURNING_CUSTOMER',
@@ -173,7 +214,11 @@ export function formOf(saved: PromotionDetail, options: FormOptions): PromotionF
     maxPerOrder: money(saved.maxPerOrderMinor),
     cap: money(saved.capMinor),
     minSpend: money(saved.minSpendMinor),
+    goods: goodsKindOf(saved) ?? 'ALL',
     productIds: saved.productIds,
+    categoryIds: saved.categoryIds,
+    brandIds: saved.brandIds,
+    collectionIds: saved.collectionIds,
     sellerIds: saved.sellerIds,
     zones: saved.zones,
     segment,
@@ -287,10 +332,10 @@ export function problemsOf(
   if (budget !== null && isMore(spentMinor, budget)) problems.budget = 'below-spent';
   count('totalUses', form.totalUses, MAX_COUNT, false);
   count('usesPerCustomer', form.usesPerCustomer, MAX_COUNT, false);
-  if (type === 'FLASH_SALE') {
-    if (form.productIds.length === 0) problems.productIds = 'products';
-    count('unitLimit', form.unitLimit, MAX_COUNT, true);
+  if (form.goods !== 'ALL' && form[GOODS_FIELDS[form.goods]].length === 0) {
+    problems[GOODS_FIELDS[form.goods]] = `goods-${form.goods}`;
   }
+  if (type === 'FLASH_SALE') count('unitLimit', form.unitLimit, MAX_COUNT, true);
   if (type === 'CO_FUNDED_CAMPAIGN') {
     percent('split', form.split);
     if (bpsOf(form.split) === 10_000) problems.split = 'split';
@@ -372,7 +417,7 @@ export function requestOf(
     testMode: form.testMode,
     // Set by a senior admin outside this form; an edit here keeps it.
     ...(saved?.specialCampaign === true ? { specialCampaign: true } : {}),
-    productIds: form.productIds,
+    ...goodsOf(form),
     sellerIds: form.sellerIds,
     ...(hasZones(form) ? { zones: form.zones } : {}),
     // A code for the members of one group is made outside this form: an edit or a copy keeps it theirs.
@@ -397,6 +442,9 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
   maxTotalUses: 'totalUses',
   maxUsesPerCustomer: 'usesPerCustomer',
   productIds: 'productIds',
+  categoryIds: 'categoryIds',
+  brandIds: 'brandIds',
+  collectionIds: 'collectionIds',
   sellerIds: 'sellerIds',
   zones: 'zones',
   tiers: 'tiers',
@@ -432,6 +480,7 @@ const KNOWN = new Set([
   'exceeds-threshold',
   'below-spent',
   'too-many',
+  'not-hand-picked',
 ]);
 export function problemsFromApi(
   fields: readonly { readonly path: string; readonly code: string }[],
@@ -478,6 +527,8 @@ export function previewDetail(
     funding: form.type === 'CO_FUNDED_CAMPAIGN' ? 'CO_FUNDED' : 'PLATFORM',
     platformSplitBps: body.platformSplitBps ?? null,
     seller: null,
+    openReviewId: null,
+    rejection: null,
     combinable: form.combinable,
     startsAt: '',
     endsAt: null,
@@ -492,7 +543,7 @@ export function previewDetail(
     budgetUse: null,
     maxTotalUses: body.maxTotalUses ?? null,
     maxUsesPerCustomer: body.maxUsesPerCustomer ?? null,
-    productIds: form.productIds,
+    ...goodsOf(form),
     sellerIds: form.sellerIds,
     zones: hasZones(form) ? form.zones : [],
     tiers: (body.tiers ?? []).map((tier) => ({

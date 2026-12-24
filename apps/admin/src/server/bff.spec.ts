@@ -7886,3 +7886,58 @@ describe('relay of the Promotions list and page (marketing plan PR 0.3)', () => 
     expect(response.status).toBe(status);
   });
 });
+
+describe('relay of the review queue of seller promotions (marketing plan PR 0.5)', () => {
+  const id = '01990000-0000-7000-8000-0000000000a1';
+  const list = 'promotions/admin/reviews/list';
+  const send = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, address: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    [
+      'GET',
+      `${list}?view=all&q=honey&reason=NEW_SELLER%2CPOST_REVIEW&type=SELLER_SALE&seller=${id}&sort=decided&direction=desc&page=2&pageSize=25&paging=pages`,
+    ],
+    ['GET', `${list}/counts?reason=HIGH_DISCOUNT&seller=${id}`],
+    ['GET', `${list}/export?view=open&format=csv&columns=seller%2Cdiscount&ids=${id}%2C${id}`],
+    ['GET', 'promotions/admin/reviews/count'],
+    ['GET', `promotions/admin/reviews/${id}`],
+    ['PUT', `promotions/admin/reviews/${id}`],
+  ])('sends %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({
+      status: 200,
+      address: `http://api.test/${target}`,
+    });
+  });
+
+  it.each([
+    `${list}?view=late`,
+    `${list}?reason=BORED`,
+    `${list}/counts?seller=all`,
+    `${list}/export?format=csv&ids=all`,
+    `${list}/export?format=csv&columns=secret`,
+  ])('refuses %s instead of answering more than was asked', async (target) => {
+    expect(await send('GET', target)).toEqual({ status: 400, address: undefined });
+  });
+
+  it.each([
+    ['POST', `promotions/admin/reviews/${id}`],
+    ['DELETE', `promotions/admin/reviews/${id}`],
+    ['PUT', 'promotions/admin/reviews/all'],
+    ['GET', 'promotions/admin/reviews'],
+  ])('does not know %s %s', async (method, target) => {
+    expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+});

@@ -1,0 +1,329 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../../messages/en.json';
+
+const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/discounts/new',
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi } from '../../api/client.ts';
+import type { DiscountDetail, FormOptions } from '../types.ts';
+import { DiscountFormPage } from './discount-form-page.tsx';
+import {
+  FORM_TYPES,
+  emptyForm,
+  formOf,
+  type DiscountForm,
+  type FormType,
+} from './discount-form.ts';
+import type { SampleSale } from './sample-sale.tsx';
+
+const call = vi.mocked(callApi);
+const NOW = '2026-12-24T00:00:00Z';
+const ZONE = 'Australia/Brisbane';
+const id = (n: string) => `0190a000-0000-7000-8000-0000000000${n}`;
+const ID = id('a1');
+const OPTIONS: FormOptions = {
+  currency: 'AUD',
+  timeZone: ZONE,
+  sellerMaxDiscountBps: 7000,
+  approvalAboveBps: 5000,
+  newSeller: false,
+  newSellerDays: 30,
+  activeCount: 1,
+  maxActive: 20,
+};
+const SALE: SampleSale = {
+  currency: 'AUD',
+  goodsMinor: '5000',
+  discountMinor: '750',
+  buyerPaysMinor: '4250',
+  commissionRateBps: 1500,
+  commissionMinor: '638',
+  sellerReceivesMinor: '3612',
+  taxRateEstimated: false,
+  approval: null,
+  heldUntilReviewed: false,
+};
+const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
+const no = (status: number, code: string, details?: object) => ({
+  ok: false as const,
+  failure: { status, code, ...(details === undefined ? {} : { details }) },
+});
+const answer = (reply: ReturnType<typeof ok> | ReturnType<typeof no>, sample: object = SALE) =>
+  call.mockImplementation((method, path) =>
+    Promise.resolve(
+      method === 'GET'
+        ? ok({ items: [], hasNext: false })
+        : String(path).endsWith('/preview')
+          ? ok(sample)
+          : reply,
+    ),
+  );
+const sent = () => call.mock.calls.filter(([method]) => method !== 'GET');
+
+const saved: DiscountDetail = {
+  id: ID,
+  type: 'CART_CODE',
+  name: 'Spring',
+  code: 'SPRING15',
+  displayStatus: 'ACTIVE',
+  pausedBy: null,
+  rejection: null,
+  combinable: true,
+  startsAt: NOW,
+  endsAt: null,
+  createdAt: NOW,
+  updatedAt: '2026-12-24T01:02:03.004Z',
+  currency: 'AUD',
+  reward: { kind: 'PERCENT', bps: 1500, amountMinor: null },
+  minSpendMinor: null,
+  capMinor: null,
+  maxPerOrderMinor: null,
+  budgetMinor: '50000',
+  budgetUse: null,
+  maxTotalUses: null,
+  maxUsesPerCustomer: 1,
+  productIds: [],
+  categoryIds: [],
+  brandIds: [],
+  buyQty: null,
+  getQty: null,
+  groupQty: null,
+  bundleItems: [],
+  maxRepeatsPerOrder: null,
+  flash: null,
+  usesCount: 3,
+  spentMinor: '1000',
+};
+
+const page = (
+  type: FormType,
+  {
+    edit = null,
+    options = OPTIONS,
+    patch = {},
+    products = true,
+  }: {
+    edit?: DiscountDetail | null;
+    options?: FormOptions;
+    patch?: Partial<DiscountForm>;
+    products?: boolean;
+  } = {},
+) =>
+  render(
+    <NextIntlClientProvider
+      locale="en-AU"
+      messages={messages}
+      timeZone="UTC"
+      // A text that is missing, or that misses a value, fails the test that shows it.
+      onError={(error) => {
+        throw error;
+      }}
+    >
+      <DiscountFormPage
+        initial={{ ...(edit === null ? emptyForm(type, ZONE, NOW) : formOf(edit, ZONE)), ...patch }}
+        saved={edit}
+        options={options}
+        zone={ZONE}
+        canReadProducts={products}
+        marketId="AU"
+        csrfToken="csrf-1"
+      />
+    </NextIntlClientProvider>,
+  );
+const fill = (name: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const spring = () => {
+  fill('Name', 'Spring');
+  fill('Code', 'spring15');
+  fill('Percentage off (%)', '15');
+};
+
+beforeEach(() => {
+  call.mockReset();
+  router.push.mockReset();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.open = false;
+  };
+});
+afterEach(cleanup);
+
+describe('the discount form', () => {
+  it('sends nothing while fields are wrong, and puts the focus on the first one', async () => {
+    answer(ok({}));
+    page('CART_CODE');
+    press('Create discount');
+    expect(await screen.findByText('Check the marked fields. Nothing was saved.')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' })),
+    );
+    expect(sent()).toHaveLength(0);
+  });
+
+  it('says the discount in plain words and that buyers see it in the cart only, then creates it', async () => {
+    answer(ok({ id: ID }));
+    page('CART_CODE');
+    spring();
+    expect(screen.getByText(/15% off .* with the code SPRING15\./)).toBeTruthy();
+    expect(
+      screen.getByText('Buyers see this discount in the cart only, not on product pages.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('This discount waits for approval')).toBeNull();
+    press('Create discount');
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/discounts/${ID}`));
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject([
+      'POST',
+      'promotions/seller/promotions',
+      { type: 'CART_CODE', code: 'SPRING15', reward: { kind: 'PERCENT', bps: 1500 } },
+      'csrf-1',
+    ]);
+  });
+
+  it('says before a save that a new seller, or a discount above 50%, waits for approval', () => {
+    page('CART_DISCOUNT', { options: { ...OPTIONS, newSeller: true } });
+    expect(screen.getByText('This discount waits for approval')).toBeTruthy();
+    expect(screen.getByText(/in its first 30 days/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeTruthy();
+    cleanup();
+    page('CART_DISCOUNT');
+    fill('Percentage off (%)', '50');
+    expect(screen.queryByText('This discount waits for approval')).toBeNull();
+    fill('Percentage off (%)', '51');
+    expect(screen.getByText(/A discount of more than 50% is checked by Mondapac/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send for approval' })).toBeTruthy();
+  });
+
+  it('puts what the API refuses on its field', async () => {
+    answer(no(409, 'promotions.code-taken'));
+    page('CART_CODE');
+    spring();
+    press('Create discount');
+    expect(await screen.findByText('This code is already used. Try another.')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+    answer(
+      no(400, 'validation.failed', { fields: [{ path: 'budgetMinor', code: 'below-spent' }] }),
+    );
+    fill('Code', 'spring16');
+    press('Create discount');
+    expect(await screen.findByText('Check this value.')).toBeTruthy();
+  });
+
+  it('edits with the version it was filled from, with a fixed type and code', async () => {
+    answer(no(409, 'promotions.invalid-state'));
+    page('CART_CODE', { edit: saved });
+    expect(screen.getByText('The type and the code can’t be changed after creation.')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Code' })).toBeNull();
+    fill('Percentage off (%)', '20');
+    press('Save changes');
+    expect(await screen.findByText(/changed while you were editing/)).toBeTruthy();
+    expect(sent()[0]).toMatchObject([
+      'PATCH',
+      `promotions/seller/promotions/${ID}`,
+      { expectedUpdatedAt: saved.updatedAt, reward: { bps: 2000 } },
+      'csrf-1',
+    ]);
+    expect(screen.getByRole('link', { name: 'Reload' })).toBeTruthy();
+  });
+
+  it('says that an edit takes a running discount away from buyers until it is approved', () => {
+    page('CART_CODE', { edit: saved });
+    fill('Percentage off (%)', '51');
+    expect(screen.getByText(/buyers stop getting this discount until it is approved/)).toBeTruthy();
+    cleanup();
+    page('CART_CODE', { edit: { ...saved, displayStatus: 'SCHEDULED' } });
+    fill('Percentage off (%)', '51');
+    expect(screen.queryByText(/buyers stop getting this discount/)).toBeNull();
+  });
+
+  it('says that what Mondapac paused stays paused, whatever is saved', () => {
+    page('CART_CODE', { edit: { ...saved, displayStatus: 'PAUSED', pausedBy: 'ADMIN' } });
+    fill('Percentage off (%)', '51');
+    expect(screen.getByText(/it stays paused until Mondapac resumes it/)).toBeTruthy();
+    expect(screen.queryByText('This discount waits for approval')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+  });
+
+  it('shows how many products are chosen without the right to read them', () => {
+    page('SELLER_SALE', { products: false, patch: { productIds: [id('b1'), id('b2')] } });
+    expect(screen.getByText(/2 chosen products\. You need access to offers/)).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('has its words for every type', () => {
+    answer(ok({}));
+    for (const type of FORM_TYPES) {
+      page(type, {
+        patch: {
+          bundle: [
+            { productId: id('b1'), quantity: '1' },
+            { productId: id('b2'), quantity: '1' },
+          ],
+        },
+      });
+      press('Create discount');
+      cleanup();
+    }
+  });
+});
+
+describe('"You receive"', () => {
+  const cart = () => {
+    page('CART_DISCOUNT');
+    fill('Percentage off (%)', '15');
+    fill('Price of one unit (AUD)', '25');
+    fill('Units', '2');
+  };
+
+  it('prices a sample with the server, without a name, and saves nothing', async () => {
+    answer(ok({}));
+    cart();
+    press('Show what I receive');
+    expect(await screen.findByText('$36.12')).toBeTruthy();
+    expect(screen.getByText('Commission (15%)')).toBeTruthy();
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject([
+      'POST',
+      'promotions/seller/preview',
+      { lines: [{ unitPriceMinor: '2500', quantity: 2 }] },
+      'csrf-1',
+    ]);
+  });
+
+  it('drops the amounts as soon as the discount changes', async () => {
+    answer(ok({}));
+    cart();
+    press('Show what I receive');
+    await screen.findByText('$36.12');
+    fill('Percentage off (%)', '20');
+    expect(screen.queryByText('$36.12')).toBeNull();
+    expect(screen.getByText(/Work it out again/)).toBeTruthy();
+  });
+
+  it('says when the sale gets no discount, or less until it is reviewed', async () => {
+    answer(ok({}), { ...SALE, discountMinor: '0', heldUntilReviewed: true });
+    cart();
+    press('Show what I receive');
+    expect(await screen.findByText(/This sale does not get the discount/)).toBeTruthy();
+    expect(screen.getByText(/at most 50% off until Mondapac has checked/)).toBeTruthy();
+  });
+
+  it('asks for a price before it sends anything', () => {
+    page('CART_DISCOUNT');
+    fill('Percentage off (%)', '15');
+    press('Show what I receive');
+    expect(screen.getByText('Enter a price.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+  });
+});

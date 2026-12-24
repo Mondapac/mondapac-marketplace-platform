@@ -14,6 +14,7 @@ import {
   type RunningBudget,
   type UsageRecord,
 } from '../application/ports/promotion.repository';
+import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
 import { CREDIT_TYPES } from '../domain/promotion';
 import type {
   CreatableType,
@@ -114,6 +115,9 @@ function toRecord(row: Row): PromotionRecord {
     budgetMinor: row.budgetMinor,
     minSpendMinor: row.minSpendMinor,
     productIds: targets('PRODUCT') as Id<'Product'>[],
+    categoryIds: targets('CATEGORY') as Id<'Category'>[],
+    brandIds: targets('BRAND') as Id<'Brand'>[],
+    collectionIds: targets('COLLECTION') as Id<'StorefrontShowcase'>[],
     sellerIds: targets('SELLER') as Id<'Seller'>[],
     zones: targets('ZONE'),
     tiers: [...row.tiers]
@@ -202,7 +206,9 @@ const bundleRows = (market: MarketContext, record: PromotionRecord) =>
 
 const targetRows = (market: MarketContext, record: PromotionRecord) =>
   [
-    ...record.productIds.map((value) => ({ kind: 'PRODUCT', value })),
+    ...GOODS_TARGETS.flatMap((kind) =>
+      record[GOODS_FIELDS[kind]].map((value) => ({ kind, value })),
+    ),
     ...record.sellerIds.map((value) => ({ kind: 'SELLER', value })),
     ...record.zones.map((value) => ({ kind: 'ZONE', value })),
   ].map((target) => ({
@@ -284,6 +290,7 @@ function restrictionsOf(search: PromotionSearch): Where[] {
   if (search.types.length > 0) and.push({ type: { in: [...search.types] } });
   if (search.owner === 'PLATFORM') and.push({ ownerSellerId: null });
   if (search.owner === 'SELLER') and.push({ ownerSellerId: { not: null } });
+  if (search.ownerSellerId !== undefined) and.push({ ownerSellerId: search.ownerSellerId });
   if (search.funding !== null) and.push({ funding: search.funding });
   if (search.onlyIds != null) and.push({ id: { in: [...search.onlyIds] } });
   return and;
@@ -548,6 +555,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
   async runningBudgets(
     market: MarketContext,
     now: Temporal.Instant,
+    ownerSellerId?: Id<'Seller'>,
   ): Promise<readonly RunningBudget[]> {
     const at = toDate(now);
     const rows = await this.prisma.tx(market).promotionsPromotion.findMany({
@@ -555,6 +563,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
         marketId: market.marketId,
         status: 'ACTIVE',
         budgetMinor: { not: null },
+        ...(ownerSellerId === undefined ? {} : { ownerSellerId }),
         startsAt: { lte: at },
         OR: [{ endsAt: null }, { endsAt: { gt: at } }],
       },

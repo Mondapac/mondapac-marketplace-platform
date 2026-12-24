@@ -14,7 +14,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { kpiMajor } from './kpi-format.ts';
+import { CHART_HEIGHT, kpiMajor } from './kpi-format.ts';
 
 // The charts of the admin dashboard that need a formatter. A server component cannot pass a
 // function to a chart, so these are client components that build the formatter from plain data.
@@ -22,9 +22,6 @@ import { kpiMajor } from './kpi-format.ts';
 /** The measures of the revenue chart; each is a series the KPI read already sends. */
 export const MEASURES = ['gmv', 'orders', 'refunded'] as const;
 export type Measure = (typeof MEASURES)[number];
-
-/** Tall enough to sit level with the work queue card beside it. */
-const CHART_HEIGHT = 360;
 
 /** One day of the revenue chart. A measure whose section is missing or failed is left out. */
 export interface RevenueDay {
@@ -126,22 +123,29 @@ export function RevenueChartCard({
         <DefinitionHint label={t('def.what', { name: t('chart.title') })} definition={definition} />
       }
     >
-      <div className="flex flex-col gap-3">
+      {/* The last child is the chart or its words: it takes the height the row gives the card. */}
+      <div className="flex flex-1 flex-col gap-3">
         {failed.map((m) => (
           <p key={m} role="alert" className="text-sm text-critical-fg">
             {t('chart.measure-failed', { measure: t(`chart.measure.${m}`) })}
           </p>
         ))}
         {bothEmpty ? (
-          <ChartEmpty message={t('chart.empty')} height={CHART_HEIGHT} />
+          <div className="grid flex-1">
+            <ChartEmpty message={t('chart.empty')} height={CHART_HEIGHT} />
+          </div>
         ) : currentEmpty ? (
-          <ChartEmpty message={t('chart.empty-current')} height={CHART_HEIGHT} />
+          <div className="grid flex-1">
+            <ChartEmpty message={t('chart.empty-current')} height={CHART_HEIGHT} />
+          </div>
         ) : insufficient ? (
-          <ChartEmpty
-            message={t('chart.insufficient')}
-            hint={t('chart.insufficient-hint')}
-            height={CHART_HEIGHT}
-          />
+          <div className="grid flex-1">
+            <ChartEmpty
+              message={t('chart.insufficient')}
+              hint={t('chart.insufficient-hint')}
+              height={CHART_HEIGHT}
+            />
+          </div>
         ) : (
           <LineAreaChart
             title={t('chart.alt', { measure: name, period: periodLabel })}
@@ -152,6 +156,7 @@ export function RevenueChartCard({
             formatValue={money ? (v) => kpiMajor(v, currency, locale) : (v) => count.format(v)}
             formatTick={compactNumber}
             height={CHART_HEIGHT}
+            fill
             labels={{
               viewAsTable: t('chart.table'),
               viewAsChart: t('chart.chart'),
