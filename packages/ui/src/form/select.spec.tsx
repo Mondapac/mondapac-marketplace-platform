@@ -5,7 +5,7 @@ import { Select } from './select.tsx';
 describe('Select', () => {
   it('keeps a hidden label for screen readers', () => {
     const html = renderToStaticMarkup(
-      <Select label="Use Total as" hideLabel id="role" options={[{ value: 'a', label: 'A' }]} />,
+      <Select label="Use Total as" hideLabel options={[{ value: 'a', label: 'A' }]} />,
     );
     expect(html).toContain('class="sr-only">Use Total as</label>');
   });

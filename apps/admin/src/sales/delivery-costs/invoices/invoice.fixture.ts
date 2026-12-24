@@ -10,7 +10,9 @@ import type {
   LineResult,
 } from './invoice-types.ts';
 
-export const idOf = (n: number): string => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+// Joined, not a template: bff-client-calls.spec.ts would read a template as a path with half an id.
+export const idOf = (n: number): string =>
+  ['0190a000-0000-7000-8000', String(n).padStart(12, '0')].join('-');
 
 export const invoice = (n: number, over: Partial<Invoice> = {}): Invoice => ({
   id: idOf(n),
