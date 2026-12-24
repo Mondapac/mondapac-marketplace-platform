@@ -12,7 +12,9 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { PROMOTIONS_HREF } from '../promotions/types.ts';
 import {
+  figureOf,
   guardDelta,
   kpiDayLabel,
   kpiMinor,
@@ -26,6 +28,7 @@ import { CardSkeleton, Slot, part, useDelta, useRange, type CardProps } from './
 import type {
   AdminKpis,
   DeliveryCostsKpis,
+  DiscountCostKpis,
   DiscountKindCost,
   FunnelStepKpi,
   KpiDelta,
@@ -578,8 +581,36 @@ function KindRow({ row }: { readonly row: DiscountKindCost }) {
   );
 }
 
+/** Discounts that cancelled or refunded orders gave back; no line when none did. */
+function GivenBack({
+  kind,
+  part: given,
+}: {
+  readonly kind: 'released' | 'returned';
+  readonly part: DiscountCostKpis['released'];
+}) {
+  const t = useTranslations('dashboard.kpis.discounts');
+  const locale = useLocale();
+  if (given === undefined || given?.orders === 0) return null;
+  return (
+    <p className={`m-0 ${MUTED}`}>
+      {given === null
+        ? t(`${kind}-held`)
+        : t(kind, { count: given.orders, amount: kpiMoney(given.amount, locale) })}
+    </p>
+  );
+}
+
 /** What the discounts of the period's paid orders cost, with GST, and who funded them. */
-export function DiscountCostCard({ source, allowed, period }: CardProps) {
+export function DiscountCostCard({
+  source,
+  allowed,
+  period,
+  canOpenPromotions = false,
+}: CardProps & {
+  /** The key of the Promotions list the card links to. */
+  readonly canOpenPromotions?: boolean;
+}) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const range = useRange();
@@ -597,6 +628,9 @@ export function DiscountCostCard({ source, allowed, period }: CardProps) {
           <DashboardCard
             {...frame}
             scope={scope}
+            {...(canOpenPromotions
+              ? { action: { href: PROMOTIONS_HREF, label: t('discounts.action') } }
+              : {})}
             titleAdornment={<Hint name={frame.title} definition={t('def.discounts')} />}
           >
             {body}
@@ -621,49 +655,61 @@ export function DiscountCostCard({ source, allowed, period }: CardProps) {
         const raw = delta(guardDelta(k.change, k.amount, k.previousAmount), 'percent', 'worse');
         // More spend is a choice, not a fault: the change is shown without a judgement colour.
         const change = raw === undefined ? undefined : { ...raw, sentiment: 'neutral' as const };
+        const ofTotal = (bp: number | null | undefined) =>
+          bp === null || bp === undefined
+            ? undefined
+            : t('discounts.of-total', { share: kpiRate(bp, locale) });
+        const { platformShareBp } = k;
+        const sellersBp =
+          platformShareBp === null || platformShareBp === undefined
+            ? null
+            : 10_000 - platformShareBp;
+        // What costs nothing is left out: a kind that is off would otherwise read as $0.00.
+        const platformPays = figureOf(k.platformShare) !== 0;
+        const kinds = (k.byKind ?? []).filter((row) => row.uses !== 0);
         return card(
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-2xl font-semibold tabular-nums text-fg">
                 {kpiMoney(k.amount, locale)}
               </span>
-              <span className={MUTED}>{t('discounts.orders', { count: k.orders })}</span>
+              <span className={MUTED}>
+                {joined(
+                  k.gmvShareBp === null || k.gmvShareBp === undefined
+                    ? null
+                    : t('discounts.of-gmv', { share: kpiRate(k.gmvShareBp, locale) }),
+                  t('discounts.orders', { count: k.orders }),
+                )}
+              </span>
               {change === undefined ? null : <StatDelta {...change} />}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Tile
-                label={t('discounts.platform')}
-                hint={
-                  k.platformShareBp === null || k.platformShareBp === undefined
-                    ? undefined
-                    : t('discounts.of-total', { share: kpiRate(k.platformShareBp, locale) })
-                }
-              >
-                <span className={FIGURE}>
-                  {k.platformShare === undefined ? '-' : kpiMoney(k.platformShare, locale)}
-                </span>
-              </Tile>
-              <Tile label={t('discounts.sellers')}>
+              {platformPays ? (
+                <Tile label={t('discounts.platform')} hint={ofTotal(platformShareBp)}>
+                  <span className={FIGURE}>
+                    {k.platformShare === undefined ? '-' : kpiMoney(k.platformShare, locale)}
+                  </span>
+                </Tile>
+              ) : null}
+              <Tile label={t('discounts.sellers')} hint={ofTotal(sellersBp)}>
                 <span className={FIGURE}>
                   {k.sellerShare === undefined ? '-' : kpiMoney(k.sellerShare, locale)}
                 </span>
               </Tile>
             </div>
-            {k.byKind === undefined || k.byKind.length === 0 ? null : (
+            {kinds.length === 0 ? null : (
               <ul aria-label={t('discounts.by-kind')} className="flex flex-col">
-                {k.byKind.map((row) => (
+                {kinds.map((row) => (
                   <KindRow key={row.kind} row={row} />
                 ))}
               </ul>
             )}
-            <p className={`m-0 ${MUTED}`}>
-              {k.released === null || k.released === undefined
-                ? t('discounts.released-held')
-                : t('discounts.released', {
-                    count: k.released.orders,
-                    amount: kpiMoney(k.released.amount, locale),
-                  })}
-            </p>
+            <GivenBack kind="released" part={k.released} />
+            {k.refundsCounted === false ? (
+              <p className={`m-0 ${MUTED}`}>{t('discounts.refunds-not-counted')}</p>
+            ) : (
+              <GivenBack kind="returned" part={k.returned} />
+            )}
           </div>,
         );
       }}

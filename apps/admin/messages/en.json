@@ -284,6 +284,92 @@
       "failed": "Higher courier costs to check could not be loaded.",
       "view": "View deliveries",
       "loading": "Checking for higher courier costs..."
+    },
+    "marketing": {
+      "not-enough": "Not enough data yet",
+      "preparing": "Still being counted",
+      "unavailable": "Couldn't load",
+      "new-buyers": {
+        "title": "New buyers",
+        "action": "View customers",
+        "definition": "Buyers whose first order was paid in the period. A checkout with several sellers counts once. The bar counts seller orders, so its numbers are higher. Bought again: of an earlier group of new buyers, those who paid for a second order within 30 days of the first. The group ends 30 days before the last full day of the period, so everyone in it had the full time.",
+        "definition-cost": "Cost per new buyer: the cost of the first-order discount divided by the new buyers. Advertising outside Mondapac is not in it.",
+        "unit": "{count, plural, one {new buyer} other {new buyers}}",
+        "too-few": "Shown once {minimum} or more buyers placed a first order.",
+        "orders": {
+          "title": "Seller orders paid",
+          "repeat": "Repeat orders",
+          "first": "First orders",
+          "other": "Other",
+          "none": "No orders were paid in this period.",
+          "too-few": "Shown once each kind has {minimum} or more orders.",
+          "unknown": "{count, plural, one {# older order is} other {# older orders are}} not in the bar: it was not recorded whether the buyer was new.",
+          "unknown-few": "Fewer than {minimum} older orders are not in the bar: it was not recorded whether the buyer was new.",
+          "table": "View as table",
+          "chart": "View as chart",
+          "col": {
+            "kind": "Orders by",
+            "orders": "Seller orders",
+            "share": "Share"
+          }
+        },
+        "again": {
+          "label": "Bought again in {days} days",
+          "group": "New buyers of {from} - {to}"
+        },
+        "cost": {
+          "label": "Cost per new buyer",
+          "of": "First-order discount"
+        },
+        "first-order": {
+          "label": "Came with a first-order discount",
+          "of": "{orders, number} of {buyers, number} new buyers"
+        }
+      },
+      "running": {
+        "title": "Running discounts and campaigns",
+        "action": "View all",
+        "definition": "Discounts a buyer can get now, with what they did in the period. Sales are the goods in the orders that used the discount, with GST, not extra sales. A shop’s own discount counts only the orders of that shop. An order with two discounts is in both rows, so the rows do not add up. Budget used is as of now. Near limit starts at 80% of the budget.",
+        "scope": "{total, number} running now, by sales",
+        "scope-some": "{shown, number} of {total, number} running now, by sales",
+        "empty": "No discount is running now.",
+        "col": {
+          "name": "Name",
+          "payer": "Paid by",
+          "orders": "Orders",
+          "sales": "Sales",
+          "cost": "Discount cost",
+          "budget": "Budget used",
+          "ends": "Ends"
+        },
+        "setting": {
+          "label": "Market setting",
+          "first-order": "First-order discount"
+        },
+        "payer": {
+          "SELLER": "Seller",
+          "PLATFORM": "Mondapac",
+          "CO_FUNDED": "Shared"
+        },
+        "pays": {
+          "SELLER": "Seller pays",
+          "PLATFORM": "Mondapac pays",
+          "CO_FUNDED": "Shared cost"
+        },
+        "orders": "{count, plural, one {# order} other {# orders}}",
+        "cost": "Cost {amount}",
+        "ends": "Ends {day}",
+        "no-end": "No end date",
+        "sales-unknown": "Not known",
+        "sales-incomplete": "Some older orders are not in the sales",
+        "budget": {
+          "none": "No limit",
+          "of": "of {amount}",
+          "of-month": "of {amount} this month",
+          "warning": "Near limit",
+          "used-up": "Used up"
+        }
+      }
     }
   },
   "home": {
@@ -366,7 +452,7 @@
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
-        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by refunded or cancelled orders are shown apart. Net revenue subtracts the platform-funded part without GST, so the two do not match."
+        "discounts": "Discounts of the orders paid in the period that still stand, with GST, split by who funded them. Discounts given back by cancelled orders and by refunds that the seller bears are shown apart. A refund that Mondapac bears leaves the discount in the total. Free delivery is also part of the Delivery costs page, so do not add the two pages together. Net revenue subtracts the platform-funded part without GST, so the two do not match."
       },
       "delta": {
         "na": "Too little in the previous period to compare."
@@ -680,12 +766,17 @@
         },
         "uses": "{count, plural, one {# use} other {# uses}}",
         "held-back": "Fewer than 5 uses",
-        "released": "{count, plural, one {# order} other {# orders}} refunded or cancelled gave back {amount} (not in the total).",
-        "released-held": "Discounts given back by refunded or cancelled orders: fewer than 5 orders, not shown.",
+        "released": "{count, plural, one {# cancelled order} other {# cancelled orders}} gave back {amount} (not in the total).",
+        "released-held": "Discounts given back by cancelled orders: fewer than 5 orders, not shown.",
         "empty": "No discounted orders in this period.",
         "not-enough": "Not enough data yet",
         "not-enough-hint": "Shown once {minimum} or more orders used a discount; {orders} so far.",
-        "held": "Held back"
+        "held": "Held back",
+        "action": "View discounts",
+        "of-gmv": "{share} of GMV",
+        "returned": "{count, plural, one {# refunded order} other {# refunded orders}} gave back {amount} (not in the total).",
+        "returned-held": "Discounts given back by refunds: fewer than 5 orders, not shown.",
+        "refunds-not-counted": "Older orders are still being read, so discounts given back by refunds are still in the total."
       },
       "retry": "Try again"
     },
@@ -811,6 +902,10 @@
       "certification": {
         "seller-certificates": "Seller certificates to review",
         "product-certificates": "Product certificates to review"
+      },
+      "promotions": {
+        "budgets-near-limit": "Discounts that used 80% or more of their budget",
+        "reviews": "Seller discounts to review"
       }
     },
     "page": {
@@ -28041,11 +28136,14 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period, and who paid for them: Mondapac or the sellers.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, and which discounts running now sell the most.",
         "good": [
           "Discount cost counts the discounts of orders paid in the period that still stand, with GST.",
-          "Discounts given back by refunded or cancelled orders are shown on their own line and are not in the total.",
-          "A kind of discount with fewer than 5 uses shows no amount.",
+          "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
+          "New buyers are counted once for each checkout. The dates under Bought again show which earlier group of new buyers it follows.",
+          "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
+          "Near limit means a discount used 80% or more of its budget.",
+          "A figure from fewer than 5 orders or buyers is not shown.",
           "The page needs access to both sales figures and promotions management."
         ],
         "related": [

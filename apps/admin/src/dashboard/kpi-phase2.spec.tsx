@@ -218,7 +218,7 @@ describe('the phase 2 admin cards', () => {
     expect(within(d).getByText('$18,400.00')).toBeTruthy();
     expect(within(d).getByText('Fewer than 5 uses')).toBeTruthy();
     expect(within(d).getByText('Held back')).toBeTruthy();
-    expect(within(d).getByText(/12 orders refunded or cancelled gave back \$480\.00/)).toBeTruthy();
+    expect(within(d).getByText(/12 cancelled orders gave back \$480\.00/)).toBeTruthy();
   });
 
   it('say "Behind pace" in words below 100%, not by colour only', () => {
