@@ -600,6 +600,11 @@ export interface ProductVariant {
   readonly id: string;
   /** The unit label the API gives; absent when it has none (the picker then numbers the option). */
   readonly label?: string;
+  /**
+   * The option code it has on each of the product's `variantTypes`, in their order; present on every
+   * Variant or on none.
+   */
+  readonly choice?: readonly string[];
   /** False when every seller is out of it: the picker greys it and it cannot be added to the cart. */
   readonly inStock: boolean;
   /**
@@ -608,6 +613,20 @@ export interface ProductVariant {
    */
   readonly photoIndexes?: readonly number[];
   readonly offers: readonly [ProductOffer, ...ProductOffer[]];
+}
+
+/** One way a product's Variants differ (size, colour), shown as an admin set it up. */
+export interface ProductVariantType {
+  readonly code: string;
+  readonly name: string;
+  readonly displayStyle: 'buttons' | 'swatches' | 'dropdown';
+  /** The options on sale, in the order to show them. */
+  readonly options: readonly {
+    readonly code: string;
+    readonly label: string;
+    /** A checked `#RRGGBB` colour; absent when the option has none. */
+    readonly swatch?: string;
+  }[];
 }
 
 export interface ProductSpecification {
@@ -655,6 +674,11 @@ export interface ProductDetail {
   readonly offers: readonly [ProductOffer, ...ProductOffer[]];
   /** Every Variant in the owner's order; absent when the product has one. */
   readonly variants?: readonly [ProductVariant, ProductVariant, ...ProductVariant[]];
+  /**
+   * The choices that tell the Variants apart, one per type; absent when the API gives none that
+   * do: the picker then lists the Variants by label.
+   */
+  readonly variantTypes?: readonly ProductVariantType[];
   readonly similar: readonly ProductCard[];
 }
 

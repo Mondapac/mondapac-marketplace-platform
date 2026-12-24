@@ -1364,6 +1364,10 @@
     "buy-options": "Buy options",
     "variant-choose": "Choose an option",
     "variant-n": "Option {n}",
+    "variant-unavailable": "Not available",
+    "variant-marked": "{label} ({mark})",
+    "variant-unavailable-note": "These options aren't sold together. Change one of them.",
+    "variant-choose-other": "Choose other options",
     "food": {
       "title": "Food and nutrition",
       "peek-contains": "Contains: {names}",
