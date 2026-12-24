@@ -18,6 +18,8 @@ import {
   BrandEditedAudit,
   BrandMergeDismissedAudit,
   BrandMergedAudit,
+  BrandMergedIntoAudit,
+  BrandMergeUndoneAudit,
   BrandProposedAudit,
 } from '../../domain/audit';
 import { brandIdOf, invalid, type ValidationFailure } from '../brands/brand-views';
@@ -29,7 +31,7 @@ export const MAX_BRAND_HISTORY_PAGE = 50;
 /** Identity names at most this many accounts a call. */
 const ACTOR_BATCH = 100;
 
-/** The brand's own audit actions, read as its history (at most 8, the audit reader's limit). */
+/** The brand's own audit actions, read as its history (at most 12, the audit reader's limit). */
 export const BRAND_HISTORY_ACTIONS = {
   [BrandCreatedAudit.action]: 'created',
   [BrandProposedAudit.action]: 'proposed',
@@ -39,6 +41,9 @@ export const BRAND_HISTORY_ACTIONS = {
   [BrandMergedAudit.action]: 'merged',
   [BrandAliasesChangedAudit.action]: 'aliases-changed',
   [BrandMergeDismissedAudit.action]: 'merge-dismissed',
+  // Brands upgrade PR 2.1: the source's own row of a merge, and an Undo on both brands.
+  [BrandMergedIntoAudit.action]: 'merged-into',
+  [BrandMergeUndoneAudit.action]: 'merge-undone',
 } as const;
 
 export type BrandHistoryAction = (typeof BRAND_HISTORY_ACTIONS)[keyof typeof BRAND_HISTORY_ACTIONS];
@@ -87,6 +92,8 @@ export interface BrandHistoryItem {
   readonly reasonGiven: boolean | null;
   /** An approval: whether the brand was a seller's proposal. Null otherwise. */
   readonly proposedBySeller: boolean | null;
+  /** An Undo of a merge: which side this brand was, and whether the source came back. */
+  readonly undo: { readonly side: 'source' | 'target'; readonly brandBack: boolean } | null;
 }
 
 export interface BrandHistoryOutput {
@@ -158,11 +165,15 @@ export function brandHistoryFacts(
   const counts =
     action === 'merged'
       ? countsOf(after, ['sourceCount', 'productsMoved', 'aliasesAdded'])
-      : action === 'aliases-changed'
-        ? countsOf(after, ['added', 'removed', 'productsLinked'])
-        : action === 'merge-dismissed'
-          ? countsOf(after, ['groupSize'])
-          : {};
+      : action === 'merged-into'
+        ? countsOf(after, ['productsMoved'])
+        : action === 'merge-undone'
+          ? countsOf(after, ['productsBack', 'productsKept'])
+          : action === 'aliases-changed'
+            ? countsOf(after, ['added', 'removed', 'productsLinked'])
+            : action === 'merge-dismissed'
+              ? countsOf(after, ['groupSize'])
+              : {};
   return {
     action,
     status,
@@ -173,6 +184,10 @@ export function brandHistoryFacts(
     counts,
     reasonGiven: action === 'archived' ? flagOf(after, 'reasonGiven') : null,
     proposedBySeller: action === 'approved' ? flagOf(after, 'proposedBySeller') : null,
+    undo:
+      action === 'merge-undone' && (after['side'] === 'source' || after['side'] === 'target')
+        ? { side: after['side'], brandBack: after['brandBack'] === true }
+        : null,
   };
 }
 

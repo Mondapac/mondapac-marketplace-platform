@@ -152,7 +152,10 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
 const valuesOf = (form: PopupFormState): string =>
   JSON.stringify({
     ...form,
-    pages: form.pages.map((row) => [row.scope, row.scopeId, row.includeSubcategories]),
+    // Their order means nothing: a page taken out and put back is no change.
+    pages: form.pages
+      .map((row) => [row.scope, row.scopeId, row.includeSubcategories].join('|'))
+      .sort(),
   });
 export const sameForm = (a: PopupFormState, b: PopupFormState): boolean =>
   valuesOf(a) === valuesOf(b);
@@ -264,6 +267,8 @@ export function validate(form: PopupFormState, zone: string): Checked {
   // A kind was chosen, but not yet which platform offer or product.
   if (form.offer !== null && !namesOffer(form.offer)) fields.offer = 'required';
 
+  // Ids, as the API wants them now. Service areas are named by a code: PR 4.2 changes both sides
+  // when it turns the area picker on (`AREAS_SERVED`).
   const ids = areaIds(form.areas);
   if (ids.length > MAX_AREAS) fields.areas = 'count';
   else if (ids.some((id) => !UUID.test(id))) fields.areas = 'format';

@@ -381,6 +381,19 @@
     }
   },
   {
+    "action": "catalog.brand.merge-undone",
+    "targetType": "catalog.brand",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "brandBack": "boolean",
+      "productsBack": "integer",
+      "productsKept": "integer",
+      "side": "enumOf(source|target)"
+    }
+  },
+  {
     "action": "catalog.brand.merged",
     "targetType": "catalog.brand",
     "targetId": "id",
@@ -390,6 +403,19 @@
       "aliasesAdded": "integer",
       "productsMoved": "integer",
       "sourceCount": "integer"
+    }
+  },
+  {
+    "action": "catalog.brand.merged-into",
+    "targetType": "catalog.brand",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "status": "enumOf(draft|active|archived)"
+    },
+    "after": {
+      "productsMoved": "integer",
+      "status": "enumOf(archived)"
     }
   },
   {

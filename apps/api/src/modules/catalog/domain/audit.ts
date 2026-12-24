@@ -845,6 +845,37 @@ export const BrandMergedAudit = defineAuditAction({
   },
 });
 
+/**
+ * A merge archived this brand into another (the source's own row, brands upgrade PR 2.1;
+ * FE-20261219-brands-history-merged-source). The target is the brand's own `merged_into_id`; the
+ * row holds the status before and after and how many of the request's Market products moved.
+ */
+export const BrandMergedIntoAudit = defineAuditAction({
+  action: 'catalog.brand.merged-into',
+  targetType: CATALOG_BRAND_TARGET,
+  actors: ['authenticated'],
+  before: { status: brandStatus },
+  after: { status: auditField.enumOf(['archived'] as const), productsMoved: auditField.integer() },
+});
+
+/**
+ * An admin undid a merge in the request's Market (brands upgrade PR 2.1), written on both brands:
+ * `side` says which one this row belongs to, `productsBack` how many products went back,
+ * `productsKept` how many stay on the target (published again since), and `brandBack` whether the
+ * source came back (the last Market to undo). Counts and codes only.
+ */
+export const BrandMergeUndoneAudit = defineAuditAction({
+  action: 'catalog.brand.merge-undone',
+  targetType: CATALOG_BRAND_TARGET,
+  actors: ['authenticated'],
+  after: {
+    side: auditField.enumOf(['source', 'target'] as const),
+    productsBack: auditField.integer(),
+    productsKept: auditField.integer(),
+    brandBack: auditField.boolean(),
+  },
+});
+
 /** The audit target type of a brand picture (brands v2 phase 2). */
 export const CATALOG_BRAND_IMAGE_TARGET = 'catalog.brand-image';
 
@@ -1563,6 +1594,8 @@ export const CATALOG_AUDIT_ACTIONS = [
   BrandApprovedAudit,
   BrandArchivedAudit,
   BrandMergedAudit,
+  BrandMergedIntoAudit,
+  BrandMergeUndoneAudit,
   BrandMergeDismissedAudit,
   BrandImageUploadedAudit,
   BrandAliasesChangedAudit,

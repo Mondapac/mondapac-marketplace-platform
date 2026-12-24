@@ -2,6 +2,8 @@
 
 import { Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import { PopupButtonPath } from './popup-button-path.tsx';
 import { CountedHelp, EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
 import {
   ALT_MAX,
@@ -19,7 +21,14 @@ import {
  * and cannot be changed; a top bar has no small line, text, picture or "No thanks", and is the only
  * one with a choice of where its text stands.
  */
-export function PopupContentSection({ form, baseline, errorOf, change }: PopupSectionProps) {
+export function PopupContentSection({
+  form,
+  baseline,
+  errorOf,
+  change,
+  categories,
+  disabled,
+}: PopupSectionProps & { readonly categories: SiteCategories; readonly disabled: boolean }) {
   const t = useTranslations('content.popups.editor');
   const tformat = useTranslations('content.popups.format');
   return (
@@ -77,27 +86,21 @@ export function PopupContentSection({ form, baseline, errorOf, change }: PopupSe
           onChange={(event) => change({ body: event.target.value }, 'body')}
         />
       )}
-      <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          label={t('cta')}
-          value={form.ctaLabel}
-          autoComplete="off"
-          error={errorOf('ctaLabel')}
-          help={
-            <CountedHelp text={t('cta-help')} value={form.ctaLabel} max={CTA_MAX} warnNumbers />
-          }
-          onChange={(event) => change({ ctaLabel: event.target.value }, 'ctaLabel')}
-        />
-        <TextField
-          label={t('cta-path')}
-          value={form.ctaPath}
-          autoComplete="off"
-          spellCheck={false}
-          error={errorOf('ctaPath')}
-          help={t('cta-path-help')}
-          onChange={(event) => change({ ctaPath: event.target.value }, 'ctaPath')}
-        />
-      </div>
+      <TextField
+        label={t('cta')}
+        value={form.ctaLabel}
+        autoComplete="off"
+        error={errorOf('ctaLabel')}
+        help={<CountedHelp text={t('cta-help')} value={form.ctaLabel} max={CTA_MAX} warnNumbers />}
+        onChange={(event) => change({ ctaLabel: event.target.value }, 'ctaLabel')}
+      />
+      <PopupButtonPath
+        path={form.ctaPath}
+        error={errorOf('ctaPath')}
+        categories={categories}
+        disabled={disabled}
+        onChange={(ctaPath) => change({ ctaPath }, 'ctaPath')}
+      />
       {form.format === 'top-bar' ? (
         <RadioCards
           legend={t('alignment')}

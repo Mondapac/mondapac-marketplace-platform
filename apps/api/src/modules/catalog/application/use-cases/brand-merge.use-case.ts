@@ -1,13 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
-import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT } from '../../contracts/permissions';
-import { BrandMergedAudit } from '../../domain/audit';
+import { BrandMergedAudit, BrandMergedIntoAudit } from '../../domain/audit';
 import {
   aliasForMergedName,
   BRAND_NAME_MAX,
@@ -25,8 +24,9 @@ import {
   type BrandView,
   type ValidationFailure,
 } from '../brands/brand-views';
-import { publishProposalDecided } from '../brands/brand-proposal-decision';
 import type { BrandRepository } from '../ports/brand.repository';
+import type { BrandMergeRun, BrandMergeStore } from '../ports/brand-merge.store';
+import { ALIAS_LINK_LIMIT } from './brand-aliases-set.use-case';
 import { similarOf, SIMILAR_LIMIT, type SimilarBrand } from './brand-create.use-case';
 
 export interface BrandMergeInput {
@@ -40,7 +40,17 @@ export interface BrandMergeInput {
 
 export interface BrandMergeOutput {
   readonly brand: BrandView;
-  readonly merged: readonly { readonly brandId: string; readonly productsMoved: number }[];
+  /**
+   * Each source: its merge record (the id Undo takes; null for a repeat of a merge made before
+   * merges were recorded, which has no Undo), the products of this Market that moved, and those
+   * without a brand that a proposal merge linked.
+   */
+  readonly merged: readonly {
+    readonly brandId: string;
+    readonly mergeId: string | null;
+    readonly productsMoved: number;
+    readonly productsLinked: number;
+  }[];
   /** The aliases that were new, in the order they were recorded. */
   readonly aliasesAdded: readonly string[];
 }
@@ -57,9 +67,10 @@ export type BrandMergeFailure =
 export interface BrandMergeDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly brands: BrandRepository;
+  readonly merges: BrandMergeStore;
   readonly clock: Clock;
   readonly audit: AuditWriter;
-  readonly outbox: OutboxWriter;
+  readonly ids: IdGenerator;
 }
 
 const MERGE_KEYS = ['brandId', 'sourceBrandIds', 'aliases'] as const;
@@ -67,6 +78,10 @@ export const MAX_MERGE_SOURCES = 10;
 export const MAX_MERGE_ALIASES = 20;
 /** A merge moves every product of the Market from the sources: room for a large brand. */
 const MERGE_TIMEOUT_MS = 30_000;
+/** How long a merge can be undone (design brands upgrade, section 6). */
+export const BRAND_MERGE_UNDO_DAYS = 30;
+/** How long the seller's "joined with a listed brand" notice is held, so an Undo can cancel it. */
+export const BRAND_MERGE_NOTICE_DELAY_MINUTES = 15;
 
 /**
  * `brand.merge` (catalog brand package): an admin merges brand values into a brand. Each source
@@ -74,6 +89,15 @@ const MERGE_TIMEOUT_MS = 30_000;
  * old text keeps resolving; the products of the REQUEST'S Market that pointed at it now point at the
  * target. Extra `aliases` are recorded for the target too. Rule: the key `catalog.brand.edit` and
  * the admin population.
+ *
+ * Each source gets a merge record (brands upgrade PR 2.1) with what the merge changed on the shared
+ * brands (its prior status, its own spellings, the spelling made of its name, the Duplicates rows
+ * resolved) and a run of the request's Market with every product moved and its brand text key, so
+ * `brand.merge-undo` can put it back for {@link BRAND_MERGE_UNDO_DAYS} days. A seller's proposal
+ * also links the seller's published products without a brand that typed one of its spellings
+ * (as an approval does), and its seller notice is held for
+ * {@link BRAND_MERGE_NOTICE_DELAY_MINUTES} minutes (`catalog.send-brand-merge-notices` publishes it;
+ * an Undo before then cancels it). The source gets its own history row (`merged-into`).
  *
  * Brands are shared by every Market but a unit sees one Market's products, so a merge moves this
  * Market's products only. The source stays archived with `mergedIntoId` set, and the same merge run
@@ -141,39 +165,145 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
             return err({ code: 'brand.merge-target-not-active' } as const);
           }
           const now = this.deps.clock.now();
-          const names: string[] = [];
-          const merged: { brandId: string; productsMoved: number }[] = [];
+          const { merges } = this.deps;
+          // Every source is read and checked first, so the Duplicates rows can be resolved once
+          // and each merge record can say which rows it resolved.
+          const loaded = [];
           for (const sourceId of sources.value) {
             const source = await brands.findById(market, sourceId);
             if (source === null) return err({ code: 'brand.not-found' } as const);
             const next = source.mergeInto({ target: target.state, now });
             if (!next.ok) return err(next.error);
-            if (next.value.hasChanges) {
-              await brands.save(market, next.value);
-              // A seller's draft joined with a listed brand (brands v2 phase 4).
-              await publishProposalDecided(
-                this.deps.outbox,
-                context,
-                source.state,
-                next.value.state,
-                'merged',
-              );
-            }
-            await brands.moveAliases(market, sourceId, targetId.value);
-            const alias = aliasForMergedName(source.state.name, target.state.name);
-            if (alias !== null) names.push(alias);
-            merged.push({
-              brandId: sourceId,
-              productsMoved: await brands.moveProducts(market, sourceId, targetId.value),
-            });
+            loaded.push({ source, next: next.value });
           }
+          let resolvedNow: Id<'Brand'>[] = [];
           if (sources.value.length > 0) {
+            const watched = [...sources.value, targetId.value];
+            const openBefore = await merges.openCandidates(market, watched);
             await brands.resolveMerged(market, {
               sources: sources.value,
               target: targetId.value,
               accountId,
               now,
             });
+            const openAfter = new Set(await merges.openCandidates(market, watched));
+            resolvedNow = openBefore.filter((id) => !openAfter.has(id));
+          }
+
+          const names: string[] = [];
+          const merged: {
+            brandId: string;
+            mergeId: string | null;
+            productsMoved: number;
+            productsLinked: number;
+          }[] = [];
+          for (const { source, next } of loaded) {
+            const sourceId = source.state.id;
+            const repeat = source.state.status === 'archived';
+            let run: BrandMergeRun | null = null;
+            let mergeId: string | null = null;
+            let proposalSpellings: readonly string[] = [];
+            if (repeat) {
+              // The same merge run again, by an admin of another Market (or again here): it moves
+              // the products of this Market that still point at the source.
+              const open = await merges.openMergeOf(market, sourceId);
+              if (open !== null && open.targetBrandId === targetId.value) {
+                mergeId = open.id;
+                run = await merges.runOf(market, open.id);
+                if (run !== null && run.undoneAt !== null) {
+                  return err({ code: 'brand.merge-source-archived' } as const);
+                }
+                if (run === null) {
+                  run = this.#newRun(open.id, accountId, now, false);
+                  await merges.addRun(market, run);
+                  await merges.saveMerge(
+                    market,
+                    { ...open, openRuns: open.openRuns + 1, version: open.version + 1 },
+                    open.version,
+                  );
+                }
+              }
+            } else {
+              const proposal =
+                source.state.status === 'draft' && source.state.proposedBySellerId !== null;
+              const sourceAliases = await brands.aliasesOf(market, sourceId);
+              if (proposal) proposalSpellings = [source.state.name, ...sourceAliases];
+              await brands.save(market, next);
+              await brands.moveAliases(market, sourceId, targetId.value);
+              const alias = aliasForMergedName(source.state.name, target.state.name);
+              const nameAdded =
+                alias === null ? [] : await brands.addAliases(market, targetId.value, [alias], now);
+              names.push(...nameAdded);
+              const id = this.deps.ids.next<'BrandMerge'>();
+              mergeId = id;
+              await merges.addMerge(market, {
+                id,
+                sourceBrandId: sourceId,
+                targetBrandId: targetId.value,
+                sourcePriorStatus: source.state.status === 'draft' ? 'draft' : 'active',
+                proposal,
+                sourceAliases,
+                nameAlias: nameAdded[0] ?? null,
+                resolvedCandidates: resolvedNow.filter(
+                  (brandId) => brandId === sourceId || brandId === targetId.value,
+                ),
+                mergedBy: accountId,
+                mergedAt: now,
+                openRuns: 1,
+                undoneAt: null,
+                undoneBy: null,
+                version: 1,
+              });
+              run = this.#newRun(id, accountId, now, proposal);
+              await merges.addRun(market, run);
+            }
+
+            let productsMoved: number;
+            let productsLinked = 0;
+            if (run === null) {
+              // A merge made before merges were recorded: moved as before, without an Undo.
+              productsMoved = await brands.moveProducts(market, sourceId, targetId.value);
+            } else {
+              productsMoved = await merges.moveProducts(market, {
+                runId: run.id,
+                from: sourceId,
+                to: targetId.value,
+              });
+              if (proposalSpellings.length > 0) {
+                // As an approval does: the published products without a brand whose text is one
+                // of the proposal's spellings now resolve to the target, so link them.
+                const linked = await brands.linkUnbranded(
+                  market,
+                  targetId.value,
+                  proposalSpellings,
+                  ALIAS_LINK_LIMIT,
+                );
+                await merges.recordLinked(market, run.id, linked.ids);
+                productsLinked = linked.linked;
+              }
+              if (productsMoved > 0 || productsLinked > 0) {
+                await merges.saveRun(
+                  market,
+                  {
+                    ...run,
+                    productsMoved: run.productsMoved + productsMoved,
+                    productsLinked: run.productsLinked + productsLinked,
+                    version: run.version + 1,
+                  },
+                  run.version,
+                );
+              }
+            }
+            if (!repeat) {
+              await this.deps.audit.record(
+                context,
+                BrandMergedIntoAudit.entry(sourceId, {
+                  before: { status: source.state.status },
+                  after: { status: 'archived', productsMoved },
+                }),
+              );
+            }
+            merged.push({ brandId: sourceId, mergeId, productsMoved, productsLinked });
           }
           // The extra spellings must not belong to another brand, by name or as an alias.
           const wanted: string[] = [];
@@ -190,23 +320,22 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
             }
             wanted.push(alias);
           }
-          const aliasesAdded = await brands.addAliases(
-            market,
-            targetId.value,
-            [...names, ...wanted],
-            now,
-          );
+          const aliasesAdded = await brands.addAliases(market, targetId.value, wanted, now);
           await this.deps.audit.record(
             context,
             BrandMergedAudit.entry(targetId.value, {
               after: {
                 sourceCount: merged.length,
                 productsMoved: merged.reduce((sum, row) => sum + row.productsMoved, 0),
-                aliasesAdded: aliasesAdded.length,
+                aliasesAdded: names.length + aliasesAdded.length,
               },
             }),
           );
-          return ok({ brand: viewOf(target.state), merged, aliasesAdded });
+          return ok({
+            brand: viewOf(target.state),
+            merged,
+            aliasesAdded: [...names, ...aliasesAdded],
+          });
         },
         { timeoutMs: MERGE_TIMEOUT_MS },
       );
@@ -214,6 +343,30 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
       if (error instanceof StaleAggregateError) return err({ code: 'conflict.stale' });
       throw error;
     }
+  }
+
+  #newRun(
+    mergeId: Id<'BrandMerge'>,
+    accountId: Id<'Account'>,
+    now: ReturnType<Clock['now']>,
+    proposal: boolean,
+  ): BrandMergeRun {
+    return {
+      id: this.deps.ids.next<'BrandMergeRun'>(),
+      mergeId,
+      mergedBy: accountId,
+      mergedAt: now,
+      undoUntil: now.add({ hours: 24 * BRAND_MERGE_UNDO_DAYS }),
+      productsMoved: 0,
+      productsLinked: 0,
+      noticeState: proposal ? 'pending' : 'none',
+      noticeDueAt: proposal ? now.add({ minutes: BRAND_MERGE_NOTICE_DELAY_MINUTES }) : null,
+      undoneAt: null,
+      undoneBy: null,
+      productsBack: null,
+      productsKept: null,
+      version: 1,
+    };
   }
 }
 

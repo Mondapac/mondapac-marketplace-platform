@@ -1,6 +1,6 @@
-// A short in-process cache of the two "does this page exist" reads (SEO package 5, follow-up 2:
-// Hassan's M-1). The proxy asks the API whether `/p/<segment>` or `/s/<slug>` exists before any
-// HTML is sent, and the page then asks the same read again to render. With this cache the second
+// A short in-process cache of the "does this page exist" reads (SEO package 5, follow-up 2:
+// Hassan's M-1). The proxy asks the API whether `/p/<segment>` or `/s/<slug>` exists, or where a
+// merged `/brands/<slug>` went (brands upgrade PR 2.4), before any HTML is sent, and the page then asks the same read again to render. With this cache the second
 // read is answered from memory, so a page that exists costs one API read.
 //
 // Rules (security review):
@@ -9,7 +9,7 @@
 //   Market share an entry because the API's answer depends only on `x-market-id` (these reads are
 //   anonymous: no cookie, no session), and two Markets never do.
 // - Only a definite answer is kept: the body of a found page, or the API's own "no such thing"
-//   (for a store, the store module's code; for a product, a 404 of the product-detail route, which
+//   (for a store or a brand, the module's own code; for a product, a 404 of the product-detail route, which
 //   is what `loadProduct` already reads as "no such product"). A failure, a time-out, a fault or a
 //   store's bare 404 is never stored.
 // - An entry lives a few seconds and the cache holds at most PAGE_READ_MAX_ENTRIES; the oldest go
@@ -43,6 +43,11 @@ export const keepStoreAnswer: KeepRule = (answer) =>
 
 /** The open delivery areas, which the shell and several pages name: any good answer. */
 export const keepAreaMapAnswer: KeepRule = (answer) => answer.kind === 'ok';
+
+/** The brand page's read: found (or merged, with where it went), or the brand's own not-found. */
+export const keepBrandAnswer: KeepRule = (answer) =>
+  answer.kind === 'ok' ||
+  (answer.kind === 'failed' && answer.status === 404 && answer.code === 'brand.not-found');
 
 /** A kept answer: a found body as JSON text, or the "missing" answer as it was. */
 type Kept = { readonly kind: 'ok'; readonly text: string } | ApiRead<unknown>;
