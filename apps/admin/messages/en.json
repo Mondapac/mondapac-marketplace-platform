@@ -12925,7 +12925,8 @@
           "yes": "Has credit",
           "no": "No credit"
         },
-        "club-unknown": "A level that is no longer there"
+        "club-unknown": "A level that is no longer there",
+        "club-unnamed": "Selected level"
       },
       "sort": {
         "button": "Sort",
@@ -13120,9 +13121,9 @@
       "no-level": "No level",
       "not-in-club": "Not in the club",
       "no-club": "No club in this market",
-      "club-off": "Club off",
+      "club-off": "Program off",
       "club-paused": "Paused",
-      "wallet-off": "Wallet off",
+      "wallet-off": "Off",
       "not-read": "Could not be read"
     },
     "page": {

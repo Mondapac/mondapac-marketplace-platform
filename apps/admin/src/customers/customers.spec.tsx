@@ -338,7 +338,7 @@ describe('the club level and the wallet balance on the list', () => {
   });
 
   it.each([
-    ['wallet off', { credit: { state: 'off', currency: null } }, 'Wallet off'],
+    ['wallet off', { credit: { state: 'off', currency: null } }, 'Off'],
     ['wallet not read', { credit: { state: 'unavailable', currency: null } }, 'Could not be read'],
   ] as const)('names a balance it does not have, never zero: %s', async (_name, over, text) => {
     await show(standing(over, [goldRow({ creditMinor: null })]));
@@ -350,7 +350,7 @@ describe('the club level and the wallet balance on the list', () => {
     ['none', [], null, 'No club in this market'],
     ['unavailable', [], null, 'Could not be read'],
     ['shown', [programOf()], [], 'Not in the club'],
-    ['shown', [programOf('off')], [], 'Club off'],
+    ['shown', [programOf('off')], [], 'Program off'],
     [
       'shown',
       [programOf()],
@@ -399,6 +399,38 @@ describe('the club level and the wallet balance on the list', () => {
     route(answer);
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(await screen.findByText(new RegExp(text))).toBeTruthy();
+  });
+
+  it('names a level it could not read "Selected level", and says "no longer there" only when it is', async () => {
+    const shared = {
+      id: '0190a000-0000-7000-8000-0000000000c9',
+      name: 'Gold members',
+      visibility: 'everyone',
+      payload: { v: 1, view: 'all', filters: { club: GOLD } },
+      ownedByMe: false,
+      canManage: false,
+    };
+    const open = async (first: ApiResult<unknown>, filtered: ApiResult<unknown>) => {
+      call.mockImplementation((_method, path, body) => {
+        if (path.startsWith('customers/admin/saved-filters'))
+          return Promise.resolve(ok({ ...savedAnswer, items: [shared] }) as ApiResult<never>);
+        if (path !== 'customers/admin/list') return Promise.resolve(refused(404, 'unknown'));
+        const narrowed = (body as { filters?: object }).filters !== undefined;
+        return Promise.resolve((narrowed ? filtered : first) as ApiResult<never>);
+      });
+      render(wrap(<CustomersList {...listProps} permissionKeys={[VIEW]} />));
+      fireEvent.click(await screen.findByRole('button', { name: /^Gold members/ }));
+    };
+    await open(
+      standing({ club: { state: 'hidden', programs: [] } }),
+      refused(403, 'access.denied'),
+    );
+    expect(await screen.findByText(/You don't have access to one of these filters/)).toBeTruthy();
+    expect(screen.getByText('Club level: Selected level')).toBeTruthy();
+    cleanup();
+    const gone = standing({ club: { state: 'shown', programs: [{ ...programOf(), plans: [] }] } });
+    await open(gone, gone);
+    expect(await screen.findByText('Club level: A level that is no longer there')).toBeTruthy();
   });
 
   it('keeps both filters in a saved filter, and drops an unknown value', () => {

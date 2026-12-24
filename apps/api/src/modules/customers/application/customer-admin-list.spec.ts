@@ -955,13 +955,15 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
         `\uFEFFEmail,Club level,"Wallet balance (${CURRENCY[code]}, minor units)"`,
         'amina@example.test,Not in the club,0',
         'bilal@example.test,Gold,1250',
-        'carim@example.test,Paused,0',
+        'carim@example.test,No level (Paused),0',
         "'=cmd@example.test,Not in the club,0",
       ]);
+      expect(JSON.stringify(t.audits.at(-1))).toContain('"withClub":true,"withCredit":true');
       const plain = await t.export.execute(t.as(person(both)), {});
       if (!plain.ok) throw new Error(plain.error.code);
       const [header] = (await textOf(plain.value.chunks)).split('\r\n');
       expect(header).toMatch(/,Groups$/);
+      expect(JSON.stringify(t.audits.at(-1))).toContain('"withClub":false,"withCredit":false');
     });
 
     it.each([

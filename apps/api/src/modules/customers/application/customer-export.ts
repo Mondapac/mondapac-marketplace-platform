@@ -43,13 +43,13 @@ export const CUSTOMER_EXPORT_HEADERS: Readonly<Record<CustomerExportColumn | 'em
     credit: 'Wallet balance (minor units)',
   });
 
-/** The plans by name; a paused customer and one in no plan are said to be so. */
+/** The plans by name; a paused member keeps its level's name, one in no plan is said to be so. */
 function clubCell(standing: Standing, accountId: string): string {
   const { clubs } = standing.of(accountId);
   if (clubs === null) return '';
   if (clubs.length === 0) return 'Not in the club';
   return clubs
-    .map(({ plan, paused }) => (paused ? 'Paused' : (plan?.name ?? 'No level')))
+    .map(({ plan, paused }) => `${plan?.name ?? 'No level'}${paused ? ' (Paused)' : ''}`)
     .join('; ');
 }
 

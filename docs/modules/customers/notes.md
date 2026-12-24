@@ -1069,8 +1069,10 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
   `access.unavailable`. The owner names the accounts, the list narrows by their ids. More than 10,000
   is `too-broad`. The same rule holds for select-all, the export and the bulk change of groups.
 - **Export** columns `club` and `credit` only when the caller asks for them, under the same keys. An
-  owner that stops answering half-way breaks the file off instead of writing an empty value.
+  owner that stops answering half-way breaks the file off instead of writing an empty value. The
+  audit row says whether the file held them (`withClub`, `withCredit`).
 - The admin page leaves the column, the filter and the export column out for an admin without the
   key. The customer's page has the wallet tile ("Wallet off" when it is) and the Club card.
 - The points balance (Mondapoint, marketing PR 6.6) joins as a third peer, column, filter and tile.
-- Not built (register): `FE-20261224-customers-sort-by-club-and-credit`.
+- Not built (register): `FE-20261224-customers-sort-by-club-and-credit`,
+  `FE-20261224-wallet-positive-balance-index` (before the wallet is switched on).

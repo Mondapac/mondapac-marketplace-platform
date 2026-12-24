@@ -78,7 +78,7 @@ const OWN_KEYS = new Set(['format', 'columns', 'ids', 'view', 'q', 'filters']);
  * the optional columns in the order given; email is always first. The club level and the store credit
  * are left out unless asked for: their owners check their own keys, and one that refuses or does not
  * answer refuses the file before the proof is spent. The audit row holds the format,
- * the count and how the customers were picked, never the search text or a filter value. The answer
+ * the count, how the customers were picked and whether the club or the credit is in it, never the search text or a filter value. The answer
  * is a stream of chunks that each read their own page (a read-only unit). CSV: a text cell that a
  * spreadsheet would run as a formula gets a leading quote. XLSX: every cell is a string value.
  */
@@ -174,6 +174,8 @@ export class AdminCustomersExport extends UseCase<
             format,
             rowCount: ids.length,
             selection: requestedIds !== null ? 'ids' : 'filter',
+            withClub: columns.value.includes('club'),
+            withCredit: columns.value.includes('credit'),
             stepUpSessionId: spent.value.sessionId,
             stepUpVerifiedAt: spent.value.verifiedAt,
           },

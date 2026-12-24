@@ -323,7 +323,11 @@ export function CustomersList({
     }
     if (key === 'ordersMin' || key === 'ordersMax') return number(Number(value));
     if (key === 'club') {
-      return levels.find((level) => level.id === value)?.name ?? t('filter.club-unknown');
+      // Until the levels are read (first load, no access), nothing says that this one is gone.
+      return (
+        levels.find((level) => level.id === value)?.name ??
+        t(club?.state === 'shown' ? 'filter.club-unknown' : 'filter.club-unnamed')
+      );
     }
     if (key === 'credit') return t(`filter.credit.${value}`);
     if (key === 'follows') {
