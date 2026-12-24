@@ -1311,7 +1311,7 @@ export class SellerPromotionsController {
   @ApiOperation({ summary: 'Edit one of the seller own promotions' })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id', format: 'uuid' })
-  @ApiBody({ type: PromotionRequest })
+  @ApiBody({ type: PromotionEditRequest })
   @ApiOkResponse({ type: OwnPromotionBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHENTICATED })
@@ -1330,7 +1330,7 @@ export class SellerPromotionsController {
     @Body() requestBody: unknown,
   ) {
     noStore(response);
-    const body = bodyOf(request, requestBody, PROMOTION_FIELDS);
+    const body = bodyOf(request, requestBody, [...PROMOTION_FIELDS, 'expectedUpdatedAt']);
     const result = await this.edit.execute(context, { ...body, promotionId: id });
     return ownBody(settle(this.#logger, 'promotions.edit-own-route', context, result, 'edited'));
   }

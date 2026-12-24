@@ -68,7 +68,11 @@ describe('page header', () => {
 
   it('writes no "Times are in <zone>" sentence on a page: the zone is in the Help panel and the account menu', () => {
     // Field help beside a form field may name the zone (the field's own time); nothing else does.
-    const FIELD_HELP = new Set(['account-menu.zone', 'price.special.start-help']);
+    const FIELD_HELP = new Set([
+      'account-menu.zone',
+      'price.special.start-help',
+      'discounts.form.zone',
+    ]);
     const offenders: string[] = [];
     const walk = (value: unknown, path: string) => {
       if (typeof value === 'string') {

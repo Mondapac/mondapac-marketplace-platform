@@ -1,16 +1,19 @@
 import { LISTS_AUDIT_LIST_KEYS } from '../../../lists/domain/audit';
 import {
+  PROMOTIONS_OWN_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../contracts/permissions';
 import { ListAdminPromotions } from '../use-cases/list-admin-promotions.use-case';
 import { ListReviewQueue } from '../use-cases/list-review-queue.use-case';
+import { ListOwnPromotionPage } from '../use-cases/list-own-promotion-page.use-case';
 import { PROMOTIONS_LISTS } from './list-definitions';
 
 // The saved-filter document of the admin Promotions list: closed, versioned, read by the list's own
 // reader and guarded by the key of the list.
 
 const LIST = PROMOTIONS_LISTS[0]!;
+const OWN = PROMOTIONS_LISTS[2]!;
 const SAVED = { v: 1, view: 'all', sort: 'created', direction: 'desc' };
 
 describe('the saved filters of the Promotions list', () => {
@@ -93,6 +96,35 @@ describe('the saved filters of the review queue', () => {
         ok: false,
         error: { fields: [{ path }] },
       });
+    }
+  });
+});
+
+describe("the saved filters of a seller's own promotions", () => {
+  it('are guarded by the key the list checks, and in the audit words', () => {
+    expect(OWN).toMatchObject({
+      listKey: 'seller.promotions.promotions',
+      population: 'seller',
+      viewKey: PROMOTIONS_OWN_PROMOTION_MANAGE.key,
+      shareKey: PROMOTIONS_OWN_PROMOTION_MANAGE.key,
+    });
+    expect(ListOwnPromotionPage.access.rule).toEqual({ kind: 'permissions', allOf: [OWN.viewKey] });
+    expect(LISTS_AUDIT_LIST_KEYS as readonly string[]).toContain(OWN.listKey);
+  });
+
+  it('keep a document the list accepts and refuse what only the admin list has', () => {
+    const saved = {
+      ...SAVED,
+      view: 'waiting',
+      filters: { type: 'CART_CODE', status: 'PENDING_APPROVAL', budget: 'warning' },
+    };
+    expect(OWN.parsePayload(saved)).toEqual({ ok: true, value: saved });
+    for (const [payload, path] of [
+      [{ ...SAVED, view: 'needs-review' }, 'payload.view'],
+      [{ ...SAVED, filters: { owner: 'SELLER' } }, 'payload.filters.owner'],
+      [{ ...SAVED, filters: { type: 'FREE_SHIPPING' } }, 'payload.filters.type'],
+    ] as const) {
+      expect(OWN.parsePayload(payload)).toMatchObject({ ok: false, error: { fields: [{ path }] } });
     }
   });
 });

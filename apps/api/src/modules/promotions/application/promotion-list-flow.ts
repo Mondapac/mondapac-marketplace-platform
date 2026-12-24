@@ -75,7 +75,7 @@ const CRITERION: Readonly<Record<PromotionListView, StatusCriterion | null>> = {
 export const PROMOTION_LIST_SORTS = ['created', 'name', 'starts', 'ends', 'uses'] as const;
 export type PromotionListSort = (typeof PROMOTION_LIST_SORTS)[number];
 
-const SORT: Readonly<Record<PromotionListSort, PromotionSort>> = {
+export const SORT: Readonly<Record<PromotionListSort, PromotionSort>> = {
   created: 'CREATED',
   name: 'NAME',
   starts: 'STARTS',
@@ -105,7 +105,7 @@ export const PROMOTION_LIST_PAGE_SIZE = 25;
 export const PROMOTION_LIST_MAX_PAGE_SIZE = 100;
 /** Chosen rows one export may name: the same cap as the selection of a page. */
 export const PROMOTION_EXPORT_MAX_IDS = 200;
-const EXPORT_BATCH = 500;
+export const EXPORT_BATCH = 500;
 const TEXT_MAX = 100;
 
 export type PromotionListFailure =
@@ -180,8 +180,8 @@ export function oneOf<T extends string>(
   return found ?? null;
 }
 
-/** The search text of a list: part of a name, or the start of a code. */
-export function readText(query: Query, fields: FieldIssue[]): string | null {
+/** The search text: part of a name or the start of a code; at most 100 characters. */
+export function readSearchText(query: Query, fields: FieldIssue[]): string | null {
   if (absent(query['q'])) return null;
   const text = String(query['q']).trim();
   if (Array.from(text).length > TEXT_MAX) fields.push({ path: 'q', code: 'length' });
@@ -210,12 +210,21 @@ export function someOf<T extends string>(
   return [...found];
 }
 
+/** The type filter: names from `allowed`, comma-separated, each once. */
+export function readTypes(
+  query: Query,
+  allowed: readonly CreatableType[],
+  fields: FieldIssue[],
+): readonly CreatableType[] {
+  return someOf(query, 'type', allowed, fields);
+}
+
 /** The tab, search and filters the list, its counts, its file and its saved filters all share. */
 export function readPromotionSelector(query: Query, fields: FieldIssue[]): PromotionSelector {
   return {
     view: oneOf(query, 'view', PROMOTION_LIST_VIEWS, fields) ?? 'all',
-    q: readText(query, fields),
-    types: someOf(query, 'type', CREATABLE_TYPES, fields),
+    q: readSearchText(query, fields),
+    types: readTypes(query, CREATABLE_TYPES, fields),
     owner: oneOf(query, 'owner', PROMOTION_OWNERS, fields),
     funding: oneOf(query, 'funding', FUNDINGS, fields),
     status: oneOf(query, 'status', DISPLAY_STATUSES, fields),
@@ -230,7 +239,7 @@ const asksForMoney = (selector: PromotionSelector): boolean =>
   selector.budget !== null ||
   selector.status === 'BUDGET_USED_UP';
 
-const defaultDirection = (sort: PromotionListSort): SortDirection =>
+export const defaultDirection = (sort: PromotionListSort): SortDirection =>
   sort === 'name' || sort === 'ends' ? 'asc' : 'desc';
 
 export interface PromotionListMoney {
@@ -275,13 +284,15 @@ async function managesPromotions(
 }
 
 /** The running promotions that have used 80% of their budget or more. Inside the read unit. */
-async function budgetWarningIds(
+export async function budgetWarningIds(
   deps: PromotionsDependencies,
   context: CallContext,
   now: Temporal.Instant,
+  /** Only this seller's promotions, when given. */
+  ownerSellerId?: Id<'Seller'>,
 ): Promise<readonly Id<'Promotion'>[]> {
   const ids: Id<'Promotion'>[] = [];
-  for (const one of await deps.promotions.runningBudgets(context.market, now)) {
+  for (const one of await deps.promotions.runningBudgets(context.market, now, ownerSellerId)) {
     // The spend of a wallet-credit promotion is the credits it has reserved or paid.
     const spent = isCreditType(one.type)
       ? await deps.credits.reservedTotal(context.market, one.id)

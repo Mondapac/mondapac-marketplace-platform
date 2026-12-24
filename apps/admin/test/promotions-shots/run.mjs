@@ -51,6 +51,14 @@ const views = [
   ['reviews-empty', 'reviews-empty', 'Nothing to review', async () => undefined, true],
   ['review-panel', 'reviews', 'Organic honey 20% off', review('Organic honey 20% off'), false],
   ['review-panel-live', 'reviews', 'Organic honey 20% off', review('Buy 2 bread, 3rd free'), false],
+  ['review-changed', 'reviews', 'Organic honey 20% off', changed, false],
+  [
+    'review-decided',
+    'reviews-decided',
+    'Organic honey 20% off',
+    review('Organic honey 20% off'),
+    false,
+  ],
   ['review-reject', 'reviews', 'Organic honey 20% off', reject, false],
   ['review-bulk', 'reviews', 'Organic honey 20% off', bulk, false],
   ['page-rejected', 'rejected', 'Rule', async () => undefined, true],
@@ -70,6 +78,11 @@ function review(name) {
     await page.getByRole('button', { name: `Review ${name}` }).click();
     await page.getByRole('dialog').getByText('Rule').waitFor();
   };
+}
+async function changed(page) {
+  await review('Organic honey 20% off')(page);
+  await page.getByRole('button', { name: 'Approve', exact: true }).click();
+  await page.getByRole('button', { name: 'Reload' }).waitFor();
 }
 async function reject(page) {
   await review('Organic honey 20% off')(page);

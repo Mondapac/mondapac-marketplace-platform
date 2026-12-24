@@ -43,7 +43,7 @@ import {
   invalid,
   numbered,
   oneOf,
-  readText,
+  readSearchText,
   someOf,
   type PromotionListFailure,
   type Query,
@@ -122,7 +122,7 @@ export function readReviewSelector(query: Query, fields: FieldIssue[]): ReviewSe
   }
   return {
     view: oneOf(query, 'view', REVIEW_LIST_VIEWS, fields) ?? 'open',
-    q: readText(query, fields),
+    q: readSearchText(query, fields),
     reasons: someOf(query, 'reason', REVIEW_REASONS, fields),
     types: someOf(query, 'type', CREATABLE_TYPES, fields),
     sellerId,

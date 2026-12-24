@@ -107,6 +107,12 @@ import { EditOwnPromotion } from './application/use-cases/edit-own-promotion.use
 import { EditPromotion } from './application/use-cases/edit-promotion.use-case';
 import { ListFreeShippingThresholds } from './application/use-cases/list-free-shipping-thresholds.use-case';
 import { ListOwnPromotions } from './application/use-cases/list-own-promotions.use-case';
+import { ListOwnPromotionPage } from './application/use-cases/list-own-promotion-page.use-case';
+import { CountOwnPromotions } from './application/use-cases/count-own-promotions.use-case';
+import { ExportOwnPromotions } from './application/use-cases/export-own-promotions.use-case';
+import { ViewOwnPromotion } from './application/use-cases/view-own-promotion.use-case';
+import { ViewOwnPromotionFormOptions } from './application/use-cases/view-own-promotion-form-options.use-case';
+import { PreviewOwnPromotion } from './application/use-cases/preview-own-promotion.use-case';
 import { CountPromotionReviews } from './application/use-cases/count-promotion-reviews.use-case';
 import { ViewCampaignMembers } from './application/use-cases/view-campaign-members.use-case';
 import { ViewPromotionActivity } from './application/use-cases/view-promotion-activity.use-case';
@@ -181,6 +187,7 @@ import { StorefrontSiteOffers } from './infrastructure/site-offers';
 import { StorefrontPopupOffers } from './infrastructure/popup-offers';
 import { AdminPromotionListController } from './presentation/admin-promotion-list.controller';
 import { AdminPromotionReviewListController } from './presentation/admin-promotion-review-list.controller';
+import { SellerPromotionListController } from './presentation/seller-promotion-list.controller';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
 import { PromotionsReportingFacadeImplementation } from './presentation/promotions-reporting.facade';
 
@@ -303,6 +310,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     // Before AdminPromotionsController: `reviews/list` is not an id of its `reviews/:id`.
     AdminPromotionReviewListController,
     AdminPromotionsController,
+    SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
     CustomerCashbackController,
@@ -331,6 +339,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(ListAdminPromotions),
     listUseCaseProvider(CountAdminPromotions),
     listUseCaseProvider(ExportAdminPromotions),
+    listUseCaseProvider(ExportOwnPromotions),
     listUseCaseProvider(ViewPromotion),
     listUseCaseProvider(ListReviewQueue),
     listUseCaseProvider(CountReviewQueue),
@@ -367,6 +376,11 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       PauseOwnPromotion,
       ResumeOwnPromotion,
       ListOwnPromotions,
+      ListOwnPromotionPage,
+      CountOwnPromotions,
+      ViewOwnPromotion,
+      ViewOwnPromotionFormOptions,
+      PreviewOwnPromotion,
       SetCoFundingOptIn,
       ListSellerCampaigns,
       PreviewSellerPayout,

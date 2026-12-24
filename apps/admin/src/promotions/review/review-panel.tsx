@@ -245,9 +245,9 @@ function ReviewBody({
               })}
             </span>
             {review.rejection === null ? null : (
-              <span className="wrap-anywhere">
+              <span className="whitespace-pre-line wrap-anywhere">
                 {rejectionLabel(review.rejection.reason)}
-                {review.rejection.note === null ? '' : ` · ${review.rejection.note}`}
+                {review.rejection.note === null ? '' : `\n${review.rejection.note}`}
               </span>
             )}
           </span>

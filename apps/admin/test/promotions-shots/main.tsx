@@ -297,6 +297,22 @@ const REVIEWS: readonly ReviewRow[] = [
     minSpendMinor: '3000',
   }),
 ];
+if (scenario === 'reviews-decided') {
+  const [first] = REVIEWS;
+  (REVIEWS as ReviewRow[])[0] = {
+    ...first!,
+    displayStatus: 'REJECTED',
+    review: {
+      ...first!.review,
+      status: 'REJECTED',
+      decidedAt: '2026-11-13T02:00:00Z',
+      rejection: {
+        reason: 'MISLEADING',
+        note: 'The price before the discount was never charged.\nPlease use the usual price.',
+      },
+    },
+  };
+}
 const reviewDetail = (entry: ReviewRow): ReviewDetail => ({
   ...entry,
   products:
@@ -455,7 +471,16 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     next: id(901),
   },
 };
-globalThis.fetch = (input: RequestInfo | URL) => {
+globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  // Every decision meets a promotion the seller changed meanwhile.
+  if (init?.method === 'PUT') {
+    return Promise.resolve(
+      new Response(JSON.stringify({ code: 'promotions.invalid-state' }), {
+        status: 409,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   const path = new URL(url, 'http://x').pathname.replace(/^\/api\//, '');
   return Promise.resolve(

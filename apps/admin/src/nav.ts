@@ -152,12 +152,10 @@ export const adminNav: NavConfig = {
       labelKey: 'nav.delivery-costs',
       href: '/delivery-costs',
       group: 'fulfilment',
-      // The list of deliveries, the report or the courier invoices, each on its own.
-      anyOf: [
-        'ordering.order.view',
-        'reporting.delivery-report.view',
-        'shipping.courier-invoice.view',
-      ],
+      // The list of deliveries or the courier invoices, each on its own. The report over them is
+      // Analytics > Delivery costs.
+      anyOf: ['ordering.order.view', 'shipping.courier-invoice.view'],
+      keywordsKey: 'palette.page.delivery-costs-words',
     },
     // The Transactions item goes between Shipments and Refunds when its page ships.
     {

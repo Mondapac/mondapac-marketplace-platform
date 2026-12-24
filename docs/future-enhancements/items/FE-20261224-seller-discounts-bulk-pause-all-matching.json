@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-discounts-bulk-pause-all-matching",
+  "area": "seller",
+  "title": "Pause every matching discount at once",
+  "desc": "The bulk Pause of the seller's Discounts list works on the ticked rows of the page. Pausing everything a filter matches needs one bulk route with an audit row per discount.",
+  "src": "Marketing plan PR 0.6",
+  "date": "2026-12-24",
+  "trig": "A seller has to pause more than one page of discounts at a time",
+  "prio": "پایین",
+  "status": "موکول"
+}

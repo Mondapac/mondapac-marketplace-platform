@@ -143,6 +143,28 @@ export class PrismaDisputeStore implements DisputeStore {
     return rows.map(toRecord);
   }
 
+  async findByOrders(market: MarketContext, orderIds: readonly string[]) {
+    if (orderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).paymentsDispute.findMany({
+      where: { marketId: market.marketId, orderId: { in: [...orderIds] } },
+      orderBy: [{ openedAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toRecord);
+  }
+
+  async withdrawnAfter(market: MarketContext, after: string | null, limit: number) {
+    const rows = await this.prisma.tx(market).paymentsDispute.findMany({
+      where: {
+        marketId: market.marketId,
+        fundsWithdrawn: true,
+        ...(after === null ? {} : { id: { gt: after } }),
+      },
+      orderBy: { id: 'asc' },
+      take: limit,
+    });
+    return rows.map(toRecord);
+  }
+
   async findByOrder(market: MarketContext, orderId: string) {
     const rows = await this.prisma.tx(market).paymentsDispute.findMany({
       where: { marketId: market.marketId, orderId },

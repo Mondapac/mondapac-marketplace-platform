@@ -122,7 +122,7 @@ const invalid = (fields: readonly { path: string; code: string }[]): PromotionsF
 });
 
 /** Whole days since the seller became active, or null when that is not known. */
-async function sellerActiveDays(
+export async function sellerActiveDays(
   deps: PromotionsDependencies,
   context: CallContext,
   owner: Owner,
@@ -269,10 +269,10 @@ export async function editPromotion(
   if (id === null) return err(invalid([{ path: 'promotionId', code: 'value' }]));
   const draftInput: Record<string, unknown> = { ...body };
   delete draftInput.promotionId;
-  // The version the admin's form was filled from: a promotion somebody changed since is not
+  // The version the form was filled from: a promotion somebody changed since is not
   // overwritten (the whole definition is sent, so a stale form would undo the other change).
   let expected: Temporal.Instant | null = null;
-  if (as === 'admin' && body.expectedUpdatedAt !== undefined) {
+  if (body.expectedUpdatedAt !== undefined) {
     expected = instantOf(body.expectedUpdatedAt);
     if (expected === null) return err(invalid([{ path: 'expectedUpdatedAt', code: 'value' }]));
   }
@@ -330,8 +330,11 @@ export async function editPromotion(
       if (!spent.ok) return spent;
       proof = spent.value;
     }
+    // What an admin paused stays paused through a seller's edit: an edit that needs approval and a
+    // second one that does not would otherwise put it on sale again without the admin.
+    const heldByAdmin = before.status === 'PAUSED' && before.pausedBy === 'ADMIN';
     const status =
-      as === 'seller'
+      as === 'seller' && !heldByAdmin
         ? reason !== null
           ? 'PENDING_APPROVAL'
           : before.status === 'PENDING_APPROVAL'

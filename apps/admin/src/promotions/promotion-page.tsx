@@ -278,7 +278,9 @@ export function PromotionPage({
           {rejection.note === null ? (
             td('rejected-no-note')
           ) : (
-            <span className="wrap-anywhere">{td('rejected-note', { note: rejection.note })}</span>
+            <span className="whitespace-pre-line wrap-anywhere">
+              {td('rejected-note', { note: rejection.note })}
+            </span>
           )}
         </Banner>
       )}

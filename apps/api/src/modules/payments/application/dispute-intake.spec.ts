@@ -15,6 +15,7 @@ import {
   FakeIntentReader,
   MemoryAccountStore,
   MemoryDisputeStore,
+  MemoryFeeStore,
   MemoryInbox,
   MemoryTransferStore,
   RecordingPaymentsAudit,
@@ -63,6 +64,7 @@ describe.each([
   let inbox: MemoryInbox;
   let reader: FakeDisputeReader;
   let disputes: MemoryDisputeStore;
+  let fees: MemoryFeeStore;
   let outbox: RecordingPaymentsOutbox;
   let ordering: FakeOrderingFacade;
   let securityEvents: RecordingSecurityEvents;
@@ -82,6 +84,7 @@ describe.each([
     evidenceDueBy: DUE,
     fundsWithdrawn: false,
     fundsReinstated: false,
+    fees: [],
     paymentIntent: { id: 'pi_test_0001', metadataOrderId: ORDER, metadataMarketId: code },
     ...fields,
   });
@@ -91,6 +94,7 @@ describe.each([
     inbox = new MemoryInbox();
     reader = new FakeDisputeReader();
     disputes = new MemoryDisputeStore();
+    fees = new MemoryFeeStore();
     outbox = new RecordingPaymentsOutbox();
     ordering = new FakeOrderingFacade();
     securityEvents = new RecordingSecurityEvents();
@@ -101,6 +105,7 @@ describe.each([
       reader: new FakeIntentReader(),
       disputeReader: reader,
       disputes,
+      fees,
       outbox,
       ordering,
       accounts: new MemoryAccountStore(),
@@ -239,6 +244,84 @@ describe.each([
         closed: false,
         outcome: null,
       });
+    });
+
+    const withdrawalFee = {
+      ref: 'txn_dp_0001',
+      amount: 2500n,
+      tax: 227n,
+      currency,
+      createdAt: OPENED,
+    };
+
+    it('stores the fee of a withdrawal once, with one event, whatever is read again', async () => {
+      reader.answer = ok(snapshot({ fundsWithdrawn: true, fees: [withdrawalFee] }));
+      await applyEvent('evt_dp_1');
+      const [row] = stored();
+      const charge = {
+        kind: 'dispute',
+        orderId: ORDER,
+        disputeId: row!.id,
+        amountMinor: 2500n,
+        taxMinor: 227n,
+        currency: currency.toUpperCase(),
+        providerBalanceTxnRef: 'txn_dp_0001',
+        chargedAt: OPENED,
+        recordedAt: T0,
+      };
+      expect([...fees.charges.values()]).toEqual([expect.objectContaining(charge)]);
+      const { id } = [...fees.charges.values()][0]!;
+      expect(outbox.events.filter((e) => e.type === 'payments.fee-charged.v1')).toEqual([
+        expect.objectContaining({
+          aggregateType: 'fee-charge',
+          aggregateId: id,
+          aggregateVersion: 1,
+          payload: { feeChargeId: id, kind: 'dispute', orderId: ORDER, disputeId: row!.id },
+        }),
+      ]);
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+
+      expect(await applyEvent('evt_dp_2', 'charge.dispute.funds_withdrawn')).toBe('ignored');
+      expect(fees.charges.size).toBe(1);
+      expect(outbox.events).toHaveLength(2);
+      expect([...fees.reads.values()]).toMatchObject([
+        { kind: 'dispute', subjectId: row!.id, state: 'read' },
+      ]);
+    });
+
+    it('stores the fee when the withdrawal comes after the dispute, and none for an inquiry', async () => {
+      reader.answer = ok(snapshot({ status: 'warning_needs_response' }));
+      await applyEvent('evt_dp_1');
+      expect(fees.reads.size).toBe(0);
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      reader.answer = ok(snapshot({ fundsWithdrawn: true, fees: [withdrawalFee] }));
+
+      expect(await applyEvent('evt_dp_2', 'charge.dispute.updated')).toBe('dispute-recorded');
+      expect(fees.charges.size).toBe(1);
+    });
+
+    it('records the dispute and leaves its fee to the worker when the fee is not understood', async () => {
+      reader.answer = ok(snapshot({ fundsWithdrawn: true, fees: null }));
+
+      expect(await applyEvent('evt_dp_1')).toBe('dispute-recorded');
+      expect(stored()[0]).toMatchObject({ fundsWithdrawn: true });
+      expect(fees.charges.size).toBe(0);
+      expect([...fees.reads.values()]).toMatchObject([
+        { kind: 'dispute', providerRef: 'dp_test_0001', state: 'pending' },
+      ]);
+    });
+
+    it('queues a dispute again when a later fee on it is not understood', async () => {
+      reader.answer = ok(snapshot({ fundsWithdrawn: true, fees: [withdrawalFee] }));
+      await applyEvent('evt_dp_1');
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      reader.answer = ok(snapshot({ fundsWithdrawn: true, fundsReinstated: true, fees: null }));
+
+      expect(await applyEvent('evt_dp_2', 'charge.dispute.funds_reinstated')).toBe(
+        'dispute-recorded',
+      );
+      expect([...fees.reads.values()]).toMatchObject([{ state: 'pending', attempts: 0 }]);
+      expect(fees.charges.size).toBe(1);
     });
 
     it('a repeated read that changes nothing stores and publishes nothing', async () => {

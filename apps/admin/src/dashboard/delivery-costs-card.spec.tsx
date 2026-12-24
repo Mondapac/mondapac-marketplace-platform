@@ -103,13 +103,13 @@ describe('the delivery costs card', () => {
   it('opens the report on the same preset or range', () => {
     page(withCosts());
     const href = () => card().getByRole('link', { name: 'View report' }).getAttribute('href');
-    expect(href()).toBe('/delivery-costs?tab=report&period=30d');
+    expect(href()).toBe('/analytics/delivery-costs?period=30d');
     cleanup();
     page(
       answer({ status: 'ok', kpis: costs }, 'custom', { from: '2026-11-01', to: '2026-11-09' }),
       { period: 'custom' },
     );
-    expect(href()).toBe('/delivery-costs?tab=report&period=custom&from=2026-11-01&to=2026-11-09');
+    expect(href()).toBe('/analytics/delivery-costs?period=custom&from=2026-11-01&to=2026-11-09');
     expect(card().getByText('−$874.00 in the days just before')).toBeTruthy();
   });
 

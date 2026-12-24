@@ -439,6 +439,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'platform.ai_evaluation_runs_open_requested_at_idx':
     "CREATE INDEX ai_evaluation_runs_open_requested_at_idx ON platform.ai_evaluation_runs USING btree (market_id, requested_at, id) WHERE ((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))",
   // Payments package 8a: the relay's claim index of payments' outbox.
+  // Net revenue PR 1.3: the Stripe fees still to read.
+  'payments.fee_reads_market_id_next_attempt_at_due_idx':
+    "CREATE INDEX fee_reads_market_id_next_attempt_at_due_idx ON payments.fee_reads USING btree (market_id, next_attempt_at, subject_id) WHERE (state = 'pending'::text)",
   'payments.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON payments.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // docs/design/data/ordering.md 3.12a: one pending refund per seller order, one Stripe refund
