@@ -748,7 +748,7 @@ a reward, a budget or a funding split.
   Settings > Exclusive perks.
 - Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
   `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
-  `seller.promotions.promotions`. The tab Waiting holds what waits for approval and what was refused.
+  `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
 - "You receive": `POST promotions/seller/preview` prices a sample sale with the draft alone through
   the same engine as the cart, and takes this seller's own commission rate off. It saves nothing.
 - Approval (R4): the form says before a save that a new seller's discount, or a percentage above the
