@@ -35,6 +35,7 @@ const dispute = (over: Partial<OwnDispute> = {}): OwnDispute => ({
 const aud = (amount: string) => ({ amount, currency: 'AUD' });
 const sellerOrder: SellerOrderView = {
   sellerOrderId: SELLER_ORDER,
+  reference: 'MP-7K3D-9QXA-2',
   orderId: '0190a000-0000-7000-8000-0000000000b9',
   paidAt: '2026-10-14T10:00:00.000Z',
   subtotal: aud('3000'),
@@ -249,11 +250,18 @@ describe('where the notice appears', () => {
           canMarkReady={false}
           canDeliver={false}
           dispute={dispute()}
+          supportEmail="help@example.com"
         />,
       ),
     );
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('Payment disputed')).toBeTruthy();
+    // The mail names the order as support and the seller's mails do.
+    expect(
+      within(alert)
+        .getByRole('link', { name: 'Contact us about order MP-7K3D-9QXA-2' })
+        .getAttribute('href'),
+    ).toContain('MP-7K3D-9QXA-2');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 

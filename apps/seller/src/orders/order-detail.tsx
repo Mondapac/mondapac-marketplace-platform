@@ -211,7 +211,7 @@ export function OrderDetail({
         </p>
       </div>
       {cancelled ? null : <OrderSteps order={order} />}
-      <DisputeNotice dispute={dispute} supportEmail={supportEmail} />
+      <DisputeNotice dispute={dispute} supportEmail={supportEmail} reference={reference} />
       {cancelled ? (
         <Banner tone="info">
           {t(`cancelled-notice.${order.cancelKind ?? 'admin'}`)}

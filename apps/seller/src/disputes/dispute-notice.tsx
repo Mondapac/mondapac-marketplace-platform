@@ -13,9 +13,12 @@ import type { OwnDispute } from './types.ts';
 export function DisputeNotice({
   dispute,
   supportEmail = '',
+  reference,
 }: {
   readonly dispute: OwnDispute | null;
   readonly supportEmail?: string;
+  /** The order's reference, for the subject of the mail. */
+  readonly reference?: string;
 }) {
   const t = useTranslations('disputes');
   const locale = useLocale();
@@ -25,7 +28,7 @@ export function DisputeNotice({
       <Banner tone="critical" title={t('badge')}>
         <div className="flex flex-col gap-1">
           <p>{t('held')}</p>
-          <DisputeHelp dispute={dispute} supportEmail={supportEmail} />
+          <DisputeHelp dispute={dispute} supportEmail={supportEmail} reference={reference} />
         </div>
       </Banner>
     );

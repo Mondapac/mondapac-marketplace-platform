@@ -10,15 +10,18 @@ import type { OwnDispute } from './types.ts';
 export function DisputeHelp({
   dispute,
   supportEmail,
+  reference,
 }: {
   readonly dispute: OwnDispute;
   /** Where "Contact us" writes to; empty shows no link. */
   readonly supportEmail: string;
+  /** The order's reference (MP-…) where the page has it, so support finds the order at once. */
+  readonly reference?: string | undefined;
 }) {
   const t = useTranslations('disputes');
   const locale = useLocale();
   const zone = useTimeZone();
-  const id = shortId(dispute.sellerOrderId);
+  const id = reference ?? shortId(dispute.sellerOrderId);
   const { reasonCategory, sellerDeadline } = dispute;
   return (
     <>

@@ -246,5 +246,6 @@ orders card on Earnings; the card and the order page's notice show the category,
 "Contact us", a mail to the support address. There is no reply in the panel.
 
 Later (future-enhancements register): the reply with evidence inside the panel (phase 5,
-`FE-20261224-seller-dispute-reply-in-panel`) and the lead days as an admin setting
-(`FE-20261224-seller-dispute-lead-days-setting`).
+`FE-20261224-seller-dispute-reply-in-panel`), the lead days as an admin setting
+(`FE-20261224-seller-dispute-lead-days-setting`), and on the Earnings card the order's MP reference
+and a hint per reason (`FE-20261224-seller-dispute-card-reference-and-examples`).
