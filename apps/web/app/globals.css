@@ -4850,13 +4850,63 @@ html[data-tile-bg] .tile .photo {
   background: var(--sf-mist-soft);
   padding: 5px 13px;
 }
-.vpick-opt.off {
+.vpick-opt.vpick-off {
   color: var(--sf-slate);
   background: var(--sf-surface);
   cursor: not-allowed;
 }
-.vpick-opt.off:not(.on) span {
+.vpick-opt.vpick-off:not(.on) span {
   text-decoration: line-through;
+}
+.vpick-opt.vpick-off.vpick-can {
+  cursor: pointer;
+}
+.vpick-type + .vpick-type {
+  margin-block-start: 12px;
+}
+.vpick-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.vpick-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--sf-slate);
+  border-radius: 50%;
+}
+.vpick-sel {
+  position: relative;
+}
+.vpick-sel select {
+  appearance: none;
+  width: 100%;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 14px 38px;
+  border: 1px solid var(--sf-line);
+  border-radius: var(--sf-radius-tile);
+  background: var(--sf-white);
+  color: var(--sf-ink);
+  font: 700 calc(14px * var(--fs)) / calc(18px * var(--fs)) var(--sf-font-body);
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.vpick-sel .ico {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: var(--sf-ink);
+  pointer-events: none;
+}
+.vpick-note:not(:empty) {
+  margin-block-start: 10px;
+  color: var(--sf-low-stock);
+  font-weight: 600;
 }
 .vpick-opt small {
   font-weight: 600;
@@ -14616,6 +14666,10 @@ button.login {
   min-height: 48px;
   background: var(--sf-teal);
   color: var(--sf-white);
+}
+/* The admin's choice per bar; on a phone the text always stands at the start (see below). */
+.pu-bar[data-align='start'] {
+  justify-content: flex-start;
 }
 .pu-line {
   display: flex;

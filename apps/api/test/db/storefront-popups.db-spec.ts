@@ -94,6 +94,7 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
     priority: 50,
     startsAt: T0,
     endsAt: T0.add({ hours: 48 }),
+    endsWithOffer: false,
     createdAt: T0.add({ hours: versionNo }),
     createdBy: by,
   });
@@ -151,6 +152,51 @@ describe.each(TEST_MARKETS)('storefront popup store in market %s (database)', (c
     expect(await value(other, () => popups.findVersion(other, popup.id, first.id))).toBeNull();
     const listed = await value(market, () => popups.versions(market, popup.id, 10));
     expect(listed.map((v) => v.versionNo)).toEqual([2, 1]);
+    expect(listed[1]?.endsAt.toString()).toBe(first.endsAt.toString());
+    const byNumber = await value(market, () => popups.findVersionNo(market, popup.id, 1));
+    expect(byNumber?.id).toBe(first.id);
+    expect(await value(market, () => popups.findVersionNo(market, popup.id, 3))).toBeNull();
+    expect(await value(other, () => popups.findVersionNo(other, popup.id, 1))).toBeNull();
+  });
+
+  it('keeps whether a version ends with its offer, and only beside an offer', async () => {
+    const popup = popupRecord();
+    await insert(popup);
+    const offer = { kind: 'promotion', id: '01930000-0000-7000-8000-000000000001' };
+    const linked = {
+      ...version(popup.id, 1),
+      content: { ...content, offer },
+      endsWithOffer: true,
+    };
+    const plain = version(popup.id, 2);
+    await value(market, () => popups.insertVersion(market, linked));
+    await value(market, () => popups.insertVersion(market, plain));
+    const read = await value(market, () => popups.versionsByIds(market, [linked.id, plain.id]));
+    expect(new Map(read.map((v) => [v.id, v.endsWithOffer]))).toEqual(
+      new Map([
+        [linked.id, true],
+        [plain.id, false],
+      ]),
+    );
+    for (const bad of [
+      content,
+      { ...content, offer: null },
+      { ...content, offer: 'x' },
+      { ...content, offer: { kind: 'first-order' } },
+    ]) {
+      const version3 = { ...version(popup.id, 3), content: bad, endsWithOffer: true };
+      expect(await codeOf(value(market, () => popups.insertVersion(market, version3)))).not.toBe(
+        'allowed',
+      );
+    }
+    // Never changed on a stored version: approval writes the popup's own end.
+    expect(
+      await codeOf(
+        sql.query(`UPDATE storefront.popup_versions SET ends_with_offer = true WHERE id = $1`, [
+          linked.id,
+        ]),
+      ),
+    ).toBe(DENIED);
   });
 
   it('points the popup at its own versions only', async () => {

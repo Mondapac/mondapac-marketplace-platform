@@ -5493,6 +5493,24 @@
     }
   },
   {
+    "action": "storefront.popup-settings.changed",
+    "targetType": "storefront.popup-settings",
+    "targetId": "enumOf(popup-settings)",
+    "actors": ["authenticated"],
+    "before": {
+      "enabled": "boolean",
+      "holdWithCart": "boolean",
+      "restDays": "integer",
+      "version": "integer"
+    },
+    "after": {
+      "enabled": "boolean",
+      "holdWithCart": "boolean",
+      "restDays": "integer",
+      "version": "integer"
+    }
+  },
+  {
     "action": "storefront.popup.archive",
     "targetType": "storefront.popup",
     "targetId": "id",
@@ -5524,6 +5542,18 @@
     }
   },
   {
+    "action": "storefront.popup.duplicate",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "format": "enumOf(modal|top-bar)",
+      "sourcePopupId": "id",
+      "sourceVersionNo": "integer"
+    }
+  },
+  {
     "action": "storefront.popup.pause",
     "targetType": "storefront.popup",
     "targetId": "id",
@@ -5552,7 +5582,20 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "endsAt": "instant",
+      "endsWithOffer": "boolean",
       "pageCount": "integer",
+      "versionNo": "integer"
+    }
+  },
+  {
+    "action": "storefront.popup.restore",
+    "targetType": "storefront.popup",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "fromVersionNo": "integer",
       "versionNo": "integer"
     }
   },

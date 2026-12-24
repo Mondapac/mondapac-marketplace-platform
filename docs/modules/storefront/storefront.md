@@ -483,8 +483,8 @@ Design: popup-upgrade v3 (findings Y2 and Y15, john's Q1).
   together or the popup is dropped). The browser shows the first popup its memory allows (not
   closed within its rest, not used, not over its views). After the buyer closes any popup
   (close button, "No, thanks", Esc, backdrop, drag), no popup shows for 2 days (`localStorage`
-  `mp-popup-rest` = closedAt; `GLOBAL_REST_DAYS`; the button does not start it). The rest becomes
-  a Market setting in PR 2.4.
+  `mp-popup-rest` = closedAt; the button does not start it). The rest is a Market setting since
+  PR 2.4.
 - Modal and phone sheet: the offer's big number as a pill under the text; the button, "No, thanks"
   and the terms line (13 px, main text colour) sit in a part that never scrolls; only the picture
   and text scroll. Under 700 px height the picture is at most 96 px and the text three lines; under
@@ -527,7 +527,8 @@ and the page frame read only that. A new overlay must be added there, or it does
   the version that is live now, or null for a draft, paused, ended, archived, unknown or other-Market
   popup, all alike. A linked offer that ended a moment ago is not checked here.
 - The editor of a saved popup has a Performance card: times shown, share that used the button and
-  that closed it, share on phones, and a chart per day; last 14 UTC days against the 14 before.
+  that closed it, share on phones, and a chart per day; last
+  14 finished UTC days (up to yesterday, since PR 3.5) against the 14 before.
   Before the first approval it says there are no numbers yet, without a read.
 - Preview (PR 2.3) reports no events. Register: `FE-20261223-popup-stats-beacon-limits`,
   `FE-20261203-promo-popup-order-attribution`.
@@ -554,6 +555,185 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
   the query of these routes from infrastructure logs.
 - Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
+
+## Popup upgrade PR 2.4: settings (24 Dec 2026)
+
+Design: popup-upgrade v3, section 6.4. Admin: Content › Popups › Settings.
+
+- One set per Market, insert-only in `storefront.popup_settings_versions` (the newest version counts;
+  no row means the defaults): popups on, rest 2 days (0 to 30), no hold while the cart has items.
+- API, each route with its own key: `GET storefront/admin/popup-settings` (`storefront.popup.read`);
+  `POST …/turn-off` (`storefront.popup.pause`, takes no version, so an emergency stop never fails on
+  another admin's save); `POST …/turn-on` and `PUT …` for the rest and the cart rule
+  (`storefront.popup.approve`, `expectedVersion`, 409 `storefront.conflict`). The design names keys for
+  the switch only; the approve key for the two rules is this PR's choice, as they change what buyers
+  see. A change that changes nothing makes no version. Audited as `storefront.popup-settings.changed`
+  with the values before and after.
+- Off: `GET storefront/popup` answers no popup without reading any, and `StorefrontFacade` and the
+  popups' own states do not change. Buyers follow within 60 seconds: the API's 10-second copy of the
+  settings counts inside the answer's max-age. A popup already open stays open until the buyer closes
+  it. Settings that cannot be read mean no popup, and that answer is not cached.
+- Buyer site: the answer carries `globalRestDays` and `holdWithCart`; the browser applies both, so the
+  answer stays free of buyer data. The rest is counted from the last close with today's number, so a
+  shorter rest helps buyers who are already resting. While the cart has not been read yet, it counts
+  as holding. A buyer site or API of the version before falls back to 2 days and no hold.
+- Preview ignores the settings: it shows the popup also while popups are off.
+- Admin: one Save sends off first, then the rules, and on last. The list shows a warning bar while
+  popups are off.
+- Not here: the approve, resume and bulk messages still say buyers see the popup within a minute while
+  popups are off (`FE-20261224-popup-messages-while-off`).
+
+## Popup upgrade PR 3.1: the new editor and top bar alignment (23 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 Dec on alignment.
+
+- `content.alignment` of a top bar is `center` (the default) or `start`, where a line starts: left in
+  English, right in Persian and Arabic. A save of a top bar must name it (`required`), so an old form
+  cannot reset it silently; a modal refuses `start` (`not-allowed-here`). Only `start` is stored and
+  only `start` is in the public answer, so versions saved before read as `center`.
+- Site: `start` moves the bar's text from 700px up; on a phone the text stands at the start in both
+  (`FE-20261223-popup-top-bar-center-phone`).
+- `/help/...` is now an allowed button path, for the Delivery notice template.
+- Rollback: older code cannot read a stored version with `alignment: start` or a `/help` path.
+- Admin: the editor is one file per section (`popup-section-*.tsx`) beside a section nav that marks
+  what is complete and what has an error. Send for approval is off while there are unsaved changes,
+  and says why. A new popup starts from a dialog: the format, and a template or a blank form. A
+  template never holds an amount, percentage or date; a number typed in a text gets a warning.
+- How often has presets (Gentle 1 view and 14 days, Normal 3 and 7, Persistent 5 and 3); they only
+  fill `maxViews` and `restDays`, and any other pair reads as Custom. No new field in the API.
+- Not here: pickers for categories, products and button paths (PR 3.2, below). The end that follows
+  the offer and the order among live popups came with PR 3.4, below.
+
+## Popup upgrade PR 3.2: pages, areas and the button picked by name (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API change, no migration.
+
+- **Where**: Every page, or Chosen pages: the home page, every category or product page, and single
+  categories and products from the shared `PickerField`, each with its name and path. A category that
+  is added includes its subcategories until that is turned off. The form still holds the API's rows
+  (`targeting.pages`, 1 to 10); `popup-pages.ts` reads and changes them, and their order is no change.
+- A wider choice (every page, every category page) takes the single ones it covers out; undoing it
+  before the page is left gives them back.
+- Stores and landing pages are not offered (Y5); what an old draft holds is listed and can only be
+  removed. PR 4.1 adds their pickers (`StorePickerField`, `PagePickerField`).
+- **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
+  `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
+  and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
+  `popup-form.ts`) to codes when it turns areas on.
+- **Summary sentence** (`PopupWhereSummary`): where buyers see the popup, on which devices and in which
+  areas, or why they would not see it. It names only pages the site serves.
+- **Button opens**: a page, a category, a product, or a typed address of this site. Only the path is
+  kept (`/c/<slug>`, `/p/<id>`; the site adds the product's name), and the kind is read back from it.
+  Pages come from `GET storefront/admin/link-pages`, which asks `storefront.mega-menu.edit`: a popup
+  editor without that key types the address (`FE-20261223-popup-button-pages-key`).
+- Deferred from the design review: a hint to choose "Other address" for an editor without that key
+  (`FE-20261224-popup-button-no-key-hint`), keeping each button kind's path while editing
+  (`FE-20261224-popup-button-keep-path`), and one counter shared by the page pickers
+  (`FE-20261224-popup-pages-shared-counter`).
+
+## Popup upgrade PR 3.4: the Order card and an end that follows the offer (24 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.4, 5.6 and 5.7.
+
+- `GET storefront/admin/popups/:id/overlaps` (use case `storefront.view-popup-overlaps`, popup read
+  key) answers the approved popups, live or scheduled, that a buyer could meet on the same page,
+  device and time as this one's draft (its live version when there is no draft), in the order buyers
+  are offered them. Where they meet is `sharedPages` and `sharedWindow` of `domain/popup-overlap.ts`,
+  the same file as the calendar of the popups list (PR 3.6); it is not `pageCovers`, which asks about
+  the one page a buyer is on. Categories are read after the unit closed; when they do not answer,
+  `complete` is false and only equal categories match. It is false too when 200 or more popups are
+  approved, as the read stops there (the site's own read does the same).
+- Each row holds `before` and `after`: the nearest priority (`prioritiesBeside`) that puts this popup
+  just before or after it, ties included, or null when the other one stands at 100 or 1. The card
+  only writes that number into this popup's own draft; it never changes another popup, and the move
+  needs the usual save and approval. Popups of one priority can be passed together. The number field
+  "Priority" is gone from the editor; `priority` in the API is unchanged.
+- `endsWithOffer` (flat, beside `endsAt`; column `popup_versions.ends_with_offer`, migration
+  20261224110000) is refused without an offer and with the first-order discount, which has no end. A
+  change of a draft with an offer must name it (`required`), as it must name the offer.
+- Approval reads the offer again and fixes `popups.ends_at` = the offer's end, at most 90 days after
+  the start (`offerEndAt`; an offer with no end gives the 90 days). An approved version is final, so
+  its own `ends_at` stays what the editor expected: the end that counts is the popup's, and the
+  detail's `live.endsAt` is that one. The audit entry of the approval holds `endsAt` and
+  `endsWithOffer`.
+- An offer that ends sooner hides its popup by itself, as before. One that is extended does not
+  move the popup: attention `offer-extended` in the list and the editor, where one button saves a
+  draft with the new end for approval.
+- Admin: "End with the offer" is one switch under the dates (the design drew a ready choice as well;
+  both would say the same). While it is on, the end is read-only; a ready choice turns it off.
+- Rollback: older code ignores the column and reads `popups.ends_at` as always; a version it saves is
+  `false`. The down migration drops the column, and with it the choice.
+- Deferred (register `docs/future-enhancements`): `FE-20261224-popup-order-unsaved-form`. The end
+  that approval will set is said in the Review dialog since PR 3.5.
+
+## Popup upgrade PR 3.5: review with changes, duplicate and restore (23 Dec 2026)
+
+Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
+
+- `POST storefront/admin/popups/:id/duplicate` (201, `storefront.popup.edit`): a new popup named
+  "<name> (copy)" (80 characters at most) whose draft copies the source's draft, else its live
+  version, else its newest one (an archived popup). Its window is 7 days from the next midnight in
+  the Market's zone; numbers, versions and approval are not copied.
+- `POST storefront/admin/popups/:id/restore` with `{ versionNo }` (200, `storefront.popup.edit`;
+  the number is in the body, as for slides): that version, dates included, becomes the next version
+  and the draft. Like any save it withdraws a submission; the draft it replaces stays in the list.
+  A version whose window is over can be restored and is refused later, on submit.
+- Both read the source and run the draft checks again: a version that no longer passes, or whose
+  library picture is gone, is `storefront.popup-version-unreadable` (409); an unknown number is
+  `storefront.popup-version-not-found` (404). Audit: `storefront.popup.duplicate` (the source and
+  its version) and `storefront.popup.restore` (both numbers).
+- The detail also answers `submittedBy` and each version's `createdBy` (display names only, by
+  identity's change-actors rule; null when identity does not answer), each version's `endsAt`, and
+  `ownDraft`: the caller wrote a version since the last approval or sent the draft. It is the rule
+  that approval applies (`wroteOrSent`), and approval still checks it itself.
+- Admin: Review shows each changed field with the approved value and the draft's, then the parts
+  with no change (`popup-changes.ts` compares what is stored, so a name that is still loading is
+  never a change). A popup that was never approved lists all it holds. The draft's author can open
+  Review; Approve is then off with the reason. Saved versions have Preview and Restore; Restore and
+  Duplicate are off while the form has unsaved changes.
+- `endsWithOffer` (PR 3.4) is copied by both commands. For a draft that ends with its offer, Review
+  shows the end approval would set now (`draftToApprove`), so an extended offer reads as a change.
+- The Performance card now ends yesterday: 14 finished UTC days against the 14 before them.
+- Rollback: safe; copies and restored versions are ordinary versions.
+- Not here: Duplicate in the list's row menu (added by whichever of this PR and PR 3.6 merges
+  second), "Send back with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in
+  the start dialog (PR 3.7).
+
+## Popup upgrade PR 3.3: pictures (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permission key.
+
+- **Phone picture**: `content.image.phone` is `{ ref }` or null, for popup windows. The ref is checked
+  like the main one: a ready-made key, or an id of the Market's slide library
+  (`content.image.phone.ref: not-found`). It has no words of its own: `alt` and `decorative` of the
+  main picture serve both, so both must show the same thing.
+- A change of a draft with a picture must name `phone` (`content.image.phone: required`), as with
+  `offer`, so an older form cannot take it away silently. It is stored only when there is one.
+- It is a **wide** (8:3) library picture, not the tall 4:5 one: the phone sheet shows a strip of at
+  most 96px high (none on a phone under 700px high, or with large text). The tall shape comes with
+  the picture-only popup (PR 3.7).
+- Public answer: `image.phone` has the fields of `image` without the words (`key`, `desktopUrl`, ...).
+  When its library row is gone it is left out and phones show the main picture.
+- Site: `PhoneFirstPicture` puts the phone picture in `<source media="(max-width: 699.98px)">`, the
+  width at which the popup becomes a sheet. A phone picture that fails a check drops the popup, like
+  every other field.
+- **Library list**: `GET storefront/admin/slide-images?before=<id>` (use case
+  `storefront.list-slide-images`, key `storefront.slide.read`) answers
+  `{ items: [{ imageId, hasMobile, width, height, createdAt }], nextBefore }`, 24 at a time, newest
+  first. Ids are UUID v7, so the primary key gives the order. Pictures of slides that are still
+  drafts are in it, which is why it asks the slide key and not the popup key.
+- **Editor**: Choose a picture opens `PictureLibraryDialog` (`apps/admin/src/content`, for any CMS
+  form): uploaded pictures by upload time, and the 12 ready-made ones. Upload uses the sliders'
+  crop window and needs `storefront.slide.edit`. Without a slide key the part is absent and the form
+  says why. Nothing is saved while a picture is being sent.
+- Review compares the phone picture as a row of its own; Duplicate and Restore keep it, with the same
+  library check.
+- Rollback: code from before this PR refuses a stored `image.phone`, so it does not serve that popup.
+  Take the phone picture out (and approve), or pause the popup, before rolling back.
+- Future: names, search and deleting in the library (`FE-20261223-slide-library-names-search`); the
+  library window in the mega menu, slider and page editors
+  (`FE-20261223-storefront-mega-menu-picture-library`).
+
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
@@ -1250,3 +1430,10 @@ page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of
 Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges made before the events),
 FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
 FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
+
+## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
+
+- `product/variant-picker.tsx` draws one choice per variant type of the API (`variantTypes`), in the API's order: `buttons` and `swatches` are radio groups, `dropdown` is a labelled select. A swatch always has its name beside the dot; an option without a colour shows its name only. A colour is checked again (`#RRGGBB`) before it reaches a style. The site never sorts options.
+- An option that is out of stock with the other choice, or does not exist with it, is struck through and says "Out of stock" or "Not available". With ONE type it cannot be chosen. With TWO it can, because the other choice may have to change first (red comes in S only, blue in M only). The page never changes the other choice itself: for a pair nobody sells it says so, shows no price, seller, certificate or other seller, turns the buy button off and leaves `?v=` as it was.
+- No `variantTypes` (an older API, one Variant, or options that do not tell the Variants apart) keeps the single list of Variant labels.
+- The names are in the Market's default language, like the rest of the product read (FE-20261224-variant-type-display-language). FE-20261224-variant-structured-data-axes: the page's structured data still says every product varies by size.

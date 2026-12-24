@@ -153,6 +153,17 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
           imageIds: [id<'ProductImage'>(0x702), id<'ProductImage'>(0x701)],
         },
       ],
+      variantTypes: [
+        {
+          code: 'colour',
+          name: 'Colour',
+          displayStyle: 'swatches',
+          options: [
+            { code: 'red', label: 'Red', swatch: '#CC0000' },
+            { code: 'blue', label: 'Blue', swatch: null },
+          ],
+        },
+      ],
       offers: [
         {
           offerId: ITEM.offerId,
@@ -162,6 +173,7 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
             {
               variantId: id<'Variant'>(4),
               label: '500 g',
+              axes: [{ typeCode: 'colour', optionCode: 'red' }],
               price: { amount: 800n, currency },
               taxInclusive: true,
               special: { endsAt: Temporal.Instant.from(ENDS) },
@@ -377,6 +389,17 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
           imageIds: [id<'ProductImage'>(0x702), id<'ProductImage'>(0x701)],
         },
       ],
+      variantTypes: [
+        {
+          code: 'colour',
+          name: 'Colour',
+          displayStyle: 'swatches',
+          options: [
+            { code: 'red', label: 'Red', swatch: '#CC0000' },
+            { code: 'blue', label: 'Blue', swatch: null },
+          ],
+        },
+      ],
       offers: [
         {
           offerId: ITEM.offerId,
@@ -386,6 +409,7 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
             {
               variantId: id<'Variant'>(4),
               label: '500 g',
+              axes: [{ typeCode: 'colour', optionCode: 'red' }],
               price: { amount: '800', currency },
               taxInclusive: true,
               special: { endsAt: ENDS },

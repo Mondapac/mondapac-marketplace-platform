@@ -149,6 +149,24 @@ describe.each(TEST_MARKETS)('slide image library in market %s (database)', (code
     ).rejects.toThrow();
   });
 
+  it('lists the images of its own Market, newest first, from a cursor', async () => {
+    const ids = [uuid7(), uuid7(), uuid7()];
+    for (const id of ids) {
+      await inUnit(market, () => store.insert(market, newImage(id, id === ids[1])));
+    }
+    await inUnit(other, () => store.insert(other, newImage(uuid7(), false)));
+    const list = (target: typeof market, before: string | null, limit: number) =>
+      inUnit(target, () =>
+        store.list(target, { before: before as Id<'SlideImage'> | null, limit }),
+      );
+    const newest = await list(market, null, 2);
+    expect(newest.map(({ id }) => id)).toEqual([ids[2], ids[1]]);
+    expect(newest[1]).toMatchObject({ hasMobile: true, width: 1920, height: 720 });
+    expect(newest[1]?.createdAt.toString()).toBe('2026-11-06T00:00:00Z');
+    expect((await list(market, ids[1]!, 1)).map(({ id }) => id)).toEqual([ids[0]]);
+    expect((await list(other, null, 50)).some(({ id }) => ids.includes(id))).toBe(false);
+  });
+
   it('answers an empty map for no ids', async () => {
     expect((await inUnit(market, () => store.existing(market, []))).size).toBe(0);
   });

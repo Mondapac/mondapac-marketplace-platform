@@ -1,0 +1,81 @@
+'use client';
+
+import { useLocale, useTranslations } from 'next-intl';
+import { shortId } from '../../shared/short-id.ts';
+import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import { areaIds, type PopupFormState } from './popup-form.ts';
+import { pagesView } from './popup-pages.ts';
+import { AREAS_SERVED } from './popup-types.ts';
+
+/**
+ * One sentence that says where buyers see the popup, or why they do not see it as it is aimed now
+ * (popup upgrade Y4). It names only what the buyer site shows: a store or a landing page a draft
+ * still holds is not in it.
+ */
+export function PopupWhereSummary({
+  form,
+  categories,
+  productNameOf,
+}: {
+  readonly form: Pick<PopupFormState, 'pages' | 'devices' | 'areas'>;
+  readonly categories: SiteCategories;
+  /** A product's name; null while it is not known. */
+  readonly productNameOf: (id: string) => string | null;
+}) {
+  const t = useTranslations('content.popups.editor.summary');
+  const tpicker = useTranslations('picker');
+  const locale = useLocale();
+  const view = pagesView(form.pages);
+  const areas = areaIds(form.areas).length;
+
+  const categoryOf = (id: string): string => {
+    const row = categories.rowOf(id);
+    return row === null
+      ? tpicker('category.unnamed', { id: shortId(id) })
+      : [...categories.pathOf(id), row.name].join(' › ');
+  };
+  const parts = view.every
+    ? [t('page.home'), t('page.every-category'), t('page.every-product')]
+    : [
+        ...(view.whole.includes('home') ? [t('page.home')] : []),
+        // Every page of a kind covers the single ones.
+        ...(view.whole.includes('category')
+          ? [t('page.every-category')]
+          : view.categories.map((row) =>
+              t(row.includeSubcategories ? 'page.category-below' : 'page.category', {
+                name: categoryOf(row.scopeId),
+              }),
+            )),
+        ...(view.whole.includes('product')
+          ? [t('page.every-product')]
+          : view.products.map((row) =>
+              t('page.product', {
+                name:
+                  productNameOf(row.scopeId) ??
+                  tpicker('product.unnamed', { id: shortId(row.scopeId) }),
+              }),
+            )),
+      ];
+
+  const hidden =
+    parts.length === 0
+      ? t(view.unserved.length > 0 ? 'not-served' : 'none')
+      : !AREAS_SERVED && areas > 0
+        ? t('areas-not-served')
+        : null;
+  return (
+    <p
+      data-where-summary
+      className={`m-0 rounded-md bg-muted p-3 text-sm break-words ${
+        hidden === null ? 'text-fg' : 'text-attention-fg'
+      }`}
+    >
+      {hidden ??
+        t('shown', {
+          pages: new Intl.ListFormat(locale, { type: 'conjunction' }).format(parts),
+          devices: t(`devices.${form.devices}`),
+          areas: t('areas', { count: areas }),
+        })}
+    </p>
+  );
+}

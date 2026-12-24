@@ -9,6 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
+import { answerOf } from '../../../test/mega-menus-data.ts';
 import { PopupEditor } from './popup-editor.tsx';
 import {
   gatesOf,
@@ -99,6 +100,7 @@ const popup = (
     priority: 50,
     startsAt: '2026-12-20T00:00:00.000Z',
     endsAt: '2026-12-31T00:00:00.000Z',
+    endsWithOffer: false,
     createdAt: '2026-12-19T00:00:00.000Z',
     approvedAt: null,
   },
@@ -106,6 +108,8 @@ const popup = (
   blockedFields: [],
   offers: Object.fromEntries(offers.map((each) => [popupOfferKey(each.ref), each])),
   pending: false,
+  submittedBy: null,
+  ownDraft: false,
   versions: [],
   ...patch,
 });
@@ -136,7 +140,11 @@ beforeEach(() => {
       return Promise.resolve({ ok: true, status: 200, body: popup(null) }) as never;
     }
     if (route !== 'storefront/admin/popups/offers') {
-      return Promise.resolve({ ok: true, status: 200, body: { items: [], total: 0 } }) as never;
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        body: answerOf(String(path)) ?? { items: [], total: 0 },
+      }) as never;
     }
     const body = answer(new URLSearchParams(query));
     return Promise.resolve(

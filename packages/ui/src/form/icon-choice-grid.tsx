@@ -26,6 +26,8 @@ export interface IconChoiceGridProps {
   readonly fieldName?: string;
   /** Bigger tiles, for artwork that does not read at icon size (a certificate seal). */
   readonly large?: boolean;
+  /** Tiles for wide pictures (8:3): the drawing fills the width of its tile. */
+  readonly wide?: boolean;
 }
 
 /**
@@ -44,6 +46,7 @@ export function IconChoiceGrid({
   error,
   fieldName,
   large = false,
+  wide = false,
 }: IconChoiceGridProps) {
   const id = useId();
   const helpId = `${id}-help`;
@@ -60,7 +63,13 @@ export function IconChoiceGrid({
       {...(fieldName === undefined ? {} : { 'data-field': fieldName, tabIndex: -1 })}
     >
       <legend className="mb-1 text-sm font-medium text-fg">{legend}</legend>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
+      <div
+        className={`grid gap-2 ${
+          wide
+            ? 'grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]'
+            : 'grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]'
+        }`}
+      >
         {options.map((option, index) => {
           const inputId = `${id}-${index}`;
           const on = option.value === value;
@@ -86,7 +95,11 @@ export function IconChoiceGrid({
                 {option.glyph === undefined ? null : (
                   <span
                     className={`flex items-center justify-center ${
-                      large ? 'h-14 w-14 [&_svg]:h-14 [&_svg]:w-auto' : 'size-7 [&>svg]:size-6'
+                      wide
+                        ? 'aspect-[8/3] w-full overflow-hidden rounded-sm'
+                        : large
+                          ? 'h-14 w-14 [&_svg]:h-14 [&_svg]:w-auto'
+                          : 'size-7 [&>svg]:size-6'
                     }`}
                   >
                     {option.glyph}

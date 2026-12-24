@@ -55,6 +55,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
     run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
   } as unknown as UnitOfWork;
   const audit = { record: () => Promise.resolve() };
+  const outbox = new RecordingOutbox();
   const at = (hours: number) => new FixedClock(T0.add({ hours }));
 
   const read = async (slug: string, hours = 0, m: MarketContext = market) => {
@@ -73,7 +74,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
       merges,
       clock: at(hours),
       audit,
-      outbox: new RecordingOutbox(),
+      outbox,
       ids,
     }).execute(admin(m), { brandId: id(target), sourceBrandIds: [id(source)] });
     if (!result.ok) throw new Error(result.error.code);
@@ -86,7 +87,7 @@ describe.each(['AU', 'ZZ'] as const)('the public address of a merged brand in %s
       merges,
       clock: at(hours),
       audit,
-      outbox: new RecordingOutbox(),
+      outbox,
     }).execute(admin(m), { mergeId });
     if (!result.ok) throw new Error(result.error.code);
   };

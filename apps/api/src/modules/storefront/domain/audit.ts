@@ -264,6 +264,26 @@ export const StorefrontPopupDraftChanged = defineAuditAction({
   after: { versionNo: auditField.integer() },
 });
 
+/** An editor copied a popup, as a new draft; the source is only read. */
+export const StorefrontPopupDuplicated = defineAuditAction({
+  action: 'storefront.popup.duplicate',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: {
+    format: POPUP_FORMAT,
+    sourcePopupId: auditField.id(),
+    sourceVersionNo: auditField.integer(),
+  },
+});
+
+/** An editor copied an earlier version into the draft, as a new version. */
+export const StorefrontPopupRestored = defineAuditAction({
+  action: 'storefront.popup.restore',
+  targetType: STOREFRONT_POPUP_TARGET,
+  actors: ['authenticated'],
+  after: { versionNo: auditField.integer(), fromVersionNo: auditField.integer() },
+});
+
 /** An editor sent a popup's draft for approval. */
 export const StorefrontPopupSubmitted = defineAuditAction({
   action: 'storefront.popup.submit',
@@ -277,7 +297,13 @@ export const StorefrontPopupPublished = defineAuditAction({
   action: 'storefront.popup.publish',
   targetType: STOREFRONT_POPUP_TARGET,
   actors: ['authenticated'],
-  after: { versionNo: auditField.integer(), pageCount: auditField.integer() },
+  after: {
+    versionNo: auditField.integer(),
+    pageCount: auditField.integer(),
+    // The end it was given; it may come from the offer and differ from the draft's.
+    endsAt: auditField.instant(),
+    endsWithOffer: auditField.boolean(),
+  },
 });
 
 /** An editor paused a popup: it stops being served at once, with no approval. */
@@ -302,6 +328,26 @@ export const StorefrontPopupArchived = defineAuditAction({
   targetType: STOREFRONT_POPUP_TARGET,
   actors: ['authenticated'],
   after: { wasApproved: auditField.boolean() },
+});
+
+/** The audit target type of the popup settings (one set per Market). */
+export const STOREFRONT_POPUP_SETTINGS_TARGET = 'storefront.popup-settings';
+
+const POPUP_SETTINGS_VALUES = {
+  version: auditField.integer(),
+  enabled: auditField.boolean(),
+  restDays: auditField.integer(),
+  holdWithCart: auditField.boolean(),
+};
+
+/** An admin turned the popups of the Market off or on, or changed their rest or cart rule. */
+export const StorefrontPopupSettingsChanged = defineAuditAction({
+  action: 'storefront.popup-settings.changed',
+  targetType: STOREFRONT_POPUP_SETTINGS_TARGET,
+  targetId: auditField.enumOf(['popup-settings'] as const),
+  actors: ['authenticated'],
+  before: POPUP_SETTINGS_VALUES,
+  after: POPUP_SETTINGS_VALUES,
 });
 
 /** The audit target type of a popup preview link (its own id; the link may show an unsaved form). */
@@ -952,12 +998,15 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontSiteIconChanged,
   StorefrontPopupCreated,
   StorefrontPopupDraftChanged,
+  StorefrontPopupDuplicated,
+  StorefrontPopupRestored,
   StorefrontPopupSubmitted,
   StorefrontPopupPublished,
   StorefrontPopupPaused,
   StorefrontPopupResumed,
   StorefrontPopupArchived,
   StorefrontPopupPreviewStarted,
+  StorefrontPopupSettingsChanged,
   StorefrontShowcaseCreated,
   StorefrontShowcaseDraftChanged,
   StorefrontShowcasePublished,

@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import {
   at,
   closedObject,
+  image as checkedImage,
   isRecord,
   list,
   oneOf,
@@ -28,6 +29,13 @@ import {
 
 export const POPUP_FORMATS = ['modal', 'top-bar'] as const;
 export type PopupFormat = (typeof POPUP_FORMATS)[number];
+
+/**
+ * Where the text of a top bar stands: in the middle, or at the start of the line (right in Persian
+ * and Arabic, left in English). A modal has one layout, so it is always `center`.
+ */
+export const POPUP_ALIGNMENTS = ['center', 'start'] as const;
+export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
 
 export const HEADLINE_MAX = 60;
 export const BODY_MAX = 160;
@@ -59,12 +67,22 @@ export const CTA_PATH_ROOTS: readonly string[] = [
   'p',
   's',
   'l',
+  'help',
 ];
 
 export function ctaPathAllowed(value: string): boolean {
   if (!sitePath(value)) return false;
   const root = value.slice(1).split(/[/?]/u)[0] ?? '';
   return CTA_PATH_ROOTS.includes(root);
+}
+
+/**
+ * The popup's picture: a key of the buyer app's ready-made ones or a picture of the slide image
+ * library. `phone`: the picture phones show instead (popup upgrade PR 3.3), named the same way; it
+ * shows the same thing, so the description of the main one serves both. null: phones show the main one.
+ */
+export interface PopupImage extends SlideImage {
+  readonly phone: { readonly ref: string } | null;
 }
 
 export interface PopupContent {
@@ -76,9 +94,11 @@ export interface PopupContent {
   readonly ctaPath: string;
   /** The "No thanks" text; null: the buyer app's own wording. */
   readonly dismissLabel: string | null;
-  readonly image: SlideImage | null;
+  readonly image: PopupImage | null;
   /** The offer the popup advertises: its terms line is built from the offer itself; null: none. */
   readonly offer: PopupOfferRef | null;
+  /** Of a top bar; left out of stored content while it is `center`. */
+  readonly alignment: PopupAlignment;
 }
 
 /**
@@ -182,7 +202,59 @@ export interface PopupDraftInput extends PopupWindow {
   readonly targeting: PopupTargeting;
   readonly timing: PopupTiming;
   readonly priority: number;
+  /**
+   * The popup ends when its offer does: approval fixes the end ({@link offerEndAt}) and `endsAt` is
+   * only what the editor expected. Never without an offer that can end.
+   */
+  readonly endsWithOffer: boolean;
 }
+
+/**
+ * The end of a popup that ends with its offer: the offer's end, and never later than the longest
+ * window. An offer with no end of its own gives the longest window.
+ */
+export function offerEndAt(
+  startsAt: Temporal.Instant,
+  offerEndsAt: Temporal.Instant | null,
+): Temporal.Instant {
+  const latest = startsAt.add({ hours: MAX_WINDOW_HOURS });
+  return offerEndsAt !== null && Temporal.Instant.compare(offerEndsAt, latest) < 0
+    ? offerEndsAt
+    : latest;
+}
+
+function parsePopupImage(problems: Problems, path: string, value: unknown): PopupImage | null {
+  if (!isRecord(value)) {
+    problem(problems, path, 'type');
+    return null;
+  }
+  const before = problems.length;
+  const { phone: phoneValue = null, ...main } = value;
+  const parsed = parseImage(problems, path, main);
+  let phone: PopupImage['phone'] = null;
+  if (phoneValue !== null) {
+    const phonePath = at(path, 'phone');
+    if (closedObject(problems, phonePath, phoneValue, ['ref'])) {
+      // The shared check of a picture wants a description; the main picture's serves both.
+      const checked = checkedImage(problems, phonePath, { ref: phoneValue.ref, alt: 'x' });
+      if (checked !== null) phone = { ref: checked.ref };
+    }
+  }
+  return problems.length > before || parsed === null ? null : { ...parsed, phone };
+}
+
+/** The pictures a content names, each with its field: the main one and the one for phones. */
+export const picturesOf = (
+  content: PopupContent,
+): readonly { readonly path: string; readonly ref: string }[] =>
+  content.image === null
+    ? []
+    : [
+        { path: 'content.image.ref', ref: content.image.ref },
+        ...(content.image.phone === null
+          ? []
+          : [{ path: 'content.image.phone.ref', ref: content.image.phone.ref }]),
+      ];
 
 function parseContent(problems: Problems, path: string, value: unknown): PopupContent | null {
   const before = problems.length;
@@ -196,6 +268,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       'dismissLabel',
       'image',
       'offer',
+      'alignment',
     ])
   ) {
     return null;
@@ -216,12 +289,24 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
   const image =
     value.image === undefined || value.image === null
       ? null
-      : parseImage(problems, at(path, 'image'), value.image);
+      : parsePopupImage(problems, at(path, 'image'), value.image);
   const offer = parseOffer(problems, at(path, 'offer'), value.offer);
-  if (problems.length > before || headline === null || ctaLabel === null || ctaPath === null) {
+  const alignment = oneOf(
+    problems,
+    at(path, 'alignment'),
+    value.alignment ?? 'center',
+    POPUP_ALIGNMENTS,
+  );
+  if (
+    problems.length > before ||
+    headline === null ||
+    ctaLabel === null ||
+    ctaPath === null ||
+    alignment === null
+  ) {
     return null;
   }
-  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image, offer };
+  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image, offer, alignment };
 }
 
 function parsePages(problems: Problems, path: string, value: unknown): PopupPage[] | null {
@@ -344,7 +429,33 @@ const DRAFT_FIELDS = [
   'priority',
   'startsAt',
   'endsAt',
+  'endsWithOffer',
 ] as const;
+
+/**
+ * `endsWithOffer` of a body. A change of a draft with an offer must name it, as it names the offer:
+ * an older form that never read it would silently turn it off. The first-order discount has no end.
+ */
+function parseEndsWithOffer(
+  problems: Problems,
+  body: Record<string, unknown>,
+  change: boolean,
+): boolean {
+  const offer = isRecord(body.content) ? (body.content.offer ?? null) : null;
+  const value = body.endsWithOffer;
+  if (value === undefined) {
+    if (change && offer !== null) problem(problems, 'endsWithOffer', 'required');
+    return false;
+  }
+  if (typeof value !== 'boolean') {
+    problem(problems, 'endsWithOffer', 'type');
+    return false;
+  }
+  if (value && (offer === null || (isRecord(offer) && offer.kind === 'first-order'))) {
+    problem(problems, 'endsWithOffer', 'not-allowed');
+  }
+  return value;
+}
 
 /** A body of create (`format` is chosen here) or of a draft change (`format` is the popup's own). */
 export function parseDraft(
@@ -364,6 +475,19 @@ export function parseDraft(
   if (fixedFormat !== null && isRecord(body.content) && body.content.offer === undefined) {
     problem(problems, 'content.offer', 'required');
   }
+  // The same for a top bar's alignment: a change that does not name it would put it back to center.
+  if (format === 'top-bar' && fixedFormat !== null && isRecord(body.content)) {
+    if (body.content.alignment === undefined) problem(problems, 'content.alignment', 'required');
+  }
+  // And for the phone picture: a change from a form that never read it would take it away.
+  if (fixedFormat !== null && isRecord(body.content) && isRecord(body.content.image)) {
+    if (body.content.image.phone === undefined) {
+      problem(problems, 'content.image.phone', 'required');
+    }
+  }
+  if (format === 'modal' && content !== null && content.alignment !== 'center') {
+    problem(problems, 'content.alignment', 'not-allowed-here');
+  }
   const targeting = parseTargeting(problems, 'targeting', body.targeting);
   const timing = parseTiming(problems, 'timing', body.timing ?? {});
   const priority =
@@ -375,6 +499,7 @@ export function parseDraft(
   if (startsAt !== null && endsAt !== null) {
     for (const entry of windowProblems({ startsAt, endsAt })) problems.push(entry);
   }
+  const endsWithOffer = parseEndsWithOffer(problems, body, fixedFormat !== null);
   // The exit-intent trigger needs a pointer leaving the window, so it is for desktops only.
   if (timing?.trigger === 'exit-intent' && targeting?.devices === 'mobile') {
     problem(problems, 'timing.trigger', 'desktop-only');
@@ -398,15 +523,41 @@ export function parseDraft(
   }
   return {
     ok: true,
-    value: { internalName, format, content, targeting, timing, priority, startsAt, endsAt },
+    value: {
+      internalName,
+      format,
+      content,
+      targeting,
+      timing,
+      priority,
+      startsAt,
+      endsAt,
+      endsWithOffer,
+    },
   };
 }
 
 export const parseNewPopup = (body: unknown): Parsed<PopupDraftInput> => parseDraft(body, null);
 
-/** The stored forms (jsonb): an absent optional field is left out, not stored as null. */
-export const storedContent = (content: PopupContent): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null));
+const storedImage = ({ phone, ...image }: PopupImage): Record<string, unknown> => ({
+  ...image,
+  ...(phone === null ? {} : { phone }),
+});
+
+/**
+ * The stored forms (jsonb): an absent optional field is left out, not stored as null, and so is the
+ * default alignment and an absent phone picture (a release from before those fields can then still
+ * read the popup).
+ */
+export const storedContent = ({
+  alignment,
+  image,
+  ...content
+}: PopupContent): Record<string, unknown> => ({
+  ...Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null)),
+  ...(image === null ? {} : { image: storedImage(image) }),
+  ...(alignment === 'center' ? {} : { alignment }),
+});
 export const storedTargeting = (targeting: PopupTargeting): Record<string, unknown> => ({
   audience: targeting.audience,
   devices: targeting.devices,
@@ -439,6 +590,52 @@ export function readTiming(stored: unknown): PopupTiming | null {
   const problems: Problems = [];
   const timing = parseTiming(problems, 'timing', stored);
   return problems.length === 0 ? timing : null;
+}
+
+/** A stored version as the input of a new draft; null when a stored part no longer passes the checks. */
+export function draftOfVersion(
+  version: Pick<
+    PopupDraftInput,
+    'internalName' | 'format' | 'priority' | 'startsAt' | 'endsAt' | 'endsWithOffer'
+  > & {
+    readonly content: unknown;
+    readonly targeting: unknown;
+    readonly timing: unknown;
+  },
+): PopupDraftInput | null {
+  const content = readContent(version.content);
+  const targeting = readTargeting(version.targeting);
+  const timing = readTiming(version.timing);
+  if (content === null || targeting === null || timing === null) return null;
+  return {
+    internalName: version.internalName,
+    format: version.format,
+    content,
+    targeting,
+    timing,
+    priority: version.priority,
+    startsAt: version.startsAt,
+    endsAt: version.endsAt,
+    endsWithOffer: version.endsWithOffer,
+  };
+}
+
+const COPY_SUFFIX = ' (copy)';
+/** The name of a copy: the source's, cut when needed, and "(copy)", within {@link NAME_MAX}. */
+export function copyName(name: string): string {
+  const base = Array.from(name).slice(0, NAME_MAX - COPY_SUFFIX.length);
+  return `${base.join('').trimEnd()}${COPY_SUFFIX}`;
+}
+
+/** How long a copy runs until an editor chooses its own window. */
+export const COPY_WINDOW_DAYS = 7;
+/** The window of a copy: seven days from the next midnight on the Market's clock. */
+export function copyWindow(now: Temporal.Instant, zone: string): PopupWindow {
+  const start = now.toZonedDateTimeISO(zone).startOfDay().add({ days: 1 });
+  return {
+    startsAt: start.toInstant(),
+    endsAt: start.add({ days: COPY_WINDOW_DAYS }).toInstant(),
+  };
 }
 
 /**
@@ -556,16 +753,33 @@ export interface ServedPopup {
 const isLive = (p: PopupWindow, now: Temporal.Instant): boolean =>
   Temporal.Instant.compare(p.startsAt, now) <= 0 && Temporal.Instant.compare(now, p.endsAt) < 0;
 
-/** The popups to show now, best first: the larger priority, then the later start, then the id. */
+/** The order buyers are offered popups in: the larger priority, then the later start, then the id. */
+export const servedOrder = (a: ServedPopup, b: ServedPopup): number =>
+  b.priority - a.priority ||
+  Temporal.Instant.compare(b.startsAt, a.startsAt) ||
+  (a.popupId < b.popupId ? -1 : a.popupId > b.popupId ? 1 : 0);
+
+/** The popups to show now, best first ({@link servedOrder}). */
 export function showNow<T extends ServedPopup>(popups: readonly T[], now: Temporal.Instant): T[] {
-  return popups
-    .filter((p) => isLive(p, now))
-    .sort(
-      (a, b) =>
-        b.priority - a.priority ||
-        Temporal.Instant.compare(b.startsAt, a.startsAt) ||
-        (a.popupId < b.popupId ? -1 : a.popupId > b.popupId ? 1 : 0),
-    );
+  return popups.filter((p) => isLive(p, now)).sort(servedOrder);
+}
+
+/**
+ * The priority `popup` needs to be offered just before `other`, and just after it: always the
+ * nearest one that does, so nothing about `other` changes. Null: it would leave the range, as
+ * `other` already stands at that end.
+ */
+export function prioritiesBeside(
+  popup: ServedPopup,
+  other: ServedPopup,
+): { readonly before: number | null; readonly after: number | null } {
+  const winsTie = servedOrder({ ...popup, priority: other.priority }, other) < 0;
+  const before = winsTie ? other.priority : other.priority + 1;
+  const after = winsTie ? other.priority - 1 : other.priority;
+  return {
+    before: before > PRIORITY_MAX ? null : before,
+    after: after < PRIORITY_MIN ? null : after,
+  };
 }
 
 /** The nearest start or end after `now` among the candidates; null when none is ahead. */

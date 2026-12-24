@@ -15,7 +15,8 @@ import {
 } from '../domain/published-specifications';
 import { variantCodeOf } from '../domain/product';
 import { asTexts } from './prisma-offer-listings.reader';
-import { readAxisValues } from './variant-axis-values';
+import { readVariantTypes } from './published-variant-types';
+import { axisValuesOf, readAxisFacts } from './variant-axis-values';
 
 /**
  * {@link PublishedProductReader}: the product by `(market_id, id)` with status `published`, then
@@ -23,7 +24,8 @@ import { readAxisValues } from './variant-axis-values';
  * active brand of the product (by id; brands are shared by every Market), then the revision's
  * attribute values with its family revision's groups and the PUBLISHED revisions of the
  * definitions the groups name (names, options and `show_on_product_page` follow the published
- * definition, so an admin's change reaches the page at once). Up to eleven statements, no join,
+ * definition, so an admin's change reaches the page at once), then the axes of the Variants with
+ * their display settings. Up to fifteen statements, no join,
  * every one scoped by `market_id`; no image or tag is read.
  */
 export class PrismaPublishedProductReader implements PublishedProductReader {
@@ -108,14 +110,27 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
             where: { id: product.brandId, status: 'active' },
             select: { slug: true, name: true },
           });
-    const specifications = await this.specifications(tx, market, revisionId, locales);
+    const family = await this.family(tx, market, revisionId);
+    const specifications =
+      family === null ? [] : await this.specifications(tx, market, family, locales);
     const rowsShown = revisionVariants.filter((row) => published.has(row.variantId));
-    const axisLists = await readAxisValues(
+    const axisFacts = await readAxisFacts(
       tx,
       market.marketId,
       rowsShown.map((row) => row.optionValues),
-      locales,
     );
+    const axisLists = axisValuesOf(axisFacts, locales);
+    // One Variant leaves nothing to choose, so its types are not read.
+    const variantTypes =
+      rowsShown.length < 2
+        ? []
+        : await readVariantTypes(
+            tx,
+            market.marketId,
+            axisFacts,
+            (family?.groups ?? []).flatMap((group) => group.attributes.map((a) => a.code)),
+            locales,
+          );
     const shown = rowsShown.map((row, index) => ({
       row,
       variantNo: published.get(row.variantId)!,
@@ -152,31 +167,43 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
               : { amount: Number(row.netQuantityAmount.toString()), unit: row.netQuantityUnit },
         };
       }),
+      variantTypes,
       brand,
       specifications,
+    };
+  }
+
+  /** The groups of the revision's family and the revision's attribute values; null when unreadable. */
+  private async family(
+    tx: MarketTransaction,
+    { marketId }: MarketContext,
+    revisionId: string,
+  ): Promise<{ readonly groups: FamilyGroup[]; readonly values: unknown } | null> {
+    const revision = await tx.catalogProductRevision.findFirst({
+      where: { marketId, id: revisionId },
+      select: { familyRevisionId: true, attributeValues: true },
+    });
+    if (revision === null) return null;
+    const family = await tx.catalogAttributeFamilyRevision.findFirst({
+      where: { marketId, id: revision.familyRevisionId },
+      select: { groups: true },
+    });
+    if (family === null || !Array.isArray(family.groups)) return null;
+    return {
+      groups: family.groups as unknown as FamilyGroup[],
+      values: revision.attributeValues,
     };
   }
 
   private async specifications(
     tx: MarketTransaction,
     market: MarketContext,
-    revisionId: string,
+    family: { readonly groups: FamilyGroup[]; readonly values: unknown },
     locales: { readonly requested: string; readonly fallback: string },
   ) {
     const { marketId } = market;
-    const revision = await tx.catalogProductRevision.findFirst({
-      where: { marketId, id: revisionId },
-      select: { familyRevisionId: true, attributeValues: true },
-    });
-    if (revision === null) return [];
-    const family = await tx.catalogAttributeFamilyRevision.findFirst({
-      where: { marketId, id: revision.familyRevisionId },
-      select: { groups: true },
-    });
-    const values = revision.attributeValues;
-    if (family === null || !Array.isArray(family.groups)) return [];
+    const { groups, values } = family;
     if (values === null || typeof values !== 'object' || Array.isArray(values)) return [];
-    const groups = family.groups as unknown as FamilyGroup[];
     const codes = [...new Set(groups.flatMap((group) => group.attributes.map((a) => a.code)))];
     if (codes.length === 0) return [];
     const select = {
@@ -265,7 +292,7 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
     }
     return buildPublishedSpecifications({
       groups,
-      values: values,
+      values: values as Record<string, unknown>,
       definitions,
       locales,
       unitLabels: new Map(this.units(market).map((unit) => [unit.code, unit.labels] as const)),

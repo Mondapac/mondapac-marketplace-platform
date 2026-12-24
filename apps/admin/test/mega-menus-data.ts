@@ -43,6 +43,7 @@ const category = (n: number, parent: number | null, name: string, inMenu = true)
   id: uuid(n),
   parentId: parent === null ? null : uuid(parent),
   name,
+  slug: name.toLowerCase().replaceAll(/[^a-z0-9]+/gu, '-'),
   inMenu,
 });
 /** `GET catalog/categories`, depth first. */
@@ -317,7 +318,7 @@ export function answerOf(path: string): unknown {
     return page(
       PAGES,
       (row) => row.ref,
-      (row) => row.title,
+      (row) => `${row.title} ${row.path}`,
     );
   }
   if (path === 'sellers/admin/sellers/list') {

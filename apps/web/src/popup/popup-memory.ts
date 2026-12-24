@@ -11,8 +11,8 @@ export const KEY_PREFIX = 'mp-popup:';
  * when the last close happened. Its name is outside {@link KEY_PREFIX}, so pruning never reads it.
  */
 export const REST_KEY = 'mp-popup-rest';
-/** Days of the rest after any close; a Market setting from PR 2.4, 2 days until then (john, Q1). */
-export const GLOBAL_REST_DAYS = 2;
+/** Days of the rest after any close while the Market's own setting is not known (john, Q1). */
+export const DEFAULT_REST_DAYS = 2;
 /** The popup window is at most 90 days; the key is kept 30 days beyond it (the design's limit). */
 export const KEEP_DAYS = 120;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -117,8 +117,8 @@ export function recordRest(store: MemoryStore | null, now: number): void {
   }
 }
 
-/** Whether this browser is inside the rest after its last close of any popup. */
-export function resting(store: MemoryStore | null, now: number, days = GLOBAL_REST_DAYS): boolean {
+/** Whether this browser is inside the rest of `days` after its last close of any popup. */
+export function resting(store: MemoryStore | null, now: number, days: number): boolean {
   try {
     const text = store?.getItem(REST_KEY) ?? null;
     if (text === null) return false;
@@ -144,8 +144,9 @@ export function firstAllowed<T extends Rules & { readonly id: string }>(
   views: readonly T[],
   store: MemoryStore | null,
   now: number,
+  restDays: number,
 ): T | null {
-  if (resting(store, now)) return null;
+  if (resting(store, now, restDays)) return null;
   return views.find((view) => mayShow(readMemory(store, view.id, now), view, now)) ?? null;
 }
 
