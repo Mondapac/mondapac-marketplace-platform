@@ -297,6 +297,13 @@ export class PrismaBrandReader implements BrandReader {
     return { brand: brandStateOf(row), liveProductCount };
   }
 
+  async mergedBySlug(market: MarketContext, slug: string): Promise<BrandState | null> {
+    const row = await this.prisma.tx(market).catalogBrand.findFirst({
+      where: { slug, status: 'archived', mergedIntoId: { not: null } },
+    });
+    return row === null ? null : brandStateOf(row);
+  }
+
   async liveProductIds(
     market: MarketContext,
     slug: string,

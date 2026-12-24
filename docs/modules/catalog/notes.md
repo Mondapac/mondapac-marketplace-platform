@@ -170,6 +170,28 @@ Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgr
   `-featured`, `-seller-owner-edit`, `-svg-logos`, `-xlsx-import-export`, `-picture-takedown` and
   `-proposal-logo`. Closed here: `FE-20261219-bulk-dialog-height-and-all-tab-gap`.
 
+## Brands upgrade: the address of a merged brand (PR 2.4, Dec 2026)
+
+- `GET /catalog/brands/{slug}` for a brand that was public and then merged answers
+  `{ redirectTo, permanent }` (200, no migration, no new route) instead of `brand.not-found`: the
+  slug of the active brand at the end of at most 5 merges. A chain that is longer or ends at an
+  archived brand is `brand.not-found`, as is a proposal merged before it was approved (its address
+  was never public, so a visitor does not learn it existed).
+- `permanent` is false while any merge of the chain can still be undone (30 days, PR 2.1), because
+  browsers keep a 308 and Undo could not take it back. A Market reads its own merge run; without
+  one it reads the shared record, and only an untouched one (version 1) counts as settled. When
+  another Market's run makes it unclear, the answer stays temporary. A merge from before PR 2.1 has
+  no Undo, so it is permanent.
+- The buyer site answers the redirect in the proxy (`apps/web/src/storefront/brand-redirect.ts`):
+  `/brands/loading.tsx` sends a 200 before the page knows, so the page cannot. 307 with
+  `Cache-Control: no-store`, or 308; the query is kept (`?all=1&page=2`). The page asks the same
+  read and shares the answer for 8 seconds (`page-read-cache.ts`), so a brand page still costs one
+  brand read and an Undo shows on the site within those seconds. The page redirects by itself
+  only when the proxy's read timed out.
+- Deferred: `FE-20261223-brands-merged-slug-search-filter` (`?brands=old-slug` in site search) and
+  `FE-20261223-brands-not-found-status` (an unknown brand's page is a 404 page sent with status
+  200, for the same `loading.tsx` reason; as before this PR).
+
 ## Saved filters of the phase 2 lists
 
 Eleven admin lists and two seller lists register with `lists` (super list B0-1b), so they have

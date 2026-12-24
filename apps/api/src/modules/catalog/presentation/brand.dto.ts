@@ -588,6 +588,16 @@ export class PublicBrandBody {
   productCount!: number;
 }
 
+export class PublicBrandRedirectBody {
+  @ApiProperty({ description: 'The slug of the active brand this one was merged into.' })
+  redirectTo!: string;
+  @ApiProperty({
+    description:
+      'False while the merge can still be undone (30 days): answer 307, never 308, which browsers keep.',
+  })
+  permanent!: boolean;
+}
+
 export class PublicBrandAzEntryBody {
   @ApiProperty() slug!: string;
   @ApiProperty() name!: string;
