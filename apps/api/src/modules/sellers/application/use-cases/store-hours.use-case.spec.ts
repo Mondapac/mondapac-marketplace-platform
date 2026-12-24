@@ -218,7 +218,7 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     );
     expect(answer.value.enabled).toBe(true);
     expect(answer.value.calendar.occasions).toEqual(all.occasions);
-    expect(answer.value.calendar.holidays.map(({ date }) => `${date}`)).toEqual(
+    expect(answer.value.calendar.holidays.map(({ date }) => date.toString())).toEqual(
       expected.map(({ date }) => date),
     );
     expect(expected.length).toBeGreaterThan(0);

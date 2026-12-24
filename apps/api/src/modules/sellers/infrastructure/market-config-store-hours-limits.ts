@@ -21,7 +21,8 @@ export class MarketConfigStoreHoursLimits implements StoreHoursLimitsPolicy {
     to: Temporal.PlainDate,
   ): SpecialDayCalendar {
     const calendar = this.markets.get(market.marketId).sellers?.specialDayCalendar;
-    const { compare } = Temporal.PlainDate;
+    const compare = (a: Temporal.PlainDate, b: Temporal.PlainDate) =>
+      Temporal.PlainDate.compare(a, b);
     return {
       holidays: (calendar?.holidays ?? [])
         .filter(({ zones }) => zones.includes(zone))
