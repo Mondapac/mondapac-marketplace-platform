@@ -40,6 +40,7 @@ import type { PageDetailView } from './page-flow';
 import type { PageRecord, PageRepository, Stamp, VersionRecord } from './ports/page.repository';
 import { AddStorefrontModule } from './use-cases/add-module.use-case';
 import { ArchiveStorefrontPage } from './use-cases/archive-page.use-case';
+import { DeleteStorefrontPage } from './use-cases/delete-page.use-case';
 import { CreateStorefrontPage } from './use-cases/create-page.use-case';
 import { DeleteStorefrontPageLayout } from './use-cases/delete-page-layout.use-case';
 import { ListStorefrontPageLayouts } from './use-cases/list-page-layouts.use-case';
@@ -225,6 +226,18 @@ class MemoryPages implements PageRepository {
     stamp: Stamp,
   ) {
     this.pages.set(pageId, { ...this.pages.get(pageId)!, ...change, updatedAt: stamp.at });
+    return Promise.resolve();
+  }
+  everPublished(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
+    return Promise.resolve(
+      [...this.versionRows.values()].some((v) => v.pageId === pageId && v.publishedAt !== null),
+    );
+  }
+  deletePage(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
+    for (const [key, row] of this.versionRows) {
+      if (row.pageId === pageId) this.versionRows.delete(key);
+    }
+    this.pages.delete(pageId);
     return Promise.resolve();
   }
   versions(_m: MarketContext, pageId: Id<'StorefrontPage'>) {
@@ -1758,6 +1771,71 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
     ).toEqual({ code: 'storefront.page-archived' });
   });
 
+  describe('delete of a page that was never published', () => {
+    const remove = (context: CallContext, page: unknown) =>
+      run(DeleteStorefrontPage, context, { page });
+
+    it('deletes the page and its draft for good, audited, and frees its address', async () => {
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      await value(remove(admin, created.id));
+      expect(pages.locked).toContain(created.id);
+      expect(pages.pages.size).toBe(0);
+      expect(pages.versionRows.size).toBe(0);
+      expect(audit.entries.at(-1)).toMatchObject({
+        action: 'storefront.page.delete',
+        targetId: created.id,
+        before: { template: newPage.templateKey, archived: false },
+      });
+      expect(await errorOf(run(ViewStorefrontPage, admin, { page: created.id }))).toEqual({
+        code: 'storefront.page-not-found',
+      });
+      // A second press, or an edit that waited for it, finds no page.
+      expect(await errorOf(remove(admin, created.id))).toEqual({
+        code: 'storefront.page-not-found',
+      });
+      const again = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      expect(again.slug).toBe(created.slug);
+    });
+
+    it('deletes an archived page only when it was never published', async () => {
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      await value(run(ArchiveStorefrontPage, admin, { page: created.id, body: {} }));
+      await value(remove(admin, created.id));
+      expect(audit.entries.at(-1)).toMatchObject({ before: { archived: true } });
+
+      const published = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      await value(publish(admin, published.id!));
+      await value(run(ArchiveStorefrontPage, admin, { page: published.id, body: {} }));
+      expect(await errorOf(remove(admin, published.id))).toEqual({
+        code: 'storefront.page-published',
+      });
+    });
+
+    it('refuses a published page, a system page, an unknown one and an editor', async () => {
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      expect(await errorOf(remove(editor, created.id))).toEqual({ code: 'access.denied' });
+      await value(publish(admin, created.id!));
+      const before = audit.entries.length;
+      expect(await errorOf(remove(admin, created.id))).toEqual({
+        code: 'storefront.page-published',
+      });
+      // A system page is refused by its key and by its row's id, published or not.
+      const about = await value<PageDetailView>(
+        run(UpdateStorefrontPageSettings, editor, { page: 'offers', body: { title: 'Offers' } }),
+      );
+      const audited = audit.entries.length;
+      expect(await errorOf(remove(admin, 'offers'))).toEqual({ code: 'storefront.page-locked' });
+      expect(await errorOf(remove(admin, about.id))).toEqual({ code: 'storefront.page-locked' });
+      expect(await errorOf(remove(admin, id(0xdead)))).toEqual({
+        code: 'storefront.page-not-found',
+      });
+      expect(await errorOf(remove(admin, 'nope'))).toEqual({ code: 'storefront.page-not-found' });
+      expect(audited).toBeGreaterThan(before);
+      expect(audit.entries).toHaveLength(audited);
+      expect(pages.pages.has(created.id!)).toBe(true);
+    });
+  });
+
   it('restores an earlier version into the draft without changing what buyers see', async () => {
     await value(
       run(AddStorefrontModule, editor, {
@@ -2723,6 +2801,25 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
         'cancelled',
         'cancelled',
       ]);
+    });
+
+    it('refuses to delete a never-published page while its schedule waits', async () => {
+      const created = await value<PageDetailView>(run(CreateStorefrontPage, editor, newPage));
+      const at = T0.add({ hours: 1 });
+      const waiting = await value<PageDetailView>(
+        schedule(admin, created.id!, { publishAt: local(at) }),
+      );
+      expect(await errorOf(run(DeleteStorefrontPage, admin, { page: created.id }))).toEqual({
+        code: 'storefront.page-scheduled',
+      });
+      await value(
+        run(CancelStorefrontPageSchedule, admin, {
+          page: created.id,
+          schedule: waiting.schedule!.id,
+        }),
+      );
+      await value(run(DeleteStorefrontPage, admin, { page: created.id }));
+      expect(pages.pages.size).toBe(0);
     });
 
     it('does nothing for a non-system caller of the worker', async () => {

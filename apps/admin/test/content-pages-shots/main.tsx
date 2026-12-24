@@ -217,6 +217,7 @@ createRoot(document.getElementById('root')!).render(
             csrfToken="tok"
             zone="Australia/Brisbane"
             canEdit={view !== 'readonly'}
+            canArchive={view !== 'readonly'}
             canCreate
             storefrontOrigin="https://www.example.test"
             heading={<LinkButton href="/content/pages/new">New page</LinkButton>}

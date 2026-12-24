@@ -203,6 +203,7 @@ import type {
 } from './application/storefront-dependencies';
 import { AddStorefrontModule } from './application/use-cases/add-module.use-case';
 import { ArchiveStorefrontPage } from './application/use-cases/archive-page.use-case';
+import { DeleteStorefrontPage } from './application/use-cases/delete-page.use-case';
 import { CreateStorefrontPage } from './application/use-cases/create-page.use-case';
 import { ListStorefrontPlanPrograms } from './application/use-cases/list-plan-programs.use-case';
 import { ListStorefrontPages } from './application/use-cases/list-pages.use-case';
@@ -907,6 +908,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     ...[
       AddStorefrontModule,
       ArchiveStorefrontPage,
+      DeleteStorefrontPage,
       CreateStorefrontPage,
       ListStorefrontPageLayouts,
       SaveStorefrontPageLayout,

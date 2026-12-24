@@ -5096,6 +5096,8 @@ const PAGE_KEYS = [
 ];
 const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':page': (value) => UUID.test(value) || PAGE_KEYS.includes(value),
+  // A landing page, which has an id and no key.
+  ':landingPage': (value) => UUID.test(value),
   ':slot': (value) => /^[a-z][a-z0-9-]{0,31}$/.test(value),
   ':placement': (value) => UUID.test(value),
   // One version of a page (page editor PR 4.2).
@@ -5175,8 +5177,11 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // One service area archived (sellers, ADR-0060 phase 3; step-up).
     'sellers/admin/service-areas/:area/archive',
   ],
-  // A module removed from a slot.
   DELETE: [
+    // A landing page that was never published (storefront.page.archive; the API judges the rest).
+    // Always by its id: a system page's key never leaves the panel.
+    'storefront/admin/pages/:landingPage',
+    // A module removed from a slot.
     'storefront/admin/pages/:page/slots/:slot/modules/:placement',
     // A page's schedule, or its automatic return, cancelled (storefront.page.publish; 4.1).
     'storefront/admin/pages/:page/schedules/:schedule',

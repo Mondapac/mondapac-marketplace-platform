@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delete-question-specs-before-answer",
+  "area": "admin",
+  "title": "Specs: nothing runs before the delete question is answered",
+  "desc": "Most specs only press agree(). Add two or three (delete a slide, delete an offer) that check that nothing is sent or removed before the answer.",
+  "src": "Review of PR 2253 (Reza, Sajad)",
+  "date": "2026-12-24",
+  "trig": "Next change to the slider editor or offer actions",
+  "prio": "پایین",
+  "status": "موکول"
+}

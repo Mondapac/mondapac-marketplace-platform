@@ -159,6 +159,10 @@ export async function startSliderPagePreview(
           async () => {
             const slider = await deps.sliders.find(market, id);
             if (slider === null) return err({ code: 'storefront.slider-not-found' });
+            // The page's row lock: a delete of the page cannot run between this read and the insert.
+            if ((await deps.pages.lockPage(market, pageId.value)) === null) {
+              return err({ code: 'storefront.preview-not-available' });
+            }
             const shown = (await placedOn(deps, market, id)).find(
               ({ page }) => page.id === pageId.value,
             );

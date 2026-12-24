@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-confirm-question-name-in-quotes",
+  "area": "admin",
+  "title": "Delete questions: the name in quotes",
+  "desc": "The title of a delete question puts the name in the sentence with no mark (Delete Sorry, arrived warm?). Put it in quotes in both panels (Delete “Sorry, arrived warm”?). See docs/design/delete-confirmation.md.",
+  "src": "Review of PR 2253 (Reza, Sajad)",
+  "date": "2026-12-24",
+  "trig": "Next change to the delete questions",
+  "prio": "پایین",
+  "status": "موکول"
+}

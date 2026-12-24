@@ -142,9 +142,11 @@ export async function startPagePreview(
   const result = await deps.unitOfWork.run<StartedPagePreview, StartPagePreviewFailure>(
     context.market,
     async () => {
+      // A landing page is locked like for a change: the link names its version, and a delete of a
+      // never-published page (it takes the same lock) must see the link or leave no page to link.
       const page =
         ref.kind === 'id'
-          ? await deps.pages.findPage(context.market, ref.id)
+          ? await deps.pages.lockPage(context.market, ref.id)
           : await deps.pages.findSystemPage(context.market, ref.key);
       // A system page with no row yet has only its template's defaults: nothing to preview.
       if (page === null) {

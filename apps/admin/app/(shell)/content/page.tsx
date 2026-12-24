@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { ContentNoAccess } from '../../../src/content/content-no-access.tsx';
 import {
   NEW_PAGE_PATH,
+  PAGE_ARCHIVE_PERMISSION,
   PAGE_CREATE_PERMISSION,
   PAGE_EDIT_PERMISSION,
   PAGE_READ_PERMISSION,
@@ -53,6 +54,7 @@ export default async function ContentPage() {
         zone={localZone(timezone, marketTimezone)}
         canEdit={canEdit}
         canCreate={permissionKeys.includes(PAGE_CREATE_PERMISSION)}
+        canArchive={permissionKeys.includes(PAGE_ARCHIVE_PERMISSION)}
         storefrontOrigin={panelConfig().storefrontOrigin ?? null}
         heading={
           permissionKeys.includes(PAGE_CREATE_PERMISSION) ? (

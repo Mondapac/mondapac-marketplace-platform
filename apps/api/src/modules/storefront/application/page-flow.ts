@@ -6,6 +6,7 @@ import {
   StorefrontLayoutConverted,
   StorefrontPageArchived,
   StorefrontPageCreated,
+  StorefrontPageDeleted,
   StorefrontPagePublished,
   StorefrontPageUpdated,
 } from '../domain/audit';
@@ -148,6 +149,8 @@ export type PageFailure =
   | { readonly code: 'storefront.page-own-draft' }
   /** A publish now while a schedule waits: the publisher says whether it stays (page editor 4.1). */
   | { readonly code: 'storefront.page-scheduled' }
+  /** Delete of a page that was published once: buyers may have seen it, so it is archived instead. */
+  | { readonly code: 'storefront.page-published' }
   /** The page already has a schedule (one per page): cancel it first. */
   | { readonly code: 'storefront.page-already-scheduled' }
   /** Legal pages are never scheduled: their second admin and two-step code stay at publish. */
@@ -2300,5 +2303,60 @@ export async function archivePage(
       }),
     );
     return ok((await detailOf(deps, context, { kind: 'id', id: locked.page.id }))!);
+  });
+}
+
+/**
+ * A platform admin deletes a landing page that was never published, for good: its draft, preview
+ * links and finished schedules go with it and its address is free again. A page buyers could have
+ * seen is archived instead, and one with a waiting schedule is refused until it is cancelled.
+ *
+ * The page's row lock is what every publish, schedule and edit takes first. So a publish that got
+ * there first is seen here (`storefront.page-published`), and one that waited finds no page.
+ *
+ * Nothing that names the page blocks it: a menu entry, slide, popup or menu choice that goes to a
+ * page which is not live shows buyers nothing, and to its editor a deleted page reads as an
+ * archived one. It has no translatable texts: those are made by the first publish.
+ */
+export async function deletePage(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  input: { readonly page: unknown },
+): Promise<Result<null, PageFailure>> {
+  const admin = adminOf(context);
+  if (admin === null) return err({ code: 'access.denied' });
+  const ref = pageRefOf(input?.page);
+  if (ref === null) return err({ code: 'storefront.page-not-found' });
+  if (ref.kind === 'system') return err({ code: 'storefront.page-locked' });
+  const market = context.market;
+  return deps.unitOfWork.run<null, PageFailure>(market, async () => {
+    const page = await deps.pages.lockPage(market, ref.id);
+    if (page === null) return err({ code: 'storefront.page-not-found' } as const);
+    if (page.kind !== 'dynamic') return err({ code: 'storefront.page-locked' } as const);
+    if (await deps.pages.everPublished(market, page.id)) {
+      return err({ code: 'storefront.page-published' } as const);
+    }
+    if ((await deps.schedules?.findActive(market, page.id)) != null) {
+      return err({ code: 'storefront.page-scheduled' } as const);
+    }
+    // Like an archive: its showcases and sliders are no longer "used" by it.
+    await syncReferences(
+      deps,
+      context,
+      { ...page, archivedAt: page.archivedAt ?? deps.clock.now() },
+      templateOf(page.templateKey),
+    );
+    await deps.pages.deletePage(market, page.id);
+    await deps.audit.record(
+      context,
+      StorefrontPageDeleted.entry(page.id, {
+        before: {
+          template: page.templateKey,
+          linkedType: page.linked?.type ?? null,
+          archived: page.archivedAt !== null,
+        },
+      }),
+    );
+    return ok(null);
   });
 }

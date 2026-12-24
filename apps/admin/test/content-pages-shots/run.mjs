@@ -63,6 +63,35 @@ const shots = [
     },
   ],
   [
+    'list-row-menu-draft',
+    '#list',
+    async (p) => {
+      await p.getByText('Ramadan specials').first().waitFor();
+      await p.getByRole('button', { name: 'Actions for Eid opening hours' }).first().click();
+      await p.getByRole('menuitem', { name: 'Delete' }).waitFor();
+    },
+  ],
+  [
+    'list-delete',
+    '#list',
+    async (p) => {
+      await p.getByText('Ramadan specials').first().waitFor();
+      await p.getByRole('button', { name: 'Actions for Eid opening hours' }).first().click();
+      await p.getByRole('menuitem', { name: 'Delete' }).click();
+      await p.getByLabel(/Type the page title/).fill('Eid opening hours');
+    },
+  ],
+  [
+    'list-archive',
+    '#list',
+    async (p) => {
+      await p.getByText('Ramadan specials').first().waitFor();
+      await p.getByRole('button', { name: 'Actions for Ramadan specials' }).first().click();
+      await p.getByRole('menuitem', { name: 'Archive' }).click();
+      await p.getByLabel(/Send buyers to/).waitFor();
+    },
+  ],
+  [
     'list-filter',
     '#list',
     async (p) => {
@@ -124,7 +153,7 @@ const shots = [
   ],
 ];
 for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 768, 375]) {
+  for (const width of (process.env.WIDTHS ?? '1280,768,375').split(',').map(Number)) {
     for (const [name, hash, ready] of shots.filter(
       ([n]) => !process.env.ONLY || process.env.ONLY.split(',').includes(n),
     )) {

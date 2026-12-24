@@ -284,6 +284,25 @@ export class PrismaPageRepository implements PageRepository {
     });
   }
 
+  async everPublished(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<boolean> {
+    const row = await this.prisma.tx(market).storefrontPageVersion.findFirst({
+      where: { marketId: market.marketId, pageId, publishedAt: { not: null } },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  async deletePage(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<void> {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, pageId };
+    // Children first: every foreign key is RESTRICT.
+    await tx.storefrontPagePreview.deleteMany({ where });
+    await tx.storefrontPageSchedule.deleteMany({ where });
+    await tx.storefrontRedirect.deleteMany({ where });
+    await tx.storefrontPageVersion.deleteMany({ where });
+    await tx.storefrontPage.deleteMany({ where: { marketId: market.marketId, id: pageId } });
+  }
+
   async versions(market: MarketContext, pageId: Id<'StorefrontPage'>, limit: number) {
     const rows = await this.prisma.tx(market).storefrontPageVersion.findMany({
       where: { marketId: market.marketId, pageId, state: { not: 'discarded' } },

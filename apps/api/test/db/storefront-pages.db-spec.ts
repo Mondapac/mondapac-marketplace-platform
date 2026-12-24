@@ -17,7 +17,7 @@ import { testDatabaseUrl } from './test-database';
 // The storefront page store as the application role, in both Market fixtures: pages, their
 // draft, published and retired versions, and old slugs; at most one draft and one published
 // version per page (the partial unique indexes); the system/dynamic split, key formats and
-// states (CHECKs); no page is ever deleted; and never a read across Markets.
+// states (CHECKs); a page goes only after its versions; and never a read across Markets.
 
 const T0 = Temporal.Instant.from('2026-10-17T10:00:00Z');
 const CHECK = '23514';
@@ -399,7 +399,8 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
         ]),
       ),
     ).toBe('allowed');
-    // Kind, key and template never change, and the application role cannot delete a page.
+    // Kind, key and template never change, and a page that still has a version is not deleted
+    // (what may be deleted: storefront-page-delete.db-spec.ts).
     expect(
       await code_(
         sql.query(`UPDATE storefront.pages SET template_key = 'info-page' WHERE id = $1`, [
@@ -408,10 +409,7 @@ describe.each(TEST_MARKETS)('storefront page store in market %s (database)', (co
       ),
     ).toBe('42501');
     expect(await code_(sql.query(`DELETE FROM storefront.pages WHERE id = $1`, [page.id]))).toBe(
-      '42501',
+      '23503',
     );
-    expect(
-      await code_(sql.query(`DELETE FROM storefront.page_versions WHERE id = $1`, [versionId])),
-    ).toBe('42501');
   });
 });

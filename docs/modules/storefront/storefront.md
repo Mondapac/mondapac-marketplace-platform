@@ -27,7 +27,7 @@ go live only after a platform admin approves them.
   rich text is data (heading level 2 or 3, paragraph, list), links are site paths or `https:`
   URLs, images are ready-made image keys with required alt text until catalog media exists.
 - **Tables** (`storefront` schema): `pages` (system pages by key, created on first edit; dynamic
-  pages by slug, served at `/l/<slug>`; never deleted, archived instead), `page_versions` (one
+  pages by slug, served at `/l/<slug>`; archived, and deleted only while never published), `page_versions` (one
   `draft`, one `published` per page, older ones `retired`; `placements` JSON per slot), and
   `redirects` (old slugs).
 - **Settings wait for publishing**: a page's title, slug, SEO fields, linked entity and live
@@ -53,7 +53,7 @@ go live only after a platform admin approves them.
 | `storefront.page.edit`          | no        | page settings and draft modules, restore a version                                                                |
 | `storefront.page.create`        | no        | create a landing page                                                                                             |
 | `storefront.page.publish`       | yes       | publish a page's draft                                                                                            |
-| `storefront.page.archive`       | yes       | archive a landing page                                                                                            |
+| `storefront.page.archive`       | yes       | archive a landing page, delete one that was never published                                                       |
 | `storefront.page.stats`         | no        | block impression and click counts of a page (read in engagement, `GET /engagement/admin/block-stats`)             |
 | `storefront.navigation.edit`    | no        | save a site menu's draft, restore a version (site-menus.md)                                                       |
 | `storefront.navigation.approve` | yes       | publish a site menu (site-menus.md)                                                                               |
@@ -74,7 +74,8 @@ L-2).
 Admin (`@RoutePopulation('admin')`, session, CSRF on writes): `GET storefront/admin/catalogue`,
 `GET|POST storefront/admin/pages`, `GET|PUT storefront/admin/pages/:page` (`:page` is a page id
 or a system key), `POST .../slots/:slot/modules`, `PUT|DELETE .../slots/:slot/modules/:id`,
-`PUT .../slots/:slot/order`, `POST .../restore`, `POST .../publish`, `POST .../archive`. The site
+`PUT .../slots/:slot/order`, `POST .../restore`, `POST .../publish`, `POST .../archive`,
+`DELETE storefront/admin/pages/:page` (a page never published). The site
 menus: `storefront/admin/site-menus` (site-menus.md); the older `storefront/admin/navigation` routes
 were removed in Menus PR 3.3.
 
@@ -523,8 +524,9 @@ routes `GET storefront/admin/pages/list`, `.../pages/counts` and `.../pages/expo
 the Add to a page dialog. Rows are read once (at most 500), filtered, ordered and cut in memory
 (`page-list-flow.ts`); the navigation is never a row. A page is picked by its id, or by its key
 when it is a system page never changed (export `ids` takes either). No migration, no new key.
-The row menu holds Edit or View and View on site (a page buyers can see now with a fixed address);
-Needs attention, Preview, Duplicate and bulk Archive are registered in `docs/future-enhancements`.
+The row menu holds Edit or View, Duplicate, View on site (a page buyers can see now with a fixed
+address), and with the archive key Archive (a landing page) and Delete (one never published);
+Needs attention, Preview and bulk Archive are registered in `docs/future-enhancements`.
 
 ## Promotional popups (PR 3: buyer site render, 4 Dec 2026)
 
@@ -1301,7 +1303,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - A page whose detail carries `draft.layout` and `layoutRules` (layout API, handoffs/page-editor/layout-api.md) is edited as sections and columns in `apps/admin/src/content/pages` (`section-editor.tsx`, `section-settings.tsx`, `layout-ops.ts`, `layout-types.ts`). A page with `layout: null` keeps the slot list.
 - Every move, section add/reorder/remove and section setting is one `PUT pages/:page/draft/layout` with the editor's `layoutRevision`; module add sends `layoutRevision` and `target {sectionId, column, index}`, module edit and switch send the module `revision`, module remove sends `?layoutRevision=`. A 409 (`storefront.layout-changed`, `storefront.module-changed`, `storefront.page-has-layout`) offers a reload and clears Undo.
 - Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
-- Editor header: one title row with status badges and Undo, More (Duplicate, Save as layout, Archive), Preview, Publish; why Publish is off is written under the buttons. A module row shows its type as a glyph (`@mondapac/ui/module-glyphs`, one per registry module, checked by a spec) and a label, then the module's own words (`rowText` in module-summary.ts).
+- Editor header: one title row with status badges and Undo, More (Duplicate, Save as layout, Archive, Delete for a page never published), Preview, Publish; why Publish is off is written under the buttons. A module row shows its type as a glyph (`@mondapac/ui/module-glyphs`, one per registry module, checked by a spec) and a label, then the module's own words (`rowText` in module-summary.ts).
 - Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
 - Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
 
@@ -1433,12 +1435,43 @@ one Changes table.
   `no-settings` when it held none; the admin offers the choice only when `hasSettings`). Slug clashes
   are still judged at publish.
 - **Discard draft** `POST pages/:page/discard-draft {layoutRevision?}`: the draft is marked
-  `discarded` (a version is never deleted) and the page goes back to its published version with no
+  `discarded` (a version leaves only with a page that was never published) and the page goes back to its published version with no
   draft. 409 `storefront.nothing-to-discard` when there is no draft or no published version.
   A discarded version is not listed, restored, named or published. Its number and layout revision
   stay used, so the next draft starts above them and a stale editor never matches; version numbers
   therefore skip one after a discard (FE-20261222-page-draft-discard-cleanup).
 - Future: FE-20261222-page-versions-changes-super-list, FE-20261222-page-versions-compare.
+
+## Delete of a page that was never published (24 Dec 2026)
+
+Owner decision (john, 24 Dec 2026): a landing page that was never published is deleted for good after
+a confirmation; every other landing page is archived, from its editor or its row in the Pages list. A
+system page has neither.
+
+- Route `DELETE storefront/admin/pages/:page`, 204 with no body, `no-store`. Use case
+  `storefront.delete-page`, protected key `storefront.page.archive` (no key of its own: whoever may
+  take a live page away for good may also remove a draft). Audit `storefront.page.delete` with the
+  template, the linked type and whether it was archived; never the title or the address.
+- Refused with 409: `storefront.page-locked` (a system page), `storefront.page-published` (any version
+  was ever published, also on an archived page) and `storefront.page-scheduled` (a publish is waiting:
+  cancel it first). 404 `storefront.page-not-found` for another Market's page. An archived page that
+  was never published may be deleted.
+- What goes with it, in one unit of work: preview links, ended schedules, versions, redirects to the
+  page, its showcase and slider placements, the page. Its address is free again.
+- What stays: a menu link, mega menu assignment, slide or popup that names the page. None of them
+  blocks the delete, because such a page was never live, so buyers were never sent to it; the editors
+  show the reference as they show one to an archived page. Translation texts are first made by a
+  publish, so there are none.
+- Concurrency: edit, preview link, publish, schedule and delete all take the page row's lock first.
+  Publish first: the delete answers `storefront.page-published`. Delete first: the publish answers
+  `storefront.page-not-found`. A schedule run that finds no row is skipped.
+- The database refuses it too (migration `20261225100000_storefront_page_delete`, `BEFORE DELETE`
+  triggers, SQLSTATE 23001): a system page, a version that was ever published, a waiting or live
+  schedule. The triggers bind the owner role as well, so a retention job must be designed with them.
+- Panel: `page-remove-dialogs.tsx` holds the Archive and Delete dialogs for the editor and the list.
+  Delete is `ConfirmAction` level 3: the page title is typed.
+- Tests: `storefront-use-cases.spec.ts` (both Market fixtures) and
+  `apps/api/test/db/storefront-page-delete.db-spec.ts` (triggers, races).
 
 ## Page preview (page editor PR 1.1, 22 Dec 2026)
 

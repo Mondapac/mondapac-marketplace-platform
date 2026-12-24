@@ -326,6 +326,8 @@ describe.each([
           Promise.resolve(ids.flatMap((pageId) => mine(target, pageId)?.record ?? [])),
         findPage: (target: MarketContext, pageId: string) =>
           Promise.resolve(mine(target, pageId)?.record ?? null),
+        lockPage: (target: MarketContext, pageId: string) =>
+          Promise.resolve(mine(target, pageId)?.record ?? null),
         findSystemPage: (target: MarketContext, key: string) =>
           Promise.resolve(
             [...pages.values()].find(

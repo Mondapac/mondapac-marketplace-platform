@@ -30,6 +30,10 @@ export const ASKED_BY = {
   'apps/admin/src/content/pages/module-row.tsx': 'apps/admin/src/content/pages/page-content.tsx',
   'apps/admin/src/content/pages/new-page-form.tsx':
     'apps/admin/src/content/pages/new-page-start.tsx',
+  'apps/admin/src/content/pages/page-actions.tsx':
+    'apps/admin/src/content/pages/page-remove-dialogs.tsx',
+  'apps/admin/src/content/pages/pages-list.tsx':
+    'apps/admin/src/content/pages/page-remove-dialogs.tsx',
   'apps/admin/src/content/site-menus/category-form.tsx':
     'apps/admin/src/content/site-menus/browse-menu-editor.tsx',
   'apps/admin/src/content/site-menus/link-form.tsx':

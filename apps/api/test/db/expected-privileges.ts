@@ -1251,11 +1251,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['status', 'updated_at', 'updated_by_account_id'],
     },
-    // Storefront: a page is created and changed (never its kind, key or template) and never
-    // deleted; a version's content and state change; a redirect is removed when its page takes the
-    // old slug back.
+    // Storefront: a page is created and changed (never its kind, key or template); a
+    // version's content and state change; a redirect is removed when its page takes the old slug
+    // back. A page never published is deleted with its versions, schedules and preview links;
+    // triggers keep a system page, a published version and an active schedule (page delete).
     'storefront.pages': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'archived_at',
         'archived_redirect',
@@ -1271,7 +1272,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'storefront.page_versions': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'edited_by',
         'layout',
@@ -1288,9 +1289,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'storefront.redirects': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // A page schedule is inserted with its frozen content, then only its state and run result
-    // change; never deleted (page editor PR 4.1).
+    // change (page editor PR 4.1); deleted only with its page.
     'storefront.page_schedules': {
-      table: ['INSERT', 'SELECT'],
+      table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'finished_at',
         'outcome',
@@ -1304,8 +1305,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'updated_by',
       ],
     },
-    // A page preview link is inserted and spent once (its time set); never deleted (PR 1.1).
-    'storefront.page_previews': { table: ['INSERT', 'SELECT'], columnUpdate: ['redeemed_at'] },
+    // A page preview link is inserted and spent once (its time set, PR 1.1); deleted only with its page.
+    'storefront.page_previews': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['redeemed_at'],
+    },
     // A popup preview link is inserted, spent once (its time set, its unsaved content cleared) and
     // deleted by the hourly job once expired (popup upgrade PR 2.3).
     'storefront.popup_previews': {

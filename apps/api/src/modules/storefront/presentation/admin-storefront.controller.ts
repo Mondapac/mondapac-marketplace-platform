@@ -19,6 +19,7 @@ import {
   ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiHeader,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -39,6 +40,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { AddStorefrontModule } from '../application/use-cases/add-module.use-case';
 import { ArchiveStorefrontPage } from '../application/use-cases/archive-page.use-case';
+import { DeleteStorefrontPage } from '../application/use-cases/delete-page.use-case';
 import { CreateStorefrontPage } from '../application/use-cases/create-page.use-case';
 import { CountStorefrontPageRows } from '../application/use-cases/count-page-rows.use-case';
 import { ExportStorefrontPageRows } from '../application/use-cases/export-page-rows.use-case';
@@ -154,6 +156,7 @@ export class AdminStorefrontController {
     private readonly scheduleWithShowcases: ScheduleStorefrontPageWithShowcases,
     private readonly cancelPageSchedule: CancelStorefrontPageSchedule,
     private readonly archive: ArchiveStorefrontPage,
+    private readonly deletion: DeleteStorefrontPage,
   ) {}
 
   private answer<T, U>(
@@ -962,5 +965,35 @@ export class AdminStorefrontController {
     if (invalid !== null) throw invalid;
     const result = await this.archive.execute(context, { page, body });
     return this.answer('storefront.archive-page-route', context, result, detailBody);
+  }
+
+  @Delete('pages/:page')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Delete a landing page that was never published (platform admin)',
+    description:
+      'Needs storefront.page.archive (protected). The page and its draft are gone for good and its ' +
+      'address is free again. A page that was published once is archived instead. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(PAGE)
+  @ApiNoContentResponse()
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(FORBIDDEN)
+  @ApiNotFoundResponse({ ...ERROR, description: 'storefront.page-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'storefront.page-locked (a system page), storefront.page-published (archive it instead) or ' +
+      'storefront.page-scheduled (cancel its schedule first)',
+  })
+  async deletePage(
+    @Call() context: CallContext,
+    @Param('page') page: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.deletion.execute(context, { page });
+    this.answer('storefront.delete-page-route', context, result, () => undefined);
   }
 }

@@ -31,6 +31,9 @@ An empty new row asks too: one rule, no guessing about when a question comes.
 - Discard of a Save bar and emptying one field of a form;
 - Archive, Hide or a toggle that the same place turns back at once. An archive that cannot be undone asks.
 
+A CMS page that was never published is deleted at level 3 (`page-remove-dialogs.tsx`); the same file asks
+for its Archive, which cannot be undone.
+
 A Discard that deletes something stored on the server (the suggestions of a price list or a bulk edit) asks.
 
 ## Enforcement
