@@ -236,7 +236,9 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
     seller: Id<'Seller'>,
   ) {
     const id = uuid7() as Id<'SellerCertification'>;
-    await inUnit(() => sellerSide.add(market, { id, sellerId: seller, typeId, now: T0 }));
+    await inUnit(() =>
+      sellerSide.add(market, { id, sellerId: seller, typeId, typeRevisionId: revisionId, now: T0 }),
+    );
     const submissionId = uuid7() as Id<'Submission'>;
     const write: SubmitWrite = {
       certificateId: id,
@@ -258,7 +260,8 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
       submittedZone: 'Australia/Brisbane',
       submittedAt: T1,
       submittedByAccountId: uuid7() as Id<'Account'>,
-      documentIds: [],
+      documents: [],
+      answers: [],
       fromStatus: 'draft',
       toStatus: 'in-review',
       numberIndexHmac: crypto.getRandomValues(new Uint8Array(32)),

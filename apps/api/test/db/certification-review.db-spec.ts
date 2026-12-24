@@ -190,6 +190,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
         id,
         sellerId: seller as Id<'Seller'>,
         typeId: typeId as Id<'CertificationType'>,
+        typeRevisionId: null,
         now: T0,
       }),
     );
@@ -209,6 +210,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
         dataKeyEnvelope: ENVELOPE,
         cleanSha256: sha(documentId),
         indexHmac: options.fileHmac ?? randomHmac(),
+        requirement: null,
         now: T0,
       }),
     );
@@ -232,7 +234,8 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
       submittedZone: 'Australia/Brisbane',
       submittedAt: T1,
       submittedByAccountId: uuid7() as Id<'Account'>,
-      documentIds: [documentId],
+      documents: [{ id: documentId, requirementKey: null }],
+      answers: [],
       fromStatus: 'draft',
       toStatus: 'in-review',
       numberIndexHmac: options.numberHmac ?? randomHmac(),
@@ -820,6 +823,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
           dataKeyEnvelope: ENVELOPE,
           cleanSha256: sha(id),
           indexHmac: randomHmac(),
+          requirement: null,
           now: T2,
         };
       };

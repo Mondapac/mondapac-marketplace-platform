@@ -31,6 +31,7 @@ import type { ApplicationLimits } from '../../domain/type-limits';
 import { MarketConfigExpiryPolicy } from '../../infrastructure/market-config-expiry-policy';
 import { CheckedInReviewPolicy } from '../../infrastructure/review-policy/checked-in-review-policy';
 import { SharpDocumentIntake } from '../../infrastructure/sharp-document-intake';
+import type { RequirementKind, TypeRequirement } from '../../domain/type-requirement';
 import type { CertificateFieldCipher } from '../ports/document-ports';
 import { ownerOf, type OwnCertificateDependencies } from '../own/own-certificate.shared';
 import { OwnCertificateCreate } from './own-certificate-create.use-case';
@@ -109,7 +110,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         {
           key: 'site',
           kind: 'short-text' as const,
-          required: true,
+          required: false,
           locales: { en: { title: 'Name of the site', help: null } },
           choices: [],
         },
@@ -678,7 +679,8 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       });
       expect(submission!.write.certificateNumberCiphertext).toMatch(/^v1\./);
       expect(submission!.write.contentHash).toMatch(/^hmac-sha256:[0-9a-f]{64}$/);
-      expect(submission!.write.documentIds).toHaveLength(1);
+      expect(submission!.write.documents).toHaveLength(1);
+      expect(submission!.write.answers).toEqual([]);
       const root = r.certificates.certificates.get(certificateId)!;
       expect(root.status).toBe('in-review');
       expect(root.pendingSubmissionId).toBe(submission!.write.submissionId);
@@ -845,6 +847,390 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       });
       expect(r.certificates.submissions).toHaveLength(0);
       expect(r.outbox.events).toHaveLength(0);
+    });
+  });
+
+  describe("answers to the type's requirements (build brief 1.3)", () => {
+    const asked = (
+      key: string,
+      kind: RequirementKind,
+      overrides: Partial<TypeRequirement> = {},
+    ): TypeRequirement => ({
+      key,
+      kind,
+      required: true,
+      locales: { en: { title: key, help: null } },
+      choices:
+        kind === 'choice'
+          ? [
+              { key: 'north', labels: { en: 'North' } },
+              { key: 'south', labels: { en: 'South' } },
+            ]
+          : [],
+      ...overrides,
+    });
+    const ALL = [
+      asked('hygiene', 'confirmation'),
+      asked('site', 'short-text'),
+      asked('audited', 'date', { required: false }),
+      asked('region', 'choice'),
+      asked('licence', 'file'),
+    ];
+    const ANSWERS = {
+      hygiene: true,
+      site: 'North kitchen',
+      audited: '2026-05-31',
+      region: 'south',
+    };
+
+    /** Publishes a new revision of the halal type with these requirements; answers its id. */
+    function publish(r: Rig, requirements: readonly TypeRequirement[]) {
+      const revisionId = r.deps.ids.next<'CertificationTypeRevision'>();
+      r.types.addType(market, { ...r.halal, revisionId, requirements });
+      return revisionId;
+    }
+
+    /** A complete draft of a type that asks {@link ALL}, answered under its published revision. */
+    async function answered(r: Rig) {
+      const typeRevisionId = publish(r, ALL);
+      const certificateId = await completeHalal(r);
+      const save = (overrides: Record<string, unknown> = {}) =>
+        r.saveDraft.execute(r.contextOf(), {
+          certificateId,
+          draft: draftOf(r),
+          typeRevisionId,
+          answers: ANSWERS,
+          ...overrides,
+        });
+      await unwrap(save());
+      const file = await unwrap(
+        r.upload.execute(r.contextOf(), {
+          certificateId,
+          data: b64(await png('#112233')),
+          requirementKey: 'licence',
+        }),
+      );
+      return { certificateId, typeRevisionId, save, file };
+    }
+
+    const readOf = (r: Rig, certificateId: string) =>
+      unwrap(r.read.execute(r.contextOf(), { certificateId }));
+
+    it('keeps the answers with the revision seen, the text sealed, and gives them back', async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId, save, file } = await answered(r);
+      const stored = r.certificates.certificates.get(certificateId)!;
+      expect(stored.draft.typeRevisionId).toBe(typeRevisionId);
+      expect(JSON.stringify(stored.answers)).not.toContain('North kitchen');
+      expect(await unwrap(save())).toMatchObject({ typeRevisionId, answers: ANSWERS });
+      const read = await readOf(r, certificateId);
+      expect(read.requirements).toEqual({
+        publishedRevisionId: typeRevisionId,
+        seenRevisionId: typeRevisionId,
+        changed: false,
+        changes: [],
+        items: ALL,
+        answers: ANSWERS,
+      });
+      expect(file.requirementKey).toBe('licence');
+      expect(read.documents.map((d) => d.requirementKey)).toEqual([null, 'licence']);
+    });
+
+    it('replaces every answer with a save, and keeps them when the form sends none', async () => {
+      const r = rig();
+      const { certificateId, save } = await answered(r);
+      const plain = { typeRevisionId: undefined, answers: undefined };
+      expect((await unwrap(save(plain))).answers).toEqual(ANSWERS);
+      expect((await readOf(r, certificateId)).requirements.answers).toEqual(ANSWERS);
+      await unwrap(save({ answers: { site: 'South kitchen' } }));
+      expect((await readOf(r, certificateId)).requirements.answers).toEqual({
+        site: 'South kitchen',
+      });
+    });
+
+    it('refuses answers without their revision, a malformed answer and an unknown revision', async () => {
+      const r = rig();
+      const { certificateId, save } = await answered(r);
+      const refused = (path: string, code: string) => ({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path, code }] },
+      });
+      const { version } = r.certificates.certificates.get(certificateId)!;
+      expect(await save({ typeRevisionId: undefined })).toEqual(
+        refused('typeRevisionId', 'required'),
+      );
+      expect(await save({ answers: undefined })).toEqual(refused('answers', 'required'));
+      expect(await save({ typeRevisionId: 'x' })).toEqual(refused('typeRevisionId', 'format'));
+      expect(await save({ answers: { region: 'west' } })).toEqual(
+        refused('answers.region', 'unknown'),
+      );
+      // A revision of another type, and one that never existed.
+      for (const typeRevisionId of [
+        r.vegan.revisionId,
+        r.deps.ids.next<'CertificationTypeRevision'>(),
+      ]) {
+        expect(await save({ typeRevisionId })).toEqual(refused('typeRevisionId', 'unknown'));
+      }
+      expect(r.certificates.certificates.get(certificateId)!.version).toBe(version);
+    });
+
+    it('names the required requirements a submit misses, a file one included', async () => {
+      const r = rig();
+      publish(r, ALL);
+      const certificateId = await completeHalal(r);
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: ['hygiene', 'site', 'region', 'licence'].map((key) => ({
+            path: `answers.${key}`,
+            code: 'required',
+          })),
+        },
+      });
+    });
+
+    it("does not count a requirement's file as the certificate's own", async () => {
+      const r = rig();
+      publish(r, [asked('licence', 'file')]);
+      const certificateId = await newHalal(r);
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) }));
+      await unwrap(
+        r.upload.execute(r.contextOf(), {
+          certificateId,
+          data: b64(PDF),
+          requirementKey: 'licence',
+        }),
+      );
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: [{ path: 'documents', code: 'required' }],
+        },
+      });
+    });
+
+    it('freezes the answers and the files with their requirement, hashed as version 2', async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId } = await answered(r);
+      const hash = jest.spyOn(r.deps.cipher, 'hash');
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+      const { write } = r.certificates.submissions[0]!;
+      expect(write).toMatchObject({ typeRevisionId, contentSchemaVersion: 2 });
+      expect(write.documents.map((d) => d.requirementKey)).toEqual([null, 'licence']);
+      expect(write.answers.map((a) => a.key)).toEqual(['hygiene', 'site', 'audited', 'region']);
+      const text = write.answers.find((a) => a.key === 'site')!;
+      if (text.kind !== 'short-text') throw new Error('the site is a text');
+      // Sealed again for the submission: a copy of the draft's ciphertext would not open.
+      expect(
+        await r.deps.cipher.open(market, r.sellerId, 'submission-answer-text', text.textCiphertext),
+      ).toEqual({ ok: true, value: 'North kitchen' });
+      const hashed = JSON.parse(hash.mock.calls[0]![2]) as {
+        schemaVersion: number;
+        answers: { key: string; value: unknown }[];
+        documents: { requirementKey: string | null }[];
+      };
+      expect(hashed.schemaVersion).toBe(2);
+      expect(Object.fromEntries(hashed.answers.map((a) => [a.key, a.value]))).toEqual(ANSWERS);
+      expect(hashed.documents.map((d) => d.requirementKey)).toEqual([null, 'licence']);
+      // R18: no answer, no text and no file of one in the event.
+      expect(JSON.stringify(r.outbox.events)).not.toMatch(/North kitchen|answers|licence/);
+    });
+
+    it('refuses a submit after a new revision until the draft is saved with it (R8)', async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId, save } = await answered(r);
+      const next = publish(r, [
+        ...ALL.filter((q) => q.key !== 'region'),
+        asked('storage', 'short-text'),
+      ]);
+      const submit = () => r.submit.execute(r.contextOf(), { certificateId });
+      const refused = { ok: false, error: { code: 'certificate.requirements-changed' } };
+      expect(await submit()).toEqual(refused);
+      const kept = Object.fromEntries(Object.entries(ANSWERS).filter(([key]) => key !== 'region'));
+      expect((await readOf(r, certificateId)).requirements).toMatchObject({
+        publishedRevisionId: next,
+        seenRevisionId: typeRevisionId,
+        changed: true,
+        changes: [
+          { key: 'storage', change: 'added' },
+          { key: 'region', change: 'removed' },
+        ],
+        answers: kept,
+      });
+      // A form still on the older revision saves the work, and the submit stays refused.
+      await unwrap(save());
+      expect(await submit()).toEqual(refused);
+      await unwrap(save({ typeRevisionId: next, answers: { ...kept, storage: 'Cold room' } }));
+      expect((await readOf(r, certificateId)).requirements).toMatchObject({
+        seenRevisionId: next,
+        changed: false,
+        changes: [],
+      });
+      await unwrap(submit());
+      expect(r.certificates.submissions[0]!.write.typeRevisionId).toBe(next);
+    });
+
+    it('refuses a submit when a revision is published between its read and its write', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      const zonesOfSeller = r.deps.zones.zonesOf.bind(r.deps.zones);
+      jest.spyOn(r.deps.zones, 'zonesOf').mockImplementation((context, sellers) => {
+        publish(r, ALL);
+        return zonesOfSeller(context, sellers);
+      });
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: { code: 'certificate.requirements-changed' },
+      });
+      expect(r.certificates.submissions).toHaveLength(0);
+    });
+
+    it('takes a draft older than the requirements, only while the type asks none', async () => {
+      const r = rig();
+      publish(r, []);
+      const certificateId = await completeHalal(r);
+      const row = r.certificates.certificates.get(certificateId)!;
+      const older = () => {
+        row.draft = { ...row.draft, typeRevisionId: null };
+      };
+      older();
+      publish(r, ALL);
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: { code: 'certificate.requirements-changed' },
+      });
+      expect((await readOf(r, certificateId)).requirements).toMatchObject({
+        seenRevisionId: null,
+        changed: true,
+        changes: ALL.map(({ key }) => ({ key, change: 'added' })),
+      });
+      // A form that knows no requirements cannot say it has seen them.
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) }));
+      expect(row.draft.typeRevisionId).toBeNull();
+
+      const none = publish(r, []);
+      expect((await readOf(r, certificateId)).requirements.changed).toBe(false);
+      await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) }));
+      expect(row.draft.typeRevisionId).toBe(none);
+      older();
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+    });
+
+    it('asks to take off a file whose requirement is gone, and drops none in silence', async () => {
+      const r = rig();
+      const { certificateId, save, file } = await answered(r);
+      const next = publish(r, [asked('site', 'short-text')]);
+      await unwrap(save({ typeRevisionId: next, answers: { site: 'North kitchen' } }));
+      expect(await r.submit.execute(r.contextOf(), { certificateId })).toEqual({
+        ok: false,
+        error: {
+          code: 'certificate.incomplete',
+          fields: [{ path: 'answers.licence', code: 'not-asked' }],
+        },
+      });
+      await unwrap(r.remove.execute(r.contextOf(), { certificateId, documentId: file.documentId }));
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+    });
+
+    it('takes 3 files on a requirement and only on a file one', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      const upload = (requirementKey: unknown) =>
+        r.upload.execute(r.contextOf(), { certificateId, data: b64(PDF), requirementKey });
+      await unwrap(upload('licence'));
+      await unwrap(upload('licence'));
+      const held = r.vault.objects.size;
+      expect(await upload('licence')).toEqual({
+        ok: false,
+        error: { code: 'document.requirement-limit-reached' },
+      });
+      for (const [key, code] of [
+        ['site', 'unknown'],
+        ['other', 'unknown'],
+        ['Not A Key', 'format'],
+        [4, 'format'],
+      ]) {
+        expect(await upload(key)).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'requirementKey', code }] },
+        });
+      }
+      expect(r.vault.objects.size).toBe(held);
+      // The certificate's own files still have room.
+      await unwrap(upload(null));
+    });
+
+    it('counts a requirement file in the 10 of a certificate', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      for (let i = 2; i < 10; i += 1) {
+        await unwrap(r.upload.execute(r.contextOf(), { certificateId, data: b64(PDF) }));
+      }
+      expect(
+        await r.upload.execute(r.contextOf(), {
+          certificateId,
+          data: b64(PDF),
+          requirementKey: 'licence',
+        }),
+      ).toEqual({ ok: false, error: { code: 'document.limit-reached' } });
+    });
+
+    it('withdraws a pending submission by a changed answer, never by the same ones', async () => {
+      const r = rig();
+      const { certificateId, save } = await answered(r);
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+      const { version } = r.certificates.certificates.get(certificateId)!;
+      expect(await unwrap(save())).toMatchObject({ withdrawnSubmissionId: null, answers: ANSWERS });
+      // A newer revision with the same answers is no edit: the submission keeps its own.
+      const next = publish(r, ALL);
+      await unwrap(save({ typeRevisionId: next }));
+      expect(r.certificates.certificates.get(certificateId)!.version).toBe(version);
+
+      const changed = { answers: { ...ANSWERS, region: 'north' } };
+      expect(await save(changed)).toEqual({
+        ok: false,
+        error: { code: 'certificate.edit-withdraws-submission' },
+      });
+      const { submissionId } = r.certificates.submissions[0]!.write;
+      expect(await unwrap(save({ ...changed, withdrawPending: true }))).toMatchObject({
+        withdrawnSubmissionId: submissionId,
+        answers: changed.answers,
+      });
+      expect((await readOf(r, certificateId)).requirements.answers).toEqual(changed.answers);
+    });
+
+    it('leaves a pending submission alone when a save sends no answers and the type asks none now', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+      const { version } = r.certificates.certificates.get(certificateId)!;
+      publish(r, []);
+      expect(
+        await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) })),
+      ).toMatchObject({ withdrawnSubmissionId: null, answers: ANSWERS });
+      expect(r.certificates.certificates.get(certificateId)!.version).toBe(version);
+    });
+
+    it("keeps another seller's answers out of reach, and none open once the key is gone", async () => {
+      const r = rig();
+      const { certificateId, typeRevisionId, save } = await answered(r);
+      const other = r.contextOf(r.otherSeller);
+      const missing = { ok: false, error: { code: 'certificate.not-found' } };
+      expect(await r.read.execute(other, { certificateId })).toEqual(missing);
+      expect(
+        await r.saveDraft.execute(other, {
+          certificateId,
+          draft: draftOf(r),
+          typeRevisionId,
+          answers: {},
+        }),
+      ).toEqual(missing);
+      (r.deps.cipher as FakeCipher).destroyed.add(r.sellerId);
+      const denied = { ok: false, error: { code: 'access.denied' } };
+      expect(await save()).toEqual(denied);
+      expect(await r.read.execute(r.contextOf(), { certificateId })).toEqual(denied);
     });
   });
 
@@ -1786,6 +2172,7 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
         mediaTypes: ['image/jpeg', 'image/png', 'application/pdf'],
         maxBytes: 10 * 1024 * 1024,
         maxFiles: 10,
+        maxFilesPerRequirement: 3,
         maxPdfPages: 20,
         draftQuotaBytes: 200 * 1024 * 1024,
       });

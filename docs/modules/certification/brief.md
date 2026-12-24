@@ -670,3 +670,17 @@ CERT-04: each Market may have a checked-in starting list of issuers. The worker 
 as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
 unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
 section "Starting list of issuers".
+
+### Change log: a seller answers the requirements of a type (certificate structure PR 1.3, 2026-12-24)
+
+Scope added (same approval): a seller answers the requirements of the type on the draft of a
+certificate, and the submission keeps the answers and files as sent. This PR is the API only: the
+seller's form is PR 1.5, the reviewer's screen PR 1.6.
+
+Hard rules: a certificate is sent only when every required requirement of the published revision is
+answered. The draft remembers which revision the seller answered; when an admin has published
+another one since, sending is refused until the seller has seen what changed. A submission is
+reviewed under the revision it was sent with, and a certificate already approved does not change.
+Answers and their files are read by the seller who owns them and by a reviewer only, every reviewer
+opening is recorded, text answers are encrypted, and none of it goes into an event, a log, an
+export or an AI input (R18). Details: `notes.md`, section "Answers to the requirements of a type".

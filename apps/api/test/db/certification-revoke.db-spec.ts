@@ -307,6 +307,7 @@ describe.each(TEST_MARKETS)('certification revoke in market %s (database)', (cod
         id,
         sellerId: seller,
         typeId: typeId as Id<'CertificationType'>,
+        typeRevisionId: null,
         now: T,
       }),
     );
@@ -326,6 +327,7 @@ describe.each(TEST_MARKETS)('certification revoke in market %s (database)', (cod
         dataKeyEnvelope: ENVELOPE,
         cleanSha256: sha(documentId),
         indexHmac: crypto.getRandomValues(new Uint8Array(32)),
+        requirement: null,
         now: T,
       }),
     );
@@ -350,7 +352,8 @@ describe.each(TEST_MARKETS)('certification revoke in market %s (database)', (cod
       submittedZone: zone,
       submittedAt: T,
       submittedByAccountId: uuid7() as Id<'Account'>,
-      documentIds: [documentId],
+      documents: [{ id: documentId, requirementKey: null }],
+      answers: [],
       fromStatus: 'draft',
       toStatus: 'in-review',
       numberIndexHmac: crypto.getRandomValues(new Uint8Array(32)),
@@ -555,6 +558,7 @@ describe.each(TEST_MARKETS)('certification revoke in market %s (database)', (cod
           id: uuid7() as Id<'SellerCertification'>,
           sellerId: f.seller,
           typeId: f.typeId as Id<'CertificationType'>,
+          typeRevisionId: null,
           now,
         }),
       ),

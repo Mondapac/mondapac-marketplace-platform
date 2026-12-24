@@ -325,3 +325,46 @@ without any.
 - Postponed: showing the list's source and date in the panel
   (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page
   (FE-20261224-issuer-official-list-check).
+
+## Answers to the requirements of a type (certificate structure PR 1.3)
+
+No new route; the routes under the seller's `certificates` and the review page carry more.
+
+- `PUT certificates/:id` takes `typeRevisionId` and `answers`, both or neither. `answers` is a map
+  from the requirement's key to `true` (confirmation), a text, a date `YYYY-MM-DD` or a choice key;
+  `null` or a missing key is "not answered". It replaces all answers. Without the pair the stored
+  answers stay, so a client that does not know them never erases them.
+- `typeRevisionId` is the revision whose requirements the form showed. Any revision that was ever
+  published is accepted, so typing is not lost when an admin publishes in between; a revision that
+  waits for a second admin is not.
+- `POST certificates/:id/documents` takes an optional `requirementKey`: the file then answers that
+  requirement of the published revision instead of being the certificate. At most 3 files per
+  requirement (`document.requirement-limit-reached`), 10 per certificate in all, today's quota.
+- `GET certificates/:id` has `requirements`: the published revision's `items`, `answers` (those that
+  still fit), `seenRevisionId`, `publishedRevisionId`, `changed` and `changes` (`added`, `changed`,
+  `removed` per key). Each document has `requirementKey`.
+- `POST certificates/:id/submit`: 409 `certificate.requirements-changed` when the revision seen is
+  not the published one, checked again inside the write; 422 `certificate.incomplete` with
+  `answers.<key>` and `required`, or `not-asked` for a file whose requirement is gone (the seller
+  removes it). A draft that never saw a revision is sent only while the type asks nothing.
+- Review page: `submission.requirements`, what the submission's own revision asked, each with
+  `answered` and `answer`. An answered text that cannot be opened (the seller's key is gone) is
+  `answered: true, answer: null`. The page's existing audit entry covers the reading.
+- An approval that needs a document counts files of the certificate only, not files that answer a
+  requirement.
+- While a submission waits, a save with the same answers writes nothing; a changed answer withdraws
+  it, like any other edit. A save that sends no answers never counts as a changed answer.
+- `content_schema_version` is 2; submissions of version 1 are still read and verified.
+
+Release: publish no type with requirements until every API node runs this version. An older node
+submits without checking the requirements and without the answers.
+
+Limits, on purpose:
+
+- With no malware scanner configured, a file that answers a requirement is accepted unscanned, as
+  the certificate file is today. It takes the same upload path, so a scanner covers both.
+- A reviewer's opening of a file is recorded. A seller opening their own file is not, as today.
+- A date is stored in clear and stays after the seller's key is destroyed, so an admin should not
+  ask for a personal date such as a date of birth. The admin form (PR 1.2) says so in its help.
+- A type can ask for more required files than the 10 per certificate allow, because the certificate
+  takes one itself. Nothing stops an admin yet: FE item `certificate-required-files-over-limit`.
