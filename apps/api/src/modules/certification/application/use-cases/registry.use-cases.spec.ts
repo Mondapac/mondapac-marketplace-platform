@@ -546,10 +546,10 @@ describe.each(['AU', 'ZZ'] as const)('certification registry in market %s', (cod
         expect(
           after.pendingRevision?.diff.filter((line) => line.relaxes).map((line) => line.path),
         ).toEqual([
-          `eligibleActivities.${b}`,
           'maxValidityMonths',
           'minDaysLeft',
           'reviewChecks.seal',
+          `eligibleActivities.${b}`,
         ]);
       });
 
