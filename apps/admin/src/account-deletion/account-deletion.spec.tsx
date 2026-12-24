@@ -202,8 +202,9 @@ describe('AccountDeletionSettingsPanel', () => {
     await waitFor(() =>
       expect(toasted).toHaveBeenCalledWith('Saved. Buyers see the change within a minute.'),
     );
+    // The toast is asked for just before React draws the saved version.
+    expect(await screen.findByText('Saved version 4')).toBeTruthy();
     expect(screen.queryByText(/unsaved change/)).toBeNull();
-    expect(screen.getByText('Saved version 4')).toBeTruthy();
     // The next change carries the new version, and starts with an empty reason.
     choose(false);
     fireEvent.click(save());

@@ -345,14 +345,19 @@ describe('Preview in the popup editor', () => {
     editor();
     press('Preview');
     const failure = 'The preview didn’t load. Your changes are safe.';
+    // Inside act up to the effects of the new frame: one of them starts the clock advanced below.
+    const tryAgain = () =>
+      act(async () => {
+        press('Try again');
+        await Promise.resolve();
+      });
     expect(await screen.findByText(failure)).toBeTruthy();
-    press('Try again');
-    await waitFor(() => expect(frame()).toBeTruthy());
-    await act(async () => {});
+    await tryAgain();
+    expect(frame()).toBeTruthy();
     act(() => void vi.advanceTimersByTime(FRAME_PATIENCE_MS + 1));
     expect(screen.getByText(failure)).toBeTruthy();
-    press('Try again');
-    await waitFor(() => expect(frame()).toBeTruthy());
+    await tryAgain();
+    expect(frame()).toBeTruthy();
     document.removeEventListener('load', hold, true);
     fireEvent.load(frame()!);
     act(() => void vi.advanceTimersByTime(FRAME_PATIENCE_MS + 1));

@@ -19,6 +19,7 @@ import { PopupEditor } from './popup-editor.tsx';
 import { emptyForm, type PopupFormState } from './popup-form.ts';
 import { POPUP_EDIT_PERMISSION, gatesOf, pictureAccessOf } from './popup-types.ts';
 import { agree } from '../../../test/confirm-question.ts';
+import { useCrop } from '../../../test/use-crop.ts';
 
 // The pictures of a popup window (popup upgrade PR 3.3): chosen from the slide library or the
 // ready-made ones, uploaded with the slide key only, and one for phones beside the main one.
@@ -155,7 +156,7 @@ describe('popup pictures', () => {
     fireEvent.change(screen.getByLabelText('Upload a phone picture'), {
       target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Use this part' }));
+    await useCrop();
     expect(await screen.findByText('Uploading…')).toBeTruthy();
     fireEvent.submit(screen.getByRole('form'));
     expect(saved()).toBeUndefined();

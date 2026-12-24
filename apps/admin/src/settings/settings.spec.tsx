@@ -87,7 +87,8 @@ describe('SupportEmailCard', () => {
       'csrf',
     );
     await waitFor(() => expect(success).toHaveBeenCalledWith('Address saved.'));
-    expect(screen.getByText('care@example.com')).toBeTruthy();
+    // The toast is asked for just before React draws the saved address.
+    expect(await screen.findByText('care@example.com')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
   });
 
