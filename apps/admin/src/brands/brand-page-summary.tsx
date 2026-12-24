@@ -4,8 +4,14 @@ import { Card, Icon, LinkButton } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { When } from '../shared/when.tsx';
 import type { BrandFormState } from './brand-form.ts';
-import { readyItems, type BrandTab } from './brand-page-tabs.ts';
-import { brandPath, previewUrl, productsHref, type BrandDetail } from './types.ts';
+import { readyItems, type ReadyItem } from './brand-page-tabs.ts';
+import {
+  brandPath,
+  previewUrl,
+  productsHref,
+  type BrandDetail,
+  type BrandTranslationCounts,
+} from './types.ts';
 
 const initialsOf = (name: string): string =>
   name
@@ -27,18 +33,30 @@ export const READY_ID = 'brand-ready';
 export function BrandSummary({
   brand,
   form,
+  translations,
+  sourceLanguage,
   zone,
-  onTab,
+  onOpen,
 }: {
   readonly brand: BrandDetail;
   readonly form: BrandFormState;
+  /** The translations as the page would save them; null while the languages are not known. */
+  readonly translations: BrandTranslationCounts | null;
+  /** The English name of the source language, or empty when it is not known. */
+  readonly sourceLanguage: string;
   readonly zone: string;
-  /** Opens a tab and focuses the field there (a CSS selector) that completes a line. */
-  readonly onTab: (tab: BrandTab, field?: string) => void;
+  /** Opens the tab and the field that complete a line. */
+  readonly onOpen: (item: ReadyItem) => void;
 }) {
   const t = useTranslations('brands.page');
   const tb = useTranslations('brands');
-  const items = readyItems(form);
+  const items = readyItems(form, translations);
+  const words = {
+    done: translations?.done ?? 0,
+    total: translations?.total ?? 0,
+    language: sourceLanguage,
+    known: sourceLanguage === '' ? 'no' : 'yes',
+  };
   const done = items.filter((item) => item.done).length;
   const name = form.name.trim() === '' ? brand.name : form.name.trim();
   return (
@@ -121,33 +139,28 @@ export function BrandSummary({
           </p>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">
             {items.map((item) => (
-              <li key={item.id} className="flex items-start gap-2 text-sm">
+              <li key={item.id} className="flex items-start gap-2 text-sm max-lg:items-center">
                 {item.done ? (
                   <Icon name="check" className="mt-0.5 size-4 shrink-0 text-success-fg" />
                 ) : (
                   <span
                     aria-hidden="true"
-                    className="mx-0.5 mt-1 size-3 shrink-0 rounded-full border-2 border-fg-muted"
+                    className="mx-0.5 mt-1 size-3 shrink-0 max-lg:mt-0 rounded-full border-2 border-fg-muted"
                   />
                 )}
                 {item.done ? (
-                  <span>{t(`ready.done.${item.id}`)}</span>
+                  <span>{t(`ready.done.${item.id}`, words)}</span>
                 ) : (
                   <button
                     type="button"
-                    className="min-h-6 text-start text-link underline"
-                    onClick={() => onTab(item.tab, item.field)}
+                    className="min-h-6 text-start text-link underline max-lg:min-h-11"
+                    onClick={() => onOpen(item)}
                   >
-                    {t(`ready.missing.${item.id}`)}
+                    {t(`ready.missing.${item.id}`, words)}
                   </button>
                 )}
               </li>
             ))}
-            {/* Not counted: the search text is always the automatic one today. */}
-            <li className="flex items-start gap-2 text-sm text-fg-muted">
-              <span aria-hidden="true" className="mx-0.5 mt-1 size-3 shrink-0" />
-              <span>{t('ready.search-auto')}</span>
-            </li>
           </ul>
         </Card>
       </div>

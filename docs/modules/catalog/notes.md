@@ -152,6 +152,29 @@ The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 3.1
 Not built, with their items: search texts per language (`FE-20261223-brands-seo-per-language`) and
 a brand name per language (`FE-20261219-brands-translated-names`).
 
+## Brands upgrade: admin texts, search texts and focus point (PR 3.2, Dec 2026)
+
+Admin only, on the API of PR 3.1. In `apps/admin/src/brands`:
+
+- The brand page saves with one request, `PUT …/{id}/page`, with only the parts that changed
+  (`pageBodyOf` in `brand-form.ts`). A new brand is created with its content first and then saved
+  the same way; a refused second step keeps the page open and never creates the brand twice.
+- Translations tab (`brand-page-translations.tsx`, editor `brand-text-editor.tsx`): one row per
+  language of Settings › Languages, no language is written in the code. When they cannot be read
+  the stored texts show by code, read only, and the source text can still be changed.
+- `brand-texts.ts` keeps for each typed text the source text it was made from, and turns that into
+  the server's fingerprint at save. A text made from a source text of the same save goes without
+  one. «Still correct» is not offered while the source text has unsaved changes, because the API
+  can only name the saved one.
+- A language turned off while the page is open is refused as `not-writable`: the page reads the
+  languages again, puts that text back as stored and says so.
+- Search (SEO) tab: title, description, «Hide from search engines», in English letters; an empty
+  field means the automatic text. The header's focus point uses the slider's `FocusField`; the
+  frames (6:1 computer, 15:7 phone) follow the header's height on the site (`.br-cover` in
+  `apps/web`), so change `FRAMES` in `brand-header-focus.tsx` with it.
+- The list has the column Translations and the filter «Missing text in». A text that needs an
+  update is not missing, so the column and the filter can differ.
+
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);

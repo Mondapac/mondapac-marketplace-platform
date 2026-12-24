@@ -1,6 +1,7 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { BrandPage } from '../../../../../src/brands/brand-page.tsx';
+import { readBrandLanguages } from '../../../../../src/brands/read-brand-languages.ts';
 import { EDIT_PERMISSION, NAME_MAX, READ_PERMISSION } from '../../../../../src/brands/types.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { panelConfig } from '../../../../../src/server/config.ts';
@@ -38,6 +39,7 @@ export default async function NewBrandPage({
       </AdminShell>
     );
   }
+  const languages = await readBrandLanguages();
   return (
     <AdminShell session={gate.session} activeId="brands" title={title}>
       <BrandPage
@@ -46,6 +48,7 @@ export default async function NewBrandPage({
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}
         storefrontOrigin={panelConfig().storefrontOrigin ?? null}
+        languages={languages}
         fromName={fromName}
         initialTab={typeof params.tab === 'string' ? params.tab : null}
       />

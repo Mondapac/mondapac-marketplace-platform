@@ -5,11 +5,13 @@ import '../../app/globals.css';
 import { BrandPage } from '../../src/brands/brand-page.tsx';
 import { BrandsView } from '../../src/brands/brands-view.tsx';
 import type { BrandDetail } from '../../src/brands/types.ts';
+import { BRAND_LANGUAGES, BRAND_TEXT_PARTS } from '../brand-fixtures.ts';
 import { DuplicatesView } from '../../src/brands/duplicates-view.tsx';
 import { UnlinkedView } from '../../src/brands/unlinked-view.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const brand = (n: number, name: string, status: string, origin: string | null, extra = {}) => ({
+  ...BRAND_TEXT_PARTS,
   id: id(n),
   slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
   name,
@@ -34,6 +36,7 @@ const brand = (n: number, name: string, status: string, origin: string | null, e
   productCount: n % 3 === 0 ? 0 : 14 + n * 3,
   sellerCount: n % 3 === 0 ? 0 : 1 + (n % 4),
   aliasCount: n % 2,
+  translations: { done: n % 4, total: 3 },
   proposedBySellerName: null,
   mergedIntoName: null,
   ...extra,
@@ -147,7 +150,7 @@ window.fetch = ((input: string, init?: RequestInit) => {
     return Promise.resolve(
       new Response(JSON.stringify({ statusCode: 422, code: 'file.bad-shape' }), { status: 422 }),
     );
-  if (method === 'PUT' && path.endsWith('/aliases'))
+  if (method === 'PUT' && path.endsWith('/page'))
     return Promise.resolve(
       new Response(
         JSON.stringify({
@@ -221,6 +224,8 @@ window.fetch = ((input: string, init?: RequestInit) => {
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
 }) as typeof fetch;
 
+// `?lang=none`: the languages could not be read.
+const languages = q.get('lang') === 'none' ? null : BRAND_LANGUAGES;
 const duplicatesPage = q.get('view') === 'duplicates';
 // The brand page (brands v2 phase 2): a live brand with pictures, a proposal, and a new brand.
 const view = q.get('view');
@@ -232,6 +237,30 @@ const detail = {
   headerImageId: id(502),
   approvedBy: id(900),
   aliases: ['Al-Noor Foods', 'AL NOOR', 'Alnoor Foods Pty Ltd'],
+  texts: [
+    {
+      locale: 'fa',
+      summary: 'تولیدکنندهٔ خانوادگی خرما، ارده و شیرینی از غرب سیدنی.',
+      status: 'translated',
+      sourceFingerprint: BRAND_TEXT_PARTS.sourceFingerprint,
+      updatedAt: '2026-10-12T01:00:00.000Z',
+    },
+    {
+      locale: 'ar',
+      summary: 'شركة عائلية لصناعة التمور والحلويات في غرب سيدني.',
+      status: 'needs-update',
+      sourceFingerprint: 'b'.repeat(64),
+      updatedAt: '2026-10-02T01:00:00.000Z',
+    },
+    {
+      locale: 'fr',
+      summary: 'Fabricant familial de dattes et de douceurs.',
+      status: 'translated',
+      sourceFingerprint: BRAND_TEXT_PARTS.sourceFingerprint,
+      updatedAt: '2026-09-20T01:00:00.000Z',
+    },
+  ],
+  headerFocus: { x: 70, y: 40 },
   publishedProductCount: 148,
   sellerCount: 23,
   logo: { imageId: id(501), width: 256, height: 128 },
@@ -243,6 +272,7 @@ const proposal = {
     proposedBySellerName: 'Mira Foods',
   }),
   aliases: [],
+  texts: [],
   publishedProductCount: 0,
   sellerCount: 0,
   logo: null,
@@ -267,6 +297,7 @@ const brandPage =
       csrfToken="tok"
       zone="Australia/Brisbane"
       storefrontOrigin="https://shop.example"
+      languages={languages}
       initialTab={q.get('pt')}
     />
   ) : null;
@@ -295,6 +326,7 @@ createRoot(document.getElementById('root')!).render(
             marketId="AU"
             zone="Australia/Brisbane"
             storefrontOrigin="https://shop.example"
+            languages={languages}
           />
         ))}
     </main>

@@ -7,13 +7,14 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
+import { BRAND_LANGUAGES, BRAND_TEXT_PARTS } from '../../test/brand-fixtures.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 import { brandProblemOf } from './brand-errors.ts';
 import { addAlias, bodyOf, checkForm, EMPTY_FORM, fieldsOf } from './brand-form.ts';
 import { BrandsView } from './brands-view.tsx';
 import { DuplicatesView } from './duplicates-view.tsx';
 import { defaultTarget } from './merge-queue.tsx';
-import type { BrandRow, QueueBody, QueueBrand } from './types.ts';
+import type { BrandLanguage, BrandRow, QueueBody, QueueBrand } from './types.ts';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -23,6 +24,7 @@ vi.mock('next/navigation', () => ({
 const call = vi.mocked(callApi);
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const brand = (n: number, over: Partial<BrandRow> = {}): BrandRow => ({
+  ...BRAND_TEXT_PARTS,
   id: id(n),
   slug: `brand-${n}`,
   name: `Brand ${n}`,
@@ -91,6 +93,7 @@ const page = (items: BrandRow[]) => () =>
       productCount: 4,
       sellerCount: 2,
       aliasCount: 1,
+      translations: { done: 1, total: 3 },
       proposedBySellerName: null,
       mergedIntoName: null,
     })),
@@ -117,7 +120,7 @@ const lists = (active: BrandRow[] = [], draft: BrandRow[] = [], archived: BrandR
   }),
 });
 
-function mount(canEdit = true) {
+function mount(canEdit = true, languages: readonly BrandLanguage[] | null = BRAND_LANGUAGES) {
   granted = canEdit;
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
@@ -130,6 +133,7 @@ function mount(canEdit = true) {
         marketId="AU"
         zone="Australia/Brisbane"
         storefrontOrigin="https://shop.example"
+        languages={languages}
       />
     </NextIntlClientProvider>,
   );
@@ -325,6 +329,52 @@ describe('admin brands', () => {
     });
   });
 
+  it('shows how many translations are done, and filters by a missing language', async () => {
+    serve(lists([brand(1, { name: 'Saffron & Co' })], []));
+    mount();
+    expect(await screen.findByText('1 of 3')).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Translations' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(await screen.findByLabelText('Field'), {
+      target: { value: 'missingLocale' },
+    });
+    const value = screen.getByLabelText<HTMLSelectElement>('Value');
+    // Every language of the settings; a turned-off one is last and says so.
+    const names = [...value.options].map((option) => option.textContent);
+    expect(names.slice(-5)).toEqual([
+      'English',
+      'Persian',
+      'Arabic',
+      'Turkish',
+      'French (turned off)',
+    ]);
+    fireEvent.change(value, { target: { value: 'fa' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(
+        calls('GET', 'catalog/admin/brands?status=active')
+          .map(([, path]) => new URLSearchParams(path.split('?')[1]))
+          .at(-1)
+          ?.get('missingLocale'),
+      ).toBe('fa'),
+    );
+  });
+
+  it('asks for the languages again when the page has none, and has no such filter meanwhile', async () => {
+    serve({
+      ...lists([brand(1, { name: 'Saffron & Co' })], []),
+      'GET catalog/admin/brands/languages': refuse(503, 'brand.languages-unavailable'),
+    });
+    mount(true, null);
+    expect(await screen.findByText('Saffron & Co')).toBeTruthy();
+    expect(calls('GET', 'catalog/admin/brands/languages')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const field = await screen.findByLabelText<HTMLSelectElement>('Field');
+    const names = [...field.options].map((option) => option.textContent);
+    expect(names).toContain('Origin country');
+    expect(names).not.toContain('Missing text in');
+  });
+
   it('shows a dash that screen readers read as "Not set" for an empty origin', async () => {
     serve(lists([brand(1, { originCountry: null })]));
     mount();
@@ -366,7 +416,7 @@ describe('admin brands', () => {
     serve({
       ...lists(),
       'GET catalog/admin/brands?status=active': ok({
-        items: [{ ...brand(1), actions: [] }],
+        items: [{ ...brand(1), actions: [], translations: { done: 0, total: 0 } }],
         total: 40,
         page: 1,
         pageSize: 25,
@@ -891,6 +941,7 @@ describe('admin brands', () => {
                 productCount: 0,
                 sellerCount: 0,
                 aliasCount: 0,
+                translations: { done: 0, total: 0 },
                 proposedBySellerName: 'Mira Foods',
                 mergedIntoName: null,
               },

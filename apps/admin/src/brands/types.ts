@@ -9,6 +9,8 @@ export const API_BULK = 'catalog/admin/brands/bulk';
 export const DUPLICATES_PATH = '/catalog/brands/duplicates';
 export const API_QUEUE = 'catalog/admin/brands/merge-queue';
 export const API_BRAND_IMAGES = 'catalog/admin/brands/images';
+/** The languages a brand's short description may have (the languages module, never a fixed list). */
+export const API_BRAND_LANGUAGES = 'catalog/admin/brands/languages';
 export const NEW_BRAND_PATH = '/catalog/brands/new';
 /** The brand page (brands v2 phase 2). */
 export const brandPath = (id: string): string => `/catalog/brands/${id}`;
@@ -20,16 +22,66 @@ export const SOURCE_PAGE_SIZE = 50;
 export const NAME_MAX = 120;
 export const SUMMARY_MAX = 1000;
 export const ALT_MAX = 200;
+export const SEO_TITLE_MAX = 60;
+export const SEO_DESCRIPTION_MAX = 160;
 export const ALIAS_MAX = 20;
 export const MERGE_SOURCES_MAX = 10;
 
 export type BrandStatus = 'draft' | 'active' | 'archived';
 
+/** One language of `GET catalog/admin/brands/languages`, the Market's default first. */
+export interface BrandLanguage {
+  readonly code: string;
+  /** Null when the language registry does not list it. */
+  readonly nativeName: string | null;
+  readonly englishName: string | null;
+  readonly direction: 'ltr' | 'rtl' | null;
+  readonly state: 'draft' | 'published' | 'turned-off';
+  readonly isDefault: boolean;
+  /** Whether a text may be saved in it now. */
+  readonly writable: boolean;
+}
+
+/** One stored translation of the short description. A language without one has no entry. */
+export interface BrandText {
+  readonly locale: string;
+  readonly summary: string;
+  readonly status: 'translated' | 'needs-update';
+  readonly sourceFingerprint: string;
+  readonly updatedAt: string;
+}
+
+/** Up-to-date translations of the languages texts are written in, the source not counted. */
+export interface BrandTranslationCounts {
+  readonly done: number;
+  readonly total: number;
+}
+
+/** The search texts, in English; null is the automatic text. */
+export interface BrandSeo {
+  readonly title: string | null;
+  readonly description: string | null;
+  readonly noindex: boolean;
+}
+
+/** The point of the header picture that stays in view, in whole percent. */
+export interface BrandFocus {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface BrandRow {
   readonly id: string;
   readonly slug: string;
   readonly name: string;
+  /** The short description in the language `summaryLocale`: the source text of the translations. */
   readonly summary: string | null;
+  readonly summaryLocale: string;
+  readonly summaryChangedAt: string | null;
+  /** Which source text this is, made by the server and sent back with a translation of it. */
+  readonly sourceFingerprint: string;
+  readonly seo: BrandSeo;
+  readonly headerFocus: BrandFocus;
   readonly originCountry: string | null;
   readonly logoImageId: string | null;
   readonly logoAlt: string | null;
@@ -91,6 +143,7 @@ export interface BrandListRow extends BrandRow {
   readonly productCount: number;
   readonly sellerCount: number;
   readonly aliasCount: number;
+  readonly translations: BrandTranslationCounts;
   /** The store name of the proposing seller, when known. */
   readonly proposedBySellerName: string | null;
   readonly mergedIntoName: string | null;
@@ -122,6 +175,8 @@ export const previewUrl = (slot: BrandSlot, imageId: string): string =>
 
 /** `GET catalog/admin/brands/{id}`: the brand with what its page shows. */
 export interface BrandDetail extends BrandRow {
+  readonly texts: readonly BrandText[];
+  readonly translations: BrandTranslationCounts;
   readonly aliases: readonly string[];
   readonly publishedProductCount: number;
   readonly sellerCount: number;
@@ -131,8 +186,8 @@ export interface BrandDetail extends BrandRow {
   readonly mergedIntoName: string | null;
 }
 
-/** `PUT catalog/admin/brands/{id}/aliases`. */
-export interface AliasesAnswer {
+/** `PUT catalog/admin/brands/{id}/page`: every part of the page, saved together. */
+export interface PageSaveAnswer {
   readonly brand: BrandRow;
   readonly aliases: readonly string[];
   readonly added: number;

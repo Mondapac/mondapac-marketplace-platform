@@ -22,8 +22,10 @@ import {
   DUPLICATES_PATH,
   NEW_BRAND_PATH,
   UNLINKED_PATH,
+  type BrandLanguage,
   type QueueBody,
 } from './types.ts';
+import { useBrandLanguages } from './use-brand-languages.ts';
 
 /**
  * The brands of the platform (shared by every Market): one list (Active, Proposed, Archived, All; a
@@ -42,6 +44,7 @@ export function BrandsView({
   marketId,
   zone,
   storefrontOrigin,
+  languages: readLanguages,
 }: {
   /** The page's h1; the header buttons sit in its row. */
   readonly title: string;
@@ -54,7 +57,10 @@ export function BrandsView({
   readonly zone: string;
   /** The storefront's origin for «View on site», or null. */
   readonly storefrontOrigin: string | null;
+  /** The Market's languages as read on the server; null when they could not be read. */
+  readonly languages: readonly BrandLanguage[] | null;
 }) {
+  const { languages } = useBrandLanguages(readLanguages, true);
   const t = useTranslations('brands');
   const [duplicates, setDuplicates] = useState<number | null>(null);
   const [unlinked, setUnlinked] = useState<number | null>(null);
@@ -158,6 +164,7 @@ export function BrandsView({
         onOpen={setDialog}
         canEdit={canEdit}
         storefrontOrigin={storefrontOrigin}
+        languages={languages}
         headerAction={actions}
         dialogs={
           <>

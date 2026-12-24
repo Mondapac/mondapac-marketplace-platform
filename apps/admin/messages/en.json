@@ -17296,7 +17296,8 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "unavailable": "The service is unavailable. Nothing was saved. Try again in a moment.",
       "unknown": "Something went wrong. Nothing was saved.",
-      "alias-limit": "A brand has at most 20 other spellings. Remove one first."
+      "alias-limit": "A brand has at most 20 other spellings. Remove one first.",
+      "language-off": "A language was turned off in Settings › Languages, so its text was not saved and is back as it was. Save again to save the rest."
     },
     "more": "Load more",
     "more-error": "More brands could not be loaded. Try again.",
@@ -17365,7 +17366,9 @@
         "alt-required": "Describe the logo.",
         "alt-long": "The description is too long (200 characters at most).",
         "refused": "The server did not accept this value.",
-        "blocked-term": "This text has a word that is not allowed. Change the wording."
+        "blocked-term": "This text has a word that is not allowed. Change the wording.",
+        "seo-long": "The text is too long for a search result.",
+        "english-only": "Write this in English letters only."
       },
       "reload": "Reload"
     },
@@ -17479,13 +17482,15 @@
           "onlyWithoutLogo": "Logo",
           "onlyWithoutProducts": "Products",
           "onlyProposedBySellers": "Proposed by",
-          "created": "Created"
+          "created": "Created",
+          "missingLocale": "Missing text in"
         },
         "value": {
           "onlyWithoutLogo": "Missing",
           "onlyWithoutProducts": "None published",
           "onlyProposedBySellers": "A seller"
-        }
+        },
+        "turned-off": "{language} (turned off)"
       },
       "sort": {
         "by": "Sort by",
@@ -17516,6 +17521,7 @@
         "products": "Products",
         "sellers": "Sellers",
         "aliases": "Other spellings",
+        "translations": "Translations",
         "origin": "Origin",
         "status": "Status",
         "updated": "Updated"
@@ -17592,7 +17598,8 @@
         "onlyWithoutLogo": "Without logo",
         "onlyWithoutProducts": "No products",
         "onlyProposedBySellers": "From sellers"
-      }
+      },
+      "translations": "{done} of {total}"
     },
     "page": {
       "title-new": "New brand",
@@ -17663,7 +17670,6 @@
       "archived": "This brand is archived. It cannot be changed.",
       "merged": "This brand was merged into {name}. It cannot be changed.",
       "reload": "Show the latest version",
-      "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again.",
       "tabs": "Brand page sections",
       "tab": {
         "details": "Details",
@@ -17676,12 +17682,65 @@
       "tab-unsaved": ", unsaved changes",
       "tab-errors": "{count, plural, one {, # mistake} other {, # mistakes}}",
       "translations": {
-        "source-language": "English",
-        "source": "Source",
-        "help": "The site shows this text in every language."
+        "help": "Languages come from Settings › Languages. A new language shows here as Missing.",
+        "languages-failed": "Languages could not be loaded",
+        "languages-failed-help": "The saved translations are shown to read only. The other sections work.",
+        "languages-loading": "Loading…",
+        "search": "Search languages",
+        "filters": "Show only",
+        "filter-count": "{status} ({count})",
+        "table": "Short description by language",
+        "col": {
+          "language": "Language",
+          "text": "Short description",
+          "status": "Status",
+          "changed": "Changed",
+          "action": "Action"
+        },
+        "status": {
+          "source": "Source",
+          "translated": "Translated",
+          "missing": "Missing",
+          "needs-update": "Needs update"
+        },
+        "default": "Default",
+        "draft-language": "Draft language",
+        "source-text": "Source text",
+        "no-text": "No text yet",
+        "has-mistake": "Has a mistake",
+        "no-match": "No language matches.",
+        "turned-off": "Turned off ({count})",
+        "turned-off-help": "This language is turned off in Settings › Languages. Its text is kept and cannot be changed.",
+        "edit": "Edit",
+        "add": "Add",
+        "view": "View",
+        "edit-name": "Edit {language}",
+        "add-name": "Add {language}",
+        "view-name": "View {language}",
+        "will-need-update": "{count, plural, one {# translation} other {# translations}} will need an update.",
+        "editor": "Short description",
+        "close": "Close",
+        "source-of": "Source text ({language})",
+        "changed": "Changed",
+        "no-source": "No text yet.",
+        "source-changed": "The {language} text changed after this translation was made.",
+        "source-unsaved": "The {language} text has unsaved changes. Save the page first, then you can keep this translation as it is.",
+        "source-help": "The other languages are translated from this text.",
+        "field": "Short description in {language}",
+        "counter": "{count} / {max}",
+        "still-correct": "Still correct",
+        "confirmed": "Marked as correct. Save the page to keep it.",
+        "done": "Done",
+        "done-next": "Done and next missing"
       },
       "seo": {
-        "automatic": "The site makes the search title and description from the brand name and its short description. Roughly how a search result looks:",
+        "help": "In English only: the site has one address for every language. Leave a field empty for the automatic text.",
+        "title": "Search title",
+        "description": "Search description",
+        "noindex": "Hide from search engines",
+        "noindex-help": "Buyers still find the brand on the site. Google and others are asked to leave its page out.",
+        "preview": "Preview in Google",
+        "preview-hidden": "Hidden: the page will not show in search results.",
         "no-name": "Brand name",
         "no-description": "No short description yet."
       },
@@ -17693,16 +17752,19 @@
         "count": "{done} of {total} done",
         "short": "Ready: {done} of {total}",
         "see-missing": "See what’s missing",
-        "search-auto": "Search text: automatic",
         "done": {
           "logo": "Logo",
           "header": "Header image",
-          "description": "English description"
+          "description": "{known, select, yes {{language} description} other {Short description}}",
+          "translations": "Translations: {done} of {total}",
+          "search": "Search title"
         },
         "missing": {
           "logo": "No logo yet",
           "header": "No header image yet",
-          "description": "No English description yet"
+          "description": "{known, select, yes {No {language} description yet} other {No short description yet}}",
+          "translations": "Translations: {done} of {total}",
+          "search": "Search title not set (automatic text used)"
         }
       },
       "header": {
@@ -17712,6 +17774,19 @@
         "copy-link": "Copy link to brand page",
         "copied": "Link copied.",
         "copy-failed": "The link could not be copied."
+      },
+      "created-rest-left": "The brand was created. The rest of the page is not saved yet: fix it and save again.",
+      "tab-translations": "Translations {done} of {total}",
+      "focus": {
+        "label": "Point that stays in view",
+        "help": "Click the picture, or focus the ring and use the arrow keys (Shift moves it further). Solid frame: computer. Dashed frame: phone.",
+        "frames": "Solid frame: computer. Dashed frame: phone.",
+        "x": "From the left (%)",
+        "y": "From the top (%)",
+        "preview": {
+          "computer": "On a computer",
+          "phone": "On a phone"
+        }
       }
     },
     "unlinked": {

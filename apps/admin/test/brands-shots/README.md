@@ -21,3 +21,8 @@ with a mistake, the phone menus, Merge into… with the shared brand picker, Dup
 build, run
 
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/upgrade-shots.mjs <out-dir>
+
+Brands upgrade PR 3.2 (the Translations tab and its editor, Search (SEO), the point of the header
+picture, the list's Translations column and «Missing text in» filter): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/texts-shots.mjs <out-dir>

@@ -330,6 +330,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // queue. One brand is not read by the panel: the list rows carry the version a change needs.
     'catalog/admin/brands',
     'catalog/admin/brands/merge-queue',
+    // The languages a brand text may have, with names and direction (brands upgrade 3.2).
+    'catalog/admin/brands/languages',
     // Brand names sellers typed that match no brand (brands v2 phase 3; query: `view`,
     // `onlyFromSeveralSellers`, `q`, `sort`, `direction`, `page`, `pageSize`, `paging`) and their
     // export as a file.
@@ -1295,6 +1297,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/brands/:id',
     // The whole list of a brand's other spellings, with the version seen (brands v2 phase 2).
     'catalog/admin/brands/:id/aliases',
+    // The brand page's one save: content, translations, search texts, focus point and spellings
+    // with one version (brands upgrade 3.1 and 3.2).
+    'catalog/admin/brands/:id/page',
     // The whole content of a business activity, with the version seen (catalog).
     'catalog/admin/business-activities/:id',
     // The whole content of a product tag, with the version seen (catalog topics).
@@ -2481,6 +2486,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'onlyWithoutLogo',
     'onlyWithoutProducts',
     'onlyProposedBySellers',
+    'missingLocale',
     'ids',
     'search',
     'afterId',
@@ -2730,6 +2736,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'onlyWithoutLogo',
     'onlyWithoutProducts',
     'onlyProposedBySellers',
+    'missingLocale',
     'q',
   ],
   'catalog/admin/reports/products-missing-details/export': [
@@ -2788,6 +2795,8 @@ const DIET_REVIEW_REASON =
 const DIET_REVIEW_REASONS_LIST = new RegExp(`^${DIET_REVIEW_REASON}(,${DIET_REVIEW_REASON}){0,6}$`);
 /** An instant as the API takes it: ISO 8601 date and time with a zone (`Z` or an offset). */
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/;
+/** A language code of the Brands filter «Missing text in…», as the API reads it. */
+const BRAND_LOCALE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 /** At most 200 ids, the cap of a selection. */
 const UUID_LIST_200 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i;
@@ -3898,6 +3907,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     onlyWithoutLogo: /^(true|false)$/,
     onlyWithoutProducts: /^(true|false)$/,
     onlyProposedBySellers: /^(true|false)$/,
+    missingLocale: BRAND_LOCALE,
     // eslint-disable-next-line no-control-regex -- the control characters are what it refuses
     q: /^[^\u0000-\u001f\u007f]{1,100}$/u,
   },
@@ -4111,6 +4121,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     onlyWithoutLogo: /^(true|false)$/,
     onlyWithoutProducts: /^(true|false)$/,
     onlyProposedBySellers: /^(true|false)$/,
+    // A language code: brands with no short description in it.
+    missingLocale: BRAND_LOCALE,
     // The names and logos of brands a form holds.
     ids: LOOKUP_IDS,
     limit: /^[0-9]{1,3}$/,
@@ -4910,6 +4922,8 @@ const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 /** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
 const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
+/** A brand's page: its short description in every language, 1,000 characters each (catalog). */
+const BRAND_PAGE_PATH = /^catalog\/admin\/brands\/[0-9a-f-]{36}\/page$/i;
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
 /**
  * A category image (categories C3c) is a picture of at most 4 MiB as base64 (about 5.6 MB). The API
@@ -4971,6 +4985,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && EMAIL_CHANGE_PATH.test(target)) return MAX_EMAIL_CHANGE_BODY_BYTES;
   if (method === 'PUT' && BLOG_DRAFT_PATH.test(target)) return MAX_BLOG_DRAFT_BYTES;
   if (method === 'PUT' && PAGE_LAYOUT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'PUT' && BRAND_PAGE_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && target === FOOTER_DRAFT_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && SITE_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'PUT' && MEGA_MENU_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;

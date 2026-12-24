@@ -33,6 +33,8 @@ export interface BrandProblem {
   readonly key: string;
   /** The brand changed or vanished meanwhile: the list is read again. */
   readonly reload: boolean;
+  /** A text was refused because its language was turned off: the languages are read again. */
+  readonly languageOff: boolean;
   /** Live brands the name looks like (`brand.near-duplicate`, `brand.alias-taken`). */
   readonly similar: readonly string[];
   /** The same brands with their ids, for a link to each (the brand page). */
@@ -57,11 +59,16 @@ function othersOf(failure: ApiFailure): readonly { readonly id: string; readonly
 }
 
 export function brandProblemOf(failure: ApiFailure): BrandProblem {
-  const named = BY_CODE[failure.code];
+  // A text in a language that was turned off after the page was opened (the page save).
+  const languageOff = (failure.details?.fields ?? []).some(
+    (field) => field.path.startsWith('texts.') && field.code === 'not-writable',
+  );
+  const named = languageOff ? 'language-off' : BY_CODE[failure.code];
   const key = named ?? (failure.status === 0 || failure.status >= 500 ? 'unavailable' : 'unknown');
   return {
     key: `brands.error.${key}`,
     reload: key === 'gone' || key === 'stale',
+    languageOff,
     similar: othersOf(failure).map((brand) => brand.name),
     others: othersOf(failure),
     fields: (failure.details?.fields ?? []).map((field) => field.path),
