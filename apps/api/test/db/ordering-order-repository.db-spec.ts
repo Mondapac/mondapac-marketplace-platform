@@ -5,7 +5,12 @@ import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { markDelivered, markShipped } from '../../src/modules/ordering/domain/order';
-import type { OrderState, SellerOrder } from '../../src/modules/ordering/domain/order';
+import type {
+  FreeDeliveryReason,
+  OrderState,
+  SellerOrder,
+} from '../../src/modules/ordering/domain/order';
+import { FREE_DELIVERY_REASONS } from '../../src/modules/promotions/domain/calculation/types';
 import type {
   OrderFilter,
   SellerOrderFilter,
@@ -932,6 +937,24 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         [order.id],
       ),
     ).toBeNull();
+  });
+
+  it('allows the same free delivery reasons in promotions, in ordering and in the CHECK', async () => {
+    // A Record needs every ordering reason and refuses any other, so this list cannot drift from the type.
+    const orderingReasons: Record<FreeDeliveryReason, true> = {
+      threshold: true,
+      offer: true,
+      both: true,
+    };
+    const { rows } = await owner.query<{ definition: string }>(
+      `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+       WHERE conname = 'seller_orders_free_delivery_reason_check'
+         AND conrelid = 'ordering.seller_orders'::regclass`,
+    );
+    const inCheck = [...rows[0]!.definition.matchAll(/'([^']+)'::text/g)].map((match) => match[1]);
+    const promotions = [...FREE_DELIVERY_REASONS].sort();
+    expect(Object.keys(orderingReasons).sort()).toEqual(promotions);
+    expect(inCheck.sort()).toEqual(promotions);
   });
 
   it('takes a free delivery reason only of its list, and only with a delivery discount (delivery cost report PR 1.1)', async () => {

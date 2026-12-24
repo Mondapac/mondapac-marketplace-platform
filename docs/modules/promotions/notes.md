@@ -510,6 +510,7 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   without a delivery discount and on older orders (nothing is backfilled; the report says "Not recorded"). It is a
   label for reports: it changes no amount, is not part of the redemption's comparison, and no API answers it yet.
   Free delivery of a membership adds its value to `FREE_DELIVERY_REASONS`, ordering's `FreeDeliveryReason` and the CHECK.
+  A report names `offer` "offer or code", since it covers both.
 - **Redeem** runs after the order is stored, up to 3 times on `conflict.retry`. Any other failure cancels the
   order with `discount-changed` (stock released, `OrderCancelled` emitted): a changed quote or a released order
   re-prices and answers `ordering.price-changed` with the new total; nothing is charged.
