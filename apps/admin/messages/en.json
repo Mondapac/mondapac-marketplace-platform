@@ -26697,7 +26697,9 @@
       "catalog-products": {
         "title": "Products",
         "about": "Every product in this Market's catalogue. Open one to see its versions, offers and details.",
-        "good": [],
+        "good": [
+          "The Brand filter finds the products of one brand, those with no brand typed, and those whose typed brand is not linked yet."
+        ],
         "related": [
           {
             "label": "Catalogue requests",
@@ -26816,7 +26818,9 @@
         "good": [
           "The Products column counts published products in this Market.",
           "A merge can be undone for 30 days, from the message after it or from either brand’s page.",
-          "Archive asks what happens to the brand’s products. An archived brand can be restored."
+          "Archive asks what happens to the brand’s products. An archived brand can be restored.",
+          "In Proposed, the Similar column names the live brand nearest to each proposal.",
+          "The Missing text in filter finds brands with no short description in a language."
         ],
         "related": [
           {
@@ -26842,12 +26846,16 @@
       },
       "catalog-brands-brandId": {
         "title": "Brand page",
-        "about": "One brand: its name and page address, country of origin, logo and header image, and the other spellings sellers type for it. Save applies every change at once.",
+        "about": "One brand, in tabs: its details, pictures, short description in each language, search texts, other spellings and history. Save applies the changes of every tab at once.",
         "good": [
           "The page address of a live brand does not change, so links keep working.",
           "Adding a spelling links published products whose brand was typed that way.",
           "The logo needs a short description for screen readers.",
-          "The Status card and History offer Undo for a merge while there is time."
+          "The Status card and History offer Undo for a merge while there is time.",
+          "When the source text changes, its translations show Needs update. Buyers still see them until you change them.",
+          "Empty search texts mean the automatic ones. Hide from search engines keeps the page on the site.",
+          "The point you set on the header image stays in view on computers and phones.",
+          "On a proposal, check Similar brands first. Use this brand joins the proposal to a live one."
         ],
         "related": [
           {
@@ -28022,8 +28030,11 @@
       },
       "catalog-brands-unlinked": {
         "title": "Unlinked brand names",
-        "about": "Brand names sellers typed on published products that match no brand. Link a name to a brand (its spellings become aliases and the products get the brand), create a brand from it, or ignore it.",
-        "good": [],
+        "about": "Brand names sellers typed on published products that match no brand. Link a name to a brand (its spellings are added to that brand and the products get it), create a brand from it, or ignore it.",
+        "good": [
+          "View products in the row menu opens every product with that name. It can show more than the Products column, which counts published products only.",
+          "Archiving a brand and leaving its products without one brings their typed names here."
+        ],
         "related": [
           {
             "label": "Brands",
