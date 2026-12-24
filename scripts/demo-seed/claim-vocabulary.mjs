@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Demo stand-in until the certification types can be created through the application: writes the
-// claim vocabulary of the AU Market (halal, kosher, vegan and organic with their terms), because
+// claim vocabulary of the AU Market (halal, kosher and vegan with their terms), because
 // catalog refuses every product text, category name and attribute name while a Market has no
 // published certification type (fail closed, certification design 8.1). Run it after
 // `pnpm db:migrate`; the operational test data loader (scripts/ops-data) runs it once the worker's
 // certification seed job has written the codes of config/certification-seed.
 //
 //   node scripts/demo-seed/claim-vocabulary.mjs
+//
+// Organic is not written here: it comes from config/certification-seed only.
 //
 // Local PostgreSQL only (guard.mjs). Idempotent: a type that exists is left as it is, also one
 // that the worker's seed job writes while this runs.
@@ -199,17 +201,6 @@ const TYPES = [
     name: 'Vegan',
     description: 'Declared vegan by the seller.',
     terms: ['vegan'],
-  },
-  {
-    code: 'organic',
-    mode: 'THIRD_PARTY_DOCUMENT',
-    registry: true,
-    document: true,
-    expiry: true,
-    icon: 'organic',
-    name: 'Organic',
-    description: 'Certified organic by an accepted certifying body.',
-    terms: ['organic', 'certified organic'],
   },
 ];
 

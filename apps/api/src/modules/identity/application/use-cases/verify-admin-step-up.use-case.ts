@@ -8,7 +8,7 @@ import {
   type UseCaseGate,
 } from '../../../../platform/authz';
 import { AdminStepUpRefusedAudit, AdminStepUpVerifiedAudit } from '../../domain/audit';
-import { STEP_UP_ACTION_KEYS, stepUpAudienceOf } from '../../domain/step-up';
+import { STEP_UP_ACTION_KEYS, stepUpAudienceOf, stepUpSubjectProblem } from '../../domain/step-up';
 import { spendCode } from '../second-factor/code-check';
 import {
   codeField,
@@ -23,6 +23,8 @@ import type { StepUpRepository } from '../ports/step-up.repository';
 
 export interface VerifyAdminStepUpInput extends FactorCodeInput {
   readonly actionKey: string;
+  /** The one subject the code is for: required by an action that binds one, refused by others. */
+  readonly subject?: string;
 }
 
 export interface VerifyAdminStepUpOutput {
@@ -51,8 +53,10 @@ type AdminStepUpKey = (typeof STEP_UP_ACTION_KEYS)[number];
  * wrong ones). In the unit that spends it the session gets a proof for this action only, and
  * `identity.admin-step-up.verified` is audited; a wrong code is audited
  * `identity.admin-step-up.refused` in the unit that counts it; `RequireStepUp` accepts the proof for
- * `STEP_UP_PROOF_MINUTES`. An acting-as session is refused. Refusals: `step-up.action-unknown`
- * (not a registered admin action), `second-factor.invalid`, `second-factor.locked`,
+ * `STEP_UP_PROOF_MINUTES`. For an action that binds a subject the proof covers the given subject
+ * alone, and a missing, malformed or uncalled-for subject is refused before the code is spent. An
+ * acting-as session is refused. Refusals: `step-up.action-unknown` (not a registered admin action),
+ * `validation.failed`, `second-factor.invalid`, `second-factor.locked`,
  * `second-factor.unavailable` (no active two-step).
  */
 export class VerifyAdminStepUp extends UseCase<
@@ -99,6 +103,11 @@ export class VerifyAdminStepUp extends UseCase<
       return err({ code: 'step-up.action-unknown' });
     }
     const actionKey = action.key as AdminStepUpKey;
+    const subject = input.subject;
+    const problem = stepUpSubjectProblem(action, subject);
+    if (problem !== null) {
+      return err({ code: 'validation.failed', fields: [{ path: 'subject', code: problem }] });
+    }
     const presented = codeField(input?.code, true);
     if (!presented.ok) return presented;
     const throttle = this.deps.policy.secondFactorThrottle(market);
@@ -117,7 +126,7 @@ export class VerifyAdminStepUp extends UseCase<
         );
       },
       succeed: async ({ account, now }) => {
-        await this.deps.stepUp.recordProof(market, sessionId, actionKey, now);
+        await this.deps.stepUp.recordProof(market, sessionId, actionKey, now, subject);
         await this.deps.audit.record(
           context,
           AdminStepUpVerifiedAudit.entry(account.state.id, { after: { sessionId, actionKey } }),

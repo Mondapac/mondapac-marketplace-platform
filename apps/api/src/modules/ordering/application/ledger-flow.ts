@@ -1,6 +1,7 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { ledgerLineAmount } from '../domain/discounts';
+import { LedgerMarked } from '../domain/events';
 import type { OrderingDependencies } from './checkout-flow';
 import type { SellerOrderRecord } from './ports/order.repository';
 import type { RefundForLedger } from './ports/refund.repository';
@@ -52,6 +53,27 @@ function paidFacts(record: SellerOrderRecord) {
   };
 }
 
+/** In the unit that marks: {@link LedgerMarked}, once per seller order and per refund. */
+async function publishMark(
+  deps: OrderingDependencies,
+  context: CallContext,
+  marked: {
+    readonly orderId: Id<'Order'>;
+    readonly sellerOrderId: Id<'SellerOrder'>;
+    readonly refundId: Id<'Refund'> | null;
+  },
+): Promise<void> {
+  const markId = deps.ids.next<'LedgerMark'>();
+  await deps.outbox.append(context, [
+    LedgerMarked.record({
+      aggregateId: markId,
+      aggregateVersion: 1,
+      occurredAt: deps.clock.now(),
+      payload: { markId, ...marked },
+    }),
+  ]);
+}
+
 /** `record-ledger`: writes up to 20 paid seller orders into the seller ledger. */
 export async function recordLedger(
   deps: OrderingDependencies,
@@ -87,7 +109,14 @@ export async function recordLedger(
       continue;
     }
     await deps.unitOfWork.run<true, never>(context.market, async () => {
-      await deps.orders.markLedgerRecorded(context.market, record.sellerOrder.id);
+      const { orderId, sellerOrder } = record;
+      if (await deps.orders.markLedgerRecorded(context.market, sellerOrder.id)) {
+        await publishMark(deps, context, {
+          orderId,
+          sellerOrderId: sellerOrder.id,
+          refundId: null,
+        });
+      }
       return ok(true as const);
     });
     recorded += 1;
@@ -136,10 +165,12 @@ export async function recordRefundLedger(
       stuck.push({ refundId, attempts: counted.value, code });
     }
   };
-  const handled = async (refundId: Id<'Refund'>) => {
+  const handled = async ({ id: refundId, orderId, sellerOrderId }: RefundForLedger['refund']) => {
     const at = deps.clock.now();
     await deps.unitOfWork.run<true, never>(context.market, async () => {
-      await deps.refunds.markLedgerRecorded(context.market, refundId, at);
+      if (await deps.refunds.markLedgerRecorded(context.market, refundId, at)) {
+        await publishMark(deps, context, { orderId, sellerOrderId, refundId });
+      }
       return ok(true as const);
     });
     recorded += 1;
@@ -148,7 +179,7 @@ export async function recordRefundLedger(
     const { refund } = item;
     // A seller order that never reached the ledger has nothing to reverse.
     if (item.sellerOrderLedgerState === 'not-applicable') {
-      await handled(refund.id);
+      await handled(refund);
       continue;
     }
     if (item.sellerOrderLedgerState !== 'recorded' || refund.settledAt === null) continue;
@@ -161,7 +192,7 @@ export async function recordRefundLedger(
     // strict about any other line it cannot find.
     const lines = refund.lines.filter((line) => !item.freeLines.has(line.orderLineId));
     if (lines.length === 0 && refund.shipping === null) {
-      await handled(refund.id);
+      await handled(refund);
       continue;
     }
     const done = await deps.commission.recordRefund(context, {
@@ -192,7 +223,7 @@ export async function recordRefundLedger(
       await refuse(refund.id, done.error.code);
       continue;
     }
-    await handled(refund.id);
+    await handled(refund);
   }
   return ok({ recorded, failed, stuck });
 }

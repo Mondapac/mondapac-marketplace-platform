@@ -617,6 +617,9 @@ issuer reference). Issuers: see the next note. Seeded revisions carry the
 nil UUID as `author_account_id` (the column is NOT NULL and the seed has no account). ZZ types:
 `qorvane` (document, expiry, issuer registry) and `zedpure` (active `SELF_DECLARATION`, auto-approve).
 
+**Amended 2026-12-24.** AU also seeds Organic, active, in the shape of Halal (THIRD_PARTY_DOCUMENT,
+registry, document, expiry, `SELLER_REQUIRED`), with the terms `organic` and `certified organic`.
+
 **Issuers, as built (2026-12-24).** `SeedCertificationIssuers` (`certification.seed-certification-issuers`,
 rule `system`) runs in the same job, after the types and also when the types were refused. Its files
 are `config/certification-issuer-seed/<MARKET>.json` (README there) and

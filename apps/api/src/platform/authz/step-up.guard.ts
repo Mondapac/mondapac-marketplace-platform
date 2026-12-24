@@ -47,9 +47,20 @@ export interface ConsumedStepUp {
  * left, `second-factor.enrolment-required`, `access.denied`, `access.unavailable`). Fail closed:
  * on any refusal the caller returns `err`, so its unit commits nothing. Two units with one proof
  * are serialised on the proof's row and exactly one gets it.
+ *
+ * `subject` is for an action declared `subjectBound`, and required there: an opaque name of the one
+ * thing the change is about, as the panel presented it with the code (for example
+ * `<record id>:<version>`; the form is `STEP_UP_SUBJECT` of `identity`). Build it from the record
+ * the unit has read, never from the request, so a changed version needs a new code. A proof of
+ * another subject answers `second-factor.required`. Leaving it out there, giving one for any other
+ * action, or a malformed one is a coding error and answers `access.unavailable`.
  */
 export interface StepUpProofConsumer {
-  consume(context: CallContext, actionKey: string): Promise<Result<ConsumedStepUp, StepUpRefusal>>;
+  consume(
+    context: CallContext,
+    actionKey: string,
+    subject?: string,
+  ): Promise<Result<ConsumedStepUp, StepUpRefusal>>;
 }
 
 /** What `identity` exports; `AuthzModule` binds it to {@link STEP_UP_CHECK}. */
@@ -83,7 +94,8 @@ const STATUS: Readonly<Record<string, number>> = {
  * - An admin action (`audience: 'admin'`): always required for an admin session, refused for any
  *   other caller. The admin panel verifies with `POST identity/admin/step-up/verify`.
  *
- * An unregistered key answers `503 access.unavailable`; an acting-as session is refused. Put it
+ * An unregistered key, and an action that binds a subject (its use case alone can check it),
+ * answers `503 access.unavailable`; an acting-as session is refused. Put it
  * on the route of the action, never on a read.
  */
 export const RequiresStepUp = (actionKey: string): MethodDecorator & ClassDecorator =>

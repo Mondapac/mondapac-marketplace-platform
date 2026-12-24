@@ -62,6 +62,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/seller/list/counts',
     'promotions/seller/list/export',
     'promotions/seller/form-options',
+    // The shared campaigns a seller may join and what it receives from a sale in one (PR 0.7).
+    'promotions/seller/campaigns',
+    'promotions/seller/payout-preview',
     // The Offer list (list mode: tabs, search, filters, sort and page; the API validates every value).
     'catalog/seller/offers',
     // The Offers export (file): the list's selector, the format, the columns and the selected ids.
@@ -284,6 +287,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   PUT: [
+    // Join a shared campaign, or leave it before it starts (marketing plan PR 0.7).
+    'promotions/seller/campaigns/:id/opt-in',
     // A saved filter of a generic seller list: its name and who can use it (lists).
     'lists/seller/saved-filters/:id',
     // A saved view of the order list: its name (ordering).
@@ -561,6 +566,13 @@ const QUERY_KEYS: Readonly<Record<string, Readonly<Record<string, RegExp | null>
     paging: /^(pages|prev-next)$/,
   },
   'promotions/seller/list/counts': OWN_DISCOUNT_FILTERS,
+  // One unit at a price in a shared campaign; `discountBps` of the API is not used by the panel.
+  'promotions/seller/payout-preview': {
+    priceMinor: /^[1-9][0-9]{0,12}$/,
+    promotionId: UUID,
+    offerId: UUID,
+    variantId: UUID,
+  },
   // The Discounts export: the ids of the ticked rows (at most 200) or the list's selector.
   'promotions/seller/list/export': {
     ...OWN_DISCOUNT_SELECTOR,

@@ -154,14 +154,12 @@ function Row({
       </a>
     );
   return (
-    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-2">
+    <li className="col-span-full grid min-h-12 grid-cols-subgrid items-center py-2">
       {name}
       <span className="text-end font-semibold tabular-nums">
         {row.state.kind === 'ok' ? new Intl.NumberFormat(locale).format(row.state.count) : ''}
       </span>
-      <span className="min-w-24 justify-self-end">
-        {text === '' ? null : <Badge tone={tone}>{text}</Badge>}
-      </span>
+      <span className="min-w-24">{text === '' ? null : <Badge tone={tone}>{text}</Badge>}</span>
     </li>
   );
 }
@@ -237,7 +235,8 @@ export function WorkQueueCard({
             <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-secondary">
               {labels.mostUrgent}
             </h3>
-            <ul className="divide-y divide-line">
+            {/* The rows share the columns of the list, so the numbers stand under each other. */}
+            <ul className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3 divide-y divide-line">
               {shown.map((row) => (
                 <Row key={row.key} row={row} labels={labels} locale={locale} now={now} />
               ))}

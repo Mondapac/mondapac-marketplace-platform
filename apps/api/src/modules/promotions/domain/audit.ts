@@ -139,7 +139,12 @@ export const CoFundingOptInChanged = defineAuditAction({
   targetType: PROMOTION_TARGET,
   actors: ['authenticated'],
   before: { optedIn: auditField.boolean() },
-  after: { optedIn: auditField.boolean(), sellerId: auditField.id() },
+  after: {
+    optedIn: auditField.boolean(),
+    sellerId: auditField.id(),
+    /** On a join: the `updatedAt` of the terms the seller agreed to. */
+    termsUpdatedAt: auditField.optional(auditField.instant()),
+  },
 });
 
 /** An admin decided an entry of the seller-promotion review queue. */

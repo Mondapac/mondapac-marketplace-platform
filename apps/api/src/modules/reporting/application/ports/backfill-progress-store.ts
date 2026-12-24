@@ -5,8 +5,17 @@ import type { SalesBackfillKind } from '../report-facts-sync';
 export const LEDGER_BACKFILL_KIND = 'ledger';
 /** The kind of the delivery cost backfill (delivery cost report, PR 1.3). */
 export const DELIVERY_COSTS_BACKFILL_KIND = 'delivery-costs';
+/** The kinds of the net revenue backfills (net revenue, PR 2.2): the orders, then the credits. */
+export const NET_REVENUE_BACKFILL_KIND = 'net-revenue';
+export const REFERRAL_CREDITS_BACKFILL_KIND = 'referral-credits';
+export const ADMIN_CREDITS_BACKFILL_KIND = 'admin-credits';
 /** The backfills that start when they are deployed, each with its own row and window end. */
-export type OwnBackfillKind = typeof LEDGER_BACKFILL_KIND | typeof DELIVERY_COSTS_BACKFILL_KIND;
+export type OwnBackfillKind =
+  | typeof LEDGER_BACKFILL_KIND
+  | typeof DELIVERY_COSTS_BACKFILL_KIND
+  | typeof NET_REVENUE_BACKFILL_KIND
+  | typeof REFERRAL_CREDITS_BACKFILL_KIND
+  | typeof ADMIN_CREDITS_BACKFILL_KIND;
 export type BackfillKind = SalesBackfillKind | OwnBackfillKind;
 
 /** Where the history backfill of one kind of fact stands in one Market. */
@@ -54,6 +63,11 @@ export interface BackfillProgressStore {
     kind: K,
     until: Temporal.Instant,
   ): Promise<BackfillProgress<K>>;
+  /** The kinds among `kinds` whose backfill has reached its end; one never started has not. */
+  finishedOf(
+    market: MarketContext,
+    kinds: readonly BackfillKind[],
+  ): Promise<readonly BackfillKind[]>;
   /**
    * Moves the progress on from `from` to `to`, only while it is still at `from` and unfinished: a
    * late overlapping run that wrote the same page finds it moved and stops. Null when it had moved.
