@@ -1630,22 +1630,44 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['ended_at', 'ended_by_account_id', 'version'],
     },
     // The plan builder (ADR-0063): a program and a plan are added, `plans.version` is the publish
-    // lock, a draft's content is saved in place and its offers are replaced. A published version and
-    // its offers never change (triggers).
-    'memberships.programs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // lock, a draft's content is saved in place and its offers are replaced; a publish writes the
+    // state, the number and who and why. A published version and its offers never change (triggers).
+    'memberships.programs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['status', 'updated_at', 'updated_by_account_id', 'version'],
+    },
     'memberships.plans': { table: ['INSERT', 'SELECT'], columnUpdate: ['version'] },
     'memberships.plan_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'applies_to_members',
         'audience',
+        'based_on_number',
         'benefits',
         'entry_conditions',
         'life_cycle',
+        'number',
         'presentation',
+        'published_at',
+        'published_by_account_id',
+        'reason',
         'revision',
+        'state',
         'stay_conditions',
         'updated_at',
         'updated_by_account_id',
+      ],
+    },
+    // Publishing (build PR 0.4): a schedule is made once and only moves on; it is never deleted.
+    'memberships.plan_schedules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'outcome',
+        'published_number',
+        'state',
+        'updated_at',
+        'updated_by_account_id',
+        'version',
       ],
     },
     'memberships.plan_offers': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },

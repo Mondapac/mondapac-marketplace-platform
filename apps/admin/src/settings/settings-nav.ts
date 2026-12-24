@@ -78,11 +78,6 @@ import {
   SOCIAL_MEDIA_MANAGE_PERMISSION,
   SOCIAL_MEDIA_VIEW_PERMISSION,
 } from '../social-media/types.ts';
-import {
-  MEMBERSHIP_PLANS_HREF,
-  MEMBERSHIPS_MANAGE_PERMISSION,
-  MEMBERSHIPS_VIEW_PERMISSION,
-} from '../memberships/types.ts';
 import { LISTING_MANAGE_PERMISSION, LISTING_VIEW_PERMISSION } from '../storefront-listing/types.ts';
 import { APPEARANCE_MANAGE_PERMISSION, APPEARANCE_VIEW_PERMISSION } from '../appearance/types.ts';
 import { SEO_EDIT_PERMISSION, SEO_VIEW_PERMISSION } from '../seo/types.ts';
@@ -374,15 +369,6 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/refund-limits',
         view: [REFUND_LIMITS_VIEW_PERMISSION],
         manage: [REFUND_LIMITS_MANAGE_PERMISSION],
-      },
-      {
-        id: 'membership-plans',
-        labelKey: 'settings.hub.link.membership-plans',
-        descriptionKey: 'settings.hub.about.membership-plans',
-        keywordsKey: 'settings.hub.words.membership-plans',
-        href: MEMBERSHIP_PLANS_HREF,
-        view: [MEMBERSHIPS_VIEW_PERMISSION],
-        manage: [MEMBERSHIPS_MANAGE_PERMISSION],
       },
     ],
   },

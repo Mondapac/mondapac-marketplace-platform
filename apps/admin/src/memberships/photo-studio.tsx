@@ -1,17 +1,7 @@
 'use client';
 
-import {
-  Badge,
-  Banner,
-  Button,
-  CARD_TABLE,
-  Select,
-  SettingsDrawer,
-  SettingsSection,
-  TextAreaField,
-  TextField,
-} from '@mondapac/ui';
-import { useFormatter, useTranslations } from 'next-intl';
+import { Badge, Banner, Select, SettingsDrawer, TextAreaField, TextField } from '@mondapac/ui';
+import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useDrawerLabels } from '../settings/drawer-labels.ts';
 import { endsAtOf } from './form.ts';
@@ -19,12 +9,8 @@ import {
   CUTOUT_MODES,
   OVERRIDES_PATH,
   PHOTO_STUDIO_KEY,
-  photoStudioOf,
-  planEntitlementPath,
   type CutoutMode,
   type Override,
-  type Plan,
-  type PlanEntitlement,
   type PhotoStudioLimits,
   type PhotoStudioValue,
 } from './types.ts';
@@ -133,176 +119,6 @@ export function PhotoStudioFields({
       />
       <p className="text-sm text-fg-muted">{t('photo.limit-reached')}</p>
     </div>
-  );
-}
-
-/**
- * Settings › Membership plans, Photo studio section: what each plan gives for background removal,
- * its default until a senior admin first changes it, and Edit with the manage key.
- */
-export function PhotoStudioPlansSection({
-  plans,
-  canManage,
-  onEdit,
-}: {
-  readonly plans: readonly Plan[];
-  readonly canManage: boolean;
-  readonly onEdit: (plan: Plan) => void;
-}) {
-  const t = useTranslations('memberships');
-  const format = useFormatter();
-  return (
-    <SettingsSection title={t('photo.section')} description={t('photo.intro')}>
-      <div className="relative overflow-x-auto">
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('photo.section')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr>
-              {(['plan', 'mode', 'count'] as const).map((col) => (
-                <th key={col} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
-                  {t(`photo.col.${col}`)}
-                </th>
-              ))}
-              {canManage ? (
-                <th scope="col" className={`${CARD_TABLE.actionsHead} lg:w-auto!`}>
-                  <span className="sr-only">{t('col.actions')}</span>
-                </th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {plans.map((plan) => {
-              const entitlement = photoStudioOf(plan);
-              const value = entitlement?.value ?? null;
-              return (
-                <tr key={plan.code} className={CARD_TABLE.row}>
-                  <td className={`${CARD_TABLE.cell} min-w-0`}>
-                    <span className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
-                      <span className="font-medium">{plan.name}</span>
-                      {entitlement?.isDefault === true ? (
-                        <Badge tone="neutral">{t('photo.default-value')}</Badge>
-                      ) : null}
-                    </span>
-                  </td>
-                  <td className={CARD_TABLE.corner}>
-                    <CutoutModeBadge value={value} />
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('photo.col.count')}>
-                    {value === null || value.cutoutMode === 'off'
-                      ? '-'
-                      : format.number(value.cutoutsPerMonth)}
-                  </td>
-                  {canManage ? (
-                    <td className={`${CARD_TABLE.actions} whitespace-nowrap lg:w-auto!`}>
-                      <Button
-                        variant="secondary"
-                        aria-label={t('photo.edit-label', { plan: plan.name })}
-                        onClick={() => onEdit(plan)}
-                      >
-                        {t('plans.edit')}
-                      </Button>
-                    </td>
-                  ) : null}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </SettingsSection>
-  );
-}
-
-/**
- * What one plan gives for the photo studio. The whole value is sent with the version shown (0
- * while the plan still has its default); a stale save re-reads the plans through `onStale`.
- */
-export function PhotoStudioPlanDrawer({
-  plan,
-  limits,
-  csrfToken,
-  onClose,
-  onSaved,
-  onStale,
-}: {
-  readonly plan: Plan | null;
-  readonly limits: PhotoStudioLimits;
-  readonly csrfToken: string;
-  readonly onClose: () => void;
-  readonly onSaved: (planCode: string, next: PlanEntitlement) => void;
-  readonly onStale: () => Promise<void>;
-}) {
-  const t = useTranslations('memberships');
-  const labels = useDrawerLabels(t('plan.save'));
-  const { write, pending } = useMembershipWrite(csrfToken);
-  const current = plan === null ? null : photoStudioOf(plan);
-  const [start, setStart] = useState<PhotoStudioForm>(photoFormOf(null));
-  const [form, setForm] = useState<PhotoStudioForm>(start);
-  const [countError, setCountError] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [failures, setFailures] = useState(0);
-  const alertRef = useRef<HTMLDivElement>(null);
-  const code = plan?.code ?? null;
-
-  useEffect(() => {
-    if (failures > 0) alertRef.current?.focus();
-  }, [failures]);
-
-  useEffect(() => {
-    if (code === null) return;
-    const begin = photoFormOf(current?.value ?? null);
-    setStart(begin);
-    setForm(begin);
-    setCountError(false);
-    setProblem(null);
-  }, [code]);
-
-  async function save() {
-    if (plan === null) return;
-    const value = photoValueOf(form, limits);
-    setCountError(value === null);
-    if (value === null) return;
-    setProblem(null);
-    const outcome = await write<PlanEntitlement>(planEntitlementPath(plan.code, PHOTO_STUDIO_KEY), {
-      expectedVersion: current?.version ?? 0,
-      value,
-    });
-    if (outcome.kind === 'ok') {
-      onSaved(plan.code, outcome.body);
-      return;
-    }
-    if (outcome.kind === 'cancelled') return;
-    setProblem(outcome.problem);
-    setFailures((n) => n + 1);
-    if (outcome.problem === 'stale') await onStale();
-  }
-
-  return (
-    <SettingsDrawer
-      open={plan !== null}
-      title={t('photo.edit-title', { plan: plan?.name ?? '' })}
-      description={t('photo.edit-intro')}
-      onClose={onClose}
-      onSubmit={() => void save()}
-      pending={pending}
-      dirty={!samePhotoForm(form, start)}
-      labels={labels}
-      notice={
-        problem === null ? undefined : (
-          <div ref={alertRef} tabIndex={-1} className="outline-none">
-            <Banner tone="critical">{t(`error.${problem}`)}</Banner>
-          </div>
-        )
-      }
-    >
-      <PhotoStudioFields
-        form={form}
-        countError={countError}
-        limits={limits}
-        disabled={pending}
-        onChange={setForm}
-      />
-    </SettingsDrawer>
   );
 }
 

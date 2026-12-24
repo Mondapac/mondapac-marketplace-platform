@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
-import { MembershipPlansPanel } from '../../src/memberships/plans-panel.tsx';
+import { OverridesSection } from '../../src/memberships/overrides-section.tsx';
 import { MembershipCard } from '../../src/memberships/seller-card.tsx';
 import type {
   AssistantValue,
@@ -12,7 +12,7 @@ import type {
   SellerMembership,
 } from '../../src/memberships/types.ts';
 
-// Scenarios: `manage` and `read` (the settings page), `card` and `card-override` (the seller page).
+// Scenarios: `manage` and `read` (the open overrides), `card` and `card-override` (the seller page).
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'manage';
 const SELLER = '0190a000-0000-7000-8000-000000000001';
 const ADMIN = '0190a000-0000-7000-8000-0000000000aa';
@@ -180,9 +180,8 @@ createRoot(document.getElementById('root')!).render(
           zone="Australia/Brisbane"
         />
       ) : (
-        <MembershipPlansPanel
-          initialPlans={PLANS}
-          initialOverrides={OVERRIDES}
+        <OverridesSection
+          initial={OVERRIDES}
           canManage={scenario !== 'read'}
           csrfToken="tok"
           zone="Australia/Brisbane"

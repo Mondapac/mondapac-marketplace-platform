@@ -63,26 +63,26 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   Market is not seeded, from `plan_entitlements` as in M1. `planRef` names the true plan; `plan` stays
   the code of the three old plans (`starter` for any other). A retired plan still answers for the
   sellers on it. `seller-plans-move.spec.ts` checks that the move changes no answer.
-- A change on Settings › Membership plans writes `plan_entitlements` and publishes the plan's next
-  version in one serializable unit. An open draft of the plan is not touched, so it may be based on
-  an older version (`based_on_number`): the publish step must say so.
+- What a plan gives changes only by a publish (see Publishing). The route of M1 that set one value at
+  once, `POST memberships/admin/plans/:plan/entitlements/:key`, went with PR 0.4: it had no notice and
+  no second person.
 - Library: `domain/library/conditions.ts` and `benefits.ts`. A piece names its fields; the admin form
   is drawn from them (`GET memberships/admin/library`) and `domain/draft-content.ts` checks a value
   with them. The two entitlements of M1 and the two order conditions are `available`; a `planned` piece may sit in a draft.
   A PR that makes a piece work sets it to `available`.
 - Admin routes `memberships/admin/...`: `programs`, `programs/:programId`, `library` (key
   `memberships.plan.view`); `POST programs`, `POST programs/:programId/plans`, `PUT
-  plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
+plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
   member). A new program is off. A new plan gets the highest rank; the first plan of a program is its
   default. A draft is saved whole at the version the admin saw (0: no draft yet); a stale one is
   `memberships.conflict`.
 - Rules for the next builds: publish only after `lockPlan`; a new path that publishes a seller plan
-  also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
-  status, retiring a plan and changing its rank need their own column grants and audit actions.
+  also writes `plan_entitlements` until the old table is dropped; retiring a plan and changing its rank
+  need their own column grants and audit actions.
 
 ## Who is on a plan (membership design v5.2 sections 5, 6 and 17, build PR 0.2)
 
-- **Rules:** `domain/evaluation`, pure. A member has *ways in* (`member_sources`: `orders`, `pass`,
+- **Rules:** `domain/evaluation`, pure. A member has _ways in_ (`member_sources`: `orders`, `pass`,
   `admin`, `invite`); its plan is the highest-ranked one in force, else the program's default plan. The
   default is never stored as a way in; `members.source_kind` says `default`.
 - **A level by conditions** lasts `lengthDays` whole days after the day it was reached, to the end of
@@ -102,7 +102,7 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   `memberships.review-members` (hourly) looks at who is due and, once a day, at everyone in a program
   that is on. `member_changes` is append only (a trigger).
 - **Reading** (`MEMBERSHIPS_FACADE`): `buyerLevel(context, accountId)` and `memberBenefits(context,
-  subject)` compute with the same rules at the moment of the call and write nothing. Only the member
+subject)` compute with the same rules at the moment of the call and write nothing. Only the member
   itself or the system actor gets an answer; anyone else and every failure is `unknown`, which is
   never `none`. Of the same benefit in two programs the better whole value applies
   (`best-benefit.ts`), never the sum; a `planned` piece is not given.
@@ -125,11 +125,56 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   plan within a day; until then `buyerLevel` computes the same answer. `forgetBuyer` deletes the
   buyer's rows here too.
 
+## Publishing (ADR-0063, membership design v5.2 section 13, build PR 0.4)
+
+- Routes `memberships/admin/...`: `GET plans/:id/publish-check`, `POST plans/:id/publish`, `POST
+plans/:id/schedule/cancel`, `GET plans/:id/versions` (newest 50), `GET versions/compare?a&b`, `POST
+versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Reading needs
+  `memberships.plan.view`; restore `memberships.plan.draft`; publish, cancel and status
+  `memberships.plan.manage`. Publish (now or at a time) and status spend a fresh two-step code
+  (`memberships.plan.change`) in the unit that writes; what is refused spends none. A restore only
+  makes a draft and a cancel only takes back what has not started, so neither asks a code.
+- **One path** (`application/publishing/go-live.ts`): a publish, a start, a return and a reverted
+  review lock the program and the plan, check again and write the version, `plan_entitlements` of the
+  three old seller plans and the audit entry in one unit.
+- **Published is not live** (`domain/evaluation/publish-conflicts.ts`). While a program is off, a
+  version may hold a planned piece. A program goes on only when its live versions hold none, no offer
+  (nothing sells one yet), a default plan, and nothing the platform pays for buyers while the Market's
+  `gstRulingConfirmed` is false. While it is on, every publish meets the same rules. The records a
+  condition names (a customer group, an area) are not looked up: every such condition is still
+  `planned`. The PR that makes one work must add the check.
+- **Members** keep the version they hold to the end of its period; the default plan and sellers always
+  have the live version. `applyNowToMembers` gives members of older versions the new one at once, only
+  when it is worse than none that is held (`applies_to_members`).
+- **Notice.** A change that is worse for members of a program that is on starts at least 30 calendar
+  days ahead in the program's zone, when the plan is the default or has members. An unknown change
+  counts as worse and as better. Nothing tells the members yet (FE-20261224-membership-change-notices).
+- **Second person.** A publish in a program that is on, when it lowers a condition, raises a benefit
+  or changes a price or a rate, opens a review in System requests (`memberships.plan-publish`), and so
+  does turning a program on (`memberships.program-status`). Both take effect at once; a rejected review
+  puts the version before back as a new version, or takes the schedule back. Turning a program off is
+  immediate and not reviewed.
+- **Schedule** (`plan_schedules`, one open per plan). The draft is frozen as a `scheduled` version; the
+  plan can get a new draft meanwhile. `memberships.run-plan-schedules` runs every minute, takes each
+  row under the plan's lock, and is safe to run twice or late. At the start it checks again:
+  `superseded` when another version went live, `refused` when a rule fails; the frozen version then is
+  the draft again, or `discarded` when there is a newer one. The return publishes the version before as
+  a new one; a publish by hand while a return waits closes it (`return-skipped`). Local times are
+  resolved once, in the program's zone, and kept as instants.
+- **Estimate** (`domain/plan-estimate.ts`): only the numbers the admin assumes. It leaves out GST,
+  payment fees, the income of passes and fees, and AI. It never blocks; a publish always needs a
+  reason.
+- Limits that must fall at once for everyone (the AI spend of a Market) are not in a version: they are
+  the caps of Settings › AI, enforced by the AI gateway.
+
 ## Plan builder admin pages (build PR 0.3)
 
 - Memberships › Programs, Plans and Library (`apps/admin/src/memberships/builder`), read key
-  `memberships.plan.view`; the edit controls show only with `memberships.plan.draft`. There is no
-  publish, no program switch and no member count yet. Settings › Membership plans stays until 0.4.
+  `memberships.plan.view`; the edit controls show only with `memberships.plan.draft`. Publish, a
+  schedule and its cancel, and the switch of a program show only with `memberships.plan.manage`
+  (PR 0.4); publish and the switch ask the two-step code in place. Versions, compare and the estimate need no more than the page.
+- Settings › Membership plans redirects to Memberships › Plans (PR 0.4): plan values are changed as a
+  draft and published. The open overrides moved to the same page; giving one stays on the seller page.
 - A plan's page has the tabs Details, Audience, Ways in, Benefits, Life cycle and Review and saves
   the whole draft at the version seen. A stale save keeps what was typed and offers Load the latest.
 - Every condition and benefit is drawn from the library answer. A new piece needs no code here; a
@@ -215,6 +260,8 @@ Counts from the first real order, whether or not the club is on. The condition e
 - FE-20261224-membership-evaluate-buyer-account-check: refuse an erased account in `EvaluateBuyer`
   before a pass or a grant calls it.
 - FE-20261224-membership-members-due-index: an index for the hourly review when the table grows.
+- FE-20261224-membership-change-notices: tell members 30 days before a change that is worse for them.
+- FE-20261224-membership-schedule-alerts: tell admins when a scheduled publish did not start.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.
 - FE-20261224-club-counted-orders-retention: delete counted orders older than the longest period.
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.
