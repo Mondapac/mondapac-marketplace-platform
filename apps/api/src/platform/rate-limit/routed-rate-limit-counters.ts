@@ -1,4 +1,9 @@
-import type { CountedClass, RateLimitCount, RateLimitCounters } from './rate-limit-counters';
+import type {
+  CountedClass,
+  RateLimitCount,
+  RateLimitCounters,
+  SubjectLimitClass,
+} from './rate-limit-counters';
 
 /**
  * The store of every counted class (ADR-0054 decision 1). A complete, typed map, so a new class
@@ -58,6 +63,11 @@ export class RoutedRateLimitCounters implements RateLimitCounters {
       return await this.redis.consume(limitClass, key);
     }
     return await this.postgres.consume(limitClass, key);
+  }
+
+  /** Every subject class is counted in PostgreSQL ({@link RATE_LIMIT_STORE_OF}). */
+  async giveBack(limitClass: SubjectLimitClass, key: string): Promise<void> {
+    await this.postgres.giveBack(limitClass, key);
   }
 }
 

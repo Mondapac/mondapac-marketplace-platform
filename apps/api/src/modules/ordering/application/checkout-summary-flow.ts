@@ -1,9 +1,11 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
+import type { BuyerDiscountKind } from '../../promotions';
 import { NO_DISCOUNT } from '../domain/discounts';
 import {
   placeOrder,
   PRICED_ONLY,
+  type CodeAnswer,
   type OrderingDependencies,
   type PaymentStep,
   type PricedCheckout,
@@ -89,11 +91,28 @@ export interface CheckoutSummary {
    * whenever `freeDelivery` would be null for the same reasons.
    */
   readonly sellerFreeDelivery: readonly SellerFreeDelivery[] | null;
+  /**
+   * Every discount as the buyer reads it (the code, the first order, a seller's offers, delivery);
+   * the amounts add up to `itemDiscount` plus `deliveryDiscount`.
+   */
+  readonly discounts: readonly SummaryDiscount[];
+  /** What became of the code that was asked with; null without one. */
+  readonly code: CodeAnswer | null;
+  /** Whether codes can work in this Market now (promotions are on): the page's code box. */
+  readonly discountCodes: boolean;
+}
+
+/** One line of the discounts; never the promotion, its group or who pays for it. */
+export interface SummaryDiscount {
+  readonly kind: BuyerDiscountKind;
+  /** `offer` only: the seller whose offer it is; null for one of the platform. */
+  readonly sellerId: Id<'Seller'> | null;
+  readonly amount: Money;
 }
 
 /** The summary of the prices checkout worked out (pure, so it is tested on its own). */
 export function summaryOf(
-  { plan, prices }: PricedCheckout,
+  { plan, prices, code }: PricedCheckout,
   progress: FreeDeliveryProgress = NO_PROGRESS,
 ): CheckoutSummary {
   const { currency } = plan;
@@ -118,6 +137,13 @@ export function summaryOf(
     })),
     freeDelivery: progress.freeDelivery,
     sellerFreeDelivery: progress.sellerFreeDelivery,
+    discounts: prices.discounts.named.map((discount) => ({
+      kind: discount.kind,
+      sellerId: discount.sellerId as Id<'Seller'> | null,
+      amount: amount(discount.amount),
+    })),
+    code,
+    discountCodes: prices.discounts.codesOn,
   };
 }
 
@@ -177,7 +203,7 @@ export async function summariseCheckout(
   accountId: Id<'Account'>,
   input: StartCheckoutInput,
 ): Promise<Result<CheckoutSummary, StartCheckoutFailure>> {
-  // Each ask may ask the couriers again and try a discount code, so a customer has a number per
+  // Each ask may ask the couriers again, so a customer has a number per
   // window, counted apart from Pay's (a page that asks often never throttles Pay). A counter that
   // cannot be read refuses the ask (fail closed); the page then keeps its own total.
   // No address: the cart asks for the goods only (BUG-054 part 2), on its own counter.
@@ -194,7 +220,7 @@ export async function summariseCheckout(
   }
   let priced: PricedCheckout | null = null;
   const step: PaymentStep<never> = {
-    countsCodeAttempts: false,
+    keepsRefusedCode: true,
     goodsOnly,
     precheck(_total, seen) {
       priced = seen;

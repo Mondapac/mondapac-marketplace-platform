@@ -50,7 +50,7 @@ import { ViewOrderDocument } from '../application/use-cases/view-order-document.
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
-import { closedBody, moneyBody, refusal } from './http-answers';
+import { closedBody, codeAnswerBody, moneyBody, refusal } from './http-answers';
 import { PartCancelBody, partCancelBody } from './refunds.dto';
 import {
   CardPaymentStartedView,
@@ -168,7 +168,10 @@ export class OrdersController {
       'send `total` back as the expectedTotal of Pay (BUG-054: a discount the cart does not ' +
       'show). Each ask counts on its own counter (30 per ten minutes), apart from the ' +
       'attempts of Pay, so asking often never throttles Pay. Without addressId it prices the ' +
-      'goods only, for the cart (no delivery, no address, 60 per ten minutes on its own counter).',
+      'goods only, for the cart (no delivery, no address, 60 per ten minutes on its own counter). ' +
+      'A code that gives nothing does not refuse the ask: the cart is priced without it and ' +
+      '`code` says why. Wrong codes are limited per customer and per address, together with Pay ' +
+      '(10 and 30 per ten minutes); codes that work are not counted.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: CheckoutSummaryRequest })
@@ -187,7 +190,7 @@ export class OrdersController {
   })
   @ApiUnprocessableEntityResponse({
     ...ERROR,
-    description: 'The address, delivery, discount-code and cart refusals of POST /orders/pay',
+    description: 'The address, delivery and cart refusals of POST /orders/pay',
   })
   @ApiTooManyRequestsResponse({ ...ERROR, description: 'request.throttled (Retry-After)' })
   @ApiUnsupportedMediaTypeResponse({ ...ERROR, description: 'Not application/json' })
@@ -210,6 +213,7 @@ export class OrdersController {
       deliveryMethods,
       code,
       postcode,
+      clientOrigin: clientOriginOf(clientAddressFrom(request)),
     });
     this.log('ordering.checkout-summary-route', context, result.ok ? 'priced' : result.error.code);
     if (!result.ok) {
@@ -221,7 +225,8 @@ export class OrdersController {
       }
       throw refusal(result.error, context, this.#logger);
     }
-    const { lines, freeDelivery, sellerFreeDelivery, ...totals } = result.value;
+    const { lines, freeDelivery, sellerFreeDelivery, discounts, code: answer } = result.value;
+    const totals = result.value;
     return {
       items: moneyBody(totals.items),
       itemDiscount: moneyBody(totals.itemDiscount),
@@ -251,6 +256,13 @@ export class OrdersController {
               remaining: moneyBody(seller.remaining),
               reached: seller.reached,
             })),
+      discounts: discounts.map((discount) => ({
+        kind: discount.kind,
+        sellerId: discount.sellerId,
+        amount: moneyBody(discount.amount),
+      })),
+      code: answer === null ? null : codeAnswerBody(answer),
+      discountCodes: result.value.discountCodes,
     };
   }
 
@@ -309,8 +321,9 @@ export class OrdersController {
       'ordering.outside-delivery-area (the Market does not deliver to its postcode), ' +
       'ordering.delivery-method-unavailable (details.methodSellerIds: the seller does not offer ' +
       'the chosen method), ordering.pickup-unavailable (details.methodSellerIds: the seller has ' +
-      'no approved pickup address), ordering.discount-code-not-applied (the code gives this ' +
-      'cart nothing), ordering.cart-empty or ordering.cart-not-purchasable (details.lineIndexes)',
+      'no approved pickup address), ordering.discount-code-not-applied (details.reason: ' +
+      'not-usable, ended, own-limit-reached, minimum-spend or no-saving, as in the summary; ' +
+      'details.remaining: what is still to add for minimum-spend, else null), ordering.cart-empty or ordering.cart-not-purchasable (details.lineIndexes)',
   })
   @ApiTooManyRequestsResponse({
     ...ERROR,

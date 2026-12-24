@@ -4,7 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { checkoutCustomerOf } from '../caller';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
-import type { QuoteRequest, QuoteResult } from '../../contracts/promotions.facade';
+import type { CartQuote, QuoteRequest } from '../../contracts/promotions.facade';
 import { quote } from '../quote-flow';
 
 /**
@@ -17,7 +17,7 @@ import { quote } from '../quote-flow';
  * In-process only, for ordering's checkout: `isFirstOrder` and `orderCommission` come from the
  * caller, so this use case must never get a controller or an AI tool.
  */
-export class QuoteOwnDiscounts extends UseCase<QuoteRequest, QuoteResult, PromotionsFailure> {
+export class QuoteOwnDiscounts extends UseCase<QuoteRequest, CartQuote, PromotionsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.quote-own-discounts',
     rule: { kind: 'own-resources' },
@@ -34,7 +34,7 @@ export class QuoteOwnDiscounts extends UseCase<QuoteRequest, QuoteResult, Promot
   protected handle(
     context: CallContext,
     input: QuoteRequest,
-  ): Promise<Result<QuoteResult, PromotionsFailure>> {
+  ): Promise<Result<CartQuote, PromotionsFailure>> {
     const customer = checkoutCustomerOf(context);
     if (customer === null) return Promise.resolve(err({ code: 'access.denied' }));
     const named = input?.customerAccountId;

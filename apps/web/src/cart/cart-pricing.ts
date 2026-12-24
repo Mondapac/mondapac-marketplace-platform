@@ -5,6 +5,7 @@ import * as api from '../account/customer-api.ts';
 import type { CheckoutSummary } from '../account/customer-api.ts';
 import { withSummary } from '../checkout/live-summary.ts';
 import { useStore } from '../shell/store-context.tsx';
+import { codeToSend, mayStillWork } from './discount-code.ts';
 import { cartKey, summarise, viewCart, type CartView } from './cart.ts';
 import type { Money } from '../storefront/types.ts';
 
@@ -21,8 +22,9 @@ export const CART_PRICE_DELAY_MS = 400;
 
 /** The view of the cart; for a signed-in live buyer, with the server's discount and total. */
 export function useServerPricedView(active = true): CartView | null {
-  const { cart, cartSource, discount } = useStore();
-  const base = viewCart(cart, cartSource, discount);
+  const { cart, cartSource, discount, live } = useStore();
+  // Live, only the server says what a code gives: the page takes nothing off by itself.
+  const base = viewCart(cart, cartSource, live ? null : discount);
   const summary = useServerSummary(active, base !== null);
   return base !== null && summary !== null ? withSummary(base, summary) : base;
 }
@@ -42,11 +44,13 @@ export function useCartTotal(): { readonly count: number; readonly total: Money 
 
 /** The server's summary of the cart now (null: none asked for, not answered yet, or failed). */
 function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | null {
-  const { cart, customer, live, deliverTo } = useStore();
+  const { cart, customer, live, deliverTo, discount, noteCodeAnswer } = useStore();
   // The Deliver-to postcode only tells the server which delivery zone's free-delivery card to
   // answer; a new location asks again.
   const postcode = deliverTo?.postcode;
-  const key = `${cartKey(cart)}|${postcode ?? ''}`;
+  const code = codeToSend(discount);
+  const question = `${cartKey(cart)}|${postcode ?? ''}`;
+  const key = `${question}|${code ?? ''}`;
   const ask = active && live && customer !== null && hasCart;
   const [answer, setAnswer] = useState<{
     readonly key: string;
@@ -56,9 +60,14 @@ function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | 
     if (!ask) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      api.readCartSummary(postcode).then(
+      api.readCartSummary(postcode, code).then(
         (result) => {
-          if (current && result.kind === 'ok') setAnswer({ key, summary: result.value });
+          if (!current || result.kind !== 'ok') return;
+          const { value } = result;
+          // A code refused for good is not sent again: this answer is then also the one without it.
+          const without = value.code !== null && !mayStillWork(value.code);
+          setAnswer({ key: without ? `${question}|` : key, summary: value });
+          noteCodeAnswer(code, value);
         },
         () => undefined,
       );
@@ -67,7 +76,7 @@ function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | 
       current = false;
       window.clearTimeout(timer);
     };
-  }, [ask, key, postcode]);
+  }, [ask, key, question, postcode, code, noteCodeAnswer]);
   // An answer to other quantities is not this cart's: the view is then the cart's own.
   return ask && answer !== null && answer.key === key ? answer.summary : null;
 }

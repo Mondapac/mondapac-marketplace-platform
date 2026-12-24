@@ -8,4 +8,8 @@ export class SubjectPaymentAttemptLimits implements PaymentAttemptLimits {
   count(subject: string) {
     return this.counters.count('checkout-payment', subject);
   }
+
+  giveBack(subject: string) {
+    return this.counters.giveBack('checkout-payment', subject);
+  }
 }
