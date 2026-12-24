@@ -84,6 +84,7 @@ import { reconcileDeliveryCostsJob } from './presentation/jobs/reconcile-deliver
 import { deliveryCostsSubscriptions } from './presentation/subscribers/delivery-costs.subscriptions';
 import {
   DELIVERY_REPORT_LABELS,
+  type DeliveryListLabels,
   type DeliveryReportLabels,
 } from './application/ports/delivery-report-labels';
 import {
@@ -91,6 +92,15 @@ import {
   type DeliveryReportReader,
 } from './application/ports/delivery-report-reader';
 import type { DeliveryReportDependencies } from './application/delivery-report-flow';
+import {
+  DELIVERY_LIST_READER,
+  type DeliveryListReader,
+} from './application/ports/delivery-list-reader';
+import type { DeliveryExportDependencies } from './application/delivery-list-export';
+import { DeliveryCostsViewProbe } from './application/use-cases/delivery-costs-view-probe.use-case';
+import { ExportDeliveries } from './application/use-cases/export-deliveries.use-case';
+import { ListDeliveries } from './application/use-cases/list-deliveries.use-case';
+import { DeliveriesController } from './presentation/deliveries.controller';
 import { ExportDeliveryReport } from './application/use-cases/export-delivery-report.use-case';
 import { ViewDeliveryReport } from './application/use-cases/view-delivery-report.use-case';
 import { ViewMarketplaceDeliveryCosts } from './application/use-cases/view-marketplace-delivery-costs.use-case';
@@ -206,7 +216,12 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     CartModule,
     SellersModule,
   ],
-  controllers: [SellerKpisController, AdminReportsController, DeliveryReportController],
+  controllers: [
+    SellerKpisController,
+    AdminReportsController,
+    DeliveryReportController,
+    DeliveriesController,
+  ],
   providers: [
     ...reportingProviders,
     PersistenceModule.auditWriterFor('reporting'),
@@ -459,10 +474,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     {
       provide: DELIVERY_REPORT_LABELS,
       inject: [SELLERS_FACADE, ORDERING_REPORTING_FACADE],
-      useFactory: (
-        sellers: SellersFacade,
-        ordering: OrderingReportingFacade,
-      ): DeliveryReportLabels => new FacadeDeliveryReportLabels(sellers, ordering),
+      useFactory: (sellers: SellersFacade, ordering: OrderingReportingFacade): DeliveryListLabels =>
+        new FacadeDeliveryReportLabels(sellers, ordering),
     },
     {
       provide: DELIVERY_REPORT_DEPENDENCIES,
@@ -506,6 +519,43 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         sheetWriter: SheetWriter,
       ) => new ExportDeliveryReport(gate, { ...deps, labels, audit, sheetWriter }),
     },
+    // The Deliveries list of the same page (PR 2.3) and its file.
+    {
+      provide: DeliveryCostsViewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new DeliveryCostsViewProbe(gate),
+    },
+    ...[ListDeliveries, ExportDeliveries].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        DELIVERY_REPORT_DEPENDENCIES,
+        DELIVERY_LIST_READER,
+        DELIVERY_REPORT_LABELS,
+        DeliveryCostsViewProbe,
+        SHEET_WRITER,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        { unitOfWork, reader: report, zone, clock }: DeliveryReportDependencies,
+        reader: DeliveryListReader,
+        labels: DeliveryListLabels,
+        costsProbe: DeliveryCostsViewProbe,
+        sheetWriter: SheetWriter,
+      ) => {
+        const deps: DeliveryExportDependencies = {
+          unitOfWork,
+          report,
+          zone,
+          clock,
+          reader,
+          labels,
+          costsProbe,
+          sheetWriter,
+        };
+        return new type(gate, deps);
+      },
+    })),
     {
       provide: LEDGER_KPI_DEPENDENCIES,
       inject: [UNIT_OF_WORK, LEDGER_KPI_READER, MARKET_ZONE, CLOCK],
