@@ -74,8 +74,12 @@ export interface PublicPlan {
   readonly stay: PublicConditions | null;
 }
 
-/** The stored value as the public reads it; null when the library no longer reads it. */
+/**
+ * The stored value as the public reads it; null when the library no longer reads it, or when it names
+ * records of another module by id (a customer group), which say nothing to a buyer.
+ */
 function publicValue(piece: Piece, value: unknown, currency: string): PublicValue | null {
+  if (piece.fields.some((field) => field.type === 'refs')) return null;
   const parsed = parsePieceValue(piece, value, 'value', { currency });
   if (!parsed.ok) return null;
   return Object.fromEntries(
@@ -118,13 +122,12 @@ export const publicBenefits = (
   benefits.flatMap((benefit) => publicBenefit(benefit, currency) ?? []);
 
 /**
- * One condition for the public, or null when it cannot be told: only planned, no longer read by the
- * library, or naming records of another module by id (a customer group), which say nothing to a buyer.
+ * One condition for the public, or null when it cannot be told: only planned, or with a value that
+ * {@link publicValue} does not answer.
  */
 function publicCondition({ key, value }: ConditionUse, currency: string): PublicCondition | null {
   const piece = conditionPiece(key);
   if (piece?.state !== 'available') return null;
-  if (piece.fields.some((field) => field.type === 'refs')) return null;
   const shown = publicValue(piece, value, currency);
   return shown === null ? null : { key: piece.key, value: shown };
 }

@@ -503,7 +503,7 @@ describe('the conditions of a plan', () => {
       within(screen.getByRole('row', { name: new RegExp(`^${name}`, 'u') }))
         .getAllByRole('cell')
         .map((cell) => cell.textContent);
-    expect(row('Price')[1]).toBe('No payment');
+    expect(row('Price')[1]).toBe('Earned, not bought');
     expect(row('How to reach it')[1]).toBe(
       '$250 spent in 90 days or 5 orders in 90 days, each $30 or more',
     );
@@ -520,7 +520,9 @@ describe('the conditions of a plan', () => {
     for (const item of [
       { key: 'orders.sellers', value: { count: 3, days: 90 } },
       { key: 'orders.spend', value: { amount: aud('x'), days: 90 } },
+      { key: 'orders.count', value: { count: 5, days: 90 } },
       { mode: 'any', items: [] },
+      { mode: 'any', items: [{ mode: 'all', items: [{ mode: 'any', items: [spend] }] }] },
     ]) {
       const plan = { ...SILVER, entry: { mode: 'any', items: [spend, item] } };
       expect(section('plan-cards', [BRONZE, plan])).toEqual({ kind: 'failed' });
