@@ -1,0 +1,255 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type {
+  CampaignLinkRepository,
+  CountedLink,
+  LinkWithCampaign,
+  Removal,
+} from '../application/ports/campaign-link.repository';
+import type { CampaignStatus } from '../domain/campaign';
+import type {
+  CampaignLinkRecord,
+  CampaignPartnerRecord,
+  OrderSourceRecord,
+} from '../domain/campaign-link';
+import { dayToDate, fromDate, toDate } from './instants';
+
+const toLink = (row: Prisma.MarketingCampaignLinkGetPayload<object>): CampaignLinkRecord => ({
+  id: row.id as Id<'CampaignLink'>,
+  campaignId: row.campaignId as Id<'Campaign'>,
+  slug: row.slug,
+  label: row.label,
+  path: row.path,
+  active: row.active,
+  version: row.version,
+  createdByAccountId: row.createdByAccountId as Id<'Account'>,
+  createdAt: fromDate(row.createdAt),
+  updatedAt: fromDate(row.updatedAt),
+});
+
+const toPartner = (
+  row: Prisma.MarketingCampaignPartnerGetPayload<object>,
+): CampaignPartnerRecord => ({
+  id: row.id as Id<'CampaignPartner'>,
+  campaignId: row.campaignId as Id<'Campaign'>,
+  promotionId: row.promotionId as Id<'Promotion'>,
+  name: row.name,
+  version: row.version,
+  createdByAccountId: row.createdByAccountId as Id<'Account'>,
+  createdAt: fromDate(row.createdAt),
+  updatedAt: fromDate(row.updatedAt),
+});
+
+/** {@link CampaignLinkRepository} on marketing's link, partner and order source tables. */
+export class PrismaCampaignLinkRepository implements CampaignLinkRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async linksOf(
+    market: MarketContext,
+    campaignId: Id<'Campaign'>,
+  ): Promise<readonly CountedLink[]> {
+    const tx = this.prisma.tx(market);
+    const { marketId } = market;
+    const rows = await tx.marketingCampaignLink.findMany({
+      where: { marketId, campaignId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    if (rows.length === 0) return [];
+    const sums = await tx.marketingCampaignLinkDay.groupBy({
+      by: ['linkId'],
+      where: { marketId, linkId: { in: rows.map((row) => row.id) } },
+      _sum: { opens: true },
+    });
+    const opens = new Map(sums.map((sum) => [sum.linkId, sum._sum.opens ?? 0]));
+    return rows.map((row) => ({ link: toLink(row), opens: opens.get(row.id) ?? 0 }));
+  }
+
+  async findLink(
+    market: MarketContext,
+    id: Id<'CampaignLink'>,
+  ): Promise<CampaignLinkRecord | null> {
+    const row = await this.prisma
+      .tx(market)
+      .marketingCampaignLink.findFirst({ where: { marketId: market.marketId, id } });
+    return row === null ? null : toLink(row);
+  }
+
+  async findBySlug(market: MarketContext, slug: string): Promise<LinkWithCampaign | null> {
+    const row = await this.prisma.tx(market).marketingCampaignLink.findFirst({
+      where: { marketId: market.marketId, slug },
+      include: { campaign: { select: { status: true, startsAt: true, endsAt: true } } },
+    });
+    if (row === null) return null;
+    return {
+      link: toLink(row),
+      campaign: {
+        status: row.campaign.status as CampaignStatus,
+        startsAt: fromDate(row.campaign.startsAt),
+        endsAt: fromDate(row.campaign.endsAt),
+      },
+    };
+  }
+
+  async insertLink(market: MarketContext, link: CampaignLinkRecord): Promise<boolean> {
+    // ON CONFLICT DO NOTHING: a taken address is an answer, not an aborted unit.
+    const { count } = await this.prisma.tx(market).marketingCampaignLink.createMany({
+      data: [
+        {
+          id: link.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          campaignId: link.campaignId,
+          slug: link.slug,
+          label: link.label,
+          path: link.path,
+          active: link.active,
+          version: link.version,
+          createdByAccountId: link.createdByAccountId,
+          createdAt: toDate(link.createdAt),
+          updatedAt: toDate(link.updatedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+
+  async updateLink(market: MarketContext, link: CampaignLinkRecord): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).marketingCampaignLink.updateMany({
+      where: { marketId: market.marketId, id: link.id, version: link.version - 1 },
+      data: {
+        label: link.label,
+        path: link.path,
+        active: link.active,
+        version: link.version,
+        updatedAt: toDate(link.updatedAt),
+      },
+    });
+    return count === 1;
+  }
+
+  async removeLink(
+    market: MarketContext,
+    id: Id<'CampaignLink'>,
+    version: number,
+  ): Promise<Removal> {
+    const links = this.prisma.tx(market).marketingCampaignLink;
+    const here = { marketId: market.marketId, id, version };
+    const { count } = await links.deleteMany({
+      where: { ...here, days: { none: {} }, orders: { none: {} } },
+    });
+    if (count === 1) return 'removed';
+    return (await links.count({ where: here })) === 1 ? 'in-use' : 'changed';
+  }
+
+  async addOpen(
+    market: MarketContext,
+    id: Id<'CampaignLink'>,
+    day: Temporal.PlainDate,
+  ): Promise<void> {
+    const { marketId, tenantId } = market;
+    const key = { marketId, linkId: id, day: dayToDate(day) };
+    // One INSERT ... ON CONFLICT DO UPDATE.
+    await this.prisma.tx(market).marketingCampaignLinkDay.upsert({
+      where: { marketId, marketId_linkId_day: key },
+      create: { ...key, tenantId, opens: 1 },
+      update: { opens: { increment: 1 } },
+    });
+  }
+
+  async partnersOf(
+    market: MarketContext,
+    campaignId: Id<'Campaign'>,
+  ): Promise<readonly CampaignPartnerRecord[]> {
+    const rows = await this.prisma.tx(market).marketingCampaignPartner.findMany({
+      where: { marketId: market.marketId, campaignId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(toPartner);
+  }
+
+  async findPartner(
+    market: MarketContext,
+    id: Id<'CampaignPartner'>,
+  ): Promise<CampaignPartnerRecord | null> {
+    const row = await this.prisma
+      .tx(market)
+      .marketingCampaignPartner.findFirst({ where: { marketId: market.marketId, id } });
+    return row === null ? null : toPartner(row);
+  }
+
+  async partnerOfAny(
+    market: MarketContext,
+    promotionIds: readonly Id<'Promotion'>[],
+  ): Promise<CampaignPartnerRecord | null> {
+    if (promotionIds.length === 0) return null;
+    const row = await this.prisma.tx(market).marketingCampaignPartner.findFirst({
+      where: { marketId: market.marketId, promotionId: { in: [...promotionIds] } },
+      orderBy: { id: 'asc' },
+    });
+    return row === null ? null : toPartner(row);
+  }
+
+  async insertPartner(market: MarketContext, partner: CampaignPartnerRecord): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).marketingCampaignPartner.createMany({
+      data: [
+        {
+          id: partner.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          campaignId: partner.campaignId,
+          promotionId: partner.promotionId,
+          name: partner.name,
+          version: partner.version,
+          createdByAccountId: partner.createdByAccountId,
+          createdAt: toDate(partner.createdAt),
+          updatedAt: toDate(partner.updatedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+
+  async updatePartner(market: MarketContext, partner: CampaignPartnerRecord): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).marketingCampaignPartner.updateMany({
+      where: { marketId: market.marketId, id: partner.id, version: partner.version - 1 },
+      data: {
+        name: partner.name,
+        version: partner.version,
+        updatedAt: toDate(partner.updatedAt),
+      },
+    });
+    return count === 1;
+  }
+
+  async removePartner(
+    market: MarketContext,
+    id: Id<'CampaignPartner'>,
+    version: number,
+  ): Promise<Removal> {
+    const partners = this.prisma.tx(market).marketingCampaignPartner;
+    const here = { marketId: market.marketId, id, version };
+    const { count } = await partners.deleteMany({ where: { ...here, orders: { none: {} } } });
+    if (count === 1) return 'removed';
+    return (await partners.count({ where: here })) === 1 ? 'in-use' : 'changed';
+  }
+
+  async recordSource(market: MarketContext, source: OrderSourceRecord): Promise<void> {
+    await this.prisma.tx(market).marketingOrderSource.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          orderId: source.orderId,
+          partnerId: source.partnerId,
+          linkId: source.link?.id ?? null,
+          linkOpenedAt: source.link === null ? null : toDate(source.link.openedAt),
+          recordedAt: toDate(source.recordedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+  }
+}

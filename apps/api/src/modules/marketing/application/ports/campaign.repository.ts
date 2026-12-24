@@ -55,7 +55,9 @@ export interface CampaignRepository {
   find(market: MarketContext, id: Id<'Campaign'>): Promise<CampaignRecord | null>;
   /** Writes `campaign` over the stored row of version `campaign.version - 1`. */
   update(market: MarketContext, campaign: CampaignRecord): Promise<boolean>;
-  /** Deletes the draft with its links. */
+  /** Whether an order came from one of its links or partner codes. */
+  hasOrders(market: MarketContext, id: Id<'Campaign'>): Promise<boolean>;
+  /** Deletes the draft with its promotions, links and partner codes; never one with orders. */
   deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean>;
 
   search(

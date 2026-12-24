@@ -265,6 +265,10 @@ export async function deleteCampaign(
       const found = await atVersion(deps, context, id, version);
       if (!found.ok) return found;
       if (found.value.status !== 'DRAFT') return err({ code: 'marketing.invalid-state' });
+      // A partner's code sells by its promotion's dates, so orders may come before the campaign.
+      if (await deps.campaigns.hasOrders(context.market, id)) {
+        return err({ code: 'marketing.in-use' });
+      }
       if (!(await deps.campaigns.deleteDraft(context.market, id, version))) {
         return err({ code: 'marketing.changed' });
       }

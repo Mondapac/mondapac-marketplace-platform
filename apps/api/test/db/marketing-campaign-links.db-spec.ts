@@ -1,0 +1,468 @@
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
+import { Client } from 'pg';
+import type { CampaignLinkDependencies } from '../../src/modules/marketing/application/campaign-link-flow';
+import type { OrderSourceDependencies } from '../../src/modules/marketing/application/order-source-flow';
+import type { CampaignOfferView } from '../../src/modules/marketing/application/ports/campaign-offers';
+import type { MarketingPolicy } from '../../src/modules/marketing/application/ports/marketing-policy';
+import { AddCampaignPartner } from '../../src/modules/marketing/application/use-cases/add-campaign-partner.use-case';
+import { CreateCampaignLink } from '../../src/modules/marketing/application/use-cases/create-campaign-link.use-case';
+import { CreateCampaign } from '../../src/modules/marketing/application/use-cases/create-campaign.use-case';
+import { DeleteCampaign } from '../../src/modules/marketing/application/use-cases/delete-campaign.use-case';
+import { EditCampaignLink } from '../../src/modules/marketing/application/use-cases/edit-campaign-link.use-case';
+import { OpenCampaignLink } from '../../src/modules/marketing/application/use-cases/open-campaign-link.use-case';
+import { RecordOrderSource } from '../../src/modules/marketing/application/use-cases/record-order-source.use-case';
+import { RemoveCampaignLink } from '../../src/modules/marketing/application/use-cases/remove-campaign-link.use-case';
+import { RemoveCampaignPartner } from '../../src/modules/marketing/application/use-cases/remove-campaign-partner.use-case';
+import { RenameCampaignPartner } from '../../src/modules/marketing/application/use-cases/rename-campaign-partner.use-case';
+import { ScheduleCampaign } from '../../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
+import { SetCampaignPromotions } from '../../src/modules/marketing/application/use-cases/set-campaign-promotions.use-case';
+import { ViewCampaignLinks } from '../../src/modules/marketing/application/use-cases/view-campaign-links.use-case';
+import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
+import type { CampaignRecord } from '../../src/modules/marketing/domain/campaign';
+import type {
+  CampaignLinkRecord,
+  CampaignPartnerRecord,
+} from '../../src/modules/marketing/domain/campaign-link';
+import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructure/config-marketing-policy';
+import { PrismaCampaignLinkRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign-link.repository';
+import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
+import { PrismaOccasionDatesRepository } from '../../src/modules/marketing/infrastructure/prisma-occasion-dates.repository';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { ExceljsSheetWriter } from '../../src/platform/list-export/exceljs-sheet-writer';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { FakeStepUp } from '../support/promotions-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
+import { testDatabaseUrl } from './test-database';
+
+// Campaign links, partner codes and where an order came from (marketing plan PR 4.3), as the
+// application role in both Market fixtures. Promotions are a fake port.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const CHECK = '23514';
+const NO_PRIVILEGE = '42501';
+const START = '2027-02-01T00:00:00Z';
+const DURING = Temporal.Instant.from('2027-02-10T00:00:00Z');
+const END = '2027-03-01T00:00:00Z';
+
+describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const config = markets.get(market.marketId);
+  const clock = new FixedClock(DURING);
+  const ids = new UuidV7IdGenerator({ now: () => Temporal.Now.instant() });
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const contextOf = (marketCode: string, population: 'admin' | 'customer'): CallContext => {
+    const context = marketOf(marketCode);
+    const actor = testAuthenticatedActor(context, {
+      population,
+      accountId: ids.next<'Account'>(),
+      sessionId: ids.next<'Session'>(),
+      sellerId: null,
+    });
+    return testCallContext(context, actor, 'marketing-links-db');
+  };
+  const admin = contextOf(code, 'admin');
+  const customer = contextOf(code, 'customer');
+  const run = Date.now().toString(36);
+  let serial = 0;
+  const slugOf = () => `t-${code.toLowerCase()}-${run}-${(serial += 1)}`;
+
+  let db: Persistence;
+  let sql: Client;
+  let deps: CampaignLinkDependencies;
+  let offers: Map<Id<'Promotion'>, CampaignOfferView>;
+  let audited: AuditEntry[];
+  /** Whether the Market counts links; the config of the two fixtures differs. */
+  let counting: boolean;
+
+  beforeAll(async () => {
+    db = createPersistence();
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+  });
+  beforeEach(() => {
+    clock.set(DURING);
+    offers = new Map();
+    audited = [];
+    counting = true;
+    const real = new ConfigMarketingPolicy(markets);
+    const policy: MarketingPolicy = {
+      settings: (context) => {
+        const settings = real.settings(context);
+        return settings === null ? null : { ...settings, campaignLinks: counting };
+      },
+    };
+    deps = {
+      unitOfWork: db.unitOfWork,
+      campaigns: new PrismaCampaignRepository(db.service),
+      links: new PrismaCampaignLinkRepository(db.service),
+      occasionDates: new PrismaOccasionDatesRepository(db.service),
+      offers: { describe: () => Promise.resolve(ok(offers)) },
+      policy,
+      stepUp: new FakeStepUp(() => clock.now()),
+      audit: {
+        record: (_context, entry) => {
+          audited.push(entry);
+          return Promise.resolve();
+        },
+      },
+      sheetWriter: new ExceljsSheetWriter(),
+      ids,
+      clock,
+    };
+  });
+  afterAll(async () => {
+    await db.close();
+    await sql.end();
+  });
+
+  const make = <U>(type: new (g: typeof gate, d: CampaignLinkDependencies) => U): U =>
+    new type(gate, deps);
+  const sources = (): OrderSourceDependencies => deps;
+  const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: object }): T => {
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    return result.value;
+  };
+  const codeOf = (result: { ok: boolean; error?: { code: string } }) =>
+    result.ok ? 'ok' : result.error!.code;
+  const draft = async (): Promise<CampaignRecord> =>
+    unwrap(
+      await make(CreateCampaign).execute(admin, {
+        terms: {
+          name: `Links ${run}`,
+          goal: 'NEW_BUYERS',
+          kind: 'PLATFORM',
+          startsAt: START,
+          endsAt: END,
+          budgetMinor: '1000',
+        },
+      }),
+    );
+  /** A campaign planned before its start, so it runs at the clock of the tests. */
+  const running = async (): Promise<CampaignRecord> => {
+    clock.set(Temporal.Instant.from('2027-01-10T00:00:00Z'));
+    const { id, version } = await draft();
+    const planned = unwrap(
+      await make(ScheduleCampaign).execute(admin, { campaignId: id, expectedVersion: version }),
+    );
+    clock.set(DURING);
+    return planned;
+  };
+  const linkOf = async (campaign: CampaignRecord, slug = slugOf()): Promise<CampaignLinkRecord> =>
+    unwrap(
+      await make(CreateCampaignLink).execute(admin, {
+        campaignId: campaign.id,
+        slug,
+        label: 'Bio',
+        path: '/offers',
+      }),
+    );
+  const promotion = (change: Partial<CampaignOfferView> = {}): Id<'Promotion'> => {
+    const id = ids.next<'Promotion'>();
+    offers.set(id, {
+      id,
+      name: 'Cook code',
+      type: 'CART_CODE',
+      code: 'COOK10',
+      funding: 'PLATFORM',
+      platformOwned: true,
+      status: 'ACTIVE',
+      startsAt: Temporal.Instant.from(START),
+      endsAt: null,
+      testMode: false,
+      joinedSellers: 0,
+      currency: config.defaultCurrency,
+      budgetMinor: 50000n,
+      spentMinor: 0n,
+      platformSpentMinor: 0n,
+      ...change,
+    });
+    return id;
+  };
+  const partnerOf = async (
+    campaign: CampaignRecord,
+  ): Promise<{ partner: CampaignPartnerRecord; promotionId: Id<'Promotion'> }> => {
+    const promotionId = promotion();
+    unwrap(
+      await make(SetCampaignPromotions).execute(admin, {
+        campaignId: campaign.id,
+        expectedVersion: campaign.version,
+        promotionIds: [promotionId],
+      }),
+    );
+    const partner = unwrap(
+      await make(AddCampaignPartner).execute(admin, {
+        campaignId: campaign.id,
+        promotionId,
+        name: 'Cook Sara',
+      }),
+    );
+    return { partner, promotionId };
+  };
+  const open = (slug: string, change: object = {}) =>
+    new OpenCampaignLink(gate, sources()).execute(customer, {
+      slug,
+      count: true,
+      globalPrivacyControl: false,
+      ...change,
+    });
+  const opensOf = async (campaign: CampaignRecord) =>
+    unwrap(await make(ViewCampaignLinks).execute(admin, { campaignId: campaign.id })).links.map(
+      (one) => one.opens,
+    );
+  const record = (
+    change: { promotionIds?: Id<'Promotion'>[]; campaignLink?: string | null },
+    context = customer,
+    orderId = ids.next<'Order'>(),
+  ) =>
+    new RecordOrderSource(gate, sources())
+      .execute(context, { orderId, promotionIds: [], campaignLink: null, ...change })
+      .then((result) => ({ orderId, result }));
+  const stored = async (orderId: string) =>
+    (
+      await sql.query<{ partner_id: string | null; link_id: string | null }>(
+        'SELECT partner_id, link_id FROM marketing.order_sources WHERE market_id = $1 AND order_id = $2',
+        [code, orderId],
+      )
+    ).rows;
+  const remembered = (slug: string, openedAt = DURING) =>
+    `${slug}.${Math.floor(openedAt.epochMilliseconds / 1000)}`;
+
+  it('keeps an address unique in the Market, and another Market may use it too', async () => {
+    const campaign = await running();
+    const link = await linkOf(campaign);
+    expect(link).toMatchObject({ active: true, version: 1, path: '/offers' });
+    const again = { campaignId: campaign.id, slug: link.slug, label: 'Two', path: '/' };
+    expect(codeOf(await make(CreateCampaignLink).execute(admin, again))).toBe(
+      'marketing.link-taken',
+    );
+    const other = otherMarketOf(code);
+    const found = await db.unitOfWork.run(marketOf(other), async () =>
+      ok(await deps.links.findBySlug(marketOf(other), link.slug)),
+    );
+    expect(found).toEqual({ ok: true, value: null });
+    expect(
+      codeOf(
+        await make(CreateCampaignLink).execute(contextOf(other, 'admin'), {
+          ...again,
+          slug: slugOf(),
+        }),
+      ),
+    ).toBe('marketing.not-found');
+  });
+
+  it('adds nothing to a campaign that is over, but its links still open their page', async () => {
+    const campaign = await running();
+    const link = await linkOf(campaign);
+    clock.set(Temporal.Instant.from(END));
+    const late = { campaignId: campaign.id, slug: slugOf(), label: 'Late', path: '/' };
+    expect(codeOf(await make(CreateCampaignLink).execute(admin, late))).toBe(
+      'marketing.invalid-state',
+    );
+    expect(await open(link.slug)).toEqual(ok({ path: '/offers', counts: false }));
+    const edited = await make(EditCampaignLink).execute(admin, {
+      linkId: link.id,
+      expectedVersion: 1,
+      label: 'Bio',
+      path: '/c/bread',
+      active: true,
+    });
+    expect(edited).toMatchObject({ ok: true, value: { version: 2, slug: link.slug } });
+    expect(await open(link.slug)).toEqual(ok({ path: '/c/bread', counts: false }));
+  });
+
+  it('counts an opening only when all agree, and loses none that come together', async () => {
+    const campaign = await running();
+    const link = await linkOf(campaign);
+    expect(await open('no-such-link')).toMatchObject({
+      ok: false,
+      error: { code: 'marketing.not-found' },
+    });
+    for (const skipped of [{ count: false }, { count: 'yes' }, { globalPrivacyControl: true }]) {
+      expect(await open(link.slug, skipped)).toEqual(ok({ path: '/offers', counts: false }));
+    }
+    counting = false;
+    expect(await open(link.slug)).toEqual(ok({ path: '/offers', counts: false }));
+    counting = true;
+    expect(await opensOf(campaign)).toEqual([0]);
+    const results = await Promise.all(Array.from({ length: 5 }, () => open(link.slug)));
+    expect(results.map(codeOf)).toEqual(Array(5).fill('ok'));
+    clock.set(DURING.add({ hours: 48 }));
+    await open(link.slug);
+    expect(await opensOf(campaign)).toEqual([6]);
+  });
+
+  it('removes a link only while nobody opened it; one that was used is switched off', async () => {
+    const campaign = await running();
+    const unused = await linkOf(campaign);
+    const used = await linkOf(campaign);
+    await open(used.slug);
+    const remove = (linkId: string, expectedVersion: number) =>
+      make(RemoveCampaignLink).execute(admin, { linkId, expectedVersion });
+    expect(codeOf(await remove(unused.id, 2))).toBe('marketing.changed');
+    expect(codeOf(await remove(unused.id, 1))).toBe('ok');
+    expect(codeOf(await remove(unused.id, 1))).toBe('marketing.not-found');
+    expect(codeOf(await remove(used.id, 1))).toBe('marketing.in-use');
+    const off = { linkId: used.id, expectedVersion: 1, label: 'Bio', path: '/', active: false };
+    expect(codeOf(await make(EditCampaignLink).execute(admin, off))).toBe('ok');
+    expect(codeOf(await make(EditCampaignLink).execute(admin, off))).toBe('marketing.changed');
+    expect(await open(used.slug)).toEqual(ok({ path: '/', counts: false }));
+  });
+
+  it('names a partner only for a cart code of this campaign, once', async () => {
+    const campaign = await running();
+    const { partner, promotionId } = await partnerOf(campaign);
+    const add = (id: string) =>
+      make(AddCampaignPartner).execute(admin, {
+        campaignId: campaign.id,
+        promotionId: id,
+        name: 'Page B',
+      });
+    const refusal = (issue: string) => ({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'promotionId', code: issue }] },
+    });
+    expect(codeOf(await add(promotionId))).toBe('marketing.partner-taken');
+    expect(await add(ids.next())).toEqual(refusal('not-found'));
+    expect(await add(promotion({ type: 'FREE_SHIPPING', code: null }))).toEqual(
+      refusal('not-a-code'),
+    );
+    expect(await add(promotion())).toEqual(refusal('not-in-campaign'));
+
+    const renamed = await make(RenameCampaignPartner).execute(admin, {
+      partnerId: partner.id,
+      expectedVersion: 1,
+      name: 'Cook Sara B',
+    });
+    expect(renamed).toMatchObject({ ok: true, value: { name: 'Cook Sara B', version: 2 } });
+    // The name may be a person's: no audit entry holds it.
+    expect(
+      JSON.stringify(audited, (_key, value: unknown) =>
+        typeof value === 'bigint' ? value.toString() : value,
+      ),
+    ).not.toContain('Sara');
+    expect(
+      audited.every((one) => MARKETING_AUDIT_ACTIONS.some((a) => a.action === one.action)),
+    ).toBe(true);
+    const view = unwrap(await make(ViewCampaignLinks).execute(admin, { campaignId: campaign.id }));
+    expect(view.partners).toMatchObject([
+      { partner: { id: partner.id }, inCampaign: true, offer: { code: 'COOK10' } },
+    ]);
+  });
+
+  it('keeps where an order came from once, with the code and the link it knew', async () => {
+    const campaign = await running();
+    const link = await linkOf(campaign);
+    const { partner, promotionId } = await partnerOf(campaign);
+    const both = await record({
+      promotionIds: [ids.next<'Promotion'>(), promotionId],
+      campaignLink: remembered(link.slug),
+    });
+    expect(both.result).toEqual(ok({ recorded: true }));
+    const row = [{ partner_id: partner.id, link_id: link.id }];
+    expect(await stored(both.orderId)).toEqual(row);
+    // The same order again changes nothing.
+    await record({ promotionIds: [promotionId] }, customer, both.orderId);
+    expect(await stored(both.orderId)).toEqual(row);
+
+    // The code and the link it knew stay: neither can be removed now.
+    expect(
+      codeOf(
+        await make(RemoveCampaignPartner).execute(admin, {
+          partnerId: partner.id,
+          expectedVersion: 1,
+        }),
+      ),
+    ).toBe('marketing.in-use');
+    expect(
+      codeOf(
+        await make(RemoveCampaignLink).execute(admin, { linkId: link.id, expectedVersion: 1 }),
+      ),
+    ).toBe('marketing.in-use');
+  });
+
+  it('ignores a link that is too old, unknown, unreadable or not counted by the Market', async () => {
+    const link = await linkOf(await running());
+    const old = remembered(link.slug, DURING.subtract({ hours: 7 * 24, seconds: 1 }));
+    for (const campaignLink of [
+      old,
+      remembered('no-such-link'),
+      link.slug,
+      `${link.slug}.99999999999999`,
+      `${link.slug}.9999999999`,
+      '',
+    ]) {
+      const { orderId, result } = await record({ campaignLink });
+      expect([campaignLink, result]).toEqual([campaignLink, ok({ recorded: false })]);
+      expect(await stored(orderId)).toEqual([]);
+    }
+    counting = false;
+    const off = await record({ campaignLink: remembered(link.slug) });
+    expect(off.result).toEqual(ok({ recorded: false }));
+  });
+
+  it('takes the source of an order from its customer only', async () => {
+    const acting = {
+      ...customer,
+      actor: { ...customer.actor, actingAs: { accountId: ids.next<'Account'>() } },
+    } as unknown as CallContext;
+    for (const context of [admin, acting]) {
+      expect(codeOf((await record({}, context)).result)).toBe('access.denied');
+    }
+  });
+
+  it('keeps a draft an order came from, and deletes another with its links', async () => {
+    const used = await draft();
+    const { promotionId } = await partnerOf(used);
+    await record({ promotionIds: [promotionId] });
+    const remove = (campaign: CampaignRecord, expectedVersion: number) =>
+      make(DeleteCampaign).execute(admin, { campaignId: campaign.id, expectedVersion });
+    expect(codeOf(await remove(used, used.version + 1))).toBe('marketing.in-use');
+    const unused = await draft();
+    const link = await linkOf(unused);
+    expect(codeOf(await remove(unused, unused.version))).toBe('ok');
+    expect(codeOf(await open(link.slug))).toBe('marketing.not-found');
+  });
+
+  it('refuses in the tables what the domain never makes, and any change of what happened', async () => {
+    const campaign = await running();
+    const link = await linkOf(campaign);
+    const stateOf = (text: string, values: unknown[] = []) =>
+      sql.query(text, values).then(
+        () => 'allowed',
+        (error: { code?: string }) => error.code,
+      );
+    const path = 'UPDATE marketing.campaign_links SET path = $1 WHERE id = $2';
+    for (const bad of ['//evil.example', '/\\evil.example', 'https://evil.example', '/a b', '']) {
+      expect([bad, await stateOf(path, [bad, link.id])]).toEqual([bad, CHECK]);
+    }
+    expect(await stateOf(path, ['/', link.id])).toBe('allowed');
+    const insert =
+      'INSERT INTO marketing.order_sources (market_id, tenant_id, order_id, link_id, link_opened_at, recorded_at) VALUES ($1, $2, $3, $4, $5, $6)';
+    const row = [market.marketId, market.tenantId, ids.next()];
+    expect(await stateOf(insert, [...row, null, null, END])).toBe(CHECK);
+    expect(await stateOf(insert, [...row, link.id, null, END])).toBe(CHECK);
+    for (const change of [
+      "UPDATE marketing.campaign_links SET slug = 'x'",
+      'UPDATE marketing.campaign_partners SET promotion_id = promotion_id',
+      'UPDATE marketing.order_sources SET link_id = NULL',
+      'DELETE FROM marketing.order_sources',
+      'DELETE FROM marketing.campaign_link_days',
+    ]) {
+      expect([change, await stateOf(change)]).toEqual([change, NO_PRIVILEGE]);
+    }
+  });
+});

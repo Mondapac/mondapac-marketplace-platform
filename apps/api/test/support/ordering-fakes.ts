@@ -1,4 +1,5 @@
 import type { SellerZones } from '../../src/modules/ordering/application/ports/seller-zones';
+import type { OrderSources } from '../../src/modules/ordering/application/ports/order-sources';
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
 import { randomInt } from 'node:crypto';
 import {
@@ -2496,6 +2497,15 @@ export class AllowAllDeliveryMethods implements DeliveryMethodPolicy {
   }
   readyPrepMinutes(): Promise<number | null> {
     return Promise.resolve(60);
+  }
+}
+
+/** Keeps what checkout told marketing of each placed order. */
+export class FakeOrderSources implements OrderSources {
+  readonly told: Parameters<OrderSources['record']>[1][] = [];
+  record(_context: CallContext, order: Parameters<OrderSources['record']>[1]) {
+    this.told.push(order);
+    return Promise.resolve();
   }
 }
 

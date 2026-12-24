@@ -1815,6 +1815,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['spent_from_minor', 'spent_minor'],
     },
+    // Marketing plan PR 4.3: a link's address and a partner's promotion never change, opens are only
+    // added to, and where an order came from is written once.
+    'marketing.campaign_links': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['active', 'label', 'path', 'updated_at', 'version'],
+    },
+    'marketing.campaign_link_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['opens'] },
+    'marketing.campaign_partners': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['name', 'updated_at', 'version'],
+    },
+    'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],

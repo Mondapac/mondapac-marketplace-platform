@@ -9,6 +9,8 @@ export interface MarketingSettings {
   /** A campaign budget above this, in minor units, needs a fresh two-step code. */
   readonly budgetStepUpMinor: bigint;
   readonly occasions: readonly Occasion[];
+  /** Whether campaign links are counted and tied to orders; off, a link only opens its page. */
+  readonly campaignLinks: boolean;
 }
 
 export interface MarketingPolicy {

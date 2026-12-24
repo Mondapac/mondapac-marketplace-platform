@@ -35,6 +35,13 @@ export function campaignIdOf(raw: unknown): Result<Id<'Campaign'>, MarketingFail
   return id !== null && id.ok ? ok(id.value) : err({ code: 'marketing.not-found' });
 }
 
+/** Whether the actor is an acting-as session (Login as Seller): the reserved marker on the actor. */
+export function isActingAs({ actor }: CallContext): boolean {
+  if (!Object.hasOwn(actor, 'actingAs')) return false;
+  const marker = (actor as { readonly actingAs?: unknown }).actingAs;
+  return marker !== null && marker !== undefined;
+}
+
 /** The version the caller read the campaign at. */
 export function versionOf(raw: unknown): Result<number, MarketingFailure> {
   return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1

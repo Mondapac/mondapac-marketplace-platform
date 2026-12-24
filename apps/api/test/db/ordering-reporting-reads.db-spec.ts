@@ -61,6 +61,7 @@ import {
   FakeTaxCategories,
   FakeReferences,
   testReference,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { expectSystemOnly, nonSystemCallers } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -135,6 +136,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },
       audit,

@@ -38,6 +38,8 @@ model MarketingCampaign {
   createdAt          DateTime                     @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                     @map("updated_at") @db.Timestamptz(3)
   promotions         MarketingCampaignPromotion[]
+  links              MarketingCampaignLink[]
+  partners           MarketingCampaignPartner[]
 
   @@unique([marketId, id])
   @@index([marketId, startsAt])
@@ -63,6 +65,99 @@ model MarketingCampaignPromotion {
   @@id([marketId, promotionId])
   @@index([marketId, campaignId])
   @@map("campaign_promotions")
+  @@schema("marketing")
+}
+
+/// An address of our own site (`/go/<slug>`) that opens a page for a campaign (PR 4.3).
+model MarketingCampaignLink {
+  /// UUIDv7; the audit target id.
+  id                 String                     @id @db.Uuid
+  marketId           String                     @map("market_id") @db.VarChar(8)
+  tenantId           String                     @map("tenant_id")
+  campaignId         String                     @map("campaign_id") @db.Uuid
+  /// The last part of its address; never changed (it is printed and posted).
+  slug               String
+  label              String
+  /// The page of the site it opens: a path, never another site (CHECK).
+  path               String
+  active             Boolean
+  version            Int
+  createdByAccountId String                     @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime                   @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                   @map("updated_at") @db.Timestamptz(3)
+  campaign           MarketingCampaign          @relation(fields: [marketId, campaignId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  days               MarketingCampaignLinkDay[]
+  orders             MarketingOrderSource[]
+
+  @@unique([marketId, id])
+  @@unique([marketId, slug])
+  @@index([marketId, campaignId])
+  @@map("campaign_links")
+  @@schema("marketing")
+}
+
+/// How often a link was opened on one calendar day of the Market, while it counted. Numbers only:
+/// nothing about who opened it.
+model MarketingCampaignLinkDay {
+  marketId String                @map("market_id") @db.VarChar(8)
+  tenantId String                @map("tenant_id")
+  linkId   String                @map("link_id") @db.Uuid
+  day      DateTime              @db.Date
+  opens    Int
+  link     MarketingCampaignLink @relation(fields: [marketId, linkId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, linkId, day])
+  @@map("campaign_link_days")
+  @@schema("marketing")
+}
+
+/// Whose code a CART_CODE promotion of a campaign is: a cook, a local page (PR 4.3). Promotions
+/// alone prices and limits the code; it stays here also when the promotion leaves the campaign.
+model MarketingCampaignPartner {
+  /// UUIDv7; the audit target id.
+  id                 String                 @id @db.Uuid
+  marketId           String                 @map("market_id") @db.VarChar(8)
+  tenantId           String                 @map("tenant_id")
+  campaignId         String                 @map("campaign_id") @db.Uuid
+  /// A promotion's id (a plain id: promotions is another module).
+  promotionId        String                 @map("promotion_id") @db.Uuid
+  /// Never logged or audited: it may be a person's name.
+  name               String
+  version            Int
+  createdByAccountId String                 @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime               @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime               @map("updated_at") @db.Timestamptz(3)
+  campaign           MarketingCampaign      @relation(fields: [marketId, campaignId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  orders             MarketingOrderSource[]
+
+  @@unique([marketId, id])
+  /// A code belongs to one partner.
+  @@unique([marketId, promotionId])
+  @@index([marketId, campaignId])
+  @@map("campaign_partners")
+  @@schema("marketing")
+}
+
+/// Where one order came from: the partner whose code the buyer typed, the last campaign link of the
+/// seven days before, or both (the partner wins). Written once at placement, never changed; it
+/// names no person. An order from neither has no row.
+model MarketingOrderSource {
+  marketId     String                    @map("market_id") @db.VarChar(8)
+  tenantId     String                    @map("tenant_id")
+  /// An order's id (a plain id: ordering is another module).
+  orderId      String                    @map("order_id") @db.Uuid
+  partnerId    String?                   @map("partner_id") @db.Uuid
+  linkId       String?                   @map("link_id") @db.Uuid
+  /// Set with `linkId` (CHECK).
+  linkOpenedAt DateTime?                 @map("link_opened_at") @db.Timestamptz(3)
+  recordedAt   DateTime                  @map("recorded_at") @db.Timestamptz(3)
+  partner      MarketingCampaignPartner? @relation(fields: [marketId, partnerId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  link         MarketingCampaignLink?    @relation(fields: [marketId, linkId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, orderId])
+  @@index([marketId, partnerId, recordedAt])
+  @@index([marketId, linkId, recordedAt])
+  @@map("order_sources")
   @@schema("marketing")
 }
 

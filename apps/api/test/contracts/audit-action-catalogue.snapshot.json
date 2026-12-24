@@ -3232,6 +3232,71 @@
     }
   },
   {
+    "action": "marketing.campaign-link.changed",
+    "targetType": "marketing.campaign-link",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "active": "boolean"
+    },
+    "after": {
+      "active": "boolean",
+      "pageChanged": "boolean"
+    }
+  },
+  {
+    "action": "marketing.campaign-link.created",
+    "targetType": "marketing.campaign-link",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "campaignId": "id",
+      "active": "boolean"
+    }
+  },
+  {
+    "action": "marketing.campaign-link.removed",
+    "targetType": "marketing.campaign-link",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "campaignId": "id",
+      "active": "boolean"
+    },
+    "after": null
+  },
+  {
+    "action": "marketing.campaign-partner.added",
+    "targetType": "marketing.campaign-partner",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "campaignId": "id",
+      "promotionId": "id"
+    }
+  },
+  {
+    "action": "marketing.campaign-partner.removed",
+    "targetType": "marketing.campaign-partner",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "campaignId": "id",
+      "promotionId": "id"
+    },
+    "after": null
+  },
+  {
+    "action": "marketing.campaign-partner.renamed",
+    "targetType": "marketing.campaign-partner",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
     "action": "marketing.campaign.created",
     "targetType": "marketing.campaign",
     "targetId": "id",

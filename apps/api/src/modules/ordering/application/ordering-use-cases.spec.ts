@@ -45,6 +45,7 @@ import {
   FakeReferences,
   fakeReference,
   OrderingAuditWriter,
+  FakeOrderSources,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { FakeStepUp } from '../../../../test/support/reviews-fakes';
@@ -244,6 +245,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       tax,
       taxCategories,
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions,
       outbox: {
         append: (_context, events) => {

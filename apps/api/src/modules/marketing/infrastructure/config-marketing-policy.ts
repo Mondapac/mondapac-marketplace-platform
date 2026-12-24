@@ -14,6 +14,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       timeZone: config.timezone,
       budgetStepUpMinor: BigInt(config.marketing.budgetStepUpMinor),
       occasions: config.marketing.occasions,
+      campaignLinks: config.marketing.campaignLinks?.enabled === true,
     };
   }
 }

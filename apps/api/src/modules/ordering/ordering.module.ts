@@ -27,6 +27,7 @@ import { IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
 import { INVENTORY_ORDERING_PORT } from '../inventory/contracts/ordering-port';
 import { SellersModule } from '../sellers';
+import { MarketingModule } from '../marketing';
 import { PROMOTIONS_FACADE, PromotionsModule } from '../promotions';
 import { SHIPPING_FACADE, ShippingModule } from '../shipping';
 import { TAX_FACADE, TaxModule } from '../tax';
@@ -88,6 +89,7 @@ import {
   type CarrierProgressReader,
 } from './application/ports/carrier-progress.reader';
 import { ORDER_TAX_CATEGORIES } from './application/ports/order-tax-categories';
+import { ORDER_SOURCES } from './application/ports/order-sources';
 import { ORDER_PRODUCTS } from './application/ports/order-products';
 import { ORDER_REPOSITORY, type OrderRepository } from './application/ports/order.repository';
 import { PAYMENT_ATTEMPT_LIMITS } from './application/ports/payment-attempt-limits';
@@ -368,6 +370,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['taxCategories', ORDER_TAX_CATEGORIES],
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
+  ['orderSources', ORDER_SOURCES],
   ['outbox', OUTBOX_WRITER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
@@ -630,6 +633,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SellersModule,
     ShippingModule,
     CommissionPayoutsModule,
+    MarketingModule,
     PromotionsModule,
     TaxModule,
     SettingsModule,

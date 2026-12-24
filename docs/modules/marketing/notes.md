@@ -2,15 +2,14 @@
 
 Speed mode (CLAUDE.md): no G1/G2 document. Source: section 6 and phase 4 of the owner's marketing
 plan (in the Project, outside the repo); the owner said «ساخت» on 24 Dec 2026. This note covers PR
-4.1. Display on the site (4.2), the campaign page (4.3), results (4.4) and messages (phase 5) come
-later.
+4.1 (campaigns, calendar, budget) and PR 4.3 (campaign links and partner codes). Display on the site
+(4.2), results (4.4) and messages (phase 5) come later.
 
 ## What a campaign is
 
 One name, one time, one goal and one budget over some of the platform's promotions. Linking a
 promotion does not start, stop, price or change it: promotions keep their own dates, budgets and
-rules; the one exception is the budget check below, which pauses them. Nothing here is shown to a buyer or a seller, so there is no Market switch yet; it comes with
-the first part that is (4.2).
+rules; the one exception is the budget check below, which pauses them. Nothing of the campaign itself is shown to a buyer or a seller, so it has no Market switch.
 
 - **Kind**: PLATFORM, CO_FUNDED (shared with sellers) or LOCAL (1 to 50 delivery zones). A seasonal
   campaign is one of these made from an occasion template. A seller's own campaign is not built.
@@ -57,6 +56,43 @@ started campaign, until a day after its end.
 - The reading is written over the campaign as it was read and does not raise its version, so it
   neither overwrites an admin's change nor refuses an open form.
 
+## Campaign links and partner codes (PR 4.3)
+
+How an order is tied to the campaign that brought it. Statistics only: nothing here prices, limits,
+refuses or pays anything, and no partner is paid automatically.
+
+- **A link** is `/go/<slug>` on the buyer site. The slug is unique in the Market and never changes,
+  because it is printed and posted; its label, its page (a path of our own site, never another host
+  or a private page) and whether it is on can change, also after the campaign. A campaign has at
+  most 50. One that was opened or brought an order is not removed, only switched off.
+- **A link always opens its page**, also when it is off, the campaign is over or the Market counts no
+  links. An opening **counts** only while the link is on, the campaign runs, the Market counts links
+  and the browser sends no `Sec-GPC: 1`. Only a number per link and Market day is kept
+  (`marketing.campaign_link_days`): no visitor, address, session or cookie. The route is public and
+  rate limited, so the numbers can be pushed up by someone who tries; no money depends on them.
+- **A partner code** is a `CART_CODE` promotion of the campaign plus the name of the cook or the page
+  it was made for. There is no second code mechanism: promotions price it and hold its limit in all
+  and per customer. One promotion has one partner. The code follows its promotion's own dates, not
+  the campaign's. The name may be a person's, so it is in no audit entry, log or event.
+- **Where an order came from** (`marketing.order_sources`): one row per order, written once by
+  checkout after the payment step, through `MARKETING_ORDER_SOURCE_FACADE` and as the customer. It
+  keeps both facts, the partner of the code and the last link of the 7 days before; an order from
+  neither has no row. `sourceOf` gives the one source: **the code the buyer typed, then the link**.
+  A friend's invite (first order only) goes between the two when PR 3.2 builds its claims. A row
+  says only that the order was placed: results (4.4, 4.5) must leave out unpaid, cancelled and
+  refunded orders by the order's own state.
+- **It never fails an order**: ordering's `FacadeOrderSources` logs `ordering.order-source-lost` with
+  a code and goes on. Read this line when the numbers look low.
+- **The link of a buyer** reaches checkout as the header `Campaign-Link: <slug>.<unix seconds>` on
+  the card payment of an order. Only the site's own server sets it, from a cookie that exists only
+  for a buyer who agreed (the site's part comes with its own PR); it is checked again here (known
+  link, the campaign ran when it was opened, 7 days). A buyer can forge their own header, which moves
+  their own order in the statistics and nothing else.
+- **Switch**: Market config `marketing.campaignLinks.enabled`, off when absent (AU is off). Off,
+  nothing is counted and no link is tied to an order; partner codes work, because the buyer typed
+  them. The site asks for permission only while it is on (owner decision 24 Dec 2026: a separate
+  switch in the cookie bar).
+
 ## Occasions
 
 The templates (name, when it usually falls in words, categories, weeks to prepare, suggested text)
@@ -76,7 +112,9 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 `campaign-list` (super list; `/counts`, `/export`; saved filters under `admin.marketing.campaigns`),
 `campaigns` (POST; GET, PATCH, DELETE `?expectedVersion=`; `/form-options`, `/:id/schedule`,
 `/:id/unschedule`, `/:id/end`, `/:id/promotions`), `calendar?from&to` (at most 400 days and 200 campaigns) and
-`occasions/:key/:year` (PUT). All are `no-store`; logs hold codes only.
+`occasions/:key/:year` (PUT); for PR 4.3 `campaigns/:id/links` (GET, POST), `campaigns/:id/partners`
+(POST), `campaign-links/:id` and `campaign-partners/:id` (PATCH, DELETE `?expectedVersion=`). Public:
+`POST marketing/campaign-links/open`. All are `no-store`; logs hold codes only.
 
 ## Admin panel (`apps/admin/src/marketing`)
 
@@ -97,6 +135,9 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 
 ## Later
 
+- FE-20261224-marketing-friend-invite-source: the friend's invite as a source, with PR 3.2.
+- FE-20261224-marketing-link-counting-switch: a panel toggle in place of the Market config switch.
+- FE-20261224-marketing-order-source-retention: how long the rows of old campaigns are kept.
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
 - FE-20261224-marketing-local-zones-exist: check that a local campaign's zones exist, before 4.2.
 - The "running campaigns" line of the Analytics marketing cards comes with the cards themselves.
