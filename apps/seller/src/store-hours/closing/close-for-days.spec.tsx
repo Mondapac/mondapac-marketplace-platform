@@ -191,7 +191,9 @@ describe('closing for days', () => {
     mount();
     fireEvent.click(button('Close for days'));
     type('Last day', '2027-01-06');
-    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByRole('alert').textContent).toBe("Your orders couldn't be loaded.");
+    fireEvent.click(again);
     expect(screen.queryByRole('alert')).toBeNull();
     expect(document.activeElement?.textContent).toContain('Checking your orders');
     expect(await screen.findByText('MP-1-A')).toBeTruthy();

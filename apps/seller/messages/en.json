@@ -5990,6 +5990,7 @@
         "message-help": "One line, for example when you are back.",
         "check": "Choose both dates to see the orders you still have.",
         "checking": "Checking your orders…",
+        "unread": "Your orders couldn't be loaded.",
         "retry": "Try again",
         "no-orders": "You have no open orders on these days.",
         "orders": "{count, plural, one {# order needs you before you close} other {# orders need you before you close}}",

@@ -120,6 +120,8 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
 - **Orders come from ordering** through the port `STORE_OPEN_ORDERS`, bound by `SellerStoreStatusModule`
   outside the module because ordering imports sellers. Not bound or failing: `sellers.unavailable`, and
   the store is not closed.
+- **A save in the middle of a read.** One read of the hours is several statements. A special day without
+  its periods is read again, and after three tries the read fails, so an open day never passes for a closed one.
 - **What is public.** The closing message (claim check, content filter). The pause reason is for Mondapac:
   the panel's own answer and the audit hold it, `storeSchedulesOf` does not.
 - **For the panel's control (PR 1.5).** The answer also has `enabled`, the Market's switch of store

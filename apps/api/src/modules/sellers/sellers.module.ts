@@ -907,6 +907,8 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(StoreClosingPreview, {
       ...STORE_SCHEDULE_PORTS,
       storeHoursLimits: true,
+      counters: true,
+      counterKeys: true,
       openOrders: true,
     }),
     useCaseProvider(StoreClosingSave, {

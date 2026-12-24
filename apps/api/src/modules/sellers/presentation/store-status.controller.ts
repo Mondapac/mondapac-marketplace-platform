@@ -368,6 +368,7 @@ export class StoreStatusController {
   @ApiOkResponse({ type: StoreClosingPreviewBody })
   @ApiBadRequestResponse({ type: SellersErrorBody, description: 'validation.failed' })
   @ApiUnsupportedMediaTypeResponse({ type: SellersErrorBody, description: 'Not application/json' })
+  @ApiTooManyRequestsResponse({ type: SellersErrorBody, description: 'request.throttled' })
   async previewClosing(
     @Call() context: CallContext,
     @Req() request: Request,
