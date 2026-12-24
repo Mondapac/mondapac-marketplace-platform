@@ -8297,6 +8297,7 @@
     },
     "list": {
       "title": "Discounts",
+      "no-access": "You do not have access to discounts.",
       "tabs": "Discount views",
       "tab": {
         "all": "All",
