@@ -191,11 +191,14 @@ interface BulkResult {
  */
 export function PromotionBulkPauseDialog({
   promotions,
+  elsewhere,
   csrfToken,
   onClose,
   onFinished,
 }: {
   readonly promotions: readonly PromotionTarget[];
+  /** How many are ticked on other pages of the list: they are not paused here. */
+  readonly elsewhere: number;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onFinished: () => void;
@@ -267,6 +270,9 @@ export function PromotionBulkPauseDialog({
             {more(chosen.length)}
             {left === 0 ? null : (
               <p className="text-sm text-fg-muted">{t('left-out', { count: left })}</p>
+            )}
+            {elsewhere === 0 ? null : (
+              <p className="text-sm text-fg-muted">{t('other-pages', { count: elsewhere })}</p>
             )}
           </>
         ) : (

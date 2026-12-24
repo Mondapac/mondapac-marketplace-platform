@@ -15,8 +15,7 @@ import type { PromotionCounts } from './types.ts';
 
 /**
  * The Promotions page: the notes above the list (platform promotions run in test mode; how many
- * promotions are near the end of their budget, plan R3) and the list with its dialogs. New
- * promotion joins the title row with the form (PR 0.4).
+ * promotions are near the end of their budget, plan R3) and the list with its dialogs.
  */
 export function PromotionsView({
   manager,
@@ -69,6 +68,7 @@ export function PromotionsView({
           dialog === null || dialog.kind === 'review' ? null : dialog.kind === 'bulk-pause' ? (
             <PromotionBulkPauseDialog
               promotions={dialog.promotions}
+              elsewhere={dialog.elsewhere}
               csrfToken={csrfToken}
               onClose={close}
               onFinished={reload}

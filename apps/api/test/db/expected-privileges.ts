@@ -774,6 +774,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'wallet.admin_credit_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['locked_at'] },
+    // Net revenue PR 1.2: the wallet's outbox (an admin credit was given), as every module's.
+    'wallet.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Reviews (buyer reviews and ratings, package 1): the moderation log and the signals are
     // insert-only (triggers refuse more for every role); the rest change only the columns named
     // and are never deleted (a trigger refuses DELETE and TRUNCATE for every role).
@@ -1103,6 +1105,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['clawed_minor', 'settled_at', 'status', 'wallet_journal_id'],
     },
     'promotions.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Net revenue PR 1.2: promotions' outbox (a wallet credit changed), as every module's.
+    'promotions.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Reporting (dashboards upgrade phase 3): facts written again from the owners' facades (the
     // keys and the first record time stay), sales entries replaced as a whole, rollups rewritten or
     // a seller day of the rollups replaced as a whole; the inbox is insert-only.
@@ -1219,7 +1223,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.promotion_reviews': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'opened_at', 'reason', 'status'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'opened_at',
+        'reason',
+        'rejection_note',
+        'rejection_reason',
+        'status',
+      ],
     },
     'promotions.first_order_settings': {
       table: ['INSERT', 'SELECT'],

@@ -608,6 +608,37 @@ instant. Near local midnight the outbox delay can move an order's discount to th
 than its GMV; over a period the difference is negligible, and the card says it counts by
 confirmation.
 
+## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
+
+`PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
+in read-only units: `cashbackOfOrders` (1 to 100 orders), `referralCredits` (1 to 100 credit ids) and
+`referralCreditsGiven` (a window `[from, to)` of the instant given, by id after a cursor, at most 500
+a page). `discountCost` with its admin keys is unchanged.
+
+- A row is: credit id, order (cashback only), kind, funding, state, amount, clawed back, currency and
+  the instant given. Never the customer, the promotion, the wallet journal or the failure reason.
+- `pending` and `granted` are money; `failed` answers amount 0; a RECORDED test-mode note is never
+  answered. The amount can fall once, when a waiting cashback is fixed at the payout release.
+- `clawedBack` sums `clawed_minor` of the DONE clawbacks: what the wallet took, never the
+  `amount_minor` that was asked for.
+- `funding` SELLER is the seller's money: the reader must not count it as a cost of the platform.
+- A referral reward answers no order, although its row names the qualifying one: it is a cost of its
+  own day, not of the order.
+- The instant given is `created_at`. It never changes, so a credit keeps its Market day when it is
+  granted, fixed or failed later.
+
+`promotions.credit-changed.v1` goes to the new `promotions.outbox` in the unit of the change. Payload:
+`changeId`, `creditId`, `orderId` (cashback only), `kind`, `change` (`reserved`, `amount-fixed`,
+`granted`, `failed`, `clawed-back`). The aggregate is the change (a fresh id, version 1) because a
+credit has no version column. Only a row that really changed publishes: not a replay, a RECORDED note,
+a longer wait or a clawback that took nothing. Two changes of one credit can arrive in any order, so a
+subscriber reads the credit again and never applies the event as a delta. No subscriber yet:
+reporting subscribes in Net revenue phase 2.
+
+- Migration `20261225105000_promotions_wallet_outbox` (with the wallet's outbox).
+- Deferred: an index for the window read of referral rewards
+  (FE-20261224-referral-credits-window-index).
+
 ## Per-seller free delivery (summary seller link PR 4, 2026-12-10)
 
 - The Market's free-delivery mode (`promotions.free_shipping_modes`, one row per Market):
@@ -661,8 +692,33 @@ a reward, a budget or a funding split.
 - Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
   the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
   opt-ins; the dialog says so before saving.
-- Left for the next part: New promotion, Edit, Duplicate and Generate more codes (PR 0.4). Their
-  places are marked in the code.
+
+## Admin promotion form and test cart (marketing plan PR 0.4, 2026-12-24)
+
+- Pages: `/promotions/new?type=…`, `/promotions/new?from=<id>` (a copy, without the code and the
+  dates) and `/promotions/:id/edit`, all for `promotions.promotion.manage`. Code:
+  `apps/admin/src/promotions/form`; `promotion-form.ts` is the pure part (fields, checks, body).
+- The form makes the eight platform types it groups by goal. Referral and cashback get theirs with
+  their own phases; a promotion of a seller is never edited or copied by an admin.
+- `GET promotions/admin/form-options`: the Market's currency, zone and limits the form shows.
+- `POST promotions/admin/preview-quote` also takes `promotion` (an unsaved one) and `promotionId`
+  (the one being edited, which the draft then replaces, with what it already spent). The draft is
+  priced as if it were live, by the engine that prices real carts, and nothing is stored.
+  `draft.limitedByCommission` says when the commission limit made the discount smaller. The commission is
+  the Market's standard rate: no seller's own rate is read or shown.
+- Wording (plan R3): a platform promotion that leaves products or sellers out, or that only joined
+  sellers take part in, is refused when its name or code says "sitewide" or the like, in English,
+  Persian or Arabic (`promisesWholeSite`, code `whole-site-claim`). The check lives in the domain,
+  so it also holds for the API and for an edit. A code above `CODE_WARNING_BPS` (10%) only warns.
+- `PATCH promotions/admin/promotions/:id` takes `expectedUpdatedAt`; a promotion changed since then
+  answers `promotions.invalid-state`. A budget below what was spent answers `below-spent`.
+- The type, the code and who pays are fixed after creation. `specialCampaign` is not on the form; an
+  edit keeps it.
+- Codes tab: "Generate more" posts to `:id/batch-codes` and saves the CSV answer. The codes exist in
+  the clear only in that answer.
+- The form says that buyers see the discount in the cart only, until prices on the product page
+  follow promotions (PR 2.5). Take the line out there.
+- Before real use: try the list, Pause, Change budget and this form once against the real API.
 
 ## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
 

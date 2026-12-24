@@ -3,8 +3,11 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { LedgerReportReader } from '../application/ports/ledger-report.reader';
 import {
+  LEDGER_NET_REVENUE_KINDS,
   LEDGER_REPORT_KINDS,
   type DeliveryCredit,
+  type LedgerNetRevenueEntry,
+  type LedgerNetRevenueKind,
   type LedgerReportEntry,
   type LedgerReportKind,
   type LedgerReportPage,
@@ -101,6 +104,43 @@ export class PrismaLedgerReportReader implements LedgerReportReader {
       credits.set(row.sellerOrderId, { ...known, [key]: known[key] + (row._sum.amount ?? 0n) });
     }
     return [...credits.values()];
+  }
+
+  async netRevenueEntriesOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly LedgerNetRevenueEntry[]> {
+    if (sellerOrderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).commissionPayoutsLedgerEntry.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerOrderId: { in: [...sellerOrderIds] },
+        kind: { in: [...LEDGER_NET_REVENUE_KINDS] },
+      },
+      select: {
+        sellerOrderId: true,
+        kind: true,
+        orderLineId: true,
+        sourceId: true,
+        amount: true,
+        currency: true,
+      },
+      orderBy: [{ sellerOrderId: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => {
+      // The CHECK gives every row of these kinds its refund or dispute.
+      if (row.sourceId === null) {
+        throw new Error('commission-payouts: a reversal row without its source');
+      }
+      return {
+        sellerOrderId: row.sellerOrderId as Id<'SellerOrder'>,
+        kind: row.kind as LedgerNetRevenueKind,
+        orderLineId: row.orderLineId as Id<'OrderLine'> | null,
+        sourceId: row.sourceId as Id<'Refund'> | Id<'Dispute'>,
+        amount: row.amount,
+        currency: row.currency,
+      };
+    });
   }
 
   async entriesRecorded(

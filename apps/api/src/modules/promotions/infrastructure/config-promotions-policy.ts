@@ -64,6 +64,13 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
       batchCodes: promotions.batchCodes ?? null,
       firstOrderDefaults: defaults,
       timeZone: config.timezone,
+      standardCommission:
+        config.commissionPayouts === undefined
+          ? null
+          : {
+              rateBps: config.commissionPayouts.defaultRateBps,
+              taxRateBps: config.commissionPayouts.provisionalTaxRateBps,
+            },
     };
   }
 }

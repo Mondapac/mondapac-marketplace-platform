@@ -1,0 +1,30 @@
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { AdminCreditsByIdQuery } from '../application/use-cases/admin-credits-by-id.use-case';
+import type { AdminCreditsGivenQuery } from '../application/use-cases/admin-credits-given.use-case';
+import type { AdminCreditReportWindow, WalletReportingFacade } from '../contracts';
+
+/** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
+export class WalletReportingFacadeImplementation implements WalletReportingFacade {
+  constructor(
+    private readonly byId: AdminCreditsByIdQuery,
+    private readonly given: AdminCreditsGivenQuery,
+  ) {}
+
+  adminCredits(
+    context: CallContext,
+    request: { readonly creditIds: readonly Id<'WalletCreditRequest'>[] },
+  ) {
+    return this.byId.execute(context, request);
+  }
+
+  adminCreditsGiven(
+    context: CallContext,
+    request: {
+      readonly window: AdminCreditReportWindow;
+      readonly after: string | null;
+      readonly limit: number;
+    },
+  ) {
+    return this.given.execute(context, request);
+  }
+}

@@ -80,9 +80,9 @@ describe('the delivery costs card', () => {
   it('shows the result with its parts, the period before and the days it covers', () => {
     page(withCosts());
     const c = card();
-    expect(c.getByText('-$1,148.50')).toBeTruthy();
+    expect(c.getByText('−$1,148.50')).toBeTruthy();
     expect(c.getByText('Delivery result · 412 deliveries')).toBeTruthy();
-    expect(c.getByText('-$874.00 in the previous 30 days')).toBeTruthy();
+    expect(c.getByText('−$874.00 in the previous 30 days')).toBeTruthy();
     expect(c.getByText('Incl. GST · 24 Nov - 23 Dec')).toBeTruthy();
     for (const text of ['$3,643.50', '$4,792.00', '$1,441.50', '137 deliveries', '$11.63']) {
       expect(c.getByText(text)).toBeTruthy();
@@ -96,7 +96,7 @@ describe('the delivery costs card', () => {
     const jpy = (amountMinor: string) => ({ amountMinor, currency: 'JPY' });
     page(withCosts({ result: jpy('-1148'), courierCost: jpy('4792') }));
     expect(
-      card().getByText('-JPY 1,148', { normalizer: (s) => s.replace(/\s/g, ' ') }),
+      card().getByText('−JPY 1,148', { normalizer: (s) => s.replace(/\s/g, ' ') }),
     ).toBeTruthy();
   });
 
@@ -110,7 +110,7 @@ describe('the delivery costs card', () => {
       { period: 'custom' },
     );
     expect(href()).toBe('/delivery-costs?tab=report&period=custom&from=2026-11-01&to=2026-11-09');
-    expect(card().getByText('-$874.00 in the days just before')).toBeTruthy();
+    expect(card().getByText('−$874.00 in the days just before')).toBeTruthy();
   });
 
   it('links the higher courier costs to their list, and leaves them out without the orders key', () => {
@@ -127,7 +127,7 @@ describe('the delivery costs card', () => {
     cleanup();
     page(withCosts({ costsToCheck: { status: 'error' } }));
     expect(card().getByText('Could not be loaded')).toBeTruthy();
-    expect(card().getByText('-$1,148.50')).toBeTruthy();
+    expect(card().getByText('−$1,148.50')).toBeTruthy();
     cleanup();
     page(withCosts({ costsToCheck: null }));
     expect(card().queryByText('Higher courier costs to check')).toBeNull();

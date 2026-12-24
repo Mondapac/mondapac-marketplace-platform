@@ -68,7 +68,8 @@ export function PromotionReviewsList({
   readonly csrfToken: string;
   readonly canOpenSellers: boolean;
   readonly onOpen: (reviewId: string) => void;
-  readonly onBulkApprove: (rows: readonly ReviewRow[]) => void;
+  /** `elsewhere`: how many rows ticked on other pages are left out. */
+  readonly onBulkApprove: (rows: readonly ReviewRow[], elsewhere: number) => void;
   readonly refreshKey: number;
   readonly dialogs: React.ReactNode;
 }) {

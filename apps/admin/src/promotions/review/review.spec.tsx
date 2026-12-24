@@ -34,6 +34,7 @@ const promotion = (n: string, name: string): ReviewRow['promotion'] => ({
   code: null,
   pausedBy: null,
   testMode: false,
+  specialCampaign: false,
   funding: 'SELLER',
   platformSplitBps: null,
   combinable: true,

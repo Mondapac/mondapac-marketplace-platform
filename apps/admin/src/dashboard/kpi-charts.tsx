@@ -72,7 +72,8 @@ export function RevenueChartCard({
   /** The measures whose read failed. */
   readonly failed: readonly Measure[];
   readonly definition: string;
-  readonly actionHref: string;
+  /** The Orders list of the period; none for an admin who may not open it. */
+  readonly actionHref?: string;
 }) {
   const t = useTranslations('dashboard.kpis');
   const [chosen, setChosen] = useState<Measure>(measures[0]!);
@@ -111,12 +112,14 @@ export function RevenueChartCard({
               }}
             />
           ) : null}
-          <a
-            href={actionHref}
-            className="inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium text-link underline lg:min-h-0"
-          >
-            {t('chart.action')}
-          </a>
+          {actionHref === undefined ? null : (
+            <a
+              href={actionHref}
+              className="inline-flex min-h-11 items-center whitespace-nowrap text-sm font-medium text-link underline lg:min-h-0"
+            >
+              {t('chart.action')}
+            </a>
+          )}
         </div>
       }
       titleAdornment={
@@ -167,16 +170,24 @@ export function RevenueChartCard({
 export function CategoryDonut({
   title,
   segments,
+  outside,
+  legend,
   currency,
   locale,
   state,
 }: {
   readonly title: string;
+  /** What every category that is not in `segments` sold together, in major units. */
+  readonly outside?: number;
+  /** False: the donut alone, beside the card's own table. */
+  readonly legend?: boolean;
   readonly segments: readonly {
     readonly id: string;
     readonly label: string;
     /** Major units. */
     readonly value: number;
+    /** The colour of the same category elsewhere on the card; by size when left out. */
+    readonly colorKey?: ColorKey;
   }[];
   readonly currency: string;
   readonly locale: string;
@@ -187,6 +198,8 @@ export function CategoryDonut({
     <DonutChart
       title={title}
       segments={segments}
+      {...(outside === undefined ? {} : { outside })}
+      {...(legend === undefined ? {} : { legend })}
       formatValue={(v) => kpiMajor(v, currency, locale)}
       formatCentre={(v) =>
         `${new Intl.NumberFormat(locale, { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }).format(v)}`

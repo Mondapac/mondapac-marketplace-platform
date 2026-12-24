@@ -505,6 +505,20 @@ describe('DonutChart', () => {
     expect(container.querySelector('.stroke-chart-cat-3')).not.toBeNull();
     expect(screen.getByRole('group', { name: 'Sales by category' })).toBeTruthy();
   });
+  it('puts what was not sent into Other, never among the named slices', () => {
+    // 60 sold, and 940 in categories the source did not name: bigger than any named one.
+    const { container } = render(donut(cats(3), { outside: 940 }));
+    expect(screen.getByRole('img', { name: 'Cat 1: A$30, 3%' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Other: A$940, 94%' })).toBeTruthy();
+    expect(container.querySelectorAll('[data-segment]')).toHaveLength(4);
+    expect(container.querySelector('[data-centre]')?.textContent).toContain('A$1000');
+  });
+  it('draws the donut alone for a card with its own table', () => {
+    const { container } = render(donut(cats(3), { legend: false }));
+    expect(container.querySelectorAll('[data-segment]')).toHaveLength(3);
+    expect(container.querySelector('[data-legend]')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
   it('keeps a category colour when ranks swap (colorKey)', () => {
     const colourOf = (c: HTMLElement, id: string) =>
       c.querySelector(`[data-segment="${id}"] path`)?.getAttribute('class');

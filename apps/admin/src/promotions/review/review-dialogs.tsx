@@ -145,6 +145,7 @@ const NAMES_MAX = 10;
 export function BulkApproveDialog({
   targets,
   leftOut,
+  elsewhere,
   csrfToken,
   onClose,
   onFinished,
@@ -153,6 +154,8 @@ export function BulkApproveDialog({
   readonly targets: readonly ReviewTarget[];
   /** How many ticked entries were decided already. */
   readonly leftOut: number;
+  /** Ticked on other pages of the list, so not in `targets`. */
+  readonly elsewhere: number;
   readonly csrfToken: string;
   readonly onClose: () => void;
   readonly onFinished: () => void;
@@ -224,6 +227,9 @@ export function BulkApproveDialog({
             {names(targets.map((target) => target.name))}
             {leftOut === 0 ? null : (
               <p className="text-sm text-fg-muted">{t('left-out', { count: leftOut })}</p>
+            )}
+            {elsewhere === 0 ? null : (
+              <p className="text-sm text-fg-muted">{t('other-pages', { count: elsewhere })}</p>
             )}
           </>
         ) : (

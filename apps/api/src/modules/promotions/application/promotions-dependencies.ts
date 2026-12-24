@@ -5,6 +5,7 @@ import type { AuditTrailReader } from '../../../platform/audit/audit-trail-reade
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { ChangeActorSource } from '../../../platform/audit/change-trail';
 import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { BatchCodeCrypto } from './ports/batch-code-crypto';
 import type { CreditRepository, ReferralRepository } from './ports/credit.repository';
@@ -81,6 +82,8 @@ export interface PromotionsDependencies {
   /** Spends an admin's fresh two-step proof inside the use case's own unit. */
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
+  /** This module's outbox: the changes of its wallet credits (Net revenue PR 1.2). */
+  readonly outbox: OutboxWriter;
   /** The promotions' own audit rows, for the activity of a promotion (reads only). */
   readonly auditTrail: AuditTrailReader;
   /** Names the accounts of those rows (identity's view of who may be named). */

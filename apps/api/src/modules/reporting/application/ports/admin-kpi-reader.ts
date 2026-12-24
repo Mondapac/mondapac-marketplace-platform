@@ -70,6 +70,17 @@ export interface AdminKpiReader {
     categoryId: string | null,
   ): Promise<CategorySales>;
 
+  /**
+   * The sums of {@link topCategories} in `range` for exactly the categories asked for, in no order.
+   * One with no sale in the range has no entry.
+   */
+  categorySalesOf(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+    categoryIds: readonly string[],
+  ): Promise<CategoryTotals[]>;
+
   /** The seller orders PAID on a day of `range`: the `paid` of {@link orderStatusTallies} alone. */
   paidSellerOrders(market: MarketContext, currency: string, range: DayRange): Promise<number>;
 }

@@ -44,6 +44,7 @@ import { SetPromotionBudget } from '../src/modules/promotions/application/use-ca
 import { SetPromotionsStatus } from '../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from '../src/modules/promotions/application/use-cases/view-first-order-settings.use-case';
 import { ViewPromotion } from '../src/modules/promotions/application/use-cases/view-promotion.use-case';
+import { ViewPromotionFormOptions } from '../src/modules/promotions/application/use-cases/view-promotion-form-options.use-case';
 import { ViewPromotionsSettings } from '../src/modules/promotions/application/use-cases/view-promotions-settings.use-case';
 import { PROMOTIONS_STATUS } from '../src/modules/promotions/presentation/http-answers';
 import type { AccountState } from '../src/modules/identity/domain/account';
@@ -143,6 +144,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['list-thresholds', ListFreeShippingThresholds],
     ['set-threshold', SetFreeShippingThreshold],
     ['preview', PreviewQuote],
+    ['form-options', ViewPromotionFormOptions],
     ['create-own', CreateOwnPromotion],
     ['edit-own', EditOwnPromotion],
     ['pause-own', PauseOwnPromotion],
@@ -1069,6 +1071,32 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     expect(answer.status).toBe(200);
     expect(answer.body).toMatchObject({ enabled: true, totals: { payableMinor: '0' } });
     expect(calls.at(-1)).toEqual({ name: 'preview', input: body });
+
+    // With a draft: the body goes to the use case whole, the answer names the draft.
+    const draft = { promotionId: PROMOTION, limitedByCommission: true, commissionRateBps: 1500 };
+    next = ok({ ...(next as { value: object }).value, draft });
+    const tried = { ...body, promotion: { type: 'CART_DISCOUNT' }, promotionId: PROMOTION };
+    const second = await call('admin', 'post', '/promotions/admin/preview-quote', admin(), tried);
+    expect(second.body).toMatchObject({ draft });
+    expect(calls.at(-1)).toEqual({ name: 'preview', input: tried });
+  });
+
+  it('answers what the form of a promotion needs, never cached', async () => {
+    await boot();
+    next = ok({
+      currency: 'AUD',
+      timeZone: 'Australia/Brisbane',
+      testModeOnly: true,
+      stepUpAbove: 200000n,
+      sellerMaxDiscountBps: 7000,
+      codeWarningBps: 1000,
+      returningDays: 60,
+      batchCodes: { maxPerBatch: 5000, maxPerPromotion: 50000 },
+    });
+    const answer = await call('admin', 'get', '/promotions/admin/form-options', admin());
+    expect(answer.status).toBe(200);
+    expect(answer.headers['cache-control']).toContain('no-store');
+    expect(answer.body).toMatchObject({ stepUpAboveMinor: '200000', testModeOnly: true });
   });
 
   describe('phase 3: referral and credits', () => {

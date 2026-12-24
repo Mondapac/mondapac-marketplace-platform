@@ -4,6 +4,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { ChangeTrail } from '../../../platform/audit/change-trail';
 import type { SystemRequestRecorder } from '../../system-requests';
 import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { AdminCreditRepository } from './ports/admin-credit.repository';
 import type { MarketSettingRepository } from './ports/market-setting.repository';
@@ -33,6 +34,8 @@ export interface WalletDependencies {
 /** The admin credit use cases (package 2a) also reach the request store. */
 export interface AdminCreditDependencies extends WalletDependencies {
   readonly credits: AdminCreditRepository;
+  /** This module's outbox: an admin credit was given (Net revenue PR 1.2). */
+  readonly outbox: OutboxWriter;
   /**
    * Whether the customer id names an active customer account of the Market (review S1), read
    * through identity's facade, never its tables.

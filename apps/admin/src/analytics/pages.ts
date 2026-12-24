@@ -1,0 +1,169 @@
+import { permits, type IconName, type NavItem } from '@mondapac/ui';
+import { periodQuery, type KpiSelection } from '../dashboard/kpi-range.ts';
+import {
+  KPI_CATALOG_PERMISSION,
+  KPI_DELIVERY_COSTS_PERMISSION,
+  KPI_MONEY_PERMISSION,
+  KPI_ORDERS_PERMISSION,
+  KPI_PROMOTIONS_PERMISSION,
+  KPI_REVIEWS_PERMISSION,
+  KPI_SELLERS_PERMISSION,
+  KPI_TARGET_PERMISSION,
+} from '../dashboard/kpi-types.ts';
+
+// The pages of the Analytics section: the one list the menu, the command palette and each page's
+// own server check read, so the three always agree. A page opens when at least one of its cards
+// would show; each card keeps its own key, which the API checks again. A page that is not built yet
+// is `ready: false` and is nowhere in the panel: the PR that builds it changes that one word.
+
+export type AnalyticsPageId =
+  | 'sales'
+  | 'orders'
+  | 'delivery-costs'
+  | 'sellers'
+  | 'catalogue'
+  | 'customers'
+  | 'marketing'
+  | 'finance';
+
+/** What opens a card: one key, or keys that are only enough together. */
+export type CardRule = string | { readonly allOf: readonly string[] };
+
+export interface AnalyticsPage {
+  readonly id: AnalyticsPageId;
+  readonly icon: IconName;
+  /** What opens each card of the page, by card. */
+  readonly cards: Readonly<Record<string, CardRule>>;
+  readonly ready: boolean;
+}
+
+export const ANALYTICS_GROUP = 'analytics';
+
+const money = KPI_MONEY_PERMISSION;
+const orders = KPI_ORDERS_PERMISSION;
+
+/** In menu order. */
+export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
+  {
+    id: 'sales',
+    icon: 'chart',
+    cards: {
+      gmv: money,
+      'average-order': money,
+      refunded: money,
+      'seller-orders': orders,
+      // Without the money key its orders line still shows (the orders key).
+      'revenue-analytics': money,
+      'monthly-target': { allOf: [money, KPI_TARGET_PERMISSION] },
+      'sales-by-category': money,
+    },
+    ready: true,
+  },
+  {
+    id: 'orders',
+    icon: 'clipboard',
+    cards: { orders },
+    ready: false,
+  },
+  {
+    id: 'delivery-costs',
+    icon: 'package',
+    cards: {
+      report: KPI_DELIVERY_COSTS_PERMISSION,
+      'costs-to-check': { allOf: [KPI_DELIVERY_COSTS_PERMISSION, orders] },
+    },
+    ready: false,
+  },
+  {
+    id: 'sellers',
+    icon: 'store',
+    cards: {
+      'with-orders': orders,
+      'gmv-per-seller': { allOf: [money, orders] },
+      'top-sellers': money,
+      'access-state': { allOf: ['identity.seller-access.view', KPI_SELLERS_PERMISSION] },
+      'at-risk': KPI_SELLERS_PERMISSION,
+    },
+    ready: false,
+  },
+  {
+    id: 'catalogue',
+    icon: 'layout',
+    cards: {
+      listings: KPI_CATALOG_PERMISSION,
+      searches: KPI_CATALOG_PERMISSION,
+      'certificates-expiring': 'certification.seller-certificate.view',
+    },
+    ready: false,
+  },
+  {
+    id: 'customers',
+    icon: 'users',
+    cards: { funnel: orders, 'abandoned-carts': orders, reviews: KPI_REVIEWS_PERMISSION },
+    ready: false,
+  },
+  {
+    id: 'marketing',
+    icon: 'tag',
+    cards: { 'discount-cost': { allOf: [money, KPI_PROMOTIONS_PERMISSION] } },
+    ready: false,
+  },
+  {
+    id: 'finance',
+    icon: 'wallet',
+    cards: {
+      'net-revenue': money,
+      'payouts-on-hold': money,
+      'dispute-rate': { allOf: ['commission-payouts.dispute.view', orders] },
+    },
+    ready: false,
+  },
+];
+
+export function analyticsPage(id: AnalyticsPageId): AnalyticsPage {
+  const page = ANALYTICS_PAGES.find((candidate) => candidate.id === id);
+  if (page === undefined) throw new Error(`No Analytics page ${id}`);
+  return page;
+}
+
+/** The id of a page's menu item. */
+export const analyticsNavId = (id: AnalyticsPageId): string => `analytics-${id}`;
+
+/** What opens a page, as a menu item says it: any one of its cards is enough. */
+export function analyticsAccess(page: AnalyticsPage): Required<Pick<NavItem, 'anyOf' | 'allOf'>> {
+  const rules = Object.values(page.cards);
+  return {
+    anyOf: [...new Set(rules.filter((rule) => typeof rule === 'string'))],
+    allOf: rules.flatMap((rule) => (typeof rule === 'string' ? [] : [rule.allOf])),
+  };
+}
+
+/** Whether the session sees at least one card of the page. The page asks this on the server. */
+export const maySeeAnalyticsPage = (
+  id: AnalyticsPageId,
+  permissionKeys: readonly string[],
+): boolean => {
+  const { anyOf, allOf } = analyticsAccess(analyticsPage(id));
+  return permits(anyOf, new Set(permissionKeys), allOf);
+};
+
+/** The address of a page, on a period or range when one is given. */
+export const analyticsHref = (id: AnalyticsPageId, selection?: KpiSelection): string =>
+  `/analytics/${id}${selection === undefined ? '' : `?${periodQuery(selection).toString()}`}`;
+
+/** The menu items of the pages that are built, in menu order. */
+export const analyticsNavItems = (
+  pages: readonly AnalyticsPage[] = ANALYTICS_PAGES,
+): readonly NavItem[] =>
+  pages
+    .filter((page) => page.ready)
+    .map((page) => ({
+      id: analyticsNavId(page.id),
+      icon: page.icon,
+      labelKey: `nav.analytics.${page.id}`,
+      // Alone in the palette "Sales" would read like the Sales group's own pages.
+      paletteLabelKey: `nav.analytics-palette.${page.id}`,
+      href: analyticsHref(page.id),
+      group: ANALYTICS_GROUP,
+      ...analyticsAccess(page),
+    }));

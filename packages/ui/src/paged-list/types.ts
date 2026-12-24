@@ -68,7 +68,8 @@ interface PagedBulkActionBase {
 
 /** A bulk action on the ticked rows of the page on show (their versions are the ones it showed). */
 export interface PagedRowsBulkAction<Row> extends PagedBulkActionBase {
-  readonly run: (rows: readonly Row[]) => void;
+  /** `elsewhere`: how many rows ticked on other pages are left out. */
+  readonly run: (rows: readonly Row[], elsewhere: number) => void;
   readonly runSelection?: undefined;
   /** Off for these ticked rows (for example none of them can be deleted); on by default. */
   readonly disabled?: (rows: readonly Row[]) => boolean;
@@ -157,6 +158,8 @@ export interface PagedListConfig<Row> {
   readonly columnTabs?: Readonly<Record<string, readonly string[]>>;
   readonly columnDefs: (id: string, header: string) => SuperColumn<Row>;
   readonly rowActions: (row: Row) => readonly MenuItem[];
+  /** Leaves the Actions column out while no row on the page has an action. */
+  readonly hideEmptyActions?: boolean;
   /** Where a click on a row goes (its page, or a dialog): the row opens without the Actions menu. */
   readonly rowLink?: SuperTableRowLink<Row>;
   /**

@@ -116,6 +116,18 @@ class FakeReader implements AdminKpiReader {
     this.categoryCalls.push({ currency, range, limit });
     return Promise.resolve(this.categories.slice(0, limit));
   }
+  previousCategories: CategoryTotals[] = [];
+  readonly categorySalesCalls: { currency: string; range: DayRange; ids: readonly string[] }[] = [];
+
+  categorySalesOf(
+    _market: { marketId: string },
+    currency: string,
+    range: DayRange,
+    ids: readonly string[],
+  ): Promise<CategoryTotals[]> {
+    this.categorySalesCalls.push({ currency, range, ids });
+    return Promise.resolve(this.previousCategories.filter((row) => ids.includes(row.categoryId)));
+  }
 
   /** The sales of every category, or of one, by the range's first day. */
   sales: (from: string, categoryId: string | null) => CategorySales = () => ({
@@ -731,7 +743,7 @@ describe.each(TEST_MARKETS)('the top categories read in market %s', (code) => {
     };
   });
 
-  it('reads the current period only, in the Market currency, at most five, gross of refunds', async () => {
+  it('ranks the current period, in the Market currency, at most five, gross of refunds', async () => {
     reader.categories = Array.from({ length: 7 }, (_, n) => ({
       categoryId: id(0x200 + n),
       orders: 3,
@@ -748,6 +760,48 @@ describe.each(TEST_MARKETS)('the top categories read in market %s', (code) => {
     ]);
     expect(out.value.rows).toHaveLength(5);
     expect(out.value.rows[0]).toMatchObject({ salesWithTax: 100_000n, orders: 3 });
+  });
+
+  it('compares each category with itself in the period before, and adds up the rest as other', async () => {
+    const row = (n: number, salesAmount: bigint): CategoryTotals => ({
+      categoryId: id(0x200 + n),
+      orders: 3,
+      salesAmount,
+      refundAmount: 0n,
+    });
+    reader.categories = [row(1, 90_000n), row(2, 50_000n)];
+    // The biggest category of the period before is not in the list now: it belongs to `other`.
+    reader.previousCategories = [row(9, 400_000n), row(1, 60_000n)];
+    const totals = new Map<string, bigint>();
+    reader.sales = (from) => ({ salesAmount: totals.get(from) ?? 0n, orders: 0 });
+    const view = () =>
+      new ViewMarketplaceTopCategories(gate, deps).execute(actor('admin'), { period: '30d' });
+    const plain = await view();
+    if (!plain.ok) throw new Error('read failed');
+    const { current, previous } = plain.value.period;
+    // Nothing outside the rows in either period: no `other`.
+    totals.set(current.from, 140_000n);
+    totals.set(previous.from, 60_000n);
+    const alone = await view();
+    expect(alone.ok && alone.value.other).toBeNull();
+    // A day rebuilt between two statements: a total below its own rows is no negative sale.
+    totals.set(current.from, 139_000n);
+    const rebuilt = await view();
+    expect(rebuilt.ok && rebuilt.value.other).toBeNull();
+
+    totals.set(current.from, 147_000n);
+    totals.set(previous.from, 460_000n);
+    reader.categorySalesCalls.length = 0;
+    const out = await view();
+    if (!out.ok) throw new Error('read failed');
+    expect(reader.categorySalesCalls).toEqual([
+      { currency: zone.currencyOf(market), range: previous, ids: [id(0x201), id(0x202)] },
+    ]);
+    expect(out.value.rows.map((r) => [r.salesWithTax, r.previousSalesWithTax])).toEqual([
+      [90_000n, 60_000n],
+      [50_000n, 0n],
+    ]);
+    expect(out.value.other).toEqual({ salesWithTax: 7_000n, previousSalesWithTax: 400_000n });
   });
 
   it('refuses a seller session and a missing money key without reading', async () => {

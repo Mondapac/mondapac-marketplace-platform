@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-form-special-campaign",
+  "area": "admin",
+  "title": "Special campaign in the promotion form",
+  "desc": "A senior admin can create a campaign that is not held to the commission limit only through the API. Add it to the admin form behind its own permission, with a clear warning about the cost.",
+  "src": "Marketing plan PR 0.4",
+  "date": "2026-12-24",
+  "trig": "When the first campaign above the commission is planned",
+  "prio": "پایین",
+  "status": "موکول"
+}

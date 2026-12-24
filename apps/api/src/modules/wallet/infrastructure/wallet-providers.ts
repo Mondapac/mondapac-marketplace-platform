@@ -13,6 +13,10 @@ import {
   type AdminCreditListReader,
 } from '../application/ports/admin-credit-list.reader';
 import {
+  ADMIN_CREDIT_REPORT_READER,
+  type AdminCreditReportReader,
+} from '../application/ports/admin-credit-report.reader';
+import {
   MARKET_SETTING_REPOSITORY,
   type MarketSettingRepository,
 } from '../application/ports/market-setting.repository';
@@ -20,6 +24,7 @@ import { WALLET_POLICY, type WalletPolicy } from '../application/ports/wallet-po
 import { WALLET_REPOSITORY, type WalletRepository } from '../application/ports/wallet.repository';
 import { ConfigWalletPolicy } from './config-wallet-policy';
 import { PrismaAdminCreditListReader } from './prisma-admin-credit-list.reader';
+import { PrismaAdminCreditReportReader } from './prisma-admin-credit-report.reader';
 import { PrismaAdminCreditRepository } from './prisma-admin-credit.repository';
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaWalletRepository } from './prisma-wallet.repository';
@@ -49,6 +54,12 @@ export const walletProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminCreditListReader =>
       new PrismaAdminCreditListReader(prisma),
+  },
+  {
+    provide: ADMIN_CREDIT_REPORT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdminCreditReportReader =>
+      new PrismaAdminCreditReportReader(prisma),
   },
   {
     // The super list export (CSV and XLSX): every cell a string value, never a formula.

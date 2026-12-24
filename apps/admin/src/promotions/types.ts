@@ -15,6 +15,11 @@ export const PROMOTIONS_SAVED_KEY = 'admin.promotions.promotions';
 export const PROMOTIONS_SETTINGS_HREF = '/settings/promotions';
 export const PROMOTIONS_HREF = '/promotions';
 export const promotionHref = (id: string): string => `${PROMOTIONS_HREF}/${encodeURIComponent(id)}`;
+export const newPromotionHref = (type: PromotionType): string =>
+  `${PROMOTIONS_HREF}/new?type=${type}`;
+export const duplicatePromotionHref = (id: string): string =>
+  `${PROMOTIONS_HREF}/new?from=${encodeURIComponent(id)}`;
+export const editPromotionHref = (id: string): string => `${promotionHref(id)}/edit`;
 export const promotionPath = (id: string): string =>
   `promotions/admin/promotions/${encodeURIComponent(id)}`;
 
@@ -113,6 +118,8 @@ export interface PromotionDetail {
   readonly displayStatus: PromotionStatus;
   readonly pausedBy: PausedBy | null;
   readonly testMode: boolean;
+  /** Held to no commission cap; a senior admin sets it, never this panel. */
+  readonly specialCampaign: boolean;
   readonly funding: Funding;
   readonly platformSplitBps: number | null;
   readonly seller: PromotionOwner | null;
@@ -120,6 +127,8 @@ export interface PromotionDetail {
   readonly startsAt: string;
   readonly endsAt: string | null;
   readonly createdAt: string;
+  /** The version an edit was filled from. */
+  readonly updatedAt: string;
   readonly currency: string;
   readonly reward: Reward;
   readonly minSpendMinor: string | null;

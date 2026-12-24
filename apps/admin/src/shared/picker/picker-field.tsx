@@ -51,6 +51,8 @@ export interface PickerFieldProps {
   readonly kind: PickerKind;
   readonly source: PickerSource;
   readonly label: string;
+  /** The words of the closed list where the page calls the things by another name ("Add sellers…"). */
+  readonly addLabel?: string | undefined;
   readonly help?: string | undefined;
   readonly error?: string | undefined;
   readonly ids: readonly string[];
@@ -81,6 +83,7 @@ export function PickerField({
   kind,
   source,
   label,
+  addLabel,
   help,
   error,
   ids,
@@ -243,7 +246,7 @@ export function PickerField({
           keepOrder
           hideLabel
           label={t('add-to', { label })}
-          placeholder={t(`${kind}.add`)}
+          placeholder={addLabel ?? t(`${kind}.add`)}
           max={max}
           doneLabel={t('done')}
           footer={more === null ? count : `${count} · ${more}`}

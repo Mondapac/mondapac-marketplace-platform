@@ -16,6 +16,7 @@ import {
   type LedgerReportReader,
 } from './application/ports/ledger-report.reader';
 import { DeliveryCreditsQuery } from './application/use-cases/delivery-credits.use-case';
+import { LedgerNetRevenueEntriesQuery } from './application/use-cases/ledger-net-revenue-entries.use-case';
 import { LedgerReportEntriesQuery } from './application/use-cases/ledger-report-entries.use-case';
 import { LedgerEntriesRecordedQuery } from './application/use-cases/ledger-entries-recorded.use-case';
 import { CommissionPayoutsReportingFacadeImplementation } from './presentation/commission-payouts-reporting.facade';
@@ -510,7 +511,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ),
     },
     // Reporting's reads of the ledger (dashboards v2, phase 1, PR 4): rule `system`, read only.
-    ...[LedgerReportEntriesQuery, LedgerEntriesRecordedQuery, DeliveryCreditsQuery].map((type) => ({
+    ...[
+      LedgerReportEntriesQuery,
+      LedgerEntriesRecordedQuery,
+      DeliveryCreditsQuery,
+      LedgerNetRevenueEntriesQuery,
+    ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, LEDGER_REPORT_READER],
       useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, reader: LedgerReportReader) =>
@@ -518,12 +524,19 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     })),
     {
       provide: COMMISSION_PAYOUTS_REPORTING_FACADE,
-      inject: [LedgerReportEntriesQuery, LedgerEntriesRecordedQuery, DeliveryCreditsQuery],
+      inject: [
+        LedgerReportEntriesQuery,
+        LedgerEntriesRecordedQuery,
+        DeliveryCreditsQuery,
+        LedgerNetRevenueEntriesQuery,
+      ],
       useFactory: (
         entries: LedgerReportEntriesQuery,
         recorded: LedgerEntriesRecordedQuery,
         credits: DeliveryCreditsQuery,
-      ) => new CommissionPayoutsReportingFacadeImplementation(entries, recorded, credits),
+        netRevenue: LedgerNetRevenueEntriesQuery,
+      ) =>
+        new CommissionPayoutsReportingFacadeImplementation(entries, recorded, credits, netRevenue),
     },
     PersistenceModule.outboxWriterFor('commission-payouts'),
     PersistenceModule.securityEventsFor('commission-payouts'),

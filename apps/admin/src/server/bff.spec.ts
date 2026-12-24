@@ -3449,7 +3449,7 @@ describe('relay of the storefront sliders', () => {
     expect((await send('GET', `${list}/${id}?owner=PLATFORM&type=CART_DISCOUNT`)).address).toBe(
       `http://api.test/${list}/${id}`,
     );
-    expect((await send('POST', `${list}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
+    expect((await send('PUT', `${list}?owner=PLATFORM&type=CART_DISCOUNT`)).status).toBe(404);
   });
 });
 
@@ -7831,6 +7831,11 @@ describe('relay of the Promotions list and page (marketing plan PR 0.3)', () => 
     ['POST', `${one}/pause`],
     ['POST', `${one}/resume`],
     ['PUT', `${one}/budget`],
+    ['GET', 'promotions/admin/form-options'],
+    ['POST', 'promotions/admin/promotions'],
+    ['POST', 'promotions/admin/preview-quote'],
+    ['POST', `${one}/batch-codes`],
+    ['PATCH', one],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,
@@ -7851,11 +7856,34 @@ describe('relay of the Promotions list and page (marketing plan PR 0.3)', () => 
 
   it.each([
     ['DELETE', one],
-    ['PATCH', one],
+    ['PATCH', 'promotions/admin/promotions/all'],
+    ['PATCH', `${one}/budget`],
+    ['PUT', one],
     ['POST', `${one}/budget`],
     ['POST', 'promotions/admin/promotions/all/pause'],
   ])('does not know %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({ status: 404, address: undefined });
+  });
+
+  it.each([
+    ['POST', 'promotions/admin/promotions', 200],
+    ['POST', 'promotions/admin/preview-quote', 200],
+    ['PATCH', one, 200],
+    ['POST', `${one}/batch-codes`, 413],
+  ])('%s %s with 500 products and 100 stores answers %i', async (method, target, status) => {
+    const ids = (count: number) => Array.from({ length: count }, () => id);
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        body: JSON.stringify({ promotion: { productIds: ids(500), sellerIds: ids(100) } }),
+      }),
+      target.split('/'),
+      upstream,
+    );
+    expect(response.status).toBe(status);
   });
 });
 

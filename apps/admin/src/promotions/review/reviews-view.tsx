@@ -28,7 +28,10 @@ export function PromotionReviews({
   readonly onOpenCount: (open: number) => void;
 }) {
   const [reviewId, setReviewId] = useState<string | null>(null);
-  const [bulk, setBulk] = useState<readonly ReviewRow[] | null>(null);
+  const [bulk, setBulk] = useState<{
+    readonly rows: readonly ReviewRow[];
+    readonly elsewhere: number;
+  } | null>(null);
   const [refresh, setRefresh] = useState(0);
   const changed = useCallback(() => {
     setRefresh((value) => value + 1);
@@ -36,8 +39,12 @@ export function PromotionReviews({
       if (result.ok) onOpenCount(result.body.open);
     });
   }, [onOpenCount]);
+  const approveTicked = useCallback(
+    (rows: readonly ReviewRow[], elsewhere: number) => setBulk({ rows, elsewhere }),
+    [],
+  );
   const close = useCallback(() => setReviewId(null), []);
-  const waiting = (bulk ?? []).filter((row) => row.review.status === 'OPEN');
+  const waiting = (bulk?.rows ?? []).filter((row) => row.review.status === 'OPEN');
   return (
     <>
       <PromotionReviewsList
@@ -48,13 +55,14 @@ export function PromotionReviews({
         csrfToken={csrfToken}
         canOpenSellers={gates.sellers}
         onOpen={setReviewId}
-        onBulkApprove={setBulk}
+        onBulkApprove={approveTicked}
         refreshKey={refresh}
         dialogs={
           bulk === null ? null : (
             <BulkApproveDialog
               targets={waiting.map(targetOf)}
-              leftOut={bulk.length - waiting.length}
+              leftOut={bulk.rows.length - waiting.length}
+              elsewhere={bulk.elsewhere}
               csrfToken={csrfToken}
               onClose={() => setBulk(null)}
               onFinished={changed}

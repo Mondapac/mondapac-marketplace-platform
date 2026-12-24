@@ -35,6 +35,12 @@ import { localDayOf } from '../../src/modules/wallet/domain/admin-credit';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import {
+  WALLET_FACADE,
+  WALLET_REPORTING_FACADE,
+  type WalletFacade,
+  type WalletReportingFacade,
+} from '../../src/modules/wallet';
 import { createTestApp } from '../support/test-app';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { marketOf } from './persistence-support';
@@ -56,6 +62,9 @@ const APPROVE = 'wallet.credit.approve';
 const CHECK = '23514';
 const RESTRICT = '23001';
 const NO_PRIVILEGE = '42501';
+/** Values as text, so instants and bigints compare. */
+const plain = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value, (_k, v: unknown) => (typeof v === 'bigint' ? String(v) : v)));
 const newId = <T extends string>(): Id<T> =>
   `01990000-0000-7000-8000-${randomBytes(6).toString('hex')}` as Id<T>;
 
@@ -392,6 +401,102 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
         .get(RejectAdminCredit)
         .execute(checkerCtx, { requestId: second.value.id, reasonCode: 'duplicate' }),
     ).toEqual({ ok: false, error: { code: 'wallet.credit-request-decided' } });
+  });
+
+  it('publishes a given credit once and answers it to reporting, never a pending, rejected or other grant (Net revenue PR 1.2)', async () => {
+    const makerCtx = await sessionOf(await administrator());
+    const checkerCtx = await sessionOf(await administrator());
+    const asSystem = testCallContext(market, 'system', `db-admin-credit-${randomUUID()}`);
+    const facade = app.get<WalletReportingFacade>(WALLET_REPORTING_FACADE, { strict: false });
+    const made = async (minor: bigint) => {
+      await prove(makerCtx, ISSUE);
+      const result = await issue(makerCtx, minor);
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+    const from = Temporal.Now.instant();
+    const granted = await made(5n);
+    const approved = await made(issueCap + 1n);
+    const rejected = await made(issueCap + 2n);
+    const pending = await made(issueCap + 3n);
+    await prove(checkerCtx, APPROVE);
+    const decided = await app
+      .get(ApproveAdminCredit)
+      .execute(checkerCtx, { requestId: approved.id });
+    if (!decided.ok) throw new Error(decided.error.code);
+    await prove(checkerCtx, APPROVE);
+    await app
+      .get(RejectAdminCredit)
+      .execute(checkerCtx, { requestId: rejected.id, reasonCode: 'duplicate' });
+    // A promotion's reward reaches the wallet as a grant too: it is not an admin credit.
+    const reward = await app
+      .get<WalletFacade>(WALLET_FACADE, { strict: false })
+      .grantCredit(asSystem, {
+        customerAccountId: await customerAccount(),
+        source: 'promo',
+        amount: amount(7n),
+        reasonCode: 'cashback',
+        idempotencyKey: `promotions:cashback:${randomUUID()}`,
+      });
+    expect(reward.ok).toBe(true);
+
+    const all = [granted.id, approved.id, rejected.id, pending.id];
+    const { rows: events } = await sql.query<Record<string, unknown>>(
+      `SELECT type, market_id, aggregate_version, payload FROM wallet.outbox
+        WHERE aggregate_id = ANY($1) ORDER BY aggregate_id`,
+      [all],
+    );
+    expect(events).toEqual(
+      [granted.id, approved.id].sort().map((creditId) => ({
+        type: 'wallet.admin-credit-given.v1',
+        market_id: code,
+        aggregate_version: 1,
+        payload: { creditId },
+      })),
+    );
+
+    // The switch does not matter to what was already given.
+    await setSwitch('paused');
+    const row = (creditId: string, minor: bigint, givenAt: Temporal.Instant) => ({
+      creditId,
+      amount: minor,
+      currency,
+      givenAt,
+    });
+    const expected = [
+      row(granted.id, 5n, granted.requestedAt),
+      row(approved.id, issueCap + 1n, decided.value.decidedAt!),
+    ].sort((a, b) => (a.creditId < b.creditId ? -1 : 1));
+    const byId = await facade.adminCredits(asSystem, { creditIds: all });
+    if (!byId.ok) throw new Error(byId.error.code);
+    expect(plain(byId.value)).toEqual(plain(expected));
+
+    // The window follows the day given, a page at a time.
+    const window = { from, to: Temporal.Now.instant().add({ seconds: 1 }) };
+    const seen: unknown[] = [];
+    let after: string | null = null;
+    do {
+      const page = await facade.adminCreditsGiven(asSystem, { window, after, limit: 1 });
+      if (!page.ok) throw new Error(page.error.code);
+      expect(page.value.credits.length).toBeLessThanOrEqual(1);
+      seen.push(...page.value.credits);
+      after = page.value.next;
+    } while (after !== null);
+    expect(plain(seen)).toEqual(plain(expected));
+    const before = await facade.adminCreditsGiven(asSystem, {
+      window: { from: from.subtract({ hours: 1 }), to: granted.requestedAt },
+      after: null,
+      limit: 500,
+    });
+    expect(before.ok && before.value.credits.map((c) => c.creditId)).not.toContain(granted.id);
+
+    // Another Market sees none of them.
+    const other = marketOf(TEST_MARKETS.find((m) => m !== code)!);
+    expect(
+      await facade.adminCredits(testCallContext(other, 'system', `db-${randomUUID()}`), {
+        creditIds: all,
+      }),
+    ).toEqual({ ok: true, value: [] });
   });
 
   it('issues only to an active customer of this Market: a miss spends no proof and writes nothing (S1)', async () => {

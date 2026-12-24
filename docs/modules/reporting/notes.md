@@ -356,6 +356,50 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   and the bridge card names the charges in dispute under the result ("Billed, not counted"). With no
   delivery in the result, the note names them.
 
+### Net revenue: the reads of ordering and the seller ledger (net revenue, PR 1.1)
+
+Two new reads for `reporting.order_net_revenue` (PR 2.1; nothing calls them yet), rule `system`, at
+most 100 ids a call, no HTTP. The older reads and `LEDGER_REPORT_KINDS` are unchanged: the readiness
+check and the nightly match compare exactly those kinds.
+
+- `ORDERING_REPORTING_FACADE.orderNetRevenueFacts`, by ORDER id: a paid order with every seller
+  order (`ledgerState`) and its lines (goods charged, `taxInclusive`, the platform's share of the
+  discount) and every SUCCEEDED refund (`lossBearer`, `ledgerRecordedAt`, goods per line). The
+  delivery part of a refund is not here: it is in the delivery result.
+- `COMMISSION_PAYOUTS_REPORTING_FACADE.ledgerNetRevenueEntries`, by seller order id (1 to 100): the
+  `refund-sale`, `dispute-debit` and `dispute-reinstate` rows, each with its line and its refund or
+  dispute.
+- **One tax basis.** `platformDiscount` and `refund-sale` are on the price as set. What went back to
+  the buyer includes the tax, so where `taxInclusive` is false take the refund line's tax out before
+  comparing it with a `refund-sale`.
+- **Read ordering first, the ledger second.** Ordering marks a sale or refund only after its rows are
+  written, so what is marked has its rows. A refund that succeeds between the two reads can have rows
+  and be absent from the facts: leave out a `refund-sale` whose `sourceId` is not a refund read, and
+  the `refund-commission` of the same refund with it, or the commission comes out too low.
+- 100 orders can hold more than 100 seller orders: split the ledger read into batches of 100.
+- A line placed before its tax was recorded has `goods.tax` 0. Where tax comes on top of the price its
+  `goods.amount` is short by that tax too: do not take it as known.
+- `ledgerRecordedAt` is also set on a refund with nothing to post, such as one the platform bears.
+
+**Gaps in the events, for PR 2.2.** `commission-payouts.ledger-recorded.v1` alone does not tell
+reporting that an order stopped waiting:
+
+- It is published with the rows, BEFORE ordering marks the seller order or the refund in a unit of
+  its own. A quick subscriber still reads `pending`, or a null `ledgerRecordedAt`, and no later event
+  comes.
+- A posting without rows publishes nothing: a refund the platform bears, a seller order or refund
+  whose lines were all free. Ordering still marks it.
+- `decide-dispute` writes its `dispute-debit` or `dispute-reinstate` row without any event
+  (`seller-order-disputed` is about the hold), and `LEDGER_POSTING_CAUSES` has no cause for it.
+- The nightly windows do not see the marks either: `refundsSucceeded` goes by the time the refund
+  succeeded, and `ledger_state` has no time at all.
+
+Proposed there: ordering publishes an ids-only event in the unit that marks a seller order or a
+refund; commission-payouts publishes `ledger-recorded` with a new cause for a dispute decision; the
+nightly check reads every order still waiting again, whatever its age. The cause is a closed list in
+the event: check that a worker of the older release does not refuse the new one during a deploy, or
+give the dispute decision an event of its own.
+
 ## Event worker and nightly reconcile (PR 10b)
 
 - Subscriptions (`presentation/subscribers/report-facts.subscriptions.ts`, `reporting.inbox`):
@@ -544,6 +588,13 @@ still answers.
   categories with the most goods sold from `daily_category_sales` (every seller summed), gross of
   refunds (the card says so). The dashboard joins names from `catalog` `categoryTree`; the nil UUID
   (goods whose category could not be read) and a deleted category show as "Uncategorised".
+- Change per category (Analytics > Sales, PR 2): each row also has `previousSalesWithTax`, the SAME
+  category in the period before (`categorySalesOf`, at most five ids), not that period's own top five;
+  `other` is both periods' total (`categorySales` of every category) less the rows, null when neither period sold
+  anything outside them. Four statements in one read-only unit on `daily_category_sales`, scoped by
+  Market, tenant, currency and days; no migration. The unit has no snapshot (ADR-0025), so a remainder
+  below zero is read as none. Before this the answer had the five rows only, so the donut's Other was
+  never drawn and every share was a share of the five.
 - Marketplace health card (PR 4): the operations answer carries `sellersWithOrders` (sellers with a
   paid order in the period, from `daily_seller_sales`). The dashboard adds a `health` section from
   two owners' work-queue counts with the caller's context: listings with a lapsed certificate
