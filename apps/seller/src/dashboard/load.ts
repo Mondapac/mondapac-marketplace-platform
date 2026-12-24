@@ -2,8 +2,8 @@ import 'server-only';
 import { workQueueRows } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { CERTIFICATE_VIEW_PERMISSION, type CertificateList } from '../certificates/types.ts';
-import { ORDER_VIEW_PERMISSION, type SellerOrderCursorPage } from '../orders/types.ts';
 import { PAYOUT_VIEW_PERMISSION, type PayoutAccount } from '../payout/types.ts';
+import { HEALTH_PATH, type OwnHealth } from '../performance/types.ts';
 import { serverGet, type ServerGet } from '../server/server-fetch.ts';
 import type { SellerSession } from '../server/session.ts';
 import { STOCK_VIEW_PERMISSION, type SourcesView } from '../stock/types.ts';
@@ -15,7 +15,6 @@ import {
 } from '../work-queue/queues.ts';
 import {
   COUNT_LIMIT,
-  RECENT,
   type LowStockPage,
   type SellerDashboardSources,
   type Widget,
@@ -62,9 +61,6 @@ export function startSellerDashboard(session: SellerSession): SellerDashboardSou
           sellerQueue(key) === null ? null : { label: key, href: null, signal: 'age' },
         ).length > 0,
     ),
-    orders: widget<SellerOrderCursorPage>(keys.has(ORDER_VIEW_PERMISSION), () =>
-      serverGet<SellerOrderCursorPage>(`ordering/seller/orders?limit=${RECENT}`),
-    ),
     payout: widget<PayoutAccount>(keys.has(PAYOUT_VIEW_PERMISSION), () =>
       serverGet<PayoutAccount>('payments/seller/payout-account'),
     ),
@@ -79,5 +75,7 @@ export function startSellerDashboard(session: SellerSession): SellerDashboardSou
     certificates: widget<CertificateList>(keys.has(CERTIFICATE_VIEW_PERMISSION), () =>
       serverGet<CertificateList>(`certification/seller/certificates?limit=${COUNT_LIMIT}`),
     ),
+    // No key: every approved seller's member may read it, whatever other reads they have.
+    health: widget<OwnHealth>(true, () => serverGet<OwnHealth>(HEALTH_PATH)),
   };
 }

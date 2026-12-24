@@ -205,8 +205,8 @@ describe.each(TEST_MARKETS)('settings in market %s (database)', (code) => {
       expect(await code_(insert({ tenant_id: 'Bad Tenant' }))).toBe(CHECK);
       expect(await code_(insert({ code: 'Bad Code' }))).toBe(CHECK);
       expect(await code_(insert({ value: '' }))).toBe(CHECK);
-      // A value is at most 400 characters (a social link; migration settings_value_length).
-      expect(await code_(insert({ value: 'x'.repeat(401) }))).toBe(CHECK);
+      // A value is at most 1,000 characters (the alert kinds; migration marketing_campaign_budget).
+      expect(await code_(insert({ value: 'x'.repeat(1001) }))).toBe(CHECK);
       expect(await code_(insert({ version: 0 }))).toBe(CHECK);
     });
 

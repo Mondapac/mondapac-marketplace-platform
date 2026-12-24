@@ -17,7 +17,7 @@ describe('the KPI read of a page', () => {
     mocks.get.mockReset().mockResolvedValue({ kind: 'ok', body: {} });
   });
 
-  it('asks for every section without a list, as the dashboard does', () => {
+  it('asks for every section without a list', () => {
     void startAdminKpis(session('ordering.order.view'), { id: '30d' }, TODAY);
     expect(mocks.get).toHaveBeenCalledWith('dashboard/admin/kpis?period=30d');
   });

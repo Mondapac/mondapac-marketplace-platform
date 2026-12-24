@@ -117,3 +117,21 @@ Deviations:
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
 - The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
+
+## Starting list of issuers (certificates build PR 0.3, 2026-12-24)
+
+- The worker's type seed job now also writes the Market's starting issuers
+  (`SeedCertificationIssuers`, `config/certification-issuer-seed/<MARKET>.json`), always `proposed`.
+  AU: 18 halal bodies of the Department of Agriculture, Fisheries and Forestry's list for red meat
+  **export**. The names were the same in the page's versions of 5 May, 8 July and 1 October 2026.
+- Nothing changes for sellers until an admin activates an issuer with an expert's approval
+  reference: only active issuers can be chosen, and `issuer.not-active` still refuses the rest.
+- Create only, by a computed id and by the name key. Renaming, closing or derecognising an issuer is
+  never undone, and removing a row from the file removes nothing from a database.
+- The same list may gain an `organic` entry once that type is in the type seed (PR 0.5); a list whose
+  type is not live is skipped, so the order of the two does not matter. NASAA is left out on purpose.
+  Kosher has no list.
+- `purpose` in the file accepts only `export`, because the note on the issuer's page says so.
+- Postponed: showing the list's source and date in the panel
+  (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page
+  (FE-20261224-issuer-official-list-check).

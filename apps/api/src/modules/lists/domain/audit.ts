@@ -72,6 +72,8 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.shipping.courier-invoices',
   'admin.shipping.courier-invoice-lines',
   'admin.promotions.promotions',
+  'admin.promotions.reviews',
+  'seller.promotions.promotions',
   'admin.marketing.campaigns',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];

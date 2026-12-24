@@ -612,3 +612,10 @@ read). New wording rules apply to every type revision (document required for a t
 no issuer registry for a self-declaration, badge artwork from a checked-in list, forbidden words,
 claim-term stop-list). Details and deviations: `notes.md`, section "Add a new certificate type from
 the admin panel". Security review (Hassan) needed: CERT-* enforcement path.
+
+### Change log: starting list of issuers (2026-12-24)
+
+CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
+as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
+unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
+section "Starting list of issuers".

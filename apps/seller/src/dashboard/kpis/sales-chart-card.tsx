@@ -78,35 +78,39 @@ export function SalesChartCard({
         />
       }
     >
-      {bothEmpty ? (
-        <ChartEmpty message={t('chart.empty')} />
-      ) : currentEmpty ? (
-        <ChartEmpty message={t('chart.empty-current')} />
-      ) : insufficient ? (
-        <ChartEmpty
-          message={t('chart.insufficient')}
-          hint={t(period === 'today' ? 'chart.insufficient-today' : 'chart.insufficient-hint')}
-        />
-      ) : (
-        <LineAreaChart
-          title={t('chart.alt', { measure: t(`chart.measure.${measure}`), period: periodLabel })}
-          points={points(days)}
-          compare={points(previousDays)}
-          seriesLabel={t('chart.series')}
-          compareLabel={t('chart.compare')}
-          formatValue={
-            measure === 'sales'
-              ? (v) => formatMinor(String(Math.round(v)), currency, locale)
-              : (v) => count.format(v)
-          }
-          formatTick={measure === 'sales' ? (v) => compactNumber(v / exp) : compactNumber}
-          labels={{
-            viewAsTable: t('chart.table'),
-            viewAsChart: t('chart.chart'),
-            dateColumn: t('chart.date'),
-          }}
-        />
-      )}
+      {/* Beside the tasks card this card is tall: what it holds takes that height. */}
+      <div className="flex flex-1 flex-col *:flex-1">
+        {bothEmpty ? (
+          <ChartEmpty message={t('chart.empty')} />
+        ) : currentEmpty ? (
+          <ChartEmpty message={t('chart.empty-current')} />
+        ) : insufficient ? (
+          <ChartEmpty
+            message={t('chart.insufficient')}
+            hint={t(period === 'today' ? 'chart.insufficient-today' : 'chart.insufficient-hint')}
+          />
+        ) : (
+          <LineAreaChart
+            fill
+            title={t('chart.alt', { measure: t(`chart.measure.${measure}`), period: periodLabel })}
+            points={points(days)}
+            compare={points(previousDays)}
+            seriesLabel={t('chart.series')}
+            compareLabel={t('chart.compare')}
+            formatValue={
+              measure === 'sales'
+                ? (v) => formatMinor(String(Math.round(v)), currency, locale)
+                : (v) => count.format(v)
+            }
+            formatTick={measure === 'sales' ? (v) => compactNumber(v / exp) : compactNumber}
+            labels={{
+              viewAsTable: t('chart.table'),
+              viewAsChart: t('chart.chart'),
+              dateColumn: t('chart.date'),
+            }}
+          />
+        )}
+      </div>
     </DashboardCard>
   );
 }

@@ -21,6 +21,7 @@ export const AI_IN_HOUSE_ROLLED_BACK = 'admin.ai-in-house-rolled-back';
 export const LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
 export const SLIDER_ALERT = 'admin.slider-alert';
+export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
@@ -88,6 +89,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'settings.ai-models.manage',
   'languages.language.manage',
   'storefront.page.publish',
+  'marketing.campaign.view',
   'settings.order-alerts.view',
   'system-requests.people.review',
   'system-requests.money.review',
@@ -154,13 +156,17 @@ export interface AdminNoticeParams {
     | 'no-live-slide'
     | 'link-broken'
     | 'ending-soon'
-    | 'no-phone-picture';
+    | 'no-phone-picture'
+    | 'near-limit'
+    | 'used-up';
   /** admin.push-delivery-failing (with `reason`): the push service that takes no notifications. */
   readonly service?: PushService;
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */
   readonly sliderId?: string;
+  /** admin.campaign-budget-alert (with `alert`): the marketing campaign (its page). */
+  readonly campaignId?: string;
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }
