@@ -45,6 +45,14 @@ export interface OrderingWorkQueueFacade {
     context: CallContext,
     query: WorkQueueCountQuery,
   ): Promise<Result<WorkQueueCount, AccessDenied>>;
+  /**
+   * Paid seller orders whose replacement courier costs more than the cap and that still need a look
+   * (the dashboard's delivery costs card, not a queue).
+   */
+  costOverCap(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
   // The seller tasks (seller panel): rule `ordering.seller-order.view`, the session's own seller.
 
   /** The seller's own paid orders past their promise (the admin late-delivery rule). */

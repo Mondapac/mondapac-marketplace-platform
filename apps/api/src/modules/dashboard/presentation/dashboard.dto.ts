@@ -892,6 +892,66 @@ export class DisputeRateBody {
   @ApiProperty({ required: false, nullable: true, type: Number }) rateBp?: number | null;
 }
 
+export class DeliveriesLeftOutBody {
+  @ApiProperty({ description: 'No courier has it yet.' }) waiting!: number;
+  @ApiProperty({ description: "The courier's price could not be read, or it never answered." })
+  unknown!: number;
+  @ApiProperty({ description: 'Ordered before courier prices were recorded.' })
+  notRecorded!: number;
+  @ApiProperty({ description: 'Closed before a courier was booked: there was no delivery.' })
+  notCounted!: number;
+}
+
+export class DeliveryCostsHistoryBody {
+  @ApiProperty({ description: 'False while older deliveries are still being added.' })
+  finished!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'While not finished, the first Market day the figures are complete from; null when not started.',
+  })
+  completeFrom!: string | null;
+}
+
+export class DeliveryCostsKpiBody {
+  @ApiProperty({
+    description: 'Courier deliveries whose cost can be told: the only ones in the amounts.',
+  })
+  deliveries!: number;
+  @ApiProperty({
+    type: MoneyBody,
+    description: 'What buyers paid less what couriers cost, before tax; negative is a loss.',
+  })
+  result!: MoneyBody;
+  @ApiProperty({ type: MoneyBody }) previousResult!: MoneyBody;
+  @ApiProperty({ description: '0: show "n/a" for the previous result.' })
+  previousDeliveries!: number;
+  @ApiProperty({ type: MoneyBody, description: 'After free delivery and refunds.' })
+  buyersPaid!: MoneyBody;
+  @ApiProperty({ type: MoneyBody }) courierCost!: MoneyBody;
+  @ApiProperty({ type: MoneyBody, description: 'Delivery discounts, paid by Mondapac.' })
+  freeDelivery!: MoneyBody;
+  @ApiProperty() freeDeliveries!: number;
+  @ApiProperty({ type: MoneyBody, nullable: true, description: 'Null with no delivery.' })
+  averageCost!: MoneyBody | null;
+  @ApiProperty({ type: DeliveriesLeftOutBody }) notInResult!: DeliveriesLeftOutBody;
+  @ApiProperty({ type: DeliveryCostsHistoryBody }) history!: DeliveryCostsHistoryBody;
+  @ApiProperty({
+    type: HealthCountBody,
+    nullable: true,
+    description:
+      'Open deliveries whose replacement courier costs more than the cap, now, whatever the ' +
+      'period. Null without `ordering.order.view`.',
+  })
+  costsToCheck!: HealthCountBody | null;
+}
+
+export class DeliveryCostsSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: DeliveryCostsKpiBody }) kpis?: DeliveryCostsKpiBody;
+}
+
 export class AdminKpisBody {
   @ApiProperty({ format: 'date-time' }) generatedAt!: string;
   @ApiProperty({
@@ -958,6 +1018,12 @@ export class AdminKpisBody {
       'leave the card out.',
   })
   discountCost!: DiscountCostSectionBody | null;
+  @ApiProperty({
+    type: DeliveryCostsSectionBody,
+    nullable: true,
+    description: 'Null without `reporting.delivery-report.view`: leave the card out.',
+  })
+  deliveryCosts!: DeliveryCostsSectionBody | null;
   @ApiProperty({
     type: AbandonedCartsSectionBody,
     nullable: true,
@@ -1264,6 +1330,33 @@ function discountCostSection(
   };
 }
 
+function deliveryCostsSection(
+  section: AdminKpisAnswer['deliveryCosts'],
+  costsToCheck: AdminKpisAnswer['deliveryCostsToCheck'],
+): DeliveryCostsSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { summary, currency } = section.value;
+  const { figures, notInResult } = summary.tally;
+  return {
+    status: 'ok',
+    kpis: {
+      deliveries: figures.deliveries,
+      result: money(figures.result, currency),
+      previousResult: money(summary.previous.result, currency),
+      previousDeliveries: summary.previous.deliveries,
+      buyersPaid: money(figures.buyersPaid, currency),
+      courierCost: money(figures.courierCost, currency),
+      freeDelivery: money(figures.freeDelivery, currency),
+      freeDeliveries: summary.freeDeliveries,
+      averageCost: summary.averageCost === null ? null : money(summary.averageCost, currency),
+      notInResult: { ...notInResult },
+      history: { finished: summary.history.finished, completeFrom: summary.history.completeFrom },
+      costsToCheck: costsToCheck === null ? null : { ...costsToCheck },
+    },
+  };
+}
+
 function reviewsSection(section: AdminKpisAnswer['reviews']): ReviewsSectionBody | null {
   if (section === null) return null;
   if (section.status === 'error') return { status: 'error' };
@@ -1389,6 +1482,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.shoppingFunnel,
     answer.zeroResultSearches,
     answer.discountCost,
+    answer.deliveryCosts,
     answer.abandonedCarts,
     answer.topSellers,
     answer.topCategories,
@@ -1408,6 +1502,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     shoppingFunnel: shoppingFunnelSection(answer.shoppingFunnel),
     zeroResultSearches: zeroResultSearchesSection(answer.zeroResultSearches),
     discountCost: discountCostSection(answer.discountCost),
+    deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
     abandonedCarts: abandonedCartsSection(answer.abandonedCarts),
     reviews: reviewsSection(answer.reviews),
     topSellers: topSellersSection(answer.topSellers),

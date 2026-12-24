@@ -300,6 +300,7 @@
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
         "funnel": "Signed-in shoppers with personalization on. Each step counts customer-days: each day counts distinct shoppers, and a shopper who comes back on another day counts again. Each step is the shoppers of the step before who went on. A step with fewer than 5 is hidden in each answer, and so is every step after it; it is never shown as 0. Today is counted tomorrow.",
         "reviews": "Reviews published in the last 30 days, whatever period the page shows, against the 30 days before. The average is of the stars given (1 to 5). Only counts: no text, author or product. A review hidden or removed later stops counting. Nothing is shown below 5 reviews.",
+        "delivery": "What buyers paid for courier delivery, after free delivery and refunds, minus what couriers cost. A negative result is a loss. Courier costs are estimates: the courier's quote, or the price booked when the courier changed, plus courier fees. Only deliveries with a known cost are in the amounts; store pickup is not included. Amounts include GST, so this is a gross margin before tax, not profit. A delivery belongs to the day its order was paid, so later refunds and courier changes alter past days.",
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
@@ -580,6 +581,44 @@
         "off": "Reviews are switched off in this market.",
         "not-enough": "Not enough data yet",
         "not-enough-hint": "Fewer than {minimum} reviews were published in the last 30 days."
+      },
+      "delivery": {
+        "title": "Delivery costs",
+        "scope": "Incl. GST",
+        "view-report": "View report",
+        "result": "Delivery result · {count, plural, one {# delivery} other {# deliveries}}",
+        "previous": {
+          "today": "{amount} yesterday",
+          "days7": "{amount} in the previous 7 days",
+          "days30": "{amount} in the previous 30 days",
+          "month": "{amount} on the same days last month",
+          "custom": "{amount} in the days just before"
+        },
+        "no-previous": "No courier deliveries in the previous period to compare.",
+        "buyers-paid": "Buyers paid",
+        "courier-cost": "Courier cost",
+        "details": "Delivery cost details",
+        "free": "Free delivery",
+        "count": "{count, plural, one {# delivery} other {# deliveries}}",
+        "average": "Average courier cost",
+        "average-note": "For each delivery",
+        "to-check": "Higher courier costs to check",
+        "to-check-note": "Open deliveries now",
+        "to-check-link": "Higher courier costs to check: {count, plural, one {# delivery} other {# deliveries}}",
+        "to-check-failed": "Could not be loaded",
+        "left-out": {
+          "line": "Not in the result: {list}",
+          "waiting": "{count} waiting for a courier",
+          "unknown": "{count} with an unknown cost",
+          "not-recorded": "{count} from before courier prices were kept"
+        },
+        "history": {
+          "adding": "Older deliveries are still being added.",
+          "complete-from": "Older deliveries are still being added. Figures are complete from {day}."
+        },
+        "empty": "No courier deliveries in this period",
+        "none-known": "No delivery with a known cost in this period",
+        "last-30": "Show the last 30 days"
       },
       "by-state": {
         "title": "Orders by state",
@@ -4716,7 +4755,9 @@
         "everywhere": "Also on phones."
       },
       "preview": {
-        "title": "Preview",
+        "open": "Preview",
+        "title": "Preview of {name}",
+        "close": "Close",
         "device": "Preview size",
         "see-all": "See all",
         "size": {
@@ -4738,6 +4779,8 @@
         "offer-note": "A slide that follows an offer shows here as if it ran. On the site it shows only while its offer runs, with the offer line the site writes.",
         "headline": "Headline",
         "no-picture": "Add a picture",
+        "picture-failed": "The picture could not be loaded.",
+        "plain": "This slide has no picture, so buyers see its words on the background only.",
         "sponsored": "Sponsored"
       },
       "error": {
@@ -26401,6 +26444,739 @@
       "cancelled": {
         "title": "No cancelled delivery"
       }
+    },
+    "page-tab": {
+      "label": "Delivery costs pages",
+      "report": "Report",
+      "deliveries": "Deliveries",
+      "invoices": "Invoices"
+    },
+    "report": {
+      "loading": "Loading the delivery cost report",
+      "range": "{from} to {to}",
+      "scope": "{range} · Incl. GST",
+      "scope-daily": "{range} · Incl. GST, by payment day",
+      "note": {
+        "not-in-result": "Not in the result:",
+        "waiting": "{count, number} waiting for a courier",
+        "unknown": "{count, number} with an unknown cost",
+        "not-recorded": "{count, number} from before courier prices were kept",
+        "estimates": "All courier costs are estimates from the courier's quote."
+      },
+      "history": {
+        "title": "Older deliveries are still being added",
+        "from": "Figures are complete from {day}. Earlier days can still change.",
+        "not-started": "Figures can still change until this is done."
+      },
+      "kpi": {
+        "result": {
+          "label": "Delivery result",
+          "help": "What buyers paid for delivery less what couriers cost. Below zero, delivery cost Mondapac money. Amounts include GST, so this is a gross margin before tax, not profit.",
+          "scope": "{amount} without free delivery"
+        },
+        "buyers-paid": {
+          "label": "Buyers paid",
+          "help": "Delivery prices less free delivery and less delivery money refunded.",
+          "scope": "After free delivery and refunds"
+        },
+        "courier-cost": {
+          "label": "Courier cost",
+          "help": "The price of the courier that was booked, plus its fees. It is an estimate from the courier's quote.",
+          "scope": "{amount} for each delivery"
+        },
+        "free-delivery": {
+          "label": "Free delivery",
+          "help": "Taken off delivery prices because an order was over the free delivery amount or had an offer. Mondapac pays for it.",
+          "scope": "{free, number} of {all, plural, one {# delivery} other {# deliveries}}, paid by Mondapac"
+        },
+        "before": {
+          "today": "{amount} yesterday",
+          "days7": "{amount} in the previous 7 days",
+          "days30": "{amount} in the previous 30 days",
+          "month": "{amount} in the same days last month",
+          "custom": "{amount} in the days just before"
+        },
+        "none-before": {
+          "today": "No deliveries yesterday",
+          "days7": "No deliveries in the previous 7 days",
+          "days30": "No deliveries in the previous 30 days",
+          "month": "No deliveries in the same days last month",
+          "custom": "No deliveries in the days just before"
+        }
+      },
+      "daily": {
+        "title": "Paid and cost by day",
+        "help": "A delivery counts on the day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
+        "alt": "Buyers paid and courier cost by day, {range}"
+      },
+      "bridge": {
+        "title": "Where the result comes from",
+        "help": "The margin on the courier price, then everything that took money off or added to it. The rows add up to the delivery result. A row of zero is left out.",
+        "row": {
+          "margin": "Margin on courier price",
+          "free-delivery": "Free delivery",
+          "refunded": "Delivery refunded",
+          "courier-changed": "Courier changed",
+          "courier-cancelled": "Courier cancelled",
+          "courier-fees": "Courier fees",
+          "credited-to-stores": "Paid to stores by mistake",
+          "other": "Other"
+        },
+        "hint": {
+          "margin": {
+            "gain": "What buyers are charged above the quote",
+            "cost": "The quote was above what buyers are charged"
+          },
+          "free-delivery": {
+            "any": "Delivery Mondapac paid for the buyer"
+          },
+          "refunded": {
+            "any": "Delivery money given back to buyers"
+          },
+          "courier-changed": {
+            "cost": "Booked courier cost more than the quote",
+            "gain": "Booked courier cost less than the quote"
+          },
+          "courier-cancelled": {
+            "any": "The quote of a cancelled courier, which is not paid"
+          },
+          "courier-fees": {
+            "any": "Waiting, return and cancel fees"
+          },
+          "credited-to-stores": {
+            "any": "Delivery money paid to stores by mistake"
+          }
+        }
+      },
+      "breakdown": {
+        "title": "Breakdown",
+        "help": "The same deliveries by courier, state, delivery method or store, highest courier cost first. For stores, the ten with the highest cost are listed; every store is in the exported file.",
+        "by": "Break down by",
+        "option": {
+          "courier": "Courier",
+          "state": "State",
+          "method": "Method",
+          "store": "Store"
+        },
+        "caption": {
+          "courier": "Delivery costs by courier",
+          "state": "Delivery costs by state",
+          "method": "Delivery costs by delivery method",
+          "store": "Delivery costs by store"
+        },
+        "col": {
+          "deliveries": "Deliveries",
+          "buyers-paid": "Buyers paid",
+          "free-delivery": "Free delivery",
+          "courier-cost": "Courier cost",
+          "average-cost": "Average cost",
+          "result": "Result"
+        },
+        "total": "Total",
+        "not-known": "Not known",
+        "unnamed-store": "Unnamed store",
+        "other-stores": "{count, plural, one {# other store} other {# other stores}}"
+      },
+      "free": {
+        "title": "Free delivery by reason",
+        "help": "Why delivery was free or cheaper for the buyer. Orders from before the reason was kept show as Not recorded.",
+        "deliveries": "{count, plural, one {# delivery} other {# deliveries}}",
+        "empty": "No free delivery in this period.",
+        "reason": {
+          "threshold": "Order over the free delivery amount",
+          "offer": "Discount codes and offers",
+          "both": "Both the amount and an offer",
+          "not-recorded": "Not recorded",
+          "other": "Another reason"
+        }
+      },
+      "losses": {
+        "title": "Biggest losses",
+        "help": "The ten deliveries that cost Mondapac the most in this period, with what took the money off, largest first.",
+        "view-deliveries": "View deliveries",
+        "empty": "No delivery lost money in this period.",
+        "no-reference": "Order",
+        "col": {
+          "order": "Order",
+          "store": "Store",
+          "reason": "Reason",
+          "buyer-paid": "Buyer paid",
+          "cost": "Cost",
+          "result": "Result"
+        },
+        "reason": {
+          "free-delivery": "Free delivery",
+          "refunded": "Delivery refunded",
+          "courier-changed": "Courier changed",
+          "courier-fees": "Courier fees",
+          "credited-to-stores": "Paid to the store by mistake",
+          "price-below-quote": "Price below the quote",
+          "other": "Another reason"
+        }
+      },
+      "empty": {
+        "title": "No courier deliveries in this period",
+        "no-result": "No delivery has a result in this period yet",
+        "no-result-body": "A delivery joins the result once its courier is booked and the cost is known.",
+        "days30": "Show 30 days"
+      },
+      "export": {
+        "file": "{by}, {format}",
+        "by": {
+          "courier": "By courier",
+          "state": "By state",
+          "method": "By delivery method",
+          "store": "By store",
+          "day": "By day"
+        },
+        "help": {
+          "courier": "One row for each courier.",
+          "state": "One row for each state.",
+          "method": "One row for each delivery method.",
+          "store": "One row for each store, all stores.",
+          "day": "One row for each day."
+        }
+      }
+    },
+    "invoices": {
+      "status": {
+        "to-decide": "{count, number} to decide",
+        "mismatch": "Total does not match",
+        "ready": "Ready to confirm",
+        "confirmed": "Confirmed",
+        "voided": "Voided"
+      },
+      "error": {
+        "unavailable": "That could not be done. Check your connection and try again.",
+        "changed": "The invoice changed in the meantime. The page now shows it as it is; check it and try again.",
+        "total-mismatch": "The invoice total does not match the file. Void this invoice and add it again.",
+        "charge-taken": "Another confirmed invoice already counts one of these charges.",
+        "charge-taken-rows": "Another confirmed invoice already counts the charges in file rows {rows}{more, plural, =0 {} other { and # more}}. Void one of the two invoices, or undo your decision on those rows and dispute them.",
+        "reason": "Write a reason of up to 500 characters.",
+        "denied": "You don't have access to do this."
+      },
+      "list": {
+        "title": "Courier invoices",
+        "no-access": "You don't have access to courier invoices.",
+        "tabs": "Courier invoice views",
+        "tab": {
+          "all": "All",
+          "not-finished": "Not finished",
+          "confirmed": "Confirmed",
+          "voided": "Voided"
+        },
+        "filter": {
+          "title": "Filter invoices",
+          "name": {
+            "fleet": "Courier",
+            "issued": "Invoice date",
+            "difference": "Difference"
+          },
+          "difference": {
+            "over": "Above our estimate",
+            "under": "Below our estimate",
+            "none": "Same as our estimate"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "issued": "Invoice date",
+            "added": "Added",
+            "number": "Invoice number",
+            "total": "Invoice total",
+            "difference": "Difference"
+          },
+          "date": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          },
+          "text": {
+            "first": "A to Z",
+            "second": "Z to A"
+          },
+          "amount": {
+            "first": "Highest first",
+            "second": "Lowest first"
+          }
+        },
+        "col": {
+          "invoice": "Invoice",
+          "courier": "Courier",
+          "deliveries": "Deliveries from",
+          "total": "Invoice total",
+          "difference": "Difference from estimate",
+          "status": "Status",
+          "issued": "Invoice date",
+          "file-total": "Total of the file",
+          "estimate": "Our estimate",
+          "unknown-estimates": "Unknown estimates",
+          "lines": "Lines",
+          "to-decide": "To decide",
+          "added": "Added"
+        },
+        "no-days": "Not known",
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}",
+          "open": "Open invoice"
+        },
+        "empty": {
+          "title": "No courier invoices yet",
+          "body": "Add the invoice a courier sent to check it against our own estimates.",
+          "no-match": "No invoices match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# invoice selected} other {# invoices selected}}",
+          "all-open": "All matching invoices selected",
+          "export": "Export…"
+        },
+        "search": {
+          "label": "Search invoices",
+          "placeholder": "Invoice number or courier"
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "chip-search": "Search: {text}",
+        "loading": "Loading invoices",
+        "match": "{count, plural, one {# invoice matches} other {# invoices match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} invoices match. Add a search or a filter to see the rest.",
+        "row-name": "{name}",
+        "error": {
+          "unavailable": "The invoices could not be loaded. Check your connection and try again.",
+          "refused": "The search or filter cannot be used. Change it and try again."
+        },
+        "select": {
+          "page": "Select all invoices on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# invoice selected} other {# invoices selected}}",
+          "all": "{count, plural, one {The # matching invoice is selected} other {All # matching invoices are selected}}",
+          "all-open": "All matching invoices are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "export": {
+          "title": "Export invoices",
+          "body": "The file holds every invoice the current view, search and filters match, in the list’s order.",
+          "body-selected": "{count, plural, one {The file holds the selected invoice.} other {The file holds the # selected invoices, in the list’s order.}}",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} invoices match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        }
+      },
+      "lines": {
+        "title": "Invoice lines",
+        "no-access": "You don't have access to courier invoices.",
+        "tabs": "Invoice line views",
+        "tab": {
+          "problems": "Problems",
+          "price-different": "Price different",
+          "extra-charge": "Extra charge",
+          "not-found": "Not found",
+          "already-billed": "Already billed",
+          "matched": "Matched",
+          "all": "All"
+        },
+        "filter": {
+          "title": "Filter lines",
+          "name": {
+            "kind": "Type of charge",
+            "decision": "Decision"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "row": "Row in the file",
+            "billed": "Billed",
+            "estimate": "Our estimate",
+            "charged": "Charge date"
+          },
+          "row": {
+            "first": "First to last",
+            "second": "Last to first"
+          },
+          "date": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          },
+          "amount": {
+            "first": "Highest first",
+            "second": "Lowest first"
+          }
+        },
+        "col": {
+          "delivery": "Delivery",
+          "problem": "Problem",
+          "estimate": "Our estimate",
+          "billed": "Billed",
+          "difference": "Difference",
+          "decision": "Decision",
+          "charge": "Type of charge",
+          "charged": "Charge date",
+          "gst": "GST",
+          "courier-reference": "Courier reference",
+          "order-reference": "Order reference in the file",
+          "row": "Row in the file"
+        },
+        "row": "Row {row}",
+        "none": "None",
+        "unknown": "Not known",
+        "result": {
+          "matched": "Matched",
+          "price-different": "Price different",
+          "extra-charge": "Extra charge",
+          "not-found": "Not found",
+          "already-billed": "Already billed"
+        },
+        "result-kind": "{result}: {kind}",
+        "kind": {
+          "delivery": "Delivery",
+          "waiting": "Waiting",
+          "return": "Return",
+          "cancel": "Cancellation",
+          "adjustment": "Adjustment",
+          "other": "Other"
+        },
+        "kind-was": "{kind} (file: {was})",
+        "decision": {
+          "none": "Not decided",
+          "accepted": "Accepted",
+          "disputed": "Disputed",
+          "closed": "Closed"
+        },
+        "act": {
+          "accept": "Accept",
+          "dispute": "Dispute",
+          "undo": "Undo",
+          "close": "Close"
+        },
+        "act-on": "{action}: {name}",
+        "done": "{count, plural, =0 {No line changed} one {# line updated} other {# lines updated}}",
+        "open-order": "Open order",
+        "no-order": "The order of {reference} could not be opened.",
+        "set-kind": {
+          "menu": "Change type of charge…",
+          "reset": "Use the file's type of charge",
+          "title": "Change type of charge: {name}",
+          "body": "This delivery is billed already. If this line is another charge, choose what it is; it then waits for your decision as an extra charge.",
+          "choose": "Choose a type",
+          "save": "Save"
+        },
+        "ask": {
+          "accept": "{known, select, yes {Accept {count, plural, one {# line} other {# lines}}?} other {Accept all matching lines?}}",
+          "dispute": "{known, select, yes {Dispute {count, plural, one {# line} other {# lines}}?} other {Dispute all matching lines?}}",
+          "undo": "{known, select, yes {Undo {count, plural, one {# line} other {# lines}}?} other {Undo all matching lines?}}",
+          "settle-accept": "{known, select, yes {Accept {count, plural, one {# disputed line} other {# disputed lines}}?} other {Accept all matching disputed lines?}}",
+          "settle-close": "{known, select, yes {Close {count, plural, one {# disputed line} other {# disputed lines}}?} other {Close all matching disputed lines?}}",
+          "body": "This runs on every line the current view, search and filters match. Lines it does not fit stay as they are.",
+          "body-settle-accept": "The billed amount becomes the cost of its delivery. This cannot be undone.",
+          "body-settle-close": "The charge is settled without paying it, and our estimate stays. This cannot be undone.",
+          "cancel": "Cancel"
+        },
+        "skipped": {
+          "title": "{count, plural, one {# line was left as it is} other {# lines were left as they are}}",
+          "matched": "{count, plural, one {# line matches our estimate and needs no decision.} other {# lines match our estimate and need no decision.}}",
+          "already-decided": "{count, plural, one {# line already has a decision.} other {# lines already have a decision.}}",
+          "not-decided": "{count, plural, one {# line has no decision to change.} other {# lines have no decision to change.}}",
+          "not-acceptable": "{count, plural, one {# line can only be disputed: the delivery was not found or is already billed.} other {# lines can only be disputed: the delivery was not found or is already billed.}}",
+          "not-already-billed": "{count, plural, one {# line is not marked as already billed, so its type stays.} other {# lines are not marked as already billed, so their type stays.}}",
+          "charge-taken": "{count, plural, one {# line's charge is on another line or invoice now.} other {# lines' charges are on other lines or invoices now.}}",
+          "other": "{count, plural, one {# line could not be changed.} other {# lines could not be changed.}}",
+          "close": "Close"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}"
+        },
+        "empty": {
+          "title": "No lines here",
+          "body": "No line of this invoice is in this view.",
+          "no-match": "No lines match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# line selected} other {# lines selected}}",
+          "all-open": "All matching lines selected",
+          "export": "Export…"
+        },
+        "search": {
+          "label": "Search lines",
+          "placeholder": "Order or courier reference"
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "chip-search": "Search: {text}",
+        "loading": "Loading lines",
+        "match": "{count, plural, one {# line matches} other {# lines match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} lines match. Add a search or a filter to see the rest.",
+        "row-name": "{name}",
+        "error": {
+          "unavailable": "The lines could not be loaded. Check your connection and try again.",
+          "refused": "The search or filter cannot be used. Change it and try again."
+        },
+        "select": {
+          "page": "Select all lines on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# line selected} other {# lines selected}}",
+          "all": "{count, plural, one {The # matching line is selected} other {All # matching lines are selected}}",
+          "all-open": "All matching lines are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "export": {
+          "title": "Export lines",
+          "body": "The file holds every line the current view, search and filters match, in the list’s order.",
+          "body-selected": "{count, plural, one {The file holds the selected line.} other {The file holds the # selected lines, in the list’s order.}}",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} lines match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        }
+      },
+      "check": {
+        "page-title": "Courier invoice",
+        "back": "Invoices",
+        "no-access": "You don't have access to courier invoices.",
+        "not-found": "This invoice does not exist.",
+        "deliveries": "{count, plural, one {# delivery} other {# deliveries}}",
+        "disputes": "{count, plural, one {# disputed line waits} other {# disputed lines wait}} for the courier's answer. Accept the charge, or close it when it is not paid.",
+        "wait": {
+          "mismatch": "Total does not match",
+          "lines": "{count, plural, one {# line left} other {# lines left}}"
+        },
+        "mismatch": {
+          "title": "The total does not match the file",
+          "body": "You typed {typed}, and the lines of the file add up to {file}. This invoice cannot be confirmed: void it and add it again."
+        },
+        "voided": {
+          "title": "Voided on {day}",
+          "no-reason": "No reason was kept."
+        },
+        "fact": {
+          "courier": "Courier",
+          "issued": "Invoice date",
+          "deliveries": "Deliveries from",
+          "no-days": "Not known",
+          "not-on-invoice": "Not on this invoice",
+          "confirmed": "Confirmed on"
+        },
+        "kpi": {
+          "what": "What is {name}?",
+          "total": {
+            "label": "Invoice total",
+            "help": "The total on the courier's invoice, with GST.",
+            "matches": "Matches the file",
+            "differs": "The file adds up to {amount}"
+          },
+          "estimate": {
+            "label": "Our estimate",
+            "help": "What we expected to pay for the deliveries of this invoice, from the courier's own prices. A delivery with no known price is counted apart, never as zero.",
+            "unknown": "{count, plural, one {# delivery} other {# deliveries}} · {unknown, number} not known"
+          },
+          "difference": {
+            "label": "Difference",
+            "help": "The invoice total less our estimate. Above zero, the courier billed more than we expected.",
+            "open": "Not confirmed yet",
+            "confirmed": "Confirmed",
+            "voided": "Voided, not counted"
+          },
+          "problems": {
+            "label": "Problems",
+            "help": "Lines that do not agree with our own deliveries. Each one needs a decision before the invoice can be confirmed.",
+            "scope": "{decided, number} decided · {matched, plural, one {# line matched} other {# lines matched}}"
+          }
+        },
+        "cancel": "Cancel",
+        "confirm": {
+          "button": "Confirm",
+          "title": "Confirm invoice {number}?",
+          "done": "Invoice {number} confirmed",
+          "body": "Matched and accepted lines become the confirmed cost of their deliveries. You can still void the invoice later.",
+          "disputes": "{count, plural, one {# disputed line stays} other {# disputed lines stay}} open until the courier answers."
+        },
+        "void": {
+          "button": "Void",
+          "title": "Void invoice {number}?",
+          "done": "Invoice {number} voided",
+          "reason": "Reason",
+          "reason-help": "Kept with the invoice. Don't write personal details.",
+          "body-open": "The invoice stays in the list and its number is free again. This cannot be undone.",
+          "body-confirmed": "The costs of its deliveries go back to our estimates, and its number is free again. This cannot be undone.",
+          "body-voided": "This invoice is voided."
+        }
+      },
+      "add": {
+        "title": "Add courier invoice",
+        "button": "Add invoice",
+        "back": "Invoices",
+        "no-access": "You don't have access to add courier invoices.",
+        "details": {
+          "title": "Invoice details",
+          "fleet": "Courier",
+          "fleet-choose": "Choose a courier",
+          "number": "Invoice number",
+          "issued": "Invoice date",
+          "total": "Invoice total, incl. GST ({currency})",
+          "total-help": "As printed on the invoice. Start a credit note with a minus.",
+          "next": "Match the columns"
+        },
+        "file": {
+          "choose": "Choose file",
+          "another": "Choose another file",
+          "ready": "Ready to read",
+          "limits": "CSV or XLSX, up to 5 MB and 5,000 rows. The file itself is not kept."
+        },
+        "columns": {
+          "title": "Match the columns",
+          "sub": "{fleet} · {rows} rows. We remember this for the next {fleet} file.",
+          "sub-known": "{fleet} · {rows} rows. Matched as in the last {fleet} file; check it and go on.",
+          "column": "Column in the file",
+          "first": "First row",
+          "use": "Use it as",
+          "use-of": "Use {name} as",
+          "unnamed": "Column {n}",
+          "back": "Back",
+          "check": "Check invoice",
+          "sample": {
+            "empty": "Empty",
+            "amount": "Amount",
+            "date": "Date",
+            "number": "Number",
+            "code": "Code",
+            "text": "Text"
+          }
+        },
+        "role": {
+          "none": "Do not import",
+          "courierReference": "Courier reference",
+          "orderReference": "Order reference",
+          "kind": "Type of charge",
+          "amount": "Amount",
+          "date": "Date",
+          "gst": "GST"
+        },
+        "date-format": {
+          "label": "How the dates are written",
+          "choose": "Choose the order",
+          "dmy": "Day, month, year (31/12/2026)",
+          "mdy": "Month, day, year (12/31/2026)",
+          "ymd": "Year, month, day (2026-12-31)"
+        },
+        "kinds": {
+          "title": "Types of charge in the file",
+          "blank": "Empty cell",
+          "choose": "Choose a type"
+        },
+        "gst": {
+          "label": "Amounts include GST",
+          "on": "The amounts of the file are used as they are.",
+          "off": "Choose the GST column too. We add it to each amount and never work it out."
+        },
+        "missing": {
+          "title": "Before the invoice can be checked",
+          "amount": "Choose the column with the amount.",
+          "reference": "Choose the column with the courier reference or the order reference.",
+          "gst": "Choose the column with the GST.",
+          "date-format": "Choose how the dates are written.",
+          "kinds": "Choose a type for each word of the type of charge column."
+        },
+        "error": {
+          "fleet": {
+            "other": "Choose a courier."
+          },
+          "number": {
+            "required": "Type the invoice number.",
+            "taken": "This courier already has an invoice with this number. Check the number, or void the other one first.",
+            "too-long": "Use up to 60 characters.",
+            "other": "This number cannot be used. Type it again."
+          },
+          "issuedOn": {
+            "future": "The date cannot be in the future.",
+            "other": "Choose the date on the invoice."
+          },
+          "totalMinor": {
+            "other": "Type the total as an amount, such as 1926.20."
+          },
+          "file": {
+            "other": "Choose the courier's file."
+          }
+        },
+        "problem": {
+          "rows": "{count, plural, one {# row could not be read, so the invoice was not added} other {# rows could not be read, so the invoice was not added}}",
+          "no-lines": "The file has no charges.",
+          "header-missing": "The first row must hold the names of the columns. Add it to the file and choose the file again.",
+          "kind-column": "This column cannot be the type of charge: it has too many different words, or long ones.",
+          "mapping": "The columns could not be used as chosen. Check them and try again.",
+          "busy": "Another file is being read. Try again in a moment.",
+          "denied": "You don't have access to add courier invoices.",
+          "unavailable": "The invoice could not be checked, and nothing was added. Try again in a moment."
+        },
+        "file-problem": {
+          "empty": "The file is empty.",
+          "too-large": "The file is larger than 5 MB.",
+          "unpacked-too-large": "The file is too large once unpacked.",
+          "unsupported-type": "Choose a CSV or XLSX file. A PDF cannot be read.",
+          "unreadable": "The file could not be read. Save it as UTF-8 CSV or as XLSX.",
+          "too-many-columns": "The file has more than 64 columns.",
+          "cell-too-long": "A cell of the file is too long.",
+          "too-many-rows": "The file has more than 5,000 rows.",
+          "formula-cell": "The file has a formula. Replace it with its value.",
+          "no-rows": "The file has column names but no rows.",
+          "too-complex": "The workbook is too complex to read. Save the sheet as CSV.",
+          "sheet-not-found": "The workbook has no sheet to read."
+        },
+        "row": {
+          "line": "Row {row}: {why}",
+          "amount-required": "the amount is missing",
+          "amount-invalid": "the amount is not an amount",
+          "gst-required": "the GST is missing",
+          "gst-invalid": "the GST is not an amount",
+          "reference-invalid": "the reference is missing or cannot be read",
+          "kind-unknown": "the type of charge has no match",
+          "date-invalid": "the date does not fit the chosen order",
+          "total-mismatch": "the file's own total does not equal its rows",
+          "other": "it could not be read"
+        },
+        "more-rows": "{count, plural, one {# more row} other {# more rows}}",
+        "done": "{count, plural, one {# line added} other {# lines added}}",
+        "added": {
+          "title": "Invoice {number} was added",
+          "skipped": "{count, plural, one {# row is not a charge and was left out} other {# rows are not charges and were left out}}",
+          "total": "Row {row}: the total of the file",
+          "blank": "Row {row}: empty",
+          "sum": "Total you typed: {amount}",
+          "open": "Check the lines"
+        }
+      }
     }
   },
   "refunds": {
@@ -27219,29 +27995,6 @@
           {
             "label": "Shipments",
             "href": "/shipments"
-          }
-        ]
-      },
-      "delivery-costs": {
-        "title": "Delivery costs",
-        "about": "What each courier delivery cost the platform, one row for each seller in each paid order.",
-        "good": [
-          "Buyer paid is the delivery price after free delivery and after delivery refunds. When Mondapac paid for the whole delivery it is zero.",
-          "Net is what the buyer paid less what the courier cost, including courier fees. Amounts include tax, so it is a gross margin before tax, not profit. A negative net is marked Loss.",
-          "Net has no amount while no courier is booked, when the order closed before a courier was booked, or when the courier's cost is not known. Later refunds and courier changes can change it.",
-          "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
-          "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
-          "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first.",
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
-        "related": [
-          {
-            "label": "Shipments",
-            "href": "/shipments"
-          },
-          {
-            "label": "Delivery fleets",
-            "href": "/settings/fleets"
           }
         ]
       },
@@ -28075,7 +28828,7 @@
           "The switch On site now of a slide acts at once, without Publish.",
           "A slide whose link buyers cannot open is hidden and its switch is locked. Use Fix link.",
           "A picture-only slide needs a description of every word in the picture.",
-          "Show as on tells you what buyers get on another day."
+          "Preview shows your draft on a computer, tablet or phone, with changes you have not saved. Show as on tells you what buyers get on another day."
         ],
         "related": [
           {
@@ -28989,6 +29742,38 @@
             "href": "/memberships/plans"
           }
         ]
+      },
+      "delivery-costs-invoices-new": {
+        "title": "Add courier invoice",
+        "about": "Add the file a courier sent with its invoice. Every row is checked against our own deliveries.",
+        "good": [
+          "Only the columns you choose are read. Leave names and addresses on Do not import.",
+          "The file itself is not kept.",
+          "A row with the total of the file is left out and shown to you."
+        ],
+        "related": [
+          {
+            "label": "Courier invoices",
+            "href": "/delivery-costs?tab=invoices"
+          }
+        ]
+      },
+      "delivery-costs-invoices-invoiceId": {
+        "title": "Courier invoice",
+        "about": "One courier invoice against our own estimate, with a decision for each line that does not agree.",
+        "good": [
+          "Accept: the billed amount becomes the cost once the invoice is confirmed. Dispute: our estimate stays and the line waits for the courier.",
+          "Extra charge is a waiting, return or cancellation fee, or a charge of a courier we replaced.",
+          "Not found and Already billed lines can only be disputed. An already billed line can be given another type of charge first.",
+          "Not on this invoice counts deliveries of this courier in the same days that no invoice bills.",
+          "Confirming asks for a two-step code. So does voiding a confirmed invoice."
+        ],
+        "related": [
+          {
+            "label": "Courier invoices",
+            "href": "/delivery-costs?tab=invoices"
+          }
+        ]
       }
     },
     "tabbed": {
@@ -29459,6 +30244,60 @@
                 "href": "/settings/offer-review"
               }
             ]
+          }
+        ]
+      },
+      "t-delivery-costs": {
+        "page": "Delivery costs",
+        "about": "What courier deliveries earned or cost the platform, as a report, as a list of deliveries and against the invoices couriers send.",
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "related": [
+          {
+            "label": "Shipments",
+            "href": "/shipments"
+          },
+          {
+            "label": "Delivery fleets",
+            "href": "/settings/fleets"
+          }
+        ],
+        "tabs": [
+          {
+            "label": "Report",
+            "text": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
+            "points": [
+              "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money.",
+              "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
+              "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
+              "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote.",
+              "The exported file has the period and the breakdown you see, or one row for each day."
+            ],
+            "related": []
+          },
+          {
+            "label": "Deliveries",
+            "text": "What each courier delivery cost the platform, one row for each seller in each paid order.",
+            "points": [
+              "Buyer paid is the delivery price after free delivery and after delivery refunds. When Mondapac paid for the whole delivery it is zero.",
+              "Net is what the buyer paid less what the courier cost, including courier fees. Amounts include tax, so it is a gross margin before tax, not profit. A negative net is marked Loss.",
+              "Net has no amount while no courier is booked, when the order closed before a courier was booked, or when the courier's cost is not known. Later refunds and courier changes can change it.",
+              "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
+              "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
+              "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first."
+            ],
+            "related": []
+          },
+          {
+            "label": "Invoices",
+            "text": "The invoices couriers send, checked line by line against our own deliveries.",
+            "points": [
+              "Add the courier's CSV or XLSX file, then say what each column is. We remember that for the courier's next file.",
+              "To decide counts the lines that do not agree with our deliveries. An invoice is confirmed when none is left.",
+              "Difference is the invoice total less our estimate. Above zero, the courier billed more than we expected.",
+              "Voiding keeps the invoice in the list and frees its number.",
+              "No payment is made here and seller balances never change."
+            ],
+            "related": []
           }
         ]
       }

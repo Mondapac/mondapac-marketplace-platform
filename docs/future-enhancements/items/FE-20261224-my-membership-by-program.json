@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-my-membership-by-program",
+  "area": "storefront",
+  "title": "My membership module shows the level of the program it names",
+  "desc": "The module stores a program id, but the card comes from GET memberships/me/club, which answers the oldest buyer program the buyer has a plan in. With two buyer programs on at once the card could speak of the other one. Let the read take a program id (or answer it) and match it to the module.",
+  "src": "Membership build, My membership module (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "before a second buyer program is switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

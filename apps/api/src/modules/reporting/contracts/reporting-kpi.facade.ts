@@ -22,6 +22,7 @@ import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketp
 import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
+import type { DeliveryCostsAnswer } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
 import type { AbandonedCartsAnswer } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { OrderStatusAnswer } from '../application/use-cases/view-marketplace-order-status.use-case';
 import type { MonthlyTargetAnswer } from '../application/use-cases/view-marketplace-monthly-target.use-case';
@@ -92,6 +93,7 @@ export type { ZeroResultQuery, ZeroResultSearches } from '../domain/zero-result-
 export type { FunnelStep, ShoppingFunnel } from '../domain/engagement';
 export type { DiscountCostAnswer };
 export type { AbandonedCartsAnswer };
+export type { DeliveryCostsAnswer };
 export type { AbandonedCarts } from '../domain/abandoned-carts';
 export type { DiscountCost, DiscountKind, DiscountKindCost } from '../domain/discount-cost';
 export type { CalendarMonth, MonthEndForecast, MonthForecast } from '../domain/month-forecast';
@@ -201,6 +203,17 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<DiscountCostAnswer, KpiFailure>>;
+
+  /**
+   * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the
+   * totals of the courier deliveries of the orders paid in its Market days whose cost can be told,
+   * how many are not in them yet, and whether the older deliveries are all in. Key
+   * `reporting.delivery-report.view` (protected), platform admin only.
+   */
+  marketplaceDeliveryCosts(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<DeliveryCostsAnswer, KpiFailure>>;
 
   /**
    * Abandoned carts (dashboards v2, phase 2) on the period's latest nightly snapshot day against

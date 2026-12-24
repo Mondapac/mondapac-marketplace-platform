@@ -19,6 +19,7 @@ import type { ViewMarketplaceShoppingFunnel } from '../application/use-cases/vie
 import type { ViewMarketplaceZeroResultSearches } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { ViewMarketplaceDiscountCost } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { ViewMarketplaceAbandonedCarts } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
+import type { ViewMarketplaceDeliveryCosts } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
 import type { KpiPeriodInput, PeriodRequest, ReportingKpiFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -38,6 +39,7 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly zeroResultSearches: ViewMarketplaceZeroResultSearches,
     private readonly discountCost: ViewMarketplaceDiscountCost,
     private readonly abandonedCarts: ViewMarketplaceAbandonedCarts,
+    private readonly deliveryCosts: ViewMarketplaceDeliveryCosts,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
       readonly clock: Clock;
@@ -84,6 +86,10 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceDiscountCost(context: CallContext, input: KpiPeriodInput) {
     return this.discountCost.execute(context, input);
+  }
+
+  marketplaceDeliveryCosts(context: CallContext, input: KpiPeriodInput) {
+    return this.deliveryCosts.execute(context, input);
   }
 
   marketplaceOperations(context: CallContext, input: KpiPeriodInput) {

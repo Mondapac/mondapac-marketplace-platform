@@ -9,4 +9,5 @@ export {
   type PagedFilterField,
   type PagedListConfig,
   type PagedQuery,
+  type PagedSelection,
 } from '@mondapac/ui';

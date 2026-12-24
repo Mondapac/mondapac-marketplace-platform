@@ -23,6 +23,7 @@ import { CountFailedPayments } from './use-cases/count-failed-payments.use-case'
 import { CountPendingRefunds } from './use-cases/count-pending-refunds.use-case';
 import { CountAwaitingAcceptance } from './use-cases/count-awaiting-acceptance.use-case';
 import { CountPickupsUncollected } from './use-cases/count-pickups-uncollected.use-case';
+import { CountCostOverCap } from './use-cases/count-cost-over-cap.use-case';
 import { CountDeliveryProblems } from './use-cases/count-delivery-problems.use-case';
 
 // The ordering counts of the dashboard's work queue (dashboards upgrade, phase 1), on both Market
@@ -99,6 +100,10 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
       reads.push({ method: 'problems', market: m, times: [] });
       return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
     },
+    costOverCap: (m) => {
+      reads.push({ method: 'over-cap', market: m, times: [] });
+      return failing ? Promise.reject(new Error('down')) : Promise.resolve(COUNT);
+    },
     // The seller tasks have their own spec (seller-work-queue-counts.spec.ts).
     sellerLateOrders: () => Promise.reject(new Error('not an admin count')),
     sellerToShipToday: () => Promise.reject(new Error('not an admin count')),
@@ -111,6 +116,7 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
   const awaiting = new CountAwaitingAcceptance(gate, { unitOfWork, counts });
   const pickups = new CountPickupsUncollected(gate, { unitOfWork, counts });
   const problems = new CountDeliveryProblems(gate, { unitOfWork, counts });
+  const overCap = new CountCostOverCap(gate, { unitOfWork, counts });
   const query = (signal: AbortSignal = new AbortController().signal) => ({
     now: NOW,
     staleBefore: STALE,
@@ -170,6 +176,16 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s', (code) =>
       );
     }
     expect(reads).toHaveLength(3);
+  });
+
+  it('counts the courier costs over the cap for a platform admin with ordering.order.view', async () => {
+    expect(await overCap.execute(actor('admin'), query())).toEqual(ok(COUNT));
+    expect(declarations.map((d) => [d.name, d.rule])).toEqual([
+      ['ordering.count-cost-over-cap', { kind: 'permissions', allOf: [ORDERING_ORDER_VIEW.key] }],
+    ]);
+    expect(reads).toEqual([{ method: 'over-cap', market, times: [] }]);
+    expect(await overCap.execute(actor('seller'), query())).toEqual(err({ code: 'access.denied' }));
+    expect(reads).toHaveLength(1);
   });
 
   it("hands the dashboard's signal to the late read, which stops between its rounds", async () => {

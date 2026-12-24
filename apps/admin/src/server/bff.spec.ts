@@ -7017,6 +7017,44 @@ describe('relay of the dashboard report download', () => {
   });
 });
 
+describe('relay of the delivery cost report and its file', () => {
+  const REPORT = 'reporting/admin/delivery-report';
+  const send = async (path: string, method = 'GET') => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, { method, headers: sameOrigin }),
+      path.split('?')[0]?.split('/') ?? [],
+      upstream,
+    );
+    return { status: response.status, url: upstream.mock.calls[0]?.[0] as string | undefined };
+  };
+
+  it.each([
+    `${REPORT}?period=30d`,
+    `${REPORT}?period=custom&from=2026-09-01&to=2026-11-23`,
+    `${REPORT}/export?breakdown=store&period=month&format=xlsx`,
+  ])('relays GET %s', async (path) => {
+    expect(await send(path)).toEqual({ status: 200, url: `http://api.test/${path}` });
+  });
+
+  it.each([
+    `${REPORT}?period=year`,
+    `${REPORT}?period=custom&from=2026-9-1&to=2026-11-23`,
+    `${REPORT}/export?breakdown=buyer&period=7d`,
+    `${REPORT}/export?breakdown=store&breakdown=day`,
+    `${REPORT}/export?period=7d&format=pdf`,
+  ])('refuses GET %s instead of reading the default', async (path) => {
+    expect(await send(path)).toEqual({ status: 400, url: undefined });
+  });
+
+  it('is a read: no other method reaches it, nor any other path under it', async () => {
+    expect((await send(REPORT, 'POST')).url).toBeUndefined();
+    expect((await send(`${REPORT}/export`, 'DELETE')).url).toBeUndefined();
+    expect((await send(`${REPORT}/losses`)).url).toBeUndefined();
+  });
+});
+
 describe('relay of the Offer review queue (risk-based Offer approval slice 5)', () => {
   const id = '0190a000-0000-7000-8000-0000000000d1';
   const sendOffer = async (method: string, path: string, body = '{}') => {

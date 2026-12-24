@@ -486,6 +486,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         CERTIFICATION_WORK_QUEUE_FACADE,
         COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
         SEARCH_SUPPLY_FACADE,
+        ORDERING_WORK_QUEUE_FACADE,
         CLOCK,
       ],
       useFactory: (
@@ -499,6 +500,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         certificationQueues: CertificationWorkQueueFacade,
         payoutQueues: CommissionPayoutsWorkQueueFacade,
         search: SearchSupplyFacade,
+        ordering: OrderingWorkQueueFacade,
         clock: Clock,
       ) => {
         const deps: AdminKpisDependencies = {
@@ -512,6 +514,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
             certification: certificationQueues,
             commissionPayouts: payoutQueues,
             search,
+            ordering,
           },
           clock,
           timeoutMs: KPI_TIMEOUT_MS,

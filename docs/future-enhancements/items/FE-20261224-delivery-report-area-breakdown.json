@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-report-area-breakdown",
+  "area": "orders",
+  "title": "Delivery cost report: a breakdown by area, not only state",
+  "desc": "The report breaks costs down by state only. A smaller area needs an area code stored on reporting.delivery_costs, never a postcode or an address.",
+  "src": "Delivery cost report PR 1.4 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "One state holds most of the loss and the report cannot say where in it",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -238,6 +238,8 @@ import { CountSellerPickupsUncollected } from './application/use-cases/count-sel
 import { CountAwaitingAcceptance } from './application/use-cases/count-awaiting-acceptance.use-case';
 import { CountPickupsUncollected } from './application/use-cases/count-pickups-uncollected.use-case';
 import { CountDeliveryProblems } from './application/use-cases/count-delivery-problems.use-case';
+import { CountCostOverCap } from './application/use-cases/count-cost-over-cap.use-case';
+import { SellerOrderReferencesQuery } from './application/use-cases/seller-order-references.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
 import {
@@ -1255,6 +1257,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       CountAwaitingAcceptance,
       CountPickupsUncollected,
       CountDeliveryProblems,
+      CountCostOverCap,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, WORK_QUEUE_COUNT_READER],
@@ -1338,6 +1341,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CountAwaitingAcceptance,
         CountPickupsUncollected,
         CountDeliveryProblems,
+        CountCostOverCap,
       ],
       useFactory: (
         late: CountLateDeliveries,
@@ -1350,6 +1354,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         awaiting: CountAwaitingAcceptance,
         pickups: CountPickupsUncollected,
         problems: CountDeliveryProblems,
+        overCap: CountCostOverCap,
       ) =>
         new OrderingWorkQueueFacadeImplementation(
           late,
@@ -1362,6 +1367,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           awaiting,
           pickups,
           problems,
+          overCap,
         ),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
@@ -1390,15 +1396,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (facts: CourierDeliveryFactsQuery) =>
         new OrderingCourierInvoiceFacadeImplementation(facts),
     },
-    {
-      provide: DeliveryReportFactsQuery,
+    ...[DeliveryReportFactsQuery, SellerOrderReferencesQuery].map((type) => ({
+      provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER],
       useFactory: (
         gate: UseCaseGate,
         unitOfWork: ReportingChangesDependencies['unitOfWork'],
         deliveries: DeliveryReportReader,
-      ) => new DeliveryReportFactsQuery(gate, { unitOfWork, deliveries }),
-    },
+      ) => new type(gate, { unitOfWork, deliveries }),
+    })),
     {
       provide: ORDERING_REPORTING_FACADE,
       inject: [
@@ -1408,6 +1414,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RefundsSucceededQuery,
         CheckoutsStartedQuery,
         DeliveryReportFactsQuery,
+        SellerOrderReferencesQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1416,6 +1423,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         refunds: RefundsSucceededQuery,
         checkouts: CheckoutsStartedQuery,
         deliveries: DeliveryReportFactsQuery,
+        references: SellerOrderReferencesQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1424,6 +1432,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           refunds,
           checkouts,
           deliveries,
+          references,
         ),
     },
     {

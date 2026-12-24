@@ -1,5 +1,8 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { DeliveryReportFacts } from '../../contracts/ordering-reporting.facade';
+import type {
+  DeliveryReportFacts,
+  SellerOrderReference,
+} from '../../contracts/ordering-reporting.facade';
 
 /**
  * The read behind reporting's delivery cost facts (delivery cost report, PR 1.2). Runs in a
@@ -12,6 +15,11 @@ export interface DeliveryReportReader {
     market: MarketContext,
     sellerOrderIds: readonly Id<'SellerOrder'>[],
   ): Promise<readonly DeliveryReportFacts[]>;
+  /** The references of the ids, whatever the order's state; an unknown id is absent. */
+  referencesOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly SellerOrderReference[]>;
 }
 
 export const DELIVERY_REPORT_READER = Symbol('DELIVERY_REPORT_READER');

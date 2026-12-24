@@ -10,6 +10,7 @@ import type { CountSellerToShipToday } from '../application/use-cases/count-sell
 import type { CountAwaitingAcceptance } from '../application/use-cases/count-awaiting-acceptance.use-case';
 import type { CountPickupsUncollected } from '../application/use-cases/count-pickups-uncollected.use-case';
 import type { CountDeliveryProblems } from '../application/use-cases/count-delivery-problems.use-case';
+import type { CountCostOverCap } from '../application/use-cases/count-cost-over-cap.use-case';
 import type { OrderingWorkQueueFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
@@ -25,6 +26,7 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
     private readonly awaiting: CountAwaitingAcceptance,
     private readonly pickups: CountPickupsUncollected,
     private readonly problems: CountDeliveryProblems,
+    private readonly overCap: CountCostOverCap,
   ) {}
 
   lateDeliveries(context: CallContext, query: WorkQueueCountQuery) {
@@ -49,6 +51,10 @@ export class OrderingWorkQueueFacadeImplementation implements OrderingWorkQueueF
 
   deliveryProblems(context: CallContext, query: WorkQueueCountQuery) {
     return this.problems.execute(context, query);
+  }
+
+  costOverCap(context: CallContext, query: WorkQueueCountQuery) {
+    return this.overCap.execute(context, query);
   }
 
   sellerLateOrders(context: CallContext, query: WorkQueueCountQuery) {

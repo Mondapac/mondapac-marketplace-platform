@@ -39,6 +39,8 @@ describe('the saved filters of the courier invoice lists', () => {
       filters: { fleet: 'uber_direct', issuedFrom: '2026-12-01', difference: 'over' },
     };
     expect(INVOICES.parsePayload(invoices)).toEqual({ ok: true, value: invoices });
+    const moving = { ...SAVED, filters: { issued: 'last-7-days' } };
+    expect(INVOICES.parsePayload(moving)).toEqual({ ok: true, value: moving });
     const lines = {
       v: 1,
       view: 'problems',
@@ -55,6 +57,7 @@ describe('the saved filters of the courier invoice lists', () => {
     [{ ...SAVED, filters: { page: '2' } }, 'payload.filters.page', 'unknown'],
     [{ ...SAVED, filters: { fleet: 'nobody' } }, 'payload.filters.fleet', 'value'],
     [{ ...SAVED, filters: { issuedTo: 'today' } }, 'payload.filters.issuedTo', 'format'],
+    [{ ...SAVED, filters: { issued: 'Last 7' } }, 'payload.filters.issued', 'format'],
   ])('refuse %j', (payload, path, code) => {
     expect(INVOICES.parsePayload(payload)).toEqual({
       ok: false,

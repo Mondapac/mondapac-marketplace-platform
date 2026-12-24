@@ -75,6 +75,12 @@ async function pickPicture(p, d, label) {
   });
   await p.getByText(/The picture will be|This part is/).waitFor();
 }
+const preview = async (p, size) => {
+  await editor(p);
+  await press(p, 'Preview');
+  await p.getByRole('dialog', { name: 'Preview of Home top' }).waitFor();
+  if (size !== undefined) await press(p, size);
+};
 const shots = [
   ['list', '#list', (p) => p.getByText('Summer campaign').first().waitFor()],
   ['schedule', '#schedule', (p) => p.getByText('Summer campaign').first().waitFor()],
@@ -124,24 +130,17 @@ const shots = [
       await p.getByText('71,204').waitFor();
     },
   ],
+  ['preview', '#editor', (p) => preview(p)],
+  ['preview-phone', '#editor', (p) => preview(p, 'Phone')],
   [
-    'editor-phone',
+    'preview-from-panel',
     '#editor',
-    async (p) => {
-      await editor(p);
-      await p.getByRole('radio', { name: 'Phone' }).click();
-    },
+    (p) =>
+      panel(p, 'Edit Boxing Day fruit boxes', (d) =>
+        d.getByRole('button', { name: 'Preview' }).click(),
+      ),
   ],
-  [
-    'editor-beside',
-    '#editor',
-    async (p) => {
-      await editor(p);
-      await panel(p, 'Boxing Day fruit boxes', (d) =>
-        d.getByRole('button', { name: 'Done' }).click(),
-      );
-    },
-  ],
+  ['preview-plain', '#plain', (p) => preview(p)],
   ['editor-missing', '#missing', editor],
   ['editor-empty', '#empty', (p) => p.getByText('No slides yet').waitFor()],
   ['editor-paused', '#paused', editor],
@@ -231,14 +230,7 @@ const shots = [
     '#phone',
     (p) => panel(p, LAMB, (d) => d.getByText('Phone picture').first().scrollIntoViewIfNeeded()),
   ],
-  [
-    'editor-phone-picture',
-    '#phone',
-    async (p) => {
-      await editor(p);
-      await p.getByRole('radio', { name: 'Phone' }).click();
-    },
-  ],
+  ['preview-phone-picture', '#phone', (p) => preview(p, 'Phone')],
   ['crop', '#editor', (p) => panel(p, LAMB, (d) => pickPicture(p, d, 'Replace picture'))],
   ['crop-phone', '#editor', (p) => panel(p, LAMB, (d) => pickPicture(p, d, 'Add phone picture'))],
   [
@@ -265,7 +257,7 @@ const shots = [
     },
   ],
 ];
-const dialogs = /^(new|panel|ready|add-from|crop|to-market)/;
+const dialogs = /^(new|preview|panel|ready|add-from|crop|to-market)/;
 const only = process.argv[3]?.split(',');
 const jobs = ['light', 'dark'].flatMap((scheme) =>
   [1280, 375].flatMap((width) =>

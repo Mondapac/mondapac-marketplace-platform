@@ -78,6 +78,13 @@ const rowSwitch = (name: string) =>
   screen.getByRole<HTMLButtonElement>('switch', { name: `${name} on the site` });
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(dialog().getByLabelText(label), { target: { value } });
+/** Opens Preview from the page's header; `fromPanel`: from the open slide's panel. */
+const openPreview = (fromPanel = false) => {
+  fireEvent.click(
+    fromPanel ? dialog().getByRole('button', { name: 'Preview' }) : button('Preview'),
+  );
+  return within(screen.getByRole('dialog', { name: 'Preview of Home top' }));
+};
 /** Waits until the live names are read. */
 const ready = () => screen.findByText(/Store: Family Fruit Co/);
 
@@ -285,7 +292,12 @@ describe('the panel of a slide', () => {
   it('edits the draft as the admin types; the preview follows and Done saves nothing', async () => {
     await openFirst();
     type(/^Headline/, 'Spring lamb');
-    expect(within(screen.getByTestId('slider-preview')).getByText('Spring lamb')).toBeTruthy();
+    // The small drawing in the panel follows the typing; the window shows it at every size.
+    expect(dialog().getAllByText('Spring lamb').length).toBeGreaterThan(1);
+    const preview = openPreview(true);
+    expect(within(preview.getByTestId('slider-preview')).getByText('Spring lamb')).toBeTruthy();
+    fireEvent.click(preview.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('slider-preview')).toBeNull();
     expect(dialog().getByText('11 of 60')).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     expect(writes()).toEqual([]);
@@ -365,7 +377,7 @@ describe('the panel of a slide', () => {
       dialog().getByRole('button', { name: /^Important point, 60% across and 48% down/ }),
     ).toBeTruthy();
     // The preview keeps the same point in view.
-    const preview = within(screen.getByTestId('slider-preview'));
+    const preview = openPreview(true);
     expect(
       [...preview.getAllByRole('presentation', { hidden: true })].some(
         (img) => (img as HTMLImageElement).style.objectPosition === '60% 48%',
@@ -454,10 +466,12 @@ describe('the panel of a slide', () => {
     // The site cuts it like any other: so does the preview, around the point the admin marks.
     const ring = dialog().getByRole('button', { name: /^Important point, 50% across/ });
     fireEvent.keyDown(ring, { key: 'ArrowRight', shiftKey: true });
-    const drawn = within(screen.getByTestId('slider-preview'))
+    const preview = openPreview(true);
+    const drawn = preview
       .getAllByRole('presentation', { hidden: true })
       .find((img) => (img as HTMLImageElement).style.objectPosition === '60% 50%');
     expect(drawn?.className).toContain('object-cover');
+    fireEvent.click(preview.getByRole('button', { name: 'Close' }));
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     press('Save draft');
     await waitFor(() =>
@@ -560,19 +574,65 @@ describe('the panel of a slide', () => {
 });
 
 describe('the preview', () => {
-  it('shows what buyers get on another day', async () => {
+  it('opens from the header in a window and is not on the page before', async () => {
     mount();
     await ready();
-    const preview = within(screen.getByRole('region', { name: 'Preview' }));
+    expect(screen.queryByTestId('slider-preview')).toBeNull();
+    const preview = openPreview();
+    expect(within(preview.getByTestId('slider-preview')).getByText(HEADLINE)).toBeTruthy();
+    expect(preview.getAllByRole('button', { pressed: true })[0]!.textContent).toBe('Desktop');
+    fireEvent.click(preview.getByRole('button', { name: 'Phone' }));
+    expect(preview.getByRole('button', { name: 'Phone', pressed: true })).toBeTruthy();
+    fireEvent.click(preview.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('slider-preview')).toBeNull();
+  });
+
+  it('shows what buyers get on another day, and keeps the day at another size', async () => {
+    mount();
+    await ready();
+    const preview = openPreview();
     expect(preview.getByText('1 of 1')).toBeTruthy();
     fireEvent.change(preview.getByLabelText('Show as on'), {
       target: { value: '2030-12-27T10:00' },
     });
     expect(preview.getByText('1 of 2')).toBeTruthy();
     fireEvent.click(preview.getByRole('button', { name: 'Next slide' }));
+    fireEvent.click(preview.getByRole('button', { name: 'Tablet' }));
+    expect(preview.getByText('2 of 2')).toBeTruthy();
     expect(preview.getByText('Boxing Day fruit boxes')).toBeTruthy();
+  });
+
+  it('opens on the slide of the panel, also when buyers do not get it', async () => {
+    mount();
+    await ready();
     press('Fix the link of Fresh from the dairy');
+    const preview = openPreview(true);
     expect(preview.getByText('Buyers do not see this slide then')).toBeTruthy();
+  });
+
+  it('says why there is no picture: none was added, or it could not be loaded', () => {
+    const first = DOCUMENT.slides[0]!;
+    const withPicture = (picture: typeof first.picture) =>
+      viewOf({
+        draft: {
+          ...viewOf().draft,
+          document: { ...DOCUMENT, slides: [{ ...first, style: 'beside', picture }] },
+        },
+      });
+    const { unmount } = mount(withPicture(null));
+    expect(openPreview().getByText(/^This slide has no picture/)).toBeTruthy();
+    unmount();
+    mount(withPicture(first.picture));
+    const preview = openPreview();
+    expect(preview.queryByText(/^This slide has no picture/)).toBeNull();
+    fireEvent.error(preview.getByRole('presentation', { hidden: true }));
+    expect(preview.getByText('The picture could not be loaded.')).toBeTruthy();
+  });
+
+  it('is there for an admin who may only read', async () => {
+    mount(viewOf(), { canEdit: false, canPublish: false, canPause: false });
+    await ready();
+    expect(openPreview().getByTestId('slider-preview')).toBeTruthy();
   });
 });
 
@@ -673,7 +733,9 @@ describe('the Peek and Cards views (PR 2.1)', () => {
       target: { value: '  Ramadan picks ' },
     });
     fireEvent.click(screen.getByRole('radio', { name: 'Round' }));
-    expect(screen.getByTestId('slider-preview-cards')).toBeTruthy();
+    const preview = openPreview();
+    expect(preview.getByTestId('slider-preview-cards')).toBeTruthy();
+    fireEvent.click(preview.getByRole('button', { name: 'Close' }));
     press('Save draft');
     await waitFor(() => expect(sent().view).toBe('cards'));
     expect(sent().display).toEqual({
@@ -695,7 +757,9 @@ describe('the Peek and Cards views (PR 2.1)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'High' }));
     fireEvent.click(screen.getByRole('radio', { name: /^Peek/ }));
     expect(screen.queryByRole('radio', { name: 'High' })).toBeNull();
-    expect(screen.getByTestId('slider-preview-peek')).toBeTruthy();
+    const preview = openPreview();
+    expect(preview.getByTestId('slider-preview-peek')).toBeTruthy();
+    fireEvent.click(preview.getByRole('button', { name: 'Close' }));
     press('Save draft');
     await waitFor(() => expect(sent().view).toBe('peek'));
     expect(sent().display).toMatchObject({ height: 'medium', autoplay: 'off' });

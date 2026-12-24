@@ -73,6 +73,12 @@ const files = [
   ...readdirSync(path.join(src, 'sales', 'delivery-costs'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'sales', 'delivery-costs', name)),
+  ...readdirSync(path.join(src, 'sales', 'delivery-costs', 'report'))
+    .filter((name) => /\.tsx?$/.test(name) && !/\.(spec|fixture)\./.test(name))
+    .map((name) => path.join(src, 'sales', 'delivery-costs', 'report', name)),
+  ...readdirSync(path.join(src, 'sales', 'delivery-costs', 'invoices'))
+    .filter((name) => /\.tsx?$/.test(name) && !/\.(spec|fixture)\./.test(name))
+    .map((name) => path.join(src, 'sales', 'delivery-costs', 'invoices', name)),
   ...readdirSync(path.join(src, 'sales', 'refunds'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'sales', 'refunds', name)),
@@ -139,6 +145,10 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET catalog/admin/offers/:id/review-checklist',
         // Fulfilment phase 5: the Fleet board of the Shipments page.
         'GET shipping/admin/fleet-board',
+        // Delivery cost report, PR 3.4: the courier invoices and the decisions on their lines.
+        'GET shipping/admin/courier-invoices',
+        'GET shipping/admin/courier-invoices/:id',
+        'POST shipping/admin/courier-invoices/:id/lines/decisions',
         'PUT wallet/admin/settings',
         'GET wallet/admin/customers/:id',
         // Customers phase 2b, part A: the promotions a customer used.

@@ -1,8 +1,24 @@
+import { BackLink, Tabs } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { DeliveryCostsList } from '../../src/sales/delivery-costs/delivery-costs-list.tsx';
+import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
+import { AddInvoice } from '../../src/sales/delivery-costs/invoices/add-invoice.tsx';
+import { InvoiceCheck } from '../../src/sales/delivery-costs/invoices/invoice-check.tsx';
+import {
+  DETAIL,
+  FILE,
+  KINDS,
+  LINES,
+  invoiceList,
+  lineList,
+} from '../../src/sales/delivery-costs/invoices/invoice.fixture.ts';
+import type { InvoiceDetail } from '../../src/sales/delivery-costs/invoices/invoice-types.ts';
+import { InvoicesTab } from '../../src/sales/delivery-costs/invoices/invoices-tab.tsx';
+import { ReportTab } from '../../src/sales/delivery-costs/report/report-tab.tsx';
+import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const money = (amount: string) => ({ amount, currency: 'AUD' });
@@ -99,11 +115,77 @@ const COUNTS = { all: 9, costOverCap: 2, inProgress: 5, delivered: 3, cancelled:
 const params = new URLSearchParams(location.search);
 const start = params.get('tab');
 const unavailable = params.get('costs') === 'off';
-window.fetch = ((input: string) => {
+const json = (body: unknown, status = 200) =>
+  Promise.resolve(
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    }),
+  );
+const DETAILS: Record<string, InvoiceDetail> = {
+  open: DETAIL,
+  ready: { ...DETAIL, undecidedCount: 0, decidedCount: 12 },
+  mismatch: { ...DETAIL, fileTotalMinor: '192000' },
+  confirmed: {
+    ...DETAIL,
+    status: 'confirmed',
+    undecidedCount: 0,
+    decidedCount: 12,
+    confirmedAt: '2026-12-23T05:00:00Z',
+  },
+  voided: {
+    ...DETAIL,
+    status: 'voided',
+    voidedAt: '2026-12-23T05:00:00Z',
+    voidReason: 'The courier sent a corrected file.',
+    notOnInvoiceCount: null,
+  },
+};
+const checked = DETAILS[params.get('check') ?? 'open'] ?? DETAIL;
+/** The courier invoice routes, answered from the fixture. */
+function invoiceAnswer(path: string, method: string, body: string): Promise<Response> {
+  if (path.endsWith('/file-columns'))
+    return json({ ...FILE, kinds: body.includes('kindColumn') ? KINDS : null });
+  if (path.endsWith('/lines/decisions'))
+    return json({
+      undecidedCount: 3,
+      changedCount: 3,
+      skipped: [
+        { code: 'not-acceptable', count: 2 },
+        { code: 'already-decided', count: 1 },
+      ],
+    });
+  if (path.endsWith('/lines')) return json(lineList(LINES));
+  if (path.endsWith('courier-invoices'))
+    return method === 'POST'
+      ? json(
+          {
+            code: 'shipping.courier-invoice-rows-invalid',
+            details: {
+              rows: [
+                { rowNumber: 12, code: 'amount-invalid' },
+                { rowNumber: 31, code: 'date-invalid' },
+              ],
+              rowCount: 6,
+            },
+          },
+          422,
+        )
+      : json(invoiceList());
+  return json(checked);
+}
+window.fetch = ((input: string, init?: RequestInit) => {
   const url = new URL(input, 'http://x');
   const path = url.pathname.replace(/^\/api\//, '');
   if (path.startsWith('lists/admin/saved-filters')) {
     return Promise.resolve(new Response('{}', { status: 404 }));
+  }
+  if (path.startsWith('shipping/admin/courier-invoices')) {
+    return invoiceAnswer(
+      path,
+      init?.method ?? 'GET',
+      typeof init?.body === 'string' ? init.body : '',
+    );
   }
   const rows = (BY_TAB[url.searchParams.get('tab') ?? 'all'] ?? []).map((row) =>
     unavailable
@@ -126,18 +208,92 @@ window.fetch = ((input: string) => {
   );
 }) as typeof fetch;
 
+const TITLE = messages['delivery-costs'].title;
+const TAB = messages['delivery-costs']['page-tab'];
+const report = params.get('report');
+const REPORTS: Record<string, ReportSource> = {
+  full: { kind: 'ok', value: REPORT },
+  empty: { kind: 'ok', value: EMPTY_REPORT },
+  adding: {
+    kind: 'ok',
+    value: { ...REPORT, history: { finished: false, completeFrom: '2026-12-01' } },
+  },
+  error: { kind: 'error' },
+  loading: new Promise(() => undefined),
+};
+const invoices = params.get('invoices');
+const tabs = (
+  <Tabs
+    label={TAB.label}
+    activeId={invoices !== null ? 'invoices' : report === null ? 'deliveries' : 'report'}
+    items={[
+      { id: 'report', label: TAB.report, href: '?report=full' },
+      { id: 'deliveries', label: TAB.deliveries, href: '?tab=all' },
+      { id: 'invoices', label: TAB.invoices, href: '?invoices=list' },
+    ]}
+  />
+);
+
+const who = {
+  paging: 'pages',
+  accountId: id(99),
+  marketId: 'AU',
+  csrfToken: 'tok',
+  zone: 'Australia/Brisbane',
+  canManage: true,
+} as const;
+/** The three screens of the courier invoices: `?invoices=list|new|check`. */
+const invoiceScreen =
+  invoices === 'check' ? (
+    <InvoiceCheck {...who} initial={checked} canOpenOrders />
+  ) : invoices === 'new' ? (
+    <>
+      <div className="mb-2">
+        <BackLink href="?invoices=list" label={messages['delivery-costs'].invoices.add.back} />
+      </div>
+      <h1 className="mb-4 text-2xl font-semibold">
+        {messages['delivery-costs'].invoices.add.title}
+      </h1>
+      <AddInvoice fleets={invoiceList().fleets} currency="AUD" today="2026-12-24" csrfToken="tok" />
+    </>
+  ) : (
+    <>
+      <h1 className="mb-4 text-2xl font-semibold">{TITLE}</h1>
+      <div className="mb-4">{tabs}</div>
+      <InvoicesTab {...who} />
+    </>
+  );
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      <h1 className="mb-4 text-2xl font-semibold">{messages['delivery-costs'].title}</h1>
-      <DeliveryCostsList
-        paging="pages"
-        accountId={id(99)}
-        marketId="AU"
-        csrfToken="tok"
-        zone="Australia/Brisbane"
-        tab={(start as never) ?? null}
-      />
+      {invoices !== null ? (
+        invoiceScreen
+      ) : report === null ? (
+        <>
+          <h1 className="mb-4 text-2xl font-semibold">{TITLE}</h1>
+          <div className="mb-4">{tabs}</div>
+          <DeliveryCostsList
+            paging="pages"
+            accountId={id(99)}
+            marketId="AU"
+            csrfToken="tok"
+            zone="Australia/Brisbane"
+            tab={(start as never) ?? null}
+          />
+        </>
+      ) : (
+        <ReportTab
+          title={TITLE}
+          source={REPORTS[report] ?? null}
+          selection={{ id: report === 'empty' ? 'today' : '30d' }}
+          today="2026-12-23"
+          zone="Australia/Brisbane"
+          canExport
+          canOpenOrders
+          tabs={tabs}
+        />
+      )}
     </main>
   </NextIntlClientProvider>,
 );

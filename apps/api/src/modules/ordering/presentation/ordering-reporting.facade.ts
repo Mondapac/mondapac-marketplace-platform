@@ -4,6 +4,7 @@ import type { DeliveryReportFactsQuery } from '../application/use-cases/delivery
 import type { RefundReportFactsQuery } from '../application/use-cases/refund-report-facts.use-case';
 import type { RefundsSucceededQuery } from '../application/use-cases/refunds-succeeded.use-case';
 import type { SellerOrdersChangedQuery } from '../application/use-cases/seller-orders-changed.use-case';
+import type { SellerOrderReferencesQuery } from '../application/use-cases/seller-order-references.use-case';
 import type { SellerOrderReportFactsQuery } from '../application/use-cases/seller-order-report-facts.use-case';
 import type {
   OrderingReportingFacade,
@@ -20,6 +21,7 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     private readonly refunds: RefundsSucceededQuery,
     private readonly checkouts: CheckoutsStartedQuery,
     private readonly deliveries: DeliveryReportFactsQuery,
+    private readonly references: SellerOrderReferencesQuery,
   ) {}
 
   sellerOrderReportFacts(
@@ -41,6 +43,13 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ) {
     return this.deliveries.execute(context, request);
+  }
+
+  sellerOrderReferences(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ) {
+    return this.references.execute(context, request);
   }
 
   sellerOrdersChanged(

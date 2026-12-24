@@ -160,6 +160,12 @@ export interface DeliveryReportFacts {
   readonly refunded: bigint;
 }
 
+/** How people see one seller's part of an order: `MP-7K3D-9QXA-2`. */
+export interface SellerOrderReference {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly reference: string;
+}
+
 export interface SellerOrderRef {
   readonly orderId: Id<'Order'>;
   readonly sellerOrderId: Id<'SellerOrder'>;
@@ -184,9 +190,9 @@ export interface ReportChangesPage<T> {
 }
 
 /**
- * What `reporting` may read of ordering (dashboards upgrade, option B, phase 3). Every method is
- * rule `system`: only reporting's worker, nightly reconcile and history backfill call it, as the
- * Market's system actor. Not exposed over HTTP.
+ * What `reporting` may read of ordering (dashboards upgrade, option B, phase 3). Every method but
+ * {@link sellerOrderReferences} is rule `system`: only reporting's worker, nightly reconcile and
+ * history backfill call it, as the Market's system actor. Not exposed over HTTP.
  */
 export interface OrderingReportingFacade {
   /**
@@ -215,6 +221,16 @@ export interface OrderingReportingFacade {
     context: CallContext,
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ): Promise<Result<readonly DeliveryReportFacts[], ReportingReadFailure>>;
+
+  /**
+   * The references of the requested seller orders (at most {@link MAX_REPORT_FACTS}), for the rows
+   * of an admin report; one that is unknown or of another Market is absent. The caller is the admin
+   * who reads the report: key `ordering.order.view`, platform admins only.
+   */
+  sellerOrderReferences(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ): Promise<Result<readonly SellerOrderReference[], ReportingReadFailure>>;
 
   /**
    * The seller orders whose payment, acceptance, own or whole-order cancellation, ready, courier
