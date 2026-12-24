@@ -100,7 +100,8 @@ export type ShoppingFunnel =
 
 type Totals = Omit<EngagementDay, 'day'>;
 
-function totalsOf(days: readonly EngagementDay[]): Totals {
+/** The days summed step by step; a day whose steps do not nest is a fault of its writer. */
+export function engagementTotalsOf(days: readonly EngagementDay[]): Totals {
   const totals = { viewed: 0, carted: 0, checkedOut: 0, paid: 0 };
   for (const day of days) {
     const counts = [day.viewed, day.carted, day.checkedOut, day.paid];
@@ -134,8 +135,8 @@ export function shoppingFunnelOf(
   previous: readonly EngagementDay[],
   range: DayRange,
 ): ShoppingFunnel {
-  const now = totalsOf(current);
-  const before = totalsOf(previous);
+  const now = engagementTotalsOf(current);
+  const before = engagementTotalsOf(previous);
   const periodDays =
     Temporal.PlainDate.from(range.from).until(Temporal.PlainDate.from(range.to)).days + 1;
   const recordedDays = new Set(current.map((day) => day.day)).size;

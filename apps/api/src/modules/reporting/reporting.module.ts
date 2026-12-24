@@ -26,6 +26,12 @@ import { REVIEW_SOURCES, type ReviewSources } from './application/ports/review-s
 import { ViewMarketplaceReviews } from './application/use-cases/view-marketplace-reviews.use-case';
 import { FacadeReviewSources } from './infrastructure/facade-review-sources';
 import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
+import { ViewMarketplaceOnTimeRate } from './application/use-cases/view-marketplace-on-time-rate.use-case';
+import { ViewMarketplaceActiveSellers } from './application/use-cases/view-marketplace-active-sellers.use-case';
+import { ViewMarketplaceViewersWhoPaid } from './application/use-cases/view-marketplace-viewers-who-paid.use-case';
+import { ViewMarketplaceTopCategory } from './application/use-cases/view-marketplace-top-category.use-case';
+import { ViewMarketplaceDeliveryResult } from './application/use-cases/view-marketplace-delivery-result.use-case';
+import { ViewMarketplacePaidOrders } from './application/use-cases/view-marketplace-paid-orders.use-case';
 import { ViewMarketplaceShoppingFunnel } from './application/use-cases/view-marketplace-shopping-funnel.use-case';
 import { ViewMarketplaceDiscountCost } from './application/use-cases/view-marketplace-discount-cost.use-case';
 import { DISCOUNT_SOURCES, type DiscountSources } from './application/ports/discount-sources';
@@ -404,6 +410,10 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       ViewMarketplaceOrdersByState,
       ViewMarketplaceTopSellers,
       ViewMarketplaceTopCategories,
+      ViewMarketplaceOnTimeRate,
+      ViewMarketplaceActiveSellers,
+      ViewMarketplaceTopCategory,
+      ViewMarketplacePaidOrders,
     ].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, ADMIN_KPI_DEPENDENCIES],
@@ -529,12 +539,11 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ): DeliveryReportDependencies => ({ unitOfWork, reader, zone, clock }),
     },
-    {
-      provide: ViewMarketplaceDeliveryCosts,
+    ...[ViewMarketplaceDeliveryCosts, ViewMarketplaceDeliveryResult].map((type) => ({
+      provide: type,
       inject: [USE_CASE_GATE, DELIVERY_REPORT_DEPENDENCIES],
-      useFactory: (gate: UseCaseGate, deps: DeliveryReportDependencies) =>
-        new ViewMarketplaceDeliveryCosts(gate, deps),
-    },
+      useFactory: (gate: UseCaseGate, deps: DeliveryReportDependencies) => new type(gate, deps),
+    })),
     {
       provide: ViewDeliveryReport,
       inject: [USE_CASE_GATE, DELIVERY_REPORT_DEPENDENCIES, DELIVERY_REPORT_LABELS],
@@ -647,8 +656,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ) => new SnapshotDailyEngagement(gate, { unitOfWork, store, sources, zone, clock }),
     },
-    {
-      provide: ViewMarketplaceShoppingFunnel,
+    ...[ViewMarketplaceShoppingFunnel, ViewMarketplaceViewersWhoPaid].map((type) => ({
+      provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, ENGAGEMENT_STORE, MARKET_ZONE, CLOCK],
       useFactory: (
         gate: UseCaseGate,
@@ -656,8 +665,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         store: EngagementStore,
         zone: MarketZone,
         clock: Clock,
-      ) => new ViewMarketplaceShoppingFunnel(gate, { unitOfWork, store, zone, clock }),
-    },
+      ) => new type(gate, { unitOfWork, store, zone, clock }),
+    })),
     // Zero-result searches (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: SEARCH_SOURCES,
@@ -767,6 +776,12 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceDiscountCost,
         ViewMarketplaceAbandonedCarts,
         ViewMarketplaceDeliveryCosts,
+        ViewMarketplaceOnTimeRate,
+        ViewMarketplaceActiveSellers,
+        ViewMarketplaceViewersWhoPaid,
+        ViewMarketplaceTopCategory,
+        ViewMarketplaceDeliveryResult,
+        ViewMarketplacePaidOrders,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -786,6 +801,12 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         discountCost: ViewMarketplaceDiscountCost,
         abandonedCarts: ViewMarketplaceAbandonedCarts,
         deliveryCosts: ViewMarketplaceDeliveryCosts,
+        onTimeRate: ViewMarketplaceOnTimeRate,
+        activeSellers: ViewMarketplaceActiveSellers,
+        viewersWhoPaid: ViewMarketplaceViewersWhoPaid,
+        topCategory: ViewMarketplaceTopCategory,
+        deliveryResult: ViewMarketplaceDeliveryResult,
+        paidOrders: ViewMarketplacePaidOrders,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -805,6 +826,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           discountCost,
           abandonedCarts,
           deliveryCosts,
+          { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
           { zone, clock },
         ),
     },
