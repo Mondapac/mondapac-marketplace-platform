@@ -118,17 +118,16 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   **off**, with Bronze (default), Silver and Gold as drafts (`domain/buyer-club.ts`). The numbers are
   the owner's for Australia, the same number of units of its own currency in another Market. Once the
   program exists the seed never touches it.
-- **Order conditions are not connected yet.** `PURCHASE_FACTS` is bound to an adapter that never
-  answers until the order counting (PR 1.1) is in this branch. The adapter to write: `since` from
-  `countingWindow(question.lastDay, question.days, zone)`, `until` from the question, then
-  `readPurchaseTotals`. The same change evaluates the buyer after each counted order, sets
-  `orders.spend` and `orders.count` to `available`, and lets `forgetBuyer` call
-  `members.removeAllOf`. Until then no buyer has a row in these tables.
+- **Order conditions** (`orders.spend`, `orders.count`) are answered by the order counting (next
+  section) through `CountedPurchaseFacts`. A counted delivery or refund evaluates its buyer in every
+  program for buyers that is on, and the event is retried when that fails. The daily walk evaluates
+  every buyer with an order in the last 92 days, so after a club opens everyone with orders is on a
+  plan within a day; until then `buyerLevel` computes the same answer. `forgetBuyer` deletes the
+  buyer's rows here too.
 
 ## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
 
-Counts from the first real order, whether or not the club is on. Nothing shows it yet: PR 0.2's
-condition evaluator is the first reader.
+Counts from the first real order, whether or not the club is on. The condition evaluator reads it.
 
 - **`memberships.club_counted_orders`**: one row per delivered seller order (unique per Market) with
   what the buyer paid for the goods (after every discount, tax included, no delivery fee), what was
@@ -151,7 +150,7 @@ condition evaluator is the first reader.
   they never take a level away. Fault: not received, damaged, wrong item, not as described, cancelled
   by the seller, or lost by the carrier, asked at or after the delivery. Every other reason lowers
   both, a platform error with reason `other` too (the plan names only the seller and the delivery).
-- **For PR 0.2:** `readPurchaseTotals(deps, market, accountId, window, minimumOrder)` in
+- **Read by the evaluator:** `readPurchaseTotals(deps, market, accountId, window, minimumOrder)` in
   `application/counting/counting-flow.ts`.
 - **Wiring.** memberships never imports ordering (ordering imports promotions, which will ask
   memberships). `MembershipsOrderEventsModule` binds the ports to ordering's

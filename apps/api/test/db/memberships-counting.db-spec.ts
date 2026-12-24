@@ -2,6 +2,7 @@ import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { CountedPurchaseFacts } from '../../src/modules/memberships/application/counting/counted-purchase-facts';
 import type { CountingDependencies } from '../../src/modules/memberships/application/counting/counting-dependencies';
 import {
   readPurchaseTotals,
@@ -12,6 +13,9 @@ import { ForgetClubBuyer } from '../../src/modules/memberships/application/use-c
 import { ReconcileClubOrders } from '../../src/modules/memberships/application/use-cases/reconcile-club-orders.use-case';
 import type { DeliveredPurchase } from '../../src/modules/memberships/domain/counting/counted-order';
 import { countingWindow } from '../../src/modules/memberships/domain/counting/purchase-totals';
+import { ConfigMarketFacts } from '../../src/modules/memberships/infrastructure/config-market-facts';
+import { PrismaMembersRepository } from '../../src/modules/memberships/infrastructure/prisma-members.repository';
+import { PrismaPlanBuilderRepository } from '../../src/modules/memberships/infrastructure/prisma-plan-builder.repository';
 import { PrismaCountedOrdersRepository } from '../../src/modules/memberships/infrastructure/counting/prisma-counted-orders.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -44,6 +48,7 @@ describe.each(TEST_MARKETS)('club order counting in market %s (database)', (code
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const system = testCallContext(market, 'system');
+  const marketFacts = new ConfigMarketFacts(markets);
   let db: Persistence;
   let sql: Client;
   let repository: PrismaCountedOrdersRepository;
@@ -68,6 +73,14 @@ describe.each(TEST_MARKETS)('club order counting in market %s (database)', (code
       unitOfWork: db.unitOfWork,
       counted: repository,
       clock,
+      ids,
+      members: new PrismaMembersRepository(db.service),
+      planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
+      marketFacts,
+      purchases: new CountedPurchaseFacts(
+        { unitOfWork: db.unitOfWork, counted: repository },
+        marketFacts,
+      ),
       peers: {
         accounts: { existing: (_c, accountIds) => Promise.resolve(new Set(accountIds)) },
         purchases: {

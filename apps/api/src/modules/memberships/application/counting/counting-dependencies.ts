@@ -1,12 +1,9 @@
-import type { Clock } from '@mondapac/shared-kernel';
-import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { EvaluationDependencies } from '../memberships-dependencies';
 import type { CountedOrdersRepository } from '../ports/counted-orders.repository';
 import type { CountingPeers } from '../ports/delivered-purchases';
 
-/** What the order counting use cases need. */
-export interface CountingDependencies {
-  readonly unitOfWork: UnitOfWork;
+/** What the order counting use cases need: what they write, and the evaluation that follows. */
+export interface CountingDependencies extends EvaluationDependencies {
   readonly counted: CountedOrdersRepository;
   readonly peers: CountingPeers;
-  readonly clock: Clock;
 }

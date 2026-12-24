@@ -83,20 +83,29 @@ const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['clock', CLOCK],
 ];
 
-/** The order counting use cases (`application/counting`), each on the same ports. */
+const portsOf = (values: readonly unknown[]): MembershipsDependencies =>
+  Object.fromEntries(
+    PORTS.map(([name], index) => [name, values[index]]),
+  ) as unknown as MembershipsDependencies;
+
+/** The order counting use cases (`application/counting`): the shared ports and the counting's own. */
 function countingUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: CountingDependencies) => U,
 ): FactoryProvider<U> {
   return {
     provide: type,
-    inject: [USE_CASE_GATE, UNIT_OF_WORK, COUNTED_ORDERS_REPOSITORY, COUNTING_PEERS, CLOCK],
+    inject: [
+      USE_CASE_GATE,
+      COUNTED_ORDERS_REPOSITORY,
+      COUNTING_PEERS,
+      ...PORTS.map(([, token]) => token),
+    ],
     useFactory: (
       gate: UseCaseGate,
-      unitOfWork: CountingDependencies['unitOfWork'],
       counted: CountingDependencies['counted'],
       peers: CountingDependencies['peers'],
-      clock: CountingDependencies['clock'],
-    ) => new type(gate, { unitOfWork, counted, peers, clock }),
+      ...values: unknown[]
+    ) => new type(gate, { ...portsOf(values), counted, peers }),
   };
 }
 
@@ -105,13 +114,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   return {
     provide: type,
     inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token)],
-    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-      new type(
-        gate,
-        Object.fromEntries(
-          PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as MembershipsDependencies,
-      ),
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) => new type(gate, portsOf(values)),
   };
 }
 

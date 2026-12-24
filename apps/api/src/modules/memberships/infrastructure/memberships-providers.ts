@@ -3,7 +3,9 @@ import type { IdGenerator } from '@mondapac/shared-kernel';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import { CountedPurchaseFacts } from '../application/counting/counted-purchase-facts';
 import {
   MEMBERS_REPOSITORY,
   type MembersRepository,
@@ -31,7 +33,6 @@ import { PrismaCountedOrdersRepository } from './counting/prisma-counted-orders.
 import { PrismaMembershipsRepository } from './prisma-memberships.repository';
 import { PrismaPlanBuilderRepository } from './prisma-plan-builder.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
-import { UnavailablePurchaseFacts } from './unavailable-purchase-facts';
 
 /** Binds the ports of memberships. Only this layer may reach `PrismaService` and sellers. */
 export const membershipsProviders: readonly FactoryProvider[] = [
@@ -54,7 +55,12 @@ export const membershipsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PURCHASE_FACTS,
-    useFactory: (): PurchaseFacts => new UnavailablePurchaseFacts(),
+    inject: [UNIT_OF_WORK, COUNTED_ORDERS_REPOSITORY, MARKET_FACTS],
+    useFactory: (
+      unitOfWork: UnitOfWork,
+      counted: CountedOrdersRepository,
+      markets: MarketFacts,
+    ): PurchaseFacts => new CountedPurchaseFacts({ unitOfWork, counted }, markets),
   },
   {
     provide: MARKET_FACTS,

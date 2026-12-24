@@ -19,12 +19,12 @@ import { parseAssistantSeller, type AssistantSellerEntitlement } from '../domain
 import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
 import { parseReason } from '../domain/reason';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
-import { UnavailablePurchaseFacts } from '../infrastructure/unavailable-purchase-facts';
 import { facadeOver } from '../../../../test/support/memberships-facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
+import { PurchaseLedger } from './testing/purchase-ledger';
 import { ChangePlanEntitlement } from './use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './use-cases/change-seller-plan.use-case';
 import { EndOverride } from './use-cases/end-override.use-case';
@@ -220,7 +220,7 @@ describe.each([['AU'], ['ZZ']] as const)('membership M1 in market %s', (code) =>
       memberships: store,
       planBuilder: new InMemoryPlanBuilder(),
       members: new InMemoryMembers(),
-      purchases: new UnavailablePurchaseFacts(),
+      purchases: new PurchaseLedger(),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: {
         storeNames: (_context, ids) =>

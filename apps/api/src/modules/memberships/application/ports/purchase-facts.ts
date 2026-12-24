@@ -1,5 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { PurchaseQuestion, PurchaseTotals } from '../../domain/evaluation/conditions';
+import type { PurchaseTotals } from '../../domain/counting/purchase-totals';
+import type { PurchaseQuestion } from '../../domain/evaluation/conditions';
 
 /**
  * What a buyer bought in a period, from the order counting (build PR 1.1): `days` calendar days of

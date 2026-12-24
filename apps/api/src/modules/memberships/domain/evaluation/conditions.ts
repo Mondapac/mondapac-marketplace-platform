@@ -1,4 +1,5 @@
 import type { Temporal } from '@mondapac/shared-kernel';
+import type { PurchaseTotals } from '../counting/purchase-totals';
 import type { ConditionGroup, ConditionTree, ConditionUse } from '../version-content';
 
 // The conditions of a plan against what is known of a member (membership plan v5.2 section 17; build
@@ -6,19 +7,6 @@ import type { ConditionGroup, ConditionTree, ConditionUse } from '../version-con
 // member in nor puts one out. Pure: the facts are read before and handed in.
 
 export type Verdict = 'met' | 'not-met' | 'unknown';
-
-/** What a member bought in one period (`countingWindow` of the order counting). */
-export interface PurchaseSum {
-  /** Paid for goods and kept, in minor units of the Market's currency. */
-  readonly spend: bigint;
-  readonly orders: number;
-}
-export interface PurchaseTotals {
-  /** Every refund taken out: what reaches a level, or keeps it for the next period. */
-  readonly earned: PurchaseSum;
-  /** Refunds for a fault of the seller or the delivery left in: what a level already held rests on. */
-  readonly holding: PurchaseSum;
-}
 
 /** The period a condition looks at: its last calendar day is the day of `lastDay` in the zone. */
 export interface Moment {

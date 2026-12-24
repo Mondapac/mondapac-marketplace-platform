@@ -17,12 +17,12 @@ import { ENTITLEMENT_KEYS } from '../domain/entitlements';
 import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
 import { plainContent } from '../domain/version-content';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
-import { UnavailablePurchaseFacts } from '../infrastructure/unavailable-purchase-facts';
 import { facadeOver } from '../../../../test/support/memberships-facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
+import { PurchaseLedger } from './testing/purchase-ledger';
 import { ChangePlanEntitlement } from './use-cases/change-plan-entitlement.use-case';
 import { SeedSellerPlans } from './use-cases/seed-seller-plans.use-case';
 
@@ -84,7 +84,7 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
       memberships: store,
       planBuilder: builder,
       members: new InMemoryMembers(),
-      purchases: new UnavailablePurchaseFacts(),
+      purchases: new PurchaseLedger(),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: { storeNames: (_c, ids) => Promise.resolve(new Map(ids.map((s) => [s, s]))) },
       audit: {

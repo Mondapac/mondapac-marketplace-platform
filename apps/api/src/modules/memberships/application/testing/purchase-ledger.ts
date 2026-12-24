@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { PurchaseQuestion, PurchaseTotals } from '../../domain/evaluation/conditions';
+import type { PurchaseTotals } from '../../domain/counting/purchase-totals';
+import type { PurchaseQuestion } from '../../domain/evaluation/conditions';
 import type { PurchaseFacts } from '../ports/purchase-facts';
 
 interface Bought {

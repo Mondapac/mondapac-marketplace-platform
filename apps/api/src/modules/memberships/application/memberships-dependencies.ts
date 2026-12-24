@@ -9,6 +9,12 @@ import type { PlanBuilderRepository } from './ports/plan-builder.repository';
 import type { PurchaseFacts } from './ports/purchase-facts';
 import type { SellerDirectory } from './ports/seller-directory';
 
+/** What an evaluation of a member needs. */
+export type EvaluationDependencies = Pick<
+  MembershipsDependencies,
+  'unitOfWork' | 'planBuilder' | 'members' | 'purchases' | 'marketFacts' | 'ids' | 'clock'
+>;
+
 /** What every memberships use case may need; one object built from the same ports. */
 export interface MembershipsDependencies {
   readonly unitOfWork: UnitOfWork;

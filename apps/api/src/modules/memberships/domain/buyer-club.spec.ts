@@ -43,6 +43,6 @@ describe.each([
       content: draft,
     }));
     const codes = planConflicts(candidates, 'buyer', { currency }).map(({ code }) => code);
-    expect(new Set(codes)).toEqual(new Set(['benefit-planned', 'condition-planned']));
+    expect(new Set(codes)).toEqual(new Set(['benefit-planned']));
   });
 });

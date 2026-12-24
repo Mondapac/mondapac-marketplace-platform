@@ -31,7 +31,6 @@ import { ConfigMarketFacts } from '../../src/modules/memberships/infrastructure/
 import { PrismaMembersRepository } from '../../src/modules/memberships/infrastructure/prisma-members.repository';
 import { PrismaMembershipsRepository } from '../../src/modules/memberships/infrastructure/prisma-memberships.repository';
 import { PrismaPlanBuilderRepository } from '../../src/modules/memberships/infrastructure/prisma-plan-builder.repository';
-import { UnavailablePurchaseFacts } from '../../src/modules/memberships/infrastructure/unavailable-purchase-facts';
 import { facadeOver } from '../support/memberships-facade';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -96,7 +95,7 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
       unitOfWork: db.unitOfWork,
       memberships: new PrismaMembershipsRepository(db.service),
       members: new PrismaMembersRepository(db.service),
-      purchases: new UnavailablePurchaseFacts(),
+      purchases: new PurchaseLedger(),
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       marketFacts: new ConfigMarketFacts(markets),
       // Every seller id is known in its Market: the name is the id.
@@ -356,7 +355,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
       unitOfWork: db.unitOfWork,
       memberships: new PrismaMembershipsRepository(db.service),
       members: new PrismaMembersRepository(db.service),
-      purchases: new UnavailablePurchaseFacts(),
+      purchases: new PurchaseLedger(),
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: { storeNames: () => Promise.resolve(new Map()) },

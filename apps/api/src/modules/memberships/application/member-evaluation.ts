@@ -1,6 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
-import type { PurchaseTotals, Purchases } from '../domain/evaluation/conditions';
+import type { PurchaseTotals } from '../domain/counting/purchase-totals';
+import type { Purchases } from '../domain/evaluation/conditions';
 import {
   decideMembership,
   questionKey,
@@ -11,7 +12,7 @@ import {
 } from '../domain/evaluation/decide-membership';
 import { versionRules, type PlanRules } from '../domain/evaluation/plan-rules';
 import { SELLER_PROGRAM_KEY } from '../domain/programs';
-import type { MembershipsDependencies } from './memberships-dependencies';
+import type { EvaluationDependencies } from './memberships-dependencies';
 import type { MembershipsFailure } from './memberships-failure';
 import type {
   MemberId,
@@ -54,7 +55,7 @@ export interface EvaluatedMember extends MemberSnapshot {
 
 /** The programs of an audience with their plans, inside a unit. */
 export async function programsOf(
-  deps: MembershipsDependencies,
+  deps: EvaluationDependencies,
   market: MarketContext,
   audience: ProgramRecord['audience'],
 ): Promise<readonly ProgramPlans[]> {
@@ -74,7 +75,7 @@ export async function programsOf(
 
 /** Reads a member of a program, inside a unit. */
 export async function snapshotOf(
-  deps: MembershipsDependencies,
+  deps: EvaluationDependencies,
   market: MarketContext,
   { program, plans }: ProgramPlans,
   memberId: MemberId,
@@ -113,7 +114,7 @@ export async function snapshotOf(
 
 /** Reads the purchases the decision needs, outside any unit, and decides. */
 export async function decide(
-  deps: MembershipsDependencies,
+  deps: EvaluationDependencies,
   market: MarketContext,
   snapshot: MemberSnapshot,
 ): Promise<EvaluatedMember> {
@@ -149,7 +150,7 @@ interface Write {
 
 /** Writes a decision inside the caller's unit; false when the member changed since it was read. */
 async function writeDecision(
-  deps: MembershipsDependencies,
+  deps: EvaluationDependencies,
   market: MarketContext,
   key: MemberKey,
   state: MemberState,
@@ -232,7 +233,7 @@ async function writeDecision(
  * `knownOnly` a member without a row gets none: its account was erased since the caller saw it.
  */
 export async function evaluateMember(
-  deps: MembershipsDependencies,
+  deps: EvaluationDependencies,
   market: MarketContext,
   key: MemberKey,
   { knownOnly = false }: { readonly knownOnly?: boolean } = {},
@@ -266,13 +267,46 @@ export async function evaluateMember(
 }
 
 /**
+ * Evaluates buyers in every program for buyers that is on, after their purchases changed. Answers
+ * how many could not be evaluated; what was written for the others stays.
+ */
+export async function evaluateBuyers(
+  deps: EvaluationDependencies,
+  market: MarketContext,
+  accountIds: readonly Id<'Account'>[],
+): Promise<number> {
+  const programs = await deps.unitOfWork.run<readonly ProgramRecord[], never>(
+    market,
+    async () => ok(await deps.planBuilder.listPrograms(market, PROGRAMS_LIMIT)),
+    { readOnly: true },
+  );
+  if (!programs.ok) return accountIds.length;
+  const open = programs.value.filter(
+    ({ audience, status }) => audience === 'buyer' && status === 'on',
+  );
+  let failed = 0;
+  for (const memberId of accountIds) {
+    let whole = true;
+    for (const { id: programId } of open) {
+      try {
+        whole = (await evaluateMember(deps, market, { programId, memberId })).ok && whole;
+      } catch {
+        whole = false;
+      }
+    }
+    if (!whole) failed += 1;
+  }
+  return failed;
+}
+
+/**
  * Puts a seller on the plan its `seller_plans` row names, in the caller's unit: the bridge while
  * that table lives. The caller reads `snapshot` before the row, so a change between the two reads is
  * a `conflict` (write nothing), never an old plan over a new one. `skipped` when there is nothing to
  * write: the seller is on it already, or the Market does not have the plan.
  */
 export async function putSellerOnPlan(
-  deps: MembershipsDependencies,
+  deps: EvaluationDependencies,
   market: MarketContext,
   snapshot: MemberSnapshot,
   row: SellerPlanRecord,
@@ -312,7 +346,7 @@ export async function putSellerOnPlan(
 
 /** The seller program of the Market with its plans, inside a unit; null while it is not seeded. */
 export async function sellerProgram(
-  deps: MembershipsDependencies,
+  deps: EvaluationDependencies,
   market: MarketContext,
 ): Promise<ProgramPlans | null> {
   const programs = await programsOf(deps, market, 'seller');
