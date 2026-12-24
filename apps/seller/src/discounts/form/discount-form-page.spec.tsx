@@ -234,6 +234,24 @@ describe('the discount form', () => {
     expect(screen.getByRole('link', { name: 'Reload' })).toBeTruthy();
   });
 
+  it('says that an edit takes a running discount away from buyers until it is approved', () => {
+    page('CART_CODE', { edit: saved });
+    fill('Percentage off (%)', '51');
+    expect(screen.getByText(/buyers stop getting this discount until it is approved/)).toBeTruthy();
+    cleanup();
+    page('CART_CODE', { edit: { ...saved, displayStatus: 'SCHEDULED' } });
+    fill('Percentage off (%)', '51');
+    expect(screen.queryByText(/buyers stop getting this discount/)).toBeNull();
+  });
+
+  it('says that what Mondapac paused stays paused, whatever is saved', () => {
+    page('CART_CODE', { edit: { ...saved, displayStatus: 'PAUSED', pausedBy: 'ADMIN' } });
+    fill('Percentage off (%)', '51');
+    expect(screen.getByText(/it stays paused until Mondapac resumes it/)).toBeTruthy();
+    expect(screen.queryByText('This discount waits for approval')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
+  });
+
   it('shows how many products are chosen without the right to read them', () => {
     page('SELLER_SALE', { products: false, patch: { productIds: [id('b1'), id('b2')] } });
     expect(screen.getByText(/2 chosen products\. You need access to offers/)).toBeTruthy();

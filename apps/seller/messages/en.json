@@ -8464,6 +8464,7 @@
       "buy-get": "Buy {buy}, get {discount} the next {get}.",
       "buy-get-free": "Buy {buy}, get {get} free.",
       "multi-buy": "{count} for {price}.",
+      "bundle-units": "{discount} a set of {units, number} units ({count, plural, one {# product} other {# products}}) bought together.",
       "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
       "follower": "{discount} for customers who follow your store.",
       "cashback": "{percent} of the goods paid comes back as store credit after delivery.",
@@ -8550,8 +8551,10 @@
       "approval": {
         "title": "This discount waits for approval",
         "new-seller": "Mondapac checks every discount of a store in its first {days, plural, one {# day} other {# days}}. Buyers get it once it is approved.",
+        "live": "If you save, buyers stop getting this discount until it is approved.",
         "high-discount": "A discount of more than {percent} is checked by Mondapac first. Buyers get it once it is approved."
       },
+      "stays-paused": "Mondapac paused this discount. You can save changes, but it stays paused until Mondapac resumes it.",
       "full": "You already have {max, plural, one {# active discount} other {# active discounts}}, as many as your market allows. Pause one before you create another.",
       "basics": "Basics",
       "name": {
@@ -8639,7 +8642,7 @@
         "two": "Enter 2 or more.",
         "products": "Choose at least one product.",
         "bundle": "Choose at least 2 products.",
-        "bundle-quantity": "Enter a whole number from 1 to 100.",
+        "units": "Enter a whole number from 1 to 1,000.",
         "exceeds-seller-maximum": "The discount cannot be more than {max} of the price."
       },
       "problem": {

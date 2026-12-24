@@ -329,8 +329,11 @@ export async function editPromotion(
       if (!spent.ok) return spent;
       proof = spent.value;
     }
+    // What an admin paused stays paused through a seller's edit: an edit that needs approval and a
+    // second one that does not would otherwise put it on sale again without the admin.
+    const heldByAdmin = before.status === 'PAUSED' && before.pausedBy === 'ADMIN';
     const status =
-      as === 'seller'
+      as === 'seller' && !heldByAdmin
         ? reason !== null
           ? 'PENDING_APPROVAL'
           : before.status === 'PENDING_APPROVAL'

@@ -755,6 +755,8 @@ a reward, a budget or a funding split.
   Market's threshold, waits for approval. A fixed amount has no percentage: until an admin has
   reviewed it the engine holds it to the threshold, and the form and the sample say so.
 - `PATCH promotions/seller/promotions/:id` takes `expectedUpdatedAt`, as the admin route does.
+- What an admin paused stays paused (`pausedBy` ADMIN) through every edit of the seller. Before this
+  PR an edit above the approval threshold and a second one below it put it on sale again.
 - `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
   form can name the products of a saved discount.
 - The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out

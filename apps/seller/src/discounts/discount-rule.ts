@@ -38,8 +38,13 @@ export function ruleSentence(terms: DiscountTerms, words: RuleWords): string {
         count: terms.groupQty ?? 0,
         price: money(reward.amountMinor ?? '0'),
       });
-    case 'BUNDLE':
-      return t('bundle', { discount, count: terms.bundleItems.length });
+    case 'BUNDLE': {
+      const count = terms.bundleItems.length;
+      const units = terms.bundleItems.reduce((sum, item) => sum + item.quantity, 0);
+      return units === count
+        ? t('bundle', { discount, count })
+        : t('bundle-units', { discount, units, count });
+    }
     case 'CART_CODE':
       return t('code', { discount, code: terms.code ?? '' });
     case 'STORE_FOLLOWER':

@@ -116,7 +116,16 @@ describe('what fails before anything is sent', () => {
       form('BUNDLE', { percent: '10', bundle: [one, { productId: id(2), quantity: '0' }] }),
     );
     expect(zero.bundle).toBeUndefined();
-    expect(zero.bundleQuantity).toBe('bundle-quantity');
+    expect(zero.bundleQuantity).toBe('units');
+  });
+
+  it('takes up to 1,000 units in a rule, as the API does, and any number of uses', () => {
+    const buy = { buyQty: '1001', getQty: '1000', repeats: '1001', totalUses: '5000' };
+    const found = problems(form('BUY_X_GET_Y', { ...buy, productIds: [id(7)] }));
+    expect(found).toEqual({ buyQty: 'units', repeats: 'units' });
+    const set = { groupQty: '1001', groupPrice: '10', productIds: [id(7)] };
+    expect(problems(form('MULTI_BUY', set)).groupQty).toBe('units');
+    expect(problems(form('MULTI_BUY', { ...set, groupQty: '1' })).groupQty).toBe('two');
   });
 
   it('wants an end and a number of units for a flash sale', () => {

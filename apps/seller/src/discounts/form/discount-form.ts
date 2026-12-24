@@ -28,7 +28,8 @@ export const isFormType = (value: unknown): value is FormType =>
 export const MAX_PRODUCTS = 500;
 export const MAX_BUNDLE_ITEMS = 20;
 export const MAX_NAME = 120;
-const MAX_BUNDLE_QUANTITY = 1000;
+/** The most units one count of a rule may hold (buy, get, a set, a bundle's product, repeats). */
+const MAX_UNITS = 1000;
 const MAX_COUNT = 2_000_000_000;
 const CODE = /^[A-Z0-9][A-Z0-9-]{3,31}$/;
 
@@ -200,8 +201,7 @@ const wholeNumber = (text: string, max: number): number | null => {
   return value >= 1 && value <= max ? value : null;
 };
 
-export const isBundleQuantity = (text: string): boolean =>
-  wholeNumber(text, MAX_BUNDLE_QUANTITY) !== null;
+export const isBundleQuantity = (text: string): boolean => wholeNumber(text, MAX_UNITS) !== null;
 
 /**
  * The share of the price the discount takes, as the approval rule reads it: "buy 2, get 1 free" is
@@ -211,8 +211,8 @@ export function headlineBps(form: DiscountForm): number | null {
   if (form.type === 'MULTI_BUY' || form.type === 'BUNDLE' || form.kind === 'FIXED') return null;
   const bps = bpsOf(form.percent);
   if (bps === null || form.type !== 'BUY_X_GET_Y') return bps;
-  const buy = wholeNumber(form.buyQty, MAX_COUNT);
-  const get = wholeNumber(form.getQty, MAX_COUNT);
+  const buy = wholeNumber(form.buyQty, MAX_UNITS);
+  const get = wholeNumber(form.getQty, MAX_UNITS);
   return buy === null || get === null ? null : Math.floor((get * bps) / (buy + get));
 }
 
@@ -244,6 +244,13 @@ export function problemsOf(
     if (minor === null) problems[field] = 'amount';
     return minor;
   };
+  /** A count of units has a small maximum; a number of uses or of units on sale does not. */
+  const units = (field: TextFieldName, required: boolean, min = 1) => {
+    count(field, required, min);
+    if (problems[field] === undefined && form[field].trim() !== '') {
+      if (wholeNumber(form[field], MAX_UNITS) === null) problems[field] = 'units';
+    }
+  };
   const count = (field: TextFieldName, required: boolean, min = 1) => {
     const text = form[field];
     if (text.trim() === '') {
@@ -263,11 +270,11 @@ export function problemsOf(
   }
 
   if (type === 'BUY_X_GET_Y') {
-    count('buyQty', true);
-    count('getQty', true);
+    units('buyQty', true);
+    units('getQty', true);
   }
   if (type === 'MULTI_BUY') {
-    count('groupQty', true, 2);
+    units('groupQty', true, 2);
     amount('groupPrice', true);
   } else if (form.kind === 'FIXED') amount('amount', true);
   else if (form.percent.trim() === '') problems.percent = 'required';
@@ -279,7 +286,7 @@ export function problemsOf(
   if (type === 'BUNDLE') {
     if (form.bundle.length < 2) problems.bundle = 'bundle';
     if (form.bundle.some((item) => !isBundleQuantity(item.quantity))) {
-      problems.bundleQuantity = 'bundle-quantity';
+      problems.bundleQuantity = 'units';
     }
   } else if (needsProducts(type) && form.productIds.length === 0) problems.productIds = 'products';
   if (type === 'FLASH_SALE') count('unitLimit', true);
@@ -289,7 +296,7 @@ export function problemsOf(
   if (form.kind === 'PERCENT') amount('cap', false);
   const budget = amount('budget', false);
   if (budget !== null && BigInt(budget) < BigInt(spentMinor)) problems.budget = 'below-spent';
-  if (hasRepeats(type)) count('repeats', false);
+  if (hasRepeats(type)) units('repeats', false);
   count('totalUses', false);
   count('usesPerCustomer', false);
 

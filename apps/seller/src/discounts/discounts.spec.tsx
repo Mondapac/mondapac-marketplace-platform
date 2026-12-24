@@ -358,6 +358,7 @@ describe('the page of one discount', () => {
     );
     expect((await screen.findByText(/Raw honey 500 g/)).textContent).toContain('× 2');
     expect(await screen.findByText('Product no longer in your store')).toBeTruthy();
+    expect(screen.getByText(/a set of 3 units \(2 products\) bought together/)).toBeTruthy();
     expect(reads('productIds=')).toHaveLength(1);
   });
 

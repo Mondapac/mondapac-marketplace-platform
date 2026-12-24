@@ -107,7 +107,13 @@ export function DiscountFormPage({
   const editing = saved !== null;
   const spent = saved?.spentMinor ?? '0';
   const problems = problemsOf(form, options, zone, spent);
-  const approval = approvalOf(form, options);
+  // Mondapac's pause outlasts an edit, so there is no approval to wait for.
+  const heldByAdmin = saved?.pausedBy === 'ADMIN';
+  const approval = heldByAdmin ? null : approvalOf(form, options);
+  // Buyers can get it now: an edit that needs approval takes it away from them until then.
+  const live =
+    saved !== null &&
+    (saved.displayStatus === 'ACTIVE' || saved.displayStatus === 'BUDGET_USED_UP');
   const dirty = !done && JSON.stringify(form) !== JSON.stringify(initial);
   const guard = useUnsavedChangesGuard(
     dirty,
@@ -273,11 +279,15 @@ export function DiscountFormPage({
       <PageHeader
         title={editing ? tf('title-edit') : tf('title-new', { type: t(`type.${type}`) })}
       />
+      {heldByAdmin ? <Banner tone="attention">{tf('stays-paused')}</Banner> : null}
       {approval === null ? null : (
         <Banner tone="attention" title={tf('approval.title')}>
-          {approval === 'NEW_SELLER'
-            ? tf('approval.new-seller', { days: options.newSellerDays })
-            : tf('approval.high-discount', { percent: percent(options.approvalAboveBps) })}
+          <p>
+            {approval === 'NEW_SELLER'
+              ? tf('approval.new-seller', { days: options.newSellerDays })
+              : tf('approval.high-discount', { percent: percent(options.approvalAboveBps) })}
+          </p>
+          {live ? <p>{tf('approval.live')}</p> : null}
         </Banner>
       )}
       {!editing && options.activeCount >= options.maxActive ? (

@@ -41,6 +41,7 @@ import { ExportOwnPromotions } from './use-cases/export-own-promotions.use-case'
 import { ListOwnPromotionPage } from './use-cases/list-own-promotion-page.use-case';
 import { PausePromotion } from './use-cases/pause-promotion.use-case';
 import { PreviewOwnPromotion } from './use-cases/preview-own-promotion.use-case';
+import { ResumeOwnPromotion } from './use-cases/resume-own-promotion.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
 import { ViewOwnPromotion } from './use-cases/view-own-promotion.use-case';
 import { ViewOwnPromotionFormOptions } from './use-cases/view-own-promotion-form-options.use-case';
@@ -314,6 +315,29 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       error: { fields: [{ path: 'expectedUpdatedAt' }] },
     });
     expect((await edit(clock.now().toString())).ok).toBe(true);
+  });
+
+  it("keeps an admin's pause through any edit of the seller, and the seller cannot resume it", async () => {
+    const one = await create(sale());
+    await make(PausePromotion).execute(admin, { promotionId: one.id });
+    const edit = (bps: number) =>
+      make(EditOwnPromotion).execute(seller, {
+        ...sale({ reward: { kind: 'PERCENT', bps } }),
+        promotionId: one.id,
+      });
+    const held = { ok: true, value: { status: 'PAUSED', pausedBy: 'ADMIN' } };
+    // Up over the approval threshold, then back under it: neither puts it on sale again.
+    expect(await edit(rules.priorApprovalDiscountBps + 100)).toMatchObject(held);
+    // The new terms were not approved, so the approval threshold still holds once it is resumed.
+    expect(promotions.records.get(one.id)?.priorApproved).toBe(false);
+    expect(await edit(1000)).toMatchObject(held);
+    // Nor does the threshold of a new seller.
+    activity.since.set(SELLER, clock.now());
+    expect(await edit(1000)).toMatchObject(held);
+    expect(await make(ResumeOwnPromotion).execute(seller, { promotionId: one.id })).toEqual({
+      ok: false,
+      error: { code: 'promotions.invalid-state' },
+    });
   });
 
   it("answers the form with the Market's limits and whether everything waits for approval", async () => {
