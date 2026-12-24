@@ -90,6 +90,27 @@
     },
     "cashback": { "maxBps": 500, "maxCapMinor": 3000, "sellerMinBps": 50 }
   },
+  "marketing": {
+    "budgetStepUpMinor": 300000,
+    "occasions": [
+      {
+        "key": "harvest-week",
+        "name": "Harvest Week",
+        "when": "First half of September",
+        "categories": ["Vegetables", "Bread"],
+        "leadWeeks": 3,
+        "suggestedText": "Fresh vegetables and bread for Harvest Week."
+      },
+      {
+        "key": "light-days",
+        "name": "Days of Light",
+        "when": "It moves each year",
+        "categories": ["Sweets", "Gifts"],
+        "leadWeeks": 5,
+        "suggestedText": "Sweets and gifts for the Days of Light."
+      }
+    ]
+  },
   "tax": {
     "defaultRateBps": 1500,
     "refundCredit": { "enabled": false },
