@@ -60,10 +60,10 @@ export interface BrandAliasesSetDependencies {
  * whole list of other spellings and the version they saw. Spellings are compared apart from case
  * and spaces. A new spelling must not be the brand's own name, nor a spelling another brand holds
  * (as an alias of any brand, or as the name of one that is not archived): `brand.alias-taken`
- * names that brand. Adding is refused past {@link MAX_BRAND_ALIASES} (`brand.alias-limit`);
+ * names that brand. Adding is refused past `MAX_BRAND_ALIASES` (`brand.alias-limit`);
  * removing is always allowed. When the brand is active, published products of the request's Market
  * that have no brand and whose published text is one of the new spellings are linked to it (at
- * most {@link ALIAS_LINK_LIMIT} per save). A removed spelling unlinks nothing: such a product keeps
+ * most `ALIAS_LINK_LIMIT` per save). A removed spelling unlinks nothing: such a product keeps
  * its brand until its next publish. The brand gets a new version. Rule: the key
  * `catalog.brand.edit` and the admin population.
  */
