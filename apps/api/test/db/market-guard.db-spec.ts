@@ -101,12 +101,14 @@ describe('market guard (database integration)', () => {
 
       it.each([
         ['the other Market', { marketId: other }, 'data-market-mismatch'],
-        ['another tenant', { tenantId: 'other-tenant' }, 'data-tenant-mismatch'],
+        ['another tenant', {}, 'data-tenant-mismatch'],
       ])('refuses a create with %s and writes no row', async (_case, overrides, reason) => {
-        const row = draft(overrides);
-        // A model keyed by its Market (a counter, a version row) may already have a row for
-        // the Market from another suite: the check is that the refusal adds none.
-        const before = await countById(row);
+        // The row carries a tenant of this test only, and "no row written" is a count of that
+        // tenant. A count by the row's id is not enough: a model keyed by its Market (a counter, a
+        // version row, a sweep) may get its row from another suite while this test runs. The guard
+        // checks the Market before the tenant, so the reason stays the one of the case.
+        const tenantId = `refused-${randomUUID()}`;
+        const row = draft({ tenantId, ...overrides });
 
         await expect(runWith((d) => d.create!({ data: row }))).rejects.toMatchObject({
           name: 'MarketGuardError',
@@ -115,7 +117,7 @@ describe('market guard (database integration)', () => {
         await expect(runWith((d) => d.createMany!({ data: [row] }))).rejects.toMatchObject({
           reason,
         });
-        await expect(countById(row)).resolves.toBe(before);
+        await expect(delegateIn(db.root).count!({ where: { tenantId } })).resolves.toBe(0);
       });
 
       it('refuses a nested write on every relation field (none yet on some models)', async () => {

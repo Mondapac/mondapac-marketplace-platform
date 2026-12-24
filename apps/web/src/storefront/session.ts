@@ -21,6 +21,7 @@ export type SessionReadPath =
   | 'orders?limit=100'
   | `search/stores/directory/me?${string}`
   | 'orders/counts'
+  | 'memberships/me/club'
   | `orders/${string}`
   | `promotions/cashback/upcoming?orderId=${string}`;
 

@@ -39,6 +39,7 @@ describe('loading boundaries', () => {
       's/[slug]/loading.tsx',
       'account/loading.tsx',
       'account/(member)/loading.tsx',
+      'account/club/loading.tsx',
       'account/(member)/orders/loading.tsx',
       'account/(member)/orders/[id]/loading.tsx',
       // The blog: a post, category or tag answers 404 or 308 (blog upgrade PR 4.3).

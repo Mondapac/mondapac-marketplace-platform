@@ -1013,10 +1013,32 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
       ]),
     ).rejects.toMatchObject({ code: RESTRICT });
 
+    // The buyer's own card reads the newest change; the other Market sees none.
+    const lastChangeIn = (where: typeof market) =>
+      db.unitOfWork.run(where, async () => ok(await members().lastChange(where, key)), {
+        readOnly: true,
+      });
+    const older = { id: ids.next(), changed_at: T0.toString(), source_kind: 'admin' };
+    await insert('member_changes', {
+      ...older,
+      market_id: market.marketId,
+      tenant_id: market.tenantId,
+      program_id: programId,
+      member_id: buyer,
+      to_plan_id: level!.plan_id,
+    });
+    const change = await lastChangeIn(market);
+    expect(change).toMatchObject({
+      ok: true,
+      value: { memberId: buyer, programId, to: level!.plan_id, kind: 'orders' },
+    });
+    expect(change.ok && Temporal.Instant.compare(change.value!.at, T0)).toBe(1);
+    expect(await lastChangeIn(other)).toEqual(ok(null));
+
     const removed = await db.unitOfWork.run(market, async () =>
       ok(await members().removeAllOf(market, buyer)),
     );
-    expect(removed.ok && removed.value).toBe(4);
+    expect(removed.ok && removed.value).toBe(5);
     for (const table of ['members', 'member_sources', 'member_changes']) {
       expect(await rowsOf(table, buyer)).toEqual([]);
     }

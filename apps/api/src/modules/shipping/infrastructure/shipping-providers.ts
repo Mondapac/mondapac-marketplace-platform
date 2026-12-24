@@ -1,3 +1,4 @@
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import type { FactoryProvider } from '@nestjs/common';
 import type { ImportFileParser } from '@mondapac/platform-import';
 import type { Clock } from '@mondapac/shared-kernel';
@@ -57,6 +58,10 @@ import {
   COURIER_INVOICE_REPOSITORY,
   type CourierInvoiceRepository,
 } from '../application/ports/courier-invoice.repository';
+import {
+  COURIER_INVOICE_LIST_READER,
+  type CourierInvoiceListReader,
+} from '../application/ports/courier-invoice-list.reader';
 import { INVOICE_ORDER_FACTS } from '../application/ports/invoice-order-facts';
 import { PICKUP_DIRECTORY, type PickupDirectory } from '../application/ports/pickup-directory';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
@@ -80,6 +85,7 @@ import { DriveWebhookSignature } from './drive-webhook-signature';
 import { MondapacDriveCarrier } from './mondapac-drive-carrier';
 import { PrismaCarrierBookingRepository } from './prisma-carrier-booking.repository';
 import { LateBoundInvoiceOrderFacts } from './late-bound-invoice-order-facts';
+import { PrismaCourierInvoiceListReader } from './prisma-courier-invoice-list.reader';
 import { PrismaCourierInvoiceRepository } from './prisma-courier-invoice.repository';
 import { PrismaCourierInvoiceLayoutRepository } from './prisma-courier-invoice-layout.repository';
 import { PrismaDeliverySettingsRepository } from './prisma-delivery-settings.repository';
@@ -126,6 +132,17 @@ export const shippingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CourierInvoiceRepository =>
       new PrismaCourierInvoiceRepository(prisma),
+  },
+  {
+    // The list exports (CSV and XLSX): every cell a string value, never a formula.
+    provide: SHEET_WRITER,
+    useFactory: (): SheetWriter => new ExceljsSheetWriter(),
+  },
+  {
+    provide: COURIER_INVOICE_LIST_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CourierInvoiceListReader =>
+      new PrismaCourierInvoiceListReader(prisma),
   },
   {
     provide: INVOICE_ORDER_FACTS,

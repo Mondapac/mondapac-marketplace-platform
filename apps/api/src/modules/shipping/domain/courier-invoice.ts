@@ -79,7 +79,11 @@ export type InvoiceLineResult = (typeof INVOICE_LINE_RESULTS)[number];
 export const INVOICE_STATUSES = ['open', 'confirmed', 'voided'] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
-export type InvoiceLineDecision = 'accepted' | 'disputed';
+/**
+ * `disputed`: the platform does not agree, the estimate stays and the line stays open after Confirm;
+ * `closed`: such a dispute settled without paying the charge.
+ */
+export type InvoiceLineDecision = 'accepted' | 'disputed' | 'closed';
 
 /** The kinds a delivery is charged for at most once; a correction or another charge may repeat. */
 export const ONCE_PER_DELIVERY: readonly CourierChargeKind[] = [
@@ -114,6 +118,12 @@ export interface CourierInvoice {
   readonly createdBy: Id<'Account'>;
   readonly updatedAt: Temporal.Instant;
   readonly updatedBy: Id<'Account'>;
+  /** Kept by a later void. */
+  readonly confirmedAt: Temporal.Instant | null;
+  readonly confirmedBy: Id<'Account'> | null;
+  readonly voidedAt: Temporal.Instant | null;
+  readonly voidedBy: Id<'Account'> | null;
+  readonly voidReason: string | null;
 }
 
 export interface CourierInvoiceLine {
@@ -132,4 +142,8 @@ export interface CourierInvoiceLine {
   /** What the platform expected; null when it expected nothing or does not know. */
   readonly estimateMinor: bigint | null;
   readonly decision: InvoiceLineDecision | null;
+  readonly decidedAt: Temporal.Instant | null;
+  readonly decidedBy: Id<'Account'> | null;
+  /** The kind the file gave, once an admin named another one; null while it is the file's own. */
+  readonly fileKind: CourierChargeKind | null;
 }

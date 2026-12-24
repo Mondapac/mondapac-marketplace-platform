@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   ChargeKey,
   CourierInvoiceRepository,
+  DecidedLine,
   InvoiceBooking,
   InvoiceFallback,
 } from '../application/ports/courier-invoice.repository';
@@ -22,6 +23,8 @@ function* chunks<T>(items: readonly T[]): Generator<T[]> {
 }
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+const toDateOrNull = (instant: Temporal.Instant | null) =>
+  instant === null ? null : toDate(instant);
 /** A calendar day as the DATE column takes it. */
 const dayOf = (day: string): Date => new Date(`${day}T00:00:00.000Z`);
 const dayOrNull = (day: string | null) => (day === null ? null : dayOf(day));
@@ -116,7 +119,8 @@ export class PrismaCourierInvoiceRepository implements CourierInvoiceRepository 
           marketId: market.marketId,
           bookingId: { in: part },
           kind: { in: [...ONCE_PER_DELIVERY] },
-          OR: [{ decision: null }, { decision: { not: 'disputed' } }],
+          result: { not: 'already-billed' },
+          OR: [{ decision: null }, { decision: 'accepted' }],
           invoice: { marketId: market.marketId, status: { not: 'voided' } },
         },
         select: { bookingId: true, kind: true },
@@ -143,6 +147,8 @@ export class PrismaCourierInvoiceRepository implements CourierInvoiceRepository 
         periodTo: dayOrNull(invoice.periodTo),
         createdAt: toDate(invoice.createdAt),
         updatedAt: toDate(invoice.updatedAt),
+        confirmedAt: toDateOrNull(invoice.confirmedAt),
+        voidedAt: toDateOrNull(invoice.voidedAt),
       },
     });
     for (const part of chunks(lines)) {
@@ -153,9 +159,107 @@ export class PrismaCourierInvoiceRepository implements CourierInvoiceRepository 
           invoiceId: invoice.id,
           currency: invoice.currency,
           chargedOn: dayOrNull(line.chargedOn),
+          decidedAt: toDateOrNull(line.decidedAt),
           counts: false,
         })),
       });
     }
+  }
+
+  async saveDecisions(
+    market: MarketContext,
+    invoiceId: Id<'CourierInvoice'>,
+    lines: readonly DecidedLine[],
+  ): Promise<void> {
+    // One decision leaves few different states, so a bulk of thousands is a handful of updates.
+    const groups = new Map<string, DecidedLine[]>();
+    for (const line of lines) {
+      const { kind, fileKind, result, decision, counts } = line;
+      const key = [kind, fileKind, result, decision, counts, line.decidedAt, line.decidedBy].join();
+      const group = groups.get(key);
+      if (group === undefined) groups.set(key, [line]);
+      else group.push(line);
+    }
+    for (const group of groups.values()) {
+      const { kind, fileKind, result, decision, counts, decidedAt, decidedBy } = group[0]!;
+      for (const part of chunks(group)) {
+        await this.prisma.tx(market).shippingCourierInvoiceLine.updateMany({
+          where: { marketId: market.marketId, invoiceId, id: { in: part.map(({ id }) => id) } },
+          data: {
+            kind,
+            fileKind,
+            result,
+            decision,
+            counts,
+            decidedAt: toDateOrNull(decidedAt),
+            decidedBy,
+          },
+        });
+      }
+    }
+  }
+
+  async saveState(
+    market: MarketContext,
+    invoice: CourierInvoice,
+    fromVersion: number,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).shippingCourierInvoice.updateMany({
+      where: { marketId: market.marketId, id: invoice.id, version: fromVersion },
+      data: {
+        status: invoice.status,
+        undecidedCount: invoice.undecidedCount,
+        version: invoice.version,
+        updatedAt: toDate(invoice.updatedAt),
+        updatedBy: invoice.updatedBy,
+        confirmedAt: toDateOrNull(invoice.confirmedAt),
+        confirmedBy: invoice.confirmedBy,
+        voidedAt: toDateOrNull(invoice.voidedAt),
+        voidedBy: invoice.voidedBy,
+        voidReason: invoice.voidReason,
+      },
+    });
+    return count === 1;
+  }
+
+  async startCounting(market: MarketContext, invoiceId: Id<'CourierInvoice'>): Promise<void> {
+    await this.prisma.tx(market).shippingCourierInvoiceLine.updateMany({
+      where: {
+        marketId: market.marketId,
+        invoiceId,
+        bookingId: { not: null },
+        OR: [{ result: 'matched' }, { decision: 'accepted' }],
+      },
+      data: { counts: true },
+    });
+  }
+
+  async stopCounting(market: MarketContext, invoiceId: Id<'CourierInvoice'>): Promise<void> {
+    await this.prisma.tx(market).shippingCourierInvoiceLine.updateMany({
+      where: { marketId: market.marketId, invoiceId, counts: true },
+      data: { counts: false },
+    });
+  }
+
+  async countedElsewhere(
+    market: MarketContext,
+    invoiceId: Id<'CourierInvoice'>,
+    bookingIds: readonly Id<'CarrierBooking'>[],
+  ): Promise<ReadonlySet<ChargeKey>> {
+    const found = new Set<ChargeKey>();
+    for (const part of chunks(bookingIds)) {
+      const rows = await this.prisma.tx(market).shippingCourierInvoiceLine.findMany({
+        where: {
+          marketId: market.marketId,
+          bookingId: { in: part },
+          kind: { in: [...ONCE_PER_DELIVERY] },
+          counts: true,
+          invoiceId: { not: invoiceId },
+        },
+        select: { bookingId: true, kind: true },
+      });
+      for (const row of rows) found.add(`${row.bookingId ?? ''}|${row.kind}`);
+    }
+    return found;
   }
 }
