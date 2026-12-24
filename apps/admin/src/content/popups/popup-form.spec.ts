@@ -60,6 +60,25 @@ describe('popup form', () => {
     );
   });
 
+  it('sends the phone picture beside the main one, and maps its problems', () => {
+    const picture = { imageRef: UUID, alt: 'Dates' };
+    const imageOf = (patch: Partial<PopupFormState>) =>
+      (requestOf(filled(patch), ZONE, false)?.content as { image: unknown }).image;
+    const main = { ref: UUID, alt: 'Dates', decorative: false };
+    // Always named: the API refuses a change that says nothing about it.
+    expect(imageOf(picture)).toEqual({ ...main, phone: null });
+    expect(imageOf({ ...picture, phoneRef: 'apple' })).toEqual({
+      ...main,
+      phone: { ref: 'apple' },
+    });
+    expect(
+      mapProblems(filled(picture), [
+        { path: 'content.image.ref', code: 'not-found' },
+        { path: 'content.image.phone.ref', code: 'not-found' },
+      ]).fields,
+    ).toEqual({ imageRef: 'gone', phoneRef: 'gone' });
+  });
+
   it('checks areas and page rows', () => {
     expect(validate(filled({ areas: 'nope' }), ZONE).fields.areas).toBe('format');
     expect(validate(filled({ areas: `${UUID}, ${UUID}` }), ZONE).fields.areas).toBe('duplicate');

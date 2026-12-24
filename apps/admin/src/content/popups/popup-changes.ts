@@ -28,6 +28,7 @@ export const CHANGE_FIELDS = {
   dismissLabel: 'content',
   image: 'content',
   alt: 'content',
+  phoneImage: 'content',
   alignment: 'content',
   offer: 'offer',
   devices: 'where',
@@ -116,6 +117,8 @@ function factsOf(version: PopupVersion, words: ChangeWords): Partial<Record<Chan
         : image.decorative
           ? said('decorative', words.decorative)
           : { key: `alt:${image.alt}`, value: text(image.alt).value };
+    const phone = image?.phone ?? null;
+    facts.phoneImage = phone === null ? text(null) : said(phone.ref, words.image(phone.ref));
     facts.offer = offer === null ? text(null) : said(popupOfferKey(offer), words.offer(offer));
     // Only a top bar has one; a window is always centred.
     if (version.format === 'top-bar') {

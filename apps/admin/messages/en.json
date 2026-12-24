@@ -4575,7 +4575,7 @@
         "crop": {
           "title": "Choose the part to use",
           "title-phone": "Choose the part for phones",
-          "help": "The frame has the shape of a slide picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "help": "The frame has the shape the site shows. Drag it, or move it with the arrow keys, to the part to keep.",
           "help-phone": "The frame has the shape of a phone picture. Drag it, or move it with the arrow keys, to the part to keep.",
           "frame": "Part to keep, starting {x}% across and {y}% down. Use the arrow keys to move it.",
           "size": "Frame size",
@@ -6160,8 +6160,9 @@
           "ctaLabel": "Button label",
           "ctaPath": "Button opens",
           "dismissLabel": "“No thanks” text",
-          "image": "Image",
+          "image": "Picture",
           "alt": "Picture description",
+          "phoneImage": "Phone picture",
           "alignment": "Alignment",
           "offer": "Offer",
           "devices": "Devices",
@@ -6287,23 +6288,6 @@
         "dismiss": "“No thanks” text",
         "dismiss-help": "Leave empty for the site’s own wording.",
         "optional": "optional",
-        "image": "Image",
-        "image-none": "No image",
-        "image-help": "A ready-made picture of the buyer site.",
-        "image-key": {
-          "apple": "Apples",
-          "banana": "Bananas",
-          "bread": "Bread",
-          "cheese": "Cheese",
-          "chicken": "Chicken",
-          "coconut": "Coconuts",
-          "egg": "Eggs",
-          "fruits": "Fruit basket",
-          "meat": "Meat",
-          "orange": "Oranges",
-          "salmon": "Salmon",
-          "watermelon": "Watermelon"
-        },
         "decorative": "This picture is decoration",
         "decorative-help": "Screen readers skip it. The words say everything.",
         "alt": "Picture description",
@@ -6397,7 +6381,8 @@
           "cta-path": "Choose what the button opens: a page of this site, such as /offers.",
           "areas-format": "One of these areas is not valid. Remove it.",
           "pages-count": "Choose at least one page, and at most {max} in all.",
-          "pages-row": "One of these cannot be used. Remove it and choose again."
+          "pages-row": "One of these cannot be used. Remove it and choose again.",
+          "gone": "This picture is no longer in the library. Choose another one."
         },
         "preview": "Preview",
         "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
@@ -6537,6 +6522,27 @@
           "none": "No page is chosen yet, so buyers would not see this popup.",
           "not-served": "Buyers would not see this popup: popups on seller stores and landing pages are not available yet.",
           "areas-not-served": "Buyers would not see this popup while it holds delivery areas. Remove them above."
+        },
+        "picture": {
+          "optional": "(optional)",
+          "file-help": "A new file is JPEG, PNG or WebP, at least 960 px wide; you choose the part to use before it is sent.",
+          "no-upload": "You can choose a picture that is already there. Uploading a new one needs permission to edit slides.",
+          "image": {
+            "title": "Picture",
+            "choose": "Choose a picture",
+            "choose-title": "Choose a picture",
+            "upload": "Upload a picture",
+            "remove": "Remove picture",
+            "help": "Shown above the headline."
+          },
+          "phone": {
+            "title": "Phone picture",
+            "choose": "Choose a phone picture",
+            "choose-title": "Choose a phone picture",
+            "upload": "Upload a phone picture",
+            "remove": "Remove phone picture",
+            "help": "Shown on phones instead of the main picture. Phones show a wide strip of it, about 3.5 times as wide as high, so keep what matters in the middle. The description above serves both, so both must show the same thing."
+          }
         }
       },
       "offer": {
@@ -8738,6 +8744,18 @@
         "confirm": "{count, plural, =0 {Add categories} one {Add # category} other {Add # categories}}",
         "cancel": "Cancel"
       }
+    },
+    "picture-library": {
+      "uploaded": "Uploaded pictures",
+      "ready": "Ready-made pictures",
+      "empty": "No picture has been uploaded yet.",
+      "loading": "Loading pictures…",
+      "failed": "The uploaded pictures could not be loaded.",
+      "retry": "Try again",
+      "more": "Show more",
+      "no-browse": "You can choose a ready-made picture. Seeing the uploaded ones needs permission to view slides.",
+      "cancel": "Cancel",
+      "use": "Use this picture"
     }
   },
   "settings": {

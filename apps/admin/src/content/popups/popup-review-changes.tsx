@@ -8,13 +8,14 @@ import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
+import { isReadyPicture } from '../sliders/ready-pictures.ts';
 import {
   draftToApprove,
   popupChanges,
   type ChangeValue,
   type ChangeWords,
 } from './popup-changes.ts';
-import { IMAGE_KEYS, popupOfferKey, type PopupDetail, type PopupPage } from './popup-types.ts';
+import { popupOfferKey, type PopupDetail, type PopupPage } from './popup-types.ts';
 
 /**
  * What the draft changes against the approved version, field by field, or everything it holds when
@@ -33,6 +34,7 @@ export function PopupReviewChanges({
 }) {
   const t = useTranslations('content.popups.review');
   const te = useTranslations('content.popups.editor');
+  const tready = useTranslations('content.slides.editor.image-key');
   const toffer = useTranslations('content.popups.offer');
   const locale = useLocale();
   const titleId = useId();
@@ -69,10 +71,7 @@ export function PopupReviewChanges({
     return page.includeSubcategories ? t('with-subcategories', { page: named }) : named;
   };
   const words: ChangeWords = {
-    image: (ref) => {
-      const known = IMAGE_KEYS.find((key) => key === ref);
-      return known === undefined ? t('image', { id: shortId(ref) }) : te(`image-key.${known}`);
-    },
+    image: (ref) => (isReadyPicture(ref) ? tready(ref) : t('image', { id: shortId(ref) })),
     decorative: te('decorative'),
     alignment: (alignment) => te(`alignment-option.${alignment}`),
     offer: (ref) => {

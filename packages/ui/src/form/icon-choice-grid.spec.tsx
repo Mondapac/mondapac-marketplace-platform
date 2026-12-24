@@ -59,4 +59,9 @@ describe('IconChoiceGrid', () => {
     expect(render({ large: true })).toContain('h-14 w-14');
     expect(render()).not.toContain('h-14 w-14');
   });
+
+  it('draws tiles as wide as a picture', () => {
+    expect(render({ wide: true })).toContain('aspect-[8/3] w-full');
+    expect(render()).not.toContain('aspect-[8/3]');
+  });
 });

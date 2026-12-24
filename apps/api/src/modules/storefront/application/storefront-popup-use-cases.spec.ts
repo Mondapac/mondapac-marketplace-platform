@@ -990,6 +990,54 @@ describe.each([
       });
     });
 
+    describe('the phone picture', () => {
+      const words = { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/', offer: null };
+      const main = { ref: 'fruits', alt: 'Fruit' };
+
+      it('is checked like the main one and kept with it', async () => {
+        const missing = id<'SlideImage'>(0x78).toString();
+        expect(
+          await errorOf(
+            run(
+              CreateStorefrontPopup,
+              editor,
+              body({ content: { ...words, image: { ...main, phone: { ref: missing } } } }),
+            ),
+          ),
+        ).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'content.image.phone.ref', code: 'not-found' }],
+        });
+        const popup = await made();
+        const saved = await value<PopupDetailView>(
+          run(UpdateStorefrontPopupDraft, editor, {
+            popup: popup.id,
+            body: change({ content: { ...words, image: { ...main, phone: { ref: 'apple' } } } }),
+          }),
+        );
+        expect(saved.draft?.content?.image).toEqual({
+          ...main,
+          decorative: false,
+          phone: { ref: 'apple' },
+        });
+      });
+
+      it('must be named by a change, so a form that never read it cannot take it away', async () => {
+        const popup = await made();
+        const save = (image: unknown) =>
+          run(UpdateStorefrontPopupDraft, editor, {
+            popup: popup.id,
+            body: change({ content: { ...words, image } }),
+          });
+        expect(await errorOf(save(main))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'content.image.phone', code: 'required' }],
+        });
+        await value(save({ ...main, phone: null }));
+        await value(save(null));
+      });
+    });
+
     it('stops at 100 versions', async () => {
       const popup = await made();
       for (let n = 2; n <= 100; n += 1) {
@@ -1059,6 +1107,29 @@ describe.each([
       expect(
         (await value<PopupDetailView>(duplicate(editor, source.id))).draft?.content,
       ).toMatchObject({ headline: 'Now delivering to Logan' });
+    });
+
+    it('keeps the phone picture in a copy and in a restored version, while it exists', async () => {
+      const phone = { ref: id<'SlideImage'>(0x8b).toString() };
+      await slideImages.insert(market, { id: phone.ref, hasMobile: false } as never);
+      const image = { ref: 'fruits', alt: 'Fruit', phone };
+      const content = { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/', offer: null };
+      const source = await value<PopupDetailView>(
+        run(CreateStorefrontPopup, editor, body({ content: { ...content, image } })),
+      );
+      const kept = { ...image, decorative: false };
+      const copy = await value<PopupDetailView>(duplicate(editor, source.id));
+      expect(copy.draft?.content?.image).toEqual(kept);
+      await value(
+        run(UpdateStorefrontPopupDraft, editor, { popup: source.id, body: change({ content }) }),
+      );
+      const restore = () =>
+        run(RestoreStorefrontPopupVersion, editor, { popup: source.id, body: { versionNo: 1 } });
+      expect((await value<PopupDetailView>(restore())).draft?.content?.image).toEqual(kept);
+      slideImages.images.clear();
+      const gone = { code: 'storefront.popup-version-unreadable' };
+      expect(await errorOf(restore())).toEqual(gone);
+      expect(await errorOf(duplicate(editor, source.id))).toEqual(gone);
     });
 
     it('refuses a version that cannot be read or whose picture is gone', async () => {
@@ -2142,6 +2213,36 @@ describe.each([
       expect(image?.alt).toBe('A van');
       expect(image?.desktopUrl).toContain(imageId);
       expect(image?.mobileUrl).toContain(imageId);
+      expect(image).not.toHaveProperty('phone');
     });
+
+    it.each([[true], [false]])(
+      'answers the phone picture beside the main one only while the library has it (%s)',
+      async (kept) => {
+        const phoneId = id<'SlideImage'>(0x89).toString();
+        await slideImages.insert(market, { id: phoneId, hasMobile: false } as never);
+        await live({
+          content: {
+            headline: 'Hi',
+            ctaLabel: 'Go',
+            ctaPath: '/',
+            image: { ref: 'fruits', alt: 'Fruit', phone: { ref: phoneId } },
+          },
+        });
+        if (!kept) slideImages.images.clear();
+        const path = `/storefront/slide-images/${market.marketId}/${phoneId}`;
+        const phone = {
+          key: phoneId,
+          desktopUrl: `${path}/desktop`,
+          desktopSmallUrl: `${path}/desktop-small`,
+        };
+        expect((await ask()).popup?.image).toEqual({
+          key: 'fruits',
+          alt: 'Fruit',
+          decorative: false,
+          ...(kept ? { phone } : {}),
+        });
+      },
+    );
   });
 });

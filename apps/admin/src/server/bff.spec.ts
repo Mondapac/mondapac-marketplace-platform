@@ -2986,6 +2986,7 @@ describe('relay of the storefront popups', () => {
         'storefront/admin/popups/calendar',
         'from=2026-12-19T14%3A00%3A00.000Z&to=2027-01-02T14%3A00%3A00.000Z',
       ],
+      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(
