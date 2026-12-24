@@ -3,6 +3,8 @@
 export { SHIPPING_AUDIT_ACTIONS } from '../domain/audit';
 export {
   SHIPPING_CARRIER_DELIVERY_VIEW,
+  SHIPPING_COURIER_INVOICE_MANAGE,
+  SHIPPING_COURIER_INVOICE_VIEW,
   SHIPPING_DELIVERY_SETTINGS_MANAGE,
   SHIPPING_DELIVERY_SETTINGS_VIEW,
   SHIPPING_FLEET_SELECTION_MANAGE,
@@ -59,9 +61,11 @@ export {
   type ShippingFailure,
 } from './shipping.facade';
 export {
+  MAX_REPORT_DELIVERIES,
   MAX_REPORT_REGIONS,
   SHIPPING_REPORTING_FACADE,
   type DeliveryRegions,
+  type DeliveryReportCosts,
   type ShippingReportingFacade,
   type ShippingReportingFailure,
 } from './shipping-reporting.facade';

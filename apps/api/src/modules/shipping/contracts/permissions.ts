@@ -59,8 +59,32 @@ export const SHIPPING_CARRIER_DELIVERY_VIEW = definePermission('shipping', {
   protected: false,
 });
 
+/**
+ * See the invoices fleets sent the platform, each line's match and what it differs by (delivery cost
+ * report, phase 3). It shows what the platform pays each fleet, so the default Viewer role does not
+ * hold it.
+ */
+export const SHIPPING_COURIER_INVOICE_VIEW = definePermission('shipping', {
+  key: 'shipping.courier-invoice.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Add a fleet's invoice file and decide on its lines. What is confirmed becomes the confirmed cost
+ * of each delivery in the reports, so it is a protected platform key. Every use case that asks for
+ * it asks for {@link SHIPPING_COURIER_INVOICE_VIEW} too.
+ */
+export const SHIPPING_COURIER_INVOICE_MANAGE = definePermission('shipping', {
+  key: 'shipping.courier-invoice.manage',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SHIPPING_PERMISSIONS = declarePermissions('shipping', [
   SHIPPING_CARRIER_DELIVERY_VIEW,
+  SHIPPING_COURIER_INVOICE_MANAGE,
+  SHIPPING_COURIER_INVOICE_VIEW,
   SHIPPING_DELIVERY_SETTINGS_MANAGE,
   SHIPPING_DELIVERY_SETTINGS_VIEW,
   SHIPPING_FLEET_SELECTION_MANAGE,

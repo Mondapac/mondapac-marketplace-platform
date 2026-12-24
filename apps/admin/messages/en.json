@@ -18012,7 +18012,8 @@
         "confirm": "{count, plural, =0 {Merge brand} one {Merge brand} other {Merge # brands}}",
         "target": "Brand to keep",
         "help": "A live brand. Type its name or another spelling.",
-        "too-many": "Choose up to {max} brands at a time."
+        "too-many": "Choose up to {max} brands at a time.",
+        "body-archived": "{name} stays archived. Its name and spellings go to the brand you keep, so sellers’ products that use them link there."
       },
       "set-origin": {
         "title": "{count, plural, one {Set the origin country of {name}?} other {Set the origin country of # brands?}}",
@@ -18232,11 +18233,17 @@
           "same-as-name": "This is the brand's own name.",
           "duplicate": "This spelling is in the list already.",
           "limit": "A brand has at most {max} other spellings."
-        }
+        },
+        "with-products": "{alias} · {count, plural, one {# product} other {# products}}",
+        "unlinked": "{more, plural, =0 {{count, plural, one {A similar name is} other {Similar names are}} not linked to a brand yet: {names}.} other {Similar names are not linked to a brand yet: {names} and {more, number} more.}}",
+        "open-unlinked": "Open in Unlinked names",
+        "archived": "Restore brings these spellings back. Until then they are free for other brands.",
+        "merged": "The spellings of this brand are with <link>{name}</link> now."
       },
       "products": {
         "title": "Products",
-        "counts": "{products, plural, one {# published product} other {# published products}} · {sellers, plural, one {# seller} other {# sellers}}"
+        "counts": "{products, plural, one {# published product} other {# published products}} · {sellers, plural, one {# seller} other {# sellers}}",
+        "name-uses": "{count, plural, one {# product uses this name} other {# products use this name}}"
       },
       "status": {
         "title": "Status",
@@ -18632,7 +18639,7 @@
       "repeat": "{names}: merged already in another Market. Only this Market’s products move now.",
       "undo": "You can undo this for {days, plural, one {# day} other {# days}}.",
       "skipped": "{count, plural, one {{names} is already archived and is left out.} other {{names} are already archived and are left out.}}",
-      "proposal-products": "Published products with no brand that name {names} are linked to {name}."
+      "products-linked": "{count, plural, one {# published product with no brand that names {names} is linked to {name}.} other {# published products with no brand that name {names} are linked to {name}.}}"
     },
     "undo": {
       "action": "Undo",
@@ -18663,7 +18670,9 @@
       "blocked": "Undo the later merge first: <link>{name}</link> was merged into another brand since.",
       "expired": "The 30 days to undo this merge are over.",
       "not-here": "This merge moved no products in this Market, so there is nothing to undo here.",
-      "undone-here": "This Market’s part is undone. The brand stays archived until the other Market undoes its part too."
+      "undone-here": "This Market’s part is undone. The brand stays archived until the other Market undoes its part too.",
+      "body-archived": "{source} goes back to Archived, as it was before the merge, and you can restore it once its name and spellings are free. The sliders, showcases and menus that changed name it again.",
+      "done-archived": "Merge undone. {name} is archived again."
     },
     "restore": {
       "title": "Restore {name}?",
@@ -18673,12 +18682,13 @@
       "yes": "Restore brand",
       "cancel": "Cancel",
       "refused": "Can’t restore",
-      "taken-spelling": "“{taken}” is now a spelling of <link>{other}</link>. Remove it there first, then restore this brand.",
-      "taken-name": "“{taken}” is now the name of <link>{other}</link>. This brand can’t come back while that brand has the name.",
+      "taken-spelling": "“{taken}” is now a spelling of <link>{other}</link>. {merge, select, yes {Remove it there first, or merge this brand into it.} other {Remove it there first, then restore this brand.}}",
+      "taken-name": "“{taken}” is now the name of <link>{other}</link>. {merge, select, yes {This brand can’t come back while that brand has the name, but you can merge it into that brand.} other {This brand can’t come back while that brand has the name.}}",
       "done": "{name} restored.",
       "done-proposed": "{name} is back under Proposed.",
       "done-names": "{count, plural, one {# typed name waits} other {# typed names wait}} in Unlinked names.",
-      "open": "Open"
+      "open": "Open",
+      "merge": "Merge into {other}…"
     },
     "archive": {
       "title": "{count, plural, =0 {Archive brands?} one {Archive {name}?} other {Archive # brands?}}",

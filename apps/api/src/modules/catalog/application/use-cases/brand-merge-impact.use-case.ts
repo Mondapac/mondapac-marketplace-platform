@@ -9,7 +9,9 @@ import type {
   BrandContentUses,
 } from '../../contracts/brand-content-uses';
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
-import { aliasForMergedName, sameBrandSpelling } from '../../domain/brand';
+import { aliasForMergedName, sameBrandSpelling, type BrandState } from '../../domain/brand';
+import { ALIAS_LINK_LIMIT } from '../brands/brand-alias-change';
+import { archivedSourceSpellings } from '../brands/brand-spellings';
 import { brandIdOf, invalid, type ValidationFailure } from '../brands/brand-views';
 import { BULK_DECIDE_MAX } from '../lists/bulk-decide';
 import type { BrandMergeStore } from '../ports/brand-merge.store';
@@ -37,17 +39,23 @@ export interface BrandMergeImpactSource extends BrandMergeImpactBrand {
   readonly products: number;
   readonly sellers: number;
   /**
+   * This Market's published products without a brand that typed one of its spellings and would be
+   * linked to the target: for a seller's proposal and for an archived brand, else 0.
+   */
+  readonly productsLinked: number;
+  /**
    * The spellings the target would answer to from now on: the source's name (unless the target
    * already answers to it) and the source's own spellings.
    */
   readonly spellings: readonly string[];
   /** The source's own open Duplicates rows that the merge would resolve. */
   readonly duplicatesClosed: number;
-  /** The public page that would forward to the target; null for a brand that has none (a draft). */
+  /** The public page that would forward to the target; null for a brand that never had one. */
   readonly redirect: { readonly from: string; readonly to: string } | null;
   /**
    * Why the merge would refuse this source (`brand.merge-into-itself`,
-   * `brand.merge-source-archived`); null when it may go ahead. A source already merged into this
+   * `brand.merge-source-archived`); null when it may go ahead, as for an archived brand whose name
+   * or spelling the target took. A source already merged into this
    * target is a repeat: only this Market's remaining products move.
    */
   readonly refusal: string | null;
@@ -94,6 +102,11 @@ function contentOf(use: BrandContentUse): BrandMergeImpactContent {
   };
 }
 
+/** Whether the brand had a page on the site: it is live, or an approved (or backfilled) one was. */
+const wasPublic = (state: BrandState): boolean =>
+  state.status === 'active' ||
+  (state.status === 'archived' && (state.approvedBy !== null || state.proposedBySellerId === null));
+
 export interface BrandMergeImpactOutput {
   readonly target: BrandMergeImpactBrand;
   readonly sources: readonly BrandMergeImpactSource[];
@@ -101,6 +114,8 @@ export interface BrandMergeImpactOutput {
   readonly totals: {
     readonly products: number;
     readonly sellers: number;
+    /** Products without a brand that would be linked, each counted once. */
+    readonly productsLinked: number;
     readonly spellings: number;
     /** The sources' Duplicates rows, and the target's own when it would be left alone in its group. */
     readonly duplicatesClosed: number;
@@ -204,20 +219,34 @@ export class BrandMergeImpact extends UseCase<
           targetAliases.some((alias) => sameBrandSpelling(alias, spelling));
 
         const items: BrandMergeImpactSource[] = [];
+        /** What each source that may go ahead would have linked, as an approval does. */
+        const linking = new Map<string, readonly string[]>();
         for (const sourceId of sources.value) {
           const source = await brands.findById(market, sourceId);
           if (source === null) return err({ code: 'brand.not-found' } as const);
           const state = source.state;
           const repeat = state.status === 'archived' && state.mergedIntoId === targetId.value;
+          const archived =
+            state.status === 'archived' && state.mergedIntoId === null
+              ? await archivedSourceSpellings(brands, market, state, targetId.value)
+              : null;
           const refusal =
             sourceId === targetId.value
               ? 'brand.merge-into-itself'
-              : state.status === 'archived' && !repeat
+              : state.status === 'archived' && !repeat && archived?.takenByTarget !== true
                 ? 'brand.merge-source-archived'
                 : null;
           const own = repeat ? [] : await brands.aliasesOf(market, sourceId);
           const nameAlias = repeat ? null : aliasForMergedName(state.name, target.state.name);
-          const spellings = [...(nameAlias === null ? [] : [nameAlias]), ...own].filter(
+          const brought =
+            archived === null
+              ? [...(nameAlias === null ? [] : [nameAlias]), ...own]
+              : archived.spellings;
+          if (refusal === null && archived !== null) linking.set(sourceId, brought);
+          else if (refusal === null && state.status === 'draft') {
+            linking.set(sourceId, [state.name, ...own]);
+          }
+          const spellings = brought.filter(
             (spelling, index, all) =>
               !answers(spelling) &&
               all.findIndex((other) => sameBrandSpelling(other, spelling)) === index,
@@ -233,10 +262,11 @@ export class BrandMergeImpact extends UseCase<
             status: state.status,
             products: counts.products,
             sellers: counts.sellers,
+            productsLinked: 0,
             spellings: refusal === null ? spellings : [],
             duplicatesClosed: refusal === null && open.has(sourceId) ? 1 : 0,
             redirect:
-              refusal === null && !repeat && state.status === 'active'
+              refusal === null && !repeat && wasPublic(state)
                 ? { from: state.slug, to: target.state.slug }
                 : null,
             refusal,
@@ -245,7 +275,22 @@ export class BrandMergeImpact extends UseCase<
           });
         }
 
-        const going = items.filter((item) => item.refusal === null);
+        const wanted = [...linking.values()].flat();
+        const typed = await brands.unbrandedTexts(market, wanted);
+        const linkedBy = (list: readonly string[]): number =>
+          typed.reduce(
+            (sum, row) =>
+              list.some((spelling) => sameBrandSpelling(spelling, row.text))
+                ? sum + row.count
+                : sum,
+            0,
+          );
+        const counted = items.map((item) => ({
+          ...item,
+          // One merge links at most this many; the rest link on their next publish.
+          productsLinked: Math.min(linkedBy(linking.get(item.id) ?? []), ALIAS_LINK_LIMIT),
+        }));
+        const going = counted.filter((item) => item.refusal === null);
         // The target's own row is resolved too when every other open row of its group goes.
         const group = await merges.openGroupOf(market, targetId.value);
         const goingIds = new Set(going.map((item) => item.id));
@@ -267,10 +312,14 @@ export class BrandMergeImpact extends UseCase<
             slug: target.state.slug,
             status: target.state.status,
           },
-          sources: items,
+          sources: counted,
           totals: {
             products: going.reduce((sum, item) => sum + item.products, 0),
             sellers: sellerStats,
+            productsLinked: Math.min(
+              linkedBy(wanted),
+              going.reduce((sum, item) => sum + item.productsLinked, 0),
+            ),
             spellings: going.reduce((sum, item) => sum + item.spellings.length, 0),
             duplicatesClosed:
               going.reduce((sum, item) => sum + item.duplicatesClosed, 0) +

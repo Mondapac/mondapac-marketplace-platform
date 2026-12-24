@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-api-typecheck-memory",
+  "area": "infra",
+  "title": "Make the type check of the API need less memory",
+  "desc": "On 24 Dec 2026 the type check of apps/api needed about 6.2 GB of heap and passed its 6 GB limit on main. No single type is heavy: it is 10,514 files and 2.1 million types, spread over all modules, and it grows with every feature. The limit is 8 GB now; a CI runner has 16 GB. Missing: a check that does not hold everything at once, for example the source and the tests in two runs, a smaller generated Prisma client (47 MB of text), or the native TypeScript compiler when it supports our settings.",
+  "src": "Fix of the red Verify check on main, 24 Dec 2026",
+  "date": "2026-12-24",
+  "trig": "when 'Memory used' of tsc --extendedDiagnostics in apps/api passes 7.5 GB (6.65 GB on 24 Dec 2026)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

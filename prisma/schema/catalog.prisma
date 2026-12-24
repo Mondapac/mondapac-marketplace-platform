@@ -2329,11 +2329,13 @@ model CatalogBrandMerge {
   id                 String       @id @db.Uuid
   sourceBrandId      String       @map("source_brand_id") @db.Uuid
   targetBrandId      String       @map("target_brand_id") @db.Uuid
-  /// draft | active: the status the source had before the merge archived it.
+  /// draft | active | archived: the status the source had before the merge (`archived`: a refused
+  /// Restore sent it into the brand that took its name or a spelling).
   sourcePriorStatus  String       @map("source_prior_status")
   /// Whether the source was a seller's proposal (a draft with a proposing seller).
   proposal           Boolean
-  /// The source's own spellings that moved to the target, exactly as stored.
+  /// The source's own spellings that moved to the target, exactly as stored; for an archived source
+  /// those the target got anew.
   sourceAliases      String[]     @map("source_aliases")
   /// The spelling the merge made of the source's name on the target; null when the target already
   /// answered to it.

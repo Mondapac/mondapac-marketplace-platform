@@ -1,5 +1,12 @@
 import type { ApiFailure } from '../api/client.ts';
 
+/** Another brand a refusal names; `live` when products can move to it. */
+export interface OtherBrand {
+  readonly id: string;
+  readonly name: string;
+  readonly live: boolean;
+}
+
 /** A message key under `brands.error` for a refused call. */
 const BY_CODE: Readonly<Record<string, string>> = {
   'validation.failed': 'invalid',
@@ -49,7 +56,7 @@ export interface BrandProblem {
   /** Live brands the name looks like (`brand.near-duplicate`, `brand.alias-taken`). */
   readonly similar: readonly string[];
   /** The same brands with their ids, for a link to each (the brand page). */
-  readonly others: readonly { readonly id: string; readonly name: string }[];
+  readonly others: readonly OtherBrand[];
   /** `brand.alias-taken`: the name or spelling another brand has. */
   readonly alias: string | null;
   /** `brand-merge.later-merge-first`: the brand whose page undoes the later merge. */
@@ -60,16 +67,16 @@ export interface BrandProblem {
   readonly blockedFields: readonly string[];
 }
 
-function othersOf(failure: ApiFailure): readonly { readonly id: string; readonly name: string }[] {
+function othersOf(failure: ApiFailure): readonly OtherBrand[] {
   const brands = (failure.details as { readonly brands?: unknown } | undefined)?.brands;
   if (!Array.isArray(brands)) return [];
   return brands
-    .map((entry) => entry as { id?: unknown; name?: unknown } | null)
+    .map((entry) => entry as { id?: unknown; name?: unknown; status?: unknown } | null)
     .filter(
-      (entry): entry is { id: string; name: string } =>
+      (entry): entry is { id: string; name: string; status?: unknown } =>
         typeof entry?.id === 'string' && typeof entry.name === 'string',
     )
-    .map(({ id, name }) => ({ id, name }))
+    .map(({ id, name, status }) => ({ id, name, live: status === 'active' }))
     .slice(0, 5);
 }
 

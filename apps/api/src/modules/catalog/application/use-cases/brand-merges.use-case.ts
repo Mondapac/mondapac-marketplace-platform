@@ -5,7 +5,7 @@ import type { ChangeActorSource } from '../../../../platform/audit/change-trail'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
-import type { BrandState } from '../../domain/brand';
+import type { BrandState, BrandStatus } from '../../domain/brand';
 import { brandIdOf } from '../brands/brand-views';
 import type { BrandMergeRecord, BrandMergeRun, BrandMergeStore } from '../ports/brand-merge.store';
 import type { BrandRepository } from '../ports/brand.repository';
@@ -29,6 +29,8 @@ export interface BrandMergeItem {
   readonly role: 'source' | 'target';
   readonly source: BrandMergeBrandRef;
   readonly target: BrandMergeBrandRef;
+  /** What the source was before the merge, and is again after its Undo. */
+  readonly sourcePriorStatus: BrandStatus;
   readonly mergedAt: string;
   /** Who merged (in this Market when it ran here, else the first Market). */
   readonly mergedBy: { readonly kind: 'member'; readonly displayName: string | null };
@@ -210,6 +212,7 @@ export class BrandMerges extends UseCase<
         role: merge.sourceBrandId === id.value ? 'source' : 'target',
         source: refOf(source),
         target: refOf(target),
+        sourcePriorStatus: merge.sourcePriorStatus,
         mergedAt: merge.mergedAt.toString(),
         mergedBy: { kind: 'member', displayName: labels.get(mergedBy)?.displayName ?? null },
         undoneAt: merge.undoneAt?.toString() ?? null,

@@ -349,6 +349,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       shipping: fee.amount,
       discount: discounts.line,
       shippingDiscount: discounts.shipping,
+      freeDeliveryReason: null,
       shippingTaxRateBps: inclusive ? 1000 : 1500,
       shippingTax: fee.tax,
       shippingTaxInclusive: inclusive,
