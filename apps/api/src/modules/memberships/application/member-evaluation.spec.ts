@@ -274,6 +274,15 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       expect(members.members.every((row) => row.programId === program.id)).toBe(true);
     });
 
+    it('does not bring back a buyer whose account was erased meanwhile', async () => {
+      await openClub();
+      await evaluate();
+      clock.advance(Temporal.Duration.from({ hours: 25 }));
+      members.beforeSave = async () => void (await members.removeAllOf(market, BUYER));
+      expect(await review()).toEqual(ok({ evaluated: 1, failed: 0, finished: true }));
+      expect([members.members, members.sources, members.changes]).toEqual([[], [], []]);
+    });
+
     it('is for the system actor only', async () => {
       for (const useCase of [ReviewMembers, SeedBuyerClub, MoveSellerPlans]) {
         const refused = await new useCase(gate, deps).execute(as('admin', ADMIN), {});

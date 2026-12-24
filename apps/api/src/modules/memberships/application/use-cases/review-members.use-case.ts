@@ -92,7 +92,7 @@ export class ReviewMembers extends UseCase<
 
   private async review({ market }: CallContext, key: MemberKey): Promise<boolean> {
     try {
-      return (await evaluateMember(this.deps, market, key)).ok;
+      return (await evaluateMember(this.deps, market, key, { knownOnly: true })).ok;
     } catch {
       return false;
     }

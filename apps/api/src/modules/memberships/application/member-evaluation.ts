@@ -228,12 +228,14 @@ async function writeDecision(
 
 /**
  * Evaluates one member of a program and writes what changed. `memberships.not-found` for a program
- * the Market does not have; `memberships.conflict` when others kept writing the member first.
+ * the Market does not have; `memberships.conflict` when others kept writing the member first. With
+ * `knownOnly` a member without a row gets none: its account was erased since the caller saw it.
  */
 export async function evaluateMember(
   deps: MembershipsDependencies,
   market: MarketContext,
   key: MemberKey,
+  { knownOnly = false }: { readonly knownOnly?: boolean } = {},
 ): Promise<Result<Decision, MembershipsFailure>> {
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
     const now = deps.clock.now();
@@ -251,7 +253,8 @@ export async function evaluateMember(
     const { state, input } = read.value;
     const { decision } = await decide(deps, market, read.value);
     // A program that is off takes nobody in, so it keeps no row of who only passed by.
-    if (!input.open && state.member === null && state.sources.length === 0) return ok(decision);
+    const stranger = state.member === null && state.sources.length === 0;
+    if (stranger && (knownOnly || !input.open)) return ok(decision);
     const written = await deps.unitOfWork.run<Decision, MembershipsFailure>(market, async () =>
       (await writeDecision(deps, market, key, state, decision, { now, by: null }))
         ? ok(decision)
