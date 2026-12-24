@@ -406,7 +406,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
   it('keeps the rows of M1 through its migration, down and up again', async () => {
     const migration = (file: string) =>
       readFileSync(
-        join(REPO_ROOT, 'prisma/migrations/20261225010000_memberships_plan_builder', file),
+        join(REPO_ROOT, 'prisma/migrations/20261225020200_memberships_plan_builder', file),
         'utf8',
       );
     // As the owner of the tables, in one transaction that is undone at the end.

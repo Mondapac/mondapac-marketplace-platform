@@ -15,14 +15,19 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
+import type { CountingDependencies } from './application/counting/counting-dependencies';
 import type { MembershipsDependencies } from './application/memberships-dependencies';
+import { COUNTED_ORDERS_REPOSITORY } from './application/ports/counted-orders.repository';
+import { COUNTING_PEERS } from './application/ports/delivered-purchases';
 import { MEMBERSHIPS_REPOSITORY } from './application/ports/memberships.repository';
 import { MARKET_FACTS } from './application/ports/market-facts';
 import { PLAN_BUILDER_REPOSITORY } from './application/ports/plan-builder.repository';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { ChangePlanEntitlement } from './application/use-cases/change-plan-entitlement.use-case';
 import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use-case';
+import { CountClubOrder } from './application/use-cases/count-club-order.use-case';
 import { EndOverride } from './application/use-cases/end-override.use-case';
+import { ForgetClubBuyer } from './application/use-cases/forget-club-buyer.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './application/use-cases/list-open-overrides.use-case';
 import { ListProgramChoices } from './application/use-cases/list-program-choices.use-case';
@@ -30,9 +35,14 @@ import { ReadOwnEntitlements } from './application/use-cases/read-own-entitlemen
 import { ReadPreviewProgram } from './application/use-cases/read-preview-program.use-case';
 import { ReadPublicProgram } from './application/use-cases/read-public-program.use-case';
 import { ReadSellerEntitlements } from './application/use-cases/read-seller-entitlements.use-case';
+import { ReconcileClubOrders } from './application/use-cases/reconcile-club-orders.use-case';
 import { SeedSellerPlans } from './application/use-cases/seed-seller-plans.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
 import { ViewSellerMembership } from './application/use-cases/view-seller-membership.use-case';
+import {
+  MEMBERSHIPS_PRIVACY_FACADE,
+  type MembershipsPrivacyFacade,
+} from './contracts/memberships-privacy.facade';
 import { MEMBERSHIPS_FACADE } from './contracts/memberships.facade';
 import { MEMBERSHIPS_PERMISSIONS } from './contracts/permissions';
 import { MEMBERSHIPS_STEP_UP_ACTIONS } from './contracts/step-up';
@@ -56,6 +66,23 @@ const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
+
+/** The order counting use cases (`application/counting`), each on the same ports. */
+function countingUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: CountingDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, UNIT_OF_WORK, COUNTED_ORDERS_REPOSITORY, COUNTING_PEERS, CLOCK],
+    useFactory: (
+      gate: UseCaseGate,
+      unitOfWork: CountingDependencies['unitOfWork'],
+      counted: CountingDependencies['counted'],
+      peers: CountingDependencies['peers'],
+      clock: CountingDependencies['clock'],
+    ) => new type(gate, { unitOfWork, counted, peers, clock }),
+  };
+}
 
 /** Every memberships use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
@@ -121,7 +148,25 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (...useCases: ConstructorParameters<typeof MembershipsFacadeImplementation>) =>
         new MembershipsFacadeImplementation(...useCases),
     },
+    // The buyer club's order counting: runs whether or not the club is on.
+    countingUseCaseProvider(CountClubOrder),
+    countingUseCaseProvider(ReconcileClubOrders),
+    countingUseCaseProvider(ForgetClubBuyer),
+    {
+      provide: MEMBERSHIPS_PRIVACY_FACADE,
+      inject: [ForgetClubBuyer],
+      useFactory: (forget: ForgetClubBuyer): MembershipsPrivacyFacade => ({
+        forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
+      }),
+    },
   ],
-  exports: [MEMBERSHIPS_FACADE],
+  // The peers and the two counting use cases only for `MembershipsOrderEventsModule`.
+  exports: [
+    MEMBERSHIPS_FACADE,
+    MEMBERSHIPS_PRIVACY_FACADE,
+    COUNTING_PEERS,
+    CountClubOrder,
+    ReconcileClubOrders,
+  ],
 })
 export class MembershipsModule {}

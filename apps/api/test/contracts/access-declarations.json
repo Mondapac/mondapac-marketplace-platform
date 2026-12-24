@@ -870,6 +870,8 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "memberships.count-club-order", "rule": "system" },
+  { "name": "memberships.forget-club-buyer", "rule": "system" },
   {
     "name": "memberships.list-program-choices",
     "rule": "own-resources",
@@ -883,6 +885,7 @@
   { "name": "memberships.read-preview-program", "rule": "anonymous" },
   { "name": "memberships.read-public-program", "rule": "anonymous" },
   { "name": "memberships.read-seller-entitlements", "rule": "system" },
+  { "name": "memberships.reconcile-club-orders", "rule": "system" },
   { "name": "memberships.seed-seller-plans", "rule": "system" },
   {
     "name": "notifications.count-own-unread-notices",
@@ -950,6 +953,7 @@
   { "name": "ordering.customer-order-accounts", "rule": "system" },
   { "name": "ordering.customer-order-stats", "rule": "system" },
   { "name": "ordering.customer-seller-stats", "rule": "system" },
+  { "name": "ordering.delivered-paid-goods", "rule": "system" },
   { "name": "ordering.delivered-seller-order-facts", "rule": "system" },
   { "name": "ordering.delivery-quotes", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.expire-unanswered-orders", "rule": "system" },
@@ -1447,6 +1451,7 @@
   { "name": "system-requests.remind-overdue-system-requests", "rule": "system" },
   { "name": "tax.calculate-tax", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "tax.category-rates", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "tax.included-tax-preview", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },
   { "name": "wallet.balance-of", "rule": "system" },

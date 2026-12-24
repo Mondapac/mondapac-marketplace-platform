@@ -8,7 +8,7 @@ import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
-import { StorefrontModule } from '../storefront';
+import { POPUP_STATS, StorefrontModule, type PopupStatsRegistry } from '../storefront';
 import { PUBLISHED_STORES } from './application/ports/published-stores';
 import { STORE_FOLLOW_REPOSITORY } from './application/ports/store-follow.repository';
 import { FollowStore } from './application/use-cases/follow-store.use-case';
@@ -73,6 +73,7 @@ import { CUSTOMER_BEHAVIOUR_FACADE } from './contracts/customer-behaviour.facade
 import { ENGAGEMENT_FACADE } from './contracts/engagement.facade';
 import { ENGAGEMENT_PERMISSIONS } from './contracts/permissions';
 import { CustomerBehaviourFacadeImplementation } from './presentation/customer-behaviour.facade';
+import { StorefrontPopupStats } from './infrastructure/storefront-popup-stats';
 import { engagementProviders } from './infrastructure/engagement-providers';
 import { BehaviourEventsController } from './presentation/behaviour-events.controller';
 import { AdminBlockStatsController } from './presentation/admin-block-stats.controller';
@@ -174,6 +175,9 @@ const POPUP_PORTS: readonly [keyof PopupCountDependencies, InjectionToken][] = [
   ['livePopup', LIVE_POPUP_VERSION],
   ['clock', CLOCK],
 ];
+
+/** Marks that engagement registered itself as the source of storefront's popup numbers. */
+const POPUP_STATS_REGISTRATION = Symbol('ENGAGEMENT_POPUP_STATS_REGISTRATION');
 
 type PopupUseCaseClass<U> = new (gate: UseCaseGate, deps: PopupCountDependencies) => U;
 
@@ -320,6 +324,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       inject: [AdminCustomerBehaviour, AdminCustomerCartAdditions],
       useFactory: (behaviour: AdminCustomerBehaviour, additions: AdminCustomerCartAdditions) =>
         new CustomerBehaviourFacadeImplementation(behaviour, additions),
+    },
+    // The popups list of the panel (popup upgrade PR 3.6) reads its views through storefront's port:
+    // storefront cannot import engagement.
+    {
+      provide: POPUP_STATS_REGISTRATION,
+      inject: [POPUP_STATS, ViewPopupStats],
+      useFactory: (registry: PopupStatsRegistry, view: ViewPopupStats) => {
+        registry.register(new StorefrontPopupStats(view));
+        return true;
+      },
     },
     registerPermissions('engagement', ENGAGEMENT_PERMISSIONS),
     registerJobsFrom('engagement', [PurgeExpiredEvents], (purge: PurgeExpiredEvents) => [

@@ -3,6 +3,11 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import {
+  COUNTED_ORDERS_REPOSITORY,
+  type CountedOrdersRepository,
+} from '../application/ports/counted-orders.repository';
+import { COUNTING_PEERS } from '../application/ports/delivered-purchases';
+import {
   MEMBERSHIPS_REPOSITORY,
   type MembershipsRepository,
 } from '../application/ports/memberships.repository';
@@ -13,6 +18,8 @@ import {
 } from '../application/ports/plan-builder.repository';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { ConfigMarketFacts } from './config-market-facts';
+import { LateBoundCountingPeers } from './counting/late-bound-counting-peers';
+import { PrismaCountedOrdersRepository } from './counting/prisma-counted-orders.repository';
 import { PrismaMembershipsRepository } from './prisma-memberships.repository';
 import { PrismaPlanBuilderRepository } from './prisma-plan-builder.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
@@ -41,4 +48,12 @@ export const membershipsProviders: readonly FactoryProvider[] = [
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerDirectory => new SellersSellerDirectory(sellers),
   },
+  {
+    provide: COUNTED_ORDERS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CountedOrdersRepository =>
+      new PrismaCountedOrdersRepository(prisma),
+  },
+  // Refuses until `MembershipsOrderEventsModule` binds ordering and identity at start.
+  { provide: COUNTING_PEERS, useFactory: () => new LateBoundCountingPeers() },
 ];

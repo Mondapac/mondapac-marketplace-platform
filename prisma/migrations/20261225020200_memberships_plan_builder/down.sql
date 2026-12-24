@@ -1,4 +1,4 @@
--- Reverses 20261225010000_memberships_plan_builder: the grants, then the tables (children first,
+-- Reverses 20261225020200_memberships_plan_builder: the grants, then the tables (children first,
 -- their triggers go with them) and the trigger functions. Every program, plan, version, draft and
 -- offer is lost. The three seller plans keep working: `plan_entitlements`, `seller_plans` and
 -- `overrides` were written all along, and the release before this one reads only them.

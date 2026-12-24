@@ -14,10 +14,12 @@ import {
   type PopupOfferChoices,
   type PopupOfferRef,
   type PopupOfferView,
+  type PopupRow,
   type PopupOverlapItem,
   type PopupPage,
   type PopupSummary,
   type PopupVersion,
+  type PopupWhere,
 } from '../../src/content/popups/popup-types.ts';
 
 const row = (
@@ -37,15 +39,107 @@ const row = (
   updatedAt: '2026-12-03T02:00:00Z',
   attention: n === 1 ? ['target-not-served'] : [],
 });
-const items = [
-  row(1, 'First order 10% off', 'live'),
-  row(2, 'Free delivery weekend', 'scheduled', 'top-bar'),
-  row(3, 'Eid specials', 'pending'),
-  row(4, 'Back to school', 'draft'),
-  row(5, 'Winter clearance', 'paused', 'top-bar'),
-  row(6, 'Ramadan 2026', 'ended'),
-  row(7, 'Old welcome', 'archived'),
+// The list: a source that does not answer, an offer that ended and a store the site does not show.
+const page = (
+  scope: PopupWhere['scope'],
+  names: string[] = [],
+  includeSubcategories = false,
+): PopupWhere => ({
+  scope,
+  scopeId: names.length === 0 ? null : '0190a000-0000-7000-8000-0000000000e1',
+  includeSubcategories,
+  names,
+  state: 'ok',
+});
+const DAY = 86_400_000;
+const days = (n: number) =>
+  new Date(Math.floor(Date.now() / DAY) * DAY + n * DAY - 10 * 3_600_000).toISOString();
+const listRow = (
+  n: number,
+  name: string,
+  status: PopupSummary['status'],
+  from: number,
+  to: number,
+  patch: Partial<PopupRow> = {},
+): PopupRow => ({
+  ...row(n, name, status, patch.format),
+  startsAt: days(from),
+  endsAt: days(to),
+  attention: [],
+  where: [page('home'), page('category')],
+  devices: 'all',
+  offer: null,
+  views: { shown: 0, used: 0 },
+  ...patch,
+});
+const listOffer = (offerText: string, label: string | null, patch: Partial<PopupOfferView> = {}) =>
+  offerView(
+    label === null
+      ? { kind: 'first-order' }
+      : { kind: 'promotion', id: '0190a000-0000-7000-8000-0000000000c1' },
+    { offerText, label, ...patch },
+  );
+const LIST = (): PopupRow[] => [
+  listRow(1, 'First order welcome', 'live', -22, 40, {
+    offer: listOffer('$10 off', null),
+    views: { shown: 4210, used: 286 },
+  }),
+  listRow(2, 'Free delivery weekend', 'scheduled', 4, 7, {
+    format: 'top-bar',
+    where: [page('all')],
+  }),
+  listRow(3, 'Eid specials', 'live', -22, 2, {
+    where: [page('category', ['Meat', 'Lamb'], true)],
+    offer: listOffer('15% off', 'Eid', { state: 'ended', endsAt: days(-3) }),
+    views: { shown: 1980, used: 61 },
+    attention: ['offer-ended', 'ends-soon'],
+  }),
+  listRow(4, 'Seller launch: Al-Noor', 'live', -3, 9, {
+    where: [page('seller', ['Al-Noor'])],
+    attention: ['target-not-served'],
+  }),
+  listRow(5, 'New year sale', 'draft', 8, 11, { where: [page('home')], priority: 80 }),
+  listRow(6, 'Winter clearance', 'live', -12, 20, {
+    devices: 'mobile',
+    where: [{ ...page('category', ['Meat']), names: [], state: 'unknown' }],
+    offer: listOffer('', null, { status: 'unavailable', state: 'unknown', offerText: null }),
+    views: null,
+  }),
+  listRow(7, 'Ramadan 2026', 'paused', -30, 5, { views: { shown: 12, used: 0 } }),
 ];
+// The overlaps the API answers for LIST in the first span (popup-calendar-flow.ts): the later start
+// comes first, New year sale by its priority. A seller store and a paused popup meet nobody.
+const CALENDAR = () => {
+  const popups = LIST();
+  const [welcome, delivery, eid, , newYear, winter] = popups as [
+    PopupRow,
+    PopupRow,
+    PopupRow,
+    PopupRow,
+    PopupRow,
+    PopupRow,
+  ];
+  const meet = (first: PopupRow, second: PopupRow, from: number, to: number, on: PopupRow) => ({
+    first,
+    second,
+    startsAt: days(from),
+    endsAt: days(to),
+    pages: on.where,
+  });
+  return {
+    popups,
+    overlaps: [
+      meet(winter, welcome, -3, 11, winter),
+      meet(winter, eid, -3, 2, winter),
+      meet(welcome, eid, -3, 2, eid),
+      meet(delivery, winter, 4, 7, winter),
+      meet(delivery, welcome, 4, 7, welcome),
+      meet(newYear, welcome, 8, 11, newYear),
+    ],
+    moreOverlaps: false,
+    complete: true,
+  };
+};
 const version = (): PopupVersion =>
   ({
     id: 'v1',
@@ -195,7 +289,7 @@ const library = () => ({
   })),
   nextBefore: uuid(208),
 });
-/** Aimed at the home page, two categories and a product, all picked by name; the button at one too. */
+/** Aimed at the home page, two categories, a product, a store and a landing page, all picked by name; the button at one too. */
 const where = (): PopupDetail => {
   const base = detail('draft');
   const draft = base.draft!;
@@ -216,18 +310,17 @@ const where = (): PopupDetail => {
           page('category', uuid(6), true),
           page('category', uuid(3)),
           page('product', uuid(100)),
+          page('seller', uuid(61)),
+          page('landing', uuid(50)),
         ],
       },
     },
   };
 };
-/** An old draft aimed at a store and an area, which the site does not show yet. */
+/** An old draft aimed at an area, which the site does not show yet. */
 const unserved = (): PopupDetail => {
   const base = where();
-  const pages: PopupPage[] = [
-    { scope: 'home', scopeId: null, includeSubcategories: false },
-    { scope: 'seller', scopeId: uuid(61), includeSubcategories: false },
-  ];
+  const pages: PopupPage[] = [{ scope: 'home', scopeId: null, includeSubcategories: false }];
   const targeting = { ...base.draft!.targeting!, areas: [uuid(71)], pages };
   return { ...base, draft: { ...base.draft!, targeting }, attention: ['target-not-served'] };
 };
@@ -399,6 +492,9 @@ window.fetch = ((input: string) => {
     const link = { url, expiresAt: '2026-12-24T10:10:00Z', offer: 'hidden' };
     return Promise.resolve(new Response(JSON.stringify(link), { status: 201 }));
   }
+  if (path.endsWith('/popups/calendar')) {
+    return Promise.resolve(new Response(JSON.stringify(CALENDAR()), { status: 200 }));
+  }
   if (path.endsWith('/popups/offers')) {
     const off = view === 'offer-off';
     const choices: PopupOfferChoices = {
@@ -425,10 +521,10 @@ window.fetch = ((input: string) => {
     );
   }
   const body = path.endsWith('/counts')
-    ? { counts: { draft: 1, pending: 1, scheduled: 1, live: 1, paused: 1, ended: 1, archived: 1 } }
+    ? { counts: { attention: 2, draft: 1, scheduled: 1, live: 4, paused: 1 } }
     : {
-        items,
-        total: items.length,
+        items: LIST(),
+        total: LIST().length,
         page: 1,
         pageSize: 25,
         paging: 'pages',

@@ -1276,8 +1276,12 @@ that sort with `validation.failed` (`sort`, `too-broad`) and the admin narrows t
 `action` (`pause`, `resume` or `delete`) and the products, either as `productIds` (1 to 200, no
 repeats) or as a `selector` `{view, q, scope, status, categoryId, typeCode, sellerId}` (what the
 list showed; resolved in the request and capped at **2000** products, `batch.too-large` with `max`
-and `total` above that; run inline for now). `dryRun: true` changes nothing and answers what would
-happen. The house bulk-approve rules apply: **each product is its own unit**, so there is no
+and `total` above that; run inline for now). The selector also takes `includeSubcategories`,
+`brandId` and `photo`: every filter the list has. It is **never read wider than asked**: `view` is
+required, and an unknown filter, a bad value or a filter without a value (null or empty) is
+`validation.failed`. The export refuses the same (an empty `ids` too), and so does the admin relay,
+which drops a bad key of the list but not of the export. `dryRun: true` changes nothing and
+answers what would happen. The house bulk-approve rules apply: **each product is its own unit**, so there is no
 partial unit and one failure never rolls back another. The answer lists every product as `done`,
 `skipped` (with a reason such as `already-paused`, `not-paused`, `not-published`,
 `not-withdrawable`, `access.denied`) or `failed`, plus the counts. An id that is no product of the

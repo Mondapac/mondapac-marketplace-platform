@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-not-seen-after-resume",
+  "area": "admin",
+  "title": "شمارش «۷ روز دیده نشده» از زمان Resume",
+  "desc": "دلیل not-seen از زمان تأیید و شروع پنجره شمرده می‌شود. popupی که چند روز Paused بوده و تازه Resume شده ممکن است زود نشان بگیرد؛ زمان آخرین Resume ذخیره و مبنای شمارش شود.",
+  "src": "docs/modules/storefront/storefront.md (New list and calendar)",
+  "date": "2026-12-23",
+  "trig": "گزارش نشان نابه‌جا پس از Resume",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -143,6 +143,7 @@ import {
 } from '../application/ports/seller-business-activity.repository';
 import { CULTURE_DIRECTORY } from '../application/ports/culture-directory';
 import { SELLER_CERTIFICATE_DIRECTORY } from '../application/ports/seller-certificate-directory';
+import { STORE_CERTIFICATE_LABELS } from '../application/ports/store-certificate-labels';
 import {
   SELLER_CULTURE_REPOSITORY,
   type SellerCultureRepository,
@@ -151,6 +152,7 @@ import { PrismaSellerCultureRepository } from './prisma-seller-culture.repositor
 import {
   LateBoundCultureDirectory,
   LateBoundSellerCertificateDirectory,
+  LateBoundStoreCertificateLabels,
 } from './late-bound-directories';
 import {
   BUSINESS_ACTIVITY_DIRECTORY,
@@ -555,6 +557,10 @@ export const sellerProviders: readonly FactoryProvider[] = [
     provide: SELLER_CERTIFICATE_DIRECTORY,
     useFactory: (): LateBoundSellerCertificateDirectory =>
       new LateBoundSellerCertificateDirectory(),
+  },
+  {
+    provide: STORE_CERTIFICATE_LABELS,
+    useFactory: (): LateBoundStoreCertificateLabels => new LateBoundStoreCertificateLabels(),
   },
   {
     provide: BUSINESS_ACTIVITY_DIRECTORY,

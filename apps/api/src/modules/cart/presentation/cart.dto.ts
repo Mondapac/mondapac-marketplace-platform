@@ -179,6 +179,16 @@ export class CartViewBody {
 
   @ApiProperty()
   lineCount!: number;
+
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description:
+      'For display only: the tax already included in the prices of the buyable lines, before any ' +
+      'discount and without delivery. Null when it cannot be worked out for every buyable line ' +
+      '(show no figure then) or when there is none. Checkout works out the tax of the order itself.',
+  })
+  includedTax!: MoneyView | null;
 }
 
 export class RemovedView {
