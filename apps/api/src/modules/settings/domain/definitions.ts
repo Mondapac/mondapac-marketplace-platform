@@ -713,7 +713,7 @@ export const SOCIAL_HOSTS: Readonly<Record<SocialNetwork, readonly string[]>> = 
 
 /** What an unset link is stored as (the value is never empty). */
 export const SOCIAL_NONE = 'none';
-/** The longest link kept (the settings value limit is 400 characters). */
+/** The longest link kept (the settings value limit is 1000 characters). */
 export const SOCIAL_URL_MAX = 300;
 
 export const socialEnabledCode = (network: SocialNetwork): string => `social-${network}-enabled`;
@@ -1255,7 +1255,7 @@ const ORDER_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
  * The Orders › Admin alerts page (panel sound phase 1): which admin notices are urgent (they ring in
  * every admin's panel until seen) and how many times they ring, a minute apart. A stored list is
  * notice kinds in this order, comma-separated, or `none`: without their `admin.` prefix, so that all
- * of them fit the store's 400 characters. The overdue system request notices of every area are one
+ * of them fit the store's 1000 characters. The overdue system request notices of every area are one
  * choice. `notifications` owns the kinds: a test holds the two lists together.
  */
 export const ADMIN_ALERTS_URGENT_CODE = 'admin-alerts-urgent';
@@ -1280,6 +1280,7 @@ export const ADMIN_ALERT_KINDS = [
   'product-revision-submitted',
   'platform-import-finished',
   'slider-alert',
+  'campaign-budget-alert',
 ] as const;
 export type AdminAlertKind = (typeof ADMIN_ALERT_KINDS)[number];
 

@@ -744,5 +744,9 @@ a reward, a budget or a funding split.
 them through `PROMOTIONS_CAMPAIGN_FACADE.offersOf`, at most 200 ids a call: name, type, funding,
 owner, state, dates, budget, spend and how many sellers joined. The use case
 `promotions.describe-campaign-offers` needs `promotions.promotion.manage`, because it answers money,
-and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
-changes a promotion.
+and is refused while promotions are off. An unknown id is left out.
+
+For the campaign budget check, two more methods answer the system actor only: `platformSpendOf` (what the
+platform paid through each promotion) and `stopForBudget`, which pauses the live platform promotions of a
+campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
+only an admin starts them again). Nothing else here changes a promotion.

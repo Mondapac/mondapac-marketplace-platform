@@ -31229,7 +31229,8 @@
       "seller-certificate-submitted": "A certificate was submitted",
       "product-revision-submitted": "A product version was submitted",
       "platform-import-finished": "A product import finished",
-      "slider-alert": "A slider on the site needs attention"
+      "slider-alert": "A slider on the site needs attention",
+      "campaign-budget-alert": "A campaign is near or at its budget"
     }
   },
   "emergency-stop": {
@@ -34641,6 +34642,7 @@
         "created": "Created",
         "edited": "Edited",
         "paused": "Paused",
+        "stopped-for-budget": "Paused: the campaign budget is used up",
         "resumed": "Resumed",
         "budget-changed": "Budget changed"
       },

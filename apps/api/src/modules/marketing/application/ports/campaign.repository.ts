@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { BudgetLevel, LinkSpend } from '../../domain/budget';
 import type {
   CampaignGoal,
   CampaignKind,
@@ -33,6 +34,18 @@ export interface CampaignRow {
   readonly promotionCount: number;
 }
 
+export interface CampaignLink extends LinkSpend {
+  readonly promotionId: Id<'Promotion'>;
+}
+
+/** A campaign the budget check looks at. */
+export interface WatchedCampaign {
+  readonly campaign: CampaignRecord;
+  /** What promotions that were taken out had spent for it. */
+  readonly unlinkedMinor: bigint;
+  readonly links: readonly CampaignLink[];
+}
+
 /**
  * The campaigns of a Market and the promotions linked to them. A change names the version it was
  * decided on: `false` means another change was faster and nothing was written.
@@ -65,8 +78,11 @@ export interface CampaignRepository {
   ): Promise<readonly CampaignRecord[]>;
 
   /** The linked promotions, earliest added first (those of one change in no defined order). */
-  promotionIdsOf(market: MarketContext, id: Id<'Campaign'>): Promise<readonly Id<'Promotion'>[]>;
-  /** `false`: one of `added` already belongs to a campaign; the caller's unit must not commit. */
+  linksOf(market: MarketContext, id: Id<'Campaign'>): Promise<readonly CampaignLink[]>;
+  /**
+   * What a removed promotion had spent stays in the campaign's spend. `false`: one of `added` already
+   * belongs to a campaign; the caller's unit must not commit.
+   */
   changePromotions(
     market: MarketContext,
     id: Id<'Campaign'>,
@@ -75,6 +91,33 @@ export interface CampaignRepository {
       readonly removed: readonly Id<'Promotion'>[];
       readonly at: Temporal.Instant;
       readonly by: Id<'Account'>;
+    },
+  ): Promise<boolean>;
+
+  /** Planned campaigns that started and end after `endsAfter`, by id, after the id `after`. */
+  watched(
+    market: MarketContext,
+    window: {
+      readonly startedBy: Temporal.Instant;
+      readonly endsAfter: Temporal.Instant;
+      readonly after: Id<'Campaign'> | null;
+    },
+    limit: number,
+  ): Promise<readonly WatchedCampaign[]>;
+  /**
+   * Writes a reading of the budget check over the campaign as it was read: `false` when its version
+   * moved on, and nothing was written. The version stays: an admin's open form is not refused.
+   */
+  recordSpend(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+    version: number,
+    reading: {
+      readonly spentMinor: bigint;
+      readonly level: BudgetLevel;
+      readonly at: Temporal.Instant;
+      /** Only the links whose numbers changed. */
+      readonly links: readonly CampaignLink[];
     },
   ): Promise<boolean>;
 }

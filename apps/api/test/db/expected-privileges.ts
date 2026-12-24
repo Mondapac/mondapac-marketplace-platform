@@ -1785,6 +1785,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'marketing.campaigns': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
+        'budget_level',
         'budget_minor',
         'ends_at',
         'goal',
@@ -1792,6 +1793,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'name',
         'occasion_key',
         'occasion_year',
+        'spent_checked_at',
+        'spent_minor',
+        'spent_unlinked_minor',
         'starts_at',
         'status',
         'updated_at',
@@ -1801,8 +1805,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: [],
+      columnUpdate: ['spent_from_minor', 'spent_minor'],
     },
+    'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],

@@ -58,6 +58,8 @@ import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
 import { DecidePromotionReview } from './use-cases/decide-promotion-review.use-case';
+import { CampaignPlatformSpendQuery } from './use-cases/campaign-platform-spend.use-case';
+import { StopCampaignOffers } from './use-cases/stop-campaign-offers.use-case';
 import { DescribeCampaignOffers } from './use-cases/describe-campaign-offers.use-case';
 import { EditOwnPromotion } from './use-cases/edit-own-promotion.use-case';
 import { EditPromotion } from './use-cases/edit-promotion.use-case';
@@ -957,6 +959,56 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           ok: false,
           error: { code: 'promotions.disabled' },
         });
+      });
+    });
+
+    describe('the budget of a marketing campaign', () => {
+      const campaignId = id<'Campaign'>(0xca);
+
+      it('pauses the live promotions of the platform, once, as paused by an admin', async () => {
+        const live = await seed();
+        const active = clone(live, 12, { status: 'ACTIVE' });
+        const held = clone(live, 13, { status: 'PAUSED', pausedBy: 'ADMIN' });
+        const own = clone(live, 14, {
+          status: 'ACTIVE',
+          funding: 'SELLER',
+          ownerSellerId: SELLER,
+        });
+        const promotionIds = [active.id, held.id, own.id, id<'Promotion'>(0xdead)];
+        const stop = () => make(StopCampaignOffers).execute(system, { campaignId, promotionIds });
+        expect(await stop()).toEqual({ ok: true, value: { stopped: 1 } });
+        expect(await stop()).toEqual({ ok: true, value: { stopped: 0 } });
+        const [after, sellers] = await promotions
+          .findMany(market, [active.id, own.id])
+          .then((rows) => [active.id, own.id].map((one) => rows.find((row) => row.id === one)!));
+        expect(after).toMatchObject({ status: 'PAUSED', pausedBy: 'ADMIN' });
+        expect(sellers).toMatchObject({ status: 'ACTIVE' });
+        expect(
+          audit.entries.filter((e) => e.action === 'promotions.promotion.stopped-for-budget'),
+        ).toHaveLength(1);
+      });
+
+      it('is read and enforced by the system alone, and not while promotions are off', async () => {
+        const live = await seed();
+        const input = { campaignId, promotionIds: [live] };
+        const spend = await make(CampaignPlatformSpendQuery).execute(system, input);
+        expect(spend.ok && [...spend.value.keys()]).toEqual([live]);
+        for (const context of [admin(), seller(), customer, anonymous]) {
+          expect(await make(StopCampaignOffers).execute(context, input)).toMatchObject({
+            ok: false,
+          });
+          expect(await make(CampaignPlatformSpendQuery).execute(context, input)).toMatchObject({
+            ok: false,
+          });
+        }
+        await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+        for (const type of [StopCampaignOffers, CampaignPlatformSpendQuery]) {
+          const use = new (type as typeof StopCampaignOffers)(gate, deps);
+          expect(await use.execute(system, input)).toEqual({
+            ok: false,
+            error: { code: 'promotions.disabled' },
+          });
+        }
       });
     });
 
