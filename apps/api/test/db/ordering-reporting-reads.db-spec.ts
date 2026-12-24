@@ -900,10 +900,12 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       unitOfWork: db.unitOfWork,
       payments: new PrismaCapturedPaymentsReader(db.service),
     });
+    // Ids sort by their millisecond only: one for the cursor, after the orders of the other tests,
+    // and one for each order.
+    clock.advance(Temporal.Duration.from({ milliseconds: 1 }));
     const before = ids.next<'Order'>();
     const paid: string[] = [];
     for (let i = 0; i < 3; i += 1) {
-      // Ids sort by their millisecond: one each.
       clock.advance(Temporal.Duration.from({ milliseconds: 1 }));
       paid.push((await paidOrder(ids.next<'Seller'>())).orderId);
     }
