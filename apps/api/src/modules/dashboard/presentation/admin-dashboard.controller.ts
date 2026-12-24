@@ -18,7 +18,11 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { MAX_RANGE_MONTHS, parsePeriodQuery } from '../../reporting';
-import { ViewAdminKpis } from '../application/use-cases/view-admin-kpis.use-case';
+import {
+  ADMIN_KPI_SECTIONS,
+  parseSectionsQuery,
+  ViewAdminKpis,
+} from '../application/use-cases/view-admin-kpis.use-case';
 import { ViewAdminWorkQueue } from '../application/use-cases/view-admin-work-queue.use-case';
 import { AdminKpisBody, adminKpisBody, WorkQueueBody, workQueueBody } from './dashboard.dto';
 
@@ -119,7 +123,9 @@ export class AdminDashboardController {
       '1.5 s is `status: error` and the others still answer. Days are ' +
       "the Market's days, never UTC. Only a platform admin acting as themselves. A custom range " +
       '(`from` and `to`, Market days, both included) is at most 13 calendar months and ends by ' +
-      "the Market's today; it is compared with as many days just before it.",
+      "the Market's today; it is compared with as many days just before it. " +
+      'With `sections`, only the named ones are read and the others are null; left out, all of ' +
+      'them answer. An unknown, repeated or empty name is validation.failed.',
   })
   @ApiQuery({ name: 'period', required: false, enum: ['today', '7d', '30d', 'month', 'custom'] })
   @ApiQuery({
@@ -132,6 +138,18 @@ export class AdminDashboardController {
     required: false,
     description: "Last Market day (YYYY-MM-DD) of a custom range, not after the Market's today.",
   })
+  @ApiQuery({
+    name: 'sections',
+    required: false,
+    style: 'form',
+    explode: false,
+    isArray: true,
+    enum: ADMIN_KPI_SECTIONS,
+    description:
+      'Comma list of the sections to read, each at most once. Names of the numbers of `health`: ' +
+      '`uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`, ' +
+      '`payouts-on-hold`, `dispute-rate`. A section without its key stays null when asked by name.',
+  })
   @ApiOkResponse({ type: AdminKpisBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -142,11 +160,13 @@ export class AdminDashboardController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<AdminKpisBody> {
     response.setHeader('Cache-Control', 'no-store');
-    const { period, from, to, ...rest } = query;
+    const { period, from, to, sections, ...rest } = query;
     const parsed = parsePeriodQuery({ period, from, to }, '7d');
-    if (!parsed.ok || Object.keys(rest).length > 0) {
+    const asked = parseSectionsQuery(sections);
+    if (!parsed.ok || !asked.ok || Object.keys(rest).length > 0) {
       const fields = [
         ...(parsed.ok ? [] : parsed.error),
+        ...(asked.ok ? [] : [asked.error]),
         ...Object.keys(rest)
           .sort()
           .slice(0, 10)
@@ -157,11 +177,15 @@ export class AdminDashboardController {
         400,
       );
     }
-    const result = await this.kpis.execute(context, { period: parsed.value });
+    const result = await this.kpis.execute(context, {
+      period: parsed.value,
+      sections: asked.value,
+    });
     this.#logger.log({
       msg: 'dashboard.admin-kpis',
       outcome: result.ok ? 'ok' : result.error.code,
       period: typeof parsed.value === 'string' ? parsed.value : 'custom',
+      sections: asked.value === null ? 'all' : [...asked.value].join(','),
       marketId: context.market.marketId,
       correlationId: context.correlationId,
     });
