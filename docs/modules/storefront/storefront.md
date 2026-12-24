@@ -1466,7 +1466,7 @@ system page has neither.
 - Concurrency: edit, preview link, publish, schedule and delete all take the page row's lock first.
   Publish first: the delete answers `storefront.page-published`. Delete first: the publish answers
   `storefront.page-not-found`. A schedule run that finds no row is skipped.
-- The database refuses it too (migration `20261225080000_storefront_page_delete`, `BEFORE DELETE`
+- The database refuses it too (migration `20261225100000_storefront_page_delete`, `BEFORE DELETE`
   triggers, SQLSTATE 23001): a system page, a version that was ever published, a waiting or live
   schedule. The triggers bind the owner role as well, so a retention job must be designed with them.
 - Panel: `page-remove-dialogs.tsx` holds the Archive and Delete dialogs for the editor and the list.

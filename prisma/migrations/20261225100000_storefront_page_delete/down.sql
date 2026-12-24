@@ -1,4 +1,4 @@
--- Reverses 20261225080000_storefront_page_delete: the application can no longer delete a page. Pages
+-- Reverses 20261225100000_storefront_page_delete: the application can no longer delete a page. Pages
 -- deleted meanwhile stay deleted.
 SET lock_timeout = '5s';
 
