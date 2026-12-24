@@ -23,6 +23,7 @@ import { RenameCampaignPartner } from '../../src/modules/marketing/application/u
 import { ScheduleCampaign } from '../../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
 import { SetCampaignPromotions } from '../../src/modules/marketing/application/use-cases/set-campaign-promotions.use-case';
 import { ViewCampaignLinks } from '../../src/modules/marketing/application/use-cases/view-campaign-links.use-case';
+import { ViewLinkCounting } from '../../src/modules/marketing/application/use-cases/view-link-counting.use-case';
 import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
 import type { CampaignRecord } from '../../src/modules/marketing/domain/campaign';
 import type {
@@ -294,8 +295,11 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     for (const skipped of [{ count: false }, { count: 'yes' }, { globalPrivacyControl: true }]) {
       expect(await open(link.slug, skipped)).toEqual(ok({ path: '/offers', counts: false }));
     }
+    const asks = () => new ViewLinkCounting(gate, sources()).execute(customer, undefined);
+    expect(await asks()).toEqual(ok({ counting: true }));
     counting = false;
     expect(await open(link.slug)).toEqual(ok({ path: '/offers', counts: false }));
+    expect(await asks()).toEqual(ok({ counting: false }));
     counting = true;
     expect(await opensOf(campaign)).toEqual([0]);
     const results = await Promise.all(Array.from({ length: 5 }, () => open(link.slug)));

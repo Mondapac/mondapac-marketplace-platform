@@ -102,6 +102,13 @@ export class CampaignLinkOpenBody {
   counts!: boolean;
 }
 
+export class CampaignLinkCountingBody {
+  @ApiProperty({
+    description: 'This Market counts campaign links, so the site asks for permission.',
+  })
+  counting!: boolean;
+}
+
 export const campaignLinkBody = (link: CampaignLinkRecord): CampaignLinkBody => ({
   id: link.id,
   slug: link.slug,

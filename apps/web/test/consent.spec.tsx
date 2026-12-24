@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { ConsentBar } from '../src/consent/consent-bar.tsx';
-import { CONSENT_VERSION, consentOf, consentValue } from '../src/consent/consent.ts';
+import { forgetPendingLink, takePendingLink } from '../src/campaign-link/campaign-link.ts';
+import { CONSENT_VERSION, consentOf, consentValue, mustAsk } from '../src/consent/consent.ts';
 import { CookieSettings } from '../src/consent/cookie-settings.tsx';
 import { saveConsent } from '../src/consent/save-consent.ts';
 import { productViewRequest } from '../src/storefront/engagement.ts';
@@ -17,15 +18,28 @@ const jar = vi.hoisted(() => ({
   set: vi.fn(),
   getAll: vi.fn(() => [] as { name: string }[]),
 }));
-const incoming = vi.hoisted(() => ({ host: 'storefront.localhost:3003' }));
+const incoming = vi.hoisted(() => ({
+  host: 'storefront.localhost:3003',
+  gpc: false,
+}));
+/** Whether the Market counts campaign links. */
+const links = vi.hoisted(() => ({ counting: false }));
+vi.mock('../src/campaign-link/link-counting.ts', () => ({
+  loadLinkCounting: () => Promise.resolve(links.counting),
+}));
 vi.mock('next/headers', () => ({
   cookies: () => Promise.resolve(jar),
-  headers: () => Promise.resolve(new Headers({ host: incoming.host })),
+  headers: () =>
+    Promise.resolve(
+      new Headers({ host: incoming.host, ...(incoming.gpc ? { 'sec-gpc': '1' } : {}) }),
+    ),
 }));
 
 beforeEach(() => {
   nav.pathname = '/';
   incoming.host = 'storefront.localhost:3003';
+  incoming.gpc = false;
+  links.counting = false;
   vi.stubEnv('STOREFRONT_HOSTS', 'http://storefront.localhost:3003=AU');
   vi.stubEnv('STOREFRONT_GA4_IDS', '');
   jar.set.mockReset();
@@ -315,5 +329,99 @@ describe('analytics in the cookie bar and settings', () => {
       await Promise.resolve();
     });
     expect(jar.set).toHaveBeenCalledWith('sf-consent', 'v2.p0.a1', expect.anything());
+  });
+});
+
+describe('campaign links in the cookie choice (owner decision 24 Dec 2026)', () => {
+  const kept = () => jar.set.mock.calls.find(([name]) => name === 'sf-campaign');
+  beforeEach(() => {
+    links.counting = true;
+  });
+  afterEach(() => {
+    forgetPendingLink();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('asks a buyer who chose before only where the Market counts links', () => {
+    const before = consentOf('v2.p1.a1');
+    expect(before).toEqual({ personalization: true, analytics: true });
+    expect(mustAsk(before, false)).toBe(false);
+    expect(mustAsk(before, true)).toBe(true);
+    for (const value of ['v2.p1.a1.c1', 'v2.p1.a1.c0']) {
+      expect(consentValue(consentOf(value)!)).toBe(value);
+      expect(mustAsk(consentOf(value), true)).toBe(false);
+    }
+    expect(mustAsk(null, false)).toBe(true);
+    expect(consentOf('v2.p1.a1.c2')).toBeNull();
+  });
+
+  it('says so in the bar only where the Market counts links', () => {
+    withIntl(<ConsentBar initial={null} />);
+    expect(screen.getByRole('region').textContent).not.toMatch(/campaign link/);
+    cleanup();
+    for (const analytics of [false, true]) {
+      withIntl(<ConsentBar initial={null} analyticsAvailable={analytics} campaignsAvailable />);
+      for (const form of ['.consent-long', '.consent-short'])
+        // Named after the words that ask, never as something done anyway.
+        expect(document.querySelector(form)?.textContent).toMatch(
+          /(With your permission|if you agree).*campaign link/,
+        );
+      cleanup();
+    }
+  });
+
+  it.each([
+    ['Accept all', 'v2.p1.a0.c1', true],
+    ['Necessary only', 'v2.p0.a0.c0', false],
+  ])('%s decides about the link the buyer came by', async (name, value, remembered) => {
+    window.history.replaceState(null, '', '/offers?cl=eid-bread');
+    withIntl(<ConsentBar initial={null} campaignsAvailable />);
+    expect(window.location.search).toBe('');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name }));
+      await Promise.resolve();
+    });
+    expect(jar.set).toHaveBeenCalledWith('sf-consent', value, expect.anything());
+    if (remembered) {
+      expect(kept()?.[1]).toMatch(/^eid-bread\.\d{10}$/);
+      expect(kept()?.[2]).toMatchObject({ maxAge: 604800, httpOnly: true, secure: true });
+    } else expect(kept()).toBeUndefined();
+  });
+
+  it('has a switch of its own in the settings, off at first', async () => {
+    window.history.replaceState(null, '', '/cookies?cl=eid-bread');
+    takePendingLink();
+    withIntl(<CookieSettings initial={null} campaignsAvailable />);
+    const toggle = screen.getByRole<HTMLInputElement>('switch', { name: /Campaign links/ });
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save my choice' }));
+      await Promise.resolve();
+    });
+    expect(jar.set).toHaveBeenCalledWith('sf-consent', 'v2.p0.a0.c1', expect.anything());
+    expect(kept()?.[1]).toMatch(/^eid-bread\./);
+    cleanup();
+    withIntl(<CookieSettings initial={null} />);
+    expect(screen.queryByRole('switch', { name: /Campaign links/ })).toBeNull();
+  });
+
+  it('removes the remembered link when the buyer refuses, and keeps it otherwise', async () => {
+    jar.getAll.mockReturnValue([{ name: 'sf-campaign' }]);
+    await saveConsent(true, false, true);
+    expect(kept()).toBeUndefined();
+    await saveConsent(true, false, false);
+    expect(kept()).toEqual(['sf-campaign', '', expect.objectContaining({ maxAge: 0 })]);
+  });
+
+  it('remembers nothing with Global Privacy Control, a bad link or a Market that counts none', async () => {
+    await saveConsent(true, false, true, 'eid\r\nbread');
+    incoming.gpc = true;
+    await saveConsent(true, false, true, 'eid-bread');
+    incoming.gpc = false;
+    links.counting = false;
+    await saveConsent(true, false, true, 'eid-bread');
+    expect(jar.set).toHaveBeenLastCalledWith('sf-consent', 'v2.p1.a0', expect.anything());
+    expect(kept()).toBeUndefined();
   });
 });

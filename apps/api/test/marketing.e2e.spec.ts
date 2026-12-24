@@ -10,6 +10,7 @@ import { AddCampaignPartner } from '../src/modules/marketing/application/use-cas
 import { CreateCampaignLink } from '../src/modules/marketing/application/use-cases/create-campaign-link.use-case';
 import { EditCampaignLink } from '../src/modules/marketing/application/use-cases/edit-campaign-link.use-case';
 import { OpenCampaignLink } from '../src/modules/marketing/application/use-cases/open-campaign-link.use-case';
+import { ViewLinkCounting } from '../src/modules/marketing/application/use-cases/view-link-counting.use-case';
 import { RemoveCampaignLink } from '../src/modules/marketing/application/use-cases/remove-campaign-link.use-case';
 import { RemoveCampaignPartner } from '../src/modules/marketing/application/use-cases/remove-campaign-partner.use-case';
 import { RenameCampaignPartner } from '../src/modules/marketing/application/use-cases/rename-campaign-partner.use-case';
@@ -115,6 +116,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     ['partner-rename', RenameCampaignPartner],
     ['partner-remove', RemoveCampaignPartner],
     ['open', OpenCampaignLink],
+    ['counting', ViewLinkCounting],
   ] as const;
 
   let session: Record<string, string>;
@@ -382,6 +384,16 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     expect((await open({ ...input, visitor: 'x' })).status).toBe(400);
     next = err({ code: 'marketing.not-found' });
     expect((await open(input)).status).toBe(404);
+  });
+
+  it('tells anyone whether the Market counts links, and nothing else', async () => {
+    next = ok({ counting: true });
+    const answered = await request(app!.getHttpServer())
+      .get('/marketing/campaign-links/counting')
+      .set({ 'x-market-id': code, ...session });
+    expect([answered.status, answered.body]).toEqual([200, { counting: true }]);
+    expect(answered.headers['set-cookie']).toBeUndefined();
+    expect(calls).toEqual([{ name: 'counting', input: undefined, actor: 'anonymous' }]);
   });
 
   it('answers each refusal with its status and only codes, fields or the action', async () => {

@@ -88,9 +88,21 @@ refuses or pays anything, and no partner is paid automatically.
   and goes on. Read this line when the numbers look low.
 - **The link of a buyer** reaches checkout as the header `Campaign-Link: <slug>.<unix seconds>` on
   the card payment of an order. Only the site's own server sets it, from a cookie that exists only
-  for a buyer who agreed (the site's part comes with its own PR); it is checked again here (known
+  for a buyer who agreed (next point); it is checked again here (known
   link, the campaign ran when it was opened, 7 days). A buyer can forge their own header, which moves
   their own order in the statistics and nothing else.
+- **The buyer site** (`apps/web/src/campaign-link`): `/go/<slug>` asks the API for the page
+  (`POST marketing/campaign-links/open`) and answers a 302 to a path of the site; an unknown link or
+  an API that fails leads to the home page. Only a browser's own navigation counts (`Sec-Fetch-*`; a
+  prefetch, a bot or a browser without these headers does not). What is kept of the buyer depends on
+  their cookie choice: agreed, the cookie `sf-campaign` for 7 days (HttpOnly, the last link wins);
+  not asked yet, nothing is stored and the link travels as `?cl=`, which the page takes out of the
+  address into its memory until the bar is answered; refused, or Global Privacy Control, nothing.
+- **The question**: `sf-consent` gains a third part (`.c1` or `.c0`). The site reads
+  `GET marketing/campaign-links/counting` and asks only where it is true; there a buyer who chose
+  before is asked once more. Refusing later removes `sf-campaign`.
+- **Before the switch goes on**: name this cookie in the privacy policy page of the Market, and try
+  one order through a link on the real site.
 - **Switch**: Market config `marketing.campaignLinks.enabled`, off when absent (AU is off). Off,
   nothing is counted and no link is tied to an order; partner codes work, because the buyer typed
   them. The site asks for permission only while it is on (owner decision 24 Dec 2026: a separate
@@ -121,7 +133,7 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 `campaigns` (POST; GET, PATCH, DELETE `?expectedVersion=`; `/form-options`, `/:id/schedule`,
 `/:id/unschedule`, `/:id/end`, `/:id/promotions`), `calendar?from&to` (at most 400 days and 200 campaigns) and
 `occasions/:key/:year` (PUT); for PR 4.3 `campaigns/:id/links` (GET, POST), `campaigns/:id/partners`
-(POST), `campaign-links/:id` and `campaign-partners/:id` (PATCH, DELETE `?expectedVersion=`). Public:
+(POST), `campaign-links/:id` and `campaign-partners/:id` (PATCH, DELETE `?expectedVersion=`). Public: `campaign-links/counting` (GET) and
 `POST marketing/campaign-links/open`. All are `no-store`; logs hold codes only.
 
 ## Admin panel (`apps/admin/src/marketing`)

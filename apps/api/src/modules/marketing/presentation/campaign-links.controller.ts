@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Logger, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Logger, Post, Req, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -16,7 +16,12 @@ import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
 import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
 import { OpenCampaignLink } from '../application/use-cases/open-campaign-link.use-case';
-import { CampaignLinkOpenBody, CampaignLinkOpenRequest } from './campaign-link.dto';
+import { ViewLinkCounting } from '../application/use-cases/view-link-counting.use-case';
+import {
+  CampaignLinkCountingBody,
+  CampaignLinkOpenBody,
+  CampaignLinkOpenRequest,
+} from './campaign-link.dto';
 import { DOCS, bodyOf, noStore, settle } from './http-answers';
 
 /**
@@ -31,7 +36,27 @@ import { DOCS, bodyOf, noStore, settle } from './http-answers';
 export class CampaignLinksController {
   readonly #logger = new Logger('CampaignLinksController');
 
-  constructor(private readonly openLink: OpenCampaignLink) {}
+  constructor(
+    private readonly openLink: OpenCampaignLink,
+    private readonly viewCounting: ViewLinkCounting,
+  ) {}
+
+  @Get('counting')
+  @ApiOperation({
+    summary: 'Whether this Market counts campaign links (public)',
+    description: 'No session needed; the buyer site asks for permission only when it is true.',
+  })
+  @ApiOkResponse({ type: CampaignLinkCountingBody })
+  @ApiTooManyRequestsResponse({ description: 'request.throttled' })
+  async counting(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<CampaignLinkCountingBody> {
+    noStore(response);
+    const result = await this.viewCounting.execute(context, undefined);
+    const { counting } = settle(this.#logger, 'marketing.link-counting-route', context, result);
+    return { counting };
+  }
 
   @Post('open')
   @HttpCode(200)

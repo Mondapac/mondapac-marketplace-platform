@@ -49,6 +49,7 @@ import { RenameCampaignPartner } from './application/use-cases/rename-campaign-p
 import { ScheduleCampaign } from './application/use-cases/schedule-campaign.use-case';
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
+import { ViewLinkCounting } from './application/use-cases/view-link-counting.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.use-case';
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
@@ -146,7 +147,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RenameCampaignPartner,
       RemoveCampaignPartner,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
-    ...[OpenCampaignLink, RecordOrderSource].map((type) => ({
+    ...[OpenCampaignLink, RecordOrderSource, ViewLinkCounting].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, CAMPAIGN_LINK_REPOSITORY, MARKETING_POLICY, CLOCK],
       useFactory: (
