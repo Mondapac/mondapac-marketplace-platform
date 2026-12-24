@@ -136,8 +136,9 @@ the customers barrel.
   gives the claim back (`pending`, cancellable) and the request waits; (5)
   `identity.eraseCustomerAccount` with the request id (subject key destroyed, account row,
   credential, sessions and links deleted, audit `identity.account.erased` with `after.requestId`;
-  `already-erased` on a re-run); (6) `engagement.forgetAccount` and `reviews.detachAuthor`
-  (reviews and ratings stay as "Former customer"); (7) one unit deletes the account's
+  `already-erased` on a re-run); (6) `engagement.forgetAccount`, `reviews.detachAuthor`
+  (reviews and ratings stay as "Former customer"), catalog's `forgetDietReporter` and memberships'
+  `forgetBuyer` (the buyer club's counted orders); (7) one unit deletes the account's
   `customers.addresses` rows, closes the request `completed` (only from `executing`) and writes
   audit and event. A failing request is logged by class name and left `executing`; a later run
   repeats it once the claim is stale. Orders, tax invoices and payments stay (ids only).

@@ -195,6 +195,15 @@ class Facades {
       return Promise.resolve(this.catalogOk ? ok({ reports: 2 }) : err({ code: 'access.denied' }));
     },
   };
+  membershipsOk = true;
+  readonly memberships = {
+    forgetBuyer: (_context: CallContext, accountId: Id<'Account'>) => {
+      this.calls.push(`memberships.forget-buyer:${accountId}`);
+      return Promise.resolve(
+        this.membershipsOk ? ok({ orders: 3 }) : err({ code: 'access.denied' }),
+      );
+    },
+  };
   readonly engagement = {
     forgetAccount: (_context: CallContext, accountId: Id<'Account'>) => {
       this.calls.push(`engagement.forget:${accountId}`);
@@ -305,6 +314,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       engagement: facades.engagement,
       reviews: facades.reviews,
       catalog: facades.catalog,
+      memberships: facades.memberships,
       stepUp,
     };
   });
@@ -710,6 +720,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
         `engagement.forget:${BUYER}`,
         `reviews.detach:${BUYER}`,
         `catalog.forget-reporter:${BUYER}`,
+        `memberships.forget-buyer:${BUYER}`,
       ]);
       expect(await addresses.list(market, BUYER)).toEqual([]);
       expect(addresses.locked).toEqual([BUYER]);
@@ -765,6 +776,17 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       expect(rowsOf()[0]?.status).toBe('completed');
     });
 
+    it("a failed erasure of the buyer's counted club orders leaves the request executing", async () => {
+      await due();
+      facades.membershipsOk = false;
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      expect(rowsOf()[0]).toMatchObject({ status: 'executing' });
+      facades.membershipsOk = true;
+      staleClaim();
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+      expect(facades.calls.at(-1)).toBe(`memberships.forget-buyer:${BUYER}`);
+    });
+
     it("a failed erasure of the buyer's diet reports leaves the request executing", async () => {
       await due();
       await seedFood(BUYER);
@@ -776,7 +798,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       facades.catalogOk = true;
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
-      expect(facades.calls.at(-1)).toBe(`catalog.forget-reporter:${BUYER}`);
+      expect(facades.calls.at(-2)).toBe(`catalog.forget-reporter:${BUYER}`);
     });
 
     it('a failed lock-out of the sessions leaves the request executing and erases nothing', async () => {

@@ -48,6 +48,9 @@ describe.each(TEST_MARKETS)('the seller cashback adapters in market %s', (code) 
     refundedGoods: 234n,
     // 200 of the 234 by refunds that succeeded (a pending one may still fail).
     succeededRefundedGoods: 200n,
+    // The buyer club's amounts, which cashback never reads.
+    paidGoods: 9999n,
+    paidGoodsRefunds: [],
     exclusiveSeller: true,
     placedAt: T0,
     deliveredAt: T0.add({ hours: 30 }),
