@@ -143,6 +143,7 @@ describe('popup form', () => {
       draft: version,
       live: null,
       blockedFields: [],
+      offers: {},
       pending: false,
       versions: [],
     };
@@ -179,5 +180,21 @@ describe('popup form', () => {
     expect(mapped.fields.headline).toBe('length');
     expect(mapped.rows[form.pages[0]!.key]).toBe('format');
     expect(mapped.other).toEqual([{ path: 'something.else', code: 'weird' }]);
+  });
+
+  it('wants the offer named once a kind of offer is chosen', () => {
+    const of = (offer: PopupFormState['offer']) => validate(filled({ offer }), ZONE).fields.offer;
+    expect(of(null)).toBeUndefined();
+    expect(of({ kind: 'first-order' })).toBeUndefined();
+    expect(of({ kind: 'promotion', id: '' })).toBe('required');
+    expect(of({ kind: 'promotion', id: UUID })).toBeUndefined();
+    expect(of({ kind: 'product-special', productId: '' })).toBe('required');
+    expect(of({ kind: 'product-special', productId: UUID })).toBeUndefined();
+  });
+
+  it('puts a refusal of the offer on the offer', () => {
+    const mapped = mapProblems(filled(), [{ path: 'content.offer.productId', code: 'format' }]);
+    expect(mapped.fields.offer).toBe('format');
+    expect(mapped.other).toEqual([]);
   });
 });

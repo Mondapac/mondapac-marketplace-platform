@@ -2,13 +2,13 @@
 
 import { Button, SearchSelect, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useSelectLabels } from '../../attributes/select-labels.ts';
 import { PickedList } from './picked-list.tsx';
 import type { RowSource } from './picker-lookup.ts';
 
 /** The things a picker offers and names. */
-export type PickerKind = 'product' | 'brand' | 'category' | 'page' | 'store';
+export type PickerKind = 'product' | 'brand' | 'category' | 'page' | 'store' | 'offer' | 'area';
 
 /** Where a picker's rows come from: a list held whole, or a search of the server. */
 export interface PickerSource {
@@ -59,12 +59,14 @@ export interface PickerFieldProps {
   readonly shown?: number | undefined;
   /** For a caller that saves each change: the ticks arrive as one change when the list closes. */
   readonly commitOnClose?: boolean | undefined;
+  /** More of a pick, under its name in the list (not with `max` 1, which has no list). */
+  readonly rowBody?: ((id: string) => ReactNode) | undefined;
   /** The new picks, and how to name one of them. */
   readonly onChange: (ids: string[], nameOf: (id: string) => string) => void;
 }
 
 /**
- * Things an admin picks by name (products, brands, categories, pages or stores). A dropdown over the page offers
+ * Things an admin picks by name (products, brands, categories, pages, stores, offers or areas). A dropdown over the page offers
  * them and ticks several at once; the picks show under it, where they can be reordered (when
  * `ordered`) and removed. With `max` 1 the dropdown holds the one pick itself.
  */
@@ -81,6 +83,7 @@ export function PickerField({
   excludeIds,
   shown,
   commitOnClose = false,
+  rowBody,
   onChange,
 }: PickerFieldProps) {
   const t = useTranslations('picker');
@@ -253,6 +256,7 @@ export function PickerField({
           detailed={kind === 'page'}
           ordered={ordered}
           disabled={disabled}
+          {...(rowBody === undefined ? {} : { body: rowBody })}
           emptyFocus={picker}
           // While ticks wait, a row's button changes those.
           onChange={(next) => (draft === null ? change(next) : setDraft(next))}

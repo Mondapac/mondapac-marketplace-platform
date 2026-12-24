@@ -9,6 +9,7 @@ import {
   readTiming,
   showNow,
   targetingMatches,
+  type PopupAlignment,
   type PopupContent,
   type PopupFormat,
   type PopupTargeting,
@@ -54,6 +55,8 @@ export interface PublishedPopup {
   /** A site path from the allow-list in code. */
   readonly href: string;
   readonly dismissLabel: string | null;
+  /** Where the text of a top bar stands; always `center` for a modal. */
+  readonly alignment: PopupAlignment;
   readonly image: {
     readonly key: string;
     readonly alt: string;
@@ -117,6 +120,49 @@ function publishedImage(
           mobileSmallUrl: slideImagePath(marketId, id, 'mobile-small'),
         }
       : {}),
+  };
+}
+
+/**
+ * One popup in the public shape: its texts, picture paths, timing rules and the offer's own words.
+ * Also what the admin's preview answers, so the two never drift apart.
+ */
+export function publishedPopupOf(
+  deps: Pick<StorefrontDependencies, 'terms'>,
+  context: CallContext,
+  popup: {
+    readonly id: string;
+    readonly versionNo: number;
+    readonly format: PopupFormat;
+    readonly content: PopupContent;
+    readonly timing: PopupTiming;
+    readonly offer: PopupOfferFacts | null;
+    readonly library: ReadonlyMap<string, { readonly hasMobile: boolean }>;
+  },
+): PublishedPopup {
+  const { content, timing } = popup;
+  const written = popup.offer === null ? null : deps.terms.write(context, popup.offer);
+  return {
+    id: popup.id,
+    versionNo: popup.versionNo,
+    format: popup.format,
+    eyebrow: content.eyebrow,
+    headline: content.headline,
+    body: content.body,
+    ctaLabel: content.ctaLabel,
+    href: content.ctaPath,
+    dismissLabel: content.dismissLabel,
+    alignment: content.alignment,
+    image:
+      content.image === null
+        ? null
+        : publishedImage(context.market.marketId, content.image, popup.library),
+    trigger: timing.trigger,
+    delaySeconds: timing.delaySeconds,
+    restDays: timing.restDays,
+    maxViews: timing.maxViews,
+    offerText: written === null ? null : written.offerText,
+    terms: written === null ? null : written.terms,
   };
 }
 
@@ -237,30 +283,17 @@ async function readPublishedPopup(
           )
           .then((r) => (r.ok ? r.value : null));
   if (library === null) return ok(UNAVAILABLE);
-  const popups = chosen.map(({ candidate, offer }): PublishedPopup => {
-    const written = offer === null ? null : deps.terms.write(context, offer);
-    return {
+  const popups = chosen.map(({ candidate, offer }) =>
+    publishedPopupOf(deps, context, {
       id: candidate.record.id,
       versionNo: candidate.versionNo,
       format: candidate.record.format,
-      eyebrow: candidate.content.eyebrow,
-      headline: candidate.content.headline,
-      body: candidate.content.body,
-      ctaLabel: candidate.content.ctaLabel,
-      href: candidate.content.ctaPath,
-      dismissLabel: candidate.content.dismissLabel,
-      image:
-        candidate.content.image === null
-          ? null
-          : publishedImage(context.market.marketId, candidate.content.image, library),
-      trigger: candidate.timing.trigger,
-      delaySeconds: candidate.timing.delaySeconds,
-      restDays: candidate.timing.restDays,
-      maxViews: candidate.timing.maxViews,
-      offerText: written === null ? null : written.offerText,
-      terms: written === null ? null : written.terms,
-    };
-  });
+      content: candidate.content,
+      timing: candidate.timing,
+      offer,
+      library,
+    }),
+  );
   const withOffer = chosen.some(({ offer }) => offer !== null);
 
   const untilChange =

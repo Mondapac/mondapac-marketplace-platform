@@ -351,8 +351,9 @@ a platform migration and is registered as a future enhancement; the route uses t
 
 ### Popup offer link (PR 1b, 4 Dec 2026)
 
-A popup may advertise one offer: the Market's first-order discount or one platform promotion
-(`content.offer`: `{kind: 'first-order'}` or `{kind: 'promotion', id}`).
+A popup may advertise one offer: the Market's first-order discount, one platform promotion or, since
+popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-order'}`,
+`{kind: 'promotion', id}` or `{kind: 'product-special', productId}`).
 
 - `promotions` owns the facts: facade method `describeOffer` (use case `promotions.describe-offer`,
   anonymous) returns the public facts only (reward, cap, minimum spend, end, audience, `live`);
@@ -365,14 +366,42 @@ A popup may advertise one offer: the Market's first-order discount or one platfo
   whole draft, so `content.offer` is required there (`validation.failed`, `content.offer:required`
   when the key is absent); `null` means "no offer". Create may leave it out. The admin editor reads
   the offer from the draft and sends it back on every save, so a save no longer unlinks it.
-- Approval checks the offer once: missing, ended or unreadable refuses with
-  `storefront.popup-target-invalid` on `content.offer`.
+- Approval checks the offer once: missing, over (its end, its budget, a rejection) or unreadable
+  refuses with `storefront.popup-target-invalid` on `content.offer` (`not-found`, `ended`,
+  `unverifiable`). An offer that is held or has not started is accepted: the popup waits for it.
+  A product on special must also be live in the catalogue, like a product page target.
 - The public read shows an offer popup only while the offer is live; an unreadable offer hides the
   popup and keeps the answer out of every cache. The answer carries `offerText` ("$10 off") and
   `terms` ("First order only · Min. spend $35 · Ends 31 Dec 2026."), written by the server from
   the offer in the Market's locale and time zone, never edited by an admin. A popup can lag a change of its offer by up to about 40 seconds (30 s browser cache + 10 s in-process); the approval check and the hide-on-end rule are the real controls.
 - Not here: showing a first-order or returning-customer offer only to eligible visitors (needs the
   customer's orders and a non-public answer); registered as a future enhancement.
+
+### Offer picker (popup upgrade PR 2.2, 23 Dec 2026)
+
+- `GET storefront/admin/popups/offers?q=&offer=<key>` (use case `storefront.list-popup-offers`, popup
+  **edit** key; no promotions key needed) answers `{promotions: 'on'|'off'|'unavailable', firstOrder,
+  platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-special:<id>`.
+  `platform` holds the newest 100 matching platform promotions that need no code and are not over.
+- Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
+  `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
+  `first-order-off`, `tax-ruling`, `test-mode`), and `offerText` and `terms` as the buyer site
+  writes them. A popup's detail and every command answer carry the same for its draft and live
+  version in `offers`, so an admin with only the read key sees the linked offer too.
+- One source: the shared site offers of the sliders (`SITE_OFFERS`, `describeMany`). It gained `list`
+  and the option `includeTest`: without it a test promotion is `missing`, as for the sliders. All
+  reads run outside the storefront unit of work, because promotions and search open their own.
+- A live version whose offer is gone gets `attention: ['offer-missing']` (list badge "Offer no longer
+  exists", counted in Needs attention; banner in the editor). A silent owner never sets it.
+- Editor section **Offer**: None, First-order discount, Platform offer (searched by name), Product
+  special. The amount and terms are read-only; under them stands why buyers would not see the popup.
+  When the offers cannot be read the attached one is kept. With promotions off, None and a product
+  special stay available, because a special price does not depend on the promotions switch.
+- Rollback: code from before this PR cannot read a stored `product-special` offer and does not serve
+  that popup. Pause or change such popups before rolling back.
+- Future: the button of a product-special popup is set by hand
+  (`FE-20261223-popup-special-button-path`); a live popup whose offer has ended for good is not in
+  Needs attention yet (`FE-20261223-popup-ended-offer-attention`, for popup upgrade PR 3.6).
 
 ### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
 
@@ -500,8 +529,75 @@ and the page frame read only that. A new overlay must be added there, or it does
 - The editor of a saved popup has a Performance card: times shown, share that used the button and
   that closed it, share on phones, and a chart per day; last 14 UTC days against the 14 before.
   Before the first approval it says there are no numbers yet, without a read.
-- Preview (PR 2.3) must not report events. Register: `FE-20261223-popup-stats-beacon-limits`,
+- Preview (PR 2.3) reports no events. Register: `FE-20261223-popup-stats-beacon-limits`,
   `FE-20261203-promo-popup-order-attribution`.
+
+## Popup upgrade PR 2.3: preview on the buyer site (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-time link).
+
+- API: `POST storefront/admin/popups/preview` takes a saved version (`popupId`, `versionId`; key
+  `storefront.popup.read`) or the form as it stands (`draft`; key `storefront.popup.edit`, the checks
+  of a save, no version made), and `page` (home, a category or a product). It answers `url`,
+  `expiresAt` and `offer` (none, live, hidden, missing, unavailable). The link works once, for 10
+  minutes, and only while the admin's session and key last. `storefront.popup_previews` keeps the
+  token's SHA-256 only; an unsaved form's content leaves the table when the link is spent, and an
+  hourly job deletes expired rows. Audited as `storefront.popup.preview`, without token or text.
+- Site: `/popup-preview` spends the token (`POST storefront/popup-preview`), draws the real page and
+  shows the popup at once over it. Memory, schedule, targeting and other panels are ignored, no event
+  is counted, the button stays on the page and says where it leads. Never indexed, never cached;
+  only the panel's origins may frame it. The live popup is not fetched inside any frame.
+- Admin: Preview (editor header, list row menu, approval dialog) opens a window with the site in a
+  frame at 1280 or 390 px, scaled to fit; Show on, Show again and Open on site each ask for a new
+  link. It replaces the static side column. `PreviewModal` has a `sheet` layout for it.
+- Deployment: `/popup-preview` carries a token in its query, like the page and blog previews: strip
+  the query of these routes from infrastructure logs.
+- Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
+  landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
+
+## Popup upgrade PR 3.1: the new editor and top bar alignment (23 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 Dec on alignment.
+
+- `content.alignment` of a top bar is `center` (the default) or `start`, where a line starts: left in
+  English, right in Persian and Arabic. A save of a top bar must name it (`required`), so an old form
+  cannot reset it silently; a modal refuses `start` (`not-allowed-here`). Only `start` is stored and
+  only `start` is in the public answer, so versions saved before read as `center`.
+- Site: `start` moves the bar's text from 700px up; on a phone the text stands at the start in both
+  (`FE-20261223-popup-top-bar-center-phone`).
+- `/help/...` is now an allowed button path, for the Delivery notice template.
+- Rollback: older code cannot read a stored version with `alignment: start` or a `/help` path.
+- Admin: the editor is one file per section (`popup-section-*.tsx`) beside a section nav that marks
+  what is complete and what has an error. Send for approval is off while there are unsaved changes,
+  and says why. A new popup starts from a dialog: the format, and a template or a blank form. A
+  template never holds an amount, percentage or date; a number typed in a text gets a warning.
+- How often has presets (Gentle 1 view and 14 days, Normal 3 and 7, Persistent 5 and 3); they only
+  fill `maxViews` and `restDays`, and any other pair reads as Custom. No new field in the API.
+- Not here: pickers for categories, products and button paths (PR 3.2, below), "Until the offer ends"
+  and the order among live popups (PR 3.4).
+
+## Popup upgrade PR 3.2: pages, areas and the button picked by name (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API change, no migration.
+
+- **Where**: Every page, or Chosen pages: the home page, every category or product page, and single
+  categories and products from the shared `PickerField`, each with its name and path. A category that
+  is added includes its subcategories until that is turned off. The form still holds the API's rows
+  (`targeting.pages`, 1 to 10); `popup-pages.ts` reads and changes them, and their order is no change.
+- A wider choice (every page, every category page) takes the single ones it covers out; undoing it
+  before the page is left gives them back.
+- Stores and landing pages are not offered (Y5); what an old draft holds is listed and can only be
+  removed. PR 4.1 adds their pickers (`StorePickerField`, `PagePickerField`).
+- **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
+  `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
+  and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
+  `popup-form.ts`) to codes when it turns areas on.
+- **Summary sentence** (`PopupWhereSummary`): where buyers see the popup, on which devices and in which
+  areas, or why they would not see it. It names only pages the site serves.
+- **Button opens**: a page, a category, a product, or a typed address of this site. Only the path is
+  kept (`/c/<slug>`, `/p/<id>`; the site adds the product's name), and the kind is read back from it.
+  Pages come from `GET storefront/admin/link-pages`, which asks `storefront.mega-menu.edit`: a popup
+  editor without that key types the address (`FE-20261223-popup-button-pages-key`).
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

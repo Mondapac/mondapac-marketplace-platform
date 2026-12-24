@@ -18,10 +18,11 @@ import {
   type ExportFile,
   type SheetWriter,
 } from '../../../platform/list-export';
-import type { PopupStatus } from '../domain/popups';
+import { readContent, type PopupOfferRef, type PopupStatus } from '../domain/popups';
 import { MAX_POPUPS_LISTED, popupIdOf, summaryOf } from './popup-flow';
 import type { PopupSummaryView } from './popup-flow';
 import { adminOf } from './page-flow';
+import { popupOfferAnswers, withOfferAttention } from './popup-offer-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 // The admin popups list as a super list (john 15 Nov; PR 2 of the popup module): views by status
@@ -219,7 +220,11 @@ async function readAll(
   context: CallContext,
 ): Promise<Result<PopupSummaryView[], PopupListFailure>> {
   const now = deps.clock.now();
-  return deps.unitOfWork.run<PopupSummaryView[], PopupListFailure>(
+  interface Row {
+    readonly summary: PopupSummaryView;
+    readonly liveOffer: PopupOfferRef | null;
+  }
+  const read = await deps.unitOfWork.run<Row[], PopupListFailure>(
     context.market,
     async () => {
       const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
@@ -238,17 +243,26 @@ async function readAll(
         ),
       );
       return ok(
-        popups.map((popup) =>
-          summaryOf(
-            popup,
-            now,
-            popup.liveVersionId === null ? null : (lives.get(popup.liveVersionId) ?? null),
-          ),
-        ),
+        popups.map((popup) => {
+          const live =
+            popup.liveVersionId === null ? null : (lives.get(popup.liveVersionId) ?? null);
+          return {
+            summary: summaryOf(popup, now, live),
+            liveOffer: live === null ? null : (readContent(live.content)?.offer ?? null),
+          };
+        }),
       );
     },
     { readOnly: true },
   );
+  if (!read.ok) return read;
+  // The offers of all live versions in one read, after the unit: their owners open their own.
+  const answers = await popupOfferAnswers(
+    deps,
+    context,
+    read.value.map((row) => row.liveOffer),
+  );
+  return ok(read.value.map((row) => withOfferAttention(row.summary, row.liveOffer, answers, now)));
 }
 
 export interface PopupListPage extends ListPage<PopupSummaryView> {

@@ -3,6 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { STOREFRONT_POPUP_APPROVE } from '../../contracts/permissions';
 import { resumePopup } from '../popup-approval-flow';
 import type { PopupDetailView, PopupFailure } from '../popup-flow';
+import { withOffers } from '../popup-offer-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
 /** `storefront.resume-popup`: A platform admin resumes a paused popup (protected key). */
@@ -24,6 +25,6 @@ export class ResumeStorefrontPopup extends UseCase<
   }
 
   protected handle(context: CallContext, input: { readonly popup: unknown }) {
-    return resumePopup(this.deps, context, input);
+    return withOffers(this.deps, context, resumePopup(this.deps, context, input));
   }
 }
