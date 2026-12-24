@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Logger, Param, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiExtraModels,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -8,6 +9,7 @@ import {
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
@@ -15,7 +17,7 @@ import { Call } from '../../../platform/call-context/call-context.decorator';
 import { RoutePopulation } from '../../../platform/call-context/route-population.decorator';
 import { PublicBrandQuery } from '../application/use-cases/public-brand.use-case';
 import { PublicBrandsAzQuery } from '../application/use-cases/public-brands-az.use-case';
-import { PublicBrandAzBody, PublicBrandBody } from './brand.dto';
+import { PublicBrandAzBody, PublicBrandBody, PublicBrandRedirectBody } from './brand.dto';
 import { fail } from './http-answers';
 import { ApiErrorBody } from './platform-product.dto';
 
@@ -35,7 +37,7 @@ const noQuery = (query: Record<string, unknown>): void => {
  * The public brand pages (catalog brand package; storefront B5): a brand by slug with its live
  * product count, and the A to Z list. No session is read; the Market is the request's. In the
  * default per-origin rate-limit class. `no-store`, like the category tree: the count is read again on
- * every call. Only ACTIVE brands answer.
+ * every call. Only ACTIVE brands answer; a merged one answers where it went.
  */
 @ApiTags('catalog')
 @RoutePopulation('customer')
@@ -76,11 +78,20 @@ export class PublicBrandController {
     summary: 'A brand by slug (public)',
     description:
       'No session needed. An active brand with the number of its products that are live in the ' +
-      "request's Market (published, with an Offer on sale). A draft, an archived or an unknown " +
-      'slug is brand.not-found.',
+      "request's Market (published, with an Offer on sale). A brand merged into another answers " +
+      '{ redirectTo, permanent } instead: the active brand at the end of at most 5 merges. A draft, ' +
+      'an archived or an unknown slug is brand.not-found.',
   })
   @ApiParam({ name: 'slug', description: 'The brand slug, lower case words joined by hyphens.' })
-  @ApiOkResponse({ type: PublicBrandBody })
+  @ApiExtraModels(PublicBrandBody, PublicBrandRedirectBody)
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(PublicBrandBody) },
+        { $ref: getSchemaPath(PublicBrandRedirectBody) },
+      ],
+    },
+  })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiNotFoundResponse({ type: ApiErrorBody, description: 'brand.not-found' })
   @ApiTooManyRequestsResponse({ type: ApiErrorBody, description: 'request.throttled' })
@@ -89,10 +100,12 @@ export class PublicBrandController {
     @Call() context: CallContext,
     @Param('slug') slug: string,
     @Query() query: Record<string, unknown>,
-  ): Promise<PublicBrandBody> {
+  ): Promise<PublicBrandBody | PublicBrandRedirectBody> {
     noQuery(query);
     const result = await this.brandBySlug.execute(context, { slug });
-    if (result.ok) return JSON.parse(JSON.stringify(result.value)) as PublicBrandBody;
+    if (result.ok) {
+      return JSON.parse(JSON.stringify(result.value)) as PublicBrandBody | PublicBrandRedirectBody;
+    }
     throw this.refused('catalog.brand-refused', context, result.error.code);
   }
 

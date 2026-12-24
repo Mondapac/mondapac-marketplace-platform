@@ -5,6 +5,7 @@ import type {
   BrandEntry,
   BrandImage,
   BrandIndex,
+  BrandMove,
   BrandPage,
   StoreProducts,
 } from './types.ts';
@@ -147,6 +148,19 @@ export function brandOf(body: unknown, images: BrandImageSource = NO_BRAND_IMAGE
     ...(header === undefined ? {} : { header }),
     productCount,
   };
+}
+
+/** The API path of a brand by slug; the proxy and the page ask the same one, so they share it. */
+export const brandReadPath = (slug: string): string => `catalog/brands/${encodeURIComponent(slug)}`;
+
+/**
+ * Where the brand asked for as `slug` went, or null when the answer is no move: another slug,
+ * checked, never a URL and never the asked slug itself (which would loop).
+ */
+export function brandMoveOf(body: unknown, slug: string): BrandMove | null {
+  if (!isObject(body) || typeof body.permanent !== 'boolean') return null;
+  if (!isBrandSlug(body.redirectTo) || body.redirectTo === slug) return null;
+  return { movedTo: body.redirectTo, permanent: body.permanent };
 }
 
 /**
