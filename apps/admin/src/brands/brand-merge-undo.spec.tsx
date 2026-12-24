@@ -580,7 +580,7 @@ describe('the page of a merged or archived brand', () => {
     expect(screen.getByText('This brand is archived. Restore it to change it.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Restore…' }));
     const dialog = screen.getByRole('dialog', { name: 'Restore Al-Noor Foods?' });
-    expect(within(dialog).getByText(/is active again/)).toBeTruthy();
+    expect(within(dialog).getByText(/will be active again/)).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Restore brand' }));
     await expectToast('Al-Noor Foods restored. 14 typed names wait in Unlinked names.');
     expect(posts()[0]?.[2]).toEqual({ version: 5 });
