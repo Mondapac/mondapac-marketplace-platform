@@ -22,6 +22,9 @@ import { parsePostContent, type PostKind } from '../src/modules/blog/domain/cont
 import { ORIGIN_RESERVE_LIMITS } from '../src/modules/inventory/domain/rate-limits';
 import { parsePostSlug } from '../src/modules/blog/domain/slug';
 import { parseCategory } from '../src/modules/blog/domain/taxonomy';
+import { REVIEWS_MODERATE_STEP_UP } from '../src/modules/reviews/contracts/step-up';
+import { PUBLISH_REASON_CODES, statusAfter } from '../src/modules/reviews/domain/moderation';
+import { FAST_DELIVERY_SIGNAL } from '../src/modules/reviews/domain/seller-overlap';
 import { parseNewPage } from '../src/modules/storefront/domain/page-settings';
 import {
   addPlacement,
@@ -1477,5 +1480,51 @@ describe('the ops-data orders pack and the stock hold limit', () => {
       console.log(waited.status, refused.status, calls);
       server.close();`);
     expect(answer.out.trim()).toBe('200 429 3');
+  });
+});
+
+describe('the ops-data reviews pack and the fast-delivery check', () => {
+  it('publishes only what waits for a fast delivery, with a code for each review', () => {
+    const answer = run(`
+      import { FAST_DELIVERY_SIGNAL, publishFastDeliveries } from './scripts/ops-data/packs/reviews.mjs';
+      const reviews = {
+        fast: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL] },
+        words: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL, 'repeated-text'] },
+        live: { status: 'published', signalCodes: [FAST_DELIVERY_SIGNAL] },
+        fastToo: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL] },
+      };
+      const calls = [];
+      const moderator = (name, secret) => ({
+        secret,
+        session: {
+          ok: async (method, path, body) => {
+            const [id, action] = path.split('/').slice(4);
+            if (method === 'GET') return reviews[id];
+            calls.push([name, action, id, body.reasonCode].join(' '));
+          },
+          request: async (method, path, body) => {
+            calls.push([name, body.actionKey].join(' '));
+            return { status: 200 };
+          },
+        },
+      });
+      const published = await publishFastDeliveries({
+        moderators: [moderator('one', 'JBSWY3DPEHPK3PXP'), moderator('two', 'KRSXG5CTMVRXEZLU')],
+        reviewIds: Object.keys(reviews),
+        log: () => {},
+      });
+      console.log(JSON.stringify({ signal: FAST_DELIVERY_SIGNAL, published, calls }));`);
+    expect(JSON.parse(answer.out)).toEqual({
+      signal: FAST_DELIVERY_SIGNAL,
+      published: 2,
+      calls: [
+        `one ${REVIEWS_MODERATE_STEP_UP}`,
+        'one publish fast checked-ok',
+        `two ${REVIEWS_MODERATE_STEP_UP}`,
+        'two publish fastToo checked-ok',
+      ],
+    });
+    expect(statusAfter('publish', 'held')).toBe('published');
+    expect(PUBLISH_REASON_CODES).toContain('checked-ok');
   });
 });

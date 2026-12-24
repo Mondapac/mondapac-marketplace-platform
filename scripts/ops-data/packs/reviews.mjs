@@ -1,8 +1,9 @@
 // Pack "reviews" (reviews v2, phase 0): switches buyer reviews on for the Market and writes the
 // scenario's reviews through the same API the buyer site and the seller panel use: product reviews
-// with and without text, one held for a moderator (a spam signal of the Market's auto checks), seller
-// ratings (one "did not arrive OK"), store replies, a store's report and other buyers' helpful
-// votes. Only collected orders are reviewed: a buyer may review only what they received.
+// with and without text, one held for a moderator (a spam signal of the Market's auto checks; those
+// held only for the loader's own fast delivery are published by the admins), seller ratings (one
+// "did not arrive OK"), store replies, a store's report and other buyers' helpful votes. Only
+// collected orders are reviewed: a buyer may review only what they received.
 //
 // The switch is the live Market setting `reviews-status` (no row means off): the platform admin
 // moves it to `on` on Settings › Reviews with a fresh two-step code (`settings.reviews.change`), as
@@ -39,6 +40,36 @@ export async function switchReviewsOn({ admin, reviewer, secret, log }) {
   const after = statusOf(await admin.ok('GET', SETTINGS));
   if (after?.value !== 'on') throw new Error(`reviews did not turn on (status ${after?.value})`);
   log('  reviews switched on for the Market');
+}
+
+/** The signal of an order collected within five minutes of its payment (reviews v2 phase 4). */
+export const FAST_DELIVERY_SIGNAL = 'delivered-too-fast';
+
+/**
+ * Publishes the reviews that wait for a moderator only because the loader collects an order within
+ * moments of paying for it; a review held for its words stays held. Each action spends its own
+ * two-step code and a code lives 30 seconds, so the two admins take turns. Answers how many.
+ */
+export async function publishFastDeliveries({ moderators, reviewIds, log }) {
+  let published = 0;
+  for (const id of reviewIds) {
+    const { session, secret } = moderators[published % moderators.length];
+    const path = `/reviews/admin/moderation/${id}`;
+    const review = await session.ok('GET', path);
+    if (review.status !== 'held') continue;
+    if (review.signalCodes.some((code) => code !== FAST_DELIVERY_SIGNAL)) continue;
+    if (published === 0)
+      log('  publishing the reviews held for a fast delivery (a two-step code each, some minutes)');
+    const verified = await session.request('POST', '/identity/admin/step-up/verify', {
+      actionKey: 'reviews.review.moderate',
+      code: await freshCode(secret),
+    });
+    if (verified.status >= 300)
+      throw new Error(`step-up: ${verified.status} ${JSON.stringify(verified.body)}`);
+    await session.ok('POST', `${path}/publish`, { reasonCode: 'checked-ok' });
+    published += 1;
+  }
+  return published;
 }
 
 /** The scenario's orders that were collected (only those can be reviewed). */
@@ -152,6 +183,17 @@ export async function reviewsPack({
     }
   }
   save();
+
+  // A held review takes no reply, report or vote.
+  const checked = await publishFastDeliveries({
+    moderators: [
+      { session: reviewer, secret: state.reviewer.secret },
+      { session: admin, secret: state.admin.secret },
+    ],
+    reviewIds: Object.values(done.ids),
+    log,
+  });
+  if (checked > 0) log(`  ${checked} reviews checked and published by the admins`);
 
   // Store replies and reports, as the store's owner in the seller panel.
   const store = (key) => {
