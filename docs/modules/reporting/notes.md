@@ -374,7 +374,11 @@ check and the nightly match compare exactly those kinds.
   comparing it with a `refund-sale`.
 - **Read ordering first, the ledger second.** Ordering marks a sale or refund only after its rows are
   written, so what is marked has its rows. A refund that succeeds between the two reads can have rows
-  and be absent from the facts: leave out a `refund-sale` whose `sourceId` is not a refund read.
+  and be absent from the facts: leave out a `refund-sale` whose `sourceId` is not a refund read, and
+  the `refund-commission` of the same refund with it, or the commission comes out too low.
+- 100 orders can hold more than 100 seller orders: split the ledger read into batches of 100.
+- A line placed before its tax was recorded has `goods.tax` 0. Where tax comes on top of the price its
+  `goods.amount` is short by that tax too: do not take it as known.
 - `ledgerRecordedAt` is also set on a refund with nothing to post, such as one the platform bears.
 
 **Gaps in the events, for PR 2.2.** `commission-payouts.ledger-recorded.v1` alone does not tell
@@ -392,7 +396,9 @@ reporting that an order stopped waiting:
 
 Proposed there: ordering publishes an ids-only event in the unit that marks a seller order or a
 refund; commission-payouts publishes `ledger-recorded` with a new cause for a dispute decision; the
-nightly check reads every order still waiting again, whatever its age.
+nightly check reads every order still waiting again, whatever its age. The cause is a closed list in
+the event: check that a worker of the older release does not refuse the new one during a deploy, or
+give the dispute decision an event of its own.
 
 ## Event worker and nightly reconcile (PR 10b)
 

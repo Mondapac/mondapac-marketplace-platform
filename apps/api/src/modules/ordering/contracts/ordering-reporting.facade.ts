@@ -166,7 +166,11 @@ export interface NetRevenueLine {
   /** The same line id as in the refunds here and in commission-payouts' rows. */
   readonly orderLineId: Id<'OrderLine'>;
   readonly quantity: number;
-  /** What the buyer was charged for the line: after its discount, tax included. */
+  /**
+   * What the buyer was charged for the line: after its discount, tax included. A line placed before
+   * its tax was recorded has tax 0 here, so where tax comes on top its amount is short by it: such
+   * a line is not a known figure.
+   */
   readonly goods: ReportAmount;
   /**
    * Whether the line's price includes its tax. It is the basis of `platformDiscount` and of the
