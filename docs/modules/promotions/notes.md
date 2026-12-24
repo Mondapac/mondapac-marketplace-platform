@@ -692,8 +692,6 @@ a reward, a budget or a funding split.
 - Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
   the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
   opt-ins; the dialog says so before saving.
-- Left for the next part: Approve and Reject with the review queue (PR 0.5). Their places are marked
-  in the code.
 
 ## Admin promotion form and test cart (marketing plan PR 0.4, 2026-12-24)
 
@@ -722,6 +720,29 @@ a reward, a budget or a funding split.
   follow promotions (PR 2.5). Take the line out there.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
+## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
+
+- Panel: Catalogue requests › Promotions (`/review?type=promotion`, `apps/admin/src/promotions/review`),
+  for `promotions.promotion.manage` (no new permission). The tab shows only where promotions are on:
+  the count route answers 404 while they are off. The same review panel opens from the row menu of
+  Marketing › Promotions and from the page of a promotion, through `openReviewId`.
+- Super list routes, read only: `GET promotions/admin/reviews/list`, `/list/counts`, `/list/export`
+  (`review-list-flow.ts`); one entry with its products and the seller's history:
+  `GET promotions/admin/reviews/:id`. Saved filters: list key `admin.promotions.reviews`.
+- **Rejection reason.** `PUT promotions/admin/reviews/:id` with `REJECT` takes `rejectionReason`
+  (`MISLEADING`, `DISCOUNT_TOO_HIGH`, `WRONG_PRODUCTS`, `NAME_OR_TEXT`, `OTHER`) and
+  `rejectionNote` (500 characters at most, required with `OTHER`). Both are stored on the review
+  entry (migration `20261225111000`), answered to managers and to the seller, whose
+  discount page shows them. The audit record holds the reason, never the note.
+- A decision is made on the version the admin saw (`promotionVersion`): when the seller changed the
+  promotion meanwhile nothing is decided and the panel asks to reload. A rejected promotion never
+  comes back; the dialog says so. Pause keeps the entry open.
+- Bulk Approve sends one request for each ticked row of the page, each on the version the list
+  showed, and names the ones that were not approved. Reject is one at a time, because the seller is
+  told why.
+- Not shown yet: the products' prices before and after, and how long the price before was charged
+  (`FE-20261224-promotion-review-product-prices`). Work queue and dashboard counts are PR 0.8.
+
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
 
 - **What was wrong.** Checkout has quoted and redeemed under the buyer's own context since package
@@ -737,6 +758,30 @@ a reward, a budget or a funding split.
   does not wait for it. The buyer sees an amount, never the group, the promotion or its name.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
+
+## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
+
+- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+  form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
+  While promotions are off in the Market the page says so.
+- Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
+  CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
+  Settings > Exclusive perks.
+- Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
+  `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
+  `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
+- "You receive": `POST promotions/seller/preview` prices a sample sale with the draft alone through
+  the same engine as the cart, and takes this seller's own commission rate off. It saves nothing.
+- Approval (R4): the form says before a save that a new seller's discount, or a percentage above the
+  Market's threshold, waits for approval. A fixed amount has no percentage: until an admin has
+  reviewed it the engine holds it to the threshold, and the form and the sample say so.
+- `PATCH promotions/seller/promotions/:id` takes `expectedUpdatedAt`, as the admin route does.
+- What an admin paused stays paused (`pausedBy` ADMIN) through every edit of the seller. Before this
+  PR an edit above the approval threshold and a second one below it put it on sale again.
+- `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
+  form can name the products of a saved discount.
+- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
+  (`discounts.form.summary.cart-only` and the help text of `discounts`).
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 

@@ -74,7 +74,7 @@ export const adminNav: NavConfig = {
       labelKey: 'nav.review-queue',
       href: '/review',
       group: 'inbox',
-      anyOf: ['catalog.product.view'],
+      anyOf: ['catalog.product.view', 'promotions.promotion.manage'],
       badgeSource: 'inbox-review-queue',
     },
     {

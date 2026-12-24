@@ -1224,7 +1224,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'promotions.promotion_reviews': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'opened_at', 'reason', 'status'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'opened_at',
+        'reason',
+        'rejection_note',
+        'rejection_reason',
+        'status',
+      ],
     },
     'promotions.first_order_settings': {
       table: ['INSERT', 'SELECT'],

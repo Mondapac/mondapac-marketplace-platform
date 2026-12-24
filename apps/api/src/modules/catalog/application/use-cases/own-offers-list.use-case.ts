@@ -70,9 +70,10 @@ const LIST_KEYS = new Set<string>([
   'pageSize',
   'paging',
   'offerIds',
+  'productIds',
 ]);
 
-/** At most this many Offers one list call may name (`offerIds`, a page of 100). */
+/** At most this many ids one list call may name (`offerIds`, `productIds`: a page of 100). */
 export const OWN_OFFER_LIST_MAX_IDS = 100;
 
 export interface OwnOffersListInput {
@@ -97,6 +98,11 @@ export interface OwnOffersListInput {
    * seller's listed Offers is simply absent.
    */
   readonly offerIds?: unknown;
+  /**
+   * Only the Offers on these products (comma-separated ids, at most 100; the seller's discount form
+   * names its chosen products). Same rules as `offerIds`: only the seller's own Offers answer.
+   */
+  readonly productIds?: unknown;
 }
 
 export interface OwnOffersListOutput {
@@ -169,6 +175,7 @@ export function offerFilterOf(
   q: Pick<ParsedOfferListQuery, 'view' | 'status' | 'listed' | 'text'>,
   locale: string,
   offerIds: OwnOffersFilter['offerIds'] = null,
+  productIds: OwnOffersFilter['productIds'] = null,
 ): OwnOffersFilter {
   return {
     statuses: VIEW_STATUSES[q.view].filter((status) => q.status === null || status === q.status),
@@ -176,6 +183,7 @@ export function offerFilterOf(
     text: q.text,
     locale,
     offerIds,
+    productIds,
   };
 }
 
@@ -245,7 +253,7 @@ export class OwnOffersList extends UseCase<
     } catch {
       return err({ code: 'access.unavailable' });
     }
-    const filter = offerFilterOf(q, locale, q.offerIds);
+    const filter = offerFilterOf(q, locale, q.offerIds, q.productIds);
     const window = pageWindow(q);
     const read = await this.deps.unitOfWork.run(
       market,
@@ -379,6 +387,7 @@ interface ParsedOfferListQuery {
   readonly pageSize: number;
   readonly paging: ListPagingMode;
   readonly offerIds: readonly Id<'Offer'>[] | null;
+  readonly productIds: readonly Id<'Product'>[] | null;
 }
 
 const absent = (value: unknown): boolean => value === undefined || value === null || value === '';
@@ -444,23 +453,38 @@ export function parseOfferListQuery(
   if ((paged.value.page - 1) * paged.value.pageSize >= MAX_OWN_OFFER_ROWS) {
     return invalid('page', 'range');
   }
-  let offerIds: readonly Id<'Offer'>[] | null = null;
-  if (!absent(record['offerIds'])) {
-    const raw = record['offerIds'];
-    if (typeof raw !== 'string') return invalid('offerIds', 'type');
-    const parsed = parseExportIds(raw, OWN_OFFER_LIST_MAX_IDS, (part) => {
-      const id = parseId<'Offer'>(part);
-      return id !== null && id.ok ? id.value : null;
-    });
-    if (!parsed.ok) {
-      return invalid(
-        'offerIds',
-        parsed.error.code === 'validation.failed'
-          ? (parsed.error.fields[0]?.code ?? 'format')
-          : 'range',
-      );
-    }
-    offerIds = parsed.value;
-  }
-  return ok({ view, text, status, listed, ...paged.value, offerIds });
+  const offerIds = idList<'Offer'>(record, 'offerIds');
+  if (!offerIds.ok) return offerIds;
+  const productIds = idList<'Product'>(record, 'productIds');
+  if (!productIds.ok) return productIds;
+  return ok({
+    view,
+    text,
+    status,
+    listed,
+    ...paged.value,
+    offerIds: offerIds.value,
+    productIds: productIds.value,
+  });
+}
+
+/** The ids of `offerIds` or `productIds`; null when the key is not sent. */
+function idList<K extends 'Offer' | 'Product'>(
+  record: Record<string, unknown>,
+  key: 'offerIds' | 'productIds',
+): Result<readonly Id<K>[] | null, ValidationFailure> {
+  const raw = record[key];
+  if (absent(raw)) return ok(null);
+  if (typeof raw !== 'string') return invalid(key, 'type');
+  const parsed = parseExportIds(raw, OWN_OFFER_LIST_MAX_IDS, (part) => {
+    const id = parseId<K>(part);
+    return id !== null && id.ok ? id.value : null;
+  });
+  if (parsed.ok) return ok(parsed.value);
+  return invalid(
+    key,
+    parsed.error.code === 'validation.failed'
+      ? (parsed.error.fields[0]?.code ?? 'format')
+      : 'range',
+  );
 }
