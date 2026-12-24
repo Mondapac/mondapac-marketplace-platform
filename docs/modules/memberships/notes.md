@@ -68,7 +68,7 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   an older version (`based_on_number`): the publish step must say so.
 - Library: `domain/library/conditions.ts` and `benefits.ts`. A piece names its fields; the admin form
   is drawn from them (`GET memberships/admin/library`) and `domain/draft-content.ts` checks a value
-  with them. Only the two entitlements of M1 are `available`; a `planned` piece may sit in a draft.
+  with them. The two entitlements of M1 and the two order conditions are `available`; a `planned` piece may sit in a draft.
   A PR that makes a piece work sets it to `available`.
 - Admin routes `memberships/admin/...`: `programs`, `programs/:programId`, `library` (key
   `memberships.plan.view`); `POST programs`, `POST programs/:programId/plans`, `PUT
