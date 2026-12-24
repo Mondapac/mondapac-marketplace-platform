@@ -39,6 +39,18 @@ async function closing(page) {
   await page.getByLabel('Last day').fill('2027-01-04');
   await page.getByText('MP-10482-A').waitFor();
 }
+async function refusedClosing(page) {
+  await closing(page);
+  await page.getByLabel(/^Message for buyers/).fill('Certified halal, back on Monday');
+  await page.getByRole('checkbox', { name: /finish or reject/ }).check();
+  await page.getByRole('button', { name: 'Close for 5 days' }).click();
+  await page.getByRole('alert').waitFor();
+}
+async function unreadOrders(page) {
+  await page.getByRole('button', { name: 'Close for days' }).click();
+  await page.getByLabel('Last day').fill('2027-01-04');
+  await page.getByRole('button', { name: 'Try again' }).waitFor();
+}
 // name, scenario, what to do first, whole page or the window only.
 const views = [
   ['own', 'own', still, true],
@@ -49,6 +61,9 @@ const views = [
   ['special-day', 'own', press(/^Edit Ramadan hours/), false],
   ['copy', 'own', press('Copy to other days'), false],
   ['closing', 'own', closing, false],
+  ['closing-refused', 'own', refusedClosing, false],
+  ['closing-unread', 'unread', unreadOrders, false],
+  ['closed-now', 'now', still, true],
   ['remove', 'own', press(/^Remove Nowruz/), false],
 ];
 const only = process.argv[3]?.split(',');

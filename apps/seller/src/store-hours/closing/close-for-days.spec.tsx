@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { agree } from '../../../test/confirm-question.ts';
 import messages from '../../../messages/en.json';
@@ -20,6 +21,7 @@ import {
 
 const call = vi.mocked(callApi);
 const TODAY = '2027-01-04';
+const LIMITS = { periodsPerDayMax: 4, specialDaysMax: 60, daysAheadMax: 400, closedDaysMax: 14 };
 const CLOSING: StoreClosing = {
   id: 'closing-1',
   firstDate: '2027-01-08',
@@ -46,6 +48,7 @@ const refused = (failure: object) => ({ ok: false, failure }) as never;
 const sent = (path: string) =>
   call.mock.calls.filter((one) => one[1] === path).map((one) => one[2]);
 
+const MESSAGE = 'Message for buyers (optional)';
 const onChange = vi.fn();
 const mount = (closing: StoreClosing | null = null, over: object = {}) =>
   render(
@@ -55,7 +58,7 @@ const mount = (closing: StoreClosing | null = null, over: object = {}) =>
         readable
         today={TODAY}
         zone="Pacific/Auckland"
-        limits={{ periodsPerDayMax: 4, specialDaysMax: 60, daysAheadMax: 400, closedDaysMax: 14 }}
+        limits={LIMITS}
         canClose
         csrfToken="csrf"
         onChange={onChange}
@@ -63,6 +66,22 @@ const mount = (closing: StoreClosing | null = null, over: object = {}) =>
       />
     </NextIntlClientProvider>,
   );
+/** The card with the page's part: it shows the closing it was told of. */
+function Page({ first }: { readonly first: StoreClosing }) {
+  const [closing, setClosing] = useState<StoreClosing | null>(first);
+  return (
+    <CloseForDays
+      closing={closing}
+      readable
+      today={TODAY}
+      zone="Pacific/Auckland"
+      limits={LIMITS}
+      canClose
+      csrfToken="csrf"
+      onChange={setClosing}
+    />
+  );
+}
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -85,7 +104,7 @@ describe('closing for days', () => {
     expect(button('Close for 3 days').disabled).toBe(true);
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'I will finish or reject these orders' }));
-    type('Message for buyers', ' Back soon ');
+    type(MESSAGE, ' Back soon ');
     call.mockResolvedValueOnce(ok({ closedDays: CLOSING }));
     fireEvent.click(button('Close for 3 days'));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(CLOSING));
@@ -129,6 +148,54 @@ describe('closing for days', () => {
     type('Last day', '2027-01-13');
     expect(await screen.findByText(/Too little open time/)).toBeTruthy();
     expect(button('Close for 2 days').disabled).toBe(true);
+    expect(screen.getByLabelText('Last day').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('says a first day in the past at the first day', () => {
+    mount();
+    fireEvent.click(button('Close for days'));
+    type('First day', '2027-01-02');
+    type('Last day', '2027-01-06');
+    expect(screen.getByRole('alert').textContent).toBe('Choose today or a later day.');
+    expect(screen.getByLabelText('First day').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Last day').getAttribute('aria-invalid')).toBeNull();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('says a refused message at the message, until it is changed', async () => {
+    call.mockResolvedValueOnce(ok(preview([])));
+    mount();
+    fireEvent.click(button('Close for days'));
+    type('Last day', '2027-01-06');
+    type(MESSAGE, 'Halal certified');
+    await screen.findByText('You have no open orders on these days.');
+    call.mockResolvedValueOnce(
+      refused({
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'message', code: 'claim-term' }] },
+      }),
+    );
+    fireEvent.click(button('Close for 3 days'));
+    expect((await screen.findByRole('alert')).textContent).toContain("can't mention");
+    expect(screen.getByLabelText(MESSAGE).getAttribute('aria-invalid')).toBe('true');
+    type(MESSAGE, 'Back soon');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText(MESSAGE).getAttribute('aria-invalid')).toBeNull();
+    expect(button('Close for 3 days').disabled).toBe(false);
+  });
+
+  it('reads the orders again on Try again', async () => {
+    call.mockResolvedValueOnce(refused({ status: 503, code: 'sellers.unavailable' }));
+    call.mockResolvedValueOnce(ok(preview([ORDER])));
+    mount();
+    fireEvent.click(button('Close for days'));
+    type('Last day', '2027-01-06');
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement?.textContent).toContain('Checking your orders');
+    expect(await screen.findByText('MP-1-A')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });
 
@@ -143,6 +210,21 @@ describe('a closing that is set', () => {
     await agree('Cancel closing');
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(null));
     expect(sent(STATUS_END_PATH)).toEqual([{ id: 'closing-1' }]);
+  });
+
+  it.each([
+    [CLOSING, 'Cancel closing'],
+    [{ ...CLOSING, firstDate: '2027-01-02' }, 'Open again'],
+  ])('gives the focus to Close for days when it ends', async (first, name) => {
+    call.mockResolvedValue(ok({ closedDays: null }));
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
+        <Page first={first} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(button(name));
+    await agree(name);
+    await waitFor(() => expect(document.activeElement).toBe(button('Close for days')));
   });
 
   it('in force keeps its first day', () => {

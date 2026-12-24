@@ -84,7 +84,17 @@ const PREVIEW = {
   more: false,
   confirmation: 'x',
 };
-globalThis.fetch = () => Promise.resolve(new Response(JSON.stringify(PREVIEW)));
+const answer = (body: object, status = 200) =>
+  Promise.resolve(new Response(JSON.stringify(body), { status }));
+const REFUSED = {
+  code: 'validation.failed',
+  details: { fields: [{ path: 'message', code: 'claim-term' }] },
+};
+globalThis.fetch = (input) => {
+  if (scenario === 'unread') return answer({ code: 'sellers.unavailable' }, 503);
+  const path = input instanceof Request ? input.url : String(input);
+  return path.endsWith('/preview') ? answer(PREVIEW) : answer(REFUSED, 400);
+};
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone={ZONE}>
@@ -94,7 +104,14 @@ createRoot(document.getElementById('root')!).render(
         today="2026-12-28"
         csrfToken="tok"
         canEdit={scenario !== 'view'}
-        status={{ closedDays: scenario === 'view' ? CLOSING : null }}
+        status={{
+          closedDays:
+            scenario === 'view'
+              ? CLOSING
+              : scenario === 'now'
+                ? { ...CLOSING, firstDate: '2026-12-27' }
+                : null,
+        }}
         canClose={scenario !== 'view'}
       />
     </main>

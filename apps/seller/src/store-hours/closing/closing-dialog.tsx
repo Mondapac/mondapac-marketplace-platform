@@ -2,12 +2,12 @@
 
 import { Button, CheckboxRow, Dialog, TextField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
-import { callApi } from '../../api/client.ts';
+import { useEffect, useRef, useState } from 'react';
+import { callApi, type ApiFailure } from '../../api/client.ts';
 import { formatInZone } from '../../price/zone-time.ts';
 import { addDays, daysBetween, isDate } from '../hours.ts';
 import type { StoreHoursView } from '../types.ts';
-import { closingProblem } from './problems.ts';
+import { closingField, closingProblem, type ClosingField } from './problems.ts';
 import {
   CLOSING_PATH,
   CLOSING_PREVIEW_PATH,
@@ -21,6 +21,15 @@ import {
 
 /** A date being typed changes several times; the orders are asked for when it rests. */
 const REST_MS = 300;
+
+/** A refusal, at the field it is about or (null) below the form. */
+interface Problem {
+  readonly code: string;
+  readonly field: ClosingField | null;
+}
+const UNAVAILABLE: Problem = { code: 'unavailable', field: null };
+/** Problems of reading the orders that another try may solve. */
+const RETRY: readonly string[] = ['unavailable', 'throttled'];
 
 /**
  * Closes the store for some days: the dates, a line for buyers, and the open orders of those days,
@@ -51,27 +60,38 @@ export function ClosingDialog({
   const [message, setMessage] = useState(closing?.message ?? '');
   const [preview, setPreview] = useState<ClosingPreview | null>(null);
   const [agreed, setAgreed] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [saving, setSaving] = useState(false);
-  /** Counts the lists asked for again after the orders changed. */
+  /** Counts the lists asked for again: the orders changed, or the list could not be read. */
   const [round, setRound] = useState(0);
+  const orders = useRef<HTMLDivElement>(null);
   const running = closing !== null && closing.firstDate <= today;
   const furthest = addDays(today, limits.daysAheadMax);
 
   const complete = isDate(first) && isDate(last);
   const days = complete ? daysBetween(first, last) : 0;
-  const dateError = !complete
-    ? undefined
-    : days < 1
-      ? 'before-first'
-      : (!running && first < today) || last < today
-        ? 'past'
-        : last > furthest
-          ? 'too-far'
-          : days > limits.closedDaysMax
-            ? 'closed-too-long'
-            : undefined;
-  const ready = complete && dateError === undefined;
+  const firstError =
+    isDate(first) && !running && first < today ? 'past' : first > furthest ? 'too-far' : undefined;
+  const lastError =
+    !complete || firstError !== undefined
+      ? undefined
+      : days < 1
+        ? 'before-first'
+        : last < today
+          ? 'past'
+          : last > furthest
+            ? 'too-far'
+            : days > limits.closedDaysMax
+              ? 'closed-too-long'
+              : undefined;
+  const ready = complete && firstError === undefined && lastError === undefined;
+  /** What to say at one field: the dialog's own check first, then what the API refused. */
+  const errorAt = (field: ClosingField, own?: string) => {
+    const code = own ?? (problem?.field === field ? problem.code : undefined);
+    return code === undefined ? undefined : t(`error.${code}`, { max: limits.closedDaysMax });
+  };
+  const refuse = (failure: ApiFailure) =>
+    setProblem({ code: closingProblem(failure), field: closingField(failure) });
 
   useEffect(() => {
     setPreview(null);
@@ -89,10 +109,10 @@ export function ClosingDialog({
         if (stop.signal.aborted) return;
         if (answer.ok) {
           const found = closingPreviewOf(answer.body);
-          if (found === null) setProblem('unavailable');
+          if (found === null) setProblem(UNAVAILABLE);
           else setPreview(found);
         } else if (answer.failure.status === 401) window.location.assign('/session-ended');
-        else setProblem(closingProblem(answer.failure));
+        else refuse(answer.failure);
       });
     }, REST_MS);
     return () => {
@@ -122,7 +142,7 @@ export function ClosingDialog({
     setSaving(false);
     if (answer.ok) {
       const status = storeStatusOf(answer.body);
-      if (status === null) setProblem('unavailable');
+      if (status === null) setProblem(UNAVAILABLE);
       else onClosed(status.closedDays);
       return;
     }
@@ -130,9 +150,15 @@ export function ClosingDialog({
       window.location.assign('/session-ended');
       return;
     }
-    const code = closingProblem(answer.failure);
-    setProblem(code);
-    if (code === 'orders-changed') setRound((n) => n + 1);
+    refuse(answer.failure);
+    if (closingProblem(answer.failure) === 'orders-changed') setRound((n) => n + 1);
+  }
+
+  /** The button goes away with the problem, so the place of the list takes the focus. */
+  function retry() {
+    setProblem(null);
+    setRound((n) => n + 1);
+    orders.current?.focus();
   }
 
   const setDate = (set: (date: string) => void) => (date: string) => {
@@ -167,6 +193,8 @@ export function ClosingDialog({
             value={first}
             min={running ? undefined : today}
             max={furthest}
+            error={errorAt('firstDate', firstError)}
+            announceError
             onChange={(event) => setDate(setFirst)(event.target.value)}
           />
           <TextField
@@ -176,25 +204,32 @@ export function ClosingDialog({
             value={last}
             min={first === '' || first < today ? today : first}
             max={furthest}
-            error={
-              dateError === undefined
-                ? undefined
-                : t(`error.${dateError}`, { max: limits.closedDaysMax })
-            }
+            error={errorAt('lastDate', lastError)}
             announceError
             onChange={(event) => setDate(setLast)(event.target.value)}
           />
         </div>
         <TextField
           label={t('dialog.message')}
+          optionalLabel={t('dialog.optional')}
           help={t('dialog.message-help')}
           maxLength={MESSAGE_MAX}
           value={message}
-          onChange={(event) => setMessage(event.target.value)}
+          error={errorAt('message')}
+          announceError
+          onChange={(event) => {
+            if (problem?.field === 'message') setProblem(null);
+            setMessage(event.target.value);
+          }}
         />
-        <div aria-live="polite" className="flex flex-col gap-3 text-sm">
+        <div
+          ref={orders}
+          tabIndex={-1}
+          aria-live="polite"
+          className="flex flex-col gap-3 text-sm focus:outline-none"
+        >
           {preview === null ? (
-            problem === null && dateError === undefined ? (
+            problem === null && firstError === undefined && lastError === undefined ? (
               <p className="text-fg-muted">{t(ready ? 'dialog.checking' : 'dialog.check')}</p>
             ) : null
           ) : hasOrders ? (
@@ -211,10 +246,17 @@ export function ClosingDialog({
             onChange={(event) => setAgreed(event.target.checked)}
           />
         ) : null}
-        {problem === null ? null : (
-          <p role="alert" className="text-sm text-critical-fg">
-            {t(`error.${problem}`, { max: limits.closedDaysMax })}
-          </p>
+        {problem === null || problem.field !== null ? null : (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <p role="alert" className="text-critical-fg">
+              {t(`error.${problem.code}`, { max: limits.closedDaysMax })}
+            </p>
+            {preview === null && RETRY.includes(problem.code) ? (
+              <Button variant="secondary" onClick={retry}>
+                {t('dialog.retry')}
+              </Button>
+            ) : null}
+          </div>
         )}
       </div>
     </Dialog>

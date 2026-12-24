@@ -22,5 +22,16 @@ export function closingProblem(failure: ApiFailure): string {
   if (failure.status === 429) return 'throttled';
   if (failure.code !== 'validation.failed') return 'unavailable';
   const code = failure.details?.fields?.[0]?.code;
-  return code !== undefined && KNOWN.includes(code) ? code : 'check';
+  if (code !== undefined && KNOWN.includes(code)) return code;
+  return closingField(failure) === 'message' ? 'message' : 'check';
+}
+
+const FIELDS = ['firstDate', 'lastDate', 'message'] as const;
+export type ClosingField = (typeof FIELDS)[number];
+
+/** The field a refusal is about; null: none of the dialog's fields. */
+export function closingField(failure: ApiFailure): ClosingField | null {
+  if (failure.code !== 'validation.failed') return null;
+  const path = failure.details?.fields?.[0]?.path;
+  return FIELDS.find((field) => field === path) ?? null;
 }

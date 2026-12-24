@@ -2,7 +2,7 @@
 
 import { Badge, Button, SettingsSection, toast, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import type { StoreHoursView } from '../types.ts';
 import { useHoursWords } from '../wording.ts';
@@ -43,6 +43,14 @@ export function CloseForDays({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const ended = useRef(false);
+  // The button that ended the closing is gone with it: Close for days takes the focus.
+  useEffect(() => {
+    if (!ended.current || closing !== null) return;
+    ended.current = false;
+    card.current?.querySelector<HTMLElement>('[data-close-for-days]')?.focus();
+  }, [closing]);
   const when = closing !== null && closing.firstDate <= today ? 'now' : 'planned';
   const range =
     closing === null ? '' : words.range({ first: closing.firstDate, last: closing.lastDate });
@@ -57,12 +65,13 @@ export function CloseForDays({
       else setProblem(closingProblem(answer.failure));
       return;
     }
+    ended.current = true;
     onChange(storeStatusOf(answer.body)?.closedDays ?? null);
     toast.success(t(`ended-${when}`));
   }
 
   return (
-    <div id={CLOSED_FOR_DAYS_ID} className="scroll-mt-20">
+    <div ref={card} id={CLOSED_FOR_DAYS_ID} className="scroll-mt-20">
       <SettingsSection title={t('title')} description={t('help')}>
         <div className="flex flex-col gap-3 px-5 py-4 text-sm">
           {!readable ? (
@@ -89,7 +98,7 @@ export function CloseForDays({
           )}
           {readable && canClose ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => setOpen(true)}>
+              <Button variant="secondary" data-close-for-days onClick={() => setOpen(true)}>
                 {t(closing === null ? 'open' : 'change')}
               </Button>
               {closing === null ? null : (
