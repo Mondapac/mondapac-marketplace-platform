@@ -39,6 +39,7 @@ import {
 } from '../../../platform/call-context/route-population.decorator';
 import { ArchiveStorefrontSlider } from '../application/use-cases/archive-slider.use-case';
 import { CreateStorefrontSlider } from '../application/use-cases/create-slider.use-case';
+import { ListStorefrontSlideChoices } from '../application/use-cases/list-slide-choices.use-case';
 import { ListStorefrontSliders } from '../application/use-cases/list-sliders.use-case';
 import { ListStorefrontSliderPage } from '../application/use-cases/list-slider-page.use-case';
 import { CountStorefrontSliders } from '../application/use-cases/count-sliders.use-case';
@@ -256,6 +257,7 @@ export class AdminSliderController {
 
   constructor(
     private readonly list: ListStorefrontSliders,
+    private readonly choices: ListStorefrontSlideChoices,
     private readonly create: CreateStorefrontSlider,
     private readonly view: ViewStorefrontSlider,
     private readonly save: SaveStorefrontSliderDraft,
@@ -362,6 +364,26 @@ export class AdminSliderController {
       await this.counting.execute(context, { query: request.query }),
     );
     return { counts };
+  }
+
+  @Get('slide-choices')
+  @ApiOperation({
+    summary: 'Every slide of the sliders by name, for a picker (admin)',
+    description:
+      'Needs storefront.slide.read. The slides of the working copies; `words` is what an admin ' +
+      'knows the slide by, null for a picture without a description.',
+  })
+  @ApiOkResponse({ description: '{ items: [{ sliderId, sliderName, slideId, position, words }] }' })
+  @Refusals({ write: false })
+  async slideChoices(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    return {
+      items: this.answer(
+        'storefront.list-slide-choices-route',
+        context,
+        await this.choices.execute(context, undefined),
+      ),
+    };
   }
 
   @Get('schedule')

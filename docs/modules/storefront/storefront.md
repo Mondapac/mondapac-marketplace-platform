@@ -1758,3 +1758,14 @@ FE-20261223-storefront-brand-references-full-history (a panel warning for a skip
 The buyer's own level in the buyer club, on the account home, in the account menu and on
 `/account/club`. Nothing of it shows, and the page is a 404, while the club is off. The API, the parts
 and the rules are in docs/modules/memberships/notes.md, "The buyer's own club card".
+
+## Content of a marketing campaign (marketing plan PR 4.2, 24 Dec 2026)
+
+`STOREFRONT_CAMPAIGN_FACADE.contentOf(context, kind, refs)` tells `marketing` the state of landing
+pages, popups, slides and showcases linked to a campaign: name, status, own dates, whether a
+published page shows it (sliders and showcases) and the delivery areas of a popup. It runs as the
+caller with the read key of the kind and at most 50 pieces per call. An approved popup answers for
+its approved version, a published slide for its published one. `GET storefront/admin/sliders/slide-choices`
+(`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
+that follows an offer is judged by its slider and switch alone
+(FE-20261224-marketing-slide-offer-state).

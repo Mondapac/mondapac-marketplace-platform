@@ -255,6 +255,11 @@ import { RestoreStorefrontSlideVersion } from './application/use-cases/restore-s
 import { UpdateStorefrontSlideDraft } from './application/use-cases/update-slide-draft.use-case';
 import { ViewStorefrontSlide } from './application/use-cases/view-slide.use-case';
 import { ViewLiveShowcases } from './application/use-cases/view-live-showcases.use-case';
+import { DescribeCampaignPages } from './application/use-cases/describe-campaign-pages.use-case';
+import { DescribeCampaignPopups } from './application/use-cases/describe-campaign-popups.use-case';
+import { DescribeCampaignShowcases } from './application/use-cases/describe-campaign-showcases.use-case';
+import { DescribeCampaignSlides } from './application/use-cases/describe-campaign-slides.use-case';
+import { ListStorefrontSlideChoices } from './application/use-cases/list-slide-choices.use-case';
 import { ViewLivePopup } from './application/use-cases/view-live-popup.use-case';
 import { ViewLiveSlides } from './application/use-cases/view-live-slides.use-case';
 import { ViewLiveShowcasesSystem } from './application/use-cases/view-live-showcases-system.use-case';
@@ -303,7 +308,7 @@ import { UpdateStorefrontShowcaseDraft } from './application/use-cases/update-sh
 import { ViewStorefrontShowcase } from './application/use-cases/view-showcase.use-case';
 import { AdminShowcaseController } from './presentation/admin-showcase.controller';
 import { AdminPopupController } from './presentation/admin-popup.controller';
-import { STOREFRONT_FACADE, STOREFRONT_PERMISSIONS } from './contracts';
+import { STOREFRONT_CAMPAIGN_FACADE, STOREFRONT_FACADE, STOREFRONT_PERMISSIONS } from './contracts';
 import { STOREFRONT_AUDIT_ACTIONS } from './domain/audit';
 import { storefrontProviders } from './infrastructure/storefront-providers';
 import { AdminSlideController } from './presentation/admin-slide.controller';
@@ -320,6 +325,7 @@ import {
   PublicPopupPreviewController,
 } from './presentation/popup-preview.controller';
 import { PublicStorefrontController } from './presentation/public-storefront.controller';
+import { StorefrontCampaignFacadeImplementation } from './presentation/storefront-campaign.facade';
 import { StorefrontFacadeImplementation } from './presentation/storefront.facade';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: StorefrontDependencies) => U;
@@ -956,6 +962,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewLiveShowcasesSystem,
       ViewLiveSlides,
       ViewLivePopup,
+      DescribeCampaignPages,
+      DescribeCampaignPopups,
+      DescribeCampaignShowcases,
+      DescribeCampaignSlides,
+      ListStorefrontSlideChoices,
       LiveShowcasesToCheck,
       RecordShowcaseHealth,
       ListStorefrontSlideImages,
@@ -1247,7 +1258,22 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
           livePopup,
         }),
     },
+    {
+      provide: STOREFRONT_CAMPAIGN_FACADE,
+      inject: [
+        DescribeCampaignPages,
+        DescribeCampaignPopups,
+        DescribeCampaignSlides,
+        DescribeCampaignShowcases,
+      ],
+      useFactory: (
+        PAGE: DescribeCampaignPages,
+        POPUP: DescribeCampaignPopups,
+        SLIDE: DescribeCampaignSlides,
+        SHOWCASE: DescribeCampaignShowcases,
+      ) => new StorefrontCampaignFacadeImplementation({ PAGE, POPUP, SLIDE, SHOWCASE }),
+    },
   ],
-  exports: [STOREFRONT_FACADE, POPUP_OFFERS, SITE_OFFERS, POPUP_STATS],
+  exports: [STOREFRONT_FACADE, STOREFRONT_CAMPAIGN_FACADE, POPUP_OFFERS, SITE_OFFERS, POPUP_STATS],
 })
 export class StorefrontModule {}

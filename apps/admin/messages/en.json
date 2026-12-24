@@ -34260,6 +34260,24 @@
       "choose": "Choose a promotion…",
       "search": "Search promotions by name or code",
       "no-results": "No promotions found."
+    },
+    "popup": {
+      "add": "Add popups…",
+      "choose": "Choose a popup…",
+      "search": "Search popups by name",
+      "no-results": "No popups found."
+    },
+    "slide": {
+      "add": "Add slides…",
+      "choose": "Choose a slide…",
+      "search": "Search slides by words or slider",
+      "no-results": "No slides found."
+    },
+    "showcase": {
+      "add": "Add showcases…",
+      "choose": "Choose a showcase…",
+      "search": "Search showcases by name",
+      "no-results": "No showcases found."
     }
   },
   "mega-menu-settings": {
@@ -35247,7 +35265,8 @@
       "unschedule": "“{name}” is a draft again.",
       "end": "“{name}” has ended.",
       "delete": "“{name}” is deleted.",
-      "promotions": "The promotions of “{name}” are saved."
+      "promotions": "The promotions of “{name}” are saved.",
+      "content": "The site content of “{name}” is saved."
     },
     "list": {
       "no-access": "You do not have access to campaigns.",
@@ -35443,7 +35462,7 @@
         "body": "The campaign starts and ends by itself at its times. Its promotions follow their own dates.",
         "code": "A large budget asks for a fresh sign-in code.",
         "no-limit": "This campaign has no total limit, so a fresh sign-in code is needed.",
-        "not-ready": "{count, plural, one {# promotion is not ready.} other {# promotions are not ready.}} You can schedule now and fix this before the start.",
+        "not-ready": "{count, plural, one {# item in this campaign is not ready.} other {# items in this campaign are not ready.}} You can schedule now and fix this before the start.",
         "action": "Schedule campaign"
       },
       "unschedule": {
@@ -35458,7 +35477,7 @@
       },
       "delete": {
         "title": "Delete “{name}”?",
-        "body": "This cannot be undone. Its promotions stay and can join another campaign.",
+        "body": "This cannot be undone. Its promotions stay and can join another campaign. Its pages, popups, slides and showcases stay too.",
         "action": "Delete draft"
       },
       "promotions": {
@@ -35477,7 +35496,10 @@
         "promotions-unavailable": "Promotions can’t be read right now. Nothing was changed. Try again in a minute.",
         "end-passed": "The end of this campaign has passed. Edit it and choose a later end.",
         "not-usable": "One of these promotions can’t be used. Only the platform’s own promotions can join a campaign.",
-        "generic": "Something went wrong. Nothing was changed. Try again."
+        "generic": "Something went wrong. Nothing was changed. Try again.",
+        "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
+        "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
+        "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
       }
     },
     "form": {
@@ -35544,7 +35566,8 @@
         "too-long-time": "A campaign can run for at most 366 days.",
         "in-past": "Choose an end that is still to come.",
         "locked": "The campaign has started, so its start cannot change.",
-        "value": "Check this value."
+        "value": "Check this value.",
+        "zones-gone": "One of these areas is not in this market any more. Take it out."
       },
       "problem": {
         "network": "The connection failed. Look at the Campaigns list before you try again.",
@@ -35556,7 +35579,10 @@
         "end-passed": "The end of this campaign has passed. Edit it and choose a later end.",
         "not-usable": "One of these promotions can’t be used. Only the platform’s own promotions can join a campaign.",
         "generic": "Something went wrong. Nothing was changed. Try again.",
-        "fields": "Check the marked fields. Nothing was saved."
+        "fields": "Check the marked fields. Nothing was saved.",
+        "content-unavailable": "Site content can’t be read right now. Nothing was changed. Try again in a minute.",
+        "content-not-usable": "One of these items was archived or can’t be found. Take it out and try again.",
+        "zones-gone": "A delivery area of this campaign is not in this market any more. Edit the campaign and take it out."
       }
     },
     "calendar": {
@@ -35594,6 +35620,56 @@
         "denied": "You do not have permission to do this.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       }
+    },
+    "content": {
+      "title": "Pages, popups, slides and showcases",
+      "help": "What buyers see on the site for this campaign. Each keeps its own dates and approval. Adding one here does not publish it.",
+      "help-local": "Only popups can be limited to delivery areas. Pages, slides and showcases show in every area.",
+      "not-ready": "{count, plural, one {# item is not ready.} other {# items are not ready.}} The table says why. This does not stop the campaign.",
+      "choose": "Choose site content…",
+      "none": "No site content yet",
+      "none-help": "Create the page, popup, slide or showcase under Content first, then add it here.",
+      "col": {
+        "item": "Item"
+      },
+      "kind": {
+        "PAGE": "Landing page",
+        "POPUP": "Popup",
+        "SLIDE": "Slide",
+        "SHOWCASE": "Showcase"
+      },
+      "slide-line": "Slide in {slider}",
+      "slide-place": "{slider} · slide {position, number}",
+      "slide-no-words": "Slide without words",
+      "unknown": "Not found",
+      "unread": {
+        "denied": "You need permission to see this",
+        "unavailable": "Can’t be read right now"
+      },
+      "always": "No dates of its own",
+      "until": "Until {to}",
+      "issue": {
+        "missing": "It can’t be found any more.",
+        "not-published": "It is not published yet.",
+        "waiting-approval": "It waits for approval.",
+        "paused": "It is paused.",
+        "ended": "It has ended.",
+        "archived": "It is archived.",
+        "outside-dates": "Its dates do not cover the whole campaign.",
+        "not-on-page": "No published page shows it.",
+        "outside-zones": "It also shows outside the delivery areas of this campaign."
+      },
+      "dialog-title": "Site content of “{name}”",
+      "dialog-help": "At most 50 items in all. The same item can be in more than one campaign.",
+      "pick": {
+        "PAGE": "Landing pages",
+        "POPUP": "Popups",
+        "SLIDE": "Slides",
+        "SHOWCASE": "Showcases"
+      },
+      "hidden": "You need permission to choose: {kinds}. They stay as they are.",
+      "slides-failed": "The slides could not be read.",
+      "save": "Save site content"
     }
   }
 }

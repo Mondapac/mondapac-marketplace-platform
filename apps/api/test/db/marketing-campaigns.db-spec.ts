@@ -11,6 +11,11 @@ import type {
   CampaignOffers,
   CampaignOfferView,
 } from '../../src/modules/marketing/application/ports/campaign-offers';
+import type {
+  CampaignContent,
+  CampaignContentView,
+  ContentUnread,
+} from '../../src/modules/marketing/application/ports/campaign-content';
 import type { OfferSpend } from '../../src/modules/marketing/application/ports/offer-spend';
 import { CheckCampaignBudgets } from '../../src/modules/marketing/application/use-cases/check-campaign-budgets.use-case';
 import { ConfirmOccasionDates } from '../../src/modules/marketing/application/use-cases/confirm-occasion-dates.use-case';
@@ -22,12 +27,18 @@ import { EndCampaign } from '../../src/modules/marketing/application/use-cases/e
 import { ExportCampaigns } from '../../src/modules/marketing/application/use-cases/export-campaigns.use-case';
 import { ListCampaigns } from '../../src/modules/marketing/application/use-cases/list-campaigns.use-case';
 import { ScheduleCampaign } from '../../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
+import { SetCampaignContent } from '../../src/modules/marketing/application/use-cases/set-campaign-content.use-case';
 import { SetCampaignPromotions } from '../../src/modules/marketing/application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from '../../src/modules/marketing/application/use-cases/unschedule-campaign.use-case';
 import { ViewCampaign } from '../../src/modules/marketing/application/use-cases/view-campaign.use-case';
 import { ViewMarketingCalendar } from '../../src/modules/marketing/application/use-cases/view-marketing-calendar.use-case';
 import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
 import type { CampaignRecord } from '../../src/modules/marketing/domain/campaign';
+import {
+  contentKey,
+  type ContentKind,
+  type ContentRef,
+} from '../../src/modules/marketing/domain/content';
 import { MARKETING_EVENTS } from '../../src/modules/marketing/domain/events';
 import { ConfigMarketingPolicy } from '../../src/modules/marketing/infrastructure/config-marketing-policy';
 import { PrismaCampaignRepository } from '../../src/modules/marketing/infrastructure/prisma-campaign.repository';
@@ -67,6 +78,23 @@ class FakeOffers implements CampaignOffers {
     const found = ids.flatMap((id) => {
       const offer = this.known.get(id);
       return offer === undefined ? [] : [[id, offer] as const];
+    });
+    return Promise.resolve(ok(new Map(found)));
+  }
+}
+
+/** Site content the caller may read; `refuse` answers a refusal for one kind instead. */
+class FakeContent implements CampaignContent {
+  readonly known = new Map<string, CampaignContentView>();
+  readonly refuse = new Map<ContentKind, ContentUnread>();
+  readonly contexts: CallContext[] = [];
+  describe(context: CallContext, kind: ContentKind, refs: readonly ContentRef[]) {
+    this.contexts.push(context);
+    const refused = this.refuse.get(kind);
+    if (refused !== undefined) return Promise.resolve({ ok: false as const, error: refused });
+    const found = refs.flatMap((ref) => {
+      const view = this.known.get(contentKey(ref));
+      return view === undefined ? [] : [[contentKey(ref), view] as const];
     });
     return Promise.resolve(ok(new Map(found)));
   }
@@ -115,6 +143,8 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
   let sql: Client;
   let deps: MarketingDependencies;
   let offers: FakeOffers;
+  let content: FakeContent;
+  let zones: Set<string>;
   let stepUp: FakeStepUp;
   let audited: AuditEntry[];
 
@@ -125,6 +155,8 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
   });
   beforeEach(() => {
     offers = new FakeOffers();
+    content = new FakeContent();
+    zones = new Set(['zone-a', 'zone-b', 'zone-c']);
     stepUp = new FakeStepUp(() => clock.now());
     audited = [];
     deps = {
@@ -132,6 +164,8 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       campaigns: new PrismaCampaignRepository(db.service),
       occasionDates: new PrismaOccasionDatesRepository(db.service),
       offers,
+      content,
+      zones: { codesOf: () => Promise.resolve(zones) },
       policy: new ConfigMarketingPolicy(markets),
       stepUp,
       audit: {
@@ -480,6 +514,188 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       const view = await make(ViewCampaign).execute(admin, { campaignId: campaign.id });
       expect(view).toMatchObject({ ok: true, value: { parts: { state: refuse, count: 0 } } });
     }
+  });
+
+  // ---- its site content ----------------------------------------------------------------------
+
+  const piece = (
+    kind: ContentKind,
+    change: Partial<CampaignContentView> = {},
+  ): CampaignContentView => {
+    const view: CampaignContentView = {
+      kind,
+      id: ids.next<'CampaignContent'>(),
+      slideId: kind === 'SLIDE' ? ids.next<'CampaignContent'>() : null,
+      name: `${kind} ${run}`,
+      detail: null,
+      status: 'live',
+      startsAt: null,
+      endsAt: null,
+      placed: true,
+      areas: kind === 'POPUP' ? [] : null,
+      ...change,
+    };
+    content.known.set(contentKey(view), view);
+    return view;
+  };
+  const refOf = ({ kind, id, slideId }: ContentRef) =>
+    slideId === null ? { kind, id } : { kind, id, slideId };
+  const setContent = (to: CampaignRecord, refs: readonly unknown[]) =>
+    make(SetCampaignContent).execute(admin, { ...target(to), content: refs });
+  const contentOf = async (campaign: CampaignRecord) => {
+    const view = await make(ViewCampaign).execute(admin, { campaignId: campaign.id });
+    if (!view.ok) throw new Error(view.error.code);
+    return view.value.content;
+  };
+
+  it('links pages, popups, slides and showcases as a set, and says what is not ready', async () => {
+    const page = piece('PAGE', { detail: '/l/ramadan' });
+    const popup = piece('POPUP', { status: 'pending' });
+    const slide = piece('SLIDE');
+    const sameSlider = piece('SLIDE', { id: slide.id });
+    const showcase = piece('SHOWCASE', { placed: false });
+    const campaign = await created();
+    const all = [page, popup, slide, sameSlider, showcase].map(refOf);
+    const linked = await setContent(campaign, [...all, refOf(page)]);
+    if (!linked.ok) throw new Error(linked.error.code);
+    expect(linked.value.version).toBe(2);
+    // The same set again changes nothing.
+    expect(await setContent(linked.value, all)).toEqual(linked);
+    const shown = await contentOf(campaign);
+    expect(shown.notReady).toBe(2);
+    expect(shown.items).toHaveLength(5);
+    expect(
+      Object.fromEntries(
+        shown.items.map((item) => [contentKey(item), [item.content, item.issues]]),
+      ),
+    ).toEqual({
+      [contentKey(page)]: [page, []],
+      [contentKey(popup)]: [popup, ['waiting-approval']],
+      [contentKey(slide)]: [slide, []],
+      [contentKey(sameSlider)]: [sameSlider, []],
+      [contentKey(showcase)]: [showcase, ['not-on-page']],
+    });
+    expect(audited.at(-1)).toMatchObject({ action: 'marketing.campaign.content-changed' });
+    // The content is read as the caller, never as the system.
+    expect(content.contexts.every((context) => context === admin)).toBe(true);
+
+    // The same piece may be in another campaign too.
+    expect(codeOf(await setContent(await created(), all))).toBe('ok');
+    // One slide is taken out, the other of its slider stays; removing needs no read of storefront.
+    content.refuse.set('SLIDE', 'denied');
+    const fewer = await setContent(linked.value, [page, sameSlider].map(refOf));
+    if (!fewer.ok) throw new Error(fewer.error.code);
+    content.refuse.clear();
+    expect((await contentOf(campaign)).items.map(contentKey).sort()).toEqual(
+      [page, sameSlider].map(contentKey).sort(),
+    );
+    // Gone from the site, still in the campaign until someone takes it out.
+    content.known.delete(contentKey(page));
+    expect((await contentOf(campaign)).items).toContainEqual(
+      expect.objectContaining({ kind: 'PAGE', content: null, issues: ['missing'] }),
+    );
+    // A draft is deleted with its links.
+    expect(codeOf(await make(DeleteCampaign).execute(admin, target(fewer.value)))).toBe('ok');
+  });
+
+  it('links nothing it cannot read, that is archived or that has a wrong shape', async () => {
+    const page = piece('PAGE');
+    const campaign = await created();
+    const unknown = { kind: 'POPUP', id: ids.next() };
+    const archived = piece('SHOWCASE', { status: 'archived' });
+    expect(await setContent(campaign, [refOf(page), unknown, refOf(archived)])).toMatchObject({
+      error: {
+        fields: [
+          { path: 'content.1', code: 'not-found' },
+          { path: 'content.2', code: 'archived' },
+        ],
+      },
+    });
+    for (const wrong of [
+      { kind: 'BANNER', id: page.id },
+      { kind: 'PAGE', id: 'x' },
+      { kind: 'PAGE', id: page.id, slideId: page.id },
+      { kind: 'SLIDE', id: page.id },
+    ]) {
+      expect(await setContent(campaign, [wrong])).toMatchObject({
+        error: { fields: [{ path: 'content.0', code: 'value' }] },
+      });
+    }
+    expect(await setContent(campaign, Array(51).fill(refOf(page)))).toMatchObject({
+      error: { fields: [{ path: 'content', code: 'too-many' }] },
+    });
+    content.refuse.set('PAGE', 'denied');
+    expect(codeOf(await setContent(campaign, [refOf(page)]))).toBe('access.denied');
+    content.refuse.set('PAGE', 'unavailable');
+    expect(codeOf(await setContent(campaign, [refOf(page)]))).toBe('marketing.content-unavailable');
+    expect(await contentOf(campaign)).toEqual({ items: [], notReady: 0 });
+  });
+
+  it('hides only the kinds the caller may not read, and changes nothing after the end', async () => {
+    const [page, popup] = [piece('PAGE'), piece('POPUP')];
+    const linked = await setContent(await planned(), [page, popup].map(refOf));
+    if (!linked.ok) throw new Error(linked.error.code);
+    content.refuse.set('POPUP', 'denied');
+    const shown = await contentOf(linked.value);
+    expect(shown.notReady).toBe(0);
+    expect(shown.items.map(({ kind, state, content: view }) => [kind, state, view])).toEqual([
+      ['PAGE', 'read', page],
+      ['POPUP', 'denied', null],
+    ]);
+    try {
+      clock.set(Temporal.Instant.from('2027-03-10T14:00:00Z'));
+      expect(codeOf(await setContent(linked.value, []))).toBe('marketing.invalid-state');
+    } finally {
+      clock.set(NOW);
+    }
+  });
+
+  it('refuses the rows of site content the domain never makes, and any change of a link', async () => {
+    const campaign = await created();
+    const attempt = (kind: string, sliderId: string | null) =>
+      stateOf(
+        sql.query(
+          `INSERT INTO marketing.campaign_contents (market_id, tenant_id, campaign_id, kind,
+             content_id, slider_id, added_at, added_by_account_id)
+           VALUES ($1, $2, $3, $4, $5, $6, now(), $5)`,
+          [market.marketId, market.tenantId, campaign.id, kind, ids.next(), sliderId],
+        ),
+      );
+    expect(await attempt('SLIDE', ids.next())).toBe('allowed');
+    for (const [kind, sliderId] of [
+      ['BANNER', null],
+      ['SLIDE', null],
+      ['PAGE', ids.next()],
+    ] as const) {
+      expect([kind, await attempt(kind, sliderId)]).toEqual([kind, CHECK]);
+    }
+    const update = sql.query('UPDATE marketing.campaign_contents SET kind = kind');
+    expect(await stateOf(update)).toBe(NO_PRIVILEGE);
+  });
+
+  // ---- the zones of a local campaign ---------------------------------------------------------
+
+  it('takes only delivery zones the Market has, and asks again when it is planned', async () => {
+    const local = (list: string[]) => terms({ kind: 'LOCAL', zones: list });
+    expect(await make(CreateCampaign).execute(admin, { terms: local(['nowhere', 'zone-a']) }))
+      // Zones are kept in order of their code.
+      .toMatchObject({ error: { fields: [{ path: 'zones.0', code: 'not-found' }] } });
+    const campaign = await created({ kind: 'LOCAL', zones: ['zone-a'] });
+    const edit = (from: CampaignRecord, list: string[]) =>
+      make(EditCampaign).execute(admin, { ...target(from), terms: local(list) });
+    // The zone was archived since: other edits still work, planning does not.
+    zones.delete('zone-a');
+    expect(await edit(campaign, ['zone-a', 'zone-d'])).toMatchObject({
+      error: { fields: [{ path: 'zones.1', code: 'not-found' }] },
+    });
+    const edited = await edit(campaign, ['zone-a', 'zone-b']);
+    if (!edited.ok) throw new Error(edited.error.code);
+    expect(await make(ScheduleCampaign).execute(admin, target(edited.value))).toMatchObject({
+      error: { fields: [{ path: 'zones.0', code: 'not-found' }] },
+    });
+    const kept = await edit(edited.value, ['zone-b']);
+    if (!kept.ok) throw new Error(kept.error.code);
+    expect(codeOf(await make(ScheduleCampaign).execute(admin, target(kept.value)))).toBe('ok');
   });
 
   // ---- the budget while it runs --------------------------------------------------------------
