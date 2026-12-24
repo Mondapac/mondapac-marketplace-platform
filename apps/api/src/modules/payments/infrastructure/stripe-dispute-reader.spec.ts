@@ -143,6 +143,9 @@ describe('StripeDisputeApiReader', () => {
     expect(await new StripeDisputeApiReader(KEY, answer(429, {})).readDispute('dp_a')).toEqual(
       unavailable,
     );
+    expect(await new StripeDisputeApiReader(KEY, answer(401, {})).readDispute('dp_a')).toEqual(
+      unavailable,
+    );
     expect(await new StripeDisputeApiReader(KEY, answer(404, {})).readDispute('dp_a')).toEqual(
       rejected,
     );

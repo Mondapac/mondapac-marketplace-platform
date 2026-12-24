@@ -311,6 +311,19 @@ describe.each([
       ]);
     });
 
+    it('queues a dispute again when a later fee on it is not understood', async () => {
+      reader.answer = ok(snapshot({ fundsWithdrawn: true, fees: [withdrawalFee] }));
+      await applyEvent('evt_dp_1');
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      reader.answer = ok(snapshot({ fundsWithdrawn: true, fundsReinstated: true, fees: null }));
+
+      expect(await applyEvent('evt_dp_2', 'charge.dispute.funds_reinstated')).toBe(
+        'dispute-recorded',
+      );
+      expect([...fees.reads.values()]).toMatchObject([{ state: 'pending', attempts: 0 }]);
+      expect(fees.charges.size).toBe(1);
+    });
+
     it('a repeated read that changes nothing stores and publishes nothing', async () => {
       reader.answer = ok(snapshot());
       await applyEvent('evt_dp_1');

@@ -80,7 +80,8 @@ async function recordFees(
 
 /**
  * The fees of a dispute that withdrew money, in the unit that stores the dispute. Fees that could
- * not be understood (`fees` null) stay queued: the worker reads the dispute again.
+ * not be understood (`fees` null) are queued, again when they were read before: the worker reads the
+ * dispute, and the order's fees do not count as complete until then.
  */
 export async function recordDisputeFees(
   deps: PaymentsDependencies,
@@ -95,7 +96,8 @@ export async function recordDisputeFees(
     [{ ...subject, providerRef: dispute.providerDisputeId }],
     at,
   );
-  if (fees !== null) await recordFees(deps, context, subject, fees, at);
+  if (fees === null) await deps.fees.reopen(context.market, subject, at);
+  else await recordFees(deps, context, subject, fees, at);
 }
 
 export type EnqueueFeeReadFailure =

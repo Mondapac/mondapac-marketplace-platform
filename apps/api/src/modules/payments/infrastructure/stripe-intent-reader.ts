@@ -29,6 +29,13 @@ const minor = (value: unknown): bigint | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
 
 /**
+ * Statuses that say nothing about the object asked for: an outage, the rate limit, or our own key
+ * refused (401, 403). Those are tried again; the object is never given up for them.
+ */
+export const isNoAnswer = (status: number): boolean =>
+  status >= 500 || status === 429 || status === 401 || status === 403;
+
+/**
  * Reads a PaymentIntent, with its payment method expanded, over Stripe's REST API with `fetch`
  * (no SDK), or with its charge's balance transaction for the fee. One request, never retried here.
  * Only the fields payments needs are kept; card details are never read. The secret key and Stripe's answer bodies never reach a log or an
@@ -68,7 +75,7 @@ export class StripePaymentIntentReader implements StripeIntentReader {
         headers: { Authorization: `Bearer ${this.secretKey}` },
         signal: timeout.signal,
       });
-      if (response.status >= 500 || response.status === 429) return err(UNAVAILABLE);
+      if (isNoAnswer(response.status)) return err(UNAVAILABLE);
       if (response.status >= 400) return err(REJECTED);
       body = await response.json();
     } catch {

@@ -220,6 +220,9 @@ describe('StripePaymentIntentReader.readPaymentFee', () => {
   it('answers unavailable when Stripe does not, or not with a PaymentIntent', async () => {
     const unavailable = { ok: false, error: { code: 'payment.provider-unavailable' } };
     expect(await read({}, 429)).toEqual(unavailable);
+    // Our own key refused says nothing about the payment.
+    expect(await read({}, 401)).toEqual(unavailable);
+    expect(await read({}, 403)).toEqual(unavailable);
     expect(await read({}, 500)).toEqual(unavailable);
     expect(await read({ object: 'charge' })).toEqual(unavailable);
   });

@@ -5,7 +5,7 @@ import type {
 } from '../application/ports/stripe-dispute-reader';
 import type { BalanceTransactionFee, ReadFailure } from '../application/ports/stripe-intent-reader';
 import { balanceTransactionFee } from './stripe-balance-transaction';
-import { STRIPE_READ_TIMEOUT_MS, type StripeGet } from './stripe-intent-reader';
+import { isNoAnswer, STRIPE_READ_TIMEOUT_MS, type StripeGet } from './stripe-intent-reader';
 
 const STRIPE_API = 'https://api.stripe.com';
 const DISPUTE_ID = /^(dp|du)_[A-Za-z0-9_]{1,200}$/;
@@ -56,7 +56,7 @@ export class StripeDisputeApiReader implements StripeDisputeReader {
           signal: timeout.signal,
         },
       );
-      if (response.status >= 500 || response.status === 429) return err(UNAVAILABLE);
+      if (isNoAnswer(response.status)) return err(UNAVAILABLE);
       if (response.status >= 400) return err(REJECTED);
       body = await response.json();
     } catch {

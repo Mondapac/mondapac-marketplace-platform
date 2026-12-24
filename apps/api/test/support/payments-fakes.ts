@@ -1007,6 +1007,16 @@ export class MemoryFeeStore implements FeeStore {
     if (row === undefined || row.state === 'read') return Promise.resolve(false);
     return this.#update(market, subject, { state: 'read', readAt: at });
   }
+  reopen(market: MarketContext, subject: FeeSubject, at: Temporal.Instant) {
+    const row = this.reads.get(this.#key(market, subject));
+    if (row?.state !== 'read') return Promise.resolve(false);
+    return this.#update(market, subject, {
+      state: 'pending',
+      attempts: 0,
+      nextAttemptAt: at,
+      readAt: null,
+    });
+  }
   markFailed(market: MarketContext, subject: FeeSubject) {
     const row = this.reads.get(this.#key(market, subject));
     if (row?.state !== 'pending') return Promise.resolve(false);

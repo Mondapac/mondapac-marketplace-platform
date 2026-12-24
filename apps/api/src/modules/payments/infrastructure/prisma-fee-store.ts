@@ -91,6 +91,14 @@ export class PrismaFeeStore implements FeeStore {
     return updated.count === 1;
   }
 
+  async reopen(market: MarketContext, subject: FeeSubject, at: Temporal.Instant) {
+    const updated = await this.prisma.tx(market).paymentsFeeRead.updateMany({
+      where: { ...keyOf(market, subject), state: 'read' },
+      data: { state: 'pending', attempts: 0, nextAttemptAt: toDate(at), readAt: null },
+    });
+    return updated.count === 1;
+  }
+
   async markFailed(market: MarketContext, subject: FeeSubject) {
     const updated = await this.prisma.tx(market).paymentsFeeRead.updateMany({
       where: { ...keyOf(market, subject), state: 'pending' },

@@ -192,6 +192,12 @@ describe.each(TEST_MARKETS)('fee store in market %s (database)', (code) => {
     expect(await value(market, () => store.readsOfOrders(market, [orderId]))).toEqual([
       { ...read, state: 'read', attempts: 1 },
     ]);
+    expect(await value(other, () => store.reopen(other, subject, T0))).toBe(false);
+    expect(await value(market, () => store.reopen(market, subject, T0))).toBe(true);
+    expect(await value(market, () => store.reopen(market, subject, T0))).toBe(false);
+    expect(await value(market, () => store.readsOfOrders(market, [orderId]))).toEqual([
+      { ...read, state: 'pending', attempts: 0 },
+    ]);
   });
 
   it('stores a payment without a PaymentIntent as failed, and gives a pending one up', async () => {

@@ -58,6 +58,9 @@ export interface FeeStore {
   /** Marks a subject read, whatever it was before; false when it was read already. */
   markRead(market: MarketContext, subject: FeeSubject, at: Temporal.Instant): Promise<boolean>;
 
+  /** Queues a read subject again from its first attempt, due at `at`; false when it was not read. */
+  reopen(market: MarketContext, subject: FeeSubject, at: Temporal.Instant): Promise<boolean>;
+
   /** Gives a pending subject up; false when it is not pending any more. */
   markFailed(market: MarketContext, subject: FeeSubject): Promise<boolean>;
 
