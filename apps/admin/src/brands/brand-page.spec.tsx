@@ -349,6 +349,7 @@ describe('the brand page', () => {
     );
     const seller = screen.getByRole('link', { name: 'Tokyo Corner' });
     expect(seller.parentElement?.textContent).toBe('Tokyo Corner4 products use this name');
+    expect(screen.queryByText(/published product/)).toBeNull();
   });
 
   it('links the brand that holds a spelling already', async () => {
