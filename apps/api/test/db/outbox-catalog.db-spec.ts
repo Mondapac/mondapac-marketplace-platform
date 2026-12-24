@@ -381,6 +381,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'ordering.seller_orders_unrecorded_shipments_idx':
     "CREATE INDEX seller_orders_unrecorded_shipments_idx ON ordering.seller_orders USING btree (market_id, shipped_at) WHERE ((inventory_recorded_at IS NULL) AND (fulfilment <> 'to-ship'::text))",
   // Personalization 1d-2: the bought-together rebuild pages confirmed orders by time.
+  // Members of plans: one open level per plan and one open admin grant per program.
+  'memberships.member_sources_one_open_grant_idx':
+    "CREATE UNIQUE INDEX member_sources_one_open_grant_idx ON memberships.member_sources USING btree (market_id, member_id, program_id) WHERE ((ended_at IS NULL) AND ((kind)::text = 'admin'::text))",
+  'memberships.member_sources_one_open_level_idx':
+    "CREATE UNIQUE INDEX member_sources_one_open_level_idx ON memberships.member_sources USING btree (market_id, member_id, program_id, plan_id) WHERE ((ended_at IS NULL) AND ((kind)::text = 'orders'::text))",
   // Memberships M1: the open overrides of a Market, by when they end.
   'memberships.overrides_market_id_ends_at_open_idx':
     'CREATE INDEX overrides_market_id_ends_at_open_idx ON memberships.overrides USING btree (market_id, ends_at) WHERE (ended_at IS NULL)',
