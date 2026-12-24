@@ -91,6 +91,16 @@ const shots = [
     },
   ],
   ['editor-top-bar', '#top-bar', (p) => p.getByRole('radio', { name: 'Start' }).waitFor()],
+  ['where-picked', '#where', (p) => p.getByText(/^Shows on the home page, Meat/u).waitFor()],
+  [
+    'where-list-open',
+    '#where',
+    async (p) => {
+      await p.getByRole('combobox', { name: 'Add to Categories' }).click();
+      await p.getByRole('option', { name: /Bakery/u }).waitFor();
+    },
+  ],
+  ['where-unserved', '#unserved', (p) => p.getByText(/^Seller store/u).waitFor()],
   ['editor-draft', '#draft', (p) => p.getByRole('textbox').first().waitFor()],
   ['editor-blocked', '#blocked', (p) => p.getByText('A word that is not allowed').waitFor()],
   ['editor-pending', '#pending', (p) => p.getByRole('textbox').first().waitFor()],
@@ -148,7 +158,7 @@ for (const scheme of ['light', 'dark']) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: !/preview|start|unsaved|^order|extended/u.test(name),
+        fullPage: !/preview|start|unsaved|open|^order|extended/u.test(name),
       });
       await ctx.close();
     }

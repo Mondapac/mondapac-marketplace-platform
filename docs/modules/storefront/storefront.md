@@ -573,8 +573,31 @@ Design: popup-upgrade v3, sections 5.1 and 5.2, and the owner's decision of 23 D
   template never holds an amount, percentage or date; a number typed in a text gets a warning.
 - How often has presets (Gentle 1 view and 14 days, Normal 3 and 7, Persistent 5 and 3); they only
   fill `maxViews` and `restDays`, and any other pair reads as Custom. No new field in the API.
-- Not here: pickers for categories, products and button paths (PR 3.2). The end that follows the
-  offer and the order among live popups came with PR 3.4, below.
+- Not here: pickers for categories, products and button paths (PR 3.2, below). The end that follows
+  the offer and the order among live popups came with PR 3.4, below.
+
+## Popup upgrade PR 3.2: pages, areas and the button picked by name (23 Dec 2026)
+
+Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API change, no migration.
+
+- **Where**: Every page, or Chosen pages: the home page, every category or product page, and single
+  categories and products from the shared `PickerField`, each with its name and path. A category that
+  is added includes its subcategories until that is turned off. The form still holds the API's rows
+  (`targeting.pages`, 1 to 10); `popup-pages.ts` reads and changes them, and their order is no change.
+- A wider choice (every page, every category page) takes the single ones it covers out; undoing it
+  before the page is left gives them back.
+- Stores and landing pages are not offered (Y5); what an old draft holds is listed and can only be
+  removed. PR 4.1 adds their pickers (`StorePickerField`, `PagePickerField`).
+- **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
+  `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
+  and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
+  `popup-form.ts`) to codes when it turns areas on.
+- **Summary sentence** (`PopupWhereSummary`): where buyers see the popup, on which devices and in which
+  areas, or why they would not see it. It names only pages the site serves.
+- **Button opens**: a page, a category, a product, or a typed address of this site. Only the path is
+  kept (`/c/<slug>`, `/p/<id>`; the site adds the product's name), and the kind is read back from it.
+  Pages come from `GET storefront/admin/link-pages`, which asks `storefront.mega-menu.edit`: a popup
+  editor without that key types the address (`FE-20261223-popup-button-pages-key`).
 
 ## Popup upgrade PR 3.4: the Order card and an end that follows the offer (24 Dec 2026)
 

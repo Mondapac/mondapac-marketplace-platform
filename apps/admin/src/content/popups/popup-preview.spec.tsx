@@ -11,6 +11,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 vi.mock('./popup-performance.tsx', () => ({ PopupPerformance: () => null }));
 
 import { callApi } from '../../api/client.ts';
+import { answerOf } from '../../../test/mega-menus-data.ts';
 import { PreviewFrameOrigin } from '../pages/page-preview.tsx';
 import { PopupEditor } from './popup-editor.tsx';
 import { previewPages } from './popup-preview-subject.ts';
@@ -139,8 +140,9 @@ const editor = (
   );
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const frame = () => document.querySelector('iframe');
-/** What the editor itself reads: the offers a popup can advertise, and the popups beside it. */
-const ofEditor = (path: string) => path.includes('/popups/offers') || path.endsWith('/overlaps');
+/** What the editor itself reads: offers, the popups beside it, and what its pickers ask for. */
+const ofEditor = (path: string) =>
+  path.includes('/popups/offers') || path.endsWith('/overlaps') || answerOf(path) !== null;
 /** The requests of the preview. */
 const asked = () => call.mock.calls.filter(([, path]) => !ofEditor(path));
 const bodies = () => asked().map(([, , body]) => body);
@@ -154,9 +156,13 @@ beforeEach(() => {
   answers = [];
   call.mockImplementation((_method, path) =>
     Promise.resolve(
-      (ofEditor(path)
-        ? { ok: true, status: 200, body: path.endsWith('/overlaps') ? NO_OVERLAPS : NO_OFFERS }
-        : (answers.shift() ?? link())) as never,
+      (path.includes('/popups/offers')
+        ? { ok: true, status: 200, body: NO_OFFERS }
+        : path.endsWith('/overlaps')
+          ? { ok: true, status: 200, body: NO_OVERLAPS }
+          : ofEditor(path)
+            ? { ok: true, status: 200, body: answerOf(path) }
+            : (answers.shift() ?? link())) as never,
     ),
   );
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {

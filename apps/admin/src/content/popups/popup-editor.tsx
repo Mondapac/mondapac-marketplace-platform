@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../../api/client.ts';
 import { BlockedWordsWarning, fieldKeyOf } from '../blocked-words-warning.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
+import { useSiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { EditorCard } from './popup-fields.tsx';
 import {
   emptyForm,
@@ -42,6 +43,7 @@ import {
   CTA_MAX,
   EYEBROW_MAX,
   HEADLINE_MAX,
+  MAX_PAGES,
   NAME_MAX,
   POPUPS_API_PATH,
   POPUPS_PATH,
@@ -122,6 +124,8 @@ export function PopupEditor({
     form.offer !== null && namesOffer(form.offer) ? offers.viewOf(form.offer) : undefined;
   // What a save sends: a popup that ends with its offer has the end the offer gives it now.
   const sent = withOfferEnd(form, offer, zone);
+  // One read of the category tree for the button's page and the pages the popup shows on.
+  const categories = useSiteCategories();
   const leaveGuard = useEditorLeaveGuard(dirty && gates.edit, t('form'));
 
   // After a refused save the first marked field takes focus, so the reason is read at once.
@@ -140,16 +144,13 @@ export function PopupEditor({
       });
     }
   }
-  function changeRow(key: string, patch: Partial<PageRow>) {
-    setForm((previous) => ({
-      ...previous,
-      pages: previous.pages.map((row) => (row.key === key ? { ...row, ...patch } : row)),
-    }));
-    setRowErrors((previous) => {
-      const next = { ...previous };
-      delete next[key];
-      return next;
-    });
+  function changePages(pages: readonly PageRow[]) {
+    change({ pages }, 'pages');
+    // The problems of the rows that stand as they were stay marked.
+    const same = new Set(form.pages.filter((row) => pages.includes(row)).map(({ key }) => key));
+    setRowErrors((previous) =>
+      Object.fromEntries(Object.entries(previous).filter(([key]) => same.has(key))),
+    );
   }
 
   function messageFor(field: FormField, code: FieldCode): string {
@@ -159,6 +160,7 @@ export function PopupEditor({
       return t(form.offer?.kind === 'product-special' ? 'error.offer-product' : 'error.offer');
     }
     if (field === 'trigger') return t('error.trigger');
+    if (field === 'pages' && code === 'count') return t('error.pages-count', { max: MAX_PAGES });
     if (field === 'areas' && code === 'format') return t('error.areas-format');
     return t(`error.${code}`, { max: MAX[field] ?? 0 });
   }
@@ -398,7 +400,7 @@ export function PopupEditor({
         >
           {problem === null ? null : <Banner tone="critical">{problem.text}</Banner>}
           <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-            <PopupContentSection {...section} />
+            <PopupContentSection {...section} categories={categories} disabled={!editable} />
             <EditorCard section="offer" title={t('section.offer')}>
               <PopupOfferFields
                 offer={form.offer}
@@ -413,7 +415,8 @@ export function PopupEditor({
               {...section}
               rowErrors={rowErrors}
               disabled={!editable}
-              changeRow={changeRow}
+              categories={categories}
+              changePages={changePages}
             />
             <PopupTimingSection
               key={resets}

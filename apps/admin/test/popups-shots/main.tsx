@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { answerOf, uuid } from '../mega-menus-data.ts';
 import { PreviewFrameOrigin } from '../../src/content/pages/page-preview.tsx';
 import { PopupEditor } from '../../src/content/popups/popup-editor.tsx';
 import { PopupNew } from '../../src/content/popups/popup-new.tsx';
@@ -13,6 +14,7 @@ import {
   type PopupOfferRef,
   type PopupOfferView,
   type PopupOverlapItem,
+  type PopupPage,
   type PopupSummary,
   type PopupVersion,
 } from '../../src/content/popups/popup-types.ts';
@@ -107,6 +109,42 @@ const topBar = (): PopupDetail => {
     format: 'top-bar',
     draft: { ...draft, format: 'top-bar', content: { ...content, alignment: 'start' } },
   };
+};
+/** Aimed at the home page, two categories and a product, all picked by name; the button at one too. */
+const where = (): PopupDetail => {
+  const base = detail('draft');
+  const draft = base.draft!;
+  const page = (scope: PopupPage['scope'], scopeId: string | null, below = false): PopupPage => ({
+    scope,
+    scopeId,
+    includeSubcategories: below,
+  });
+  return {
+    ...base,
+    draft: {
+      ...draft,
+      content: { ...draft.content!, ctaPath: '/c/lamb' },
+      targeting: {
+        ...draft.targeting!,
+        pages: [
+          page('home', null),
+          page('category', uuid(6), true),
+          page('category', uuid(3)),
+          page('product', uuid(100)),
+        ],
+      },
+    },
+  };
+};
+/** An old draft aimed at a store and an area, which the site does not show yet. */
+const unserved = (): PopupDetail => {
+  const base = where();
+  const pages: PopupPage[] = [
+    { scope: 'home', scopeId: null, includeSubcategories: false },
+    { scope: 'seller', scopeId: uuid(61), includeSubcategories: false },
+  ];
+  const targeting = { ...base.draft!.targeting!, areas: [uuid(71)], pages };
+  return { ...base, draft: { ...base.draft!, targeting }, attention: ['target-not-served'] };
 };
 /** 28 days of counts, ending today. */
 const stats = () => {
@@ -285,6 +323,13 @@ window.fetch = ((input: string) => {
       new Response(JSON.stringify(choices), { status: view === 'offer-failed' ? 503 : 200 }),
     );
   }
+  const picked = view.startsWith('offer') ? null : answerOf(input.replace(/^\/api\//, ''));
+  if (picked !== null) {
+    return Promise.resolve(new Response(JSON.stringify(picked), { status: 200 }));
+  }
+  if (path === 'catalog/categories') {
+    return Promise.resolve(new Response(JSON.stringify({ categories: [] }), { status: 200 }));
+  }
   if (path.startsWith('catalog/')) {
     return Promise.resolve(
       new Response(JSON.stringify({ items: [LAMB], total: 1 }), { status: 200 }),
@@ -328,27 +373,31 @@ createRoot(document.getElementById('root')!).render(
         ) : (
           <PopupEditor
             popup={
-              view === 'top-bar'
-                ? topBar()
-                : view === 'extended'
-                  ? extended()
-                  : view === 'performance'
-                    ? live()
-                    : view === 'blocked'
-                      ? {
-                          ...detail('draft'),
-                          blockedFields: ['content.headline', 'content.ctaLabel'],
-                        }
-                      : LINKED[view] !== undefined
-                        ? withOffer(
-                            detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                            LINKED[view],
-                          )
-                        : detail(
-                            view === 'draft' || view.startsWith('order') || view === 'offer-off'
-                              ? 'draft'
-                              : 'pending',
-                          )
+              view === 'where'
+                ? where()
+                : view === 'unserved'
+                  ? unserved()
+                  : view === 'top-bar'
+                    ? topBar()
+                    : view === 'extended'
+                      ? extended()
+                      : view === 'performance'
+                        ? live()
+                        : view === 'blocked'
+                          ? {
+                              ...detail('draft'),
+                              blockedFields: ['content.headline', 'content.ctaLabel'],
+                            }
+                          : LINKED[view] !== undefined
+                            ? withOffer(
+                                detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                                LINKED[view],
+                              )
+                            : detail(
+                                view === 'draft' || view.startsWith('order') || view === 'offer-off'
+                                  ? 'draft'
+                                  : 'pending',
+                              )
             }
             gates={gates}
             csrfToken="tok"
