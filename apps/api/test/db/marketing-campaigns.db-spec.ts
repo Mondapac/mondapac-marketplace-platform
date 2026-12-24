@@ -605,12 +605,14 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       expect((await stored(campaign)).campaign.spend.minor).toBe(550n);
     });
 
-    it('follows a campaign with no limit without stopping it, and an ended one for a day', async () => {
+    it('follows a campaign with no limit without stopping it, and an ended one down for a day', async () => {
       const promotion = offer();
       const campaign = await withOffers('1000', [promotion]);
       stepUp.fresh = true;
       const open = await withOffers(null, [offer()]);
       spend.paid.set(promotion, 0n);
+      await check();
+      spend.paid.set(promotion, 700n);
       await check();
       const day = Temporal.Instant.from('2027-02-10T00:00:00Z');
       clock.set(day);
@@ -621,12 +623,17 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       );
       spend.paid.set(promotion, 5000n);
       await check(day.add({ hours: 23 }));
-      // Told, but an ended campaign no longer touches its promotions.
-      expect(alertsOf(campaign)).toEqual(['used-up']);
+      // What the promotion spends after the end is its own: not counted, not told, not stopped.
+      expect((await stored(campaign)).campaign.spend).toMatchObject({ minor: 700n, level: 'OK' });
+      expect(alertsOf(campaign)).toEqual([]);
       expect(spend.stops).toEqual([]);
-      spend.paid.set(promotion, 6000n);
+      // A refund still counts, until a day after the end.
+      spend.paid.set(promotion, 600n);
+      await check(day.add({ hours: 23 }));
+      expect((await stored(campaign)).campaign.spend.minor).toBe(600n);
+      spend.paid.set(promotion, 100n);
       await check(day.add({ hours: 25 }));
-      expect((await stored(campaign)).campaign.spend.minor).toBe(5000n);
+      expect((await stored(campaign)).campaign.spend.minor).toBe(600n);
       expect((await stored(open)).campaign.spend).toMatchObject({ level: 'OK' });
       expect(alertsOf(open)).toEqual([]);
     });
@@ -655,6 +662,29 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       await check();
       expect((await stored(campaign)).campaign.spend).toMatchObject({ minor: 900n, level: 'OK' });
       expect(alertsOf(campaign)).toEqual([]);
+    });
+
+    it('stops nothing when the budget was raised since it was read, and names what failed', async () => {
+      const promotion = offer();
+      const campaign = await withOffers('1000', [promotion]);
+      spend.paid.set(promotion, 0n);
+      await check();
+      spend.paid.set(promotion, 1200n);
+      let edits = 0;
+      spend.meanwhile = async () => {
+        if (edits++ > 0) return;
+        const edit = { ...target(campaign), terms: terms({ budgetMinor: '5000' }) };
+        expect(codeOf(await make(EditCampaign).execute(admin, edit))).toBe('ok');
+      };
+      await check();
+      await check();
+      expect(spend.stops).toEqual([]);
+      expect((await stored(campaign)).campaign.spend).toMatchObject({ minor: 1200n, level: 'OK' });
+      spend.meanwhile = () => {
+        throw new Error('stopped', { cause: new RangeError('secret') });
+      };
+      const { failed } = await check();
+      expect(failed).toContainEqual({ campaignId: campaign.id, error: 'RangeError' });
     });
 
     it('is the system actor alone, and only a running campaign can be ended', async () => {

@@ -122,32 +122,40 @@ export async function stopCampaignOffers(
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
   let stopped = 0;
+  const failures: unknown[] = [];
+  const stopOne = (id: Id<'Promotion'>) =>
+    deps.unitOfWork.run<boolean, CampaignOffersFailure>(context.market, async () => {
+      const lock = await locked(() => deps.promotions.findForUpdate(context.market, id));
+      if (!lock.ok || lock.value === null) return ok(false);
+      const before = lock.value;
+      if (before.status !== 'ACTIVE' || before.ownerSellerId !== null) return ok(false);
+      await deps.promotions.update(context.market, {
+        ...before,
+        status: 'PAUSED',
+        pausedBy: 'ADMIN',
+        updatedAt: deps.clock.now(),
+      });
+      await deps.audit.record(
+        context,
+        PromotionStoppedForBudget.entry(id, {
+          before: { status: auditCode(before.status) },
+          after: { status: 'paused', pausedBy: 'admin', campaignId: request.campaignId },
+        }),
+      );
+      return ok(true);
+    });
   for (const id of ids) {
-    const done = await deps.unitOfWork.run<boolean, CampaignOffersFailure>(
-      context.market,
-      async () => {
-        const lock = await locked(() => deps.promotions.findForUpdate(context.market, id));
-        if (!lock.ok || lock.value === null) return ok(false);
-        const before = lock.value;
-        if (before.status !== 'ACTIVE' || before.ownerSellerId !== null) return ok(false);
-        await deps.promotions.update(context.market, {
-          ...before,
-          status: 'PAUSED',
-          pausedBy: 'ADMIN',
-          updatedAt: deps.clock.now(),
-        });
-        await deps.audit.record(
-          context,
-          PromotionStoppedForBudget.entry(id, {
-            before: { status: auditCode(before.status) },
-            after: { status: 'paused', pausedBy: 'admin', campaignId: request.campaignId },
-          }),
-        );
-        return ok(true);
-      },
-    );
-    if (!done.ok) return done;
-    if (done.value) stopped += 1;
+    // One promotion that cannot be paused does not keep the others running.
+    try {
+      const done = await stopOne(id);
+      if (!done.ok) return done;
+      if (done.value) stopped += 1;
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) {
+    throw new Error(`${failures.length} promotions were not paused`, { cause: failures[0] });
   }
   return ok({ stopped });
 }

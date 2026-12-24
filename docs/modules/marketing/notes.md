@@ -38,10 +38,12 @@ the first part that is (4.2).
 started campaign, until a day after its end.
 
 - **What counts** is what the platform pays through each offer from the first check after the
-  campaign starts (or after the offer is added). Money the offer spent before is not the campaign's,
+  campaign starts (or after the offer is added) to the last one before it ends. That is up to 5
+  minutes at each side, and longer when the worker does not run at that time. After the end the
+  offers go on by themselves: only a refund still counts, for a day, and no notice is sent. Money the offer spent before is not the campaign's,
   a seller's part of a shared discount never is, and a refund counts down. What an offer had spent
   stays counted when it is taken out of the campaign (as last read).
-- **At 80%** the admins who hold `marketing.campaign.view` get one bell notice
+- **At 80%** the admins who hold `marketing.campaign.view` get a bell notice
   (`marketing.campaign-budget-alert.v1` to `admin.campaign-budget-alert`); **at the whole budget**
   one more, and the campaign's live offers are paused through promotions' campaign facade, as paused
   by an admin (`promotions.promotion.stopped-for-budget`). Only the platform's own offers can be in a

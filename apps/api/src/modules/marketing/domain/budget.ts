@@ -6,7 +6,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 export const BUDGET_LEVELS = ['OK', 'NEAR', 'USED_UP'] as const;
 export type BudgetLevel = (typeof BUDGET_LEVELS)[number];
 
-/** The admins are told once this much of the budget is used. */
+/** The admins are told when this share of the budget is used, again if a refund took it lower. */
 export const CAMPAIGN_BUDGET_WARNING_PERCENT = 80n;
 
 /** What a campaign spent, as the budget check last read it. */

@@ -988,6 +988,22 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         ).toHaveLength(1);
       });
 
+      it('pauses the others when one cannot be paused, then reports the failure', async () => {
+        const live = await seed();
+        const [first, second] = [clone(live, 4, {}), clone(live, 5, {})];
+        const lock = jest
+          .spyOn(promotions, 'findForUpdate')
+          .mockRejectedValueOnce(new RangeError('broken'));
+        const promotionIds = [first.id, second.id];
+        await expect(
+          make(StopCampaignOffers).execute(system, { campaignId, promotionIds }),
+        ).rejects.toMatchObject({ cause: expect.any(RangeError) as unknown });
+        lock.mockRestore();
+        const rows = await promotions.findMany(market, promotionIds);
+        expect(rows.find((row) => row.id === first.id)).toMatchObject({ status: 'ACTIVE' });
+        expect(rows.find((row) => row.id === second.id)).toMatchObject({ status: 'PAUSED' });
+      });
+
       it('is read and enforced by the system alone, and not while promotions are off', async () => {
         const live = await seed();
         const input = { campaignId, promotionIds: [live] };

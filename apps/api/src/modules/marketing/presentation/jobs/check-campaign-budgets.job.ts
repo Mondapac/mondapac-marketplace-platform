@@ -28,8 +28,8 @@ export function checkCampaignBudgetsJob(check: CheckCampaignBudgets): JobDefinit
         correlationId: context.correlationId,
         ...result.value,
       });
-      if (result.value.failed > 0) {
-        throw new Error(`${CHECK_CAMPAIGN_BUDGETS_JOB}: ${result.value.failed} not checked`);
+      if (result.value.failed.length > 0) {
+        throw new Error(`${CHECK_CAMPAIGN_BUDGETS_JOB}: ${result.value.failed.length} not checked`);
       }
     },
   };
