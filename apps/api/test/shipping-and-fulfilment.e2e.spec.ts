@@ -27,7 +27,7 @@ import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller order routes (list, one, ready, deliver) and the flat shipping fee routes (admin and
@@ -159,6 +159,7 @@ it('maps every refusal code of the shipping and seller order routes to its exact
 describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
   const currency = code === 'AU' ? 'AUD' : 'JPY';
   let app: NestExpressApplication | undefined;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let next: unknown;
   let calls: { name: string; input: unknown }[];
@@ -173,13 +174,13 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
   });
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       panelOrigins: true,
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(SellerListOrders)
           .useValue(stub('list'))
           .overrideProvider(SellerViewCounterOrders)
@@ -303,9 +304,7 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
     calls = [];
     next = ok(detail(currency));
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  afterAll(() => apps.close());
 
   describe('seller orders', () => {
     it('lists the paid orders newest first with no-store and serialises money and instants', async () => {

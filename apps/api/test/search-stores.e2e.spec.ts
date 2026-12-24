@@ -3,7 +3,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import request from 'supertest';
 import { SearchProducts } from '../src/modules/search/application/use-cases/search-products.use-case';
 import { SearchStores } from '../src/modules/search/application/use-cases/search-stores.use-case';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // GET /search/stores over HTTP (search 1a follow-up of the QA review of #799): the real guards,
@@ -21,6 +21,7 @@ const PAGE = {
 
 describe.each(TEST_MARKETS)('store search over HTTP in market %s', (code) => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let next: unknown;
   let calls: { actor: string; market: string; input: unknown }[];
   let productCalls: number;
@@ -29,11 +30,12 @@ describe.each(TEST_MARKETS)('store search over HTTP in market %s', (code) => {
       .get(`/search/stores${query}`)
       .set({ 'x-market-id': code, ...headers });
 
+  // The first start of a file also loads the application's code, so the hook has the time CI gives.
   beforeEach(async () => {
     calls = [];
     productCalls = 0;
     next = ok(PAGE);
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         builder
           .overrideProvider(SearchStores)
@@ -54,10 +56,8 @@ describe.each(TEST_MARKETS)('store search over HTTP in market %s', (code) => {
             },
           }),
     }));
-  });
-  afterEach(async () => {
-    await app.close();
-  });
+  }, 30_000);
+  afterAll(() => apps.close());
 
   it('answers a visitor with no session, in the request Market, and is not cacheable', async () => {
     const response = await get('?q=butcher&page=2&pageSize=10');
@@ -150,12 +150,11 @@ describe.each(TEST_MARKETS)('store search over HTTP in market %s', (code) => {
 
 describe.each(TEST_MARKETS)('store search with the real use case in market %s', (code) => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   beforeEach(async () => {
-    ({ app } = await createTestApp({}));
-  });
-  afterEach(async () => {
-    await app.close();
-  });
+    ({ app } = await apps.get('real', {}));
+  }, 30_000);
+  afterAll(() => apps.close());
 
   it('refuses a missing or too short text as 400 validation.failed, before any read', async () => {
     for (const query of ['', '?q=a', '?page=2']) {

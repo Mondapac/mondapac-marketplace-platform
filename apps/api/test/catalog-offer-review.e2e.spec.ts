@@ -114,6 +114,7 @@ describe('admin Offer review over HTTP (integration)', () => {
   let app: NestExpressApplication;
   const apps = new SharedTestApps();
   let clock: FixedClock;
+  let unitOfWork: FakeUnitOfWork;
   let offers: Map<string, Offer>;
   let saved: { offer: Offer; actor: OfferActor }[];
   let events: PendingEvent[];
@@ -147,7 +148,7 @@ describe('admin Offer review over HTTP (integration)', () => {
           .overrideProvider(CLOCK)
           .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
-          .useValue(new FakeUnitOfWork())
+          .useValue(current(() => unitOfWork))
           .overrideProvider(OUTBOX_WRITER)
           .useValue({
             append: (_c: CallContext, pending: readonly PendingEvent[]) => {
@@ -474,6 +475,7 @@ describe('admin Offer review over HTTP (integration)', () => {
 
   beforeEach(() => {
     fakes.reset();
+    unitOfWork = new FakeUnitOfWork();
     clock = new FixedClock(START);
     offers = new Map();
     saved = [];
