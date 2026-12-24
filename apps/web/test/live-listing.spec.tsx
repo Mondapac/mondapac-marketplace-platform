@@ -28,8 +28,8 @@ import type { ShelfCard } from '../src/storefront/types.ts';
 const MEAT = '0b5e1c3a-0000-4000-8000-000000000001';
 const LAMB = '0b5e1c3a-0000-4000-8000-0000000000c1';
 const LAMB_PHOTO = '0b5e1c3a-0000-4000-8000-0000000000d1';
-const reads = vi.hoisted(() => ({
-  paths: [] as string[],
+const reads = vi.hoisted((): { paths: string[]; config: boolean; imageOrigin: string | null } => ({
+  paths: [],
   config: true,
   imageOrigin: 'https://img.example',
 }));
