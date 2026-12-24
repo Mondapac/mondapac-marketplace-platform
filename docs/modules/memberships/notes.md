@@ -66,6 +66,16 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 - A change on Settings › Membership plans writes `plan_entitlements` and publishes the plan's next
   version in one serializable unit. An open draft of the plan is not touched, so it may be based on
   an older version (`based_on_number`): the publish step must say so.
+- Library: `domain/library/conditions.ts` and `benefits.ts`. A piece names its fields; the admin form
+  is drawn from them (`GET memberships/admin/library`) and `domain/draft-content.ts` checks a value
+  with them. Only the two entitlements of M1 are `available`; a `planned` piece may sit in a draft.
+  A PR that makes a piece work sets it to `available`.
+- Admin routes `memberships/admin/...`: `programs`, `programs/:programId`, `library` (key
+  `memberships.plan.view`); `POST programs`, `POST programs/:programId/plans`, `PUT
+  plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
+  member). A new program is off. A new plan gets the highest rank; the first plan of a program is its
+  default. A draft is saved whole at the version the admin saw (0: no draft yet); a stale one is
+  `memberships.conflict`. The buyer club is not seeded.
 - Rules for the next builds: publish only after `lockPlan`; a new path that publishes a seller plan
   also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
   status, retiring a plan and changing its rank need their own column grants and audit actions.

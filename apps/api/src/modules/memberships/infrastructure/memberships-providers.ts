@@ -1,4 +1,6 @@
 import type { FactoryProvider } from '@nestjs/common';
+import type { IdGenerator } from '@mondapac/shared-kernel';
+import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
@@ -27,9 +29,9 @@ export const membershipsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PLAN_BUILDER_REPOSITORY,
-    inject: [PrismaService],
-    useFactory: (prisma: PrismaService): PlanBuilderRepository =>
-      new PrismaPlanBuilderRepository(prisma),
+    inject: [PrismaService, ID_GENERATOR],
+    useFactory: (prisma: PrismaService, ids: IdGenerator): PlanBuilderRepository =>
+      new PrismaPlanBuilderRepository(prisma, ids),
   },
   {
     provide: MARKET_FACTS,
