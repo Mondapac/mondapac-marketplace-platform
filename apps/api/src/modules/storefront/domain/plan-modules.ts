@@ -44,6 +44,17 @@ export interface PlanProgramChoice {
   readonly benefits: readonly string[];
 }
 
+/**
+ * Conditions of a plan in the words of the library: `key` names the sentence, `value` its numbers (an
+ * amount of money is `{ amount, currency }`, minor units as a whole-number text).
+ */
+export interface PageConditions {
+  readonly mode: 'all' | 'any';
+  readonly items: readonly (
+    { readonly key: string; readonly value: Readonly<Record<string, unknown>> } | PageConditions
+  )[];
+}
+
 /** A program as the page's own answer carries it: plain data, ready for the wire. */
 export interface PageProgram {
   readonly id: string;
@@ -65,6 +76,10 @@ export interface PageProgram {
       readonly key: string;
       readonly value: Readonly<Record<string, unknown>>;
     }[];
+    /** Who it is for, what gives it without paying, and what keeps it; null: no condition. */
+    readonly audience: PageConditions | null;
+    readonly entry: PageConditions | null;
+    readonly stay: PageConditions | null;
   }[];
 }
 

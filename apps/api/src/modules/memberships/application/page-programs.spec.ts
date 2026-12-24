@@ -45,6 +45,7 @@ const ASSISTANT = {
   features: ['price-list'],
   dailySpendCapMicroUsd: 500_000,
 };
+const NO_CONDITION = { audience: null, entry: null, stay: null };
 const PHOTO = { cutoutMode: 'automatic', cutoutsPerMonth: 300, whenLimitReached: 'no-cutout' };
 
 describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market %s', (code) => {
@@ -180,6 +181,7 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
           isDefault: true,
           offers: [],
           benefits: [],
+          ...NO_CONDITION,
         },
         {
           id: second,
@@ -189,6 +191,7 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
           isDefault: false,
           offers: [{ kind: 'fee', price, months: 1, trialDays: 30 }],
           benefits: [],
+          ...NO_CONDITION,
         },
       ],
     });
@@ -200,6 +203,7 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
         { key: 'assistant.seller', value: ASSISTANT },
         { key: 'catalog.photo-studio', value: PHOTO },
         // A benefit that is only planned, and one this release does not know.
+        { key: 'delivery.free', value: { minimum: { amountMinor: 7900, currency }, perMonth: 8 } },
         { key: 'delivery.free-over', value: { amount: 7900 } },
       ]),
     ]);
@@ -246,7 +250,62 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
         entryConditions: { mode: 'any', items: [{ key: 'spend', value: {} }] },
       },
     ]);
+    const spend = { amount: { amountMinor: 25_000, currency }, days: 90 };
+    const untold: readonly { readonly key: string; readonly value: Record<string, unknown> }[] = [
+      // Only planned, and naming a record a buyer cannot read.
+      { key: 'customers.group', value: { groupIds: ['vip'] } },
+      { key: 'orders.sellers', value: { count: 3, days: 90 } },
+      // Stored in a shape or a currency this release does not read.
+      { key: 'orders.spend', value: { ...spend, days: 0 } },
+      { key: 'orders.spend', value: { ...spend, amount: { amountMinor: 1, currency: 'XXX' } } },
+    ];
+    for (const [index, item] of untold.entries()) {
+      // Beside one that can be told: a card never leaves a condition out.
+      const items = [{ key: 'orders.spend', value: spend }, item];
+      await plan(6 + index, [
+        {
+          ...plainContent('Hidden', []),
+          audience: { mode: 'all', items: [{ mode: 'any', items }] },
+        },
+      ]);
+    }
     expect((await read())?.plans.map((p) => p.name)).toEqual(['Live']);
+  });
+
+  it('answers the conditions of a plan with their live numbers', async () => {
+    const spend = {
+      key: 'orders.spend',
+      value: { amount: { amountMinor: 25_000, currency }, days: 90 },
+    };
+    const orders = {
+      key: 'orders.count',
+      value: { count: 5, days: 90, minOrder: { amountMinor: 3_000, currency } },
+    };
+    await plan(1, [
+      {
+        ...plainContent('Silver', []),
+        entryConditions: { mode: 'any', items: [spend, { mode: 'all', items: [orders] }] },
+        stayConditions: { mode: 'all', items: [orders] },
+      },
+    ]);
+    const told = {
+      key: 'orders.count',
+      value: { count: 5, days: 90, minOrder: { amount: '3000', currency } },
+    };
+    const [silver] = (await read())?.plans ?? [];
+    expect(silver).toMatchObject({
+      audience: null,
+      entry: {
+        mode: 'any',
+        items: [
+          { key: 'orders.spend', value: { amount: { amount: '25000', currency }, days: 90 } },
+          { mode: 'all', items: [told] },
+        ],
+      },
+      stay: { mode: 'all', items: [told] },
+    });
+    // Plain data: the page's answer is sent as it is.
+    expect(JSON.parse(JSON.stringify(silver?.entry))).toEqual(silver?.entry);
   });
 
   it('answers null for a program that is off, retired, unknown or of another Market', async () => {
