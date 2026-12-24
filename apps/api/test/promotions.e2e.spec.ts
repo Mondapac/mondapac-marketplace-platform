@@ -1358,8 +1358,11 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     next = ok({ ...OWN_VIEW, displayStatus: 'SCHEDULED' });
     const one = await call('seller', 'get', `/promotions/seller/promotions/${PROMOTION}`, session);
     expect(calls.at(-1)).toEqual({ name: 'own-view', input: { promotionId: PROMOTION } });
-    expect(one.body).toMatchObject({ displayStatus: 'SCHEDULED', spentMinor: '900' });
-    expect(one.body.budgetUse).toEqual({ percent: 0, level: 'ok' });
+    expect(one.body).toMatchObject({
+      displayStatus: 'SCHEDULED',
+      spentMinor: '900',
+      budgetUse: { percent: 0, level: 'ok' },
+    });
 
     const options = {
       currency: 'AUD',

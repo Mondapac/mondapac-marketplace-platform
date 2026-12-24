@@ -6,6 +6,8 @@ import { viewOwn } from '../own-promotion-flow';
 import type { OwnPromotionDetailView } from '../views';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 
+export type { OwnPromotionDetailView } from '../views';
+
 /** `promotions.view-own-promotion`: one of the seller's own promotions with its use and its state. */
 export class ViewOwnPromotion extends UseCase<
   { readonly promotionId?: unknown },

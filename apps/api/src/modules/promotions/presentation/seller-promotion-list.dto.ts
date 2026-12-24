@@ -6,8 +6,8 @@ import {
 } from '../application/use-cases/list-own-promotion-page.use-case';
 import type { OwnPromotionListCounts } from '../application/use-cases/count-own-promotions.use-case';
 import type { OwnPromotionSample } from '../application/use-cases/preview-own-promotion.use-case';
+import type { OwnPromotionDetailView } from '../application/use-cases/view-own-promotion.use-case';
 import type { OwnPromotionFormOptions } from '../application/use-cases/view-own-promotion-form-options.use-case';
-import type { OwnPromotionDetailView } from '../application/views';
 import { DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
 import { PAUSED_BY, SELLER_TYPES } from '../domain/promotion';
 import { BudgetUseBody, OwnPromotionBody, PromotionRequest, ownBody } from './promotions.dto';
