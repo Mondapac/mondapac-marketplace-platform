@@ -340,6 +340,9 @@ describe.each(TEST_MARKET_IDS)('buyer club order counting in market %s', (code) 
           content: draft,
           publishedAt: T0,
           publishedBy: null,
+          offers: [],
+          reason: null,
+          appliesToMembers: false,
         });
       }
     }

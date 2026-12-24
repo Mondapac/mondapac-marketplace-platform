@@ -108,6 +108,16 @@ export interface BrandRepository {
   ): Promise<{ readonly linked: number; readonly more: boolean; readonly ids: readonly string[] }>;
 
   /**
+   * This Market's products with a published revision and no brand whose brand text may be one of
+   * `spellings`: each text as typed, with its products. The caller matches the texts exactly
+   * (`sameBrandSpelling`): these are the products {@link linkUnbranded} would link.
+   */
+  unbrandedTexts(
+    market: MarketContext,
+    spellings: readonly string[],
+  ): Promise<readonly { readonly text: string; readonly count: number }[]>;
+
+  /**
    * Sets the aliases of a brand aside because it was archived without a merge (brands upgrade PR
    * 2.3): they stop resolving and other brands may take them. The number set aside. Throws
    * `StaleAggregateError` when another change took one of them meanwhile.

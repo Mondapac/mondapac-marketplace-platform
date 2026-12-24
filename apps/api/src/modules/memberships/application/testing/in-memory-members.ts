@@ -134,6 +134,18 @@ export class InMemoryMembers implements MembersRepository {
     );
   }
 
+  onPlan(market: MarketContext, planId: Id<'MembershipPlan'>) {
+    const open = this.sources.filter(
+      (row) => row.marketId === market.marketId && row.planId === planId && row.ended === null,
+    );
+    return Promise.resolve({
+      members: this.members.filter(
+        (row) => row.marketId === market.marketId && row.plan?.id === planId,
+      ).length,
+      versionIds: [...new Set(open.flatMap((row) => row.planVersionId ?? []))],
+    });
+  }
+
   removeAllOf(market: MarketContext, memberId: MemberId): Promise<number> {
     const size = () => this.members.length + this.sources.length + this.changes.length;
     const before = size();

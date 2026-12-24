@@ -1,4 +1,4 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { BrandState } from '../../domain/brand';
 import type { BrandRepository } from '../ports/brand.repository';
 import { SIMILAR_LIMIT, similarOf, type SimilarBrand } from '../use-cases/brand-create.use-case';
@@ -32,4 +32,38 @@ export async function takenSpelling(
     }
   }
   return null;
+}
+
+/** More than one spelling can have: one brand by alias, and the brands with that very name. */
+const HOLDERS_READ = 50;
+
+/** What an archived brand would bring to the brand it is merged into. */
+export interface ArchivedSourceSpellings {
+  /** Whether the target took its name or one of its spellings: only then may it be merged there. */
+  readonly takenByTarget: boolean;
+  /**
+   * Its name and its set-aside spellings that no third brand holds, the name first (when free):
+   * what the target answers to after the merge, and whose products without a brand it gets.
+   */
+  readonly spellings: readonly string[];
+}
+
+/**
+ * The way out of a refused Restore: a brand archived without a merge goes into the brand that took
+ * its name or a spelling. Any other archived brand stays where it is (Restore brings it back).
+ */
+export async function archivedSourceSpellings(
+  brands: BrandRepository,
+  market: MarketContext,
+  source: Pick<BrandState, 'id' | 'name'>,
+  targetId: Id<'Brand'>,
+): Promise<ArchivedSourceSpellings> {
+  let takenByTarget = false;
+  const spellings: string[] = [];
+  for (const spelling of [source.name, ...(await brands.asideAliasesOf(market, source.id))]) {
+    const holders = await brands.spellingHolders(market, spelling, source.id, HOLDERS_READ);
+    if (holders.some((holder) => holder.id === targetId)) takenByTarget = true;
+    if (holders.every((holder) => holder.id === targetId)) spellings.push(spelling);
+  }
+  return { takenByTarget, spellings };
 }

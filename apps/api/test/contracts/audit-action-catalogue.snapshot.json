@@ -3476,6 +3476,75 @@
     }
   },
   {
+    "action": "memberships.plan-draft.restored",
+    "targetType": "memberships.plan",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "fromNumber": "integer",
+      "revision": "integer"
+    }
+  },
+  {
+    "action": "memberships.plan-schedule.closed",
+    "targetType": "memberships.plan",
+    "targetId": "id",
+    "actors": ["authenticated", "system"],
+    "before": null,
+    "after": {
+      "outcome": "enumOf(cancelled|return-time-passed|superseded|refused|published|returned|return-skipped)",
+      "requestId": "optional(id)",
+      "scheduleId": "id"
+    }
+  },
+  {
+    "action": "memberships.plan-schedule.made",
+    "targetType": "memberships.plan",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "appliesToMembers": "boolean",
+      "baseNumber": "optional(integer)",
+      "endsAt": "optional(instant)",
+      "scheduleId": "id",
+      "startsAt": "instant",
+      "worseForMembers": "boolean"
+    }
+  },
+  {
+    "action": "memberships.plan-version.published",
+    "targetType": "memberships.plan",
+    "targetId": "id",
+    "actors": ["authenticated", "system"],
+    "before": {
+      "number": "optional(integer)"
+    },
+    "after": {
+      "appliesToMembers": "boolean",
+      "number": "integer",
+      "origin": "enumOf(draft|schedule|return|review-rejected)",
+      "requestId": "optional(id)",
+      "scheduleId": "optional(id)",
+      "worseForMembers": "boolean"
+    }
+  },
+  {
+    "action": "memberships.program.status-changed",
+    "targetType": "memberships.program",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "status": "enumOf(off|on|retired)"
+    },
+    "after": {
+      "requestId": "optional(id)",
+      "status": "enumOf(off|on|retired)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "notifications.support-contact.changed",
     "targetType": "notifications.support-contact",
     "targetId": "enumOf(support-email)",

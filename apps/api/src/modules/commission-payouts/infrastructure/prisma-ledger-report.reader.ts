@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type { LedgerReportReader } from '../application/ports/ledger-report.reader';
 import {
   LEDGER_REPORT_KINDS,
+  type DeliveryCredit,
   type LedgerReportEntry,
   type LedgerReportKind,
   type LedgerReportPage,
@@ -68,6 +69,38 @@ export class PrismaLedgerReportReader implements LedgerReportReader {
       orderBy: { id: 'asc' },
     });
     return rows.map(toEntry);
+  }
+
+  async deliveryCreditsOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly DeliveryCredit[]> {
+    if (sellerOrderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).commissionPayoutsLedgerEntry.groupBy({
+      by: ['sellerOrderId', 'kind', 'currency'],
+      where: {
+        marketId: market.marketId,
+        sellerOrderId: { in: [...sellerOrderIds] },
+        kind: { in: ['shipping', 'refund-shipping'] },
+      },
+      _sum: { amount: true },
+      orderBy: { sellerOrderId: 'asc' },
+    });
+    const credits = new Map<string, DeliveryCredit>();
+    for (const row of rows) {
+      const known = credits.get(row.sellerOrderId) ?? {
+        sellerOrderId: row.sellerOrderId as Id<'SellerOrder'>,
+        credited: 0n,
+        returned: 0n,
+        currency: row.currency,
+      };
+      if (known.currency !== row.currency) {
+        throw new Error('commission-payouts: one seller order with ledger rows in two currencies');
+      }
+      const key = row.kind === 'shipping' ? 'credited' : 'returned';
+      credits.set(row.sellerOrderId, { ...known, [key]: known[key] + (row._sum.amount ?? 0n) });
+    }
+    return [...credits.values()];
   }
 
   async entriesRecorded(

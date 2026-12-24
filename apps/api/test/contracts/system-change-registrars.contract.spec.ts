@@ -115,6 +115,8 @@ const REGISTERED_KINDS: readonly (readonly [string, string, string, string, stri
     'approval',
     ['memberships.member.view', 'memberships.member.grant'],
   ],
+  ['memberships.plan-publish', 'memberships', 'money', 'review', null],
+  ['memberships.program-status', 'memberships', 'money', 'review', null],
   ['settings.market-setting', 'settings', 'marketplace', 'review', null],
   ['shipping.delivery-settings', 'shipping', 'delivery', 'review', null],
   ['shipping.fleet-selection', 'shipping', 'delivery', 'review', null],

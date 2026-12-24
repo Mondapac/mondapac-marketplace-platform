@@ -41,8 +41,12 @@ model ShippingCarrierBooking {
   createdAt        DateTime  @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 
+  invoiceLines ShippingCourierInvoiceLine[]
+
   @@index([marketId, sellerOrderId])
   @@unique([marketId, fleet, carrierReference])
+  /// The target of `courier_invoice_lines`: a line can only name a booking of its own Market.
+  @@unique([marketId, id])
   @@map("carrier_bookings")
   @@schema("shipping")
 }
@@ -320,5 +324,118 @@ model ShippingDeliveryFallback {
 
   @@id([marketId, sellerOrderId])
   @@map("delivery_fallbacks")
+  @@schema("shipping")
+}
+
+/// An invoice a fleet sent the platform, checked against the deliveries it charges for (delivery
+/// cost report, phase 3). No payment and no seller ledger: it only says what a delivery really cost.
+/// The file itself is never kept. A number is used once per fleet while it is not voided (partial
+/// unique index on lower(number), hand-written), so a voided invoice can be added again.
+model ShippingCourierInvoice {
+  id                   String    @id @db.Uuid
+  marketId             String    @map("market_id") @db.VarChar(8)
+  tenantId             String    @map("tenant_id")
+  fleet                String
+  /// The number the fleet printed, as typed.
+  number               String    @db.VarChar(60)
+  issuedOn             DateTime  @map("issued_on") @db.Date
+  /// open | confirmed | voided (CHECK).
+  status               String
+  currency             String    @db.VarChar(3)
+  /// Minor units of `currency`, GST included; a credit note may be below zero. `total` is the
+  /// invoice total an admin typed, `file_total` the sum of the lines, `estimate` what the platform
+  /// expected for the deliveries on it.
+  totalMinor           BigInt    @map("total_minor")
+  fileTotalMinor       BigInt    @map("file_total_minor")
+  estimateMinor        BigInt    @map("estimate_minor")
+  /// `total` - `estimate` (CHECK): stored so that the list can sort by it.
+  differenceMinor      BigInt    @map("difference_minor")
+  lineCount            Int       @map("line_count")
+  /// The delivery charges the estimate covers, and the ones the platform had no estimate for: an
+  /// unknown estimate is counted here, never added as zero.
+  estimatedCount       Int       @map("estimated_count")
+  unknownEstimateCount Int       @map("unknown_estimate_count")
+  /// Lines that still need a decision before the invoice can be confirmed.
+  undecidedCount       Int       @map("undecided_count")
+  /// The first and last day of the deliveries on it; null when no line gave one.
+  periodFrom           DateTime? @map("period_from") @db.Date
+  periodTo             DateTime? @map("period_to") @db.Date
+  /// False: the file's amounts had no GST and the server added the file's own GST column.
+  amountsIncludedGst   Boolean   @map("amounts_included_gst")
+  version              Int
+  createdAt            DateTime  @map("created_at") @db.Timestamptz(6)
+  /// Admin accounts (plain ids, no foreign key).
+  createdBy            String    @map("created_by") @db.Uuid
+  updatedAt            DateTime  @map("updated_at") @db.Timestamptz(6)
+  updatedBy            String    @map("updated_by") @db.Uuid
+
+  lines ShippingCourierInvoiceLine[]
+
+  @@unique([marketId, id])
+  @@index([marketId, issuedOn, id])
+  @@map("courier_invoices")
+  @@schema("shipping")
+}
+
+/// One charge of a courier invoice and the booking it was matched to. Only the mapped columns of the
+/// file are here: never a name, an address or a phone number. The rows of a voided invoice stay.
+model ShippingCourierInvoiceLine {
+  id                   String    @id @db.Uuid
+  marketId             String    @map("market_id") @db.VarChar(8)
+  tenantId             String    @map("tenant_id")
+  invoiceId            String    @map("invoice_id") @db.Uuid
+  /// The row of the file, as a spreadsheet numbers it (the header is 1).
+  rowNumber            Int       @map("row_number")
+  /// What the file called the delivery: the fleet's own id, or the order reference it was sent.
+  courierReference     String?   @map("courier_reference") @db.VarChar(120)
+  orderReference       String?   @map("order_reference") @db.VarChar(60)
+  /// delivery | waiting | return | cancel | adjustment | other (CHECK).
+  kind                 String
+  /// Minor units of `currency`, GST included; below zero for money the fleet gives back.
+  billedMinor          BigInt    @map("billed_minor")
+  /// The GST the server added from the file's own column; null when the amounts included it.
+  gstMinor             BigInt?   @map("gst_minor")
+  currency             String    @db.VarChar(3)
+  chargedOn            DateTime? @map("charged_on") @db.Date
+  /// matched | price-different | extra-charge | not-found | already-billed (CHECK).
+  result               String
+  /// The booking and its seller order; null only for `not-found` (CHECK).
+  bookingId            String?   @map("booking_id") @db.Uuid
+  /// Plain id of ordering (no foreign key across schemas) and its reference (MP-XXXX-XXXX-1), copied
+  /// because it never changes, so that the lines can be searched and sorted by it.
+  sellerOrderId        String?   @map("seller_order_id") @db.Uuid
+  sellerOrderReference String?   @map("seller_order_reference") @db.VarChar(24)
+  /// What the platform expected to pay; null when it expected nothing or does not know.
+  estimateMinor        BigInt?   @map("estimate_minor")
+  /// accepted | disputed; null: none taken (CHECK).
+  decision             String?
+  /// True while this line is part of the delivery's confirmed cost. Set at Confirm and cleared at
+  /// Void; a delivery has at most one counted line per kind, except adjustment and other (partial
+  /// unique index, hand-written), so two invoices can never count the same charge.
+  counts               Boolean
+
+  invoice ShippingCourierInvoice  @relation(fields: [marketId, invoiceId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  booking ShippingCarrierBooking? @relation(fields: [marketId, bookingId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, invoiceId, rowNumber])
+  @@index([marketId, bookingId])
+  @@map("courier_invoice_lines")
+  @@schema("shipping")
+}
+
+/// How an admin mapped the columns of a fleet's invoice file, remembered by a fingerprint (SHA-256)
+/// of the header row, with the fleet's words for each kind of charge. No text of a data cell is kept
+/// except those words, and an admin gave each of them a kind.
+model ShippingCourierInvoiceLayout {
+  marketId    String   @map("market_id") @db.VarChar(8)
+  tenantId    String   @map("tenant_id")
+  fleet       String
+  fingerprint String   @db.Char(64)
+  mapping     Json     @db.JsonB
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(6)
+  updatedBy   String   @map("updated_by") @db.Uuid
+
+  @@id([marketId, fleet, fingerprint])
+  @@map("courier_invoice_layouts")
   @@schema("shipping")
 }

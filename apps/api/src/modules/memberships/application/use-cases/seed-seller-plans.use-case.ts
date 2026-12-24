@@ -109,6 +109,9 @@ export class SeedSellerPlans extends UseCase<
           content: plainContent(plan.name, benefitsOfRows(plan.code, rows)),
           publishedAt: now,
           publishedBy: null,
+          offers: [],
+          reason: null,
+          appliesToMembers: false,
         }));
       // The program is new in this unit, so nothing can hold these keys: commit nothing.
       if (!written) throw new Error('memberships.seed-seller-plans: a new plan was not written');

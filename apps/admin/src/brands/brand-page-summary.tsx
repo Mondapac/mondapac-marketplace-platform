@@ -212,12 +212,15 @@ export function BrandSummary({
             <span className="min-w-0 font-semibold wrap-anywhere text-fg">{name}</span>
           </div>
         </div>
-        <p className="m-0">
-          {t('products.counts', {
-            products: brand.publishedProductCount,
-            sellers: brand.sellerCount,
-          })}
-        </p>
+        {/* No product has a proposed brand yet: the Status card says how many use its name. */}
+        {brand.unbrandedProductCount !== null ? null : (
+          <p className="m-0">
+            {t('products.counts', {
+              products: brand.publishedProductCount,
+              sellers: brand.sellerCount,
+            })}
+          </p>
+        )}
         <LinkButton variant="secondary" href={productsHref(brand)}>
           {tb('list.actions.products')}
         </LinkButton>
@@ -233,6 +236,11 @@ export function BrandSummary({
                 <a className="text-link underline" href={`/sellers/${brand.proposedBySellerId}`}>
                   {brand.proposedBySellerName ?? tb('seller-fallback')}
                 </a>
+                {brand.unbrandedProductCount === null ? null : (
+                  <span className="block text-fg-muted">
+                    {t('products.name-uses', { count: brand.unbrandedProductCount })}
+                  </span>
+                )}
               </dd>
             </>
           )}

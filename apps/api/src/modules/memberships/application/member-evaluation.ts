@@ -49,6 +49,8 @@ export interface MemberSnapshot extends ProgramPlans {
   readonly state: MemberState;
   /** The published versions the member's sources hold. */
   readonly held: ReadonlyMap<string, LiveVersion>;
+  /** By plan: the newest version whose benefits also go to who holds an older one (build PR 0.4). */
+  readonly forMembers: ReadonlyMap<Id<'MembershipPlan'>, LiveVersion>;
   readonly input: DecisionInput;
 }
 
@@ -109,6 +111,13 @@ export async function snapshotsOf(
       ])
     ).map((version) => [version.id as string, version]),
   );
+  const forMembers = await deps.planBuilder.versionsForMembers(market, [
+    ...new Set(
+      states.flatMap((state) =>
+        state.sources.flatMap((source) => (source.planVersionId === null ? [] : [source.planId])),
+      ),
+    ),
+  ]);
   const context = { currency: deps.marketFacts.of(market).currency };
   const rulesOf = (version: LiveVersion) =>
     versionRules(version.id, version.content, program.audience, context);
@@ -129,6 +138,7 @@ export async function snapshotsOf(
       plans,
       state,
       held,
+      forMembers,
       input: {
         now,
         zone: program.timeZone,

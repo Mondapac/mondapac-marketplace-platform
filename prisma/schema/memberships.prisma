@@ -138,6 +138,7 @@ model MembershipsPlan {
   createdByAccountId String?                   @map("created_by_account_id") @db.Uuid
   program            MembershipsProgram        @relation(fields: [marketId, programId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   versions           MembershipsPlanVersion[]
+  schedules          MembershipsPlanSchedule[]
   memberSources      MembershipsMemberSource[]
   members            MembershipsMember[]
   changesFrom        MembershipsMemberChange[] @relation("changesFrom")
@@ -164,7 +165,8 @@ model MembershipsPlanVersion {
   planId               String                    @map("plan_id") @db.Uuid
   /// Null while a draft; the plan's next number when published, so a publish never meets a draft.
   number               Int?
-  /// draft or published (CHECK).
+  /// draft; scheduled (a reviewed draft that waits for its start, never changes); published; or
+  /// discarded (a schedule that did not go live while the plan had a newer draft) (CHECK).
   state                String                    @db.VarChar(16)
   /// 1 when a draft is made, +1 for each save. A stale save is refused.
   revision             Int
@@ -186,15 +188,57 @@ model MembershipsPlanVersion {
   publishedByAccountId String?                   @map("published_by_account_id") @db.Uuid
   /// Why it was published, 1 to 500 trimmed characters (CHECK); today's page asks for none.
   reason               String?
+  /// Members who hold an older version of the plan get the benefits of this one at once.
+  appliesToMembers     Boolean                   @default(false) @map("applies_to_members")
   plan                 MembershipsPlan           @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   offers               MembershipsPlanOffer[]
   memberSources        MembershipsMemberSource[]
+  schedules            MembershipsPlanSchedule[]
 
   /// The foreign-key target of the offers.
   @@unique([marketId, id])
   /// The live version of a plan. Drafts have no number and are distinct.
   @@unique([marketId, planId, number])
   @@map("plan_versions")
+  @@schema("memberships")
+}
+
+/// A version an admin set to go live at a time, with an optional return to the version before it
+/// (membership plan v5.2 section 13). Approved once, with the two-step code; the worker job
+/// `memberships.run-plan-schedules` carries both steps out. One open schedule per plan (partial index).
+model MembershipsPlanSchedule {
+  /// UUIDv7.
+  id                 String                 @id @db.Uuid
+  marketId           String                 @map("market_id") @db.VarChar(8)
+  tenantId           String                 @map("tenant_id")
+  planId             String                 @map("plan_id") @db.Uuid
+  /// The frozen version (state `scheduled` until the start).
+  planVersionId      String                 @map("plan_version_id") @db.Uuid
+  /// The live number the admin compared with, and the one it returns to; null when there was none.
+  baseNumber         Int?                   @map("base_number")
+  startsAt           DateTime               @map("starts_at") @db.Timestamptz(6)
+  /// Null: it stays.
+  endsAt             DateTime?              @map("ends_at") @db.Timestamptz(6)
+  /// 1 to 500 trimmed characters (CHECK).
+  reason             String
+  appliesToMembers   Boolean                @map("applies_to_members")
+  /// scheduled, live (waiting for its return) or closed (CHECK).
+  state              String                 @db.VarChar(16)
+  /// How it closed (CHECK); null while open.
+  outcome            String?                @db.VarChar(32)
+  /// The number it got when it went live.
+  publishedNumber    Int?                   @map("published_number")
+  version            Int
+  createdAt          DateTime               @map("created_at") @db.Timestamptz(6)
+  createdByAccountId String                 @map("created_by_account_id") @db.Uuid
+  updatedAt          DateTime               @map("updated_at") @db.Timestamptz(6)
+  /// Null when the worker did it.
+  updatedByAccountId String?                @map("updated_by_account_id") @db.Uuid
+  plan               MembershipsPlan        @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  planVersion        MembershipsPlanVersion @relation(fields: [marketId, planVersionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([marketId, planId])
+  @@map("plan_schedules")
   @@schema("memberships")
 }
 
@@ -264,6 +308,8 @@ model MembershipsMemberSource {
   planVersion        MembershipsPlanVersion? @relation(fields: [marketId, planVersionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([marketId, memberId, programId])
+  /// The versions the members of a plan hold (a publish asks it).
+  @@index([marketId, planId])
   @@map("member_sources")
   @@schema("memberships")
 }
@@ -305,6 +351,8 @@ model MembershipsMember {
   /// The Members list: its default order, and its "ends soon" view.
   @@index([marketId, planSince])
   @@index([marketId, until])
+  /// Who is on a plan (a publish asks it).
+  @@index([marketId, planId])
   @@map("members")
   @@schema("memberships")
 }

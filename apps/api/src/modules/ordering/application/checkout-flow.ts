@@ -881,6 +881,7 @@ export async function placeOrder<T>(
       shipping: seller.shipping,
       discount: seller.lines.reduce((sum, line) => sum + lineDiscount(line).amount, 0n),
       shippingDiscount: shippingDiscount(seller.sellerId),
+      freeDeliveryReason: discounts.shippingReasons.get(seller.sellerId) ?? null,
       shippingTaxRateBps: shippingTax.get(seller.sellerId)!.rateBps,
       shippingTax: shippingTax.get(seller.sellerId)!.tax,
       shippingTaxInclusive: shippingInclusive.get(seller.sellerId)!,

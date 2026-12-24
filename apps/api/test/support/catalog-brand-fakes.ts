@@ -70,6 +70,8 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
   readonly liveProducts = new Map<string, Id<'Product'>[]>();
   /** `${marketId}:${lower(spelling)}` -> published products with no brand and that brand text. */
   readonly unbranded = new Map<string, number>();
+  /** `${marketId}:${brandId}` -> the texts its published products typed. */
+  readonly typedTexts = new Map<string, { text: string; count: number }[]>();
   /** brand id -> the spellings an archive set aside (brands upgrade PR 2.3). */
   readonly aside = new Map<string, string[]>();
   /** brand id -> its translations by language (brands upgrade PR 3.1). */
@@ -95,6 +97,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     this.liveCounts.clear();
     this.liveProducts.clear();
     this.unbranded.clear();
+    this.typedTexts.clear();
     this.aside.clear();
     this.texts.clear();
   }
@@ -296,6 +299,43 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     }
     const ids = Array.from({ length: linked }, (_, index) => `linked-${brandId}-${index}`);
     return Promise.resolve({ linked, more, ids });
+  }
+
+  unbrandedTexts(
+    market: MarketContext,
+    spellings: readonly string[],
+  ): Promise<readonly { readonly text: string; readonly count: number }[]> {
+    const keys = spellings.map(brandNameKey);
+    return Promise.resolve(
+      this.#unbrandedOf(market).filter(({ text }) => keys.includes(brandNameKey(text))),
+    );
+  }
+
+  #unbrandedOf(market: MarketContext): { text: string; count: number }[] {
+    const own = `${market.marketId}:`;
+    return [...this.unbranded].flatMap(([key, count]) =>
+      key.startsWith(own) ? [{ text: key.slice(own.length), count }] : [],
+    );
+  }
+
+  linkedTexts(
+    market: MarketContext,
+    id: Id<'Brand'>,
+  ): Promise<readonly { readonly text: string; readonly count: number }[]> {
+    return Promise.resolve(this.typedTexts.get(`${market.marketId}:${id}`) ?? []);
+  }
+
+  openUnlinkedTexts(
+    market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<
+    readonly { readonly nameKey: string; readonly text: string; readonly count: number }[]
+  > {
+    const rows = this.#unbrandedOf(market).map((row) => ({
+      ...row,
+      nameKey: brandNameKey(row.text),
+    }));
+    return Promise.resolve(rows.filter((row) => nameKeys.includes(row.nameKey)));
   }
 
   setAliasesAside(_market: MarketContext, brandId: Id<'Brand'>): Promise<number> {

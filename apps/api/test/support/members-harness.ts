@@ -171,6 +171,9 @@ export class MembersHarness {
         content: draft.content,
         publishedAt: T0,
         publishedBy: null,
+        offers: [],
+        reason: null,
+        appliesToMembers: false,
       });
     }
   }

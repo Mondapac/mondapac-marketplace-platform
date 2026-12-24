@@ -1,5 +1,5 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -30,6 +30,18 @@ import { CreateProgram } from '../../src/modules/memberships/application/use-cas
 import { ListPrograms } from '../../src/modules/memberships/application/use-cases/list-programs.use-case';
 import { SavePlanDraft } from '../../src/modules/memberships/application/use-cases/save-plan-draft.use-case';
 import { ViewProgram } from '../../src/modules/memberships/application/use-cases/view-program.use-case';
+import { CancelPlanSchedule } from '../../src/modules/memberships/application/use-cases/cancel-plan-schedule.use-case';
+import { ChangeProgramStatus } from '../../src/modules/memberships/application/use-cases/change-program-status.use-case';
+import { PublishPlan } from '../../src/modules/memberships/application/use-cases/publish-plan.use-case';
+import { RestorePlanVersion } from '../../src/modules/memberships/application/use-cases/restore-plan-version.use-case';
+import { RunPlanSchedules } from '../../src/modules/memberships/application/use-cases/run-plan-schedules.use-case';
+import type { PublishingDependencies } from '../../src/modules/memberships/application/publishing/publishing-dependencies';
+import { PrismaPlanSchedulesRepository } from '../../src/modules/memberships/infrastructure/prisma-plan-schedules.repository';
+import {
+  plainContent,
+  type DraftContent,
+  type PlanOffer,
+} from '../../src/modules/memberships/domain/version-content';
 import { SeedSellerPlans } from '../../src/modules/memberships/application/use-cases/seed-seller-plans.use-case';
 import type { AssistantSellerEntitlement } from '../../src/modules/memberships/domain/entitlements';
 import { ConfigMarketFacts } from '../../src/modules/memberships/infrastructure/config-market-facts';
@@ -59,7 +71,8 @@ import { migrationDatabaseUrl, REPO_ROOT, testDatabaseUrl } from './test-databas
 // grants for one seller leave one open override. The CHECKs refuse an empty reason, an end before
 // the grant and a half-ended row; the trigger keeps an ended override from changing; the grants
 // allow no DELETE. The Markets' plans are not seeded in the first block (the old tables answer); the
-// second block seeds them. The last block holds the Members list and its actions (build PR 1.2). Only this file writes the memberships tables.
+// second block seeds them. The last block holds the Members list and its actions (build PR 1.2).
+// Only this file writes the memberships tables.
 
 const T0 = Temporal.Instant.from('2026-12-07T09:00:00Z');
 const CHECK = '23514';
@@ -431,7 +444,11 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     const migration = (file: string, name = '20261225020200_memberships_plan_builder') =>
       readFileSync(join(REPO_ROOT, 'prisma/migrations', name, file), 'utf8');
     // The members' tables stand on the plan builder's, so they go first and come back last.
-    const above = ['20261225030000_memberships_members', '20261225060000_memberships_member_moves'];
+    const above = [
+      '20261225030000_memberships_members',
+      '20261225050000_memberships_publish',
+      '20261225060000_memberships_member_moves',
+    ];
     // As the owner of the tables, in one transaction that is undone at the end.
     const owner = new Client({ connectionString: ownerUrl() });
     await owner.connect();
@@ -555,10 +572,10 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     await addOffer(draft, 1);
     await expect(addOffer(draft, 1)).rejects.toMatchObject({ code: UNIQUE });
     await sql.query(`DELETE FROM memberships.plan_offers WHERE plan_version_id = $1`, [draft]);
-    // Publishing a draft and removing one come with a later grant.
+    // A published version always has its number and its date, and no version is ever removed.
     await expect(
       sql.query(`UPDATE memberships.plan_versions SET state = 'published' WHERE id = $1`, [draft]),
-    ).rejects.toMatchObject({ code: DENIED });
+    ).rejects.toMatchObject({ code: CHECK });
     await expect(
       sql.query(`DELETE FROM memberships.plan_versions WHERE id = $1`, [draft]),
     ).rejects.toMatchObject({ code: DENIED });
@@ -941,6 +958,9 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
           },
           publishedAt: T0,
           publishedBy: null,
+          offers: [],
+          reason: null,
+          appliesToMembers: false,
         });
       }
       return ok(null);
@@ -1059,6 +1079,239 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
   });
 });
 
+// Publishing (build PR 0.4), in a program of its own beside the seeded ones.
+describe.each(TEST_MARKETS)('publishing plans in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const other = marketOf(otherMarketOf(code));
+  const now = T0.add({ hours: 3 });
+  const clock = new FixedClock(now);
+  const ids = new UuidV7IdGenerator(clock);
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const zone = markets.get(market.marketId).timezone;
+  const CUTOUTS = { cutoutMode: 'manual', whenLimitReached: 'no-cutout' };
+  let db: Persistence;
+  let sql: Client;
+  let deps: PublishingDependencies;
+
+  beforeAll(async () => {
+    db = createPersistence();
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+  });
+  beforeEach(() => {
+    clock.set(now);
+    deps = {
+      unitOfWork: db.unitOfWork,
+      memberships: new PrismaMembershipsRepository(db.service),
+      members: new PrismaMembersRepository(db.service),
+      purchases: new PurchaseLedger(),
+      planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
+      schedules: new PrismaPlanSchedulesRepository(db.service),
+      review: {
+        openReview: () => Promise.resolve(ok(null)),
+        areaPolicy: () => Promise.resolve({ enabled: true, risk: 'high' }),
+      },
+      marketFacts: new ConfigMarketFacts(markets),
+      sellers: { storeNames: () => Promise.resolve(new Map()) },
+      audit: { record: () => Promise.resolve() },
+      liveAdmin: { holds: () => Promise.resolve(false) },
+      stepUp: {
+        consume: () => Promise.resolve(ok({ sessionId: ids.next<'Session'>(), verifiedAt: T0 })),
+      },
+      ids,
+      clock,
+    };
+  });
+  afterAll(async () => {
+    await db.close();
+    await sql.end();
+  });
+
+  const admin = (target = market) =>
+    testCallContext(
+      target,
+      testAuthenticatedActor(target, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'memb-db-abcd',
+    );
+  const system = () => testCallContext(market, 'system');
+  const must = <T>(result: Result<T, { readonly code: string }>): T => {
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    return result.value;
+  };
+  const invite = { kind: 'invite', price: null, months: 1, trialDays: 0, capacity: 5 } as const;
+  const gives = (cutoutsPerMonth: number, offers: readonly PlanOffer[] = []) => ({
+    ...plainContent('Basic', [
+      { key: 'catalog.photo-studio', value: { ...CUTOUTS, cutoutsPerMonth } },
+    ]),
+    offers,
+  });
+  let programs = 0;
+  /** A new program with one plan and its first draft. */
+  const newPlan = async (content: DraftContent) => {
+    programs += 1;
+    const { program } = must(
+      await new CreateProgram(gate, deps).execute(admin(), {
+        key: `publish-${programs}`,
+        name: 'Publish',
+        audience: 'seller',
+      }),
+    );
+    const plan = must(
+      await new CreatePlan(gate, deps).execute(admin(), {
+        programId: program.id,
+        key: 'basic',
+        name: 'Basic',
+      }),
+    );
+    await draft(plan.id, 1, content);
+    return { program, planId: plan.id };
+  };
+  const draft = async (planId: Id<'MembershipPlan'>, version: number, content: DraftContent) =>
+    must(await new SavePlanDraft(gate, deps).execute(admin(), { planId, version, content })).draft!
+      .revision;
+  const publish = (planId: string, draftVersion: number, more: Record<string, unknown> = {}) =>
+    new PublishPlan(gate, deps).execute(admin(), { planId, draftVersion, reason: 'Go', ...more });
+  const versions = async (planId: string) =>
+    (
+      await sql.query<{ id: string; state: string; number: number | null; offers: number }>(
+        `SELECT v.id, v.state, v.number,
+                (SELECT count(*)::int FROM memberships.plan_offers o WHERE o.plan_version_id = v.id) AS offers
+           FROM memberships.plan_versions v WHERE v.market_id = $1 AND v.plan_id = $2
+          ORDER BY v.number NULLS LAST`,
+        [market.marketId, planId],
+      )
+    ).rows;
+  const local = (at: Temporal.Instant) =>
+    at.toZonedDateTimeISO(zone).toPlainDateTime().toString({ smallestUnit: 'minute' });
+  const run = () => new RunPlanSchedules(gate, deps).execute(system(), {});
+
+  it('publishes a draft once, however many admins send it at once', async () => {
+    const { planId } = await newPlan(gives(10, [invite]));
+    const runs = await Promise.all([publish(planId, 2), publish(planId, 2), publish(planId, 2)]);
+    expect(runs.filter((result) => result.ok)).toHaveLength(1);
+    for (const result of runs) {
+      if (!result.ok) expect(result.error.code).toBe('memberships.conflict');
+    }
+    expect(await versions(planId)).toMatchObject([{ state: 'published', number: 1, offers: 1 }]);
+    const [version] = await versions(planId);
+    expect(
+      await new RestorePlanVersion(gate, deps).execute(admin(other), {
+        versionId: version!.id,
+        draftVersion: 0,
+      }),
+    ).toEqual(err({ code: 'memberships.not-found' }));
+  });
+
+  it('starts and ends a schedule once with two workers, and brings the offers back', async () => {
+    const { planId } = await newPlan(gives(10, [invite]));
+    must(await publish(planId, 2));
+    const seen = await draft(planId, 0, gives(20));
+    const start = now.add({ hours: 24 });
+    const end = start.add({ hours: 48 });
+    must(await publish(planId, seen, { startsAt: local(start), endsAt: local(end) }));
+    expect((await versions(planId)).map((v) => v.state)).toEqual(['published', 'scheduled']);
+    // The frozen version keeps its content, whoever asks.
+    const frozen = (await versions(planId))[1]!;
+    await expect(
+      sql.query(`UPDATE memberships.plan_versions SET benefits = '[]' WHERE id = $1`, [frozen.id]),
+    ).rejects.toMatchObject({ code: RESTRICT });
+    clock.set(end.subtract({ hours: 1 }));
+    await Promise.all([run(), run()]);
+    expect((await versions(planId)).map((v) => v.number)).toEqual([1, 2]);
+    clock.set(end);
+    await Promise.all([run(), run()]);
+    must(await run());
+    expect(await versions(planId)).toMatchObject([
+      { number: 1, offers: 1 },
+      { number: 2, offers: 0 },
+      { number: 3, offers: 1 },
+    ]);
+    const { rows } = await sql.query<{ id: string }>(
+      'SELECT id, state, outcome, published_number FROM memberships.plan_schedules WHERE plan_id = $1',
+      [planId],
+    );
+    expect(rows).toMatchObject([{ state: 'closed', outcome: 'returned', published_number: 2 }]);
+    await expect(
+      sql.query(`UPDATE memberships.plan_schedules SET outcome = 'cancelled' WHERE id = $1`, [
+        rows[0]!.id,
+      ]),
+    ).rejects.toMatchObject({ code: RESTRICT });
+    await expect(
+      sql.query('DELETE FROM memberships.plan_schedules WHERE id = $1', [rows[0]!.id]),
+    ).rejects.toMatchObject({ code: DENIED });
+  });
+
+  it('sets a cancelled version aside when the plan has a newer draft', async () => {
+    const { planId } = await newPlan(gives(10));
+    const { schedule } = must(
+      await publish(planId, 2, { startsAt: local(now.add({ hours: 24 })) }),
+    );
+    await draft(planId, 0, gives(20));
+    const cancel = await new CancelPlanSchedule(gate, deps).execute(admin(), {
+      planId,
+      scheduleId: schedule!.id,
+    });
+    expect(cancel.ok).toBe(true);
+    expect((await versions(planId)).map((v) => v.state).sort()).toEqual(['discarded', 'draft']);
+  });
+
+  it('never has a program on with a version that does not work', async () => {
+    const planned: DraftContent = {
+      ...plainContent('Basic', [{ key: 'commission.rate', value: { rateBps: 1_500 } }]),
+      offers: [],
+    };
+    for (let n = 0; n < 4; n += 1) {
+      const { program, planId } = await newPlan(gives(10));
+      must(await publish(planId, 2));
+      const seen = await draft(planId, 0, planned);
+      // One admin publishes a benefit that is not built while another turns the program on.
+      const [published, on] = await Promise.all([
+        publish(planId, seen),
+        new ChangeProgramStatus(gate, deps).execute(admin(), {
+          programId: program.id,
+          status: 'on',
+          version: 1,
+          reason: 'Open',
+        }),
+      ]);
+      expect([published.ok, on.ok].filter(Boolean)).toHaveLength(1);
+      const { rows } = await sql.query<{ status: string }>(
+        'SELECT status FROM memberships.programs WHERE id = $1',
+        [program.id],
+      );
+      const works = (await versions(planId)).filter((v) => v.number !== null).length === 1;
+      expect(rows[0]!.status === 'on').toBe(works);
+    }
+  });
+
+  it('saves a draft of another Market nowhere, and refuses two open schedules (index)', async () => {
+    const { planId } = await newPlan(gives(10));
+    expect(
+      await new SavePlanDraft(gate, deps).execute(admin(other), {
+        planId,
+        version: 2,
+        content: gives(5),
+      }),
+    ).toEqual(err({ code: 'memberships.not-found' }));
+    must(await publish(planId, 2, { startsAt: local(now.add({ hours: 24 })) }));
+    await expect(
+      sql.query(
+        `INSERT INTO memberships.plan_schedules
+         SELECT $1, market_id, tenant_id, plan_id, plan_version_id, base_number, starts_at, ends_at, reason,
+                applies_to_members, state, outcome, published_number, version, created_at,
+                created_by_account_id, updated_at, updated_by_account_id
+           FROM memberships.plan_schedules WHERE plan_id = $2`,
+        [ids.next(), planId],
+      ),
+    ).rejects.toMatchObject({ code: UNIQUE });
+  });
+});
+
 describe.each(TEST_MARKETS)('the Members list store in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
@@ -1154,6 +1407,9 @@ describe.each(TEST_MARKETS)('the Members list store in market %s (database)', (c
           },
           publishedAt: T0,
           publishedBy: null,
+          offers: [],
+          reason: null,
+          appliesToMembers: false,
         });
       }
       return ok(null);

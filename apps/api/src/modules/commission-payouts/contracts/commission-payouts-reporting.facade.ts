@@ -9,7 +9,7 @@ export const MAX_LEDGER_REPORT_PAGE = 500;
 /**
  * The ledger kinds reporting reads (dashboards v2, phase 1): the platform's commission and what a
  * refund gave back of it, and the cashback a seller funds and what a refund returned of it. The
- * sale, shipping and dispute kinds are not read.
+ * sale and dispute kinds are not read; the shipping kinds only as {@link DeliveryCredit}.
  */
 export const LEDGER_REPORT_KINDS = [
   'commission',
@@ -39,6 +39,21 @@ export interface LedgerReportEntry {
   readonly occurredAt: Temporal.Instant;
 }
 
+/**
+ * The delivery fee the ledger credited to one seller order's seller (delivery cost report, PR 1.2),
+ * in minor units, never negative as stored. `credited` is the `shipping` rows, `returned` the
+ * `refund-shipping` rows; what the seller still holds is `credited - returned`. For a courier
+ * delivery the platform pays the fleet, so that difference was credited by mistake (orders posted
+ * before the seller ledger fix of Dec 2026). The ledger cannot tell a courier order: the caller
+ * asks only for those. The stored rows are never changed.
+ */
+export interface DeliveryCredit {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly credited: bigint;
+  readonly returned: bigint;
+  readonly currency: string;
+}
+
 /** A half-open window `[from, to)` of record time; `from` null means from the first row. */
 export interface LedgerReportWindow {
   readonly from: Temporal.Instant | null;
@@ -66,6 +81,16 @@ export interface CommissionPayoutsReportingFacade {
     context: CallContext,
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ): Promise<Result<readonly LedgerReportEntry[], LedgerReportFailure>>;
+
+  /**
+   * The delivery fee credited and returned per requested seller order (1 to
+   * {@link MAX_LEDGER_REPORT_SELLER_ORDERS}), by seller order id. One without a shipping row, or of
+   * another Market, is absent.
+   */
+  deliveryCredits(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ): Promise<Result<readonly DeliveryCredit[], LedgerReportFailure>>;
 
   /**
    * The rows of {@link LEDGER_REPORT_KINDS} recorded in the window, by entry id after `after`, at
