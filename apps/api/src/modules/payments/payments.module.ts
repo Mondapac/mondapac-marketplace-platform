@@ -27,6 +27,7 @@ import {
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { registerEvents } from '../../platform/events/event-catalogue';
+import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
@@ -40,6 +41,7 @@ import { CONNECTED_ACCOUNT_STORE } from './application/ports/connected-account-s
 import { CONNECT_GATEWAY } from './application/ports/connect-gateway';
 import { DISPUTE_STORE } from './application/ports/dispute-store';
 import { EXTERNAL_ACCOUNT_KEYRING } from './application/ports/external-account-keyring';
+import { FEE_STORE } from './application/ports/fee-store';
 import { PAYMENTS_POLICY } from './application/ports/payments-policy';
 import { STRIPE_DISPUTE_READER } from './application/ports/stripe-dispute-reader';
 import { STRIPE_EVENT_INBOX } from './application/ports/stripe-event-inbox';
@@ -57,28 +59,37 @@ import { AdminListConnectedAccounts } from './application/use-cases/admin-list-c
 import { SellersModule } from '../sellers';
 import { AdminViewConnectedAccount } from './application/use-cases/admin-view-connected-account.use-case';
 import { ApplyStripeEvents } from './application/use-cases/apply-stripe-events.use-case';
+import { BackfillFees } from './application/use-cases/backfill-fees.use-case';
 import { ConnectPayoutAccount } from './application/use-cases/connect-payout-account.use-case';
 import { DisputeOfQuery } from './application/use-cases/dispute-of.use-case';
+import { EnqueueFeeRead } from './application/use-cases/enqueue-fee-read.use-case';
 import { InstructTransfer } from './application/use-cases/instruct-transfer.use-case';
 import { DisputesOfOrderQuery } from './application/use-cases/disputes-of-order.use-case';
 import { OpenPayoutAccountLink } from './application/use-cases/open-payout-account-link.use-case';
+import { OrderDisputeFactsQuery } from './application/use-cases/order-dispute-facts.use-case';
+import { OrderFeeFactsQuery } from './application/use-cases/order-fee-facts.use-case';
 import { PayoutReadinessQuery } from './application/use-cases/payout-readiness.use-case';
+import { ReadFees } from './application/use-cases/read-fees.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
 import { SyncPayoutSchedules } from './application/use-cases/sync-payout-schedules.use-case';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
 import { ReceiveStripeEvent } from './application/use-cases/receive-stripe-event.use-case';
-import { PAYMENTS_FACADE } from './contracts';
+import { PAYMENTS_FACADE, PAYMENTS_REPORTING_FACADE } from './contracts';
 import { PAYMENTS_PERMISSIONS } from './contracts/permissions';
 import { PAYMENTS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
 import { PAYMENTS_EVENTS } from './domain/events';
 import { paymentsProviders } from './infrastructure/payments-providers';
+import { backfillFeesJob } from './presentation/jobs/backfill-fees.job';
+import { readFeesJob } from './presentation/jobs/read-fees.job';
 import { resolveTransfersJob } from './presentation/jobs/resolve-transfers.job';
 import { syncPayoutSchedulesJob } from './presentation/jobs/sync-payout-schedules.job';
 import { applyStripeEventsJob } from './presentation/jobs/apply-stripe-events.job';
 import { AdminConnectedAccountsController } from './presentation/admin-connected-accounts.controller';
 import { PaymentsFacadeImplementation } from './presentation/payments.facade';
+import { PaymentsReportingFacadeImplementation } from './presentation/payments-reporting.facade';
+import { feeReadSubscriptions } from './presentation/subscribers/fee-reads.subscriptions';
 import { SellerPayoutAccountController } from './presentation/seller-payout-account.controller';
 import { StripeWebhookController } from './presentation/stripe-webhook.controller';
 import { ListsModule, registerLists } from '../lists';
@@ -93,6 +104,7 @@ const PORTS: readonly [keyof PaymentsDependencies, InjectionToken][] = [
   ['reader', STRIPE_INTENT_READER],
   ['disputeReader', STRIPE_DISPUTE_READER],
   ['disputes', DISPUTE_STORE],
+  ['fees', FEE_STORE],
   ['outbox', OUTBOX_WRITER],
   ['ordering', ORDERING_FACADE],
   ['accounts', CONNECTED_ACCOUNT_STORE],
@@ -183,7 +195,9 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
  * Package 6c: `instructTransfer`, `transferByKey` and `abandonTransfer` send a transfer to a
  * seller's connected account once, behind the live check of the account's hash; the resolve job
  * and the transfer webhooks record what Stripe created; `payments.transfer-changed.v1` tells the
- * outcome. Test mode only.
+ * outcome. Net revenue PR 1.3: the worker reads the fee Stripe took on each captured payment and
+ * dispute into `payments.fee_charges` (`payments.fee-charged.v1`), and `PAYMENTS_REPORTING_FACADE`
+ * answers fees and disputes by order for `reporting`. Test mode only.
  */
 @Module({
   imports: [OrderingModule, IdentityModule, ListsModule, SellersModule],
@@ -239,6 +253,11 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(ResolveTransfers),
     useCaseProvider(DisputesOfOrderQuery),
     useCaseProvider(SyncPayoutSchedules),
+    useCaseProvider(EnqueueFeeRead),
+    useCaseProvider(ReadFees),
+    useCaseProvider(BackfillFees),
+    useCaseProvider(OrderFeeFactsQuery),
+    useCaseProvider(OrderDisputeFactsQuery),
     listUseCaseProvider(AdminListConnectedAccounts),
     listUseCaseProvider(AdminExportConnectedAccounts),
     viewUseCaseProvider(AdminViewConnectedAccount),
@@ -298,16 +317,33 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
           orderDisputes,
         ),
     },
+    {
+      provide: PAYMENTS_REPORTING_FACADE,
+      inject: [OrderFeeFactsQuery, OrderDisputeFactsQuery],
+      useFactory: (fees: OrderFeeFactsQuery, disputes: OrderDisputeFactsQuery) =>
+        new PaymentsReportingFacadeImplementation(fees, disputes),
+    },
     registerJobsFrom(
       'payments',
-      [ApplyStripeEvents, SyncPayoutSchedules, ResolveTransfers],
-      (apply: ApplyStripeEvents, sync: SyncPayoutSchedules, resolve: ResolveTransfers) => [
+      [ApplyStripeEvents, SyncPayoutSchedules, ResolveTransfers, ReadFees, BackfillFees],
+      (
+        apply: ApplyStripeEvents,
+        sync: SyncPayoutSchedules,
+        resolve: ResolveTransfers,
+        readFees: ReadFees,
+        backfill: BackfillFees,
+      ) => [
         applyStripeEventsJob(apply),
         syncPayoutSchedulesJob(sync),
         resolveTransfersJob(resolve),
+        readFeesJob(readFees),
+        backfillFeesJob(backfill),
       ],
     ),
+    registerSubscriptionsFrom('payments', [EnqueueFeeRead], (enqueue: EnqueueFeeRead) =>
+      feeReadSubscriptions(enqueue),
+    ),
   ],
-  exports: [PAYMENTS_FACADE, PAYMENTS_WORK_QUEUE_FACADE],
+  exports: [PAYMENTS_FACADE, PAYMENTS_WORK_QUEUE_FACADE, PAYMENTS_REPORTING_FACADE],
 })
 export class PaymentsModule {}

@@ -2180,6 +2180,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
       ],
     },
+    // Net revenue PR 1.3: a fee Stripe took is a fact, inserted once; only the queue and the
+    // place of the history pass move.
+    'payments.fee_backfill': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'after',
+        'finished_at',
+        'started_at',
+        'updated_at',
+        'window_from',
+        'window_to',
+      ],
+    },
+    'payments.fee_charges': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'payments.fee_reads': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'read_at', 'state'],
+    },
     'payments.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'payments.payout_account_changes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Package 6c: a transfer is inserted once; only its state, Stripe id, reversed amount, send

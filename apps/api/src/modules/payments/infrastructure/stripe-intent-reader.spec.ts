@@ -1,3 +1,4 @@
+import { Temporal } from '@mondapac/shared-kernel';
 import { StripePaymentIntentReader, type StripeGet } from './stripe-intent-reader';
 
 // Reading a PaymentIntent of the card payment again from Stripe: only the fields payments acts on
@@ -133,5 +134,93 @@ describe('StripePaymentIntentReader.readPaymentIntent', () => {
       ok: false,
       error: { code: 'payment.provider-unavailable' },
     });
+  });
+});
+
+describe('StripePaymentIntentReader.readPaymentFee', () => {
+  const CREATED = 1_766_590_000;
+  const TXN = {
+    id: 'txn_1Unit',
+    object: 'balance_transaction',
+    amount: 850,
+    currency: 'aud',
+    created: CREATED,
+    fee: 59,
+    fee_details: [
+      { amount: 54, currency: 'aud', type: 'stripe_fee' },
+      { amount: 5, currency: 'aud', type: 'tax' },
+    ],
+  };
+  const paid = (charge: unknown, fields: Record<string, unknown> = {}) =>
+    body({ status: 'succeeded', latest_charge: charge, ...fields });
+  const charge = (fields: Record<string, unknown> = {}) => ({
+    id: 'ch_1Unit',
+    object: 'charge',
+    captured: true,
+    receipt_email: 'should-not-be-kept',
+    balance_transaction: TXN,
+    ...fields,
+  });
+  const read = (answer: unknown, status = 200) =>
+    new StripePaymentIntentReader(KEY, fake(status, answer).fetchFn).readPaymentFee(
+      'pi_1UnitIntent',
+    );
+
+  it("reads the fee of the captured charge's balance transaction and nothing of the card", async () => {
+    const { urls, fetchFn } = fake(200, paid(charge()));
+
+    expect(
+      await new StripePaymentIntentReader(KEY, fetchFn).readPaymentFee('pi_1UnitIntent'),
+    ).toEqual({
+      ok: true,
+      value: {
+        id: 'pi_1UnitIntent',
+        livemode: false,
+        metadataOrderId: 'order-1',
+        metadataMarketId: 'AU',
+        fee: {
+          ref: 'txn_1Unit',
+          amount: 59n,
+          tax: 5n,
+          currency: 'aud',
+          createdAt: Temporal.Instant.fromEpochMilliseconds(CREATED * 1000),
+        },
+      },
+    });
+    expect(urls).toEqual([
+      'https://api.stripe.com/v1/payment_intents/pi_1UnitIntent?expand[]=latest_charge.balance_transaction',
+    ]);
+  });
+
+  it.each<[string, unknown]>([
+    ['the transaction is not there yet', paid(charge({ balance_transaction: null }))],
+    [
+      'the money is not captured',
+      paid(charge({ captured: false }), { status: 'requires_capture' }),
+    ],
+    ['there is no charge', paid(null)],
+  ])('answers no fee yet when %s', async (_name, answer) => {
+    expect(await read(answer)).toMatchObject({ ok: true, value: { fee: null } });
+  });
+
+  it('refuses a fee it cannot understand, a missing payment and a malformed id', async () => {
+    const rejected = { ok: false, error: { code: 'payment.provider-rejected' } };
+    expect(await read(paid(charge({ balance_transaction: { ...TXN, fee: 60 } })))).toEqual(
+      rejected,
+    );
+    expect(await read(paid(charge({ balance_transaction: 'txn_1Unit' })))).toEqual(rejected);
+    expect(await read({}, 404)).toEqual(rejected);
+    const { urls, fetchFn } = fake(200, paid(charge()));
+    expect(await new StripePaymentIntentReader(KEY, fetchFn).readPaymentFee('pi_x/../y')).toEqual(
+      rejected,
+    );
+    expect(urls).toEqual([]);
+  });
+
+  it('answers unavailable when Stripe does not, or not with a PaymentIntent', async () => {
+    const unavailable = { ok: false, error: { code: 'payment.provider-unavailable' } };
+    expect(await read({}, 429)).toEqual(unavailable);
+    expect(await read({}, 500)).toEqual(unavailable);
+    expect(await read({ object: 'charge' })).toEqual(unavailable);
   });
 });

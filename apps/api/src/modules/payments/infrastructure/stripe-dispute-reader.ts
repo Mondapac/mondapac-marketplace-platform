@@ -3,7 +3,8 @@ import type {
   DisputeSnapshot,
   StripeDisputeReader,
 } from '../application/ports/stripe-dispute-reader';
-import type { ReadFailure } from '../application/ports/stripe-intent-reader';
+import type { BalanceTransactionFee, ReadFailure } from '../application/ports/stripe-intent-reader';
+import { balanceTransactionFee } from './stripe-balance-transaction';
 import { STRIPE_READ_TIMEOUT_MS, type StripeGet } from './stripe-intent-reader';
 
 const STRIPE_API = 'https://api.stripe.com';
@@ -93,12 +94,16 @@ function toSnapshot(body: unknown): DisputeSnapshot | null {
     if (evidenceDueBy === null) return null;
   }
   // The money moves are read from the balance transactions Stripe lists on the dispute: their
-  // category only, never an amount or a fee.
+  // category, and the fee of each that has one. A fee that cannot be understood never hides a move.
   const categories = new Set<string>();
+  let fees: BalanceTransactionFee[] | null = [];
   for (const transaction of body.balance_transactions) {
     if (!isObject(transaction)) return null;
     const category = text(transaction.reporting_category);
     if (category !== null) categories.add(category);
+    if (transaction.fee === 0) continue;
+    const fee = balanceTransactionFee(transaction);
+    fees = fee === null || fees === null ? null : [...fees, fee];
   }
   let paymentIntent: DisputeSnapshot['paymentIntent'] = null;
   if (body.payment_intent !== null && body.payment_intent !== undefined) {
@@ -124,6 +129,7 @@ function toSnapshot(body: unknown): DisputeSnapshot | null {
     evidenceDueBy,
     fundsWithdrawn: categories.has('dispute'),
     fundsReinstated: categories.has('dispute_reversal'),
+    fees,
     paymentIntent,
   };
 }

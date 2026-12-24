@@ -192,6 +192,11 @@ import { CustomerOrderStatsQuery } from './application/use-cases/customer-order-
 import { CustomerSellerStatsQuery } from './application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from './application/use-cases/seller-customer-orders.use-case';
 import { OrderNoticeQuery } from './application/use-cases/order-notice.use-case';
+import {
+  CapturedPaymentsQuery,
+  type CapturedPaymentsDependencies,
+} from './application/use-cases/captured-payments.use-case';
+import { CAPTURED_PAYMENTS_READER } from './application/ports/captured-payments.reader';
 import { OrderPaymentRefQuery } from './application/use-cases/order-payment-ref.use-case';
 import { DeliveredPaidGoodsQuery } from './application/use-cases/delivered-paid-goods.use-case';
 import { DeliveredSellerOrderFactsQuery } from './application/use-cases/delivered-seller-order-facts.use-case';
@@ -1101,6 +1106,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         OwnOrderStatuses,
         WaitingOrderCounts,
         DeliveredPaidGoodsQuery,
+        CapturedPaymentsQuery,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1126,6 +1132,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ownStatuses: OwnOrderStatuses,
         waitingCounts: WaitingOrderCounts,
         paidGoods: DeliveredPaidGoodsQuery,
+        captured: CapturedPaymentsQuery,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1151,6 +1158,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           ownStatuses,
           waitingCounts,
           paidGoods,
+          captured,
         ),
     },
     {
@@ -1372,6 +1380,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           problems,
           overCap,
         ),
+    },
+    // Net revenue PR 1.3: the captured payments whose Stripe fee payments reads.
+    {
+      provide: CapturedPaymentsQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CAPTURED_PAYMENTS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: CapturedPaymentsDependencies['unitOfWork'],
+        payments: CapturedPaymentsDependencies['payments'],
+      ) => new CapturedPaymentsQuery(gate, { unitOfWork, payments }),
     },
     // Dashboards upgrade phase 3: what reporting reads of ordering (ids and money, rule `system`).
     ...[SellerOrdersChangedQuery, RefundsSucceededQuery, CheckoutsStartedQuery].map((type) => ({

@@ -24,6 +24,7 @@ import {
   TEST_WEBHOOK_SECRET,
   FakeDisputeReader,
   MemoryDisputeStore,
+  MemoryFeeStore,
   RecordingPaymentsOutbox,
 } from '../../../../test/support/payments-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
@@ -100,6 +101,7 @@ describe.each([
       reader,
       disputeReader: new FakeDisputeReader(),
       disputes: new MemoryDisputeStore(),
+      fees: new MemoryFeeStore(),
       outbox: new RecordingPaymentsOutbox(),
       ordering,
       accounts: new MemoryAccountStore(),

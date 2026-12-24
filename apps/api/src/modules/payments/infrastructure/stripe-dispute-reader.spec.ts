@@ -56,6 +56,7 @@ describe('StripeDisputeApiReader', () => {
         evidenceDueBy: Temporal.Instant.fromEpochMilliseconds(DUE_BY * 1000),
         fundsWithdrawn: false,
         fundsReinstated: false,
+        fees: [],
         paymentIntent: { id: 'pi_test_b2', metadataOrderId: 'order-1', metadataMarketId: 'AU' },
       },
     });
@@ -77,6 +78,40 @@ describe('StripeDisputeApiReader', () => {
     };
     const read = await new StripeDisputeApiReader(KEY, answer(200, body)).readDispute('dp_test_a1');
     expect(read.ok && read.value).toMatchObject({ fundsWithdrawn: true, fundsReinstated: true });
+    // A fee that cannot be understood is said to be unknown; the money moves are kept.
+    expect(read.ok && read.value.fees).toBeNull();
+  });
+
+  it('reads the fee of the withdrawal, and none for the reinstatement (F-1)', async () => {
+    const body = {
+      ...DISPUTE,
+      balance_transactions: [
+        {
+          id: 'txn_1',
+          object: 'balance_transaction',
+          amount: -10000,
+          currency: 'aud',
+          created: CREATED,
+          fee: 2500,
+          fee_details: [
+            { amount: 2273, currency: 'aud', type: 'stripe_fee' },
+            { amount: 227, currency: 'aud', type: 'tax' },
+          ],
+          reporting_category: 'dispute',
+        },
+        { id: 'txn_2', amount: 10000, fee: 0, reporting_category: 'dispute_reversal' },
+      ],
+    };
+    const read = await new StripeDisputeApiReader(KEY, answer(200, body)).readDispute('dp_test_a1');
+    expect(read.ok && read.value.fees).toEqual([
+      {
+        ref: 'txn_1',
+        amount: 2500n,
+        tax: 227n,
+        currency: 'aud',
+        createdAt: Temporal.Instant.fromEpochMilliseconds(CREATED * 1000),
+      },
+    ]);
   });
 
   it('keeps a dispute with no deadline and no PaymentIntent', async () => {

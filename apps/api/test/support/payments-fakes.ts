@@ -28,6 +28,16 @@ import type {
   StripeEventInbox,
 } from '../../src/modules/payments/application/ports/stripe-event-inbox';
 import type {
+  DueFeeRead,
+  FeeBackfill,
+  FeeRead,
+  FeeStore,
+  FeeSubject,
+  NewFeeRead,
+} from '../../src/modules/payments/application/ports/fee-store';
+import type { FeeCharge } from '../../src/modules/payments/domain/fee-charge';
+import type {
+  PaymentFeeSnapshot,
   PaymentIntentSnapshot,
   ReadFailure,
   StripeIntentReader,
@@ -71,7 +81,12 @@ import type {
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import { PAYMENTS_AUDIT_ACTIONS } from '../../src/modules/payments/domain/audit';
 import type { ConfirmSecondFactorFailure, IdentityFacade } from '../../src/modules/identity';
-import type { AuthorisedPayment, OrderingFacade, PaymentFailure } from '../../src/modules/ordering';
+import type {
+  AuthorisedPayment,
+  CapturedPaymentsRequest,
+  OrderingFacade,
+  PaymentFailure,
+} from '../../src/modules/ordering';
 
 // In-memory ports of payments for the use-case spec and the HTTP spec, and a signer that builds
 // the `Stripe-Signature` header exactly as Stripe's test mode does.
@@ -243,6 +258,15 @@ export class FakeIntentReader implements StripeIntentReader {
     this.intentReads.push(intentId);
     return Promise.resolve(this.intentAnswer);
   }
+  readonly feeReads: string[] = [];
+  /** The answer per PaymentIntent; without one Stripe cannot be reached. */
+  readonly feeAnswers = new Map<string, Result<PaymentFeeSnapshot, ReadFailure>>();
+  readPaymentFee(intentId: string): Promise<Result<PaymentFeeSnapshot, ReadFailure>> {
+    this.feeReads.push(intentId);
+    return Promise.resolve(
+      this.feeAnswers.get(intentId) ?? err({ code: 'payment.provider-unavailable' }),
+    );
+  }
 }
 
 export class FakeOrderingFacade implements OrderingFacade {
@@ -274,8 +298,32 @@ export class FakeOrderingFacade implements OrderingFacade {
   refundNotice(): ReturnType<OrderingFacade['refundNotice']> {
     return Promise.resolve(err({ code: 'ordering.refund-not-found' }));
   }
-  orderPaymentRef(): ReturnType<OrderingFacade['orderPaymentRef']> {
-    return Promise.resolve(err({ code: 'ordering.order-not-found' }));
+  /** The PaymentIntent of each paid order, by order id. */
+  readonly payments = new Map<string, string | null>();
+  orderPaymentRef(
+    _context: CallContext,
+    orderId: string,
+  ): ReturnType<OrderingFacade['orderPaymentRef']> {
+    const paymentIntentId = this.payments.get(orderId);
+    return Promise.resolve(
+      paymentIntentId === undefined
+        ? err({ code: 'ordering.order-not-found' })
+        : ok({ orderId, paymentIntentId }),
+    );
+  }
+  readonly capturedRequests: CapturedPaymentsRequest[] = [];
+  capturedPayments(
+    _context: CallContext,
+    request: CapturedPaymentsRequest,
+  ): ReturnType<OrderingFacade['capturedPayments']> {
+    this.capturedRequests.push(request);
+    const all = [...this.payments]
+      .map(([orderId, paymentIntentId]) => ({ orderId, paymentIntentId }))
+      .filter(({ orderId }) => request.after === null || orderId > request.after)
+      .sort((a, b) => (a.orderId < b.orderId ? -1 : 1));
+    const items = all.slice(0, request.limit);
+    const next = all.length > request.limit ? (items.at(-1)?.orderId ?? null) : null;
+    return Promise.resolve(ok({ items, next }));
   }
   ownOrderStatuses(): ReturnType<OrderingFacade['ownOrderStatuses']> {
     return Promise.resolve(ok([]));
@@ -779,6 +827,26 @@ export class FakeDisputeReader implements StripeDisputeReader {
 /** `payments.disputes` in memory, with the guards of the database: version and read order. */
 export class MemoryDisputeStore implements DisputeStore {
   readonly rows = new Map<string, DisputeRecord & { readonly market: string }>();
+  findByOrders(market: MarketContext, orderIds: readonly string[]) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.market === market.marketId && orderIds.includes(r.orderId))
+        .sort((a, b) => a.openedAt.epochMilliseconds - b.openedAt.epochMilliseconds)
+        .map(strip),
+    );
+  }
+  withdrawnAfter(market: MarketContext, after: string | null, limit: number) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(
+          (r) =>
+            r.market === market.marketId && r.fundsWithdrawn && (after === null || r.id > after),
+        )
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .slice(0, limit)
+        .map(strip),
+    );
+  }
   findByOrder(market: MarketContext, orderId: string) {
     return Promise.resolve(
       [...this.rows.values()]
@@ -877,6 +945,129 @@ const strip = (row: DisputeRecord & { readonly market: string }): DisputeRecord 
   void market;
   return record;
 };
+
+interface MemoryFeeRead extends FeeRead {
+  readonly nextAttemptAt: Temporal.Instant;
+  readonly readAt: Temporal.Instant | null;
+}
+
+/** `payments.fee_charges`, `fee_reads` and `fee_backfill` in memory, each keyed by Market. */
+export class MemoryFeeStore implements FeeStore {
+  readonly reads = new Map<string, MemoryFeeRead>();
+  readonly charges = new Map<string, FeeCharge>();
+  readonly backfills = new Map<string, FeeBackfill>();
+  #key = (market: MarketContext, subject: FeeSubject) =>
+    `${market.marketId}/${subject.kind}/${subject.subjectId}`;
+  #of<T>(map: ReadonlyMap<string, T>, market: MarketContext): T[] {
+    return [...map].flatMap(([key, row]) => (key.startsWith(`${market.marketId}/`) ? [row] : []));
+  }
+  enqueue(market: MarketContext, reads: readonly NewFeeRead[], at: Temporal.Instant) {
+    let added = 0;
+    for (const read of reads) {
+      const key = this.#key(market, read);
+      if (this.reads.has(key)) continue;
+      added += 1;
+      this.reads.set(key, {
+        ...read,
+        state: read.providerRef === null ? 'failed' : 'pending',
+        attempts: 0,
+        nextAttemptAt: at,
+        readAt: null,
+      });
+    }
+    return Promise.resolve(added);
+  }
+  due(market: MarketContext, now: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      this.#of(this.reads, market)
+        .filter(
+          (r): r is MemoryFeeRead & DueFeeRead =>
+            r.state === 'pending' && r.nextAttemptAt.epochMilliseconds <= now.epochMilliseconds,
+        )
+        .sort(
+          (a, b) =>
+            a.nextAttemptAt.epochMilliseconds - b.nextAttemptAt.epochMilliseconds ||
+            (a.subjectId < b.subjectId ? -1 : 1),
+        )
+        .slice(0, limit),
+    );
+  }
+  #update(market: MarketContext, subject: FeeSubject, change: Partial<MemoryFeeRead>) {
+    const key = this.#key(market, subject);
+    this.reads.set(key, { ...this.reads.get(key)!, ...change });
+    return Promise.resolve(true);
+  }
+  claim(market: MarketContext, subject: FeeSubject, expected: number, next: Temporal.Instant) {
+    const row = this.reads.get(this.#key(market, subject));
+    if (row?.state !== 'pending' || row.attempts !== expected) return Promise.resolve(false);
+    return this.#update(market, subject, { attempts: expected + 1, nextAttemptAt: next });
+  }
+  markRead(market: MarketContext, subject: FeeSubject, at: Temporal.Instant) {
+    const row = this.reads.get(this.#key(market, subject));
+    if (row === undefined || row.state === 'read') return Promise.resolve(false);
+    return this.#update(market, subject, { state: 'read', readAt: at });
+  }
+  markFailed(market: MarketContext, subject: FeeSubject) {
+    const row = this.reads.get(this.#key(market, subject));
+    if (row?.state !== 'pending') return Promise.resolve(false);
+    return this.#update(market, subject, { state: 'failed' });
+  }
+  insertCharge(market: MarketContext, charge: FeeCharge) {
+    const key = `${market.marketId}/${charge.providerBalanceTxnRef}`;
+    if (this.charges.has(key)) return Promise.resolve('duplicate' as const);
+    this.charges.set(key, charge);
+    return Promise.resolve('inserted' as const);
+  }
+  chargesOfOrders(market: MarketContext, orderIds: readonly string[]) {
+    return Promise.resolve(
+      this.#of(this.charges, market).filter((charge) => orderIds.includes(charge.orderId)),
+    );
+  }
+  readsOfOrders(market: MarketContext, orderIds: readonly string[]): Promise<FeeRead[]> {
+    return Promise.resolve(
+      this.#of(this.reads, market).filter((read) => orderIds.includes(read.orderId)),
+    );
+  }
+  findBackfill(market: MarketContext) {
+    return Promise.resolve(this.backfills.get(market.marketId) ?? null);
+  }
+  startBackfill(
+    market: MarketContext,
+    previous: Temporal.Instant | null,
+    window: { readonly from: Temporal.Instant | null; readonly to: Temporal.Instant },
+  ) {
+    const last = this.backfills.get(market.marketId);
+    const mine =
+      previous === null
+        ? last === undefined
+        : last !== undefined && last.finishedAt !== null && last.windowTo.equals(previous);
+    if (mine) {
+      this.backfills.set(market.marketId, {
+        windowFrom: window.from,
+        windowTo: window.to,
+        after: null,
+        finishedAt: null,
+      });
+    }
+    return Promise.resolve(mine);
+  }
+  advanceBackfill(
+    market: MarketContext,
+    current: FeeBackfill,
+    after: string | null,
+    at: Temporal.Instant,
+  ) {
+    const last = this.backfills.get(market.marketId);
+    if (last === undefined || last.finishedAt !== null || last.after !== current.after) {
+      return Promise.resolve(false);
+    }
+    this.backfills.set(
+      market.marketId,
+      after === null ? { ...last, finishedAt: at } : { ...last, after },
+    );
+    return Promise.resolve(true);
+  }
+}
 
 /** Collects payments events, each checked against its catalogue definition as the writer does. */
 export class RecordingPaymentsOutbox implements OutboxWriter {

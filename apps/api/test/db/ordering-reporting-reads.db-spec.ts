@@ -24,9 +24,11 @@ import { SellerOrderReferencesQuery } from '../../src/modules/ordering/applicati
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
 import { RefundsSucceededQuery } from '../../src/modules/ordering/application/use-cases/refunds-succeeded.use-case';
+import { CapturedPaymentsQuery } from '../../src/modules/ordering/application/use-cases/captured-payments.use-case';
 import { CheckoutsStartedQuery } from '../../src/modules/ordering/application/use-cases/checkouts-started.use-case';
 import { SellerOrdersChangedQuery } from '../../src/modules/ordering/application/use-cases/seller-orders-changed.use-case';
 import { SellerOrderReportFactsQuery } from '../../src/modules/ordering/application/use-cases/seller-order-report-facts.use-case';
+import { PrismaCapturedPaymentsReader } from '../../src/modules/ordering/infrastructure/prisma-captured-payments.reader';
 import { PrismaDeliveryReportReader } from '../../src/modules/ordering/infrastructure/prisma-delivery-report.reader';
 import { PrismaReportingChangesReader } from '../../src/modules/ordering/infrastructure/prisma-reporting-changes.reader';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
@@ -891,6 +893,62 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       limit: 500,
     });
     expect(elsewhere.ok && elsewhere.value.items).not.toEqual(expect.arrayContaining([a.refundId]));
+  });
+
+  it('pages the captured payments of a window by id, for the system only (net revenue PR 1.3)', async () => {
+    const query = new CapturedPaymentsQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      payments: new PrismaCapturedPaymentsReader(db.service),
+    });
+    const before = ids.next<'Order'>();
+    const paid: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      // Ids sort by their millisecond: one each.
+      clock.advance(Temporal.Duration.from({ milliseconds: 1 }));
+      paid.push((await paidOrder(ids.next<'Seller'>())).orderId);
+    }
+    const open = await paidOrder(ids.next<'Seller'>(), undefined, { pay: false });
+    const window = { from: null, to: T0.add({ seconds: 1 }) };
+    const ask = async (request: Parameters<typeof query.execute>[1], context = system) => {
+      const page = await query.execute(context, request);
+      if (!page.ok) throw new Error(page.error.code);
+      return page.value;
+    };
+
+    const first = await ask({ window, after: before, limit: 2 });
+    expect(first).toEqual({
+      items: paid.slice(0, 2).map((orderId) => ({
+        orderId,
+        paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
+      })),
+      next: paid[1],
+    });
+    const second = await ask({ window, after: first.next, limit: 2 });
+    expect(second.items.map((item) => item.orderId)).toEqual([paid[2]]);
+    expect(second.items.map((item) => item.orderId)).not.toContain(open.orderId);
+    expect(second.next).toBeNull();
+    // The window is half open on the time the order was placed.
+    expect(await ask({ window: { from: null, to: T0 }, after: before, limit: 5 })).toEqual({
+      items: [],
+      next: null,
+    });
+    expect(
+      (await ask({ window: { from: T0, to: window.to }, after: before, limit: 5 })).items,
+    ).toHaveLength(3);
+    const elsewhere = await ask({ window, after: before, limit: 500 }, otherSystem());
+    expect(elsewhere.items.filter((item) => paid.includes(item.orderId))).toEqual([]);
+
+    for (const bad of [
+      { window: { from: T0, to: T0 }, after: null, limit: 5 },
+      { window, after: 'nope', limit: 5 },
+      { window, after: null, limit: 0 },
+      { window, after: null, limit: 501 },
+    ]) {
+      expect(await query.execute(system, bad)).toEqual(err({ code: 'validation.failed' }));
+    }
+    await expectSystemOnly(code, (context) =>
+      query.execute(context, { window, after: null, limit: 5 }),
+    );
   });
 
   it('refuses a backwards window, a bad cursor and an oversized page', async () => {
