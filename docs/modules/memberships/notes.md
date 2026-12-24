@@ -79,9 +79,10 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   another Market or a fault: null.
 - `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
   when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
-  entry or stay condition: this module has no words for a condition until the library of PR 0.1 part
-  two. Part two should answer the conditions in words there and drop that rule, **before the buyer
-  club opens**: every plan of the club has a condition.
+  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
+  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
+  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
+  `FE-20261224-plan-conditions-in-words`.
 - A benefit is public only when it works: today the two entitlement keys. When the library has states,
   replace the key check with `state = available`. The daily AI spend cap of a seller is never
   answered.

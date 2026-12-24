@@ -67,8 +67,8 @@ const hasNoCondition = (tree: ConditionTree | null | undefined): boolean =>
 
 /**
  * A version as the public reads it, or null when it is not for the public: by invite only, with no
- * readable name, or with a condition this module cannot put into words yet (the condition library
- * comes with build PR 0.1 part two). `language` falls back to the Market's language.
+ * readable name, or with a condition nothing can put into words yet (build PR 0.4;
+ * FE-20261224-plan-conditions-in-words). `language` falls back to the Market's language.
  */
 export function publicPlan(
   plan: { readonly id: string; readonly isDefault: boolean },
