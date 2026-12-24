@@ -95,6 +95,22 @@ describe('seller notice subscriptions', () => {
     ]);
   });
 
+  it('tells the seller that a decided brand proposal waits again', async () => {
+    const { inputs, named } = subscriptions();
+    await named(SELLER_NOTICE_SUBSCRIBERS.brandProposalReopened).handle(
+      { payload: { brandId: 'b', sellerId: 's' } } as never,
+      delivery,
+      context,
+    );
+    expect(inputs.map((input) => input.item)).toEqual([
+      {
+        kind: 'seller.brand-proposal-reopened',
+        owner: { by: 'seller', sellerId: 's' },
+        params: { brandId: 'b' },
+      },
+    ]);
+  });
+
   it('asks the seller once a year whether the food facts of its product are still correct', async () => {
     const { inputs, named } = subscriptions();
     await named(SELLER_NOTICE_SUBSCRIBERS.foodFactsConfirmationDue).handle(

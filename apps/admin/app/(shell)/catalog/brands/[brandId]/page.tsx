@@ -2,6 +2,7 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { BrandPage } from '../../../../../src/brands/brand-page.tsx';
+import { readBrandLanguages } from '../../../../../src/brands/read-brand-languages.ts';
 import {
   API_BRANDS,
   EDIT_PERMISSION,
@@ -50,7 +51,10 @@ export default async function BrandDetailPage({
     );
   }
   if (!UUID.test(brandId)) notFound();
-  const read = await serverGet<BrandDetail>(`${API_BRANDS}/${brandId}`);
+  const [read, languages] = await Promise.all([
+    serverGet<BrandDetail>(`${API_BRANDS}/${brandId}`),
+    readBrandLanguages(),
+  ]);
   if (read.kind === 'signed-out') redirect('/session-ended');
   if (read.kind === 'not-found') notFound();
   if (read.kind !== 'ok') {
@@ -71,6 +75,7 @@ export default async function BrandDetailPage({
         csrfToken={csrfToken}
         zone={localZone(timezone, marketTimezone)}
         storefrontOrigin={panelConfig().storefrontOrigin ?? null}
+        languages={languages}
         initialTab={typeof tab === 'string' ? tab : null}
       />
     </AdminShell>

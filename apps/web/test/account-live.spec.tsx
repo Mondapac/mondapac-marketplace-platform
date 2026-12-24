@@ -17,6 +17,7 @@ import { Header } from '../src/shell/header.tsx';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { keepInvite, readInvite } from '../src/invite/invite-cookie.ts';
 import { loadAccount } from '../src/storefront/source.ts';
+import type { AccountSource, DeliveryAreaAnswer } from '../src/storefront/types.ts';
 
 const replaced = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
@@ -31,6 +32,16 @@ vi.mock('../src/storefront/features.ts', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   EMAIL_CODE_SIGN_IN_SHOWN: false,
 }));
+
+/** What the postcode check answers; a postcode not listed is a failed read. */
+let areas: Record<string, DeliveryAreaAnswer>;
+vi.mock('../src/checkout/actions.ts', () => {
+  const ask = (postcode: string) => Promise.resolve(areas[postcode] ?? { kind: 'failed' });
+  return {
+    deliveryAreaFor: vi.fn(ask),
+    deliveryAreasFor: vi.fn((list: string[]) => Promise.all(list.map(ask))),
+  };
+});
 
 interface Call {
   readonly method: string;
@@ -97,6 +108,7 @@ const book = (...list: object[]) => ({ status: 200, body: { addresses: list, lim
 beforeEach(() => {
   calls = [];
   answers = {};
+  areas = {};
   forgetCsrfToken();
   forgetPasswordRules();
   fetchMock.mockClear();
@@ -118,8 +130,24 @@ afterEach(() => {
 
 const sample = await loadAccount();
 
-function renderLive(children: ReactNode, live = true, passwordSet?: boolean) {
-  const source = { ...sample, live, ...(passwordSet === undefined ? {} : { passwordSet }) };
+/** The account as `loadAccount` gives it with the API on. */
+const apiArea = (name: string | null): Partial<AccountSource> => ({
+  areaCheck: 'api',
+  serviceArea: { name, regionCode: null, postcodes: [] },
+});
+
+function renderLive(
+  children: ReactNode,
+  live = true,
+  passwordSet?: boolean,
+  extra: Partial<AccountSource> = {},
+) {
+  const source = {
+    ...sample,
+    live,
+    ...extra,
+    ...(passwordSet === undefined ? {} : { passwordSet }),
+  };
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider live={live} initialCustomer={live ? null : sample.customer}>
@@ -157,11 +185,14 @@ describe('sample mode', () => {
 });
 
 describe('what the sample account never shows live', () => {
-  it('says email choices are not available instead of showing toggles', async () => {
+  it('offers no data download, only the support address to ask for a copy', async () => {
     signedIn();
     renderLive(<AccountSettings palette="B" textSize="auto" />);
-    expect(await within(main()).findByText('Email choices are not available yet.')).toBeTruthy();
-    expect(within(main()).queryByText('Offers and news')).toBeNull();
+    const hint = await within(main()).findByText(/To ask for a copy of your data/);
+    expect(within(hint).getByRole('link').getAttribute('href')).toBe(
+      'mailto:support@mondapac.com.au',
+    );
+    expect(within(main()).queryByRole('button', { name: /download/i })).toBeNull();
   });
 
   it('shows no sample list and no create button on the lists page', async () => {
@@ -169,6 +200,52 @@ describe('what the sample account never shows live', () => {
     renderLive(<AccountLists />);
     expect(await within(main()).findByText(/Named lists are not available yet/)).toBeTruthy();
     expect(within(main()).queryByRole('button', { name: 'Create a list' })).toBeNull();
+  });
+});
+
+describe('the marketing email choice', () => {
+  const PATH = 'customers/me/email-preferences';
+  const kept = (marketing: boolean) => ({ status: 200, body: { marketing, changedAt: null } });
+  const offers = () => within(main()).findByRole('switch', { name: 'Offers and news' });
+
+  it('shows what the account holds, and only the choice the API has', async () => {
+    signedIn({ [`GET ${PATH}`]: kept(true) });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    expect(await offers()).toHaveProperty('checked', true);
+    expect(
+      within(main())
+        .getAllByRole('switch')
+        .map((s) => s.getAttribute('aria-label')),
+    ).toEqual(['Order updates', 'Offers and news']);
+  });
+
+  it('saves a change with the session token and says so', async () => {
+    signedIn({ [`GET ${PATH}`]: kept(false), [`PUT ${PATH}`]: kept(true) });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    fireEvent.click(await offers());
+    expect(await within(main()).findByText('Saved')).toBeTruthy();
+    expect(await offers()).toHaveProperty('checked', true);
+    const [put] = called('PUT', PATH);
+    expect(put?.body).toEqual({ marketing: true, source: 'account' });
+    expect(put?.headers['x-csrf-token']).toBe('csrf-1');
+  });
+
+  it('puts the switch back and says so when the save fails', async () => {
+    signedIn({ [`GET ${PATH}`]: kept(true), [`PUT ${PATH}`]: { status: 503 } });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    fireEvent.click(await offers());
+    expect((await within(main()).findByRole('alert')).textContent).toBe(
+      'We could not save your changes. Try again in a moment.',
+    );
+    expect(await offers()).toHaveProperty('checked', true);
+  });
+
+  it('shows no switch when the choice cannot be read', async () => {
+    signedIn({ [`GET ${PATH}`]: { status: 503 } });
+    renderLive(<AccountSettings palette="B" textSize="auto" />);
+    expect(await within(main()).findByText(/could not load your email choices/)).toBeTruthy();
+    expect(within(main()).queryByRole('alert')).toBeNull();
+    expect(within(main()).queryByRole('switch', { name: 'Offers and news' })).toBeNull();
   });
 });
 
@@ -1284,6 +1361,113 @@ describe('addresses', () => {
       },
       headers: { 'x-csrf-token': 'csrf-1' },
     });
+  });
+
+  const inside = { kind: 'in', region: 'QLD' } as const;
+  const addForm = async (postcode: string) => {
+    fireEvent.click(await within(main()).findByRole('button', { name: 'Add an address' }));
+    type('First name', 'Sam');
+    type('Last name', 'Citizen');
+    type('Street address and unit', '2 Example Street');
+    type('Suburb', 'Kedron');
+    type('Postcode', postcode);
+    type('Mobile number', '0400 000 000');
+  };
+  const state = () => within(main()).getByLabelText<HTMLInputElement>('State');
+
+  it('marks only the saved addresses the platform does not deliver to, each with its own state', async () => {
+    // 4205, 4300 and 4500 are in the open area; the site used to refuse them (a fixed 4000-4199).
+    areas = {
+      4000: inside,
+      4205: inside,
+      4300: inside,
+      4500: inside,
+      2000: { kind: 'out', region: 'NSW' },
+    };
+    const codes = ['4000', '4205', '4300', '4500', '2000', '4870'];
+    signedIn({
+      'GET customers/me/addresses': book(
+        ...codes.map((postcode, i) => ({
+          ...address(`a${i}`, `P${postcode}`, i === 0),
+          postcode,
+          region: postcode === '2000' ? 'NSW' : 'QLD',
+        })),
+      ),
+    });
+    renderLive(<AccountAddresses />, true, undefined, apiArea('Greater Brisbane and Coast'));
+    await within(main()).findByText('Outside our delivery area');
+    const card = (postcode: string) =>
+      within(main()).getByRole('article', { name: `P${postcode} Citizen` }).textContent;
+    for (const postcode of codes.slice(0, 4)) {
+      expect(card(postcode)).not.toMatch(/Outside|could not check/);
+    }
+    expect(card('2000')).toContain('Kedron NSW 2000');
+    expect(card('2000')).toContain('Outside our delivery area');
+    // The read for 4870 failed: that is not a "no".
+    expect(card('4870')).toContain('We could not check delivery to this address just now.');
+    expect(card('4870')).not.toContain('Outside our delivery area');
+    expect(
+      within(main()).getByText(/^We deliver to Greater Brisbane and Coast for now\./),
+    ).toBeTruthy();
+  });
+
+  it('saves an address in another state with the state of its postcode', async () => {
+    areas = { 4031: inside, 2000: { kind: 'out', region: 'NSW' } };
+    signedIn({
+      'POST customers/me/addresses': { status: 201, body: address(TWO, 'Sam', false) },
+    });
+    renderLive(<AccountAddresses />, true, undefined, apiArea(null));
+    await addForm('2000');
+    await waitFor(() => expect(state().value).toBe('NSW'));
+    expect(state().readOnly).toBe(true);
+    expect(
+      within(main()).getByText('We do not deliver to 2000 yet. You can still save this address.'),
+    ).toBeTruthy();
+    fireEvent.click(within(main()).getByRole('button', { name: 'Save address' }));
+    await waitFor(() => expect(called('POST', 'customers/me/addresses')).toHaveLength(1));
+    expect(called('POST', 'customers/me/addresses')[0]?.body).toMatchObject({
+      region: 'NSW',
+      postcode: '2000',
+    });
+  });
+
+  it('waits for the state when Save is pressed before the postcode is answered', async () => {
+    areas = { 4031: inside, 4500: inside };
+    signedIn({
+      'POST customers/me/addresses': { status: 201, body: address(TWO, 'Sam', false) },
+    });
+    renderLive(<AccountAddresses />, true, undefined, apiArea(null));
+    await addForm('4500');
+    fireEvent.click(within(main()).getByRole('button', { name: 'Save address' }));
+    await waitFor(() => expect(called('POST', 'customers/me/addresses')).toHaveLength(1));
+    expect(called('POST', 'customers/me/addresses')[0]?.body).toMatchObject({ region: 'QLD' });
+  });
+
+  it('asks for the state when the check fails, and shows the refusal of an empty one', async () => {
+    areas = { 4031: inside };
+    signedIn({
+      'POST customers/me/addresses': () =>
+        (called('POST', 'customers/me/addresses').at(-1)?.body as { region?: string }).region
+          ? { status: 201, body: address(TWO, 'Sam', false) }
+          : {
+              status: 400,
+              body: {
+                code: 'validation.failed',
+                details: { fields: [{ path: 'region', code: 'required' }] },
+              },
+            },
+    });
+    renderLive(<AccountAddresses />, true, undefined, apiArea('Greater Brisbane'));
+    await addForm('4870');
+    await within(main()).findByText(/^We could not check this postcode just now/);
+    expect(within(main()).queryByText(/We do not deliver/)).toBeNull();
+    fireEvent.click(within(main()).getByRole('button', { name: 'Save address' }));
+    expect(await within(main()).findByText('Enter the state.')).toBeTruthy();
+    expect(document.activeElement).toBe(state());
+    type('State', 'QLD');
+    fireEvent.click(within(main()).getByRole('button', { name: 'Save address' }));
+    await waitFor(() => expect(called('POST', 'customers/me/addresses')).toHaveLength(2));
+    expect(called('POST', 'customers/me/addresses')[1]?.body).toMatchObject({ region: 'QLD' });
   });
 
   it('says so when the address limit is reached', async () => {

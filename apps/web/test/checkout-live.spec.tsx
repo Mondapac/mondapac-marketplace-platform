@@ -14,10 +14,13 @@ import { SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
 // Pay (the server action) is never called.
 
 const push = vi.fn();
-const { payOrder } = vi.hoisted(() => ({ payOrder: vi.fn() }));
+const { payOrder, deliveryAreaFor } = vi.hoisted(() => ({
+  payOrder: vi.fn(),
+  deliveryAreaFor: vi.fn(),
+}));
 vi.mock('../src/checkout/actions.ts', () => ({
   payOrder,
-  deliveryAreaFor: () => Promise.resolve({ kind: 'in' }),
+  deliveryAreaFor,
   deliveryOptionsFor: () => Promise.resolve({ kind: 'failed' }),
 }));
 vi.mock('next/navigation', () => ({
@@ -116,6 +119,8 @@ beforeEach(() => {
   calls = [];
   push.mockReset();
   payOrder.mockReset();
+  deliveryAreaFor.mockReset();
+  deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
   forgetCsrfToken();
   answers = {
     'GET identity/customer/session': {
@@ -209,9 +214,58 @@ describe('live checkout', () => {
       recipientLastName: 'Rahman',
       line1: '12 Example Street',
       suburb: 'Kedron',
+      region: 'QLD',
       postcode: '4031',
     });
     expect(posted('orders/delivery-quotes')[0]!.body).toEqual({ addressId: NEW_ADDRESS });
+  });
+
+  /** The new-address form of an empty address book, filled with this postcode. */
+  async function newAddress(postcode: string) {
+    answers['GET customers/me/addresses'] = { status: 200, body: { addresses: [] } };
+    renderLive();
+    const save = await screen.findByRole('button', { name: 'Save and use this address' });
+    for (const [label, value] of [
+      ['Full name', 'Jo Rahman'],
+      [/^Mobile/, '0400000000'],
+      ['Street address and unit', '12 Example Street'],
+      ['Suburb', 'Kedron'],
+      ['Postcode', postcode],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    return save;
+  }
+
+  it('says it could not check a postcode, never that we do not deliver there', async () => {
+    deliveryAreaFor.mockResolvedValue({ kind: 'failed' });
+    const save = await newAddress('4300');
+    expect(
+      (await screen.findAllByText(/^We could not check this postcode just now/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/We do not deliver to/)).toBeNull();
+    expect(save.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('asks for the state when the API does not say it, and shows the refusal of an empty one', async () => {
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: null });
+    answers['POST customers/me/addresses'] = {
+      status: 400,
+      body: {
+        code: 'validation.failed',
+        details: { fields: [{ path: 'region', code: 'required' }] },
+      },
+    };
+    const save = await newAddress('4205');
+    await waitFor(() => expect(save.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(save);
+    expect((await screen.findAllByText('Enter the state.')).length).toBeGreaterThan(0);
+    expect(posted('customers/me/addresses')[0]!.body).not.toHaveProperty('region');
+    answers['POST customers/me/addresses'] = { status: 201, body: address(NEW_ADDRESS, true) };
+    fireEvent.change(screen.getByLabelText('State'), { target: { value: 'QLD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and use this address' }));
+    await waitFor(() => expect(posted('customers/me/addresses')).toHaveLength(2));
+    expect(posted('customers/me/addresses')[1]!.body).toMatchObject({ region: 'QLD' });
   });
 
   /** The options each Payment Element was created with. */

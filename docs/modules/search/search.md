@@ -288,6 +288,28 @@ index, the answer carries counts, and the use cases talk to a port.
   reinstated events); the six-hourly rebuild repairs the rest. A store name changed by a later revision
   has no event of its own yet (sellers publishes none): the rebuild repairs it. A failed read of the
   directory or the tree throws, so the delivery is retried.
+- **Category keywords (panel-site links PR 5, 24 Dec 2026).** After the names, `search_text` holds the search
+  keywords the admin set on the product's categories (published revision, every language, the Market's
+  default first): the product's own categories, then their parents, each keyword once, none of a category
+  the live tree does not show. Names and keywords share the first 700 characters
+  (`MAX_NAME_WORDS_CHARS`): a name is never pushed out by a keyword, a keyword that does not fit is left
+  out whole, and the attribute words come last in the rest of the 2000. They come from
+  `CatalogIndexFacade.categoryKeywords` (`catalog.category-keywords`, rule `system`: keywords are in no
+  public answer). A save of the keywords alone raises `catalog.platform-category-changed`, so the
+  documents follow at once; Offers indexed before this release follow at the rebuild (worker start, then
+  every six hours). No migration.
+- **Product tags (panel-site links PR 7, 24 Dec 2026).** After the category keywords, `search_text` holds the
+  names and synonyms of the product's tags (`topics` in catalog), every language: all names before the
+  synonyms, the Market's default language first. Only tags on the PUBLISHED revision that are `active`
+  now: a suggested, unapproved or archived tag finds nothing. They share the 700 characters with the names
+  and keywords; the keywords leave them up to 240 (`MIN_TOPIC_WORDS_CHARS`), so a category's long keyword
+  list never makes a product unfindable by its own tag. They come in the Offer facts
+  (`OfferSearchFacts.topicWords`), internal only: no public answer carries them. An edit that changes a
+  name, a synonym or the status raises `catalog.topic-changed.v1`; `search.index-changed-topic` re-syncs
+  the published Offers of the products with the tag, 200 at a time (`publishedOfferIds` with `topicId`),
+  and after 1,000 asks for the full reindex (at most five minutes later). Offers indexed before this
+  release follow at the rebuild (worker start, then every six hours). No migration. The tag page
+  `/t/<slug>` is not built (register `FE-20261224-product-tag-page`).
 - **Store search.** `GET /search/stores?q=&page=&pageSize=` (anonymous, `no-store`, same `q` rules,
   `pageSize` 1 to 48 (24), `page` 1 to 100, unknown parameters 400). Answer `{ items: [{ slug, name,
 productCount }], page, pageSize, hasMore }`. Read model `search.store_documents` (migration

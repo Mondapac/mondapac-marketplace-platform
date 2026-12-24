@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-offer-end-shared-test",
+  "area": "storefront",
+  "title": "One test for the popup end the panel shows and the API sets",
+  "desc": "The panel's draftToApprove and the API's offerEndAt each compute the end of a popup that ends with its offer. A shared table of cases run against both would show at once when they differ.",
+  "src": "PR 2189 review (Mohammad)",
+  "date": "2026-12-24",
+  "trig": "With the next change to the end of a popup",
+  "prio": "پایین",
+  "status": "موکول"
+}

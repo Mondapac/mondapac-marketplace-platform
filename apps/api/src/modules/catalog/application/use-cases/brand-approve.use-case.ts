@@ -20,7 +20,7 @@ import {
 } from '../brands/brand-views';
 import { publishProposalDecided } from '../brands/brand-proposal-decision';
 import type { BrandRepository } from '../ports/brand.repository';
-import { ALIAS_LINK_LIMIT } from './brand-aliases-set.use-case';
+import { ALIAS_LINK_LIMIT } from '../brands/brand-alias-change';
 
 export interface BrandApproveInput {
   readonly brandId?: unknown;

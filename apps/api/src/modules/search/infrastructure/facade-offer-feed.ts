@@ -31,6 +31,7 @@ export class FacadeOfferFeed implements OfferFeed {
           gtin,
           facets,
         })),
+        topicWords: value.topicWords,
       });
     }
     return facts;
@@ -41,6 +42,7 @@ export class FacadeOfferFeed implements OfferFeed {
     input: {
       productId?: Id<'Product'>;
       sellerId?: Id<'Seller'>;
+      topicId?: Id<'Topic'>;
       after?: Id<'Offer'>;
       limit: number;
     },

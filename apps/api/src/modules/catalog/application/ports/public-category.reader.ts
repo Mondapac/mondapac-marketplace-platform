@@ -1,13 +1,19 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PublicCategoryDetails } from '../../domain/public-category';
 
+/** The search keywords of one language of a category's published revision. */
+export interface CategoryKeywords {
+  readonly locale: string;
+  readonly keywords: readonly string[];
+}
+
 /**
  * The reads behind the buyer site's category tree and slug resolver (categories C6a), beside
  * {@link CategoryTreeReader}. Each runs in the caller's read-only unit through the Market-scoped
  * client and reads platform categories of that Market only.
  */
 export interface PublicCategoryReader {
-  /** The menu switch, the SEO fields and the published short descriptions of active categories. */
+  /** The menu switch, SEO fields, published short descriptions and picture of active categories. */
   details(
     market: MarketContext,
     limit: number,
@@ -21,6 +27,15 @@ export interface PublicCategoryReader {
     market: MarketContext,
     limit: number,
   ): Promise<ReadonlyMap<Id<'Category'>, number>>;
+  /**
+   * The search keywords of the published revision of each active category that has any, languages
+   * in code order. For the search index only: keywords are never part of a public answer, so they
+   * are not in {@link details}.
+   */
+  keywords(
+    market: MarketContext,
+    limit: number,
+  ): Promise<ReadonlyMap<Id<'Category'>, readonly CategoryKeywords[]>>;
   /** The category that most recently retired `slug`, or null. */
   slugHistory(market: MarketContext, slug: string): Promise<Id<'Category'> | null>;
 }

@@ -23,7 +23,8 @@ import { sellerIdOf } from './rate-flow';
 
 // The seller ledger (Phase 5 package 5): when a seller order is paid, one `sale` row per line,
 // one `commission` row per line (on the line amount without GST, at the rate frozen at
-// placement) and one `shipping` row for a non-zero delivery fee. Rows are only ever inserted.
+// placement) and one `shipping` row for a non-zero delivery fee that is the seller's money (never
+// the fee of an order the platform's carrier delivers). Rows are only ever inserted.
 // The seller sees its own ledger; an admin sees any seller's of the Market.
 // Package 6a: a succeeded refund the seller bears adds reversal rows (`refund-sale`,
 // `refund-commission` per refunded line, `refund-shipping` for a shipping part), each worked out
@@ -425,6 +426,7 @@ function checkRefund(refund: RefundedSellerOrder, currency: string): readonly st
       !isAmount(shipping.refundedBefore) ||
       !isAmount(shipping.refundedAfter) ||
       !isAmount(shipping.charge) ||
+      typeof shipping.platformDelivered !== 'boolean' ||
       shipping.refundedAfter <= shipping.refundedBefore ||
       shipping.refundedAfter > shipping.charge
     ) {
@@ -441,7 +443,9 @@ function checkRefund(refund: RefundedSellerOrder, currency: string): readonly st
  * The system use case behind the facade: writes the reversal rows of one succeeded refund, in one
  * unit. Seller-borne refunds only: `platform` posts nothing. Per refunded line a `refund-sale` and
  * a `refund-commission` row, for a shipping part a `refund-shipping` row, each the cumulative
- * proportional reversal of the stored row (see domain/reversal.ts). The rows are inserted with
+ * proportional reversal of the stored row (see domain/reversal.ts). The stored `shipping` row
+ * decides the shipping part: with none, an order the platform's carrier delivers reverses nothing
+ * (the seller never got the fee) and any other order is refused. The rows are inserted with
  * ON CONFLICT DO NOTHING on (seller order, kind, line, refund), so a replay writes nothing.
  */
 export async function recordRefund(
@@ -465,6 +469,15 @@ export async function recordRefund(
     context.market,
     async () => {
       const stored = await deps.ledger.listSellerOrder(context.market, refund.sellerOrderId);
+      // Every line was free and the platform's carrier delivers: the paid flow wrote no rows, so a
+      // refund of the delivery fee alone has nothing to reverse.
+      if (
+        stored.length === 0 &&
+        refund.lines.length === 0 &&
+        refund.shipping?.platformDelivered === true
+      ) {
+        return ok('nothing-to-post' as const);
+      }
       const original = (kind: LedgerKind, lineId: Id<'OrderLine'> | null) =>
         stored.find(
           (row) => row.kind === kind && row.orderLineId === lineId && row.sourceId === null,
@@ -539,13 +552,16 @@ export async function recordRefund(
       }
       if (refund.shipping !== null) {
         const row = original('shipping', null);
-        if (row === undefined) return inconsistent;
-        const reversed = reverseShipping(
-          row.amount.amount,
-          refund.shipping.refundedBefore,
-          refund.shipping.refundedAfter,
-          refund.shipping.charge,
-        );
+        if (row === undefined && !refund.shipping.platformDelivered) return inconsistent;
+        const reversed =
+          row === undefined
+            ? 0n
+            : reverseShipping(
+                row.amount.amount,
+                refund.shipping.refundedBefore,
+                refund.shipping.refundedAfter,
+                refund.shipping.charge,
+              );
         if (reversed > 0n) {
           entries.push({
             ...common,

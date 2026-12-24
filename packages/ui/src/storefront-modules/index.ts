@@ -26,6 +26,15 @@ export interface RegistryPage {
 export interface StorefrontModuleRegistry {
   readonly modules: Readonly<Record<string, { readonly minWidth: ModuleWidth }>>;
   readonly pages: Readonly<Record<string, RegistryPage>>;
+  /**
+   * Pages an admin can prepare and modules the buyer site has no drawing for yet, with the reason.
+   * The editor offers such a module only on such a page, where buyers see nothing at all, never on a
+   * page that is live. The change that adds the drawing removes the entry (a test asks for it).
+   */
+  readonly notDrawnYet: {
+    readonly pages: Readonly<Record<string, string>>;
+    readonly modules: Readonly<Record<string, string>>;
+  };
   /** Templates (or pages) kept in code but not promised to an admin, with the reason. */
   readonly notOffered: Readonly<Record<string, string>>;
 }

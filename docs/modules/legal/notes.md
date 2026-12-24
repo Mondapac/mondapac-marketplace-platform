@@ -68,3 +68,16 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
   neither.
 - Consumer: customers copies it onto the customer's timeline as `consent-changed`
   (docs/modules/customers/notes.md, Phase 2b, part 4).
+
+## The consent in the buyer's Settings (panel to site links PR 1, 24 Dec 2026)
+
+- Settings › Emails on the buyer site reads and changes the consent through
+  `customers/me/email-preferences` (GET, and PUT with `source: account`); the site's relay lets both
+  through. The switch is "Offers and news" and names what `sendMarketingMail` sends today: offers,
+  cart reminders and review invitations. A failed save puts the switch back and says so; a failed
+  read shows no switch.
+- The site no longer shows "Recommendations" and "Seller messages": the API holds one marketing
+  consent, not a choice per kind. Later: `FE-20261224-buyer-email-choices-per-kind`.
+- "Download my data" is gone from Settings, because nothing was behind it. The page names the
+  support address for a copy instead (the contact form shows only once its page is published).
+  Later: `FE-20261224-buyer-personal-data-export`.

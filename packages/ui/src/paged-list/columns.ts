@@ -14,3 +14,19 @@ export function cleanColumnIds<T extends string>(
   const known = saved.filter((id): id is T => optional.some((column) => column === id));
   return [...new Set(known)];
 }
+
+/**
+ * The choice to keep after a save on a tab that lacks some columns: `next` as picked there, with
+ * each hidden column of `current` put back at its place.
+ */
+export function keepHiddenColumns(
+  next: readonly string[],
+  current: readonly string[],
+  hidden: (id: string) => boolean,
+): readonly string[] {
+  const kept = [...next];
+  current.forEach((id, index) => {
+    if (hidden(id) && !kept.includes(id)) kept.splice(Math.min(index, kept.length), 0, id);
+  });
+  return kept;
+}

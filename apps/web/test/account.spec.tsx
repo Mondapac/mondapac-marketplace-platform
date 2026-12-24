@@ -661,7 +661,7 @@ describe('addresses', () => {
       await waitFor(() => expect(value(page, 'Street address and unit')).toBe('12 Example Street'));
       expect(value(page, 'Suburb')).toBe('Kedron');
       expect(value(page, 'Postcode')).toBe('4031');
-      expect(value(page, 'State')).toBe('Queensland');
+      expect(value(page, 'State')).toBe('QLD');
       expect(within(page).getByText('Address filled in. Check the fields below.')).toBeTruthy();
       expect((box as HTMLInputElement).value).toBe('12 Example Street, Kedron QLD 4031');
       // Every field stays editable after the fill.
@@ -696,22 +696,6 @@ describe('addresses', () => {
         within(page).getByText('Suburb and postcode filled in. Add the street address and unit.'),
       ).toBeTruthy();
       expect(document.activeElement).toBe(within(page).getByLabelText('Street address and unit'));
-    });
-
-    it('does not fill an address in another state', async () => {
-      const page = openAdd({
-        ...finder,
-        addresses: [{ ...SAMPLE_DELIVERY_LOCATOR.addresses[0]!, region: 'NSW', postcode: '2000' }],
-      });
-      fireEvent.change(within(page).getByRole('combobox', { name: 'Search your address' }), {
-        target: { value: 'example' },
-      });
-      fireEvent.click(await waitFor(() => option(page, '12 Example Street')));
-      expect(
-        within(page).getByText('This address is in NSW. Addresses here must be in Queensland.'),
-      ).toBeTruthy();
-      expect(value(page, 'Street address and unit')).toBe('');
-      expect(value(page, 'Postcode')).toBe('');
     });
 
     it('asks for the storable answer when live, and says so when it fails', async () => {

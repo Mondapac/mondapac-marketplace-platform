@@ -1,6 +1,6 @@
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
-import type { StepUpProofConsumer } from '../../../platform/authz';
+import type { LiveAdminCheck, StepUpProofConsumer } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { MembersRepository } from './ports/members.repository';
 import type { MembershipsRepository } from './ports/memberships.repository';
@@ -26,6 +26,8 @@ export interface MembershipsDependencies {
   readonly sellers: SellerDirectory;
   readonly audit: AuditWriter;
   readonly stepUp: StepUpProofConsumer;
+  /** Whether the admin of a page preview still may read the plans. */
+  readonly liveAdmin: LiveAdminCheck;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }

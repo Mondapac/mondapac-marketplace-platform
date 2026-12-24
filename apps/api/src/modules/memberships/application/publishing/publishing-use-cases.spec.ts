@@ -108,6 +108,7 @@ describe.each([['AU'], ['ZZ']] as const)('publishing plans in market %s', (code)
           return Promise.resolve();
         },
       },
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp: {
         consume: (_context, actionKey) => {
           if (codes === 0) {

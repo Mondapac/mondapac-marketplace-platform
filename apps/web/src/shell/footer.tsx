@@ -89,7 +89,8 @@ export function Footer({
   page = BUILT_IN_FOOTER,
   supportEmail = null,
 }: {
-  readonly area: string;
+  /** The areas open for delivery; null when their names are not known. */
+  readonly area: string | null;
   /** The admin's site logo; absent shows the built-in icon and store name. */
   readonly logo?: SiteLogo | undefined;
   /** The social links, ABN and legal name from the admin's settings. */
@@ -160,7 +161,9 @@ export function Footer({
                   <span>
                     {!deliverTo && deliverGuess
                       ? t('delivering-near', { area: deliverToLabel(deliverGuess) })
-                      : t('delivering', { area: shown })}
+                      : shown === null
+                        ? t('delivering-unknown')
+                        : t('delivering', { area: shown })}
                   </span>
                   <button type="button" className="fchange" onClick={() => setDeliverOpen(true)}>
                     {t('change')}

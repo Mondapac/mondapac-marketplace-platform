@@ -67,6 +67,12 @@ export function summaryOf(placement: Placement, say: Say): string {
       return text(config.name);
     case 'product-spotlight':
       return text(config.heading) || say('summary-spotlight');
+    case 'plan-cards':
+    case 'plan-comparison':
+    case 'my-membership':
+    case 'plan-calculator':
+      // Without a program there is nothing to draw, and the page cannot be published.
+      return text(config.programId) === '' ? say('summary-no-program') : '';
     default:
       return '';
   }

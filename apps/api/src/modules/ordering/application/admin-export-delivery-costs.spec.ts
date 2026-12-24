@@ -157,6 +157,8 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
     buyerPaid: money(1300n),
     total: money(5000n),
     refunded: money(0n),
+    courierBooked: true,
+    deliveryAttention: null,
     costOverCap: true,
     ...overrides,
   });
@@ -195,7 +197,7 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
         'Buyer paid (incl. tax),Buyer paid (incl. tax) currency,Fallback fleet,' +
         'Fallback fleet price,Fallback fleet price currency,Absorbed by platform,' +
         'Absorbed by platform currency,Fleet fees paid,Fleet fees paid currency,' +
-        'Net (margin less absorbed and fees),Net (margin less absorbed and fees) currency,Over cap',
+        'Net (buyer paid less courier cost),Net (buyer paid less courier cost) currency,Over cap',
     );
     expect(line).toBe(
       [
@@ -222,8 +224,8 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
         currency,
         decimal(100n),
         currency,
-        // 300 margin - 900 absorbed - 100 fees: negative, the platform lost money. A CSV text cell
-        // that starts with a minus gets the export's leading quote (the formula guard).
+        // 1300 paid - 1900 for the booked fleet - 100 fees: negative, the platform lost money. A CSV
+        // text cell that starts with a minus gets the export's leading quote (the formula guard).
         `'${decimal(-700n)}`,
         currency,
         'yes',
@@ -247,6 +249,15 @@ describe.each(['AU', 'ZZ'] as const)('admin delivery costs export in market %s',
         .slice(2)
         .every((cell) => cell === ''),
     ).toBe(true);
+  });
+
+  it('leaves the net empty, never zero, while no courier is booked', async () => {
+    const { exportCosts, reader, context } = setup();
+    reader.records = [record({ courierBooked: false })];
+    const result = await exportCosts.execute(context, { columns: 'net' });
+    if (!result.ok) throw new Error(result.error.code);
+    const [, line] = await linesOf(result.value.chunks);
+    expect(line?.split(',').slice(2)).toEqual(['', '']);
   });
 
   it('writes the fixed columns first, then the chosen ones in the order given', async () => {

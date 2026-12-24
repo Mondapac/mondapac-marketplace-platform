@@ -29,6 +29,13 @@ export interface AdminProductsFilter {
   readonly sellerId: Id<'Seller'> | null;
   /** Only products whose `brand_id` is this brand; null for any brand. */
   readonly brandId: Id<'Brand'> | null;
+  /** Products with no brand, by whether a brand was typed; null for no such condition. */
+  readonly brandState: AdminProductBrandState | null;
+  /**
+   * Only products with no brand whose typed brand has this near-duplicate key: one row of the
+   * Unlinked names list; null for any.
+   */
+  readonly brandTextKey: string | null;
   /**
    * `needs-attention` (photo studio 3d): only published, not paused products whose published
    * version shows a photo with at least one quality warning; null for no photo condition.
@@ -41,6 +48,14 @@ export interface AdminProductsFilter {
   /** The Market's default locale: the language of the name and of the category name. */
   readonly locale: string;
 }
+
+/**
+ * The products without a brand (brands upgrade PR 4.1), by the brand text of the last publish:
+ * `none` typed no name (or one that cannot be a brand name), `unlinked` typed one that names no
+ * brand. No product is both.
+ */
+export const ADMIN_PRODUCT_BRAND_STATES = ['none', 'unlinked'] as const;
+export type AdminProductBrandState = (typeof ADMIN_PRODUCT_BRAND_STATES)[number];
 
 /** The photo conditions of the list (photo studio 3d): the Work queue's «Photo needs attention». */
 export const ADMIN_PRODUCT_PHOTO_FILTERS = ['needs-attention'] as const;

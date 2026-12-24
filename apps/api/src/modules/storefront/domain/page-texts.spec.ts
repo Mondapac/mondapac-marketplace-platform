@@ -129,6 +129,49 @@ describe('information page texts as translatable messages', () => {
       expect(texts[0]!.english).toBe("Today''s deals");
     });
 
+    it('translates the texts of the plan modules, never their program or numbers', () => {
+      const programId = '0198a000-0000-7000-8000-000000000001';
+      const plans = [
+        {
+          key: 'main',
+          kind: 'modules',
+          width: 'full',
+          modules: [
+            {
+              id: 'c1',
+              module: 'plan-cards',
+              config: { title: 'Plans', programId, benefitCount: 4, ctaLabel: 'Join' },
+            },
+            {
+              id: 'm1',
+              module: 'my-membership',
+              config: { programId, signedOutText: 'Sign in', signedInText: 'Your level' },
+            },
+            { id: 'q1', module: 'plan-comparison', config: { title: 'Compare', show: 'all' } },
+            { id: 'k1', module: 'plan-calculator', config: { title: 'Which one?', start: 5 } },
+          ],
+        },
+      ] as never;
+      expect(pageTextsOf('page.club.', plans).map((text) => text.key)).toEqual([
+        'page.club.c1.title',
+        'page.club.c1.cta',
+        'page.club.m1.out',
+        'page.club.m1.in',
+        'page.club.q1.title',
+        'page.club.k1.title',
+      ]);
+      const out = translatedSlots('page.club.', plans, {
+        'page.club.c1.cta': 'عضو شوید',
+        'page.club.m1.out': 'وارد شوید',
+      });
+      expect(out[0]!.modules.map((entry) => entry.config)).toEqual([
+        { title: 'Plans', programId, benefitCount: 4, ctaLabel: 'عضو شوید' },
+        { programId, signedOutText: 'وارد شوید', signedInText: 'Your level' },
+        { title: 'Compare', show: 'all' },
+        { title: 'Which one?', start: 5 },
+      ]);
+    });
+
     it('puts translations in place and keeps links, icons and the English where missing', () => {
       const out = translatedSlots('page.home.', slots, {
         'page.home.b1.title': 'خرما',

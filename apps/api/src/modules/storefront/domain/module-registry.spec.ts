@@ -16,6 +16,7 @@ interface Registry {
     }
   >;
   notOffered: Record<string, string>;
+  notDrawnYet: { pages: Record<string, string>; modules: Record<string, string> };
 }
 const registry = JSON.parse(
   readFileSync(
@@ -58,6 +59,17 @@ describe('storefront module registry', () => {
   it('gives each not-offered entry a reason', () => {
     for (const [key, reason] of Object.entries(registry.notOffered)) {
       expect(registry.pages[key]).toBeDefined();
+      expect(reason.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('gives each page and module that waits for its drawing a reason', () => {
+    for (const [key, reason] of Object.entries(registry.notDrawnYet.pages)) {
+      expect(registry.pages[key]).toBeDefined();
+      expect(reason.length).toBeGreaterThan(10);
+    }
+    for (const [key, reason] of Object.entries(registry.notDrawnYet.modules)) {
+      expect(registry.modules[key]).toBeDefined();
       expect(reason.length).toBeGreaterThan(10);
     }
   });

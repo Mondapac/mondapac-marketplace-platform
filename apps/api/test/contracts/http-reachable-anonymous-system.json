@@ -121,6 +121,11 @@
     "reason": "The public brands A to Z index (/brands) for a visitor with no session: the slug, name and logo image id of every ACTIVE brand, grouped by first letter; nothing about drafts, proposals or sellers; no-store; rate limited per origin."
   },
   {
+    "name": "catalog.public-category-image",
+    "rule": "anonymous",
+    "reason": "The buyer site loads a category picture for a visitor with no session (panel-site links PR 5): one stored size of the current picture of a category the site shows, found by its unguessable id, the Market in the path; a replaced picture or one of a hidden, archived, merged or covered category answers 404; always a server-written JPEG, hash checked, cached for a year because a new picture has a new id; nothing else is returned."
+  },
+  {
     "name": "catalog.public-category-tree",
     "rule": "anonymous",
     "reason": "The buyer site's menus, category pages and sitemap for a visitor with no session (categories C6a): the live platform category tree (ids, slugs, names, order, short descriptions, English SEO fields, menu flags, whether live products exist); no seller category, no count, nothing unpublished."

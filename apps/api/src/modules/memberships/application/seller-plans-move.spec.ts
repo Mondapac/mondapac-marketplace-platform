@@ -17,7 +17,7 @@ import { ENTITLEMENT_KEYS } from '../domain/entitlements';
 import { SELLER_PLAN_CODES, SELLER_PLANS } from '../domain/plans';
 import { plainContent } from '../domain/version-content';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
-import { facadeOver } from '../../../../test/support/memberships-facade';
+import { facadeOf } from '../../../../test/support/memberships-facade';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
@@ -93,13 +93,14 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
           return Promise.resolve();
         },
       },
+      liveAdmin: { holds: () => Promise.resolve(false) },
       stepUp: {
         consume: () => Promise.resolve(ok({ sessionId: id<'Session'>(0x61), verifiedAt: T0 })),
       },
       ids: new SequenceIdGenerator(clock),
       clock,
     };
-    const facade = facadeOver(gate, deps);
+    const facade = facadeOf(gate, deps);
     return {
       clock,
       store,

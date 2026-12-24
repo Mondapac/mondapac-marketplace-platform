@@ -1,4 +1,9 @@
-import { plainContent, type ConditionTree, type DraftContent } from '../version-content';
+import {
+  plainContent,
+  type ConditionGroup,
+  type ConditionTree,
+  type DraftContent,
+} from '../version-content';
 import { needsSecondPerson, versionChanges, worseForMembers } from './version-changes';
 
 // Which way a change goes for members decides the notice and the second person (plan v5.2 section 13).
@@ -18,6 +23,13 @@ const count = (n: number) => ({
   value: { count: n, days: 90, minOrder: aud(3_000) },
 });
 const tree = (mode: ConditionTree['mode'], ...items: ConditionTree['items']): ConditionTree => ({
+  mode,
+  items,
+});
+const group = (
+  mode: ConditionGroup['mode'],
+  ...items: ConditionGroup['items']
+): ConditionGroup => ({
   mode,
   items,
 });
@@ -121,7 +133,7 @@ describe('versionChanges', () => {
     ['all to any', tree('all', spend(1), count(5)), tree('any', spend(1), count(5)), BETTER],
     ['any to all', tree('any', spend(1), count(5)), tree('all', spend(1), count(5)), WORSE],
     ['one replaced by another', tree('any', spend(1)), tree('any', count(5)), BOTH],
-    ['a group', tree('any', spend(1)), tree('any', tree('all', spend(1), count(5))), BOTH],
+    ['a group', tree('any', spend(1)), tree('any', group('all', spend(1), count(5))), BOTH],
     ['the first way in', tree('any'), tree('any', spend(1)), BETTER],
     ['the last way in', tree('any', spend(1)), tree('any'), WORSE],
   ])('judges entry conditions: %s', (_name, before, after, expected) => {

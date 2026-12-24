@@ -1,5 +1,8 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { ListProgramChoices } from '../application/use-cases/list-program-choices.use-case';
 import type { ReadOwnEntitlements } from '../application/use-cases/read-own-entitlements.use-case';
+import type { ReadPreviewProgram } from '../application/use-cases/read-preview-program.use-case';
+import type { ReadPublicProgram } from '../application/use-cases/read-public-program.use-case';
 import type { ReadSellerEntitlements } from '../application/use-cases/read-seller-entitlements.use-case';
 import type { ReadBuyerLevel } from '../application/use-cases/read-buyer-level.use-case';
 import type { ReadMemberBenefits } from '../application/use-cases/read-member-benefits.use-case';
@@ -11,6 +14,9 @@ import {
   type MemberBenefits,
   type MemberSubject,
   type MembershipsFacade,
+  type PreviewProgram,
+  type ProgramChoice,
+  type PublicProgram,
   type SellerEntitlements,
 } from '../contracts/memberships.facade';
 
@@ -21,11 +27,15 @@ export interface MembershipsReads {
   readonly levelOf: ReadBuyerLevel;
   readonly ownBenefits: ReadOwnMemberBenefits;
   readonly benefitsOf: ReadMemberBenefits;
+  readonly program: ReadPublicProgram;
+  readonly preview: ReadPreviewProgram;
+  readonly choices: ListProgramChoices;
 }
 
 /**
  * {@link MembershipsFacade} over the read use cases. A refused call answers like an unreadable store:
- * the default plan and no entitlement (own: null for a caller that is not a seller), or `unknown`.
+ * the default plan and no entitlement (own: null for a caller that is not a seller), `unknown`,
+ * or no program.
  */
 export class MembershipsFacadeImplementation implements MembershipsFacade {
   constructor(private readonly reads: MembershipsReads) {}
@@ -57,5 +67,29 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
     const read = context.actor.kind === 'system' ? this.reads.benefitsOf : this.reads.ownBenefits;
     const result = await read.execute(context, { subject });
     return result.ok ? result.value : { state: 'unknown' };
+  }
+
+  async publicProgram(
+    context: CallContext,
+    programId: string,
+    language: string | null,
+  ): Promise<PublicProgram | null> {
+    const result = await this.reads.program.execute(context, { programId, language });
+    return result.ok ? result.value : null;
+  }
+
+  async previewProgram(
+    context: CallContext,
+    admin: { readonly accountId: Id<'Account'>; readonly sessionId: Id<'Session'> },
+    programId: string,
+    language: string | null,
+  ): Promise<PreviewProgram | null> {
+    const result = await this.reads.preview.execute(context, { admin, programId, language });
+    return result.ok ? result.value : null;
+  }
+
+  async programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null> {
+    const result = await this.reads.choices.execute(context, {});
+    return result.ok ? result.value : null;
   }
 }

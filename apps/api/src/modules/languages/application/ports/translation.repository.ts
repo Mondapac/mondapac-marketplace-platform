@@ -120,6 +120,15 @@ export interface TranslationRepository {
     prefixes: readonly string[],
   ): Promise<ReadonlyMap<string, string>>;
   /**
+   * Which of these active page keys have a Reviewed text in each of `languages`, by language (a
+   * language with none may be absent).
+   */
+  reviewedPageKeys(
+    market: MarketContext,
+    languages: readonly string[],
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly string[]>>;
+  /**
    * The text of every Reviewed translation of a language, by key, page texts left out: what a
    * buyer site's catalogue holds.
    */

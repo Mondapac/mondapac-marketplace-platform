@@ -9,11 +9,13 @@ import { useRowLookup } from '../../shared/picker/picker-lookup.ts';
 import { PRODUCTS } from '../../shared/picker/product-picker-field.tsx';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { storeReads } from '../../shared/picker/store-picker-field.tsx';
+import { useServiceAreas } from '../../shared/picker/service-area-picker-field.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { isReadyPicture } from '../sliders/ready-pictures.ts';
 import {
   draftToApprove,
   popupChanges,
+  type ChangeField,
   type ChangeValue,
   type ChangeWords,
 } from './popup-changes.ts';
@@ -56,6 +58,9 @@ export function PopupReviewChanges({
   const products = useRowLookup(idsOf('product'), PRODUCTS);
   const stores = useRowLookup(idsOf('seller'), storeReads(csrfToken));
   const landings = useRowLookup(idsOf('landing'), LANDING_PAGES);
+  const { areaNameOf } = useServiceAreas(
+    [live, draft].some((version) => (version?.targeting?.areas.length ?? 0) > 0),
+  );
   if (draft === null) return null;
 
   const categoryNameOf = (id: string): string | null => {
@@ -98,7 +103,7 @@ export function PopupReviewChanges({
       return label === null ? kind : t('offer', { kind, name: label });
     },
     devices: (devices) => te(`device.${devices}`),
-    area: (id) => `…${shortId(id)}`,
+    area: (code) => areaNameOf(code) ?? code,
     everyArea: t('every-area'),
     page: pageOf,
     trigger: (timing) =>
@@ -112,6 +117,11 @@ export function PopupReviewChanges({
     instant: (value) => shortInstantInZone(value, locale, zone),
     withOffer: t('ends-with-offer'),
   };
+  // A picture-only popup's form calls the text that closes it by another name.
+  const labelOf = (field: ChangeField): string =>
+    field === 'dismissLabel' && draft.content?.layout === 'picture'
+      ? te('not-now')
+      : t(`field.${field}`);
   const { changes, unchanged, unreadable } = popupChanges(live, draft, words);
 
   return (
@@ -126,7 +136,7 @@ export function PopupReviewChanges({
         <dl className="m-0 divide-y divide-line rounded-md border border-line text-sm">
           {changes.map(({ field, before, after }) => (
             <div key={field} className="flex min-w-0 flex-col gap-1 px-3 py-2">
-              <dt className="font-medium text-fg">{t(`field.${field}`)}</dt>
+              <dt className="font-medium text-fg">{labelOf(field)}</dt>
               {live === null ? (
                 <Side value={after} empty={t('empty')} />
               ) : (
