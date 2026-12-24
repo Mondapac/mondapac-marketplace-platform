@@ -132,7 +132,9 @@
     "categories": "Category proposals",
     "payoutAccount": "Payout account",
     "payoutAccountWords": "bank, BSB, payments, get paid",
-    "customers": "Customers"
+    "customers": "Customers",
+    "discounts": "Discounts",
+    "discountsWords": "promotions, sale, coupon, code, bundle, offer"
   },
   "home": {
     "title": "Dashboard",
@@ -7405,6 +7407,51 @@
             "label": "Offers"
           }
         ]
+      },
+      "discounts": {
+        "title": "Discounts",
+        "about": "Your discounts: which run now, which wait for approval, how often they were used and what is left of their budget.",
+        "good": [
+          "You pay for these discounts: they come out of what you receive.",
+          "Buyers see a discount in the cart only.",
+          "Mondapac paused a discount? Only Mondapac can resume it."
+        ],
+        "related": [
+          {
+            "label": "Offers",
+            "href": "/offers"
+          },
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
+      },
+      "discounts-form": {
+        "title": "Create or edit a discount",
+        "about": "Set what the discount gives, its products, limits and dates. The summary says it in plain words and shows what you receive from a sale.",
+        "good": [
+          "A new store’s discounts, and high percentages, wait for approval first. The page says so before you save.",
+          "Set a budget to limit what the discount can cost you.",
+          "The type and the code cannot be changed after you create the discount."
+        ],
+        "related": [
+          {
+            "label": "Discounts",
+            "href": "/discounts"
+          }
+        ]
+      },
+      "discounts-discountId": {
+        "title": "A discount",
+        "about": "What this discount does, how often it was used, what it has cost you, and its dates.",
+        "good": ["Pause stops the discount for new carts. Orders already placed keep it."],
+        "related": [
+          {
+            "label": "Discounts",
+            "href": "/discounts"
+          }
+        ]
       }
     },
     "tabbed": {}
@@ -8194,6 +8241,479 @@
         "to-zero": "{count, plural, one {# location} other {# locations}} will have no stock, so the offer can't be bought there.",
         "save": "Save anyway",
         "back": "Go back"
+      }
+    }
+  },
+  "discounts": {
+    "title": "Discounts",
+    "unavailable": "Discounts can't be loaded right now. Try again in a minute.",
+    "off": {
+      "title": "Discounts are not available yet",
+      "body": "Discounts are switched off in your market. You will find this page here once they are on."
+    },
+    "budget-warning": {
+      "title": "{count, plural, one {# discount has used at least 80% of its budget} other {# discounts have used at least 80% of their budget}}",
+      "body": "A discount stops on its own when its budget is used up. Press “{filter}” above the list to see them."
+    },
+    "type": {
+      "SELLER_SALE": "Sale",
+      "FLASH_SALE": "Flash sale",
+      "BUY_X_GET_Y": "Buy X get Y",
+      "MULTI_BUY": "Multi-buy",
+      "BUNDLE": "Bundle",
+      "CART_DISCOUNT": "Cart discount",
+      "CART_CODE": "Discount code",
+      "STORE_FOLLOWER": "Store followers",
+      "CUSTOMER_GROUP": "Exclusive discount",
+      "CASHBACK": "Cashback"
+    },
+    "status": {
+      "ACTIVE": "Active",
+      "SCHEDULED": "Scheduled",
+      "PAUSED": "Paused",
+      "PENDING_APPROVAL": "Waiting for approval",
+      "REJECTED": "Not approved",
+      "ENDED": "Ended",
+      "BUDGET_USED_UP": "Budget used up"
+    },
+    "paused-by-admin": "by Mondapac",
+    "runs": {
+      "window": "{from} – {to}",
+      "open": "{from} – no end"
+    },
+    "budget": {
+      "used-of": "{spent} of {budget}",
+      "bar": "Budget used by {name}",
+      "no-limit": "{spent}, no budget",
+      "level": {
+        "ok": "{percent} used",
+        "warning": "{percent} used, running low",
+        "used-up": "{percent} used"
+      }
+    },
+    "done": {
+      "pause": "Paused “{name}”. New carts no longer get it.",
+      "resume": "Resumed “{name}”."
+    },
+    "list": {
+      "title": "Discounts",
+      "no-access": "You do not have access to discounts.",
+      "tabs": "Discount views",
+      "tab": {
+        "all": "All",
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "paused": "Paused",
+        "waiting": "Waiting",
+        "ended": "Ended"
+      },
+      "search": {
+        "label": "Search discounts",
+        "placeholder": "Name or code"
+      },
+      "filter": {
+        "title": "Filter discounts",
+        "name": {
+          "type": "Type",
+          "status": "Status",
+          "budget": "Budget"
+        },
+        "budget-warning": "80% used or more"
+      },
+      "quick": {
+        "label": "Quick filters",
+        "budget": "Budget low or used up"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "created": "Created",
+          "name": "Name",
+          "starts": "Start",
+          "ends": "End",
+          "uses": "Uses"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "az": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "ends": {
+          "first": "Ends soonest",
+          "second": "Ends latest"
+        },
+        "uses": {
+          "first": "Most used first",
+          "second": "Least used first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Discount",
+        "type": "Type",
+        "status": "Status",
+        "runs": "Runs",
+        "uses": "Uses",
+        "budget": "Budget used",
+        "created": "Created"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading discounts",
+      "match": "{count, plural, one {# discount matches} other {# discounts match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} discounts match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Discounts can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No discounts yet",
+        "body": "Create a discount to sell more: a sale, a code, a bundle and more.",
+        "no-match": "No discounts match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all discounts on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# discount selected} other {# discounts selected}}",
+        "all": "{count, plural, one {The # matching discount is selected} other {All # matching discounts are selected}}",
+        "all-open": "All matching discounts are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "view": "View",
+        "edit": "Edit",
+        "duplicate": "Duplicate",
+        "pause": "Pause…",
+        "resume": "Resume…"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# discount selected} other {# discounts selected}}",
+        "all-open": "All matching discounts selected",
+        "export": "Export…",
+        "pause": "Pause…"
+      },
+      "export": {
+        "title": "Export discounts",
+        "body": "The file holds every discount the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # discount you ticked} other {The file holds the # discounts you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} discounts match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    },
+    "dialog": {
+      "cancel": "Cancel",
+      "reload": "Reload",
+      "pause": {
+        "title": "Pause “{name}”?",
+        "body": "New carts stop getting this discount. Orders already placed keep it. You can resume it later.",
+        "action": "Pause discount"
+      },
+      "resume": {
+        "title": "Resume “{name}”?",
+        "body": "Carts get this discount again, within its dates and budget.",
+        "action": "Resume discount"
+      },
+      "problem": {
+        "network": "The connection failed. Nothing was changed. Try again.",
+        "denied": "You do not have permission to do this. Ask the account owner.",
+        "disabled": "Discounts were switched off in your market. Nothing was changed.",
+        "changed": "This discount changed while you were looking. Reload to see the latest.",
+        "too-many-active": "You already have as many active discounts as your market allows. Pause another one first.",
+        "not-editable": "This discount cannot be changed any more. Reload to see the latest.",
+        "generic": "Something went wrong. Nothing was changed. Try again."
+      }
+    },
+    "bulk-dialog": {
+      "title": "Pause {count, plural, one {# discount} other {# discounts}}?",
+      "body": "{count, plural, one {New carts stop getting this discount} other {New carts stop getting these discounts}}. Orders already placed keep the discount. You can resume later.",
+      "left-out": "{count, plural, one {# ticked discount is not running or scheduled and is left out.} other {# ticked discounts are not running or scheduled and are left out.}}",
+      "none": "None of the ticked discounts is running or scheduled, so there is nothing to pause.",
+      "action": "Pause now",
+      "more": "and {count} more",
+      "result": "{done, plural, =0 {Nothing was paused.} one {# discount was paused.} other {# discounts were paused.}} {failed, plural, =0 {} one {# could not be paused and stays as it was.} other {# could not be paused and stay as they were.}}",
+      "cancel": "Cancel",
+      "close": "Close",
+      "other-pages": "{count, plural, one {# discount ticked on another page is not included.} other {# discounts ticked on other pages are not included.}} Only the ticked rows of the page you see are paused."
+    },
+    "rule": {
+      "off": "{amount} off",
+      "sale": "{discount} the chosen products.",
+      "flash": "{discount}, for the first {count, plural, one {# unit} other {# units}}.",
+      "buy-get": "Buy {buy}, get {discount} the next {get}.",
+      "buy-get-free": "Buy {buy}, get {get} free.",
+      "multi-buy": "{count} for {price}.",
+      "bundle-units": "{discount} a set of {units, number} units ({count, plural, one {# product} other {# products}}) bought together.",
+      "bundle": "{discount} a set of {count, plural, one {# product} other {# products}} bought together.",
+      "follower": "{discount} for customers who follow your store.",
+      "cashback": "{percent} of the goods paid comes back as store credit after delivery.",
+      "count": "{count, number}",
+      "no-limit": "No limit",
+      "combines-yes": "Yes",
+      "combines-no": "No",
+      "cart": "{discount} the products from your store in a cart.",
+      "code": "{discount} the products from your store with the code {code}.",
+      "exclusive": "{discount} for customers who joined through your invite link.",
+      "products": "{count, plural, =0 {All your products} one {# chosen product} other {# chosen products}}",
+      "label": {
+        "products": "Products",
+        "min-spend": "Minimum spend",
+        "cap": "Most the discount can be",
+        "max-per-order": "Most off one order",
+        "max-repeats": "Times in one order",
+        "total-uses": "Total uses",
+        "uses-per-customer": "Uses per customer",
+        "combines": "Combines with other discounts"
+      }
+    },
+    "detail": {
+      "title": "Discount",
+      "back": "Discounts",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "pause": "Pause…",
+      "resume": "Resume…",
+      "stale": "This discount could not be read again, so what you see may be out of date. Reload the page.",
+      "budget-warning": "{percent} of the budget is used. It stops on its own at 100%.",
+      "budget-gone": "The budget is used up, so carts no longer get this discount. Raise the budget to start it again.",
+      "rule": "Rule",
+      "usage": "Usage",
+      "orders": "Orders",
+      "given": "Discount given",
+      "budget": "Budget",
+      "schedule": "Schedule",
+      "starts": "Starts",
+      "ends": "Ends",
+      "no-end": "No end",
+      "created": "Created",
+      "type": "Type",
+      "budget-none": "No budget is set, so the discount runs until it ends or you pause it.",
+      "waiting": "Mondapac checks this discount first. Buyers do not get it until it is approved.",
+      "rejected": "Mondapac did not approve this discount, so buyers do not get it. Duplicate it, change it and send it again.",
+      "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
+      "exclusive": "You change this discount in Settings, under Exclusive perks.",
+      "open-exclusive": "Open Exclusive perks",
+      "products": "Products",
+      "more-products": "{count, plural, one {and # more product} other {and # more products}}"
+    },
+    "new": {
+      "action": "New discount",
+      "title": "New discount",
+      "body": "Choose what the discount does. The type cannot be changed later.",
+      "goal": {
+        "products": "Lower the price of chosen products",
+        "more": "Sell more units at once",
+        "cart": "Get bigger or more orders",
+        "followers": "Thank your followers"
+      },
+      "help": {
+        "SELLER_SALE": "Money off the products you choose.",
+        "FLASH_SALE": "A short sale of chosen products with a limited number of units.",
+        "BUY_X_GET_Y": "For example buy 2, get 1 free.",
+        "MULTI_BUY": "A set number of units for one price, such as 3 for $10.",
+        "BUNDLE": "Money off when different products are bought together.",
+        "CART_DISCOUNT": "Money off your products in the cart, from a minimum spend if you like. No code needed.",
+        "CART_CODE": "One code that buyers type in the cart, such as WELCOME10.",
+        "STORE_FOLLOWER": "Only customers who follow your store get it."
+      }
+    },
+    "form": {
+      "title-new": "New discount: {type}",
+      "title-edit": "Edit discount",
+      "copy-name": "Copy of {name}",
+      "unnamed": "New discount",
+      "back": "Discounts",
+      "back-one": "Back to the discount",
+      "cannot-edit": "This discount cannot be edited",
+      "cannot-edit-body": "It was not approved, or you change it in another place. Its page says which.",
+      "cannot-duplicate": "This discount cannot be duplicated",
+      "approval": {
+        "title": "This discount waits for approval",
+        "new-seller": "Mondapac checks every discount of a store in its first {days, plural, one {# day} other {# days}}. Buyers get it once it is approved.",
+        "live": "If you save, buyers stop getting this discount until it is approved.",
+        "high-discount": "A discount of more than {percent} is checked by Mondapac first. Buyers get it once it is approved."
+      },
+      "stays-paused": "Mondapac paused this discount. You can save changes, but it stays paused until Mondapac resumes it.",
+      "full": "You already have {max, plural, one {# active discount} other {# active discounts}}, as many as your market allows. Pause one before you create another.",
+      "basics": "Basics",
+      "name": {
+        "label": "Name",
+        "help": "A name for you and your team. Buyers see the discount, not the name."
+      },
+      "locked": "The type can’t be changed after creation.",
+      "locked-code": "The type and the code can’t be changed after creation.",
+      "type": "Type",
+      "code": {
+        "label": "Code",
+        "help": "4 to 32 capital letters, digits or hyphens. Buyers type it in the cart."
+      },
+      "discount": "Discount",
+      "bundle-quantity": "Units of {name}",
+      "kind": {
+        "label": "Kind of discount",
+        "PERCENT": "Percentage",
+        "FIXED": "Fixed amount"
+      },
+      "buy-qty": "Buy (units)",
+      "get-qty": "Get (units)",
+      "get-help": "The cheapest units get the discount.",
+      "group-qty": "Units",
+      "group-price": "Price for all of them ({currency})",
+      "percent": "Percentage off (%)",
+      "percent-get": "Percentage off the units they get (%)",
+      "percent-get-help": "100 means free.",
+      "amount": "Amount off ({currency})",
+      "amount-bundle": "Amount off the set ({currency})",
+      "held": "If this takes more than {percent} off the price of a product, buyers get {percent} off until Mondapac has checked the discount.",
+      "followers": "Customers follow your store on its store page. They must be signed in to get this discount.",
+      "limits": "Limits",
+      "min-spend": "Minimum spend on your products ({currency})",
+      "unit-limit": {
+        "label": "Units on sale",
+        "help": "The sale stops when this many units are sold."
+      },
+      "repeats": {
+        "label": "Times in one order",
+        "help": "Leave empty to give the discount again for every full set."
+      },
+      "max-per-order": "Most off one order ({currency})",
+      "cap": "Most the discount can be ({currency})",
+      "budget": {
+        "label": "Total budget ({currency})",
+        "help": "The most this discount may cost you. It stops on its own when the budget is used up.",
+        "help-spent": "{spent} is already used. The discount stops on its own when the budget is used up."
+      },
+      "total-uses": "Total uses",
+      "uses-per-customer": "Uses per customer",
+      "combine": {
+        "label": "Combine with other discounts",
+        "help": "Off: a cart gets either this discount or the others, whichever is better for the buyer."
+      },
+      "zone": "Times are in {zone}.",
+      "ends-help": "Leave empty for no end.",
+      "ends-required": "A flash sale needs an end.",
+      "optional": "optional",
+      "not-set": "Not set",
+      "summary": {
+        "title": "Summary",
+        "empty": "Fill in the discount to see it in plain words.",
+        "pays": "You pay for this discount: it comes out of what you receive.",
+        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+      },
+      "new-orders": "Changes apply to new orders only.",
+      "create": "Create discount",
+      "save": "Save changes",
+      "send": "Send for approval",
+      "created": "Created “{name}”.",
+      "saved": "Saved “{name}”.",
+      "error": {
+        "required": "Fill in this field.",
+        "too-long": "Use at most 120 characters.",
+        "code": "Use 4 to 32 capital letters, digits or hyphens, starting with a letter or digit.",
+        "code-taken": "This code is already used. Try another.",
+        "amount": "Enter an amount such as {example}.",
+        "percent": "Enter a percentage above 0 and up to 100, such as 10.",
+        "count": "Enter a whole number, 1 or more.",
+        "date": "Enter a date and time.",
+        "before-start": "The end must be after the start.",
+        "below-spent": "The budget cannot be less than the {spent} already used.",
+        "value": "Check this value.",
+        "two": "Enter 2 or more.",
+        "products": "Choose at least one product.",
+        "bundle": "Choose at least 2 products.",
+        "units": "Enter a whole number from 1 to 1,000.",
+        "exceeds-seller-maximum": "The discount cannot be more than {max} of the price."
+      },
+      "problem": {
+        "fields": "Check the marked fields. Nothing was saved.",
+        "code-taken": "This code is already used by another discount. Nothing was saved.",
+        "network": "The connection failed. Look at the Discounts list before you try again.",
+        "denied": "You do not have permission to do this. Nothing was saved.",
+        "disabled": "Discounts were switched off in your market. Nothing was saved.",
+        "changed": "This discount changed while you were editing. Reload to see the latest; your changes here are lost.",
+        "too-many-active": "You already have as many active discounts as your market allows. Pause another one first.",
+        "not-editable": "This discount cannot be changed any more.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      },
+      "products": {
+        "label": "Products",
+        "label-bundle": "Products in the bundle",
+        "help": "Leave empty for all your products.",
+        "help-required": "Choose the products this discount is for.",
+        "help-bundle": "Choose 2 or more different products. Buyers must have all of them in the cart.",
+        "choose": "Choose products",
+        "done": "Done",
+        "count": "{count, number} of {max, number} chosen",
+        "count-more": "{count, number} of {max, number} chosen. There are more matches: type more of the name.",
+        "failed": "Your products could not be loaded.",
+        "search": "Search your products",
+        "no-results": "No products on sale match",
+        "loading": "Loading your products",
+        "loading-one": "Loading…",
+        "unnamed": "chosen product",
+        "retry": "Try again",
+        "remove": "Remove {name}",
+        "limit": "You can choose up to {max, number}.",
+        "none": "No products chosen",
+        "no-access": "{count, plural, =0 {All your products. You need access to offers to choose some.} one {# chosen product. You need access to offers to change it.} other {# chosen products. You need access to offers to change them.}}",
+        "gone": "Product no longer in your store",
+        "unknown": "Product name not loaded",
+        "names-failed": "The names of the products could not be loaded."
+      }
+    },
+    "sample": {
+      "title": "You receive",
+      "body": "Try the discount on a sale. Nothing is saved.",
+      "body-bundle": "Type the price of each product to try the discount. Nothing is saved.",
+      "choose-first": "Choose the products of the bundle first.",
+      "price": "Price of one unit ({currency})",
+      "price-of": "Price of {name} ({currency})",
+      "quantity": "Units",
+      "action": "Show what I receive",
+      "old": "You changed something. Work it out again to see the new amounts.",
+      "none": "This sale does not get the discount. Check the minimum spend and the units.",
+      "held": "Buyers get at most {percent} off until Mondapac has checked this discount, so you see the amounts for that.",
+      "note": "An estimate for one sale of your products. Delivery and refunds are not included.",
+      "note-estimated": "An estimate for one sale of your products, with the usual tax rate. Delivery and refunds are not included.",
+      "row": {
+        "goods": "Products",
+        "discount": "Discount",
+        "buyer": "Buyer pays",
+        "commission": "Commission ({rate})",
+        "receive": "You receive"
+      },
+      "error": {
+        "price": "Enter a price.",
+        "quantity": "Enter a whole number from 1 to 1,000."
+      },
+      "problem": {
+        "form": "Fix the marked fields of the discount first.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "disabled": "Discounts were switched off in your market.",
+        "generic": "Something went wrong. Try again."
       }
     }
   }

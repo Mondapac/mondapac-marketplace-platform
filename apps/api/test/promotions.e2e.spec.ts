@@ -12,6 +12,12 @@ import { ListSellerCampaigns } from '../src/modules/promotions/application/use-c
 import { PreviewSellerPayout } from '../src/modules/promotions/application/use-cases/preview-seller-payout.use-case';
 import { ListFreeShippingThresholds } from '../src/modules/promotions/application/use-cases/list-free-shipping-thresholds.use-case';
 import { ListOwnPromotions } from '../src/modules/promotions/application/use-cases/list-own-promotions.use-case';
+import { ListOwnPromotionPage } from '../src/modules/promotions/application/use-cases/list-own-promotion-page.use-case';
+import { CountOwnPromotions } from '../src/modules/promotions/application/use-cases/count-own-promotions.use-case';
+import { ExportOwnPromotions } from '../src/modules/promotions/application/use-cases/export-own-promotions.use-case';
+import { ViewOwnPromotion } from '../src/modules/promotions/application/use-cases/view-own-promotion.use-case';
+import { ViewOwnPromotionFormOptions } from '../src/modules/promotions/application/use-cases/view-own-promotion-form-options.use-case';
+import { PreviewOwnPromotion } from '../src/modules/promotions/application/use-cases/preview-own-promotion.use-case';
 import { CountPromotionReviews } from '../src/modules/promotions/application/use-cases/count-promotion-reviews.use-case';
 import { ViewCampaignMembers } from '../src/modules/promotions/application/use-cases/view-campaign-members.use-case';
 import { ViewPromotionActivity } from '../src/modules/promotions/application/use-cases/view-promotion-activity.use-case';
@@ -142,6 +148,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['pause-own', PauseOwnPromotion],
     ['resume-own', ResumeOwnPromotion],
     ['list-own', ListOwnPromotions],
+    ['own-list', ListOwnPromotionPage],
+    ['own-counts', CountOwnPromotions],
+    ['own-export', ExportOwnPromotions],
+    ['own-view', ViewOwnPromotion],
+    ['own-options', ViewOwnPromotionFormOptions],
+    ['own-preview', PreviewOwnPromotion],
     ['opt-in', SetCoFundingOptIn],
     ['list-campaigns', ListSellerCampaigns],
     ['preview-payout', PreviewSellerPayout],
@@ -1284,6 +1296,132 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     expect(forged.body).toMatchObject({
       details: { fields: [{ path: 'ownerSellerId', code: 'unknown-field' }] },
     });
+  });
+
+  it("answers the seller's super list, its counts, its file, one promotion and the form", async () => {
+    await boot();
+    const session = seller();
+    const row = {
+      id: PROMOTION,
+      name: 'Sale',
+      code: null,
+      type: 'SELLER_SALE',
+      status: 'ACTIVE',
+      pausedBy: null,
+      startsAt: START,
+      endsAt: null,
+      usesCount: 3,
+      createdAt: START,
+      currency: 'AUD',
+      budgetMinor: 1000n,
+      spentMinor: 900n,
+      budgetUse: { percent: 90, level: 'warning' },
+    };
+    const paged = { total: 1, page: 1, pageSize: 25, paging: 'pages', hasNext: false };
+    next = ok({ view: 'all', items: [row], ...paged });
+    const list = await call('seller', 'get', '/promotions/seller/list?view=all', session);
+    expect(list.status).toBe(200);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(calls.at(-1)).toEqual({ name: 'own-list', input: { query: { view: 'all' } } });
+    expect(list.body).toEqual({
+      view: 'all',
+      ...paged,
+      items: [
+        {
+          ...row,
+          startsAt: START.toString(),
+          createdAt: START.toString(),
+          budgetMinor: '1000',
+          spentMinor: '900',
+        },
+      ],
+    });
+
+    next = ok({ counts: { all: 1 }, budgetWarnings: 1 });
+    const counts = await call('seller', 'get', '/promotions/seller/list/counts?q=a', session);
+    expect(counts.body).toEqual({ counts: { all: 1 }, budgetWarnings: 1 });
+
+    next = ok({
+      filename: 'discounts-2026-10-25.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: (async function* () {
+        yield await Promise.resolve('Discount ID\r\n');
+      })(),
+    });
+    const file = await call('seller', 'get', '/promotions/seller/list/export', session);
+    expect(file.text).toBe('Discount ID\r\n');
+    expect(file.headers).toMatchObject({
+      'cache-control': 'no-store',
+      'content-disposition': 'attachment; filename="discounts-2026-10-25.csv"',
+    });
+
+    next = ok({ ...OWN_VIEW, displayStatus: 'SCHEDULED' });
+    const one = await call('seller', 'get', `/promotions/seller/promotions/${PROMOTION}`, session);
+    expect(calls.at(-1)).toEqual({ name: 'own-view', input: { promotionId: PROMOTION } });
+    expect(one.body).toMatchObject({
+      displayStatus: 'SCHEDULED',
+      spentMinor: '900',
+      budgetUse: { percent: 0, level: 'ok' },
+    });
+
+    const options = {
+      currency: 'AUD',
+      timeZone: 'Australia/Brisbane',
+      sellerMaxDiscountBps: 7000,
+      approvalAboveBps: 5000,
+      newSeller: true,
+      newSellerDays: 30,
+      activeCount: 2,
+      maxActive: 50,
+    };
+    next = ok(options);
+    const form = await call('seller', 'get', '/promotions/seller/form-options', session);
+    expect(form.body).toEqual(options);
+
+    next = ok({
+      currency: 'AUD',
+      goods: 10000n,
+      discount: 2000n,
+      buyerPays: 8000n,
+      commissionRateBps: 1500,
+      commission: 1091n,
+      sellerReceives: 6909n,
+      taxRateEstimated: true,
+      approval: 'NEW_SELLER',
+      heldUntilReviewed: false,
+    });
+    const body = { promotion: { type: 'SELLER_SALE' }, lines: [] };
+    const sample = await call('seller', 'post', '/promotions/seller/preview', session, body);
+    expect(sample.status).toBe(200);
+    expect(calls.at(-1)).toEqual({ name: 'own-preview', input: body });
+    expect(sample.body).toMatchObject({
+      goodsMinor: '10000',
+      sellerReceivesMinor: '6909',
+      approval: 'NEW_SELLER',
+    });
+    const forged = await call('seller', 'post', '/promotions/seller/preview', session, {
+      ...body,
+      sellerId: SELLER,
+    });
+    expect(forged.status).toBe(400);
+    const unsigned = await call(
+      'seller',
+      'post',
+      '/promotions/seller/preview',
+      { cookie: session.cookie },
+      body,
+    );
+    expect(unsigned.status).toBe(403);
+
+    // An admin's session is nobody on the seller's routes.
+    actors = [];
+    next = err({ code: 'access.denied' });
+    const denied = await call('seller', 'get', '/promotions/seller/list', admin());
+    expect(denied.status).toBe(403);
+    expect(actors).toEqual(['anonymous']);
+    next = err({ code: 'promotions.not-found' });
+    const gone = await call('seller', 'get', `/promotions/seller/promotions/${PROMOTION}`, session);
+    expect(gone.status).toBe(404);
   });
 
   describe('seller campaigns and payout preview', () => {

@@ -1258,10 +1258,28 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
             clock.now(),
           ),
           budgets: await deps.promotions.runningBudgets(market, clock.now()),
+          // A seller's own list: its promotions only, in the search, the counts and the warning.
+          own: await found({ ownerSellerId: sellerId }),
+          others: await found({ ownerSellerId: ids.next<'Seller'>() }),
+          ownChosen: await found({ ownerSellerId: sellerId, onlyIds: [spent] }),
+          ownCounts: await deps.promotions.countByCriterion(
+            market,
+            { ...base, ownerSellerId: sellerId },
+            clock.now(),
+          ),
+          ownBudgets: await deps.promotions.runningBudgets(
+            market,
+            clock.now(),
+            ids.next<'Seller'>(),
+          ),
         };
       });
       if (!listed.ok) throw new Error('super list reads');
       expect(listed.value).toMatchObject({ both: [], shown: [spent], chosen: [paused], none: [] });
+      expect(listed.value).toMatchObject({ others: [], ownChosen: [], ownBudgets: [] });
+      expect(listed.value.own).toHaveLength(1);
+      expect(listed.value.ownCounts.get('ALL')).toBe(1);
+      expect(listed.value.ownCounts.get('PAUSED')).toBe(0);
       expect(listed.value.counts.get('ALL')).toBe(1);
       expect(listed.value.counts.get('ACTIVE')).toBe(0);
       const budgets = new Map(listed.value.budgets.map((one) => [one.id, one]));

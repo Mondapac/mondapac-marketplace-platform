@@ -168,6 +168,9 @@ export class MemoryPromotions implements PromotionRepository {
       ) {
         return false;
       }
+      if (search.ownerSellerId !== undefined && r.ownerSellerId !== search.ownerSellerId) {
+        return false;
+      }
       if (search.types.length > 0 && !search.types.includes(r.type)) return false;
       if (search.owner === 'PLATFORM' && r.ownerSellerId !== null) return false;
       if (search.owner === 'SELLER' && r.ownerSellerId === null) return false;
@@ -201,10 +204,11 @@ export class MemoryPromotions implements PromotionRepository {
       (search.hideBudget && criterion === 'ACTIVE' && shown === 'BUDGET_USED_UP')
     );
   }
-  runningBudgets(_market: MarketContext, now: Temporal.Instant) {
+  runningBudgets(_market: MarketContext, now: Temporal.Instant, ownerSellerId?: Id<'Seller'>) {
     return Promise.resolve(
       [...this.records.values()].flatMap((r) =>
         r.budgetMinor === null ||
+        (ownerSellerId !== undefined && r.ownerSellerId !== ownerSellerId) ||
         r.status !== 'ACTIVE' ||
         r.startsAt.epochMilliseconds > now.epochMilliseconds ||
         (r.endsAt !== null && r.endsAt.epochMilliseconds <= now.epochMilliseconds)

@@ -738,6 +738,30 @@ a reward, a budget or a funding split.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
 
+## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
+
+- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+  form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
+  While promotions are off in the Market the page says so.
+- Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
+  CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
+  Settings > Exclusive perks.
+- Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
+  `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
+  `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
+- "You receive": `POST promotions/seller/preview` prices a sample sale with the draft alone through
+  the same engine as the cart, and takes this seller's own commission rate off. It saves nothing.
+- Approval (R4): the form says before a save that a new seller's discount, or a percentage above the
+  Market's threshold, waits for approval. A fixed amount has no percentage: until an admin has
+  reviewed it the engine holds it to the threshold, and the form and the sample say so.
+- `PATCH promotions/seller/promotions/:id` takes `expectedUpdatedAt`, as the admin route does.
+- What an admin paused stays paused (`pausedBy` ADMIN) through every edit of the seller. Before this
+  PR an edit above the approval threshold and a second one below it put it on sale again.
+- `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
+  form can name the products of a saved discount.
+- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
+  (`discounts.form.summary.cart-only` and the help text of `discounts`).
+
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
 `marketing` groups the platform's promotions into campaigns (docs/modules/marketing/notes.md). It reads

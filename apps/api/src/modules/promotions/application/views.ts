@@ -92,6 +92,11 @@ export interface OwnPromotionView extends Common {
   readonly spentMinor: bigint;
 }
 
+/** One of the seller's own promotions as its page shows it: what its state reads as now. */
+export interface OwnPromotionDetailView extends OwnPromotionView {
+  readonly displayStatus: DisplayStatus;
+}
+
 const ZERO_USAGE: UsageRecord = {
   usesCount: 0,
   spentMinor: 0n,
