@@ -315,6 +315,7 @@ place) and the promotions module.
 - The preview calculates as if the campaign had no budget, so a very large price cannot reveal what is left of the platform
   budget. For a test-mode campaign it may show platform money that a real order would not get until the tax ruling.
 - `listOpenCampaigns` is capped at 200 rows (safety). `setOptIn` still accepts a paused campaign; the list hides it.
+- The seller screens and what they added to these reads: "Seller campaigns page (marketing plan PR 0.7)" below.
 
 ## Admin list reads (panels package PB1)
 
@@ -624,7 +625,8 @@ a page). `discountCost` with its admin keys is unchanged.
 - `funding` SELLER is the seller's money: the reader must not count it as a cost of the platform.
 - A referral reward answers no order, although its row names the qualifying one: it is a cost of its
   own day, not of the order.
-- The instant given is `created_at`. It never changes, so a credit keeps its Market day when it is
+- The instant given is `created_at`, taken before the commit: a window that ends now can miss a credit
+  that is not committed yet. It never changes, so a credit keeps its Market day when it is
   granted, fixed or failed later.
 
 `promotions.credit-changed.v1` goes to the new `promotions.outbox` in the unit of the change. Payload:
@@ -632,8 +634,8 @@ a page). `discountCost` with its admin keys is unchanged.
 `granted`, `failed`, `clawed-back`). The aggregate is the change (a fresh id, version 1) because a
 credit has no version column. Only a row that really changed publishes: not a replay, a RECORDED note,
 a longer wait or a clawback that took nothing. Two changes of one credit can arrive in any order, so a
-subscriber reads the credit again and never applies the event as a delta. No subscriber yet:
-reporting subscribes in Net revenue phase 2.
+subscriber reads the credit again and never applies the event as a delta. Reporting subscribes
+(`reporting.net-revenue-credit`, net revenue PR 2.2).
 
 - Migration `20261225105000_promotions_wallet_outbox` (with the wallet's outbox).
 - Deferred: an index for the window read of referral rewards
@@ -692,8 +694,6 @@ a reward, a budget or a funding split.
 - Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
   the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
   opt-ins; the dialog says so before saving.
-- Left for the next part: Approve and Reject with the review queue (PR 0.5). Their places are marked
-  in the code.
 
 ## Admin promotion form and test cart (marketing plan PR 0.4, 2026-12-24)
 
@@ -722,6 +722,29 @@ a reward, a budget or a funding split.
   follow promotions (PR 2.5). Take the line out there.
 - Before real use: try the list, Pause, Change budget and this form once against the real API.
 
+## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
+
+- Panel: Catalogue requests › Promotions (`/review?type=promotion`, `apps/admin/src/promotions/review`),
+  for `promotions.promotion.manage` (no new permission). The tab shows only where promotions are on:
+  the count route answers 404 while they are off. The same review panel opens from the row menu of
+  Marketing › Promotions and from the page of a promotion, through `openReviewId`.
+- Super list routes, read only: `GET promotions/admin/reviews/list`, `/list/counts`, `/list/export`
+  (`review-list-flow.ts`); one entry with its products and the seller's history:
+  `GET promotions/admin/reviews/:id`. Saved filters: list key `admin.promotions.reviews`.
+- **Rejection reason.** `PUT promotions/admin/reviews/:id` with `REJECT` takes `rejectionReason`
+  (`MISLEADING`, `DISCOUNT_TOO_HIGH`, `WRONG_PRODUCTS`, `NAME_OR_TEXT`, `OTHER`) and
+  `rejectionNote` (500 characters at most, required with `OTHER`). Both are stored on the review
+  entry (migration `20261225111000`), answered to managers and to the seller, whose
+  discount page shows them. The audit record holds the reason, never the note.
+- A decision is made on the version the admin saw (`promotionVersion`): when the seller changed the
+  promotion meanwhile nothing is decided and the panel asks to reload. A rejected promotion never
+  comes back; the dialog says so. Pause keeps the entry open.
+- Bulk Approve sends one request for each ticked row of the page, each on the version the list
+  showed, and names the ones that were not approved. Reject is one at a time, because the seller is
+  told why.
+- Not shown yet: the products' prices before and after, and how long the price before was charged
+  (`FE-20261224-promotion-review-product-prices`). Work queue and dashboard counts are PR 0.8.
+
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
 
 - **What was wrong.** Checkout has quoted and redeemed under the buyer's own context since package
@@ -738,11 +761,69 @@ a reward, a budget or a funding split.
 - Proved through ordering's own checkout summary and Pay on the real stores:
   `test/db/promotions-customer-groups-checkout.db-spec.ts`.
 
+## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
+
+- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+  form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
+  While promotions are off in the Market the page says so.
+- Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
+  CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
+  Settings > Exclusive perks.
+- Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
+  `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
+  `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
+- "You receive": `POST promotions/seller/preview` prices a sample sale with the draft alone through
+  the same engine as the cart, and takes this seller's own commission rate off. It saves nothing.
+- Approval (R4): the form says before a save that a new seller's discount, or a percentage above the
+  Market's threshold, waits for approval. A fixed amount has no percentage: until an admin has
+  reviewed it the engine holds it to the threshold, and the form and the sample say so.
+- `PATCH promotions/seller/promotions/:id` takes `expectedUpdatedAt`, as the admin route does.
+- What an admin paused stays paused (`pausedBy` ADMIN) through every edit of the seller. Before this
+  PR an edit above the approval threshold and a second one below it put it on sale again.
+- `GET catalog/seller/offers` takes `productIds` (list mode, at most 100, own Offers only), so the
+  form can name the products of a saved discount.
+- The form and the page say that buyers see the discount in the cart only. PR 2.5 takes that out
+  (`discounts.form.summary.cart-only` and the help text of `discounts`).
+
+## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
+
+- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+  (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
+  Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
+- It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
+  read is capped at 200.
+- These are promotions of type `CO_FUNDED_CAMPAIGN`, not the `marketing` module's campaigns. Those
+  are an admin's grouping of promotions and need no answer from a seller.
+- `GET promotions/seller/campaigns` also answers `capMinor`, `maxPerOrderMinor`, `combinable`,
+  `updatedAt`, `leftAt` and `eligible.productIds` (only products this seller sells, at most 100).
+  `leftAt` is when the store was last taken out, by itself or by a change of the terms: the row
+  does not say which, so the page names both.
+- **Joining agrees to the terms on the page.** `PUT .../opt-in` needs `expectedUpdatedAt` to
+  join: without it the answer is `validation.failed`, with another version
+  `promotions.invalid-state`, and nothing is joined. The audit entry of the join keeps the version
+  (`termsUpdatedAt`). Leaving never needs it.
+- **Terms that can cost the seller more take every store out** (`sellerTermsChanged`). New here: the
+  end of test mode, and `specialCampaign` switched on (it lifts the limit at Mondapac's commission).
+- `GET promotions/seller/payout-preview` also answers `sellerReceivesWithoutMinor`, the same sale
+  without the campaign. With a product and size chosen the page sends `offerId` and `variantId`, so
+  the tax rate is that product's own; a typed price alone is an estimate and says so. The product
+  picker needs `catalog.own-product.view` and `pricing.price.view`; without them the price is typed.
+- A running campaign cannot be left by the seller; the dialog says so before joining.
+- `minSpend` is not shown: the engine ignores it for these campaigns.
+- PR 2.5 also takes out `campaigns.detail.cart-only` and the cart line of the help text
+  `campaigns-campaignId`.
+- Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
+- Before real use: join, leave and "You receive" once against the real API.
+
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
 `marketing` groups the platform's promotions into campaigns (docs/modules/marketing/notes.md). It reads
 them through `PROMOTIONS_CAMPAIGN_FACADE.offersOf`, at most 200 ids a call: name, type, funding,
 owner, state, dates, budget, spend and how many sellers joined. The use case
 `promotions.describe-campaign-offers` needs `promotions.promotion.manage`, because it answers money,
-and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
-changes a promotion.
+and is refused while promotions are off. An unknown id is left out.
+
+For the campaign budget check, two more methods answer the system actor only: `platformSpendOf` (what the
+platform paid through each promotion) and `stopForBudget`, which pauses the live platform promotions of a
+campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
+only an admin starts them again). Nothing else here changes a promotion.

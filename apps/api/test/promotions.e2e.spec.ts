@@ -12,6 +12,16 @@ import { ListSellerCampaigns } from '../src/modules/promotions/application/use-c
 import { PreviewSellerPayout } from '../src/modules/promotions/application/use-cases/preview-seller-payout.use-case';
 import { ListFreeShippingThresholds } from '../src/modules/promotions/application/use-cases/list-free-shipping-thresholds.use-case';
 import { ListOwnPromotions } from '../src/modules/promotions/application/use-cases/list-own-promotions.use-case';
+import { CountReviewQueue } from '../src/modules/promotions/application/use-cases/count-review-queue.use-case';
+import { ExportReviewQueue } from '../src/modules/promotions/application/use-cases/export-review-queue.use-case';
+import { ListReviewQueue } from '../src/modules/promotions/application/use-cases/list-review-queue.use-case';
+import { ViewPromotionReview } from '../src/modules/promotions/application/use-cases/view-promotion-review.use-case';
+import { ListOwnPromotionPage } from '../src/modules/promotions/application/use-cases/list-own-promotion-page.use-case';
+import { CountOwnPromotions } from '../src/modules/promotions/application/use-cases/count-own-promotions.use-case';
+import { ExportOwnPromotions } from '../src/modules/promotions/application/use-cases/export-own-promotions.use-case';
+import { ViewOwnPromotion } from '../src/modules/promotions/application/use-cases/view-own-promotion.use-case';
+import { ViewOwnPromotionFormOptions } from '../src/modules/promotions/application/use-cases/view-own-promotion-form-options.use-case';
+import { PreviewOwnPromotion } from '../src/modules/promotions/application/use-cases/preview-own-promotion.use-case';
 import { CountPromotionReviews } from '../src/modules/promotions/application/use-cases/count-promotion-reviews.use-case';
 import { ViewCampaignMembers } from '../src/modules/promotions/application/use-cases/view-campaign-members.use-case';
 import { ViewPromotionActivity } from '../src/modules/promotions/application/use-cases/view-promotion-activity.use-case';
@@ -128,6 +138,10 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['code-summary', ViewBatchCodeSummary],
     ['list-reviews', ListPromotionReviews],
     ['count-reviews', CountPromotionReviews],
+    ['review-list', ListReviewQueue],
+    ['review-counts', CountReviewQueue],
+    ['review-export', ExportReviewQueue],
+    ['view-review', ViewPromotionReview],
     ['campaign-members', ViewCampaignMembers],
     ['activity', ViewPromotionActivity],
     ['decide-review', DecidePromotionReview],
@@ -142,6 +156,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['pause-own', PauseOwnPromotion],
     ['resume-own', ResumeOwnPromotion],
     ['list-own', ListOwnPromotions],
+    ['own-list', ListOwnPromotionPage],
+    ['own-counts', CountOwnPromotions],
+    ['own-export', ExportOwnPromotions],
+    ['own-view', ViewOwnPromotion],
+    ['own-options', ViewOwnPromotionFormOptions],
+    ['own-preview', PreviewOwnPromotion],
     ['opt-in', SetCoFundingOptIn],
     ['list-campaigns', ListSellerCampaigns],
     ['preview-payout', PreviewSellerPayout],
@@ -878,6 +898,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       status: 'OPEN',
       openedAt: START,
       decidedAt: null,
+      rejection: null,
     };
     next = ok([{ review, promotion: PROMOTION_VIEW }]);
     const queue = await call('admin', 'get', '/promotions/admin/reviews', session);
@@ -899,6 +920,86 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       name: 'decide-review',
       input: { reviewId: review.id, decision: 'APPROVE', promotionVersion: START.toString() },
     });
+    const rejection = { reason: 'OTHER', note: 'Sold elsewhere for less.' };
+    next = ok({
+      review: { ...review, status: 'REJECTED', decidedAt: START, rejection },
+      promotion: PROMOTION_VIEW,
+    });
+    const reject = {
+      decision: 'REJECT',
+      promotionVersion: START.toString(),
+      rejectionReason: rejection.reason,
+      rejectionNote: rejection.note,
+    };
+    const path = `/promotions/admin/reviews/${review.id}`;
+    const rejected = await call('admin', 'put', path, session, reject);
+    expect(rejected.body).toMatchObject({ review: { status: 'REJECTED', rejection } });
+    expect(calls.at(-1)).toEqual({
+      name: 'decide-review',
+      input: { reviewId: review.id, ...reject },
+    });
+    expect((await call('admin', 'put', path, session, { ...reject, why: 'x' })).status).toBe(400);
+
+    // The super list, its counts and its file are routes of their own, not an id.
+    const row = {
+      review,
+      promotion: PROMOTION_VIEW,
+      displayStatus: 'PENDING_APPROVAL',
+      seller: { id: review.sellerId, storeName: 'Shop one' },
+    };
+    next = ok({
+      view: 'open',
+      items: [row],
+      sellers: [row.seller],
+      total: 1,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+    });
+    const list = await call('admin', 'get', '/promotions/admin/reviews/list?view=open', session);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(calls.at(-1)).toEqual({ name: 'review-list', input: { query: { view: 'open' } } });
+    expect(list.body).toMatchObject({
+      total: 1,
+      sellers: [row.seller],
+      items: [{ displayStatus: 'PENDING_APPROVAL', seller: row.seller, review: { id: review.id } }],
+    });
+    next = ok({ counts: { open: 1, approved: 0, rejected: 0, all: 1 } });
+    const counted = await call('admin', 'get', '/promotions/admin/reviews/list/counts', session);
+    expect(counted.body).toEqual({ counts: { open: 1, approved: 0, rejected: 0, all: 1 } });
+    next = err({ code: 'batch.too-large', max: 10_000, total: 12_000 });
+    const large = await call('admin', 'get', '/promotions/admin/reviews/list/export', session);
+    expect(large.status).toBe(413);
+    expect(calls.at(-1)?.name).toBe('review-export');
+
+    next = ok({
+      ...row,
+      products: [{ id: review.promotionId, name: 'Rice' }],
+      history: {
+        approved: 2,
+        rejected: 1,
+        latest: [
+          {
+            promotionId: review.promotionId,
+            name: 'Old sale',
+            status: 'REJECTED',
+            openedAt: START,
+            rejectionReason: 'MISLEADING',
+          },
+        ],
+      },
+      sellerActiveSince: START,
+    });
+    const one = await call('admin', 'get', path, session);
+    expect(calls.at(-1)).toEqual({ name: 'view-review', input: { reviewId: review.id } });
+    expect(one.body).toMatchObject({
+      products: [{ name: 'Rice' }],
+      history: { approved: 2, rejected: 1, latest: [{ openedAt: START.toString() }] },
+      sellerActiveSince: START.toString(),
+    });
+    next = err({ code: 'promotions.not-found' });
+    expect((await call('admin', 'get', path, session)).status).toBe(404);
 
     next = ok({
       settings: {
@@ -1265,8 +1366,14 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       session,
       {
         optIn: true,
+        expectedUpdatedAt: START.toString(),
       },
     );
+    expect(calls.at(-1)?.input).toEqual({
+      promotionId: PROMOTION,
+      optIn: true,
+      expectedUpdatedAt: START.toString(),
+    });
     expect(opted.body).toEqual({ promotionId: PROMOTION, optedIn: true });
     expect(calls.map((c) => c.name)).toEqual([
       'list-own',
@@ -1286,6 +1393,132 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     });
   });
 
+  it("answers the seller's super list, its counts, its file, one promotion and the form", async () => {
+    await boot();
+    const session = seller();
+    const row = {
+      id: PROMOTION,
+      name: 'Sale',
+      code: null,
+      type: 'SELLER_SALE',
+      status: 'ACTIVE',
+      pausedBy: null,
+      startsAt: START,
+      endsAt: null,
+      usesCount: 3,
+      createdAt: START,
+      currency: 'AUD',
+      budgetMinor: 1000n,
+      spentMinor: 900n,
+      budgetUse: { percent: 90, level: 'warning' },
+    };
+    const paged = { total: 1, page: 1, pageSize: 25, paging: 'pages', hasNext: false };
+    next = ok({ view: 'all', items: [row], ...paged });
+    const list = await call('seller', 'get', '/promotions/seller/list?view=all', session);
+    expect(list.status).toBe(200);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(calls.at(-1)).toEqual({ name: 'own-list', input: { query: { view: 'all' } } });
+    expect(list.body).toEqual({
+      view: 'all',
+      ...paged,
+      items: [
+        {
+          ...row,
+          startsAt: START.toString(),
+          createdAt: START.toString(),
+          budgetMinor: '1000',
+          spentMinor: '900',
+        },
+      ],
+    });
+
+    next = ok({ counts: { all: 1 }, budgetWarnings: 1 });
+    const counts = await call('seller', 'get', '/promotions/seller/list/counts?q=a', session);
+    expect(counts.body).toEqual({ counts: { all: 1 }, budgetWarnings: 1 });
+
+    next = ok({
+      filename: 'discounts-2026-10-25.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: (async function* () {
+        yield await Promise.resolve('Discount ID\r\n');
+      })(),
+    });
+    const file = await call('seller', 'get', '/promotions/seller/list/export', session);
+    expect(file.text).toBe('Discount ID\r\n');
+    expect(file.headers).toMatchObject({
+      'cache-control': 'no-store',
+      'content-disposition': 'attachment; filename="discounts-2026-10-25.csv"',
+    });
+
+    next = ok({ ...OWN_VIEW, displayStatus: 'SCHEDULED' });
+    const one = await call('seller', 'get', `/promotions/seller/promotions/${PROMOTION}`, session);
+    expect(calls.at(-1)).toEqual({ name: 'own-view', input: { promotionId: PROMOTION } });
+    expect(one.body).toMatchObject({
+      displayStatus: 'SCHEDULED',
+      spentMinor: '900',
+      budgetUse: { percent: 0, level: 'ok' },
+    });
+
+    const options = {
+      currency: 'AUD',
+      timeZone: 'Australia/Brisbane',
+      sellerMaxDiscountBps: 7000,
+      approvalAboveBps: 5000,
+      newSeller: true,
+      newSellerDays: 30,
+      activeCount: 2,
+      maxActive: 50,
+    };
+    next = ok(options);
+    const form = await call('seller', 'get', '/promotions/seller/form-options', session);
+    expect(form.body).toEqual(options);
+
+    next = ok({
+      currency: 'AUD',
+      goods: 10000n,
+      discount: 2000n,
+      buyerPays: 8000n,
+      commissionRateBps: 1500,
+      commission: 1091n,
+      sellerReceives: 6909n,
+      taxRateEstimated: true,
+      approval: 'NEW_SELLER',
+      heldUntilReviewed: false,
+    });
+    const body = { promotion: { type: 'SELLER_SALE' }, lines: [] };
+    const sample = await call('seller', 'post', '/promotions/seller/preview', session, body);
+    expect(sample.status).toBe(200);
+    expect(calls.at(-1)).toEqual({ name: 'own-preview', input: body });
+    expect(sample.body).toMatchObject({
+      goodsMinor: '10000',
+      sellerReceivesMinor: '6909',
+      approval: 'NEW_SELLER',
+    });
+    const forged = await call('seller', 'post', '/promotions/seller/preview', session, {
+      ...body,
+      sellerId: SELLER,
+    });
+    expect(forged.status).toBe(400);
+    const unsigned = await call(
+      'seller',
+      'post',
+      '/promotions/seller/preview',
+      { cookie: session.cookie },
+      body,
+    );
+    expect(unsigned.status).toBe(403);
+
+    // An admin's session is nobody on the seller's routes.
+    actors = [];
+    next = err({ code: 'access.denied' });
+    const denied = await call('seller', 'get', '/promotions/seller/list', admin());
+    expect(denied.status).toBe(403);
+    expect(actors).toEqual(['anonymous']);
+    next = err({ code: 'promotions.not-found' });
+    const gone = await call('seller', 'get', `/promotions/seller/promotions/${PROMOTION}`, session);
+    expect(gone.status).toBe(404);
+  });
+
   describe('seller campaigns and payout preview', () => {
     const CAMPAIGN = {
       id: PROMOTION,
@@ -1299,10 +1532,15 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       sellerPaysBps: 500,
       platformPaysBps: 500,
       minSpendMinor: null,
+      capMinor: 2500n,
+      maxPerOrderMinor: null,
+      combinable: true,
       currency: 'AUD',
+      updatedAt: START,
       optedIn: false,
       optedInAt: null,
-      eligible: { scope: 'LISTED', count: 2 },
+      leftAt: START,
+      eligible: { scope: 'LISTED', count: 2, productIds: [PROMOTION] },
     };
     const PREVIEW = {
       currency: 'AUD',
@@ -1318,6 +1556,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       commission: 864n,
       sellerGets: 7772n,
       sellerReceives: 8636n,
+      sellerReceivesWithout: 9091n,
       wasPrice: null,
     };
 
@@ -1334,7 +1573,12 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(body.available[0]).toMatchObject({
         id: PROMOTION,
         sellerPaysBps: 500,
-        eligible: { scope: 'LISTED', count: 2 },
+        capMinor: '2500',
+        maxPerOrderMinor: null,
+        combinable: true,
+        updatedAt: START.toString(),
+        leftAt: START.toString(),
+        eligible: { scope: 'LISTED', count: 2, productIds: [PROMOTION] },
       });
       expect(body.available[0]).not.toHaveProperty('budgetMinor');
       expect(calls.map((c) => c.name)).toEqual(['list-campaigns']);
@@ -1372,6 +1616,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         commissionMinor: '864',
         sellerGetsMinor: '7772',
         sellerReceivesMinor: '8636',
+        sellerReceivesWithoutMinor: '9091',
         taxRateBps: 1000,
         taxRateEstimated: true,
         wasPrice: null,

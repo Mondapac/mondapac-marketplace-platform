@@ -1,5 +1,6 @@
-import { NextIntlClientProvider } from 'next-intl';
-import { Toaster } from '@mondapac/ui';
+import { AppShell, NavBadgeProvider, Sidebar, Toaster, Topbar } from '@mondapac/ui';
+import { NextIntlClientProvider, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
@@ -8,6 +9,7 @@ import type { SellerKpiSources } from '../../src/dashboard/kpis/load.ts';
 import type { Selection } from '../../src/dashboard/kpis/range.ts';
 import type { SellerGoalFigures, SellerKpis } from '../../src/dashboard/kpis/types.ts';
 import type { SellerDashboardData } from '../../src/dashboard/types.ts';
+import { sellerNav, sellerNavItems } from '../../src/nav.ts';
 import type { WorkQueueAnswer } from '../../src/work-queue/queues.ts';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'full';
@@ -121,11 +123,12 @@ kpis.sellerGoal =
     : scenario === 'goal-failed'
       ? { status: 'error' }
       : { status: 'ok', goal };
+// The store's health shows only as a notice (scenarios `at-risk`, `unhealthy`).
 const health = {
   current: {
     day: dayStr(0),
     kind: 'scored' as const,
-    band: 'healthy' as const,
+    band: scenario === 'at-risk' || scenario === 'unhealthy' ? scenario : ('healthy' as const),
     score: 86,
     lowestMetric: 'late-ready',
     formulaVersion: 'v1',
@@ -167,7 +170,7 @@ const tasks = {
   panel: 'seller',
   generatedAt: NOW,
   queues:
-    scenario === 'na-clear'
+    scenario === 'na-clear' || scenario === 'no-figures-clear'
       ? clearTasks
       : [
           q('ordering.late-orders', 'critical', 2, 2, 1),
@@ -178,86 +181,58 @@ const tasks = {
           q('reviews.unanswered', 'review', 6, 0, 48),
         ],
 } as unknown as WorkQueueAnswer;
-const order = (n: number, f: string, total: string) => ({
-  sellerOrderId: ID(0xa7f0 + n),
-  orderId: ID(500 + n),
-  paidAt: ago(n * 5),
-  subtotal: { amount: total, currency: 'AUD' },
-  shipping: { amount: '0', currency: 'AUD' },
-  discount: { amount: '0', currency: 'AUD' },
-  shippingDiscount: { amount: '0', currency: 'AUD' },
-  total: { amount: total, currency: 'AUD' },
-  fulfilment: f,
-  carrier: null,
-  trackingRef: null,
-  shippedAt: null,
-  deliveredAt: null,
-  deliveryMethod: 'instant',
-  deliveryWindowStart: null,
-  deliveryWindowEnd: null,
-  readyAt: null,
-  acceptedAt: '2026-05-01T09:00:00.000Z',
-  acceptBy: null,
-  stage: 'preparing',
-  cancelKind: null,
-  rejectReason: null,
-  deliveryAttention: null,
-  lines: [],
-});
+// Members with fewer keys: only the earnings cards, or no card at all.
+const noFigures = scenario === 'no-figures' || scenario === 'no-figures-clear';
 const data = {
-  tasks: ok(tasks),
-  orders: ok({
-    sellerOrders: [
-      order(2, 'to-ship', '8410'),
-      order(3, 'delivered', '4200'),
-      order(4, 'delivered', '11960'),
-      order(5, 'delivered', '6345'),
-    ],
-    nextCursor: null,
-  }),
+  tasks: scenario === 'no-figures' ? null : ok(tasks),
+  certificates: null,
+  health: ok(health),
   payout: null,
   sources: null,
-  lowStock: ok({
-    items: [
-      {
-        offerId: ID(1),
-        variantId: ID(2),
-        status: 'out',
-        onlyLeft: null,
-        changedAt: ago(4),
-        productName: 'Lamb shoulder, halal',
-        variantLabel: '1 kg',
-      },
-      {
-        offerId: ID(3),
-        variantId: ID(4),
-        status: 'low',
-        onlyLeft: 4,
-        changedAt: ago(9),
-        productName: 'Chicken thigh fillets',
-        variantLabel: null,
-      },
-      {
-        offerId: ID(5),
-        variantId: ID(6),
-        status: 'low',
-        onlyLeft: 7,
-        changedAt: ago(20),
-        productName: 'Beef mince',
-        variantLabel: '500 g',
-      },
-      {
-        offerId: ID(7),
-        variantId: ID(8),
-        status: 'low',
-        onlyLeft: 9,
-        changedAt: ago(30),
-        productName: 'Merguez sausages',
-        variantLabel: '500 g',
-      },
-    ],
-    nextCursor: null,
-  }),
+  lowStock:
+    noFigures || scenario === 'no-stock'
+      ? null
+      : ok({
+          items: [
+            {
+              offerId: ID(1),
+              variantId: ID(2),
+              status: 'out',
+              onlyLeft: null,
+              changedAt: ago(4),
+              productName: 'Lamb shoulder, halal',
+              variantLabel: '1 kg',
+            },
+            {
+              offerId: ID(3),
+              variantId: ID(4),
+              status: 'low',
+              onlyLeft: 4,
+              changedAt: ago(9),
+              productName: 'Chicken thigh fillets',
+              variantLabel: null,
+            },
+            {
+              offerId: ID(5),
+              variantId: ID(6),
+              status: 'low',
+              onlyLeft: 7,
+              changedAt: ago(20),
+              productName: 'Beef mince',
+              variantLabel: '500 g',
+            },
+            {
+              offerId: ID(7),
+              variantId: ID(8),
+              status: 'low',
+              onlyLeft: 9,
+              changedAt: ago(30),
+              productName: 'Merguez sausages',
+              variantLabel: '500 g',
+            },
+          ],
+          nextCursor: null,
+        }),
 } as unknown as SellerDashboardData;
 const tree = {
   categories: [
@@ -271,7 +246,6 @@ const sources: SellerKpiSources = {
   refused: false,
   kpis: ok(kpis),
   categories: tree,
-  health: ok(health),
   netEarnings: ok({
     range: kpis.period.current,
     timezone: 'Australia/Brisbane',
@@ -325,38 +299,87 @@ const refused: SellerKpiSources = {
   categories: null,
   netEarnings: null,
 };
-const pick =
-  scenario === 'sparse'
-    ? sparse
-    : scenario === 'empty' || scenario === 'custom-empty'
-      ? empty
-      : scenario === 'custom-bad'
-        ? refused
-        : sources;
+const earningsOnly: SellerKpiSources = { ...sources, kpis: null, categories: null };
+const pick = noFigures
+  ? null
+  : scenario === 'earnings-only'
+    ? earningsOnly
+    : scenario === 'sparse'
+      ? sparse
+      : scenario === 'empty' || scenario === 'custom-empty'
+        ? empty
+        : scenario === 'custom-bad'
+          ? refused
+          : sources;
 
 // The denied toast: the report download answers 403.
 if (scenario === 'denied') {
   window.fetch = () => Promise.resolve(new Response('{}', { status: 403 }));
 }
 
+// `&menu=1` draws the page inside the real panel shell: the open menu takes its width from the cards.
+const inShell = new URLSearchParams(window.location.search).get('menu') === '1';
+const keys = noFigures
+  ? ['catalog.own-product.view']
+  : [
+      'ordering.seller-order.view',
+      'commission-payouts.earnings.view',
+      'inventory.stock.view',
+      'catalog.own-product.view',
+      'reporting.seller-report.export',
+    ];
+
+function Shell({ children }: { readonly children: ReactNode }) {
+  const t = useTranslations();
+  const label = (key: string) => t(key as 'nav.home');
+  if (!inShell) {
+    return (
+      <>
+        <Toaster labels={{ region: t('toast.region'), close: t('toast.close') }} />
+        <main className="mx-auto max-w-[1200px] p-4 md:p-6">{children}</main>
+      </>
+    );
+  }
+  return (
+    <NavBadgeProvider>
+      <AppShell
+        labels={{
+          menu: t('nav.menu'),
+          close: t('nav.close'),
+          more: t('nav.more'),
+          main: t('nav.main'),
+          collapse: t('nav.collapse'),
+          expand: t('nav.expand'),
+          toasts: { region: t('toast.region'), close: t('toast.close') },
+        }}
+        sidebar={
+          <Sidebar
+            panelName={t('panel.name')}
+            items={sellerNavItems('approved', keys)}
+            groups={sellerNav.groups}
+            activeId="s_home"
+            label={label}
+          />
+        }
+        topbar={<Topbar pageTitle="Dashboard" hidePhoneTitle />}
+      >
+        {children}
+      </AppShell>
+    </NavBadgeProvider>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
-    <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
-    <main className="mx-auto max-w-[1200px] p-4 md:p-6">
+    <Shell>
       <SellerDashboard
         title="Dashboard"
         data={data}
-        permissionKeys={[
-          'ordering.seller-order.view',
-          'commission-payouts.earnings.view',
-          'inventory.stock.view',
-          'catalog.own-product.view',
-          'reporting.seller-report.export',
-        ]}
+        permissionKeys={keys}
         kpis={pick}
         selection={selection}
         today="2026-11-23"
       />
-    </main>
+    </Shell>
   </NextIntlClientProvider>,
 );

@@ -14,7 +14,8 @@ type Value =
 export interface ActivityItem {
   readonly id: string;
   readonly at: string;
-  readonly kind: 'created' | 'edited' | 'paused' | 'resumed' | 'budget-changed';
+  readonly kind:
+    'created' | 'edited' | 'paused' | 'stopped-for-budget' | 'resumed' | 'budget-changed';
   readonly byDisplayName: string | null;
   readonly byKind: 'member' | 'platform' | 'system';
   readonly changes: readonly {

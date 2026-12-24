@@ -24,6 +24,8 @@ import {
 } from './kpi-format.ts';
 import { CardSkeleton, Slot, part, useDelta, useRange, type CardProps } from './kpi-parts.tsx';
 import type {
+  AdminKpis,
+  DeliveryCostsKpis,
   DiscountKindCost,
   FunnelStepKpi,
   KpiDelta,
@@ -80,6 +82,15 @@ export const failedCard = (frame: { readonly id: string; readonly title: string 
 
 export const joined = (...parts: readonly (string | null)[]): string =>
   parts.filter((text): text is string => text !== null && text !== '').join(' · ');
+
+/** True while older deliveries that belong to the period, or to the one before, may be missing. */
+export function historyMissing(
+  { finished, completeFrom }: DeliveryCostsKpis['history'],
+  { period }: AdminKpis,
+): boolean {
+  if (finished) return false;
+  return completeFrom === null || period === null || completeFrom > period.previous.from;
+}
 
 /** The month to date against the target; the forecast is always labelled an estimate. */
 function TargetBody({
@@ -140,7 +151,7 @@ function TargetBody({
         </div>
       )}
       <p className="m-0 text-sm text-fg-secondary">{forecast}</p>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.75rem,1fr))] gap-3">
         <Tile label={t('target')}>
           {k.target === null ? (
             <span className="text-sm font-medium text-fg-secondary">{t('not-set')}</span>

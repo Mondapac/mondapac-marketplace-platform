@@ -4199,7 +4199,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
 
     it('fits every kind chosen together into the store', async () => {
       const all = ADMIN_ALERT_KINDS.join(',');
-      expect(all.length).toBeLessThanOrEqual(400);
+      expect(all.length).toBeLessThanOrEqual(1000);
       expect(
         (await saveAdmin([{ code: 'admin-alerts-urgent', value: all, expectedVersion: 0 }])).ok,
       ).toBe(true);

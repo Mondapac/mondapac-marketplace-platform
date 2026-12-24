@@ -46,6 +46,11 @@ export interface LineAreaChartProps {
   /** Fill the area under the current line. */
   readonly area?: boolean;
   readonly height?: number;
+  /**
+   * Take the height the card gives (a card stretched to its row), never less than `height`. The
+   * parent must be a flex column that fills the card.
+   */
+  readonly fill?: boolean;
   readonly labels: {
     readonly viewAsTable: string;
     readonly viewAsChart: string;
@@ -81,14 +86,16 @@ export function LineAreaChart({
   formatValue,
   formatTick = compactNumber,
   area = true,
-  height = 240,
+  height: least = 240,
+  fill = false,
   labels,
 }: LineAreaChartProps) {
-  const [boxRef, measured] = useWidth();
+  const [boxRef, measured, boxHeight] = useWidth();
   const [table, setTable] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const tableId = useId();
   const width = measured > 0 ? measured : 640;
+  const height = fill ? Math.max(least, boxHeight) : least;
   const n = points.length;
   // A non-finite value is drawn as zero; a compare series is cut to the length of the current one.
   const safe = (v: number) => (Number.isFinite(v) ? v : 0);
@@ -165,7 +172,7 @@ export function LineAreaChart({
   const xLabels = labelIndexes(n, Math.max(2, Math.floor(plotW / 72)));
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={`flex flex-col gap-3 ${fill ? 'flex-1' : ''}`.trim()}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-secondary">
           <li className="flex items-center gap-2">
@@ -190,7 +197,7 @@ export function LineAreaChart({
           {table ? labels.viewAsChart : labels.viewAsTable}
         </button>
       </div>
-      <div id={tableId}>
+      <div id={tableId} {...(fill ? { className: 'flex flex-1 flex-col' } : {})}>
         {table ? (
           <div className="max-h-72 overflow-auto rounded-md border border-line">
             <table className="w-full text-sm">
@@ -238,7 +245,11 @@ export function LineAreaChart({
             </table>
           </div>
         ) : (
-          <div ref={boxRef} className="relative w-full" style={{ height }}>
+          <div
+            ref={boxRef}
+            className={`relative w-full ${fill ? 'flex-1' : ''}`.trim()}
+            style={fill ? { minHeight: least } : { height }}
+          >
             <svg
               role="img"
               aria-label={title}
@@ -254,7 +265,8 @@ export function LineAreaChart({
               }}
               onKeyDown={key}
               onBlur={() => setActive(null)}
-              className="block overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              // Out of the flow when it fills: the drawing must not hold open the box it measures.
+              className={`${fill ? 'absolute inset-0' : 'block'} overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
               data-chart="line"
             >
               {ticks.map((t) => (

@@ -251,6 +251,15 @@ export const ADMIN_ONLY_TYPES: readonly CreatableType[] = [
   'REFERRAL',
   'CASHBACK',
 ];
+/** Every type a seller may own (the last two only for its own exclusive customers). */
+export const SELLER_TYPES: readonly CreatableType[] = [
+  ...SELLER_ONLY_TYPES,
+  'CART_DISCOUNT',
+  'CART_CODE',
+  'FLASH_SALE',
+  'CUSTOMER_GROUP',
+  'CASHBACK',
+];
 /** Types an owner must aim at products (a seller's own; the platform's flash sale names them too). */
 const NEEDS_PRODUCTS: readonly CreatableType[] = [
   'SELLER_SALE',

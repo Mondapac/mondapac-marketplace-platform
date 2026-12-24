@@ -2,16 +2,16 @@
 // loader asks for a widget only when the session holds that key, so a staff member with a few
 // keys gets a smaller dashboard and never a refused call.
 
-import type { SellerOrderCursorPage } from '../orders/types.ts';
 import type { PayoutAccount } from '../payout/types.ts';
+import type { OwnHealth } from '../performance/types.ts';
 import type { CertificateList } from '../certificates/types.ts';
 import type { SourcesView } from '../stock/types.ts';
 import type { WorkQueueAnswer } from '../work-queue/queues.ts';
 
 /** Rows asked for to count a list; a full page means "this many or more". */
 export const COUNT_LIMIT = 50;
-/** Rows listed in each recent-activity table. */
-export const RECENT = 5;
+/** Rows listed in a card that shows the first few of a list. */
+export const LISTED = 5;
 
 export type Widget<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -39,13 +39,14 @@ export interface LowStockPage {
 export interface SellerDashboardData {
   /** A widget is null when the session does not hold the permission its read needs. */
   readonly tasks: Widget<WorkQueueAnswer> | null;
-  readonly orders: Widget<SellerOrderCursorPage> | null;
   readonly payout: Widget<PayoutAccount> | null;
   readonly sources: Widget<SourcesView> | null;
   /** Needs the same key as `sources` (inventory.stock.view). */
   readonly lowStock: Widget<LowStockPage> | null;
   /** The seller's certificates, for the alert card (certification.own-certificate.view). */
   readonly certificates: Widget<CertificateList> | null;
+  /** The store's own health, only for the notice of a store at risk (no key). */
+  readonly health: Widget<OwnHealth> | null;
 }
 
 /**

@@ -64,7 +64,8 @@ const widerMax = (before: bigint | null, after: bigint | null): boolean =>
 /**
  * Whether an edit changes what a seller agreed to when it opted in to a co-funded campaign: other
  * terms (reward, split, products, sellers) or a wider exposure (a longer or earlier-starting run,
- * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers).
+ * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers, test
+ * mode ending, no commission limit any more).
  * A narrowing edit keeps the opt-ins.
  */
 function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): boolean {
@@ -92,7 +93,11 @@ function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): bo
     widerMax(before.maxPerOrderMinor, after.maxPerOrderMinor) ||
     widerMax(before.budgetMinor, after.budgetMinor) ||
     lowerMinSpend ||
-    (!before.combinable && after.combinable)
+    (!before.combinable && after.combinable) ||
+    // A seller that joined a test, which gives no buyer money off, did not agree to the real thing.
+    (before.testMode && !after.testMode) ||
+    // Without the commission limit a sale can cost the seller more than its preview said.
+    (!before.specialCampaign && after.specialCampaign)
   );
 }
 
@@ -110,7 +115,7 @@ async function withdrawOptIns(
       context,
       CoFundingOptInChanged.entry(promotionId, {
         before: { optedIn: true },
-        after: { optedIn: false, sellerId },
+        after: { optedIn: false, sellerId, termsUpdatedAt: null },
       }),
     );
   }
@@ -122,7 +127,7 @@ const invalid = (fields: readonly { path: string; code: string }[]): PromotionsF
 });
 
 /** Whole days since the seller became active, or null when that is not known. */
-async function sellerActiveDays(
+export async function sellerActiveDays(
   deps: PromotionsDependencies,
   context: CallContext,
   owner: Owner,
@@ -232,6 +237,7 @@ export async function createPromotion(
         status: 'OPEN',
         openedAt: now,
         decidedAt: null,
+        rejection: null,
       });
     }
     await deps.audit.record(
@@ -268,10 +274,10 @@ export async function editPromotion(
   if (id === null) return err(invalid([{ path: 'promotionId', code: 'value' }]));
   const draftInput: Record<string, unknown> = { ...body };
   delete draftInput.promotionId;
-  // The version the admin's form was filled from: a promotion somebody changed since is not
+  // The version the form was filled from: a promotion somebody changed since is not
   // overwritten (the whole definition is sent, so a stale form would undo the other change).
   let expected: Temporal.Instant | null = null;
-  if (as === 'admin' && body.expectedUpdatedAt !== undefined) {
+  if (body.expectedUpdatedAt !== undefined) {
     expected = instantOf(body.expectedUpdatedAt);
     if (expected === null) return err(invalid([{ path: 'expectedUpdatedAt', code: 'value' }]));
   }
@@ -329,8 +335,11 @@ export async function editPromotion(
       if (!spent.ok) return spent;
       proof = spent.value;
     }
+    // What an admin paused stays paused through a seller's edit: an edit that needs approval and a
+    // second one that does not would otherwise put it on sale again without the admin.
+    const heldByAdmin = before.status === 'PAUSED' && before.pausedBy === 'ADMIN';
     const status =
-      as === 'seller'
+      as === 'seller' && !heldByAdmin
         ? reason !== null
           ? 'PENDING_APPROVAL'
           : before.status === 'PENDING_APPROVAL'
@@ -369,6 +378,7 @@ export async function editPromotion(
         status: 'OPEN',
         openedAt: now,
         decidedAt: null,
+        rejection: null,
       });
     }
     await deps.audit.record(

@@ -12,6 +12,7 @@ import type {
   CampaignPart,
 } from '../application/use-cases/view-campaign.use-case';
 import type { MarketingCalendar } from '../application/use-cases/view-marketing-calendar.use-case';
+import { BUDGET_LEVELS } from '../domain/budget';
 import {
   CAMPAIGN_GOALS,
   CAMPAIGN_KINDS,
@@ -90,6 +91,20 @@ export class CampaignBody {
   @ApiProperty({ format: 'date-time' }) endsAt!: string;
   @ApiProperty({ nullable: true, type: String, description: 'Null: no total limit.' })
   budgetMinor!: string | null;
+  @ApiProperty({
+    type: String,
+    description: 'What the platform paid through the promotions while the campaign ran.',
+  })
+  spentMinor!: string;
+  @ApiProperty({ enum: [...BUDGET_LEVELS], description: 'NEAR: 80% of the budget is used.' })
+  budgetLevel!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When spentMinor was read (every 5 minutes); null before the campaign runs.',
+  })
+  spentCheckedAt!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty({ type: [String] }) zones!: readonly string[];
   @ApiProperty() version!: number;
@@ -108,6 +123,9 @@ export function campaignBody(campaign: CampaignRecord, state: CampaignState): Ca
     startsAt: campaign.startsAt.toString(),
     endsAt: campaign.endsAt.toString(),
     budgetMinor: campaign.budgetMinor?.toString() ?? null,
+    spentMinor: campaign.spend.minor.toString(),
+    budgetLevel: campaign.spend.level,
+    spentCheckedAt: campaign.spend.checkedAt?.toString() ?? null,
     currency: campaign.currency,
     zones: campaign.zones,
     version: campaign.version,
@@ -174,6 +192,11 @@ export class CampaignPartBody {
     description: 'Null: the promotion cannot be found any more.',
   })
   offer!: CampaignOfferBody | null;
+  @ApiProperty({
+    type: String,
+    description: 'What the platform paid through it for this campaign.',
+  })
+  countedMinor!: string;
   @ApiProperty({ enum: [...OFFER_ISSUES], isArray: true, description: 'Empty: ready.' })
   issues!: readonly string[];
 }
@@ -187,7 +210,6 @@ export class CampaignPartsBody {
   state!: string;
   @ApiProperty() count!: number;
   @ApiProperty({ nullable: true, type: Number }) notReady!: number | null;
-  @ApiProperty({ nullable: true, type: String }) platformSpentMinor!: string | null;
   @ApiProperty({ type: [CampaignPartBody] }) items!: CampaignPartBody[];
 }
 export class CampaignDetailsBody extends CampaignBody {
@@ -195,7 +217,12 @@ export class CampaignDetailsBody extends CampaignBody {
   @ApiProperty({ type: CampaignPartsBody }) offers!: CampaignPartsBody;
 }
 
-const partBody = ({ promotionId, offer, issues }: CampaignPart): CampaignPartBody => ({
+const partBody = ({
+  promotionId,
+  offer,
+  countedMinor,
+  issues,
+}: CampaignPart): CampaignPartBody => ({
   promotionId,
   offer:
     offer === null
@@ -215,6 +242,7 @@ const partBody = ({ promotionId, offer, issues }: CampaignPart): CampaignPartBod
           platformSpentMinor: offer.platformSpentMinor.toString(),
           joinedSellers: offer.joinedSellers,
         },
+  countedMinor: countedMinor.toString(),
   issues,
 });
 export function campaignDetailsBody(details: CampaignDetails): CampaignDetailsBody {
@@ -228,14 +256,12 @@ export function campaignDetailsBody(details: CampaignDetails): CampaignDetailsBo
             state: parts.state,
             count: parts.items.length,
             notReady: parts.notReady,
-            platformSpentMinor: parts.platformSpentMinor.toString(),
             items: parts.items.map(partBody),
           }
         : {
             state: parts.state,
             count: parts.count,
             notReady: null,
-            platformSpentMinor: null,
             items: [],
           },
   };

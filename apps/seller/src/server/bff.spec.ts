@@ -1840,6 +1840,129 @@ describe('relay allowlist for the seller brand picker', () => {
   });
 });
 
+describe('relay allowlist for the seller discounts', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000a1';
+  const relayed = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return { status: response.status, url: upstream.mock.calls[0]?.[0] };
+  };
+
+  it('relays the list and its counts with their own query keys only', async () => {
+    const list = 'promotions/seller/list';
+    const query =
+      'q=honey&type=SELLER_SALE%2CCASHBACK&status=PENDING_APPROVAL&budget=warning&view=waiting&sort=ends&direction=asc&page=2&pageSize=50&paging=prev-next';
+    expect((await relayed('GET', `${list}?${query}&sellerId=${ID}&owner=SELLER`)).url).toBe(
+      `http://api.test/${list}?${query}`,
+    );
+    expect(
+      (await relayed('GET', `${list}?type=FREE_SHIPPING&status=x&view=needs-review&page=0`)).url,
+    ).toBe(`http://api.test/${list}`);
+    expect((await relayed('GET', `${list}/counts?q=honey&view=waiting&page=2`)).url).toBe(
+      `http://api.test/${list}/counts?q=honey`,
+    );
+  });
+
+  it('refuses an export whose filter or ids are out of shape, and never widens it', async () => {
+    const file = 'promotions/seller/list/export';
+    const many = Array.from({ length: 200 }, () => ID).join(',');
+    expect((await relayed('GET', `${file}?format=xlsx&columns=status,uses&ids=${many}`)).url).toBe(
+      `http://api.test/${file}?format=xlsx&columns=status%2Cuses&ids=${encodeURIComponent(many)}`,
+    );
+    for (const query of [
+      `ids=${many},${ID}`,
+      'ids=nope',
+      'type=REFERRAL',
+      'status=active',
+      'columns=funding',
+      'format=pdf',
+    ]) {
+      expect(await relayed('GET', `${file}?${query}`), query).toEqual({
+        status: 400,
+        url: undefined,
+      });
+    }
+  });
+
+  it('relays one discount, the form options, the sample sale and the products of a discount', async () => {
+    for (const [method, path] of [
+      ['GET', `promotions/seller/promotions/${ID}`],
+      ['GET', 'promotions/seller/form-options'],
+      ['POST', 'promotions/seller/preview'],
+      ['PATCH', `promotions/seller/promotions/${ID}`],
+    ] as const) {
+      expect((await relayed(method, path)).url, path).toBe(`http://api.test/${path}`);
+    }
+    const ids = Array.from({ length: 100 }, () => ID).join(',');
+    expect((await relayed('GET', `catalog/seller/offers?productIds=${ids}`)).url).toBe(
+      `http://api.test/catalog/seller/offers?productIds=${encodeURIComponent(ids)}`,
+    );
+  });
+
+  it('relays no admin route, no delete and no other path', async () => {
+    for (const [method, path] of [
+      ['GET', 'promotions/admin/list'],
+      ['GET', 'promotions/admin/form-options'],
+      ['POST', 'promotions/admin/preview-quote'],
+      ['POST', `promotions/seller/promotions/${ID}/approve`],
+      ['DELETE', `promotions/seller/promotions/${ID}`],
+      ['GET', 'promotions/seller/preview'],
+    ] as const) {
+      expect((await relayed(method, path)).url, `${method} ${path}`).toBeUndefined();
+    }
+  });
+});
+
+describe('relay allowlist for the shared campaigns', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000a1';
+  const relayed = async (method: string, target: string) => {
+    const upstream = upstreamOk();
+    await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/${target}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      (target.split('?')[0] ?? '').split('/'),
+      upstream,
+    );
+    return upstream.mock.calls[0]?.[0];
+  };
+
+  it('relays the list, the opt-in and the preview with its own query keys only', async () => {
+    expect(await relayed('GET', 'promotions/seller/campaigns?sellerId=x')).toBe(
+      'http://api.test/promotions/seller/campaigns',
+    );
+    const optIn = `promotions/seller/campaigns/${ID}/opt-in`;
+    expect(await relayed('PUT', optIn)).toBe(`http://api.test/${optIn}`);
+    const preview = 'promotions/seller/payout-preview';
+    const query = `priceMinor=2000&promotionId=${ID}&offerId=${ID}&variantId=${ID}`;
+    expect(await relayed('GET', `${preview}?${query}&taxRateBps=0`)).toBe(
+      `http://api.test/${preview}?${query}`,
+    );
+  });
+
+  it('relays no other method or campaign path', async () => {
+    for (const [method, path] of [
+      ['POST', 'promotions/seller/campaigns'],
+      ['DELETE', `promotions/seller/campaigns/${ID}/opt-in`],
+      ['GET', `promotions/admin/promotions/${ID}/sellers`],
+    ] as const) {
+      expect(await relayed(method, path), `${method} ${path}`).toBeUndefined();
+    }
+  });
+});
+
 describe('relay allowlist for the seller reviews', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const send = (method: string, path: string) =>
