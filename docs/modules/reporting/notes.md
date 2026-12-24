@@ -269,13 +269,19 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - **Speed** (200,000 rows in one Market, local PostgreSQL 16): newest page, cursor page and losses by
   size under 1 ms; all rows by result and the tab counts 20 to 35 ms each. No new index.
 
-### Delivery cost report: the Report tab (PR 2.1)
+### Delivery cost report: the report page (PR 2.1, moved by analytics section PR 6)
 
-- **Where**: `/delivery-costs` in the admin panel, `apps/admin/src/sales/delivery-costs/report/`. The
-  addresses are in docs/design/domain/ordering-admin-delivery-costs.md and `report-href.ts`; both tab
-  links carry the period, so going to the list and back keeps it. The menu item shows for either key.
+- **Where**: Analytics > Delivery costs, `/analytics/delivery-costs?period=` (`from`, `to`) in the admin
+  panel, `apps/admin/src/sales/delivery-costs/report/`. It opens on 30 days. The old address
+  `/delivery-costs?tab=report` redirects to it on the same range
+  (docs/design/domain/ordering-admin-delivery-costs.md, `report-href.ts`). Links to the list carry the
+  period, and "View report" on the list leads back to it.
+- **Higher courier costs to check** (`src/analytics/costs-to-check.tsx`) is one line above the report,
+  for who also holds `ordering.order.view`: the open deliveries over the cost cap now, whatever the
+  period, with a link to them. It is `costsToCheck` of the KPI section `delivery-costs`, asked for
+  `period=today` so a long or refused range neither slows nor hides it; it fails alone.
 - **One read** answers the whole report, so its cards load, or fail, together: a failure is one error
-  with Try again, and the title, the tabs and the period stay.
+  with Try again, and the title and the period stay.
 - **The result** has no percentage against the period before (it can cross zero): the card prints the
   amount before, or says there were no deliveries. The other changes are neutral, neither good nor bad.
 - **The chart** is `LineAreaChart` with `compareAs="measure"`: two measures of the same days, the gap
@@ -352,7 +358,7 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   settled in the seven days, and the invoices themselves are recorded again.
 - **Deliveries list**: the filters `costStatus=confirmed` and `known` (confirmed or estimate), and each row and the file show how a cost is
   made up: `courierPrice` + `fees` + `otherInvoiceCharges` = `courierCost`.
-- **Report tab**: the note at the top says how many costs are confirmed and how many are estimates,
+- **The report page**: the note at the top says how many costs are confirmed and how many are estimates,
   and the bridge card names the charges in dispute under the result ("Billed, not counted"). With no
   delivery in the result, the note names them.
 
@@ -702,6 +708,9 @@ denominator is 0.
   `commission` (minimum base 100.00), `total` (`na` unless both periods are complete), and
   `takeRateBp` in basis points of difference (`na` unless both rates have the same status and
   basis).
+- Shown on the panel's Analytics > Finance page too (analytics section, PR 5): the parts one by one, "Not
+  recorded yet" for a part that is `not-available`, and the total only from `total.amount` when it is
+  `complete` (docs/modules/dashboard/notes.md, "Finance and Marketing pages").
 - Orders by status (`reporting.view-marketplace-order-status`, key `ordering.order.view`, platform
   admin acting as themselves, counts only): the seller orders with `paid_day` in the period
   (`seller_orders` only, Market currency), each in one bucket by where it stands now, by priority

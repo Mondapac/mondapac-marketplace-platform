@@ -6,15 +6,22 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { AnalyticsFrame } from '../../src/analytics/analytics-frame.tsx';
 import { CERTIFICATES_PERMISSION, CatalogueCards } from '../../src/analytics/catalogue.tsx';
+import { CostsToCheckNote } from '../../src/analytics/costs-to-check.tsx';
 import { CustomersCards } from '../../src/analytics/customers.tsx';
-import { analyticsPage, type AnalyticsPageId } from '../../src/analytics/pages.ts';
+import { FinanceCards } from '../../src/analytics/finance.tsx';
+import { MarketingCards } from '../../src/analytics/marketing.tsx';
+import type { AnalyticsPageId } from '../../src/analytics/pages.ts';
 import { SalesCards } from '../../src/analytics/sales.tsx';
+import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
+import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
+import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
 import { allowedOf } from '../../src/dashboard/kpi-types.ts';
 import { adminNav } from '../../src/nav.ts';
 import { validateRange, type KpiSelection } from '../../src/dashboard/kpi-range.ts';
 import type {
   AdminKpis,
+  FinanceNet,
   KpiDelta,
   KpiResult,
   DeliveryCostsKpis,
@@ -617,20 +624,106 @@ const EVERY_KEY = [
   'reporting.delivery-report.view',
 ];
 
-// Analytics pages (`?page=sales`, `catalogue`, `customers`), drawn inside the real panel shell: the menu takes its width from
-// the cards. Scenarios beside the dashboard's: `failed` (sales failed), `cat-failed`, `loading`,
-// `money-only`, `orders-only` (what the API answers a session with one key), the same for
-// `products-only`, `certificates-only` and `reviews-only`, and `one-failed` (one count, one card).
+// Analytics pages (`?page=sales`, `catalogue`, `customers`, `finance`, `marketing`), drawn inside the
+// real panel shell: the menu takes its width from the cards. Scenarios beside the dashboard's:
+// `failed` (sales failed), `cat-failed`, `loading`, `one-failed` (one count, one card), and what the
+// API answers a session with only some keys (`SOME_KEYS`). Finance also has `net-complete`,
+// `net-not-ready`, `net-failed` and `holds-failed`; Marketing `p2-thin` and `p2-failed`.
 const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
-const ONE_KEY: Readonly<Record<string, string>> = {
-  'money-only': 'commission-payouts.settlement.view',
-  'orders-only': 'ordering.order.view',
-  'products-only': 'catalog.product.view',
-  'certificates-only': CERTIFICATES_PERMISSION,
-  'reviews-only': 'reviews.settings.view',
+const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
+  'money-only': ['commission-payouts.settlement.view'],
+  'orders-only': ['ordering.order.view'],
+  'products-only': ['catalog.product.view'],
+  'certificates-only': [CERTIFICATES_PERMISSION],
+  'reviews-only': ['reviews.settings.view'],
+  'disputes-only': ['ordering.order.view', 'commission-payouts.dispute.view'],
+  'dc-report-only': ['reporting.delivery-report.view'],
 };
-const analyticsKeys = ONE_KEY[scenario] === undefined ? EVERY_KEY : [ONE_KEY[scenario]];
-const analyticsAnswer: Partial<AdminKpis> =
+const analyticsKeys = SOME_KEYS[scenario] ?? EVERY_KEY;
+// Finance: today the API has a source for the commission only.
+const NO_PART = { status: 'not-available' as const, reason: 'not-reported' as const };
+const COMMISSION = { status: 'available' as const, amount: aud(1_780_000) };
+const partialNet: FinanceNet = {
+  ...net(true),
+  current: {
+    ...net(true).current!,
+    components: {
+      commission: COMMISSION,
+      deliveryMargin: NO_PART,
+      platformFundedDiscounts: NO_PART,
+      platformFundedCashback: NO_PART,
+      fleetFees: NO_PART,
+    },
+    total: {
+      status: 'partial',
+      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
+    },
+  },
+  takeRate: {
+    current: { status: 'partial', rateBp: 970, basis: ['commission'] },
+    previous: { status: 'partial', rateBp: 950, basis: ['commission'] },
+  },
+  deltas: { takeRateBp: { value: 20, direction: 'up', state: 'ok' } },
+};
+const part = (minor: number) => ({ status: 'available' as const, amount: aud(minor) });
+const completeNet: FinanceNet = {
+  ...net(false),
+  current: {
+    ...net(false).current!,
+    components: {
+      commission: COMMISSION,
+      deliveryMargin: part(-45_050),
+      platformFundedDiscounts: part(210_000),
+      platformFundedCashback: part(0),
+      fleetFees: part(30_000),
+    },
+    total: { status: 'complete', amount: aud(1_494_950) },
+  },
+  takeRate: { current: { status: 'complete', rateBp: 815 }, previous: null },
+};
+const financeNet: Record<string, FinanceNet | null> = {
+  'net-complete': completeNet,
+  'net-not-ready': { ...net(true, false), takeRate: { current: null, previous: null } },
+  'net-failed': null,
+  empty: {
+    ...partialNet,
+    current: {
+      ...partialNet.current!,
+      components: { ...partialNet.current!.components, commission: part(0) },
+    },
+    takeRate: { current: { status: 'no-sales' }, previous: null },
+  },
+};
+const noKey = {
+  uncertifiedListings: null,
+  sellersAtRisk: null,
+  listings: null,
+  certificatesExpiring: null,
+};
+const financeAnswer = (): Partial<AdminKpis> => {
+  const section = finance('full');
+  const shown: Partial<AdminKpis> = {
+    finance: {
+      ...section,
+      kpis: { ...section.kpis, net: scenario in financeNet ? financeNet[scenario]! : partialNet },
+    },
+  };
+  if (scenario === 'failed') return { finance: { status: 'error' } };
+  if (scenario === 'money-only') {
+    return { ...shown, health: { ...health, ...noKey, disputeRate: null } };
+  }
+  if (scenario === 'disputes-only') {
+    return { finance: null, health: { ...health, ...noKey, payoutsOnHold: null } };
+  }
+  if (scenario === 'holds-failed') {
+    return {
+      ...shown,
+      health: { ...health, payoutsOnHold: { status: 'error' }, disputeRate: { status: 'error' } },
+    };
+  }
+  return shown;
+};
+const cardsAnswer: Partial<AdminKpis> =
   scenario === 'failed'
     ? { finance: { status: 'error' }, topCategories: { status: 'error' } }
     : scenario === 'cat-failed'
@@ -656,6 +749,7 @@ const analyticsAnswer: Partial<AdminKpis> =
                   : scenario === 'p2-thin'
                     ? { reviews: { status: 'ok', kpis: { status: 'not-enough-data', minimum: 5 } } }
                     : {};
+const analyticsAnswer = analytics === 'finance' ? financeAnswer() : cardsAnswer;
 const analyticsSource =
   scenario === 'loading'
     ? new Promise<KpiResult>(() => undefined)
@@ -719,27 +813,76 @@ const analyticsPageCards: Partial<Record<AnalyticsPageId, ReactNode>> = {
     />
   ),
   customers: <CustomersCards {...analyticsCards} />,
+  finance: <FinanceCards {...analyticsCards} />,
+  marketing: <MarketingCards {...analyticsCards} />,
 };
-const analyticsView =
-  analytics === null ? null : (
-    <PanelShell>
-      <AnalyticsFrame
-        pageId={analyticsPage(analytics).id}
-        source={analyticsSource}
-        selection={selection}
-        today="2026-11-23"
-        zone="Australia/Brisbane"
-        canExport={analytics === 'sales' && analyticsKeys === EVERY_KEY}
-      >
-        {analyticsPageCards[analytics]}
-      </AnalyticsFrame>
-    </PanelShell>
-  );
+// Delivery costs: `?s=` full, `dc-none` (nothing to check), `dc-check-failed`, `dc-report-only` (the
+// report key alone), `loading`, `failed`, `empty`, `custom-bad`.
+const toCheck = scenario === 'dc-none' ? 0 : 2;
+const deliveryCheck: KpiResult | Promise<KpiResult> =
+  scenario === 'loading'
+    ? new Promise<KpiResult>(() => undefined)
+    : scenario === 'dc-check-failed'
+      ? { kind: 'error' }
+      : {
+          kind: 'ok',
+          value: {
+            ...base,
+            deliveryCosts: {
+              status: 'ok',
+              kpis: { ...deliveryKpis, costsToCheck: { status: 'ok', count: toCheck } },
+            },
+          },
+        };
+const deliveryReport: ReportSource =
+  scenario === 'loading'
+    ? new Promise(() => undefined)
+    : scenario === 'failed'
+      ? { kind: 'error' }
+      : kpis.kind === 'invalid'
+        ? kpis
+        : { kind: 'ok', value: scenario === 'empty' ? EMPTY_REPORT : REPORT };
+const reportOnly = scenario === 'dc-report-only';
+const deliveryView = (
+  <PanelShell>
+    <ReportView
+      title="Delivery costs"
+      source={deliveryReport}
+      selection={selection.id === 'custom' ? selection : { id: '30d' }}
+      today="2026-12-23"
+      zone="Australia/Brisbane"
+      canExport={!reportOnly}
+      canOpenOrders={!reportOnly}
+      canOpenRows={!reportOnly}
+      above={
+        reportOnly ? null : <CostsToCheckNote source={deliveryCheck} selection={{ id: '30d' }} />
+      }
+    />
+  </PanelShell>
+);
+const kpiPageView = (
+  <PanelShell>
+    <AnalyticsFrame
+      pageId={analytics ?? 'sales'}
+      source={analyticsSource}
+      selection={selection}
+      today="2026-11-23"
+      zone="Australia/Brisbane"
+      canExport={analytics === 'sales' && analyticsKeys === EVERY_KEY}
+    >
+      {analyticsPageCards[analytics ?? 'sales']}
+    </AnalyticsFrame>
+  </PanelShell>
+);
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
     {analytics !== null ? (
-      analyticsView
+      analytics === 'delivery-costs' ? (
+        deliveryView
+      ) : (
+        kpiPageView
+      )
     ) : (
       <main className="mx-auto max-w-[1200px] p-4 md:p-6">
         <AdminDashboard

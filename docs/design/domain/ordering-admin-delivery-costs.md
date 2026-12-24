@@ -1,20 +1,25 @@
-# As built: admin Delivery costs list (Fulfilment > Delivery costs, 2026-12-04)
+# As built: admin Deliveries list (Fulfilment > Deliveries, 2026-12-04)
 
 The list reads `GET /reporting/admin/deliveries` and its `/export` since 2026-12-24 (delivery cost
 report, PR 2.3 the API and PR 2.4 the page; rules in `docs/modules/reporting/notes.md`). The first part
 below is the page as it is now; the second is the old API, which nothing calls any more.
 
-Since 2026-12-24 this list is the **Deliveries** tab of `/delivery-costs`; the other tab is **Report**
-(docs/modules/reporting/notes.md, "Delivery cost report: the Report tab"). Which one an address opens:
+This list is the **Deliveries** tab of `/delivery-costs`, beside **Invoices**; the menu item is named
+Deliveries. The delivery cost report was a tab here until it moved to Analytics > Delivery costs
+(analytics section, PR 6; docs/modules/reporting/notes.md). What an address opens:
 
-- `?tab=report`, with `period=today|7d|30d|month` or `period=custom&from=&to=`: the report.
-- `?tab=deliveries`, any tab of the list (`?tab=cost-over-cap`) or `?sellerId=`: the list, so links
-  made before the report lead to the same rows.
+- `?tab=report`, with `period=today|7d|30d|month` or `period=custom&from=&to=`, for who holds
+  `reporting.delivery-report.view`: a redirect to `/analytics/delivery-costs` on the same period or range.
+- `?tab=invoices`, for who holds `shipping.courier-invoice.view`: the courier invoices.
+- Anything else, or nothing: the list, for who holds `ordering.order.view`. With only the invoice key it is
+  the invoices, with only the report key the redirect to Analytics, and with the report and invoice keys
+  the invoices.
 - With the list, any of its conditions: `courier`, `fleet`, `deliveryMethod`, `state`, `freeDelivery`,
   `costStatus`, `sellerId`, `paidFrom` and `paidTo` (Market days), `sort`, `direction`. The figures of
-  the report link this way. A value the list does not know is left out.
-- Nothing, or a tab nobody knows: the report for who holds `reporting.delivery-report.view`, else the
-  list. With one of the two keys there is no tab row and only that view, whatever the address says.
+  the report link this way, with the report's `period` (`from`, `to`): "View report" in the title row
+  leads back to it. A value the list does not know is left out.
+
+With one of the two keys there is no tab row.
 
 ## The page
 

@@ -73,8 +73,8 @@ function ExportButton({
 }
 
 /**
- * The frame of the Report tab: the title row with the period and Export, the page's tabs, then the
- * report. It stays while another period loads and when the report could not be read.
+ * The frame of the report: the title row with the period and Export, what sits above the report, then
+ * the report. It stays while another period loads and when the report could not be read.
  */
 export function ReportFrame({
   title,
@@ -83,7 +83,7 @@ export function ReportFrame({
   zone,
   fields,
   canExport,
-  tabs,
+  above,
   children,
 }: {
   readonly title: string;
@@ -92,7 +92,7 @@ export function ReportFrame({
   readonly zone: string;
   readonly fields: readonly RangeField[];
   readonly canExport: boolean;
-  readonly tabs: ReactNode;
+  readonly above: ReactNode;
   readonly children: ReactNode;
 }) {
   const t = useTranslations('dashboard.kpis.period');
@@ -111,7 +111,7 @@ export function ReportFrame({
         fields={fields}
         canExport={false}
         hrefOf={reportHref}
-        belowTitle={tabs}
+        belowTitle={above}
         {...(canExport
           ? { exportMenu: <ExportButton selection={selection} today={today} zone={zone} /> }
           : {})}

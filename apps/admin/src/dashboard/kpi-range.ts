@@ -121,10 +121,6 @@ export function periodQuery(selection: KpiSelection): URLSearchParams {
   return params;
 }
 
-/** The Report tab of Delivery costs, on the period or range the dashboard shows. */
-export const deliveryReportHref = (selection: KpiSelection): string =>
-  `/delivery-costs?tab=report&${periodQuery(selection).toString()}`;
-
 /** The open deliveries whose replacement courier costs more than the cap. */
 export const COSTS_TO_CHECK_PATH = '/delivery-costs?tab=cost-over-cap';
 
