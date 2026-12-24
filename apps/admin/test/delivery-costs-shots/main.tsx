@@ -1,8 +1,12 @@
+import { Tabs } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { DeliveryCostsList } from '../../src/sales/delivery-costs/delivery-costs-list.tsx';
+import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
+import { ReportTab } from '../../src/sales/delivery-costs/report/report-tab.tsx';
+import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const money = (amount: string) => ({ amount, currency: 'AUD' });
@@ -126,18 +130,58 @@ window.fetch = ((input: string) => {
   );
 }) as typeof fetch;
 
+const TITLE = messages['delivery-costs'].title;
+const TAB = messages['delivery-costs']['page-tab'];
+const report = params.get('report');
+const REPORTS: Record<string, ReportSource> = {
+  full: { kind: 'ok', value: REPORT },
+  empty: { kind: 'ok', value: EMPTY_REPORT },
+  adding: {
+    kind: 'ok',
+    value: { ...REPORT, history: { finished: false, completeFrom: '2026-12-01' } },
+  },
+  error: { kind: 'error' },
+  loading: new Promise(() => undefined),
+};
+const tabs = (
+  <Tabs
+    label={TAB.label}
+    activeId={report === null ? 'deliveries' : 'report'}
+    items={[
+      { id: 'report', label: TAB.report, href: '?report=full' },
+      { id: 'deliveries', label: TAB.deliveries, href: '?tab=all' },
+    ]}
+  />
+);
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      <h1 className="mb-4 text-2xl font-semibold">{messages['delivery-costs'].title}</h1>
-      <DeliveryCostsList
-        paging="pages"
-        accountId={id(99)}
-        marketId="AU"
-        csrfToken="tok"
-        zone="Australia/Brisbane"
-        tab={(start as never) ?? null}
-      />
+      {report === null ? (
+        <>
+          <h1 className="mb-4 text-2xl font-semibold">{TITLE}</h1>
+          <div className="mb-4">{tabs}</div>
+          <DeliveryCostsList
+            paging="pages"
+            accountId={id(99)}
+            marketId="AU"
+            csrfToken="tok"
+            zone="Australia/Brisbane"
+            tab={(start as never) ?? null}
+          />
+        </>
+      ) : (
+        <ReportTab
+          title={TITLE}
+          source={REPORTS[report] ?? null}
+          selection={{ id: report === 'empty' ? 'today' : '30d' }}
+          today="2026-12-23"
+          zone="Australia/Brisbane"
+          canExport
+          canOpenOrders
+          tabs={tabs}
+        />
+      )}
     </main>
   </NextIntlClientProvider>,
 );

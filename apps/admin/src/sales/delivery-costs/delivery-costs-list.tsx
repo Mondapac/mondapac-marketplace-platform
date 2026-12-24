@@ -96,6 +96,8 @@ function forgetSellerInUrl() {
     const url = new URL(window.location.href);
     if (!url.searchParams.has('sellerId')) return;
     url.searchParams.delete('sellerId');
+    // The link opened this tab by naming a seller; without one, a reload would open the report.
+    if (!url.searchParams.has('tab')) url.searchParams.set('tab', 'deliveries');
     window.history.replaceState(window.history.state, '', url);
   } catch {
     // The address bar is a convenience; the list works without it.

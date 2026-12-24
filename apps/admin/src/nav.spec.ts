@@ -4,6 +4,13 @@ import { adminNav } from './nav.ts';
 
 const ids = (keys: string[]) => visibleNavItems(adminNav, new Set(keys)).map((item) => item.id);
 
+describe('admin nav: Delivery costs', () => {
+  it('shows for the list key and for the report key alone', () => {
+    expect(ids(['ordering.order.view'])).toContain('delivery-costs');
+    expect(ids(['reporting.delivery-report.view'])).toEqual(['home', 'delivery-costs']);
+  });
+});
+
 describe('admin nav: CMS', () => {
   it('shows Pages for storefront.page.read, with Menus beside it', () => {
     expect(ids(['storefront.page.read'])).toEqual(['home', 'content', 'menus']);

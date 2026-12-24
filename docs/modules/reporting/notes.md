@@ -229,6 +229,27 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   (FE-20261224-delivery-report-without-gst), the result in the dashboard's net revenue
   (FE-20261224-delivery-report-net-revenue).
 
+### Delivery cost report: the Report tab (PR 2.1)
+
+- **Where**: `/delivery-costs` in the admin panel, `apps/admin/src/sales/delivery-costs/report/`. The
+  addresses are in docs/design/domain/ordering-admin-delivery-costs.md and `report-href.ts`; both tab
+  links carry the period, so going to the list and back keeps it. The menu item shows for either key.
+- **One read** answers the whole report, so its cards load, or fail, together: a failure is one error
+  with Try again, and the title, the tabs and the period stay.
+- **The result** has no percentage against the period before (it can cross zero): the card prints the
+  amount before, or says there were no deliveries. The other changes are neutral, neither good nor bad.
+- **The chart** is `LineAreaChart` with `compareAs="measure"`: two measures of the same days, the gap
+  shaded, "View as table" for the same figures.
+- **A code the panel does not know** (a new bridge row, courier or loss reason) shows as "Other" or as
+  the code, so the rows still add up. PR 3.3 adds the words of the invoice difference
+  (`delivery-costs.report.bridge.row`).
+- **Export** downloads the breakdown chosen on the page, or one row for each day.
+- **While the backfill runs** a note names the first complete day, and only when the shown days or the
+  ones compared with start before it.
+- Deferred to PR 2.4, when the list has the filters: links from "waiting for a courier", "unknown cost"
+  and the breakdown rows to their deliveries, and "View deliveries" opening the same days
+  (FE-20261224-delivery-report-drill-down).
+
 ## Event worker and nightly reconcile (PR 10b)
 
 - Subscriptions (`presentation/subscribers/report-facts.subscriptions.ts`, `reporting.inbox`):

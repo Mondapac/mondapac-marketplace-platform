@@ -99,7 +99,9 @@ const urls = () =>
 const lastUrl = () => urls()[urls().length - 1]!;
 const paramsOf = (url: string) => Object.fromEntries(new URL(`http://x/${url}`).searchParams);
 
-function mount(options: { paging?: 'pages' | 'prev-next'; tab?: Tab | null } = {}) {
+function mount(
+  options: { paging?: 'pages' | 'prev-next'; tab?: Tab | null; sellerId?: string } = {},
+) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <DeliveryCostsList
@@ -108,6 +110,7 @@ function mount(options: { paging?: 'pages' | 'prev-next'; tab?: Tab | null } = {
         marketId="AU"
         zone="Australia/Brisbane"
         tab={options.tab === undefined ? 'all' : options.tab}
+        sellerId={options.sellerId ?? null}
       />
     </NextIntlClientProvider>,
   );
@@ -118,6 +121,22 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 afterEach(() => cleanup());
+
+describe('Delivery costs link that names a seller', () => {
+  const SELLER = '0190a000-0000-7000-8000-0000000000b1';
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it.each([
+    [`/delivery-costs?sellerId=${SELLER}`, '?tab=deliveries'],
+    [`/delivery-costs?tab=delivered&sellerId=${SELLER}`, '?tab=delivered'],
+  ])('stays on the list after its chip is removed from %s', async (address, left) => {
+    window.history.replaceState(null, '', address);
+    serve(() => pageOf([]));
+    mount({ sellerId: SELLER });
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove filter Seller is/ }));
+    expect(window.location.search).toBe(left);
+  });
+});
 
 describe('Delivery costs query string', () => {
   const context = { paging: 'pages' as const, zone: 'Australia/Brisbane', now: NOW };
