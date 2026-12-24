@@ -883,6 +883,12 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
+  { "name": "marketing.open-campaign-link", "rule": "anonymous" },
+  {
+    "name": "marketing.record-order-source",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "memberships.count-club-order", "rule": "system" },
   { "name": "memberships.evaluate-buyer", "rule": "system" },
   { "name": "memberships.forget-club-buyer", "rule": "system" },
