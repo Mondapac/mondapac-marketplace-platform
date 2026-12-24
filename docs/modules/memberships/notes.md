@@ -198,6 +198,8 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 - **A pause** stops one program for one buyer: `members.paused_*` is set and the plan is empty, so
   every reader answers "no plan". Levels and grants run on. Pausing needs no code, resuming does.
 - **The export** spends a code of `memberships.member.export` and is audited with the row count.
+  When identity or sellers cannot give the names it is refused before the code is spent; when that
+  happens halfway the download breaks off.
   Reasons are on the rows, never in the audit log.
 - **The page** (Memberships › Members, `apps/admin/src/memberships/members`): a tile per level and way
   in filters the list; a bulk change shows its preview before it is sent, and Bulk changes lists the
