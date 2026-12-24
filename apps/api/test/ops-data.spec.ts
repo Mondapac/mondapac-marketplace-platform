@@ -18,7 +18,32 @@ import {
   isPlainBusinessText,
   isValidAbn,
 } from '../src/modules/settings/domain/definitions';
-import { RESERVED_SLUGS } from '../src/modules/storefront/domain/templates';
+import { parsePostContent, type PostKind } from '../src/modules/blog/domain/content';
+import { ORIGIN_RESERVE_LIMITS } from '../src/modules/inventory/domain/rate-limits';
+import { parsePostSlug } from '../src/modules/blog/domain/slug';
+import { parseCategory } from '../src/modules/blog/domain/taxonomy';
+import { REVIEWS_MODERATE_STEP_UP } from '../src/modules/reviews/contracts/step-up';
+import { PUBLISH_REASON_CODES, statusAfter } from '../src/modules/reviews/domain/moderation';
+import { FAST_DELIVERY_SIGNAL } from '../src/modules/reviews/domain/seller-overlap';
+import { parseNewPage } from '../src/modules/storefront/domain/page-settings';
+import {
+  addPlacement,
+  publishProblems,
+  type AddInput,
+  type Placements,
+} from '../src/modules/storefront/domain/placements';
+import { parseSearchSettings } from '../src/modules/storefront/domain/search-settings';
+import { parseSiteMenu, type SiteMenu } from '../src/modules/storefront/domain/site-menu';
+import {
+  missingForSliderPublish,
+  parseSlider,
+  parseSliderName,
+} from '../src/modules/storefront/domain/sliders';
+import {
+  RESERVED_SLUGS,
+  SYSTEM_PAGES,
+  templateOf,
+} from '../src/modules/storefront/domain/templates';
 
 // scripts/ops-data (the operational test data loader, phase 2): the guards that keep it off any
 // production system, and the invariants of the AU scenario's catalog structure. The strict local
@@ -828,6 +853,29 @@ describe('the ops-data refresh batch', () => {
 });
 
 describe('the ops-data TOTP codes (BUG-035)', () => {
+  it('sends a new code after the wait of a throttled step-up, never the old one', () => {
+    const answer = run(`
+      import { createServer } from 'node:http';
+      const codes = [];
+      const server = createServer(async (request, response) => {
+        let text = '';
+        for await (const part of request) text += part;
+        codes.push(JSON.parse(text).code);
+        // 31 s on the loader's clock pass while it waits one.
+        const now = Date.now;
+        if (codes.length === 1) Date.now = () => now() + 31000;
+        response.writeHead(codes.length === 1 ? 429 : 200, { 'retry-after': '0' });
+        response.end('{}');
+      });
+      await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+      process.env.OPS_API_URL = 'http://127.0.0.1:' + server.address().port;
+      const { Session, stepUp } = await import('./scripts/ops-data/lib.mjs');
+      await stepUp(new Session('admin'), 'JBSWY3DPEHPK3PXP', 'settings.reviews.change');
+      console.log(codes.length, codes[0] !== codes[1]);
+      server.close();`);
+    expect(answer.out.trim()).toBe('2 true');
+  });
+
   it('never sends one code twice: the second request for a step waits for the next step', () => {
     const { status, out } = run(`
       import { freshCode } from './scripts/ops-data/lib.mjs';
@@ -1279,5 +1327,247 @@ describe('the ops-data pilot profile (the first launch)', () => {
       console.log(none, newestReplaced(d).directory.endsWith('2026-02'));
     `);
     expect(answer.out.trim()).toBe('none true');
+  });
+});
+
+describe('the ops-data content pack against the storefront and blog rules', () => {
+  // Runs the real content pack against a stand-in API that has nothing yet and records every
+  // write, then checks each body with the parser the API itself uses. A field the API starts to
+  // require (a slide's `show`, slider PR 3.1) turns this red, not the next build of a database:
+  // the ci profile leaves the content pack out.
+  interface Write {
+    method: string;
+    path: string;
+    body: Record<string, unknown>;
+  }
+
+  const record = (scenario: string): Write[] => {
+    const answer = run(`
+      import { contentPack } from './scripts/ops-data/packs/content.mjs';
+      import { SCENARIO } from './scripts/ops-data/scenarios/AU/index.mjs';
+      import { pilotProfile } from './scripts/ops-data/scenarios/AU/pilot.mjs';
+      const scenario = ${scenario};
+      let last = 0;
+      const id = () => '01890000-0000-7000-8000-' + String((last += 1)).padStart(12, '0');
+      const writes = [];
+      const updatedAt = '2026-01-01T00:00:00Z';
+      const reads = [
+        [/^\\/storefront\\/admin\\/sliders$/, () => ({ items: [] })],
+        [/^\\/storefront\\/admin\\/pages$/, () => ({ pages: [] })],
+        [/^\\/storefront\\/admin\\/pages\\/[^/]+$/, () => ({
+          published: null, slots: [], draft: { versionNo: 1, updatedAt, placements: {} },
+        })],
+        [/^\\/storefront\\/admin\\/site-menus\\/[^/]+$/, () => ({
+          version: 0, published: null, defaults: { shortcuts: [] },
+        })],
+        [/^\\/storefront\\/admin\\/search-settings$/, () => ({ version: 0, document: { popular: [] } })],
+        [/^\\/blog\\/admin\\/taxonomy$/, () => ({ categories: [] })],
+        [/^\\/blog\\/admin\\/posts\\?/, () => ({ items: [], hasMore: false })],
+      ];
+      const ok = async (method, path, body) => {
+        if (method === 'GET') {
+          const read = reads.find(([pattern]) => pattern.test(path));
+          if (read === undefined) throw new Error('the stand-in API has no answer for ' + path);
+          return read[1]();
+        }
+        const { data, ...rest } = body;
+        writes.push({ method, path, body: rest });
+        return { id: id(), version: 1, publishedVersion: null, status: 'published', featured: false };
+      };
+      const session = {
+        ok,
+        request: async (...call) => ({ status: 200, body: await ok(...call) }),
+      };
+      const known = (idName) => new Proxy({}, { get: () => ({ [idName]: id() }) });
+      await contentPack({
+        admin: session,
+        reviewer: session,
+        scenario,
+        categoryIds: new Map(scenario.catalog.categories.map((c) => [c.slug, id()])),
+        state: { products: known('productId'), sellers: known('sellerId') },
+        log: () => {},
+      });
+      console.log(JSON.stringify(writes));
+    `);
+    if (answer.status !== 0) throw new Error(answer.out);
+    return JSON.parse(answer.out) as Write[];
+  };
+
+  /** What the API would refuse, by write. A write no rule below knows counts as a problem. */
+  const problemsOf = (writes: Write[]): string[] => {
+    const found: string[] = [];
+    const templates = new Map([['home', SYSTEM_PAGES.get('home')!.templateKey]]);
+    const placements = new Map<string, Placements>();
+    let menus = 0;
+    for (const [index, { method, path: route, body }] of writes.entries()) {
+      const problems: { path: string; code: string }[] = [];
+      const at = `${method} ${route}`;
+      const page =
+        /^\/storefront\/admin\/pages\/([^/]+)\/(?:slots\/([^/]+)\/modules|publish)$/.exec(route);
+      const menu = /^\/storefront\/admin\/site-menus\/(left|browse)\/draft$/.exec(route);
+      if (at === 'POST /storefront/admin/sliders') {
+        parseSliderName(problems, 'name', body.name);
+      } else if (/^PUT \/storefront\/admin\/sliders\/[^/]+\/draft$/.test(at)) {
+        const document = parseSlider(problems, 'document', body.document);
+        if (document !== null) problems.push(...missingForSliderPublish(document));
+      } else if (at === 'POST /storefront/admin/pages') {
+        const parsed = parseNewPage(body);
+        if (!parsed.ok) problems.push(...parsed.problems);
+      } else if (page !== null) {
+        const [, id, slot] = page;
+        const template = templateOf(templates.get(id!) ?? 'info-page');
+        const current = placements.get(id!) ?? {};
+        if (slot === undefined) {
+          problems.push(...publishProblems(template, current, null));
+        } else {
+          const added = addPlacement(
+            template,
+            current,
+            slot,
+            body as unknown as AddInput,
+            `placement-${index}`,
+          );
+          if (added.ok) placements.set(id!, added.value);
+          else problems.push({ path: slot, code: JSON.stringify(added.error) });
+        }
+      } else if (menu !== null) {
+        menus += 1;
+        parseSiteMenu(problems, 'document', menu[1] as SiteMenu, body.document);
+      } else if (at === 'PUT /storefront/admin/search-settings') {
+        parseSearchSettings(problems, 'document', body.document);
+      } else if (at === 'POST /blog/admin/taxonomy/categories') {
+        const markets = { defaultLocale: 'en', supportedLocales: ['en'] };
+        problems.push(...parseCategory(body, markets, { slug: 'required' }).problems);
+      } else if (at === 'POST /blog/admin/posts') {
+        parsePostSlug(problems, 'slug', body.slug);
+        const rules = {
+          kind: body.kind as PostKind,
+          ownerType: 'platform' as const,
+          timeZone: 'Australia/Brisbane',
+        };
+        problems.push(...parsePostContent(body.content, rules).problems);
+      } else if (
+        !/^POST \/storefront\/admin\/(sliders|site-menus)\/[^/]+\/publish$/.test(at) &&
+        at !== 'POST /blog/admin/media' &&
+        !/^PUT \/blog\/admin\/posts\/[^/]+\/featured$/.test(at)
+      ) {
+        problems.push({ path: '', code: 'no rule checks this write' });
+      }
+      found.push(...problems.map((entry) => `${at} ${entry.path}: ${entry.code}`));
+    }
+    if (menus !== 2) found.push(`${menus} menus instead of 2`);
+    return found;
+  };
+
+  it('sends only bodies the API accepts, in the full scenario', () => {
+    const writes = record('SCENARIO');
+    expect(problemsOf(writes)).toEqual([]);
+    expect(writes.some((write) => write.path === '/blog/admin/posts')).toBe(true);
+  });
+
+  it('sends only bodies the API accepts, in the pilot profile', () => {
+    const writes = record(
+      `pilotProfile(SCENARIO, { adminEmail: 'launch-admin@mondapac.example' })`,
+    );
+    expect(problemsOf(writes)).toEqual([]);
+    expect(writes.some((write) => write.path.endsWith('/draft'))).toBe(true);
+  });
+});
+
+describe('the ops-data orders pack and the stock hold limit', () => {
+  it('waits out the whole window of the per-address limit when it pays', () => {
+    const answer = run(`
+      import { HOLD_WINDOW_SECONDS } from './scripts/ops-data/packs/orders.mjs';
+      console.log(HOLD_WINDOW_SECONDS);`);
+    const longest = Math.max(...ORIGIN_RESERVE_LIMITS.map((limit) => limit.windowMinutes * 60));
+    expect(Number(answer.out.trim())).toBeGreaterThanOrEqual(longest);
+  });
+
+  it('repeats a throttled call after the wait the API names, never beyond the longest wait allowed', () => {
+    const answer = run(`
+      import { createServer } from 'node:http';
+      let calls = 0;
+      const server = createServer((request, response) => {
+        calls += 1;
+        const throttled = calls % 2 === 1;
+        // As POST /orders/pay answers: the wait is in the header only.
+        response.writeHead(throttled ? 429 : 200, throttled ? { 'retry-after': '1' } : {});
+        response.end(JSON.stringify({ code: throttled ? 'request.throttled' : 'ok' }));
+      });
+      await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+      process.env.OPS_API_URL = 'http://127.0.0.1:' + server.address().port;
+      const { Session } = await import('./scripts/ops-data/lib.mjs');
+      const session = new Session('customer');
+      const waited = await session.request('POST', '/orders/pay', {}, { maxWait: 1 });
+      const refused = await session.request('POST', '/orders/pay', {}, { maxWait: 0 });
+      console.log(waited.status, refused.status, calls);
+      server.close();`);
+    expect(answer.out.trim()).toBe('200 429 3');
+  });
+});
+
+describe('the ops-data reviews pack', () => {
+  it('votes with the public id of the product page, not the id the author sees', () => {
+    const answer = run(`
+      import { publicReviewId } from './scripts/ops-data/packs/reviews.mjs';
+      import { REVIEWS } from './scripts/ops-data/scenarios/AU/reviews.mjs';
+      const found = [];
+      for (const { review } of REVIEWS.votes) {
+        const wanted = REVIEWS.products.find((entry) => entry.key === review);
+        const reviews = REVIEWS.products
+          .filter((entry) => entry.product === wanted.product)
+          .map(({ key, rating, title = null, body = null }) => ({ id: 'public-' + key, rating, title, body }));
+        const session = { ok: async () => ({ reviews }) };
+        found.push((await publicReviewId(session, 'any', wanted)) === 'public-' + review);
+      }
+      const gone = await publicReviewId({ ok: async () => ({ reviews: [] }) }, 'any', REVIEWS.products[0])
+        .catch((error) => error.message);
+      console.log(found.length > 0 && found.every(Boolean), gone);`);
+    expect(answer.out.trim()).toMatch(/^true review \S+ is not on the product's public list$/);
+  });
+
+  it('publishes only what waits for a fast delivery, with a code for each review', () => {
+    const answer = run(`
+      import { FAST_DELIVERY_SIGNAL, publishFastDeliveries } from './scripts/ops-data/packs/reviews.mjs';
+      const reviews = {
+        fast: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL] },
+        words: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL, 'repeated-text'] },
+        byHand: { status: 'held', signalCodes: [] },
+        live: { status: 'published', signalCodes: [FAST_DELIVERY_SIGNAL] },
+        fastToo: { status: 'held', signalCodes: [FAST_DELIVERY_SIGNAL] },
+      };
+      const calls = [];
+      const moderator = (name, secret) => ({
+        secret,
+        session: {
+          ok: async (method, path, body) => {
+            const [id, action] = path.split('/').slice(4);
+            if (method === 'GET') return reviews[id];
+            calls.push([name, action, id, body.reasonCode].join(' '));
+          },
+          request: async (method, path, body) => {
+            calls.push([name, (await body()).actionKey].join(' '));
+            return { status: 200 };
+          },
+        },
+      });
+      const published = await publishFastDeliveries({
+        moderators: [moderator('one', 'JBSWY3DPEHPK3PXP'), moderator('two', 'KRSXG5CTMVRXEZLU')],
+        reviewIds: Object.keys(reviews),
+        log: () => {},
+      });
+      console.log(JSON.stringify({ signal: FAST_DELIVERY_SIGNAL, published, calls }));`);
+    expect(JSON.parse(answer.out)).toEqual({
+      signal: FAST_DELIVERY_SIGNAL,
+      published: 2,
+      calls: [
+        `one ${REVIEWS_MODERATE_STEP_UP}`,
+        'one publish fast checked-ok',
+        `two ${REVIEWS_MODERATE_STEP_UP}`,
+        'two publish fastToo checked-ok',
+      ],
+    });
+    expect(statusAfter('publish', 'held')).toBe('published');
+    expect(PUBLISH_REASON_CODES).toContain('checked-ok');
   });
 });

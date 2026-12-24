@@ -217,6 +217,13 @@ export async function confirmPaid(ctx, entry, buyer, orderId, label) {
   save();
 }
 
+/**
+ * Inventory holds stock for at most 30 checkouts per client address in 15 minutes, and every buyer
+ * here pays from this machine. The scenario has more orders than that, so a fast run waits for the
+ * next window (inventory's `ORIGIN_RESERVE_LIMITS`; the limit itself stays as committed).
+ */
+export const HOLD_WINDOW_SECONDS = 15 * 60;
+
 export async function place(ctx, entry, buyer, addressIds, label) {
   const { scenario, index, stripe, state, save, sellerIdOf } = ctx;
   await fillCart(
@@ -229,12 +236,13 @@ export async function place(ctx, entry, buyer, addressIds, label) {
     Object.entries(entry.notes ?? {}).map(([store, note]) => [sellerIdOf(store), note]),
   );
   const confirmationToken = await stripe.confirmationToken(scenario.cards[entry.card]);
-  const paid = await buyer.request('POST', '/orders/pay', {
+  const order = {
     addressId,
     deliveryMethods,
     ...(Object.keys(sellerNotes).length > 0 ? { sellerNotes } : {}),
     confirmationToken,
-  });
+  };
+  const paid = await buyer.request('POST', '/orders/pay', order, { maxWait: HOLD_WINDOW_SECONDS });
   if (entry.outcome === 'declined') {
     if (paid.status !== 402 || paid.body?.code !== 'ordering.card-declined') {
       throw new Error(`${label}: expected a declined card, got ${paid.status} ${paid.body?.code}`);

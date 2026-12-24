@@ -50,6 +50,8 @@ function slideOf(slide, categoryIds) {
     buttonLabel: target === null ? null : (slide.ctaLabel ?? null),
     target,
     when: { kind: 'always' },
+    // Every device, category and store page (slider PR 3.1).
+    show: { device: 'all', categories: [], sellers: [] },
     sponsored: false,
   };
 }

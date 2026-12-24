@@ -94,10 +94,14 @@ export class Session {
     this.csrf = undefined;
   }
 
-  async request(method, path, body) {
+  /**
+   * `maxWait`: the longest Retry-After, in seconds, this call waits out before it gives up. A
+   * `body` that must be new on every attempt (a two-step code) is a function that makes it.
+   */
+  async request(method, path, body, { maxWait = 90 } = {}) {
     // The API throttles sign-ins; wait out a short Retry-After instead of failing the seed.
     for (let attempt = 0; ; attempt += 1) {
-      let answer = await this.#send(method, path, body);
+      let answer = await this.#send(method, path, typeof body === 'function' ? await body() : body);
       // A read that met a short outage (502/503/504) is safe to repeat; a write is not, so it is
       // returned as it is and the next run resumes from what exists.
       for (
@@ -108,8 +112,10 @@ export class Session {
         await sleep(1000 * 2 ** again);
         answer = await this.#send(method, path, body);
       }
-      const wait = answer.status === 429 ? answer.body?.details?.retryAfterSeconds : undefined;
-      if (wait === undefined || attempt >= 5 || wait > 90) return answer;
+      const wait = answer.status === 429 ? answer.retryAfter : undefined;
+      if (wait === undefined || attempt >= 5 || wait > maxWait) return answer;
+      if (wait > 90)
+        console.log(`  the API asks to wait ${Math.ceil(wait / 60)} min (rate limit); waiting`);
       await sleep((wait + 1) * 1000);
     }
   }
@@ -138,7 +144,11 @@ export class Session {
     const set = response.headers.getSetCookie?.() ?? [];
     if (set.length > 0) this.cookie = set[0].split(';', 1)[0];
     if (parsed?.csrfToken) this.csrf = parsed.csrfToken;
-    return { status: response.status, body: parsed };
+    // Most throttled answers name the wait in the body; ordering's only in the Retry-After header.
+    const header = Number(response.headers.get('retry-after') ?? NaN);
+    const retryAfter =
+      parsed?.details?.retryAfterSeconds ?? (Number.isFinite(header) ? header : undefined);
+    return { status: response.status, body: parsed, retryAfter };
   }
 
   get = (path) => this.request('GET', path);
@@ -212,10 +222,10 @@ export async function adminSignIn(email, password, secret, market = MARKET) {
     const first = await session.ok('POST', '/identity/admin/sign-in', { email, password });
     if (first.code !== 'second-factor-required')
       throw new Error(`admin sign-in: unexpected ${first.code}`);
-    const done = await session.request('POST', '/identity/admin/second-factor', {
+    const done = await session.request('POST', '/identity/admin/second-factor', async () => ({
       challengeToken: first.challengeToken,
       code: await freshCode(secret),
-    });
+    }));
     if (done.status === 200 && done.body.code === 'signed-in') return session;
     if (attempt === 1 || done.body?.code !== 'second-factor.invalid') {
       throw new Error(`admin second factor: ${done.status} ${JSON.stringify(done.body)}`);
@@ -223,6 +233,19 @@ export async function adminSignIn(email, password, secret, market = MARKET) {
     await sleep(30000 - (Date.now() % 30000) + 1500);
   }
   throw new Error('unreachable');
+}
+
+/**
+ * Gives an admin's session a fresh two-step proof for one action. The endpoint is rate limited, and
+ * a code is stale after the wait the API asks for, so every attempt sends a new one.
+ */
+export async function stepUp(session, secret, actionKey) {
+  const verified = await session.request('POST', '/identity/admin/step-up/verify', async () => ({
+    actionKey,
+    code: await freshCode(secret),
+  }));
+  if (verified.status >= 300)
+    throw new Error(`step-up ${actionKey}: ${verified.status} ${JSON.stringify(verified.body)}`);
 }
 
 /**
@@ -336,12 +359,7 @@ export async function setMainActivity(
   const proofs = stepUpProofs.get(admin) ?? new Map();
   stepUpProofs.set(admin, proofs);
   if (Date.now() - (proofs.get(actionKey) ?? 0) > STEP_UP_REUSE_MS) {
-    const verified = await admin.request('POST', '/identity/admin/step-up/verify', {
-      actionKey,
-      code: await freshCode(secret),
-    });
-    if (verified.status >= 300)
-      throw new Error(`step-up: ${verified.status} ${JSON.stringify(verified.body)}`);
+    await stepUp(admin, secret, actionKey);
     proofs.set(actionKey, Date.now());
   }
   await admin.ok('PUT', `/sellers/admin/${sellerId}/business-activities`, {

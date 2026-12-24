@@ -7,7 +7,7 @@
 //
 // Idempotent and never overwrites a person's entry: only a field that is still `none` (version 0,
 // the default in force) is written. A field an admin already set, to anything, is left alone.
-import { freshCode } from '../lib.mjs';
+import { stepUp } from '../lib.mjs';
 import { NOTE, settle, write } from './requests.mjs';
 
 const PAGE = '/settings/admin/business-details';
@@ -30,12 +30,7 @@ export async function businessDetailsPack({ admin, reviewer, scenario, secret, l
   const unknown = changes.filter((change) => !current.has(change.code)).map((c) => c.code);
   if (unknown.length > 0)
     throw new Error(`the API has no business detail ${unknown.join(', ')} (scenario out of date)`);
-  const verified = await admin.request('POST', '/identity/admin/step-up/verify', {
-    actionKey: 'settings.business-details.change',
-    code: await freshCode(secret),
-  });
-  if (verified.status >= 300)
-    throw new Error(`step-up: ${verified.status} ${JSON.stringify(verified.body)}`);
+  await stepUp(admin, secret, 'settings.business-details.change');
   const pending = [];
   await write(admin, 'PUT', PAGE, { changes, note: NOTE }, pending, 'business details');
   await settle(reviewer, pending, log);
