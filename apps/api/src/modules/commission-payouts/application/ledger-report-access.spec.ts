@@ -18,6 +18,7 @@ import type { LedgerReportDependencies } from './ledger-report-flow';
 import type { LedgerReportReader } from './ports/ledger-report.reader';
 import { DeliveryCreditsQuery } from './use-cases/delivery-credits.use-case';
 import { LedgerEntriesRecordedQuery } from './use-cases/ledger-entries-recorded.use-case';
+import { LedgerNetRevenueEntriesQuery } from './use-cases/ledger-net-revenue-entries.use-case';
 import { LedgerReportEntriesQuery } from './use-cases/ledger-report-entries.use-case';
 
 // Reporting's reads of the seller ledger (dashboards v2, phase 1, PR 4) are rule `system`: only
@@ -47,6 +48,10 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
         return Promise.resolve([]);
       },
       deliveryCreditsOf: () => {
+        reads += 1;
+        return Promise.resolve([]);
+      },
+      netRevenueEntriesOf: () => {
         reads += 1;
         return Promise.resolve([]);
       },
@@ -98,6 +103,9 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
         error: { code: 'access.denied' },
       },
     );
+    expect(
+      await new LedgerNetRevenueEntriesQuery(gate, deps).execute(context, entriesInput),
+    ).toMatchObject({ ok: false, error: { code: 'access.denied' } });
     expect(reads).toBe(0);
   });
 
@@ -114,10 +122,13 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
         ok: true,
       },
     );
-    expect(reads).toBe(3);
+    expect(
+      await new LedgerNetRevenueEntriesQuery(gate, deps).execute(context, entriesInput),
+    ).toMatchObject({ ok: true });
+    expect(reads).toBe(4);
   });
 
-  it('refuses a malformed, empty or oversized delivery credits request before any read', async () => {
+  it('refuses a malformed, empty or oversized request for either newer read before any read', async () => {
     const context = testCallContext(market, 'system');
     for (const sellerOrderIds of [
       [],
@@ -125,9 +136,11 @@ describe.each(TEST_MARKETS)('the ledger report reads in market %s', (code) => {
       ['not-an-id'],
       Array.from({ length: 101 }, (_, n) => id(n + 1)),
     ]) {
-      expect(
-        await new DeliveryCreditsQuery(gate, deps).execute(context, { sellerOrderIds } as never),
-      ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      for (const Query of [DeliveryCreditsQuery, LedgerNetRevenueEntriesQuery]) {
+        expect(
+          await new Query(gate, deps).execute(context, { sellerOrderIds } as never),
+        ).toMatchObject({ ok: false, error: { code: 'validation.failed' } });
+      }
     }
     expect(reads).toBe(0);
   });

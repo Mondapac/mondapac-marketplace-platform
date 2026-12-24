@@ -2,7 +2,8 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { DeliveryAttention } from '../domain/delivery-method';
 import type { ShipmentStage } from '../domain/fulfilment-stage';
-import type { FreeDeliveryReason, Fulfilment } from '../domain/order';
+import type { FreeDeliveryReason, Fulfilment, LedgerState } from '../domain/order';
+import type { LossBearer } from '../domain/refund';
 
 /** The most seller orders or refunds one facts call answers; more is refused. */
 export const MAX_REPORT_FACTS = 100;
@@ -160,6 +161,68 @@ export interface DeliveryReportFacts {
   readonly refunded: bigint;
 }
 
+/** One goods line of a paid order as Mondapac's net revenue needs it. */
+export interface NetRevenueLine {
+  /** The same line id as in the refunds here and in commission-payouts' rows. */
+  readonly orderLineId: Id<'OrderLine'>;
+  readonly quantity: number;
+  /** What the buyer was charged for the line: after its discount, tax included. */
+  readonly goods: ReportAmount;
+  /**
+   * Whether the line's price includes its tax. It is the basis of `platformDiscount` and of the
+   * ledger's `refund-sale` rows: compare a refunded amount with them after taking its tax out where
+   * this is false.
+   */
+  readonly taxInclusive: boolean;
+  /** The platform's share of the line's discount, on the price as set (see `taxInclusive`). */
+  readonly platformDiscount: bigint;
+}
+
+/** One seller's part of the order. */
+export interface NetRevenueSellerOrder {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  /**
+   * `pending`: its sale is not in the seller ledger yet, so its figures wait. `not-applicable`: it
+   * is older than the ledger and never gets rows.
+   */
+  readonly ledgerState: LedgerState;
+  readonly lines: readonly NetRevenueLine[];
+}
+
+/** The units of one order line a refund gave back. */
+export interface NetRevenueRefundLine {
+  readonly orderLineId: Id<'OrderLine'>;
+  readonly quantity: number;
+  /** What went back to the buyer for them, tax included. */
+  readonly goods: ReportAmount;
+}
+
+/** One SUCCEEDED refund of the order. */
+export interface NetRevenueRefund {
+  readonly refundId: Id<'Refund'>;
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  /** `platform`: Mondapac paid it and the seller ledger has no row for it. */
+  readonly lossBearer: LossBearer;
+  /** Null until the ledger worker handled the refund (also one with nothing to post). */
+  readonly ledgerRecordedAt: Temporal.Instant | null;
+  /** The goods lines; empty for a refund of the delivery alone, which the delivery facts carry. */
+  readonly lines: readonly NetRevenueRefundLine[];
+}
+
+/**
+ * Ordering's side of the net revenue of one PAID order (net revenue, PR 1.1): every seller order
+ * and every succeeded refund of it. Ids and money only, in minor units of `currency`: no buyer,
+ * address or order reference.
+ */
+export interface OrderNetRevenueFacts {
+  readonly orderId: Id<'Order'>;
+  readonly currency: string;
+  readonly paidAt: Temporal.Instant;
+  readonly sellerOrders: readonly NetRevenueSellerOrder[];
+  readonly refunds: readonly NetRevenueRefund[];
+}
+
 /** How people see one seller's part of an order: `MP-7K3D-9QXA-2`. */
 export interface SellerOrderReference {
   readonly sellerOrderId: Id<'SellerOrder'>;
@@ -258,6 +321,17 @@ export interface OrderingReportingFacade {
     context: CallContext,
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ): Promise<Result<readonly DeliveryReportFacts[], ReportingReadFailure>>;
+
+  /**
+   * The net revenue facts of each requested order (at most {@link MAX_REPORT_FACTS}), by order id.
+   * One that is unknown, unpaid or of another Market is absent. Read this BEFORE the ledger rows of
+   * commission-payouts: the rows of everything marked recorded here are then there. A refund that
+   * succeeded between the two reads can have rows and be absent here; the rows name their refund.
+   */
+  orderNetRevenueFacts(
+    context: CallContext,
+    request: { readonly orderIds: readonly Id<'Order'>[] },
+  ): Promise<Result<readonly OrderNetRevenueFacts[], ReportingReadFailure>>;
 
   /**
    * The references of the requested seller orders (at most {@link MAX_REPORT_FACTS}), for the rows
