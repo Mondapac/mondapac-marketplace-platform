@@ -1,5 +1,5 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { AuditEntry, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -117,7 +117,9 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
   };
 
   /** The owners' answers; a test changes one for a while. */
+  const audited: AuditEntry[] = [];
   const answers = {
+    auditDown: false,
     costs: true,
     capped: false,
     rowsComplete: true,
@@ -178,6 +180,13 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
       regions: { regionsOf: () => ['QLD', 'NSW'] },
       clock,
       sheetWriter: new ExceljsSheetWriter(),
+      audit: {
+        record: (_context, entry) => {
+          if (answers.auditDown) return Promise.reject(new Error('down'));
+          audited.push(entry);
+          return Promise.resolve();
+        },
+      },
       costsProbe: {
         execute: () =>
           Promise.resolve(answers.costs ? ok({ held: true }) : err({ code: 'access.denied' })),
@@ -405,6 +414,27 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
     expect(walked).toEqual(whole);
   });
 
+  it('walks past deliveries paid in the same instant without losing one', async () => {
+    const day = `${year}-04-01`;
+    const twins = [];
+    for (let n = 0; n < 3; n += 1) {
+      twins.push((await put({ paidAt: at(day, '12:00') })).sellerOrderId);
+    }
+    const seen = [];
+    let cursor: string | null = null;
+    do {
+      const read: DeliveryListPage = await list({
+        from: day,
+        to: day,
+        limit: 1,
+        ...(cursor === null ? {} : { cursor }),
+      });
+      seen.push(...read.rows.map((row) => row.sellerOrderId));
+      cursor = read.nextCursor;
+    } while (cursor !== null);
+    expect(seen).toEqual([...twins].sort().reverse());
+  });
+
   it('counts every tab of the Market whatever the filter, and a tab alone is its count', async () => {
     const { counts } = await list({ ...RANGE, state: 'VIC' });
     expect(counts.costOverCap).toBe(1);
@@ -473,6 +503,31 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
         '',
       ],
     });
+  });
+
+  it('audits a file by its size and kind, never a value, and sends none without the row', async () => {
+    const last = async (input: Record<string, unknown>) => {
+      expect(await file(input)).toHaveProperty('lines');
+      return audited.at(-1);
+    };
+    expect(await last({ ...RANGE, search: 'medina' })).toMatchObject({
+      action: 'reporting.deliveries.exported',
+      targetId: 'deliveries',
+      after: { format: 'csv', rowCount: 1, selection: 'filter', customers: true, costs: true },
+    });
+    expect(JSON.stringify(audited)).not.toMatch(/medina|Dana/);
+    answers.costs = false;
+    expect(await last({ ids: idOf('free'), columns: 'paid' })).toMatchObject({
+      after: { selection: 'chosen-rows', customers: false, costs: false },
+    });
+    answers.costs = true;
+    const rowsBefore = audited.length;
+    answers.auditDown = true;
+    expect(await file(RANGE)).toEqual({ code: 'access.unavailable' });
+    answers.auditDown = false;
+    // A refused file is no download.
+    expect(await file({ ...RANGE, columns: 'nope' })).toHaveProperty('code');
+    expect(audited).toHaveLength(rowsBefore);
   });
 
   it('exports the chosen rows only, and leaves an unknown cost empty', async () => {

@@ -251,10 +251,17 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - **No personal data is stored or logged here.** Order references, buyer names and the cost-over-cap
   flag come from ordering's facade (`deliveryRowLabels`, `deliveriesMatching`,
   `deliveriesOverCostCap`), store names from sellers, only for the rows shown.
+- **The export is audited** (`reporting.deliveries.exported`: format, row count, chosen rows or filter,
+  whether the buyer column and the costs were in it; never a value), because one file can hold 10,000
+  buyers' emails. The row is written before the first byte; without it there is no file. A download
+  that breaks off half way keeps its row.
+- **Known, kept from the old list**: the flag and the tab "Cost over cap" need no shipping key. They
+  tell that the booked courier passed the cap, not by how much (Hassan, 24 Dec 2026).
 - **When an owner does not answer**: labels are null and the list still answers. A search or the
   cost-over-cap tab is a 503, because an empty list would read as "none". A file is a 503 as well.
 - A search takes at most 2,000 matching deliveries, newest first, and says so (`searchCapped`). The
-  cost-over-cap tab takes the first 1,000 open flags.
+  cost-over-cap tab takes the first 1,000 open flags and logs when there are more
+  (FE-20261224-deliveries-over-cap-limit).
 - **Only the Market's currency** is listed, as in the report.
 - **Freshness**: a row follows its events and the nightly reconcile, so it can be a few seconds behind
   the order. `history` says whether the backfill has finished, as in the report.

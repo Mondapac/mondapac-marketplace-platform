@@ -57,6 +57,15 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
       unitOfWork: db.unitOfWork,
       clock: new FixedClock(NOW),
       policy: { currency: currencyOf, timeZone: () => 'Australia/Brisbane' },
+      // Zoom2u and the test fleet are registered; the test fleet is on in the first Market only.
+      fleets: {
+        get: (fleet: string) =>
+          fleet === 'zoom2u'
+            ? { capabilities: () => null }
+            : fleet === 'fake_test'
+              ? { capabilities: (m: MarketContext) => (m.marketId === 'AU' ? {} : null) }
+              : undefined,
+      },
       invoiceLists: new PrismaCourierInvoiceListReader(db.service),
     } as unknown as CourierInvoiceDependencies;
     admin = testCallContext(
@@ -201,7 +210,9 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
     const named = await list({ q: 'zoom', issuedFrom: '2026-11-01', issuedTo: '2026-11-01' });
     expect(named.items.map((row) => row.id)).toContain(first.invoice.id);
 
-    const { counts } = await list({});
+    const { counts, currency, fleets } = await list({});
+    expect(currency).toBe(currencyOf(market));
+    expect(fleets).toEqual(code === 'AU' ? ['zoom2u', 'fake_test'] : ['zoom2u']);
     expect(counts.all).toBe(counts['not-finished'] + counts.confirmed + counts.voided);
     expect(counts['not-finished']).toBeGreaterThanOrEqual(2);
     expect(counts.voided).toBeGreaterThanOrEqual(1);

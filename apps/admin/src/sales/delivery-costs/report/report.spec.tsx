@@ -53,7 +53,7 @@ const card = (name: string) => screen.getByRole('region', { name });
 const textOf = (element: Element) => element.textContent.replace(/\s+/g, ' ');
 
 describe('viewOf', () => {
-  const both = { report: true, list: true };
+  const both = { report: true, list: true, invoices: false };
   const SELLER = '0190a000-0000-7000-8000-000000000301';
 
   it('opens the report by default and on its own link', () => {
@@ -79,12 +79,21 @@ describe('viewOf', () => {
   });
 
   it('keeps to what the session may see', () => {
-    expect(viewOf({ tab: 'report' }, { report: false, list: true })?.kind).toBe('deliveries');
-    expect(viewOf({}, { report: false, list: true })?.kind).toBe('deliveries');
-    expect(viewOf({ tab: 'deliveries' }, { report: true, list: false })).toEqual({
+    expect(viewOf({ tab: 'report' }, { ...both, report: false })?.kind).toBe('deliveries');
+    expect(viewOf({}, { ...both, report: false })?.kind).toBe('deliveries');
+    expect(viewOf({ tab: 'deliveries' }, { ...both, list: false })).toEqual({
       kind: 'report',
     });
-    expect(viewOf({}, { report: false, list: false })).toBeNull();
+    expect(viewOf({}, { report: false, list: false, invoices: false })).toBeNull();
+  });
+
+  it('opens the invoices on their own link, or when they are all the session may see', () => {
+    const all = { ...both, invoices: true };
+    expect(viewOf({ tab: 'invoices' }, all)).toEqual({ kind: 'invoices' });
+    expect(viewOf({}, all)).toEqual({ kind: 'report' });
+    expect(viewOf({ tab: 'invoices' }, both)).toEqual({ kind: 'report' });
+    const only = { report: false, list: false, invoices: true };
+    expect(viewOf({ tab: 'report' }, only)).toEqual({ kind: 'invoices' });
   });
 
   it('writes addresses it reads back, the period with them', () => {

@@ -50,7 +50,8 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { InMemoryOfferPendingChanges, REVIEW_OFF } from './support/catalog-offer-edit-review-fakes';
 import { InMemoryOfferPostReviews } from './support/catalog-offer-post-review-fakes';
 import { OFFER_POST_REVIEW_REPOSITORY } from '../src/modules/catalog/application/ports/offer-post-review';
-import { createTestApp, type LogLine } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller Offer create route over HTTP (catalog design 4.4, 8.2; slice 7a-3): the real guards,
@@ -76,6 +77,7 @@ let clock: FixedClock;
 
 describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   let stored: Offer[];
   let product: Product | null;
@@ -111,15 +113,15 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
   let audits: { action: string }[];
   const http = () => request(app.getHttpServer());
 
-  async function boot(env: Record<string, string> = {}) {
-    ({ app, logLines } = await createTestApp({
-      env: { LOG_LEVEL: 'info', ...env },
+  async function boot() {
+    ({ app, logLines } = await apps.get('stubbed', {
+      env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
       panelOrigins: true,
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(PRODUCT_REPOSITORY)
           .useValue({
             findById: () => {
@@ -233,9 +235,9 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
           .overrideProvider(SaveWorkingCopy)
           .useValue({ reserveSaves: () => Promise.resolve(reserve) })
           .overrideProvider(CLAIM_EVALUATOR)
-          .useValue(evaluator)
+          .useValue(current(() => evaluator))
           .overrideProvider(ClaimQueryBuilder)
-          .useValue(claimFacts)
+          .useValue(current(() => claimFacts))
           .overrideProvider(OFFER_REVIEW_REFERRAL_STORE)
           .useValue({ record: () => Promise.resolve() })
           .overrideProvider(OFFER_REVIEW_INPUTS)
@@ -254,12 +256,12 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
               }),
           })
           .overrideProvider(OFFER_PENDING_CHANGE_REPOSITORY)
-          .useValue(pendingChanges)
+          .useValue(current(() => pendingChanges))
           // No preview ran here, so the seller carries no contact-text mark (slice 7b).
           .overrideProvider(RATE_COUNTER_WINDOWS)
           .useValue({ isOpen: () => Promise.resolve(previewMarked) })
           .overrideProvider(OFFER_POST_REVIEW_REPOSITORY)
-          .useValue(postReviews)
+          .useValue(current(() => postReviews))
           .overrideProvider(AUDIT_WRITER)
           .useValue({
             record: (_c: unknown, entry: { action: string }) => {
@@ -385,7 +387,7 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
       .set({ 'x-market-id': code, ...panelHeaders(code, 'seller'), ...headers })
       .send(payload as object);
 
-  beforeEach(() => {
+  const freshFakes = () => {
     fakes.reset();
     clock = new FixedClock(START);
     stored = [];
@@ -414,13 +416,18 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
     previewMarked = false;
     reviewSettings = REVIEW_OFF;
     audits = [];
+  };
+  // The first start of a file also loads the application's code: it gets the hook's time, so no
+  // test pays for it.
+  beforeAll(async () => {
+    freshFakes();
+    await boot();
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  beforeEach(freshFakes);
+  afterAll(() => apps.close());
 
   it('documents the route and its error codes in OpenAPI', async () => {
-    await boot({ API_DOCS_ENABLED: 'true' });
+    await boot();
     const document = (await http().get('/docs-json').expect(200)).body as {
       paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
     };
@@ -1656,7 +1663,7 @@ describe('seller Offer create over HTTP (integration, slice 7a-3)', () => {
     });
 
     it('documents the tag routes in OpenAPI', async () => {
-      await boot({ API_DOCS_ENABLED: 'true' });
+      await boot();
       const document = (await http().get('/docs-json').expect(200)).body as {
         paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
       };

@@ -1390,9 +1390,15 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   to tell, so the calculator is not drawn. No plan does today, so nothing is
   drawn on `/sell/plans`. The buyer calculator waits for the benefits of a pass
   (`FE-20261224-plan-calculator-buyers`).
-- **My membership** is not drawn yet: it reuses the member card of build PR 1.3. It is the one entry
-  left in `notDrawnYet`, so Add module does not offer it; the preview strip says so when a page holds
-  it (`FE-20261224-my-membership-module`).
+- **My membership** (`apps/web/src/account/club/my-membership.tsx`) draws the member card of the buyer
+  account (`useClub`, `ClubCard`) with the admin's `signedInText`, and for a signed-out reader
+  `signedOutText` (else the site's own line) with a button that opens the log-in dialog, so the buyer
+  stays on the page. Who is reading is known only in the browser: the page answer stays the same for
+  everyone, the card holds its place until the session is read, and without JavaScript it reads as for
+  a signed-out visitor. A level that could not be read is said with Try again; a buyer the club is
+  paused for sees nothing. It is left out for a seller program. The card is the buyer's one club
+  (`GET memberships/me/club`), not the program the module names: with two buyer programs on at once
+  they could differ (`FE-20261224-my-membership-by-program`).
 - **Links**: `club` and `sell-plans` are pages a menu, the footer or a slide may name (kind
   `info-page`, `FOOTER_INFO_PAGES`). Such a link is live only while the page opens, which needs
   memberships, so `application/plan-pages.ts` asks after the unit (`withOpenPages`), or before it when

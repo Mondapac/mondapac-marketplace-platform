@@ -70,7 +70,91 @@ const reports = [
   ['report-error', '?report=error', async () => {}],
   ['report-loading', '?report=loading', async () => {}],
 ];
-for (const [step, query, act] of [...steps, ...reports]) {
+// The courier invoices: the list, Add invoice (both steps) and the check page.
+const button = (page, name) =>
+  page.getByRole('button', { name, exact: true }).locator('visible=true').first();
+const details = async (page) => {
+  await page.getByLabel('Courier').selectOption('uber_direct');
+  await page.getByLabel('Invoice number').fill('UD-2026-1183');
+  await page.getByLabel('Invoice date').fill('2026-12-23');
+  await page.getByLabel(/^Invoice total/).fill('1926.20');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'uber-direct-december.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('a,b'),
+  });
+  await page.getByText('uber-direct-december.csv').waitFor();
+};
+const columns = async (page) => {
+  await details(page);
+  await button(page, 'Match the columns').click();
+  await page.getByLabel('Use Delivery ID as').selectOption('courierReference');
+  await page.getByLabel('Use Total as').selectOption('amount');
+  await page.getByLabel('Use Charge type as').selectOption('kind');
+  await page.getByLabel('return trip').waitFor();
+};
+const lineShown = (page) =>
+  page
+    .getByText(/MP-7K3D-9QX\d+-1/)
+    .locator('visible=true')
+    .first()
+    .waitFor();
+const invoices = [
+  [
+    'invoices-list',
+    '?invoices=list',
+    (page) => page.getByText('DRV-0412').locator('visible=true').first().waitFor(),
+  ],
+  ['invoices-add', '?invoices=new', details],
+  ['invoices-add-missing', '?invoices=new', (page) => button(page, 'Match the columns').click()],
+  ['invoices-columns', '?invoices=new', columns],
+  [
+    'invoices-columns-refused',
+    '?invoices=new',
+    async (page) => {
+      await columns(page);
+      await page.getByLabel('return trip').selectOption('return');
+      await button(page, 'Check invoice').click();
+      await page.getByText(/Row 12/).waitFor();
+    },
+  ],
+  ['invoices-check', '?invoices=check', lineShown],
+  ['invoices-check-mismatch', '?invoices=check&check=mismatch', lineShown],
+  ['invoices-check-confirmed', '?invoices=check&check=confirmed', lineShown],
+  ['invoices-check-stale', '?invoices=check&check=stale', lineShown],
+  ['invoices-check-voided', '?invoices=check&check=voided', lineShown],
+  [
+    'invoices-confirm',
+    '?invoices=check&check=ready',
+    async (page) => {
+      await lineShown(page);
+      await button(page, 'Confirm').click();
+    },
+  ],
+  [
+    'invoices-void',
+    '?invoices=check',
+    async (page) => {
+      await lineShown(page);
+      await button(page, 'Void').click();
+    },
+  ],
+  [
+    'invoices-skipped',
+    '?invoices=check',
+    async (page) => {
+      await lineShown(page);
+      await page
+        .getByRole('button', { name: /^Accept: MP-7K3D-9QX1/ })
+        .locator('visible=true')
+        .first()
+        .click();
+      await page.getByRole('dialog').waitFor();
+    },
+  ],
+];
+for (const [step, query, act] of [...steps, ...reports, ...invoices]) {
+  const invoice = query.startsWith('?invoices');
   const report = query.startsWith('?report');
   if (process.env.ONLY && !step.startsWith(process.env.ONLY)) continue;
   for (const scheme of ['light', 'dark']) {
@@ -86,8 +170,8 @@ for (const [step, query, act] of [...steps, ...reports]) {
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('heading', { name: 'Delivery costs' }).waitFor();
-      if (!report && step !== 'costs-denied') {
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
+      if (!report && !invoice && step !== 'costs-denied') {
         await page
           .getByText(/MP-7K3D-9Q\d+-1/)
           .locator('visible=true')
@@ -102,7 +186,8 @@ for (const [step, query, act] of [...steps, ...reports]) {
       console.log(step, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `delivery-costs-${step}-${width}-${scheme}.png`),
-        fullPage: report,
+        // An open dialog covers the viewport only.
+        fullPage: (report || invoice) && (await page.getByRole('dialog').count()) === 0,
       });
       await ctx.close();
     }

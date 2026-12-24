@@ -58,6 +58,25 @@ export const DeliveryReportExported = defineAuditAction({
   after: { ...RANGE, breakdown: auditField.enumOf(DELIVERY_BREAKDOWNS) },
 });
 
+/**
+ * An admin downloaded the Deliveries list: how many rows, chosen by hand or by the filter, and
+ * whether its columns included the buyer (name and email) and the caller could see what the platform
+ * pays. Never a value.
+ */
+export const DeliveriesExported = defineAuditAction({
+  action: 'reporting.deliveries.exported',
+  targetType: MARKETPLACE_REPORT_TARGET,
+  targetId: auditField.enumOf(['deliveries'] as const),
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx'] as const),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['chosen-rows', 'filter'] as const),
+    customers: auditField.boolean(),
+    costs: auditField.boolean(),
+  },
+});
+
 /** A seller's team member (or an admin in Login as Seller) downloaded the shop's daily figures. */
 export const SellerDailyExported = defineAuditAction({
   action: 'reporting.seller-daily.exported',
@@ -87,6 +106,7 @@ export const SellerMonthlyGoalChanged = defineAuditAction({
 });
 
 export const REPORTING_AUDIT_ACTIONS = [
+  DeliveriesExported,
   DeliveryReportExported,
   MarketplaceDailyExported,
   SellerDailyExported,

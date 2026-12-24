@@ -41,6 +41,8 @@ interface ListNamespace {
   readonly file: string;
   readonly ns: string;
   readonly exports: boolean;
+  /** The list exports its ticked rows (`exportSelected`), and says so in the dialog. */
+  readonly exportsTicked: boolean;
 }
 
 function listNamespaces(app: 'admin' | 'seller'): ListNamespace[] {
@@ -71,10 +73,11 @@ function listNamespaces(app: 'admin' | 'seller'): ListNamespace[] {
       ).toBeGreaterThan(0);
     }
     const exports = /exportEndpoint\s*:/.test(text);
+    const exportsTicked = /exportSelected\s*:/.test(text);
     for (const ns of namespaces) {
       // `catalog.suggestions` itself is not a list namespace when its `.list` form is also named.
       if (namespaces.has(`${ns}.list`)) continue;
-      found.push({ file: relative(root, file), ns, exports });
+      found.push({ file: relative(root, file), ns, exports, exportsTicked });
     }
   }
   return found;
@@ -117,6 +120,7 @@ describe.each(['admin', 'seller'] as const)('paged super list words, %s panel', 
       ).toBeTypeOf('object');
       const missing = words
         .filter((word) => list.exports || !EXPORT_WORDS.test(word))
+        .filter((word) => list.exportsTicked || word !== 'export.body-selected')
         .filter((word) => typeof lookup(node, word) !== 'string');
       expect(missing, `${list.file}: ${list.ns} lacks these words`).toEqual([]);
     },

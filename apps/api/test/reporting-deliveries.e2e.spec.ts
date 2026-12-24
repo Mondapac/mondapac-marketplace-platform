@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { AuditEntry, Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
@@ -17,6 +17,7 @@ import { DELIVERY_REPORT_READER } from '../src/modules/reporting/application/por
 import type { DeliveryRecord, DeliverySort } from '../src/modules/reporting/domain/delivery-list';
 import type { MarketDay } from '../src/modules/reporting/domain/facts';
 import { SELLERS_FACADE, type SellersFacade } from '../src/modules/sellers';
+import { AUDIT_WRITER } from '../src/platform/audit/audit-writer';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
@@ -48,6 +49,13 @@ const KEYS = {
 } as const;
 type Who = keyof typeof KEYS | 'viewer';
 const PEOPLE: readonly Who[] = ['orders', 'costs', 'shipping', 'report', 'viewer'];
+const AUDITED = {
+  format: 'csv',
+  rowCount: 1,
+  selection: 'filter',
+  customers: false,
+  costs: true,
+};
 const DENIED = { statusCode: 403, code: 'access.denied' };
 
 const fakes = new IdentityFakes();
@@ -56,6 +64,7 @@ const tokens = new RandomSessionTokens();
 describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code) => {
   let app: NestExpressApplication | undefined;
   let reads: { scope: DeliveryListScope; sort: DeliverySort | null }[];
+  let audited: AuditEntry[];
   const marketId = code as AccountState['marketId'];
   const market: MarketContext = testMarketContext(code, PLATFORM_TENANT_ID);
   const currency = CURRENCY[code] as string;
@@ -117,6 +126,14 @@ describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code)
           .useValue(new FixedClock(START))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(new FakeUnitOfWork())
+          .overrideProvider(AUDIT_WRITER)
+          .useValue({
+            record: (_context: unknown, entry: AuditEntry) => {
+              // The seeded roles are audited too.
+              if (entry.action.startsWith('reporting.')) audited.push(entry);
+              return Promise.resolve();
+            },
+          })
           .overrideProvider(DELIVERY_REPORT_READER)
           .useValue({ backfill: () => Promise.resolve({ until: START, finished: false }) })
           .overrideProvider(DELIVERY_LIST_READER)
@@ -232,6 +249,7 @@ describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code)
   beforeEach(() => {
     fakes.reset();
     reads = [];
+    audited = [];
   });
   afterEach(async () => {
     jest.restoreAllMocks();
@@ -403,6 +421,10 @@ describe.each(TEST_MARKETS)('the deliveries list over HTTP in market %s', (code)
       `${record.orderId},delivered,'=1+1,${STORE},${loss},${currency}`,
     );
     const xlsx = await get('costs', { format: 'xlsx', zone: 'Pacific/Auckland' }, '/export');
+    expect(audited.map(({ action, after }) => [action, after])).toEqual([
+      ['reporting.deliveries.exported', AUDITED],
+      ['reporting.deliveries.exported', { ...AUDITED, format: 'xlsx', customers: true }],
+    ]);
     expect(xlsx.headers['content-disposition']).toContain('delivery-costs-2026-11-24.xlsx');
   });
 });

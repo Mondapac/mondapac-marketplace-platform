@@ -39,13 +39,13 @@ All need `shipping.courier-invoice.manage`, CSRF, and an admin who acts as thems
 
 `POST /shipping/admin/courier-invoices/:id/lines/decisions` takes one `action` for up to 200 `ids`, or for every line of a `filter` (`view` required, `q`, `kind`, `decision`, as the list reads them). Never both, never neither, and an unknown filter key is refused: a missing choice must not mean every line.
 
-| Action | On | Does |
-|---|---|---|
-| `accept` | price different, extra charge | the charge counts from Confirm on |
-| `dispute` | any problem line | the estimate stays; the line stays open after Confirm |
-| `set-kind` + `kind` | already billed | another kind of charge (not `delivery`); the line becomes an extra charge that still needs a decision. `fileKind` keeps the kind of the file |
-| `undo` | a decided line, or one whose kind was set | one step back: first the decision, then the kind |
-| `accept`, `close` | a disputed line of a confirmed invoice | accepted: it counts from now on; closed: settled without paying |
+| Action              | On                                        | Does                                                                                                                                         |
+| ------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accept`            | price different, extra charge             | the charge counts from Confirm on                                                                                                            |
+| `dispute`           | any problem line                          | the estimate stays; the line stays open after Confirm                                                                                        |
+| `set-kind` + `kind` | already billed                            | another kind of charge (not `delivery`); the line becomes an extra charge that still needs a decision. `fileKind` keeps the kind of the file |
+| `undo`              | a decided line, or one whose kind was set | one step back: first the decision, then the kind                                                                                             |
+| `accept`, `close`   | a disputed line of a confirmed invoice    | accepted: it counts from now on; closed: settled without paying                                                                              |
 
 - A line the action does not fit is left alone and counted in `skipped` by reason: `matched`, `already-decided`, `not-decided`, `not-acceptable` (not found and already billed can only be disputed), `not-already-billed`, `charge-taken`. A bulk choice never overwrites a decision.
 - `charge-taken`: a dispute gives its charge up, so another line may hold it when the dispute is undone or accepted later.
@@ -60,18 +60,32 @@ All need `shipping.courier-invoice.manage`, CSRF, and an admin who acts as thems
 - Audit: `shipping.courier-invoice.lines-decided`, `.confirmed`, `.voided`; ids and counts, never a line's content or the reason.
 - Events, each `{ invoiceId }` only: `shipping.courier-invoice-confirmed.v1`, `shipping.courier-invoice-voided.v1` (only when it had been confirmed) and `shipping.courier-invoice-dispute-settled.v1` (a dispute accepted or closed after Confirm). No consumer yet: reporting takes all three in PR 3.3 and reads the lines through a facade it adds here.
 
-Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute). From the review of the panel pages: a label such as "Column 6" for a file column without a name (FE-20261224-courier-invoice-unnamed-column), and an error when the header of the check page cannot be read again (FE-20261224-courier-invoice-header-refresh-error).
+Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute). From the review of the panel pages, done in PR 2.4 of the delivery cost report: a file column without a name reads "Column 6 (no heading)" (FE-20261224-courier-invoice-unnamed-column), and the check page says when its figures could not be read again, with Try again (FE-20261224-courier-invoice-header-refresh-error).
 
 ## The lists
 
 All behind `shipping.courier-invoice.view`, super lists with the shared query (`sort`, `direction`, `page`, `pageSize`, `paging`), saved filters (`admin.shipping.courier-invoices`, `admin.shipping.courier-invoice-lines`; shared with `shipping.saved-filter.share`) and a CSV or XLSX export of the chosen ids or the filter.
 
 - `GET /shipping/admin/courier-invoices` (and `/export`): the Invoices tab. Tabs `all`, `not-finished`, `confirmed`, `voided`; search by number or courier name; filters courier, invoice day, difference (`over`, `under`, `none`).
+  The answer also holds the Market's `currency` and `fleets`: the couriers an invoice can be added for (the registered gateways; the test fleet only where it is on). A saved filter may hold the invoice day as a preset (`issued`), read as whole days when the filter is opened.
 - `GET /shipping/admin/courier-invoices/:id`: the header of the check page. `fileTotalMinor` equals `totalMinor` when the total matches the file. `notOnInvoiceCount` counts the live bookings of the fleet made in the invoice's days (whole days of the Market) that no invoice bills; a booking another invoice bills is not missing. Null without days and on a voided invoice. `disputedCount` counts the disputes still open.
 - `GET /shipping/admin/courier-invoices/:id/lines` (and `/export`): tabs `problems` (default: everything but matched, decided or not), one per result, and `all`; search by any reference; filters kind and decision (`none`, `accepted`, `disputed`, `closed`).
 - An unknown estimate is null in the API, empty in a file, and last in a sort. A difference with it is empty too.
 - Every XLSX cell is text. In a CSV a cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, a negative amount too, as in the platform's other exports.
 - `notOnInvoiceCount` has no index of its own while `carrier_bookings` is small (register: `FE-20261224-courier-invoice-unbilled-index`).
+
+## The admin panel
+
+`apps/admin/src/sales/delivery-costs/invoices/`, under Sales, Delivery costs. The tab and the check page need `shipping.courier-invoice.view`; Add, the decisions, Confirm and Void need `manage`.
+
+- `/delivery-costs?tab=invoices`: the list. The state of an open invoice is worked out in the panel: "Total does not match" before "n to decide" before "Ready to confirm".
+- `/delivery-costs/invoices/new`: the details and the file, then the columns. The file stays in the browser between the steps and is sent again. A total written as a number is turned into minor units without rounding; more decimals than the currency has are refused. Rows the platform left out are named before the check page opens.
+- `/delivery-costs/invoices/:id`: the figures, then the lines. Confirm is off while a line waits or the total does not match, and says which. Confirm and Void send the `version` on show; a refusal that says the invoice moved on reads the page again.
+- A bulk action sends the ticked ids, or the list's own filter for "Select all matching" (asked first). What the API left alone (`skipped`) is shown by reason. Accept and Close after Confirm are asked first too, because they cannot be undone.
+- An estimate that is not known reads "Not known", never zero, and so does its difference. "None" is a line that has no estimate by nature (an extra charge, a delivery not found or billed already).
+- "Open order" looks the order up by its reference (`ordering.order.view`).
+
+Later: the deliveries no invoice bills as a list (FE-20261224-courier-invoice-unbilled-list) and the order id on a line (FE-20261224-courier-invoice-line-order-id).
 
 ## Tables
 

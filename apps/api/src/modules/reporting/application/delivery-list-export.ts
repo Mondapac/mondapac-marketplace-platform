@@ -11,6 +11,8 @@ import {
   type ExportTooLarge,
   type SheetWriter,
 } from '../../../platform/list-export';
+import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import { DeliveriesExported } from '../domain/audit';
 import type { DeliveryCursor } from '../domain/delivery-list';
 import {
   deliveryRowsOf,
@@ -27,6 +29,7 @@ export const DELIVERY_EXPORT_MAX_IDS = 200;
 const OWN_KEYS: readonly string[] = ['format', 'columns', 'ids', 'zone'];
 
 export interface DeliveryExportDependencies extends DeliveryListDependencies {
+  readonly audit: AuditWriter;
   readonly clock: Clock;
   readonly sheetWriter: SheetWriter;
 }
@@ -138,11 +141,29 @@ function zoneOf(value: unknown): string | null {
   }
 }
 
+/** Writes the audit row in a unit of its own; false starts are answered, never sent as a file. */
+async function recordExport(
+  deps: DeliveryExportDependencies,
+  context: CallContext,
+  after: Parameters<typeof DeliveriesExported.entry>[1]['after'],
+): Promise<Result<null, { readonly code: 'access.unavailable' }>> {
+  return readDeliveries(
+    deps,
+    context,
+    async () => {
+      await deps.audit.record(context, DeliveriesExported.entry('deliveries', { after }));
+      return null;
+    },
+    { readOnly: false },
+  );
+}
+
 /**
  * The Deliveries list as a CSV or XLSX file, newest payment first: the chosen rows (`ids`) or every
  * row of the filter, at most 10,000. What the filter means is asked once, so the file is one list;
  * the rows then stream a page at a time. A name that cannot be read stops the file: an empty
- * customer would say that the admin may not see it.
+ * customer would say that the admin may not see it. The download is audited before its first byte, and
+ * a file whose audit row cannot be written is not sent.
  */
 export async function exportDeliveries(
   deps: DeliveryExportDependencies,
@@ -200,6 +221,17 @@ export async function exportDeliveries(
   // Read before the answer starts, so that names nobody can read refuse the file instead of cutting it.
   const first = await page(null);
   if (!first.ok) return first;
+
+  const keys: readonly string[] =
+    input['columns'] === undefined ? DELIVERY_EXPORT_COLUMNS : picked.value;
+  const audited = await recordExport(deps, context, {
+    format: format.value,
+    rowCount: total.value,
+    selection: ids === null ? 'filter' : 'chosen-rows',
+    customers: keys.includes('customer'),
+    costs,
+  });
+  if (!audited.ok) return audited;
 
   const groups = (async function* () {
     yield [columns.flatMap((column) => column.headers)];

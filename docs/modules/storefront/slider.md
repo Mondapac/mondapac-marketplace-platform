@@ -177,8 +177,14 @@ Audit: `storefront.slider.created`, `.draft-saved`, `.submitted`, `.published`, 
 (key `storefront.slide.read`). The list is a plain table; it becomes a super list in phase 3 (a Market has at
 most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 
-- **One draft on the page.** The preview, the slide rows, the slide panel and the Display tab all edit the same
+- **One draft on the page.** The preview window, the slide rows, the slide panel and the Display tab all edit the same
   draft; Save draft sends it whole with the `version` it was read at. The panel's Done only closes the panel.
+- **Preview** is a button in the header, before Pause and Publish, and in the footer of a slide's panel (john, 24 Dec
+  2026: a window opened with a button, instead of the preview the design kept at the top of the page). It opens the
+  shared `PreviewModal` with Desktop, Tablet, Phone and **Show as on**, drawn from the draft on the screen with its
+  unsaved changes. From the header it starts on the first slide buyers get; from a panel on that slide, over the panel.
+  The small phone drawing in the panel still follows the typing. A slide without a picture (`beside` may be published
+  so) and a picture that cannot be loaded each say so.
 - **What acts at once** (a row's switch, Pause, Resume) answers the whole view. `withLiveState` takes only the
   live state from it when the answer is a version ahead: the unsaved draft stays, and the next save is still
   refused as a conflict instead of overwriting the other admin's work.
@@ -195,7 +201,7 @@ most 100 sliders). Texts are in `content.sliders` of `messages/en.json`.
 - `DocumentDialog` (`src/content/document-dialog.tsx`) is the command dialog of the mega menus and the sliders.
 - Screenshots without an API: `apps/admin/test/sliders-shots`.
 
-Where a slider is used, and Preview page from its editor, are not built yet
+Where a slider is used, and **Preview page** (the real page that holds the slider; not the Preview above), are not built yet
 (`FE-20261223-storefront-slider-where-used`). A slider's row on a page opens this editor with **Edit slides**.
 
 ## A slide that follows an offer (1.5)

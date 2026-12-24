@@ -382,9 +382,7 @@
   },
   "notDrawnYet": {
     "pages": {},
-    "modules": {
-      "my-membership": "Drawn by the buyer site after membership build PR 1.3: it reuses the member card of the buyer account, which PR 1.3 makes."
-    }
+    "modules": {}
   },
   "notOffered": {
     "system.express": "The page /express does not exist yet; its template is kept but a page editor must not promise it (design v5, 0.2).",

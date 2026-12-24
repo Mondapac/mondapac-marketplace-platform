@@ -540,6 +540,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         DELIVERY_REPORT_LABELS,
         DeliveryCostsViewProbe,
         SHEET_WRITER,
+        AUDIT_WRITER,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -549,6 +550,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         labels: DeliveryListLabels,
         costsProbe: DeliveryCostsViewProbe,
         sheetWriter: SheetWriter,
+        audit: AuditWriter,
       ) => {
         const deps: DeliveryExportDependencies = {
           unitOfWork,
@@ -560,6 +562,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           labels,
           costsProbe,
           sheetWriter,
+          audit,
         };
         return new type(gate, deps);
       },

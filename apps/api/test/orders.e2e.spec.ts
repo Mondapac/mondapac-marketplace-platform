@@ -84,7 +84,7 @@ import {
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { STORE_PROFILE_REPOSITORY } from '../src/modules/sellers/application/ports/store-profile.repository';
 import { InMemoryStoreProfiles } from '../src/modules/sellers/application/testing/in-memory-store-profiles';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import {
   FakeOrderProducts,
   FakePromotions,
@@ -216,6 +216,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     ).tax?.refundCredit?.enabled === true;
   const currency = code === 'AU' ? 'AUD' : 'JPY';
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: Array<Record<string, unknown>>;
   let orders: MemoryOrders;
   let gateway: FakeGateway;
@@ -238,6 +239,23 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   let refundRows: RefundListRecord[];
   /** Ordering's audit rows, each checked against its definition. */
   let audit: OrderingAuditWriter;
+  let customers: FakeCustomers;
+  /** The fakes no test looks at, new for each test like the ones above. */
+  const freshPorts = () => ({
+    unitOfWork: new FakeUnitOfWork(),
+    outbox: new RecordingOrderingOutbox(),
+    shipToCipher: new FakeShipToCipher(),
+    noteCipher: new FakeAdminNoteCipher(),
+    storeProfiles: new InMemoryStoreProfiles(),
+    tax: new FakeTax(),
+    taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+    commission: new FakeCommission(),
+    orderProducts: new FakeOrderProducts(),
+    marketSettings: new MemoryMarketSetting(),
+    // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.
+    sellerZones: new FakeSellerZones('UTC'),
+  });
+  let ports: ReturnType<typeof freshPorts>;
   const clock = new FixedClock(START);
   const http = () => request(app.getHttpServer());
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
@@ -306,7 +324,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       countByState: () => Promise.resolve({ pending: 0, succeeded: refundRows.length, failed: 0 }),
     };
     audit = new OrderingAuditWriter();
-    const customers = new FakeCustomers();
+    customers = new FakeCustomers();
+    ports = freshPorts();
     customers.addresses.set(ADDRESS, { accountId: CUSTOMER, address: TEST_DELIVERY_ADDRESS });
     // The seller delivers for a flat 5.00.
     shipping.quotedTotals.set(SELLER, money(500n, currency));
@@ -322,7 +341,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         addedAt: CART_ADDED_AT,
       },
     ];
-    ({ app, logLines } = await createTestApp({
+    ({ app, logLines } = await apps.get('stubbed', {
       panelOrigins: true,
       override: (builder) =>
         fakes
@@ -330,13 +349,13 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .overrideProvider(CLOCK)
           .useValue(clock)
           .overrideProvider(UNIT_OF_WORK)
-          .useValue(new FakeUnitOfWork())
+          .useValue(current(() => ports.unitOfWork))
           .overrideProvider(AUDIT_WRITER)
-          .useValue(audit)
+          .useValue(current(() => audit))
           .overrideProvider(OUTBOX_WRITER)
-          .useValue(new RecordingOrderingOutbox())
+          .useValue(current(() => ports.outbox))
           .overrideProvider(ORDER_REPOSITORY)
-          .useValue(orders)
+          .useValue(current(() => orders))
           .overrideProvider(ADMIN_SHIPMENT_LIST_READER)
           .useValue(shipmentReader)
           .overrideProvider(ADMIN_DELIVERY_COST_LIST_READER)
@@ -346,52 +365,49 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .overrideProvider(ADMIN_REFUND_LIST_READER)
           .useValue(refundReader)
           .overrideProvider(CHECKOUT_GATEWAY)
-          .useValue(gateway)
+          .useValue(current(() => gateway))
           .overrideProvider(INVENTORY_ORDERING_PORT)
-          .useValue(inventory)
+          .useValue(current(() => inventory))
           .overrideProvider(CART_CHECKOUT_FACADE)
-          .useValue(cart)
+          .useValue(current(() => cart))
           .overrideProvider(CUSTOMERS_CHECKOUT_FACADE)
-          .useValue(customers)
+          .useValue(current(() => customers))
           .overrideProvider(SHIP_TO_CIPHER)
-          .useValue(new FakeShipToCipher())
+          .useValue(current(() => ports.shipToCipher))
           .overrideProvider(ADMIN_ORDER_NOTE_REPOSITORY)
-          .useValue(notes)
+          .useValue(current(() => notes))
           .overrideProvider(ADMIN_NOTE_CIPHER)
-          .useValue(new FakeAdminNoteCipher())
+          .useValue(current(() => ports.noteCipher))
           .overrideProvider(STORE_PROFILE_REPOSITORY)
-          .useValue(new InMemoryStoreProfiles())
+          .useValue(current(() => ports.storeProfiles))
           .overrideProvider(PICKUP_CODE_REPOSITORY)
-          .useValue(pickupCodes)
+          .useValue(current(() => pickupCodes))
           .overrideProvider(PICKUP_CODE_VAULT)
-          .useValue(pickupVault)
+          .useValue(current(() => pickupVault))
           .overrideProvider(REFUND_REPOSITORY)
-          .useValue(refundLimits.repository)
+          .useValue(current(() => refundLimits.repository))
           .overrideProvider(SHIP_TO_RETENTION_REPOSITORY)
-          .useValue(shipToRetention)
+          .useValue(current(() => shipToRetention))
           .overrideProvider(SHIPPING_FACADE)
-          .useValue(shipping)
+          .useValue(current(() => shipping))
           .overrideProvider(TAX_FACADE)
-          .useValue(new FakeTax())
+          .useValue(current(() => ports.tax))
           .overrideProvider(ORDER_TAX_CATEGORIES)
-          .useValue(new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'))
+          .useValue(current(() => ports.taxCategories))
           .overrideProvider(COMMISSION_PAYOUTS_FACADE)
-          .useValue(new FakeCommission())
+          .useValue(current(() => ports.commission))
           .overrideProvider(PROMOTIONS_FACADE)
-          .useValue(promotions)
+          .useValue(current(() => promotions))
           .overrideProvider(ORDER_PRODUCTS)
-          .useValue(new FakeOrderProducts())
+          .useValue(current(() => ports.orderProducts))
           // No stored Order acceptance settings: the defaults (checkout reads them).
           .overrideProvider(MARKET_SETTING_REPOSITORY)
-          .useValue(new MemoryMarketSetting())
-          // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.
+          .useValue(current(() => ports.marketSettings))
           .overrideProvider(SELLER_ZONES)
-          .useValue(new FakeSellerZones('UTC')),
+          .useValue(current(() => ports.sellerZones)),
     }));
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  afterAll(() => apps.close());
 
   const seedAccount = (accountId: Id<'Account'>, population: 'customer' | 'admin', label: string) =>
     fakes.seedAccount({

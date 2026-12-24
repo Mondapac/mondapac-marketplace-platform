@@ -221,11 +221,11 @@ describe('the preview strip', () => {
       await PreviewBar({
         version: 'draft',
         notes: [],
-        planNotes: ['draft-program', 'my-membership'],
+        planNotes: ['draft-program', 'plan-calculator'],
       }),
     );
     expect(screen.getByRole('status').textContent).toContain('These plans are a draft');
-    expect(screen.getByRole('status').textContent).toContain('My membership is not shown');
+    expect(screen.getByRole('status').textContent).toContain('The plan calculator is not shown');
   });
 
   it('names the sliders buyers do not see, drafts and hidden ones apart', async () => {

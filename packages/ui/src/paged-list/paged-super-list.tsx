@@ -392,6 +392,10 @@ export function PagedSuperList<Row>({
   const elsewhere = (id: string) => config.columnTabs?.[id]?.includes(query.tab) === false;
   const here = (ids: readonly string[]) => ids.filter((id) => !elsewhere(id));
 
+  // Ticked rows are what the file holds, when the route can take them.
+  const exportsTicked =
+    config.exportSelected === true && !selection.allMatching && selection.selected.size > 0;
+
   async function exportFile(format: ExportFormat) {
     if (config.exportEndpoint === undefined) return;
     setExporting(true);
@@ -405,7 +409,11 @@ export function PagedSuperList<Row>({
     for (const key of dropped) params.delete(key);
     params.set('format', format);
     const sent = here(columns).filter((id) => config.exportColumns?.[id] !== undefined);
-    if (sent.length > 0) params.set('columns', sent.join(','));
+    if (sent.length > 0) {
+      const ids = sent.flatMap((id) => config.exportColumnIds?.[id] ?? [id]);
+      params.set('columns', ids.join(','));
+    }
+    if (exportsTicked) params.set('ids', [...selection.selected].join(','));
     const work = (async () => {
       let response: Response;
       try {
@@ -483,13 +491,27 @@ export function PagedSuperList<Row>({
     ? []
     : shown.filter((row) => selection.selected.has(config.rowId(row)));
   const bulkItems: ActionMenuItem[] = [
-    ...(config.bulk ?? []).map((action) => ({
-      id: action.id,
-      label: action.label,
-      disabled:
-        tickedHere.length === 0 || failure !== null || action.disabled?.(tickedHere) === true,
-      onSelect: () => action.run(tickedHere),
-    })),
+    ...(config.bulk ?? []).map((action) =>
+      action.runSelection === undefined
+        ? {
+            id: action.id,
+            label: action.label,
+            disabled:
+              tickedHere.length === 0 || failure !== null || action.disabled?.(tickedHere) === true,
+            onSelect: () => action.run(tickedHere),
+          }
+        : {
+            id: action.id,
+            label: action.label,
+            disabled: !hasSelection || failure !== null,
+            onSelect: () =>
+              action.runSelection(
+                selection.allMatching
+                  ? { kind: 'all', query, total }
+                  : { kind: 'ids', ids: [...selection.selected] },
+              ),
+          },
+    ),
     ...(config.exportEndpoint === undefined
       ? []
       : [{ id: 'export', label: t('bulk.export'), onSelect: () => setDialog('export') }]),
@@ -870,7 +892,9 @@ export function PagedSuperList<Row>({
               busy={exporting}
               labels={{
                 title: t('export.title'),
-                body: t('export.body'),
+                body: exportsTicked
+                  ? t('export.body-selected', { count: selection.selected.size })
+                  : t('export.body'),
                 legend: t('export.legend'),
                 csv: t('export.csv'),
                 csvHelp: t('export.csv-help'),

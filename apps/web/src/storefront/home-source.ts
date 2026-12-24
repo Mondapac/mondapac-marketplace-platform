@@ -824,7 +824,8 @@ export function homeFrom(
       }
       case 'plan-cards':
       case 'plan-comparison':
-      case 'plan-calculator': {
+      case 'plan-calculator':
+      case 'my-membership': {
         const section = planSectionOf(m.module, m.config, programs);
         if (section !== null) sections.push(section);
         break;
