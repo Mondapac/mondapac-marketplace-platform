@@ -13,6 +13,7 @@ import {
 } from '@mondapac/ui';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useId, type ReactNode } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { ConditionTreeEditor } from './condition-tree.tsx';
 import {
   isSold,
@@ -77,6 +78,7 @@ export function DetailsPart({
   readonly languages: readonly LanguageOption[];
 }) {
   const t = useTranslations('memberships.builder');
+  const removal = useConfirmRemove();
   const { limits, defaultLocale } = library;
   const languageOf = (code: string): LanguageOption =>
     languages.find((each) => each.code === code) ?? { code, name: code, direction: 'ltr' };
@@ -88,6 +90,7 @@ export function DetailsPart({
   };
   return (
     <div className="flex flex-col gap-6">
+      {removal.dialog}
       {form.languages.map((code) => {
         const language = languageOf(code);
         return (
@@ -102,10 +105,15 @@ export function DetailsPart({
                       icon="trash"
                       label={t('remove', { name: language.name })}
                       onClick={() =>
-                        set({
-                          languages: form.languages.filter((each) => each !== code),
-                          names: { ...form.names, [code]: '' },
-                          descriptions: { ...form.descriptions, [code]: '' },
+                        removal.ask({
+                          what: { name: language.name },
+                          effect: 'publish',
+                          onConfirm: () =>
+                            set({
+                              languages: form.languages.filter((each) => each !== code),
+                              names: { ...form.names, [code]: '' },
+                              descriptions: { ...form.descriptions, [code]: '' },
+                            }),
                         })
                       }
                     />
@@ -268,10 +276,12 @@ const offerKindsOf = (library: Library, audience: Audience, form: DraftForm) =>
 export function WaysInPart(props: PlanPartProps & { readonly isDefault: boolean }) {
   const { form, set, library, audience, text, issues, disabled } = props;
   const t = useTranslations('memberships.builder');
+  const removal = useConfirmRemove();
   const sent = offersSent(form);
   const full = sent.length >= library.limits.offers;
   return (
     <div className="flex flex-col gap-4">
+      {removal.dialog}
       <EntryPart {...props} />
       {offerKindsOf(library, audience, form).map((kind) => {
         const mine = form.offers.filter((offer) => offer.kind === kind);
@@ -309,7 +319,12 @@ export function WaysInPart(props: PlanPartProps & { readonly isDefault: boolean 
                         icon="trash"
                         label={t('remove', { name })}
                         onClick={() =>
-                          set({ offers: form.offers.filter((each) => each.uid !== offer.uid) })
+                          removal.ask({
+                            what: { name },
+                            effect: 'publish',
+                            onConfirm: () =>
+                              set({ offers: form.offers.filter((each) => each.uid !== offer.uid) }),
+                          })
                         }
                       />
                     )}

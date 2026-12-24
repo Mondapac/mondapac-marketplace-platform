@@ -14,6 +14,7 @@ import { keepLocal, localKey } from './autosave-model.ts';
 import { linkCount, withLinks } from './links-tab.tsx';
 import { PostEditor } from './post-editor.tsx';
 import type { ApiContent, Finding, PostDetail, Taxonomy } from './types.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -308,6 +309,7 @@ describe('blog editor autosave', () => {
     serve();
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    await agree('Discard');
     expect(window.localStorage.getItem(localKey(POST))).toBeNull();
     expect(screen.getByDisplayValue('Spring pantry')).toBeTruthy();
   });

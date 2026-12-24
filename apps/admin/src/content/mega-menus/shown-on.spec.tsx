@@ -20,6 +20,7 @@ import {
   uuid,
   viewOf,
 } from '../../../test/mega-menus-data.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const MENU = uuid(301);
@@ -126,6 +127,7 @@ describe('the Shown on tab', () => {
     mount();
     fireEvent.click(row('Meat and poultry').getByRole('switch', { name: /Products in this/ }));
     press('Remove 1 missing page');
+    await agree();
     save();
     await expectToast('Pages saved.');
     expect(writes()).toEqual([
@@ -148,6 +150,7 @@ describe('the Shown on tab', () => {
     // Saved: nothing left to save, and the next save goes from the new version.
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Remove Weekend barbecue/ }));
+    await agree();
     save();
     await waitFor(() => expect(writes()).toHaveLength(2));
     expect((writes()[1]![2] as Sent).expectedVersion).toBe(10);
@@ -201,6 +204,7 @@ describe('the Shown on tab', () => {
   it('keeps the edits when another admin saved first, on top of the new list', async () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: /Remove Weekend barbecue/ }));
+    await agree();
     write = () => refused('storefront.conflict');
     call.mockImplementation((method, path, body) =>
       Promise.resolve(

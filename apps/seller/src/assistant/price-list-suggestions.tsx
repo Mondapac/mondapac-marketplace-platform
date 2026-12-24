@@ -590,10 +590,7 @@ export function useStagedSuggestions({
               save: t('staged.save', { count: total }),
               saving: t('staged.saving'),
             }}
-            onDiscard={() => {
-              clear();
-              onDiscard();
-            }}
+            onDiscard={onDiscard}
             aboveBottomBar
           />
         </form>

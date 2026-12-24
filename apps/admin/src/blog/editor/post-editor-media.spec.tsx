@@ -11,6 +11,7 @@ import { callApi, type ApiFailure, type ApiResult } from '../../api/client.ts';
 import { prepareImage } from '../../categories/image-prepare.ts';
 import { PostEditor } from './post-editor.tsx';
 import type { ApiContent, PostDetail, Taxonomy } from './types.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const prepare = vi.mocked(prepareImage);
@@ -243,6 +244,7 @@ describe('blog editor: cover and image blocks', () => {
     await chooseInPicker(1);
     expect(container.querySelector(`img[src="/api/blog/admin/media/${OTHER}/thumb"]`)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove image, Cover image' }));
+    await agree();
     expect(screen.getByText('No image chosen.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove image, Cover image' })).toBeNull();
     // Focus stays in the slot.

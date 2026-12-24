@@ -2,6 +2,7 @@
 
 import { SegmentedControl, IconButton } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import {
   isGroup,
   newGroup,
@@ -37,6 +38,7 @@ export function ConditionTreeEditor({
   readonly onChange: (tree: TreeForm) => void;
 }) {
   const t = useTranslations('memberships.builder');
+  const removal = useConfirmRemove();
   const pieceOf = (key: string) => pieces.find((piece) => piece.key === key);
   const total = tree.items.reduce((sum, item) => sum + (isGroup(item) ? item.items.length : 1), 0);
   const full = total >= max;
@@ -60,6 +62,7 @@ export function ConditionTreeEditor({
 
   return (
     <div className="flex min-w-0 flex-col items-stretch gap-3">
+      {removal.dialog}
       {tree.items.length > 1 ? (
         <div>
           {mode(tree.mode, t('match.label', { name: label }), (next) =>
@@ -98,7 +101,13 @@ export function ConditionTreeEditor({
                 <IconButton
                   icon="trash"
                   label={t('remove', { name })}
-                  onClick={() => drop(index)}
+                  onClick={() =>
+                    removal.ask({
+                      what: { name },
+                      effect: 'publish',
+                      onConfirm: () => drop(index),
+                    })
+                  }
                 />
               )}
             </div>

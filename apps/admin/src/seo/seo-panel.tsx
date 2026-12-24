@@ -20,6 +20,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
@@ -138,6 +139,7 @@ export function SeoPanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
+  const removal = useConfirmRemove();
   const guarded = useGuardedCall();
   // The page saves when either part can be changed; each card follows its own permission.
   const canSave = canEdit || canManage;
@@ -552,7 +554,14 @@ export function SeoPanel({
                   variant="secondary"
                   aria-label={t(`${P}.remove-kind.${kind}`)}
                   onClick={() =>
-                    kind === 'share' ? setDraft({ shareImageId: null }) : setDraft({ iconId: null })
+                    removal.ask({
+                      what: { thing: kind === 'share' ? 'picture' : 'icon' },
+                      effect: 'save',
+                      onConfirm: () =>
+                        kind === 'share'
+                          ? setDraft({ shareImageId: null })
+                          : setDraft({ iconId: null }),
+                    })
                   }
                 >
                   {t(`${P}.remove`)}
@@ -572,6 +581,7 @@ export function SeoPanel({
       overlay={
         <>
           {changeHistory.drawer}
+          {removal.dialog}
           {pageTypes.overlay}
           {history.overlay}
         </>

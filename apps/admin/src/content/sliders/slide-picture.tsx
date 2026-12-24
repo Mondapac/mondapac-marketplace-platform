@@ -3,6 +3,7 @@
 import { Button, Dialog, FileButton, IconChoiceGrid, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type ReactNode } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import type { ImageCrop } from '../../categories/image-prepare.ts';
 import { callApi } from '../../api/client.ts';
 import { TRANSLATION_LANGUAGES_PATH, type TranslationLanguage } from '../../translations/types.ts';
@@ -157,6 +158,7 @@ export function SlidePictureFields({
           focus: CENTRE,
         }) satisfies SlidePicture,
     );
+  const removal = useConfirmRemove();
   const { disabled } = tools;
   const problem = upload.failure ?? errorText(t, errorAt('picture') ?? errorAt('picture.ref'));
 
@@ -183,7 +185,13 @@ export function SlidePictureFields({
             type="button"
             variant="secondary"
             disabled={disabled || upload.busy}
-            onClick={() => onChange(() => null)}
+            onClick={() =>
+              removal.ask({
+                what: { thing: 'picture' },
+                effect: 'publish',
+                onConfirm: () => onChange(() => null),
+              })
+            }
           >
             {t('picture.remove')}
           </Button>
@@ -201,6 +209,7 @@ export function SlidePictureFields({
         </p>
       )}
       {upload.dialog}
+      {removal.dialog}
       {picture === null ? null : (
         <FocusField
           src={tools.pictureUrl(picture.ref)}
@@ -358,6 +367,7 @@ function LanguagePictures({
   const t = useTranslations('content.sliders');
   const upload = useUpload(tools);
   const known = useLanguages();
+  const removal = useConfirmRemove();
   const [picked, setPicked] = useState('');
   const nameOf = (code: string) =>
     known?.find((language) => language.code === code)?.englishName ?? code;
@@ -399,7 +409,12 @@ function LanguagePictures({
               variant="secondary"
               disabled={disabled}
               onClick={() =>
-                onChange((now) => now.filter(({ language }) => language !== entry.language))
+                removal.ask({
+                  what: { name: t('picture.of-language', { language: nameOf(entry.language) }) },
+                  effect: 'publish',
+                  onConfirm: () =>
+                    onChange((now) => now.filter(({ language }) => language !== entry.language)),
+                })
               }
             >
               {t('picture.remove')}
@@ -448,6 +463,7 @@ function LanguagePictures({
         </p>
       )}
       {upload.dialog}
+      {removal.dialog}
     </div>
   );
 }
@@ -468,6 +484,7 @@ function PhonePictureField({
   readonly onChange: (change: (now: SlidePicture | null) => SlidePicture | null) => void;
 }) {
   const t = useTranslations('content.sliders');
+  const removal = useConfirmRemove();
   const upload = useUpload(tools);
   const { phone } = picture;
   const disabled = tools.disabled || upload.busy;
@@ -506,7 +523,13 @@ function PhonePictureField({
             type="button"
             variant="secondary"
             disabled={disabled}
-            onClick={() => setPhone(null)}
+            onClick={() =>
+              removal.ask({
+                what: { thing: 'phone-picture' },
+                effect: 'publish',
+                onConfirm: () => setPhone(null),
+              })
+            }
           >
             {t('picture.phone-remove')}
           </Button>
@@ -523,6 +546,7 @@ function PhonePictureField({
         </p>
       )}
       {upload.dialog}
+      {removal.dialog}
     </div>
   );
 }

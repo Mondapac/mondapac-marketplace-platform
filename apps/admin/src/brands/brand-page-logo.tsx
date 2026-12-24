@@ -2,6 +2,7 @@
 
 import { Button, FileButton, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { BrandHeaderFocus } from './brand-header-focus.tsx';
 import type { BrandTabProps } from './brand-page-fields.ts';
 import { ALT_MAX, IMAGE_ACCEPT, previewUrl, type BrandSlot } from './types.ts';
@@ -27,6 +28,7 @@ export function BrandLogoTab({
 }) {
   const t = useTranslations('brands.page');
   const tf = useTranslations('brands.form');
+  const removal = useConfirmRemove();
 
   const pictureRow = (slot: BrandSlot) => {
     const picture = form[slot];
@@ -78,7 +80,17 @@ export function BrandLogoTab({
                   : t('picture.replace')}
             </FileButton>
             {picture === null ? null : (
-              <Button variant="secondary" disabled={busy} onClick={() => set(slot, null)}>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() =>
+                  removal.ask({
+                    what: { thing: slot },
+                    effect: 'save',
+                    onConfirm: () => set(slot, null),
+                  })
+                }
+              >
                 {t('picture.remove')}
               </Button>
             )}
@@ -95,6 +107,7 @@ export function BrandLogoTab({
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
+      {removal.dialog}
       <div className="flex flex-col gap-4">
         {pictureRow('logo')}
         <TextField

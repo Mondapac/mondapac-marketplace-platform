@@ -4,6 +4,7 @@ import { Banner, Button, Card, PageHeader } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { pageCount, pageOf, type PhotoTable } from './price-list-logic.ts';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 
 // The table the model copied from a seller's picture or PDF (seller assistant phase 4), for the
 // seller to check and correct before anything is matched. Every cell is a plain text field: the
@@ -30,6 +31,7 @@ export function PricePhotoCheck({
   readonly onCancel: () => void;
 }) {
   const t = useTranslations('price-list');
+  const removal = useConfirmRemove();
   const [header, setHeader] = useState<readonly string[]>(table.header);
   const [rows, setRows] = useState<readonly { line: number; cells: readonly string[] }[]>(
     table.rows,
@@ -49,6 +51,7 @@ export function PricePhotoCheck({
 
   return (
     <div className="flex flex-col gap-6">
+      {removal.dialog}
       <PageHeader
         title={t('photo.check-title')}
         actions={
@@ -104,7 +107,14 @@ export function PricePhotoCheck({
                         className="text-sm text-fg underline md:mt-1 md:block"
                         aria-label={t('photo.remove-row-line', { line: row.line })}
                         onClick={() =>
-                          setRows((current) => current.filter((item) => item.line !== row.line))
+                          removal.ask({
+                            what: { name: t('photo.row-name', { line: row.line }) },
+                            effect: 'list',
+                            onConfirm: () =>
+                              setRows((current) =>
+                                current.filter((item) => item.line !== row.line),
+                              ),
+                          })
                         }
                       >
                         {t('photo.remove-row')}

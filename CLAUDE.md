@@ -230,6 +230,12 @@ strategy implementation, not in core logic.
     checkbox. Checkboxes stay only for selecting rows, several choices from one list, and a
     confirmation before a button. Rules and when a toggle saves: docs/design/boolean-controls.md;
     `scripts/check-boolean-controls.mjs` (part of `pnpm boundaries`) enforces it in CI.
+16. Delete and remove ask first (owner decision 2026-12-24): in the admin and seller panels a
+    control that deletes or removes something opens the shared confirmation dialog, which names the
+    thing and says what happens (`ConfirmAction`, `useConfirm`, `useConfirmRemove`), also in a
+    draft and also where Undo exists. Filter chips, small chips and a Save bar's Discard do not ask.
+    Rules: docs/design/delete-confirmation.md; `scripts/check-delete-confirmation.mjs` (part of
+    `pnpm boundaries`) enforces it in CI.
 
 ## Speed mode (owner decision 2026-10-09, overrides the rules it names)
 The owner approved docs/process/speed-mode.md. Until the owner lifts it:

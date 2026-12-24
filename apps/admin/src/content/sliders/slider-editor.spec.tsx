@@ -27,6 +27,7 @@ import {
   uuid,
   viewOf,
 } from '../../../test/sliders-data.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const upload = vi.mocked(uploadLibraryPicture);
@@ -249,6 +250,7 @@ describe('the slides of a slider', () => {
     expect(within(row(HEADLINE)).getByText('Fallback slide')).toBeTruthy();
     const shown = vi.spyOn(toast, 'success');
     act('Remove');
+    await agree();
     expect(screen.queryByRole('button', { name: HEADLINE })).toBeNull();
     const undo = shown.mock.calls[0]![1]!.action!;
     shown.mockRestore();
@@ -435,6 +437,7 @@ describe('the panel of a slide', () => {
     });
     await useCrop();
     fireEvent.click(await dialog().findByRole('button', { name: 'Remove phone picture' }));
+    await agree();
     expect(dialog().getByLabelText('Add phone picture')).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     // The draft is the saved one again: nothing to save.

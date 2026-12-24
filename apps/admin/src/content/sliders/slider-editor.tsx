@@ -14,6 +14,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
@@ -159,6 +160,14 @@ export function SliderEditor({
   const openSlide = (id: string, at?: 'link') => setPanel({ id, link: at === 'link' });
   const add = (slides: readonly Slide[], after?: string) =>
     change((now) => addSlides(now, slides, after));
+  const removal = useConfirmRemove();
+  const askRemove = (slide: Slide) =>
+    removal.ask({
+      what: { name: slideName(slide, draft.slides.indexOf(slide), t) },
+      effect: 'publish',
+      undo: true,
+      onConfirm: () => remove(slide),
+    });
   const remove = (slide: Slide) => {
     const above = draft.slides[draft.slides.findIndex(({ id }) => id === slide.id) - 1]?.id ?? null;
     const wasFallback = draft.fallbackSlideId === slide.id;
@@ -284,6 +293,7 @@ export function SliderEditor({
   return (
     <div className="flex flex-col gap-4">
       {leave}
+      {removal.dialog}
       <div>
         <BackLink href={SLIDERS_PATH} label={t('back')} />
         <PageHeader
@@ -488,7 +498,7 @@ export function SliderEditor({
                     onOpen: openSlide,
                     onSwitch: (slide, on) => void switchSlide(slide.id, on),
                     onDuplicate: (slide) => add([copyOfSlide(slide)], slide.id),
-                    onRemove: remove,
+                    onRemove: askRemove,
                     onFallback: (id) => change((now) => ({ ...now, fallbackSlideId: id })),
                     onOrder: (ids) => change((now) => orderSlides(now, ids)),
                   }}

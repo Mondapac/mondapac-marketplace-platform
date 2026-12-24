@@ -10,6 +10,7 @@ import {
   PageHeader,
   SearchField,
   TextAreaField,
+  useConfirm,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -289,6 +290,7 @@ function ResultView({
   readonly onAgain: () => void;
 }) {
   const t = useTranslations('price-list');
+  const confirm = useConfirm();
   const [status, setStatus] = useState<StatusFilter>('all');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -304,7 +306,7 @@ function ResultView({
     changeSetId: set !== null && !discarded ? set.id : null,
     currency: result.currency,
     csrfToken,
-    onDiscard: () => void discard(),
+    onDiscard: () => askDiscard(),
   });
   const newOffers = useNewOffers({ rows: result.rows, currency: result.currency, csrfToken });
   const shownLines = rows.map((row) => row.line).join(',');
@@ -329,9 +331,18 @@ function ResultView({
       staged.clear();
     } else setDiscardFailed(true);
   }
+  const askDiscard = () =>
+    confirm.ask({
+      title: t('result.discard-title'),
+      body: t('result.discard-body'),
+      confirmLabel: t('result.discard-yes'),
+      cancelLabel: t('result.discard-cancel'),
+      onConfirm: () => void discard(),
+    });
 
   return (
     <div className="flex flex-col gap-6">
+      {confirm.dialog}
       <PageHeader
         title={t('result.title')}
         actions={
@@ -365,7 +376,7 @@ function ResultView({
           <Banner tone="info">
             {t.rich('result.set-none', {
               discard: (chunks) => (
-                <button type="button" className="underline" onClick={() => void discard()}>
+                <button type="button" className="underline" onClick={askDiscard}>
                   {chunks}
                 </button>
               ),
@@ -378,7 +389,7 @@ function ResultView({
           title={t('result.set-title', { count: staged.ready ? staged.staged : set.rows })}
         >
           {staged.loadFailed ? t('result.set-text-failed') : t('result.set-text')}{' '}
-          <button type="button" className="underline" onClick={() => void discard()}>
+          <button type="button" className="underline" onClick={askDiscard}>
             {t('result.set-discard')}
           </button>
           {discardFailed && <span role="alert"> {t('result.set-discard-failed')}</span>}

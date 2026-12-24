@@ -15,6 +15,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { gatewayProblemOf } from '../ai-gateway/errors.ts';
 import { find, historyOf, type GatewaySetting } from '../ai-gateway/types.ts';
@@ -125,6 +126,7 @@ export function AiModelsPanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('ai-models');
+  const removal = useConfirmRemove();
   const guarded = useGuardedCall();
   const sentForReview = useSentForReview();
   const [answer, setAnswer] = useState(initial);
@@ -394,6 +396,7 @@ export function AiModelsPanel({
         banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
       }
     >
+      {removal.dialog}
       <Tabs
         label={t('tabs.label')}
         panelId="ai-models-panel"
@@ -511,10 +514,15 @@ export function AiModelsPanel({
                                   disabled={disabled}
                                   aria-label={t('list.remove', { family })}
                                   onClick={() =>
-                                    setList(
-                                      task,
-                                      list.filter((item) => item !== family),
-                                    )
+                                    removal.ask({
+                                      what: { name: family },
+                                      effect: 'save',
+                                      onConfirm: () =>
+                                        setList(
+                                          task,
+                                          list.filter((item) => item !== family),
+                                        ),
+                                    })
                                   }
                                 >
                                   {t('list.remove-short')}

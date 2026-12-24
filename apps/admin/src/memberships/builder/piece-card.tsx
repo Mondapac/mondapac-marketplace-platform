@@ -2,6 +2,7 @@
 
 import { ActionMenu, Badge, Banner, IconButton } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import type { PieceForm } from './draft-form.ts';
 import { PieceFields, type PartProps } from './piece-fields.tsx';
 import type { Piece } from './types.ts';
@@ -25,12 +26,14 @@ export function PieceCard({
 }) {
   const t = useTranslations('memberships.builder');
   const name = piece?.label ?? form.key;
+  const removal = useConfirmRemove();
   return (
     <div
       role="group"
       aria-label={name}
       className="flex min-w-0 flex-col gap-3 rounded-md border border-line bg-surface p-4"
     >
+      {removal.dialog}
       <div className="flex min-h-(--mp-size-control-sm) items-center gap-2">
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <span className="font-medium wrap-anywhere text-fg">{name}</span>
@@ -39,7 +42,11 @@ export function PieceCard({
           ) : null}
         </span>
         {part.disabled || onRemove === undefined ? null : (
-          <IconButton icon="trash" label={t('remove', { name })} onClick={onRemove} />
+          <IconButton
+            icon="trash"
+            label={t('remove', { name })}
+            onClick={() => removal.ask({ what: { name }, effect: 'publish', onConfirm: onRemove })}
+          />
         )}
       </div>
       {piece === undefined ? (

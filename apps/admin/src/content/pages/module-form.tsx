@@ -3,6 +3,7 @@
 import { Button, FileButton, Icon, IconButton, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { PICTURE_TYPES, uploadLibraryPicture } from '../library-picture.ts';
 import { IMAGE_KEYS } from '../slides/slide-types.ts';
 import { PlanField } from './plan-fields.tsx';
@@ -317,6 +318,7 @@ function Rows({
   const code = ctx.errors.get(pathText(['config', ...path]));
   const id = useId();
   const [openRow, setOpenRow] = useState<number | null>(null);
+  const removal = useConfirmRemove();
   const folds = folded !== undefined && rows.length > 2;
   // A row the API refused is open and stays open until a save passes.
   const refused = (index: number): boolean => {
@@ -340,6 +342,7 @@ function Rows({
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <legend className="mb-1 p-0 text-sm font-medium text-fg">{legend}</legend>
+      {removal.dialog}
       {code === undefined ? null : (
         <p role="alert" className="text-sm text-critical-fg">
           {t(code === 'required' ? 'error.list-required' : 'error.other')}
@@ -386,7 +389,13 @@ function Rows({
                 min={min}
                 name={name(index)}
                 onMove={(by) => move(index, by)}
-                onRemove={() => remove(index)}
+                onRemove={() =>
+                  removal.ask({
+                    what: { name: head === null || head.title === '' ? name(index) : head.title },
+                    effect: 'save',
+                    onConfirm: () => remove(index),
+                  })
+                }
               />
             </div>
             {/* Hidden, not removed: an upload under way keeps its place. */}

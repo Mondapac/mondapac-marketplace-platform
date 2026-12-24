@@ -9,6 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { offerActionErrorOf } from './offer-action-errors.ts';
 import { OfferActions } from './offer-actions.tsx';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const assign = vi.fn();
@@ -61,17 +62,17 @@ describe('OfferActions', () => {
     mount('draft');
     fireEvent.click(screen.getByRole('button', { name: 'Delete offer' }));
     expect(call).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    await agree('Delete offer');
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('DELETE', 'catalog/seller/offers/o1', undefined, 'csrf'),
     );
     expect(await screen.findByText(/Offer deleted/)).toBeTruthy();
   });
 
-  it('cancelling the delete sends nothing', () => {
+  it('cancelling the delete sends nothing', async () => {
     mount('draft');
     fireEvent.click(screen.getByRole('button', { name: 'Delete offer' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await agree('Cancel');
     expect(call).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Delete offer' })).toBeTruthy();
   });

@@ -15,6 +15,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
@@ -248,6 +249,14 @@ export function BrowseMenuEditor({
   };
   const close = () => show(null);
 
+  const removal = useConfirmRemove();
+  const askRemove = (ref: BrowseEntryRef, name: string) =>
+    removal.ask({
+      what: { name },
+      effect: 'publish',
+      undo: true,
+      onConfirm: () => remove(ref, name),
+    });
   const remove = (ref: BrowseEntryRef, name: string) => {
     const before = draft;
     const list: readonly { readonly id: string }[] =
@@ -310,6 +319,7 @@ export function BrowseMenuEditor({
   return (
     <div className="flex flex-col gap-4">
       {leave}
+      {removal.dialog}
       <div>
         <BackLink href={SITE_MENUS_PATH} label={t('back')} />
         <PageHeader
@@ -573,7 +583,7 @@ export function BrowseMenuEditor({
                 errorAt={errorAt({ list: 'shortcuts', id: shortcut.id })}
                 onChange={(next) => change(withShortcut(draft, next))}
                 onMove={(by) => change(movedBy(draft, { list: 'shortcuts', id: shortcut.id }, by))}
-                onRemove={() => remove({ list: 'shortcuts', id: shortcut.id }, nameOf(shortcut))}
+                onRemove={() => askRemove({ list: 'shortcuts', id: shortcut.id }, nameOf(shortcut))}
               />
             </div>
           ) : category !== undefined ? (
@@ -590,7 +600,7 @@ export function BrowseMenuEditor({
                 onChange={(next) => change(withCategory(draft, next))}
                 onMove={(by) => change(movedBy(draft, { list: 'categories', id: category.id }, by))}
                 onRemove={() =>
-                  remove({ list: 'categories', id: category.id }, categoryNameOf(category))
+                  askRemove({ list: 'categories', id: category.id }, categoryNameOf(category))
                 }
               />
             </div>

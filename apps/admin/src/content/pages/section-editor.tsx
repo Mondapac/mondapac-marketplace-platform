@@ -24,6 +24,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { ActionMenu, Badge, Banner, Button, Dialog, Icon, Menu, Switch } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { ModuleRow } from './module-row.tsx';
 import {
   addSection,
@@ -335,6 +336,7 @@ function SectionCard({
   readonly onMoveTo: (id: string) => void;
 }) {
   const t = useTranslations('content.pages.editor.layout');
+  const removal = useConfirmRemove();
   const open = a.openId === section.id;
   const name = section.title ?? t('section-n', { number: index + 1 });
   const occupied = section.columns.some((column) => column.modules.length > 0);
@@ -359,6 +361,7 @@ function SectionCard({
       data-section={section.id}
       aria-label={name}
     >
+      {removal.dialog}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-48">
           <h3 className="flex flex-wrap items-center gap-2 font-medium">
@@ -433,10 +436,16 @@ function SectionCard({
                   disabled: a.busy || occupied,
                   ...(occupied ? { reason: t('remove-section-full') } : {}),
                   onSelect: () =>
-                    set(
-                      removeSection(a.layout, slot.key, index),
-                      t('undo.remove-section', { name }),
-                    ),
+                    removal.ask({
+                      what: { name },
+                      effect: 'publish',
+                      undo: true,
+                      onConfirm: () =>
+                        set(
+                          removeSection(a.layout, slot.key, index),
+                          t('undo.remove-section', { name }),
+                        ),
+                    }),
                 },
               ]}
             />

@@ -4,6 +4,7 @@ import { Banner, Button, Card, TextAreaField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { newChecklistRow, type ChecklistRow } from './activity-form.ts';
 import { CHECKLIST_ITEM_MAX, CHECKLIST_MAX } from './types.ts';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 
 /**
  * The Review checklist card of an activity page (business activities v2, phase 5; design 7.2):
@@ -25,6 +26,7 @@ export function ReviewChecklistCard({
 }) {
   const t = useTranslations('business-activities.page.checklist');
   const tf = useTranslations('business-activities.form');
+  const removal = useConfirmRemove();
   const msg = (code: string | undefined) => (code === undefined ? undefined : tf(`error.${code}`));
   const move = (index: number, by: -1 | 1) => {
     const next = [...rows];
@@ -37,6 +39,7 @@ export function ReviewChecklistCard({
 
   return (
     <Card title={t('title')}>
+      {removal.dialog}
       <p className="m-0 text-sm text-fg-muted">{t('help')}</p>
       {listError === undefined ? null : <Banner tone="critical">{listError}</Banner>}
       {rows.length === 0 ? (
@@ -87,7 +90,14 @@ export function ReviewChecklistCard({
                     variant="secondary"
                     size="sm"
                     aria-label={t('remove', { number: index + 1 })}
-                    onClick={() => onChange(rows.filter((other) => other.key !== row.key))}
+                    onClick={() =>
+                      removal.ask({
+                        what:
+                          row.text.trim() === '' ? { thing: 'item' } : { name: row.text.trim() },
+                        effect: 'save',
+                        onConfirm: () => onChange(rows.filter((other) => other.key !== row.key)),
+                      })
+                    }
                   >
                     {t('remove-short')}
                   </Button>

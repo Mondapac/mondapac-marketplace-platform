@@ -6,6 +6,7 @@ import messages from '../../../messages/en.json';
 import type { ApiResult } from '../../api/client.ts';
 import type { PostDetail } from '../editor/types.ts';
 import { PublishPanel } from './publish-panel.tsx';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.hoisted(() => vi.fn());
 vi.mock('../../step-up/step-up.tsx', () => ({
@@ -111,6 +112,7 @@ describe('admin blog publish panel', () => {
     show(post({ status: 'scheduled', scheduledAt: '2026-11-30T21:00:00.000Z' }));
     expect(screen.getByText(/Goes live at/u)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove schedule' }));
+    await agree('Remove schedule');
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(call).toHaveBeenCalledWith(
       'DELETE',

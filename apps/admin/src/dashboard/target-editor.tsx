@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
+import { Banner, Button, Dialog, TextField, toast, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -116,6 +116,7 @@ function TargetDialog({
   readonly onClose: () => void;
 }) {
   const t = useTranslations('dashboard.kpis.target.editor');
+  const confirm = useConfirm();
   const router = useRouter();
   const sentForReview = useSentForReview();
   const formId = useId();
@@ -217,7 +218,19 @@ function TargetDialog({
             {t('cancel')}
           </Button>
           {hasTarget ? (
-            <Button variant="secondary" onClick={() => void save(true)} disabled={pending}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                confirm.ask({
+                  title: t('clear-title'),
+                  body: t('clear-body'),
+                  confirmLabel: t('clear'),
+                  cancelLabel: t('cancel'),
+                  onConfirm: () => void save(true),
+                })
+              }
+              disabled={pending}
+            >
               {t('clear')}
             </Button>
           ) : null}
@@ -227,6 +240,7 @@ function TargetDialog({
         </>
       }
     >
+      {confirm.dialog}
       <form
         id={formId}
         noValidate

@@ -192,7 +192,7 @@ tag, paging and locale, `posts/:slug`, `events/upcoming`, `taxonomy`, `categorie
   Alt+Up and Alt+Down move the block the focus is in.
 - "+ Add block" sits before the first block, between every two blocks and at the end; typing "/"
   in an empty paragraph opens the block types as a listbox (Esc keeps the text).
-- Delete shows "Block deleted · Undo" and moves the focus to the block before.
+- Delete asks first (`docs/design/delete-confirmation.md`), then shows "Block deleted · Undo" and moves the focus to the block before.
 - Product cards use the shared `ProductPickerField` (up to 12, ordered); the seller card uses
   `StorePickerField` (one). A card block with nothing picked is not saved. The API still refuses
   another seller's products in a seller's post (checks `product-not-own`).

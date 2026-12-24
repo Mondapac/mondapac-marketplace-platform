@@ -432,7 +432,7 @@ function Row({
             <Button variant="secondary" disabled={busy} onClick={() => onMode(null)}>
               {labels.cancel}
             </Button>
-            <Button variant="destructive" loading={busy} onClick={() => void remove()}>
+            <Button variant="destructive-solid" loading={busy} onClick={() => void remove()}>
               {labels.deleteConfirm}
             </Button>
           </div>

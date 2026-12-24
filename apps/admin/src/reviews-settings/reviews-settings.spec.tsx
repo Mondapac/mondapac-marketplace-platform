@@ -25,6 +25,7 @@ import {
   reviewsSettingsOf,
   type ReviewsSettingsAnswer,
 } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const isOn = (el: HTMLElement) => el.getAttribute('aria-checked') === 'true';
 
@@ -462,6 +463,7 @@ describe('ReviewsSettingsPanel', () => {
     const remove = await screen.findByRole('button', { name: 'Remove بد' });
     reply({ ok: true, status: 200, body: { id: word.id } });
     fireEvent.click(remove);
+    await agree('Remove word');
     await expectToast('"بد" removed.', 'success');
     expect(sent()[0]).toEqual([
       'POST',

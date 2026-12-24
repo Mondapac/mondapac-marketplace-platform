@@ -13,6 +13,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { callApi } from '../../api/client.ts';
 import { prepareImage } from '../../categories/image-prepare.ts';
 import { imageProblemOf } from './image-errors.ts';
@@ -70,6 +71,7 @@ export function ImagesSection({
   readonly onImageIds: (ids: string[]) => void;
 }) {
   const t = useTranslations('catalog.productForm.images');
+  const removal = useConfirmRemove();
   const [photos, setPhotos] = useState<readonly ProductImage[]>(library ?? []);
   const [uploading, setUploading] = useState(0);
   const [problems, setProblems] = useState<string[]>([]);
@@ -279,10 +281,15 @@ export function ImagesSection({
         id: 'remove',
         label: t('menu.remove'),
         ...locked,
-        onSelect: () => {
-          onImageIds(draftIds.filter((id) => id !== photo.imageId));
-          setAnnouncement(t('announce.removed'));
-        },
+        onSelect: () =>
+          removal.ask({
+            what: { thing: 'picture' },
+            effect: 'save',
+            onConfirm: () => {
+              onImageIds(draftIds.filter((id) => id !== photo.imageId));
+              setAnnouncement(t('announce.removed'));
+            },
+          }),
       });
     }
     if (photo.studio !== undefined && photo.studio.state !== 'none') {
@@ -399,6 +406,7 @@ export function ImagesSection({
       role="group"
       aria-labelledby="product-images-label"
     >
+      {removal.dialog}
       <span id="product-images-label" className="font-medium">
         {t('label')}
       </span>

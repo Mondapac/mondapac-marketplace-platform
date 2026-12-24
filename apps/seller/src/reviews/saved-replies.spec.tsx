@@ -9,6 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { SavedRepliesButton, SavedReplyPicker } from './saved-replies.tsx';
 import type { ReplyTemplate } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const PATH = 'reviews/seller/reply-templates';
@@ -94,7 +95,9 @@ describe('the saved replies dialog', () => {
     wrap(<SavedRepliesButton csrfToken="csrf" />);
     fireEvent.click(screen.getByRole('button', { name: 'Saved replies' }));
     await waitFor(() => expect(screen.getByText('Thanks')).toBeTruthy());
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete / }));
+    expect(call).not.toHaveBeenCalledWith('DELETE', expect.anything(), undefined, 'csrf');
+    await agree('Delete');
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('DELETE', `${PATH}/${T1}`, undefined, 'csrf'),
     );

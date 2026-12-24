@@ -17,6 +17,7 @@ import {
   trimmedNote,
   useApprovalAction,
 } from '../shared/review-note.tsx';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import {
   checkForm,
   moved,
@@ -75,6 +76,7 @@ export function ModelFormCard({
   readonly onCancel: () => void;
 }) {
   const t = useTranslations();
+  const removal = useConfirmRemove();
   const actionLabel = useApprovalAction();
   const [form, setForm] = useState(initial);
   const [invalid, setInvalid] = useState<readonly FormField[]>([]);
@@ -179,6 +181,7 @@ export function ModelFormCard({
 
   return (
     <div ref={root} tabIndex={-1} className="scroll-mt-4 outline-none">
+      {removal.dialog}
       <form ref={formRef} onSubmit={submit} noValidate>
         <SettingsSection title={title}>
           {activeNote === null ? null : (
@@ -271,13 +274,19 @@ export function ModelFormCard({
                       <Button
                         variant="secondary"
                         aria-label={t(`${P}.order.remove`, { fleet: nameOf(fleet) })}
-                        onClick={() => {
-                          setForm((current) => ({
-                            ...current,
-                            order: current.order.filter((code) => code !== fleet),
-                          }));
-                          setAnnounce(t(`${P}.order.removed`, { fleet: nameOf(fleet) }));
-                        }}
+                        onClick={() =>
+                          removal.ask({
+                            what: { name: nameOf(fleet) },
+                            effect: 'save',
+                            onConfirm: () => {
+                              setForm((current) => ({
+                                ...current,
+                                order: current.order.filter((code) => code !== fleet),
+                              }));
+                              setAnnounce(t(`${P}.order.removed`, { fleet: nameOf(fleet) }));
+                            },
+                          })
+                        }
                       >
                         {t(`${P}.order.remove-short`)}
                       </Button>

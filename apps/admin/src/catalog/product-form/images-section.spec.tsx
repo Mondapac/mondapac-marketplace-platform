@@ -11,6 +11,7 @@ import { callApi } from '../../api/client.ts';
 import { prepareImage } from '../../categories/image-prepare.ts';
 import { ImagesSection, MAX_IMAGES, moved } from './images-section.tsx';
 import type { ProductImage } from './types.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const prepare = vi.mocked(prepareImage);
@@ -148,10 +149,11 @@ describe('the images field', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
-  it('removes an image from the product and adds a library photo back', () => {
+  it('removes an image from the product and adds a library photo back', async () => {
     mount([A, B], [A.imageId]);
     openMenu(1);
     pick('Remove from product');
+    await agree();
     expect(onImageIds).toHaveBeenLastCalledWith([]);
     openMenu(2);
     pick('Add to product');

@@ -583,7 +583,11 @@ export function RemoveDialog({
           <Button ref={cancel} variant="secondary" onClick={onClose} disabled={busy}>
             {t('cancel')}
           </Button>
-          <Button onClick={() => void run()} disabled={busy || rows.length === 0}>
+          <Button
+            variant="destructive-solid"
+            onClick={() => void run()}
+            disabled={busy || rows.length === 0}
+          >
             {busy ? t('working') : t('confirm', { count: rows.length })}
           </Button>
         </>

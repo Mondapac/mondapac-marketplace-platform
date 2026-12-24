@@ -30,6 +30,7 @@ import type {
   CertificateSummary,
   CertificateTypeOption,
 } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const post = vi.mocked(postWithProgress);
@@ -258,10 +259,12 @@ describe('Documents card', () => {
     expect(screen.getByText("You've added the most files allowed.")).toBeTruthy();
   });
 
-  it('removes a stored file on the server', async () => {
+  it('asks, then removes a stored file on the server', async () => {
     call.mockResolvedValue({ ok: true, status: 200, body: { removed: true } });
     card([doc(D1, 1)]);
     fireEvent.click(screen.getByRole('button', { name: 'Remove Page 1' }));
+    expect(call).not.toHaveBeenCalled();
+    await agree();
     await waitFor(() => expect(screen.queryByText('Page 1')).toBeNull());
     expect(call).toHaveBeenCalledWith(
       'DELETE',

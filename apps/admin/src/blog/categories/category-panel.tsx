@@ -389,6 +389,7 @@ export function CategoryPanel({
                 <fieldset className="flex flex-col gap-2">
                   <legend className="mb-2 text-sm font-medium">{t('panel.cover')}</legend>
                   <ImageChooser
+                    effect="save"
                     imageId={form.coverImageId}
                     onChange={(id) => setForm({ ...form, coverImageId: id })}
                     disabled={!editable || saving}

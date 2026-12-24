@@ -14,6 +14,7 @@ import { callApi } from '../../api/client.ts';
 import { answerOf, viewOf } from '../../../test/site-menus-data.ts';
 import { LeftMenuEditor } from './left-menu-editor.tsx';
 import type { LeftMenuDocument, LeftMenuView } from './site-menu-types.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const ok = (body: unknown) => ({ ok: true as const, status: 200, body });
@@ -137,6 +138,7 @@ describe('the left menu editor', () => {
     mount();
     await ready();
     press('Remove');
+    await agree();
     expect(itemsCard(4)).toBeTruthy();
     await expectToast('Offers removed.');
     // A change made after the removal is kept when the link comes back.

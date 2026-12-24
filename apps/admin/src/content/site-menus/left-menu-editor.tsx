@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
@@ -208,6 +209,7 @@ export function LeftMenuEditor({
   };
   const close = () => show(null);
 
+  const removal = useConfirmRemove();
   const remove = (id: string) => {
     const before = draft;
     const at = before.items.findIndex((entry) => entry.id === id);
@@ -247,6 +249,7 @@ export function LeftMenuEditor({
   return (
     <div className="flex flex-col gap-4">
       {leave}
+      {removal.dialog}
       <div>
         <BackLink href={SITE_MENUS_PATH} label={t('back')} />
         <PageHeader
@@ -451,7 +454,14 @@ export function LeftMenuEditor({
                   })
                 }
                 onMove={(by) => change(movedBy(draft, item.id, by))}
-                onRemove={() => remove(item.id)}
+                onRemove={() =>
+                  removal.ask({
+                    what: { name: nameOf(item) },
+                    effect: 'publish',
+                    undo: true,
+                    onConfirm: () => remove(item.id),
+                  })
+                }
               />
             </div>
           )}

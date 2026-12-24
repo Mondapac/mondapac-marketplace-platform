@@ -23,6 +23,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Badge, IconButton, ListThumb, type SearchSelectOption } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useConfirmRemove, type Removal } from '../confirm-remove.tsx';
 import { DragHandle } from '../../attributes/feature-set-dnd.tsx';
 
 type Control = 'up' | 'down' | 'remove' | 'drag';
@@ -48,6 +49,9 @@ export interface RowLooks {
   readonly removable?: boolean;
 }
 
+/** Asks before a row leaves (docs/design/delete-confirmation.md); a plain picker does not ask. */
+type ConfirmRemoval = Removal['effect'];
+
 /** Rows move up and down only. */
 const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
@@ -64,6 +68,7 @@ export function PickedList({
   disabled,
   onChange,
   emptyFocus,
+  confirmRemoval,
   ...looks
 }: RowLooks & {
   readonly rows: readonly SearchSelectOption[];
@@ -72,9 +77,12 @@ export function PickedList({
   readonly onChange: (ids: string[]) => void;
   /** Takes the focus when the last row is removed. */
   readonly emptyFocus: RefObject<HTMLElement | null>;
+  /** Set where a row holds work of its own (a link with its label, a column): Remove asks first. */
+  readonly confirmRemoval?: ConfirmRemoval;
 }) {
   const t = useTranslations('picker');
   const dndId = useId();
+  const removal = useConfirmRemove();
   const cards = looks.layout === 'cards';
   const list = useRef<HTMLOListElement>(null);
   const [said, setSaid] = useState('');
@@ -139,6 +147,19 @@ export function PickedList({
     onChange(ids.filter((id) => id !== row.value));
   };
 
+  const askRemove = (index: number) => {
+    const row = rows[index];
+    if (row === undefined) return;
+    if (confirmRemoval === undefined) remove(index);
+    else {
+      removal.ask({
+        what: { name: row.label },
+        effect: confirmRemoval,
+        onConfirm: () => remove(index),
+      });
+    }
+  };
+
   const nameOf = (id: unknown) => rows.find((row) => row.value === id)?.label ?? '';
   const placeOf = (id: unknown) => ids.indexOf(String(id)) + 1;
   const announcements: Announcements = {
@@ -160,6 +181,7 @@ export function PickedList({
 
   return (
     <>
+      {removal.dialog}
       {rows.length === 0 ? (
         <p className="m-0 text-sm text-fg-muted">{t('empty')}</p>
       ) : (
@@ -203,7 +225,7 @@ export function PickedList({
                   ordered={ordered}
                   disabled={disabled}
                   onMove={(by) => move(index, by)}
-                  onRemove={() => remove(index)}
+                  onRemove={() => askRemove(index)}
                 />
               ))}
             </ol>
