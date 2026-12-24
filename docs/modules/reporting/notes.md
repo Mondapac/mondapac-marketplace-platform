@@ -105,8 +105,8 @@ All rule `system`, not exposed over HTTP; ids and money only (no name, address, 
   included) per seller-order call, one of the refunds and one of their orders per refund call
   (Mojtaba, PR 10 finding 2).
 - The changes scans walk `seller_orders` and `refunds` by `(market_id, id)` and filter each row: no
-  index answers an OR of eight instants, one of them on the order (acceptance, courier booking and
-  the seller order's own cancellation joined for the delivery costs, PR 1.3). Correct for the backfill and cheap
+  index answers an OR of nine instants, one on the order and one on the refunds (acceptance, courier
+  booking, the seller order's own cancellation and a failed refund joined for the delivery costs, PR 1.3). Correct for the backfill and cheap
   at launch volume. Trigger: when `ordering.seller_orders` passes about 200k rows of a Market, or a
   nightly run takes more than 2 s, run one keyset query per instant (cancellations by the ids of the
   orders cancelled in the window), merge them in memory, and add the partial indexes
@@ -174,7 +174,11 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   refund event and the reconcile cover them). A fleet fee has no event
   (FE-20261224-delivery-costs-fleet-fee-event).
 - **Older reads never win**: `read_at` is taken before the first owner is asked, and a write leaves a
-  row with a later `read_at` alone. There is no rollup, so the units are READ COMMITTED.
+  row with a later `read_at` alone. There is no rollup, so the units are READ COMMITTED. `read_at`
+  is the clock of the process: between two worker instances whose clocks differ, an older read can
+  win by that difference, until the next event or the reconcile.
+- **A refund that fails** has no event, and it opens a part again that a pending full refund had
+  closed. Ordering's change window names that seller order, so the reconcile corrects the row.
 - **Region**: shipping removes a quote (and its postcode) after a day, so a known region is kept, and
   an unknown one is filled from `reporting.seller_orders`. An older delivery can stay unknown.
 - **Reconcile**: `reporting.reconcile-delivery-costs` (daily): what ordering, shipping and the refunds
@@ -184,6 +188,8 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   100 or 60 s a run), progress kind `delivery-costs` with a window end of its own. To run it again,
   delete that Market's `delivery-costs` row of `reporting.backfill_progress` as the migration role.
   The report is complete for the past once `finished_at` is set.
+- `buyer_paid_amount` has no floor on purpose: a refund above what was paid is wrong data at its
+  owner, and it must show here instead of being cut to 0.
 - A delivery in another currency than the Market's, a negative amount or a changed identity is
   refused, logged by id and passed over by the reconcile and the backfill.
 

@@ -218,7 +218,8 @@ export interface OrderingReportingFacade {
 
   /**
    * The seller orders whose payment, acceptance, own or whole-order cancellation, ready, courier
-   * booking, shipment or delivery falls in the window, by seller order id after `after`, at most `limit` (1 to {@link MAX_REPORT_CHANGES}).
+   * booking, shipment, delivery or failed refund falls in the window, by seller order id after
+   * `after`, at most `limit` (1 to {@link MAX_REPORT_CHANGES}).
    */
   sellerOrdersChanged(
     context: CallContext,

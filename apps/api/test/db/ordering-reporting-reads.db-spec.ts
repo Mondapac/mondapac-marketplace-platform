@@ -665,6 +665,35 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(await changedAt(8)).toBe(false);
   });
 
+  it('sees the seller order of a refund that failed, which closes it no longer', async () => {
+    const o = await paidOrder(ids.next<'Seller'>(), undefined, { quote: quoteOf() });
+    clock.advance(Temporal.Duration.from({ minutes: 10 }));
+    const from = clock.now();
+    const seen = async () => {
+      const page = await new SellerOrdersChangedQuery(gate, changesDeps()).execute(system, {
+        window: { from, to: from.add({ minutes: 1 }) },
+        after: null,
+        limit: 500,
+      });
+      if (!page.ok) throw new Error(page.error.code);
+      return page.value.items.some((item) => item.sellerOrderId === o.sellerOrderId);
+    };
+    expect(await seen()).toBe(false);
+    gateway.refundAnswers = 'failed';
+    const result = await new AdminRefundOrder(gate, deps).execute(admin, {
+      orderId: o.orderId,
+      sellerOrderId: o.sellerOrderId,
+      lines: [{ orderLineId: o.lineId, quantity: 3 }],
+      shippingAmount: String(fullPrice),
+      reason: 'damaged',
+    });
+    expect(result.ok ? 'taken' : result.error.code).toBe('ordering.refund-rejected');
+    expect(await seen()).toBe(true);
+    expect(await factsOf([o.sellerOrderId])).toMatchObject([
+      { refunded: 0n, refundedInFull: false },
+    ]);
+  });
+
   it('pages the seller orders and refunds of a window by id, and nothing of another Market', async () => {
     const from = clock.now();
     const sellerId = ids.next<'Seller'>();

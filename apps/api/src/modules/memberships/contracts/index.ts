@@ -15,6 +15,7 @@ export {
 } from './memberships-privacy.facade';
 export {
   MEMBERSHIPS_PERMISSIONS,
+  MEMBERSHIPS_PLAN_DRAFT,
   MEMBERSHIPS_PLAN_MANAGE,
   MEMBERSHIPS_PLAN_VIEW,
 } from './permissions';

@@ -51,7 +51,7 @@ export async function publishBenefits(
 ): Promise<number | null> {
   // Offers are fixed with their version and this path cannot carry them over. No seller plan has
   // one before phase 5, when today's page is gone (build PR 0.4).
-  if (live.version.hasOffers) return null;
+  if (live.version.offers.length > 0) return null;
   const number = live.version.number + 1;
   const added = await deps.planBuilder.addPublishedVersion(market, {
     id: deps.ids.next<'MembershipPlanVersion'>(),

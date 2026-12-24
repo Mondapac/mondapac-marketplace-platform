@@ -14,8 +14,8 @@ import {
 
 /**
  * `ordering.seller-orders-changed`: the seller orders whose payment, acceptance, own or
- * whole-order cancellation, ready, courier booking, shipment or delivery falls in a window, for reporting's nightly reconcile and history backfill
- * (dashboards upgrade phase 3). Rule `system`. Ids only.
+ * whole-order cancellation, ready, courier booking, shipment, delivery or failed refund falls in a
+ * window, for reporting's nightly reconcile and history backfill (dashboards upgrade phase 3). Rule `system`. Ids only.
  */
 export class SellerOrdersChangedQuery extends UseCase<
   ChangesInput,

@@ -13,7 +13,7 @@ import type {
 export interface ReportingChangesReader {
   /**
    * Seller orders paid, accepted, ready, booked with a courier, shipped, delivered or cancelled
-   * (alone or with their whole order) in the window.
+   * (alone or with their whole order), or given a refund back that failed, in the window.
    */
   sellerOrdersChanged(
     market: MarketContext,

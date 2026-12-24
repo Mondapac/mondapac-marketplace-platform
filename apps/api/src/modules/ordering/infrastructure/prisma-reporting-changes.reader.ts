@@ -46,6 +46,10 @@ export class PrismaReportingChangesReader implements ReportingChangesReader {
           { deliveredAt: within },
           { cancelledAt: within },
           { order: { marketId: market.marketId, cancelledAt: within } },
+          // A refund that failed gives its money back, so a part refunded in full is open again.
+          {
+            refunds: { some: { marketId: market.marketId, state: 'failed', settledAt: within } },
+          },
         ],
       },
       orderBy: { id: 'asc' },

@@ -2,10 +2,10 @@
   "id": "FE-20261203-popup-area-validation",
   "area": "storefront",
   "title": "اعتبارسنجی وجود ناحیه در popup",
-  "desc": "ناحیه‌های هدف هنگام تأیید با ServiceArea سنجیده شوند.",
+  "desc": "ناحیه‌های هدف هنگام تأیید با ServiceArea سنجیده شوند. در ۲۴ دسامبر ۲۰۲۶ با ارتقای popup PR 4.2 (PR 2210) ساخته شد: تأیید popup ناحیه‌ای را که Market ندارد با storefront.popup-target-invalid رد می‌کند، و اگر ناحیه‌ها خوانده نشوند هم رد می‌شود.",
   "src": "docs/modules/storefront/storefront.md (Promotional popups)",
   "date": "2026-12-03",
   "trig": "پس از PR 1b",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

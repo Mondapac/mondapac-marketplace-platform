@@ -653,6 +653,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX product_reviews_public_list_idx ON reviews.product_reviews USING btree (market_id, product_id, published_at DESC, id DESC) WHERE (status = 'published'::text)",
   'reviews.product_reviews_public_list_rating_idx':
     "CREATE INDEX product_reviews_public_list_rating_idx ON reviews.product_reviews USING btree (market_id, product_id, rating, published_at DESC, id DESC) WHERE (status = 'published'::text)",
+  // Reporting: the deliveries with a result (the biggest losses first), and the few whose cost is
+  // still open, which the nightly reconcile reads again (delivery cost report, PR 1.3).
+  'reporting.delivery_costs_market_id_result_amount_seller_order_id_idx':
+    'CREATE INDEX delivery_costs_market_id_result_amount_seller_order_id_idx ON reporting.delivery_costs USING btree (market_id, result_amount, seller_order_id) WHERE (result_amount IS NOT NULL)',
+  'reporting.delivery_costs_market_id_seller_order_id_unsettled_idx':
+    "CREATE INDEX delivery_costs_market_id_seller_order_id_unsettled_idx ON reporting.delivery_costs USING btree (market_id, seller_order_id) WHERE ((cost_status)::text = ANY ((ARRAY['unknown'::character varying, 'waiting'::character varying])::text[]))",
   // The admin dashboard's review counts (dashboards v2, phase 2) read the Market's published reviews by time.
   'reviews.product_reviews_market_published_idx':
     "CREATE INDEX product_reviews_market_published_idx ON reviews.product_reviews USING btree (market_id, published_at) WHERE (status = 'published'::text)",
