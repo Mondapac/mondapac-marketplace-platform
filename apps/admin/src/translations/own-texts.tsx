@@ -114,7 +114,7 @@ export function useOwnTextTranslations(texts: OwnTexts, enabled: boolean) {
               language: language.code,
               area,
               search: prefix,
-              pageSize: '10',
+              pageSize: String(Math.max(10, kinds.length)),
             }).toString()}`,
           ),
         ),

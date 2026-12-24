@@ -134,9 +134,10 @@ describe('the popup of a page', () => {
     ]);
     expect(english.popups[0]).toMatchObject({ offerText: popup.offerText, terms: popup.terms });
     expect(plain(persian.popups[0]!.offerText!)).toBe('A$10 تخفیف');
-    // Untranslated words of the site stay English; no condition is ever left out.
+    // Untranslated words of the site stay English; no condition is ever left out, and the last
+    // day is the 31st (it ends at midnight in Brisbane).
     expect(plain(persian.popups[0]!.terms!)).toMatch(
-      /^First order only · حداقل خرید A\$35 · تا .*2026.*\.$/u,
+      /^First order only · حداقل خرید A\$35 · تا .*\b31\b.*2026.*\.$/u,
     );
   });
 
@@ -154,10 +155,27 @@ describe('the popup of a page', () => {
     expect(persian.popups[0]?.offerText).not.toBe(popup.offerText);
   });
 
-  it('takes a translation twice as long as the English limit, and nothing longer', () => {
-    const read = (headline: string) => popupAnswerOf({ popups: [{ ...popup, headline }] }, null);
-    expect(read('ا'.repeat(120)).popups).toHaveLength(1);
-    expect(read('ا'.repeat(121)).popups).toHaveLength(0);
+  it.each([
+    ['headline', 60],
+    ['ctaLabel', 24],
+    ['dismissLabel', 24],
+    ['eyebrow', 40],
+    ['body', 160],
+  ])('takes a %s twice as long as the English limit, and nothing longer', (part, max) => {
+    const read = (text: string) =>
+      popupAnswerOf({ popups: [{ ...popup, [part]: text }] }, null).popups;
+    expect(read('ا'.repeat(max * 2))).toHaveLength(1);
+    expect(read('ا'.repeat(max * 2 + 1))).toHaveLength(0);
+  });
+
+  it('takes a picture description twice as long as the English limit, and nothing longer', () => {
+    const read = (alt: string) =>
+      popupAnswerOf(
+        { popups: [{ ...popup, image: { key: 'fruits', alt, decorative: false } }] },
+        null,
+      ).popups;
+    expect(read('ا'.repeat(320))).toHaveLength(1);
+    expect(read('ا'.repeat(321))).toHaveLength(0);
   });
 });
 
@@ -187,8 +205,7 @@ describe('a picture-only popup', () => {
 });
 
 describe('the words of an offer in another language', () => {
-  it('has the API text of an English page, condition for condition', () => {
-    // The same wording in English, by the language that has no translation yet.
+  it('states every condition the API states, in a language without a translation yet', () => {
     const text = wordOfferIn('de', words('de', en));
     expect(
       text({
