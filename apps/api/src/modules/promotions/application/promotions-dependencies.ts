@@ -28,6 +28,9 @@ import type { PromotionsPolicy } from './ports/promotions-policy';
 import type { ReviewQueueRepository } from './ports/review-queue.repository';
 import type { SellerActivity } from './ports/seller-activity';
 import type { SellerCatalogue } from './ports/seller-catalogue';
+import type { SellerNames } from './ports/seller-names';
+import type { SheetWriter } from '../../../platform/list-export';
+import type { PermissionProbe } from '../../../platform/list-query';
 import type { SellerCommission } from './ports/seller-commission';
 import type {
   FirstOrderSettingsRepository,
@@ -83,4 +86,13 @@ export interface PromotionsDependencies {
   readonly actors: ChangeActorSource;
   readonly ids: IdGenerator;
   readonly clock: Clock;
+}
+
+/** What the admin super list needs beside the shared ports. */
+export interface PromotionListDependencies extends PromotionsDependencies {
+  /** The store names of the sellers that own a promotion. */
+  readonly sellerNames: SellerNames;
+  /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
+  readonly manageProbe: PermissionProbe;
+  readonly sheetWriter: SheetWriter;
 }

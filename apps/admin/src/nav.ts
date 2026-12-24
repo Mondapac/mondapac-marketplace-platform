@@ -20,7 +20,7 @@ export const adminNav: NavConfig = {
     { id: 'catalogue', labelKey: 'nav.group.catalogue', icon: 'package' },
     { id: 'sellers', labelKey: 'nav.group.sellers', icon: 'store' },
     { id: 'customers', labelKey: 'nav.group.customers', icon: 'users' },
-    // Marketing holds Promotions once its list page ships (PF2); the group has no item until then.
+    // Marketing: a page per subject (marketing plan), Promotions first.
     { id: 'marketing', labelKey: 'nav.group.marketing', icon: 'tag' },
     { id: 'accounting', labelKey: 'nav.group.accounting', icon: 'wallet' },
     // The plan builder (membership plan phase 0): the buyer club and the seller plans.
@@ -280,6 +280,15 @@ export const adminNav: NavConfig = {
       href: '/reviews/moderation',
       group: 'customers',
       anyOf: ['reviews.moderation.queue'],
+    },
+    {
+      // Marketing plan PR 0.3. Coupons, referrals and campaigns follow as pages of their own.
+      id: 'promotions',
+      icon: 'tag',
+      labelKey: 'nav.promotions',
+      href: '/promotions',
+      group: 'marketing',
+      anyOf: ['promotions.promotion.view'],
     },
     {
       id: 'payouts',

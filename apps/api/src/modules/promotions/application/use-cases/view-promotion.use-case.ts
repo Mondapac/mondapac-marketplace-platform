@@ -3,13 +3,15 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
 import type { PromotionsFailure } from '../failures';
 import { viewOne } from '../read-flow';
-import type { PromotionView } from '../views';
-import type { PromotionsDependencies } from '../promotions-dependencies';
+import type { PromotionDetailView } from '../views';
+import type { PromotionListDependencies } from '../promotions-dependencies';
+
+export type { PromotionDetailView } from '../views';
 
 /** `promotions.view-promotion`: one promotion with its terms, budget and the money used. */
 export class ViewPromotion extends UseCase<
   { readonly promotionId?: unknown },
-  PromotionView,
+  PromotionDetailView,
   PromotionsFailure
 > {
   static override readonly access: AccessDeclaration = {
@@ -19,7 +21,7 @@ export class ViewPromotion extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: PromotionsDependencies,
+    private readonly deps: PromotionListDependencies,
   ) {
     super(gate);
   }
@@ -27,7 +29,7 @@ export class ViewPromotion extends UseCase<
   protected handle(
     context: CallContext,
     input: { readonly promotionId?: unknown },
-  ): Promise<Result<PromotionView, PromotionsFailure>> {
+  ): Promise<Result<PromotionDetailView, PromotionsFailure>> {
     return viewOne(this.deps, context, input);
   }
 }

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-credits-sellers-super-lists",
+  "area": "admin",
+  "title": "Super lists for a promotion's credits and sellers",
+  "desc": "The Credits tab pages with Show older and the Sellers tab shows every seller of a shared campaign. Both can pass 50 rows and must then be super lists (CLAUDE.md rule 14); the credits and campaign-sellers routes need search, filters, counts and an export first.",
+  "src": "Marketing plan PR 0.3",
+  "date": "2026-12-24",
+  "trig": "Before referral, cashback or shared campaigns go live in a Market (they are off until the GST ruling)",
+  "prio": "پایین",
+  "status": "موکول"
+}

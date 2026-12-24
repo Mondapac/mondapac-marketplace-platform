@@ -1,0 +1,57 @@
+import { LISTS_AUDIT_LIST_KEYS } from '../../../lists/domain/audit';
+import {
+  PROMOTIONS_PROMOTION_MANAGE,
+  PROMOTIONS_PROMOTION_VIEW,
+} from '../../contracts/permissions';
+import { ListAdminPromotions } from '../use-cases/list-admin-promotions.use-case';
+import { PROMOTIONS_LISTS } from './list-definitions';
+
+// The saved-filter document of the admin Promotions list: closed, versioned, read by the list's own
+// reader and guarded by the key of the list.
+
+const LIST = PROMOTIONS_LISTS[0]!;
+const SAVED = { v: 1, view: 'all', sort: 'created', direction: 'desc' };
+
+describe('the saved filters of the Promotions list', () => {
+  it('are guarded by the key the list checks, shared with the manage key, and in the audit words', () => {
+    expect(LIST).toMatchObject({
+      listKey: 'admin.promotions.promotions',
+      population: 'admin',
+      viewKey: PROMOTIONS_PROMOTION_VIEW.key,
+      shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+    });
+    expect(ListAdminPromotions.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [LIST.viewKey],
+    });
+    expect(LISTS_AUDIT_LIST_KEYS as readonly string[]).toContain(LIST.listKey);
+  });
+
+  it('keep a document the list accepts', () => {
+    const saved = {
+      ...SAVED,
+      view: 'active',
+      q: 'cart',
+      filters: {
+        type: 'CART_CODE',
+        owner: 'PLATFORM',
+        funding: 'PLATFORM',
+        status: 'ACTIVE',
+        budget: 'warning',
+      },
+      sort: 'ends',
+      direction: 'asc',
+    };
+    expect(LIST.parsePayload(saved)).toEqual({ ok: true, value: saved });
+  });
+
+  it.each([
+    [{ ...SAVED, view: 'soon' }, 'payload.view'],
+    [{ ...SAVED, sort: 'money' }, 'payload.sort'],
+    [{ ...SAVED, filters: { type: 'X' } }, 'payload.filters.type'],
+    [{ ...SAVED, filters: { budget: 'low' } }, 'payload.filters.budget'],
+    [{ ...SAVED, filters: { page: '2' } }, 'payload.filters.page'],
+  ])('refuse %j', (payload, path) => {
+    expect(LIST.parsePayload(payload)).toMatchObject({ ok: false, error: { fields: [{ path }] } });
+  });
+});
