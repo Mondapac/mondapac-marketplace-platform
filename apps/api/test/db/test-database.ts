@@ -106,7 +106,11 @@ function exported(
     | 'TEST_ABANDONED_CARTS_OWNER_DATABASE_URL'
     | 'TEST_FEATURE_SET_CREATE_DATABASE_URL'
     | 'TEST_PRODUCT_PAIRS_DATABASE_URL'
-    | 'TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL',
+    | 'TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL'
+    | 'TEST_PROMOTIONS_CORE_DATABASE_URL'
+    | 'TEST_PROMOTIONS_CORE_OWNER_DATABASE_URL'
+    | 'TEST_PROMOTIONS_REDEMPTIONS_DATABASE_URL'
+    | 'TEST_PROMOTIONS_REDEMPTIONS_OWNER_DATABASE_URL',
 ): string {
   const url = process.env[name];
   if (!url) {
@@ -582,4 +586,28 @@ export function productPairsTestDatabaseUrl(): string {
 
 export function productPairsOwnerTestDatabaseUrl(): string {
   return exported('TEST_PRODUCT_PAIRS_OWNER_DATABASE_URL');
+}
+
+/**
+ * The copy that promotions-core.db-spec.ts starts automatic discounts and probes the owner's
+ * TRUNCATE ... CASCADE on (global-setup.ts), as the application login and as its owner.
+ */
+export function promotionsCoreTestDatabaseUrl(): string {
+  return exported('TEST_PROMOTIONS_CORE_DATABASE_URL');
+}
+
+export function promotionsCoreOwnerTestDatabaseUrl(): string {
+  return exported('TEST_PROMOTIONS_CORE_OWNER_DATABASE_URL');
+}
+
+/**
+ * The copy that promotions-redemptions.db-spec.ts prices and redeems its orders on (global-setup.ts),
+ * as the application login and as its owner: no other file's discount goes live between the two.
+ */
+export function promotionsRedemptionsTestDatabaseUrl(): string {
+  return exported('TEST_PROMOTIONS_REDEMPTIONS_DATABASE_URL');
+}
+
+export function promotionsRedemptionsOwnerTestDatabaseUrl(): string {
+  return exported('TEST_PROMOTIONS_REDEMPTIONS_OWNER_DATABASE_URL');
 }

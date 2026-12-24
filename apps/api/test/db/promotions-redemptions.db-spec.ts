@@ -63,7 +63,10 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import {
+  promotionsRedemptionsOwnerTestDatabaseUrl,
+  promotionsRedemptionsTestDatabaseUrl,
+} from './test-database';
 
 // Package T2 on the real stores in both Market fixtures: two orders racing for one single-use code
 // or the last units of a flash sale (one wins, the other gets the fresh quote and nothing is
@@ -114,9 +117,9 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
   let deps: PromotionsDependencies;
 
   beforeAll(async () => {
-    db = createPersistence();
-    sql = new Client({ connectionString: testDatabaseUrl() });
-    owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    db = createPersistence({ databaseUrl: promotionsRedemptionsTestDatabaseUrl() });
+    sql = new Client({ connectionString: promotionsRedemptionsTestDatabaseUrl() });
+    owner = new Client({ connectionString: promotionsRedemptionsOwnerTestDatabaseUrl() });
     await sql.connect();
     await owner.connect();
     const activity = new FakeSellerActivity();
