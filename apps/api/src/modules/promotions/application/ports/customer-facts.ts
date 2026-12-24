@@ -37,9 +37,10 @@ export const STORE_FOLLOWS = Symbol('PROMOTIONS_STORE_FOLLOWS');
 
 /**
  * Whether a customer is in one of the Market's manual customer groups, for the customer-group
- * discount of the manual-group segment. On `customers`' read facade (customers phase 2): the quote
- * asks as the Market's system actor. Any other caller, a refusal, an unknown or archived group is
- * "unknown" or "no": the discount is not offered (fail closed).
+ * discount of the manual-group segment. On `customers`' read facade (customers phase 2): checkout
+ * asks as the buyer about their own account, a system quote as the Market's system actor. Any other
+ * caller, a refusal, an unknown or archived group is "unknown" or "no": the discount is not offered
+ * (fail closed). The answer stays on the server: a buyer is never told which group they are in.
  */
 export interface CustomerGroupMembership {
   isMember(
@@ -54,8 +55,9 @@ export const CUSTOMER_GROUP_MEMBERSHIP = Symbol('PROMOTIONS_CUSTOMER_GROUP_MEMBE
 /**
  * The seller whose exclusive customer the account is at `at` (the customer joined through the
  * seller's invite link; customers phase 4a), for a seller's exclusive-customer discount. On
- * `customers`' read facade: the quote asks as the Market's system actor. Any other caller and any
- * failure is "unknown": the discount is not offered (fail closed).
+ * `customers`' facades: checkout asks as the buyer about their own account, a system quote as the
+ * Market's system actor. Any other caller and any failure is "unknown": the discount is not offered
+ * (fail closed).
  */
 export interface ExclusiveCustomers {
   exclusiveSellerOf(

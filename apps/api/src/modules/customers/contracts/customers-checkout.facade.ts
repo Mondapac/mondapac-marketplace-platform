@@ -38,7 +38,7 @@ export interface CustomersCheckoutFacade {
   /**
    * The seller whose exclusive customer the signed-in customer is now (an active attribution), or
    * null; customers phase 4b. Customer only, the session's own account. A failure means "not
-   * exclusive" to the caller (fail closed: the standard commission).
+   * exclusive" to the caller (fail closed: the standard commission, no exclusive discount).
    */
   ownExclusiveSeller(
     context: CallContext,

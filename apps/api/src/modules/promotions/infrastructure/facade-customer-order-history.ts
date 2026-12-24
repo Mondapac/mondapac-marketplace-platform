@@ -1,4 +1,7 @@
-import type { CustomersReadFacade } from '../../customers';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { CustomersCheckoutFacade, CustomersReadFacade } from '../../customers';
+import { checkoutCustomerOf } from '../application/caller';
 import type {
   CustomerGroupMembership,
   CustomerOrderHistory,
@@ -38,9 +41,18 @@ export class FacadeCustomerOrderHistory implements CustomerOrderHistory {
 }
 
 /**
- * {@link CustomerGroupMembership} on `customers`' read facade (customers phase 2). Only the system
- * actor (the quote) asks; any other caller (an admin's preview) and any failure is "unknown", so
- * the manual-group discount is not offered.
+ * Whether the caller is the customer the question is about. Checkout quotes and redeems under the
+ * buyer's own context (package T2), so the buyer's facts are asked with `customers`' own-account
+ * reads; a buyer can never ask about somebody else, nor can an acting-as session.
+ */
+const asksAboutSelf = (context: CallContext, accountId: Id<'Account'>): boolean =>
+  checkoutCustomerOf(context) === accountId;
+
+/**
+ * {@link CustomerGroupMembership} on `customers`' read facade (customers phase 2), which has a read
+ * for each caller that asks: the system actor `isGroupMember`, the buyer at checkout
+ * `isOwnGroupMember`. Any other caller (an admin's preview) and any failure is "unknown", so the
+ * manual-group discount is not offered.
  */
 export class FacadeCustomerGroupMembership implements CustomerGroupMembership {
   constructor(private readonly customers: CustomersReadFacade) {}
@@ -48,27 +60,47 @@ export class FacadeCustomerGroupMembership implements CustomerGroupMembership {
   async isMember(
     ...[context, groupId, accountId]: Parameters<CustomerGroupMembership['isMember']>
   ): ReturnType<CustomerGroupMembership['isMember']> {
-    if (context.actor.kind !== 'system') return { known: false };
-    const read = await this.customers.isGroupMember(context, groupId, accountId);
+    let read;
+    if (context.actor.kind === 'system') {
+      read = await this.customers.isGroupMember(context, groupId, accountId);
+    } else if (asksAboutSelf(context, accountId)) {
+      read = await this.customers.isOwnGroupMember(context, groupId);
+    } else {
+      return { known: false };
+    }
     if (!read.ok) return { known: false };
     return { known: true, value: read.value.member };
   }
 }
 
 /**
- * {@link ExclusiveCustomers} on `customers`' read facade (customers phase 4a). Only the system actor
- * (the quote) asks; any other caller (an admin's preview) and any failure is "unknown", so the
- * seller's exclusive-customer discount is not offered.
+ * {@link ExclusiveCustomers} on `customers`' facades (customers phase 4a): the system actor asks the
+ * read facade, the buyer at checkout asks the checkout facade about their own account (the read
+ * ordering takes the lower commission from). Any other caller (an admin's preview) and any failure
+ * is "unknown", so the seller's exclusive-customer discount is not offered.
  */
 export class FacadeExclusiveCustomers implements ExclusiveCustomers {
-  constructor(private readonly customers: CustomersReadFacade) {}
+  constructor(
+    private readonly customers: CustomersReadFacade,
+    private readonly checkout: CustomersCheckoutFacade,
+  ) {}
 
   async exclusiveSellerOf(
     ...[context, accountId, at]: Parameters<ExclusiveCustomers['exclusiveSellerOf']>
   ): ReturnType<ExclusiveCustomers['exclusiveSellerOf']> {
-    if (context.actor.kind !== 'system') return { known: false };
-    const read = await this.customers.exclusiveSellerOf(context, accountId, at);
+    let read;
+    if (context.actor.kind === 'system') {
+      read = await this.customers.exclusiveSellerOf(context, accountId, at);
+    } else if (asksAboutSelf(context, accountId)) {
+      read = await this.checkout.ownExclusiveSeller(context);
+    } else {
+      return { known: false };
+    }
     if (!read.ok) return { known: false };
-    return { known: true, value: read.value === null ? null : read.value.sellerId };
+    // The buyer's own read answers for now, which may be a moment after `at`.
+    if (read.value === null || Temporal.Instant.compare(read.value.since, at) > 0) {
+      return { known: true, value: null };
+    }
+    return { known: true, value: read.value.sellerId };
   }
 }
