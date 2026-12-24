@@ -762,6 +762,15 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
   unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
   Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+- **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
+  reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
+  and the worker up together and leave no older node running.
+- **Older nodes and rollback.** The earlier version does not know a group on a code, so it would give a
+  group code's discount to everybody. Create no group code and no code for several uses until every
+  API and worker node runs this version. Before going back to the earlier version, pause those codes
+  first. `down.sql` refuses while any of them exists.
+- **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
+  codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
