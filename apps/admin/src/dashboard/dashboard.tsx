@@ -6,8 +6,6 @@ import {
   DashboardLoading,
   DashboardSlot,
   DashboardGrid,
-  DistributionBar,
-  DistributionCardSkeleton,
   EmptyState,
   GridItem,
   LinkButton,
@@ -34,6 +32,7 @@ import { DEFAULT_KPI_PERIOD, KPI_PERIODS, type AdminKpiSource } from './kpi-type
 import { mayExport, validateRange, type KpiSelection } from './kpi-range.ts';
 import { KpiItems } from './kpis.tsx';
 import { PeriodSwitch } from './period-switch.tsx';
+import { SellerStates } from './seller-states.tsx';
 import {
   ORDER_STATUSES,
   RECENT,
@@ -557,51 +556,6 @@ function Orders({ data, zone }: { readonly data: AdminDashboardSources; readonly
   );
 }
 
-/** Sellers by access state: one stacked bar, shown only to an admin who may see identity's state. */
-function SellerStates({ data }: { readonly data: AdminDashboardSources }) {
-  const t = useTranslations('dashboard');
-  const ts = useTranslations('sellers.list.tab');
-  const text = useSkeletonText();
-  if (data.sellers === null) return null;
-  const frame: Frame = {
-    id: 'dash-states',
-    title: t('states.title'),
-    scope: t('states.scope'),
-    action: { href: '/sellers', label: t('view-all') },
-  };
-  const parts = [
-    { id: 'approved', label: ts('approved'), tone: 'success' },
-    { id: 'changes-needed', label: ts('changes-needed'), tone: 'attention' },
-    { id: 'not-approved', label: ts('not-approved'), tone: 'neutral' },
-    { id: 'suspended', label: ts('suspended'), tone: 'critical' },
-  ] as const;
-  return (
-    <DashboardSlot
-      source={data.sellers}
-      fallback={<DistributionCardSkeleton {...frame} {...text} parts={parts} />}
-    >
-      {(widget) => {
-        const counts = ok(widget)?.stateCounts ?? null;
-        if (counts === null) return null;
-        const value = {
-          approved: counts.approved,
-          'changes-needed': counts.changesNeeded,
-          'not-approved': counts.notApproved,
-          suspended: counts.suspended,
-        };
-        return (
-          <DashboardCard {...frame}>
-            <DistributionBar
-              emptyLabel={t('states.empty')}
-              parts={parts.map((part) => ({ ...part, value: value[part.id] }))}
-            />
-          </DashboardCard>
-        );
-      }}
-    </DashboardSlot>
-  );
-}
-
 function QuickActions({ keys }: { readonly keys: ReadonlySet<string> }) {
   const t = useTranslations('dashboard');
   const actions = ACTIONS.filter((action) => action.anyOf.every((key) => keys.has(key)));
@@ -709,7 +663,7 @@ export function AdminDashboard({
         <Orders data={data} zone={zone} />
       </GridItem>
       <GridItem span={6} tabletSpan={12}>
-        <SellerStates data={data} />
+        <SellerStates source={data.sellers} />
       </GridItem>
       <GridItem span={6} tabletSpan={12}>
         <QuickActions keys={keys} />
