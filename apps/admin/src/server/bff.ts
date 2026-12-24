@@ -177,6 +177,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'memberships/admin/overrides',
     // The Market's ship-to retention (ordering): whether and when delivery addresses are deleted.
     'ordering/admin/ship-to-retention',
+    // The courier invoices (shipping; the Invoices tab of Delivery costs) and their export.
+    'shipping/admin/courier-invoices',
+    'shipping/admin/courier-invoices/export',
     // The admin credit requests (wallet; the Credit requests super list), read-only list (query:
     // `view`, `status`, `q`, the filters, `sort`, `direction`, `page`, `pageSize`, or `cursor` and
     // `limit`). The export of the list as a file: the chosen ids or the list's own query.
@@ -1387,6 +1390,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One courier invoice, its lines and their export (shipping).
+    'shipping/admin/courier-invoices/:id',
+    'shipping/admin/courier-invoices/:id/lines',
+    'shipping/admin/courier-invoices/:id/lines/export',
     // One storefront popup with its versions, read by the list's Preview (storefront).
     'storefront/admin/popups/:id',
     // The popups that compete with it, in buyers' order: the editor's Order card (PR 3.4).
@@ -1595,6 +1602,32 @@ const GENERIC_LIST_KEY = /^admin(\.[a-z][a-z0-9-]*){2,3}$/;
 const SYSTEM_REQUESTS_EXPORT = 'system-requests/admin/requests/export';
 
 const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  'shipping/admin/courier-invoices': [
+    'view',
+    'q',
+    'fleet',
+    'issuedFrom',
+    'issuedTo',
+    'difference',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'shipping/admin/courier-invoices/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'fleet',
+    'issuedFrom',
+    'issuedTo',
+    'difference',
+    'sort',
+    'direction',
+  ],
   // The Fleet board: the period.
   'shipping/admin/fleet-board': ['range'],
   // "View history" of a settings page: the older pages ("Show older changes").
@@ -2968,7 +3001,50 @@ const SLIDE_OFFER_TYPE = '(CART_DISCOUNT|CO_FUNDED_CAMPAIGN|FLASH_SALE|CUSTOMER_
 /** Up to 100 targets of a mega menu, `<kind>:<key or id>`, as the API reads them. */
 const MENU_TARGETS =
   /^(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page|category|seller|brand|group):[a-z0-9-]{1,64}){0,99}$/;
+/** The query of the courier invoice lists (shipping), shared by each list and its export. */
+const COURIER_INVOICE_SHAPES: Readonly<Record<string, RegExp>> = {
+  view: /^(all|not-finished|confirmed|voided)$/,
+  q: /^[^\p{C}]{1,60}$/u,
+  fleet: /^[a-z][a-z0-9_]{1,39}$/,
+  issuedFrom: /^\d{4}-\d{2}-\d{2}$/,
+  issuedTo: /^\d{4}-\d{2}-\d{2}$/,
+  difference: /^(over|under|none)$/,
+  sort: /^(issued|added|number|total|difference)$/,
+  direction: /^(asc|desc)$/,
+};
+const COURIER_INVOICE_LINE_SHAPES: Readonly<Record<string, RegExp>> = {
+  view: /^(problems|price-different|extra-charge|not-found|already-billed|matched|all)$/,
+  q: /^[^\p{C}]{1,60}$/u,
+  kind: /^(delivery|waiting|return|cancel|adjustment|other)$/,
+  decision: /^(none|accepted|disputed)$/,
+  sort: /^(row|billed|estimate|charged)$/,
+  direction: /^(asc|desc)$/,
+};
+const COURIER_INVOICE_PAGE_SHAPES: Readonly<Record<string, RegExp>> = {
+  page: /^[1-9][0-9]{0,3}$/,
+  pageSize: /^([1-9][0-9]?|100)$/,
+  paging: /^(pages|prev-next)$/,
+};
+const COURIER_INVOICE_EXPORT_SHAPES: Readonly<Record<string, RegExp>> = {
+  format: /^(csv|xlsx)$/,
+  columns: /^[a-z-]{1,24}(,[a-z-]{1,24}){0,11}$/,
+  ids: /^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,199}$/,
+};
+
 const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  'shipping/admin/courier-invoices': { ...COURIER_INVOICE_SHAPES, ...COURIER_INVOICE_PAGE_SHAPES },
+  'shipping/admin/courier-invoices/export': {
+    ...COURIER_INVOICE_SHAPES,
+    ...COURIER_INVOICE_EXPORT_SHAPES,
+  },
+  'shipping/admin/courier-invoices/:id/lines': {
+    ...COURIER_INVOICE_LINE_SHAPES,
+    ...COURIER_INVOICE_PAGE_SHAPES,
+  },
+  'shipping/admin/courier-invoices/:id/lines/export': {
+    ...COURIER_INVOICE_LINE_SHAPES,
+    ...COURIER_INVOICE_EXPORT_SHAPES,
+  },
   // Up to 100 page refs, as the API reads them.
   'storefront/admin/link-pages': {
     ids: /^(site-page|info-page|landing-page):[a-z0-9-]{1,64}(,(site-page|info-page|landing-page):[a-z0-9-]{1,64}){0,99}$/,
@@ -4376,6 +4452,28 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
 };
 /** GET templates with a resource id whose query crosses, and the keys that may cross. */
 const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
+  'shipping/admin/courier-invoices/:id/lines': [
+    'view',
+    'q',
+    'kind',
+    'decision',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'shipping/admin/courier-invoices/:id/lines/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'q',
+    'kind',
+    'decision',
+    'sort',
+    'direction',
+  ],
   // The studio version of a product photo, for the before and after view (photo studio 1d).
   'catalog/admin/products/:id/images/:id/thumb': ['version'],
   'catalog/admin/products/:id/images/:id/large': ['version'],
@@ -4570,6 +4668,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'customers/admin/deletion-requests/export:ids': 7400,
   'wallet/admin/credit-requests/export:ids': 7400,
   'commission-payouts/admin/disputes/export:ids': 7400,
+  'shipping/admin/courier-invoices/export:ids': 7400,
+  'shipping/admin/courier-invoices/:id/lines/export:ids': 7400,
   'system-requests/admin/requests/export:ids': 3700,
   'pricing/admin/price-holds/export:ids': 7400,
   'languages/admin/translation-list/export:ids': 7400,
@@ -4681,6 +4781,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'commission-payouts/admin/payouts/export',
   'commission-payouts/admin/disputes/export',
   'wallet/admin/credit-requests/export',
+  'shipping/admin/courier-invoices/export',
+  'shipping/admin/courier-invoices/:id/lines/export',
   'customers/admin/deletion-requests/export',
   'blog/admin/posts/export',
   'blog/admin/taxonomy/tags/export',

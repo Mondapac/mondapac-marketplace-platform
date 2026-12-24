@@ -9,6 +9,8 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { CarrierBookingRepository } from './ports/carrier-booking.repository';
 import type { CarrierPolicy } from './ports/carrier-policy';
+import type { SheetWriter } from '../../../platform/list-export';
+import type { CourierInvoiceListReader } from './ports/courier-invoice-list.reader';
 import type { CourierInvoiceRepository } from './ports/courier-invoice.repository';
 import type { InvoiceOrderFacts } from './ports/invoice-order-facts';
 import type { CourierInvoiceLayoutRepository } from './ports/courier-invoice-layout.repository';
@@ -59,6 +61,8 @@ export interface CourierInvoiceDependencies extends ShippingDependencies {
   /** How the columns of each fleet's invoice files were mapped. */
   readonly invoiceLayouts: CourierInvoiceLayoutRepository;
   readonly invoices: CourierInvoiceRepository;
+  readonly invoiceLists: CourierInvoiceListReader;
+  readonly sheetWriter: SheetWriter;
   /** The references and frozen quotes of the seller orders an invoice names (ordering). */
   readonly orderFacts: InvoiceOrderFacts;
   /** The shared isolated XLSX reader, for a fleet's invoice file. */

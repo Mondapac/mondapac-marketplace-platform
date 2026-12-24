@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
@@ -7,6 +8,11 @@ import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { AddCourierInvoice } from '../src/modules/shipping/application/use-cases/add-courier-invoice.use-case';
+import { ExportCourierInvoiceLines } from '../src/modules/shipping/application/use-cases/export-courier-invoice-lines.use-case';
+import { ExportCourierInvoices } from '../src/modules/shipping/application/use-cases/export-courier-invoices.use-case';
+import { ListCourierInvoiceLines } from '../src/modules/shipping/application/use-cases/list-courier-invoice-lines.use-case';
+import { ListCourierInvoices } from '../src/modules/shipping/application/use-cases/list-courier-invoices.use-case';
+import { ViewCourierInvoice } from '../src/modules/shipping/application/use-cases/view-courier-invoice.use-case';
 import { ReadCourierInvoiceFile } from '../src/modules/shipping/application/use-cases/read-courier-invoice-file.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
@@ -15,7 +21,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
-// The two uploads of a courier invoice over HTTP: the real guards, body parser and controller,
+// The uploads and the lists of courier invoices over HTTP: the real guards, body parser and controller,
 // stubbed use cases. This proves the admin session, CSRF, the larger body of these routes, the
 // closed body, the status of each refusal and `no-store`. The use cases have their own specs.
 
@@ -59,6 +65,16 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
           .overrideProvider(ReadCourierInvoiceFile)
           .useValue(stub)
           .overrideProvider(AddCourierInvoice)
+          .useValue(stub)
+          .overrideProvider(ListCourierInvoices)
+          .useValue(stub)
+          .overrideProvider(ExportCourierInvoices)
+          .useValue(stub)
+          .overrideProvider(ViewCourierInvoice)
+          .useValue(stub)
+          .overrideProvider(ListCourierInvoiceLines)
+          .useValue(stub)
+          .overrideProvider(ExportCourierInvoiceLines)
           .useValue(stub),
     }));
   });
@@ -219,6 +235,109 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
         code: error.code,
         ...(details && { details }),
       });
+    });
+  });
+
+  describe('the lists', () => {
+    const at = START.toString();
+    const invoice = {
+      id: ADMIN,
+      fleet: 'uber_direct',
+      number: 'INV-7',
+      issuedOn: '2026-12-20',
+      status: 'open',
+      currency: 'AUD',
+      totalMinor: 900n,
+      fileTotalMinor: 900n,
+      estimateMinor: 1000n,
+      estimatedCount: 1,
+      unknownEstimateCount: 0,
+      lineCount: 1,
+      undecidedCount: 1,
+      periodFrom: null,
+      periodTo: null,
+      amountsIncludedGst: true,
+      version: 1,
+      createdAt: START,
+      createdBy: ADMIN,
+      updatedAt: START,
+      updatedBy: ADMIN,
+    };
+    const shownLine = {
+      id: ADMIN,
+      rowNumber: 2,
+      courierReference: 'del_1',
+      orderReference: null,
+      kind: 'delivery',
+      billedMinor: -900n,
+      gstMinor: null,
+      chargedOn: null,
+      result: 'not-found',
+      sellerOrderId: null,
+      sellerOrderReference: null,
+      estimateMinor: null,
+      decision: null,
+    };
+    // The booking's own id is never answered.
+    const line = { ...shownLine, bookingId: null };
+    const page = { page: 2, pageSize: 50, paging: 'pages', total: 51, hasNext: false };
+    const get = (path: string) =>
+      request(app.getHttpServer())
+        .get(`${ROUTE}${path}`)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), cookie: session().cookie });
+
+    it('answers a page with its amounts as text, and reads the page numbers', async () => {
+      next = ok({ ...page, items: [invoice], counts: { all: 51 } });
+      const res = await get('?view=all&page=2&pageSize=50');
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(inputs).toEqual([{ view: 'all', page: 2, pageSize: 50 }]);
+      expect(res.body).toMatchObject({ ...page, counts: { all: 51 } });
+      expect(res.body).toHaveProperty('items.0.differenceMinor', '-100');
+      expect(res.body).toHaveProperty('items.0.createdAt', at);
+      expect(actors).toEqual(['authenticated']);
+    });
+
+    it('answers the header and the lines of one invoice; unknown stays null', async () => {
+      next = ok({ invoice, counts: { all: 1 }, decidedCount: 0, notOnInvoiceCount: null });
+      const header = await get(`/${ADMIN}`);
+      expect(header.body).toMatchObject({ number: 'INV-7', notOnInvoiceCount: null });
+      next = ok({ ...page, currency: 'AUD', items: [line], counts: { all: 1 } });
+      const lines = await get(`/${ADMIN}/lines?page=x`);
+      expect(inputs).toEqual([ADMIN, { invoiceId: ADMIN, query: { page: 'x' } }]);
+      expect(lines.body).toEqual({
+        ...page,
+        currency: 'AUD',
+        items: [{ ...shownLine, billedMinor: '-900' }],
+        counts: { all: 1 },
+      });
+    });
+
+    it.each(['/export', `/${ADMIN}/lines/export`])('sends %s as an attachment', async (path) => {
+      next = ok({
+        filename: 'x.csv',
+        contentType: 'text/csv; charset=utf-8',
+        chunks: Readable.from(['a,b\r\n']),
+      });
+      const res = await get(`${path}?format=csv`);
+      expect(res.status).toBe(200);
+      expect(res.text).toBe('a,b\r\n');
+      expect(res.headers).toMatchObject({
+        'content-disposition': 'attachment; filename="x.csv"',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+    });
+
+    it('answers each refusal with its status', async () => {
+      next = err({ code: 'shipping.courier-invoice-not-found' });
+      for (const path of ['/x', '/x/lines', '/x/lines/export']) {
+        expect((await get(path)).status).toBe(404);
+      }
+      next = err({ code: 'batch.too-large', max: 10_000, total: 10_001 });
+      const large = await get('/export');
+      expect(large.status).toBe(413);
+      expect(large.body).toMatchObject({ details: { max: 10_000, total: 10_001 } });
     });
   });
 });

@@ -4,7 +4,7 @@ Owner: the shipping module (delivery cost report, phase 3). A fleet sends the pl
 
 ## Permissions
 
-`shipping.courier-invoice.view` and `shipping.courier-invoice.manage` (protected). The default Viewer role holds neither: the invoices show what the platform pays each fleet. A use case that asks for `manage` asks for `view` too.
+`shipping.courier-invoice.view` and `shipping.courier-invoice.manage` (protected). `shipping.saved-filter.share` shares a saved filter. The default Viewer role holds none of them: the invoices show what the platform pays each fleet. A use case that asks for `manage` asks for `view` too.
 
 ## The file
 
@@ -32,6 +32,15 @@ Owner: the shipping module (delivery cost report, phase 3). A fleet sends the pl
 - Quotes and order references come from ordering (`OrderingCourierInvoiceFacade`, guarded by `shipping.courier-invoice.view`), read before the write unit. If ordering cannot answer, nothing is stored (`shipping.unavailable`). `CourierInvoiceOrdersModule` binds it, because ordering imports shipping.
 - The write unit holds an advisory lock per Market, tenant and fleet (`shipping.lock-courier-invoices`), so two invoices never both take one charge. Confirm and Void must take the same lock (PR 3.2).
 - Audit: `shipping.courier-invoice.added` with the fleet and counts only.
+
+## The lists
+
+All behind `shipping.courier-invoice.view`, super lists with the shared query (`sort`, `direction`, `page`, `pageSize`, `paging`), saved filters (`admin.shipping.courier-invoices`, `admin.shipping.courier-invoice-lines`; shared with `shipping.saved-filter.share`) and a CSV or XLSX export of the chosen ids or the filter.
+
+- `GET /shipping/admin/courier-invoices` (and `/export`): the Invoices tab. Tabs `all`, `not-finished`, `confirmed`, `voided`; search by number or courier name; filters courier, invoice day, difference (`over`, `under`, `none`).
+- `GET /shipping/admin/courier-invoices/:id`: the header of the check page. `fileTotalMinor` equals `totalMinor` when the total matches the file. `notOnInvoiceCount` counts the live bookings of the fleet made in the invoice's days (whole days of the Market) that no invoice bills; a booking another invoice bills is not missing. Null without days and on a voided invoice.
+- `GET /shipping/admin/courier-invoices/:id/lines` (and `/export`): tabs `problems` (default: everything but matched, decided or not), one per result, and `all`; search by any reference; filters kind and decision.
+- An unknown estimate is null in the API, empty in a file, and last in a sort. A difference with it is empty too.
 
 ## Tables
 
