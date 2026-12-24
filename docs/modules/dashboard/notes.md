@@ -404,15 +404,8 @@ deliveries whose replacement courier costs more than the cap, from ordering's `c
 over cap tab of the Deliveries list), as they stand now whatever the period; null without
 `ordering.order.view`, and `error` on its own when only it fails.
 
-The card of PR 2.2 left the dashboard with the slim dashboard (PR 7, below); the section stays, for the
-costs to check above the report. What the card did: it sat beside Reviews and followed
-the dashboard's period; a session with only this key also gets the dashboard's KPI read. It shows the
-result with the period before in the same line of words (an amount, not a percentage: the result can
-change sign), Buyers paid, Courier cost, Free delivery, the average and the costs to check. What is
-not in the amounts is said in words ("Not in the result: 14 waiting for a courier"), without
-`notCounted`, which were never deliveries. The note that older deliveries are still being added shows
-only while the period, or the one before it, starts before `completeFrom`. No delivery with a known
-cost: no figure, and a link to the last 30 days.
+The dashboard's Delivery costs card (PR 2.2) went with the slim dashboard (PR 7, below): the report
+page has its figures, and the costs to check stand above the report, read from this section.
 
 ### Monthly target and seller goal, with the month-end forecast (dashboards v2, phase 2)
 
