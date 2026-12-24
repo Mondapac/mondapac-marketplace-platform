@@ -127,6 +127,17 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         values[3].every((id: unknown) => typeof id === 'string' && UUID.test(id))
       );
     }
+    if (sql === LOCK_ORDER_NET_REVENUE_TEXT) {
+      return (
+        values.length === 3 &&
+        values[0] === market.marketId &&
+        values[1] === market.tenantId &&
+        Array.isArray(values[2]) &&
+        values[2].length >= 1 &&
+        values[2].length <= MAX_LOCKED_NET_REVENUE_ORDERS &&
+        values[2].every((id: unknown) => typeof id === 'string' && UUID.test(id))
+      );
+    }
     return (
       sql === LOCK_STOCK_ITEMS_TEXT &&
       values.length === 3 &&
@@ -277,6 +288,14 @@ export interface BuyerFirstWithSeller {
 /** The most sellers one `ordering.buyer-first-with-sellers` call asks about. */
 export const MAX_BUYER_FIRST_SELLERS = 100;
 
+/** The most orders one `reporting.lock-order-net-revenue` call locks. */
+export const MAX_LOCKED_NET_REVENUE_ORDERS = 1000;
+
+/** The answer of `reporting.lock-order-net-revenue`: one order's row, locked until the unit ends. */
+export interface LockedOrderNetRevenue {
+  readonly orderId: string;
+}
+
 /** The checked-in list: statement name to its input and its rows. */
 export interface NamedStatements {
   /**
@@ -288,6 +307,16 @@ export interface NamedStatements {
   readonly 'inventory.lock-stock-items': {
     readonly params: { readonly ids: readonly string[] };
     readonly row: LockedStockItem;
+  };
+  /**
+   * Locks the net revenue rows of the orders `FOR UPDATE`, in ascending order id order, in the
+   * unit's Market and tenant (net revenue, PR 2.1), so two writers of one order add its parts up one
+   * after the other. `orderIds` are deduplicated; one to 1,000 of them. The caller inserts missing
+   * rows first and rows are never deleted, so a short answer fails with `rows-missing`.
+   */
+  readonly 'reporting.lock-order-net-revenue': {
+    readonly params: { readonly orderIds: readonly string[] };
+    readonly row: LockedOrderNetRevenue;
   };
   /**
    * Takes `FOR SHARE` on the seller certificate whose pending submission is `submissionId`, in the
@@ -731,6 +760,49 @@ const LOCK_ENGAGEMENT_ACCOUNT_TEXT = lockEngagementAccountStatement(
 
 /** The text the guard recognises for `inventory.lock-stock-items`, taken from the builder itself. */
 const LOCK_STOCK_ITEMS_TEXT = lockStockItemsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  [],
+).sql;
+
+/** The statement of `reporting.lock-order-net-revenue`: Market and tenant first, then the ids. */
+export function lockOrderNetRevenueStatement(
+  market: MarketContext,
+  orderIds: readonly string[],
+): Prisma.Sql {
+  return Prisma.sql`
+    SELECT o.order_id
+      FROM "reporting"."order_net_revenue" AS o
+     WHERE o.market_id = ${market.marketId}
+       AND o.tenant_id = ${market.tenantId}
+       AND o.order_id = ANY(${orderIds}::uuid[])
+     ORDER BY o.order_id
+       FOR UPDATE OF o`;
+}
+
+async function lockOrderNetRevenue(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'reporting.lock-order-net-revenue'>,
+): Promise<LockedOrderNetRevenue[]> {
+  const name = 'reporting.lock-order-net-revenue';
+  if (!Array.isArray(params.orderIds)) throw new NamedStatementRefusedError(name, 'ids-malformed');
+  const ids = [...new Set(params.orderIds as readonly unknown[])];
+  if (ids.length === 0) throw new NamedStatementRefusedError(name, 'ids-empty');
+  if (ids.length > MAX_LOCKED_NET_REVENUE_ORDERS) {
+    throw new NamedStatementRefusedError(name, 'ids-too-many');
+  }
+  if (!ids.every((id): id is string => typeof id === 'string' && UUID.test(id))) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockOrderNetRevenueStatement(market, ids))) as {
+    order_id: string;
+  }[];
+  if (rows.length !== ids.length) throw new NamedStatementRefusedError(name, 'rows-missing');
+  return rows.map((row) => ({ orderId: row.order_id }));
+}
+
+/** The text the guard recognises for `reporting.lock-order-net-revenue`. */
+const LOCK_ORDER_NET_REVENUE_TEXT = lockOrderNetRevenueStatement(
   { marketId: 'XX', tenantId: 'x' } as MarketContext,
   [],
 ).sql;
@@ -1272,6 +1344,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'inventory.lock-stock-items'>,
+      );
+    case 'reporting.lock-order-net-revenue':
+      return await lockOrderNetRevenue(
+        runner,
+        market,
+        params as NamedStatementParams<'reporting.lock-order-net-revenue'>,
       );
     case 'certification.share-pending-submission':
       return await sharePendingSubmission(

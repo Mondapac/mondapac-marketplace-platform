@@ -13,6 +13,7 @@ import {
   type DeliveryBackfillDependencies,
   type DeliveryCostsRequest,
 } from '../../src/modules/reporting/application/delivery-costs-sync';
+import { OrderNetRevenueRecorder } from '../../src/modules/reporting/application/order-net-revenue-recorder';
 import { ReportingFactConflict } from '../../src/modules/reporting/application/ports/fact-store';
 import { BackfillDeliveryCosts } from '../../src/modules/reporting/application/use-cases/backfill-delivery-costs.use-case';
 import { ReconcileDeliveryCosts } from '../../src/modules/reporting/application/use-cases/reconcile-delivery-costs.use-case';
@@ -24,6 +25,7 @@ import { FacadeDeliveryCostSources } from '../../src/modules/reporting/infrastru
 import { PrismaBackfillProgressStore } from '../../src/modules/reporting/infrastructure/prisma-backfill-progress-store';
 import { PrismaCourierInvoiceStore } from '../../src/modules/reporting/infrastructure/prisma-courier-invoice-store';
 import { PrismaDeliveryCostStore } from '../../src/modules/reporting/infrastructure/prisma-delivery-cost-store';
+import { PrismaOrderNetRevenueStore } from '../../src/modules/reporting/infrastructure/prisma-order-net-revenue-store';
 import type {
   CourierInvoiceReport,
   DeliveryReportCosts,
@@ -196,7 +198,14 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
       unitOfWork: db.unitOfWork,
       sources: new FacadeDeliveryCostSources(ordering, shipping, ledger),
       store,
-      recorder: new DeliveryCostRecorder({ store, zone }),
+      recorder: new DeliveryCostRecorder({
+        store,
+        zone,
+        orders: new OrderNetRevenueRecorder({
+          store: new PrismaOrderNetRevenueStore(db.service, now),
+          zone,
+        }),
+      }),
       clock,
       progress: new PrismaBackfillProgressStore(db.service, now),
       invoiceSources: new FacadeCourierInvoiceSources(shipping),
