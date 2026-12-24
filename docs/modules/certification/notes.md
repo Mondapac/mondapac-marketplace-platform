@@ -142,9 +142,12 @@ and for nothing else.
 - **Audit.** `certification.type.created` and `.reactivation-approved` now name the type (target), the
   proposal id and version, `decisionMode`, whether a reason was given, and the session and time of
   the code (null for a second admin).
+- **A race that is accepted.** An approval reads the rule without locking it: if an admin turns the
+  rule back on at that moment, an approval already running may be stored just after it.
 - **Release.** An API node of the release before ignores the rule and keeps refusing the proposer.
 - Postponed: showing the decision and its reason on the type page
-  (`FE-20261224-type-decision-history`).
+  (`FE-20261224-type-decision-history`); telling the other admins when the rule is changed
+  (`FE-20261224-type-rule-change-notice`).
 
 ## Panel: New type screens (FE-091 PR 4)
 

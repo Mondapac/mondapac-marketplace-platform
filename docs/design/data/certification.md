@@ -661,6 +661,9 @@ Not the `certification` area of system-requests' `policy_areas`.
 Migration `20261225141000_certification_single_admin_activation` is expand only. Its `down.sql`
 deletes the `single-admin` proposals, because the old CHECK refuses them and a decided proposal is
 frozen; the types they activated stay active and the audit log keeps each decision.
+The reasons and the Market's rule are lost, so before a `down` on a real environment count these rows
+and note the number:
+`SELECT count(*) FROM certification.relaxation_proposals WHERE decision_mode = 'single-admin'`.
 
 ### 3.21 AI outputs (slices 16 and 17; outline only)
 
