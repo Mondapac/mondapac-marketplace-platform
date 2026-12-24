@@ -1959,6 +1959,11 @@ describe('loadMarketConfigs', () => {
         /pickupDaysAheadMax/,
       ],
       [
+        'pickup orders a store may not take a week ahead',
+        (c: typeof SELLERS) => void (c.storeHours.pickupDaysAheadMax = 6),
+        /pickupDaysAheadMax/,
+      ],
+      [
         'busy steps that do not rise',
         (c: typeof SELLERS) => void (c.storeHours.busyStepsMinutes = [30, 15]),
         /ascending/,

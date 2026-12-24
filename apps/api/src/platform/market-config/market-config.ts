@@ -1230,8 +1230,12 @@ const storeHoursLimitsSchema = z
       ),
     /** At least 14 days under the 60-day walk of the schedule (ADR-0064 decision 7). */
     closedDaysMax: z.number().int().min(1).max(46),
-    /** A closed store takes a pickup order when it opens within this many local days (decision 4). */
-    pickupDaysAheadMax: z.number().int().min(0).max(30),
+    /**
+     * A closed store takes a pickup order when it opens within this many local days (decision 4).
+     * At least a week: a store on the Market's week, which may hold one day, then keeps its pickup
+     * outside its own closings (decision 5).
+     */
+    pickupDaysAheadMax: z.number().int().min(7).max(30),
   })
   .refine((limits) => limits.periodsPerDayMax * limits.specialDaysMax <= 256, {
     // The audit row of a save lists every special period, and holds at most 256.
