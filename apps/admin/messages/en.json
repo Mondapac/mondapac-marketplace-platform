@@ -300,6 +300,7 @@
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
         "funnel": "Signed-in shoppers with personalization on. Each step counts customer-days: each day counts distinct shoppers, and a shopper who comes back on another day counts again. Each step is the shoppers of the step before who went on. A step with fewer than 5 is hidden in each answer, and so is every step after it; it is never shown as 0. Today is counted tomorrow.",
         "reviews": "Reviews published in the last 30 days, whatever period the page shows, against the 30 days before. The average is of the stars given (1 to 5). Only counts: no text, author or product. A review hidden or removed later stops counting. Nothing is shown below 5 reviews.",
+        "delivery": "What buyers paid for courier delivery, after free delivery and refunds, minus what couriers cost. A negative result is a loss. Courier costs are estimates: the courier's quote, or the price booked when the courier changed, plus courier fees. Only deliveries with a known cost are in the amounts; store pickup is not included. Amounts include GST, so this is a gross margin before tax, not profit. A delivery belongs to the day its order was paid, so later refunds and courier changes alter past days.",
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
@@ -580,6 +581,44 @@
         "off": "Reviews are switched off in this market.",
         "not-enough": "Not enough data yet",
         "not-enough-hint": "Fewer than {minimum} reviews were published in the last 30 days."
+      },
+      "delivery": {
+        "title": "Delivery costs",
+        "scope": "Incl. GST",
+        "view-report": "View report",
+        "result": "Delivery result · {count, plural, one {# delivery} other {# deliveries}}",
+        "previous": {
+          "today": "{amount} yesterday",
+          "days7": "{amount} in the previous 7 days",
+          "days30": "{amount} in the previous 30 days",
+          "month": "{amount} on the same days last month",
+          "custom": "{amount} in the days just before"
+        },
+        "no-previous": "No courier deliveries in the previous period to compare.",
+        "buyers-paid": "Buyers paid",
+        "courier-cost": "Courier cost",
+        "details": "Delivery cost details",
+        "free": "Free delivery",
+        "count": "{count, plural, one {# delivery} other {# deliveries}}",
+        "average": "Average courier cost",
+        "average-note": "For each delivery",
+        "to-check": "Higher courier costs to check",
+        "to-check-note": "Open deliveries now",
+        "to-check-link": "Higher courier costs to check: {count, plural, one {# delivery} other {# deliveries}}",
+        "to-check-failed": "Could not be loaded",
+        "left-out": {
+          "line": "Not in the result: {list}",
+          "waiting": "{count} waiting for a courier",
+          "unknown": "{count} with an unknown cost",
+          "not-recorded": "{count} from before courier prices were kept"
+        },
+        "history": {
+          "adding": "Older deliveries are still being added.",
+          "complete-from": "Older deliveries are still being added. Figures are complete from {day}."
+        },
+        "empty": "No courier deliveries in this period",
+        "none-known": "No delivery with a known cost in this period",
+        "last-30": "Show the last 30 days"
       },
       "by-state": {
         "title": "Orders by state",
@@ -26401,6 +26440,198 @@
       "cancelled": {
         "title": "No cancelled delivery"
       }
+    },
+    "page-tab": {
+      "label": "Delivery costs pages",
+      "report": "Report",
+      "deliveries": "Deliveries"
+    },
+    "report": {
+      "loading": "Loading the delivery cost report",
+      "range": "{from} to {to}",
+      "scope": "{range} · Incl. GST",
+      "scope-daily": "{range} · Incl. GST, by payment day",
+      "note": {
+        "not-in-result": "Not in the result:",
+        "waiting": "{count, number} waiting for a courier",
+        "unknown": "{count, number} with an unknown cost",
+        "not-recorded": "{count, number} from before courier prices were kept",
+        "estimates": "All courier costs are estimates from the courier's quote."
+      },
+      "history": {
+        "title": "Older deliveries are still being added",
+        "from": "Figures are complete from {day}. Earlier days can still change.",
+        "not-started": "Figures can still change until this is done."
+      },
+      "kpi": {
+        "result": {
+          "label": "Delivery result",
+          "help": "What buyers paid for delivery less what couriers cost. Below zero, delivery cost Mondapac money. Amounts include GST, so this is a gross margin before tax, not profit.",
+          "scope": "{amount} without free delivery"
+        },
+        "buyers-paid": {
+          "label": "Buyers paid",
+          "help": "Delivery prices less free delivery and less delivery money refunded.",
+          "scope": "After free delivery and refunds"
+        },
+        "courier-cost": {
+          "label": "Courier cost",
+          "help": "The price of the courier that was booked, plus its fees. It is an estimate from the courier's quote.",
+          "scope": "{amount} for each delivery"
+        },
+        "free-delivery": {
+          "label": "Free delivery",
+          "help": "Taken off delivery prices because an order was over the free delivery amount or had an offer. Mondapac pays for it.",
+          "scope": "{free, number} of {all, plural, one {# delivery} other {# deliveries}}, paid by Mondapac"
+        },
+        "before": {
+          "today": "{amount} yesterday",
+          "days7": "{amount} in the previous 7 days",
+          "days30": "{amount} in the previous 30 days",
+          "month": "{amount} in the same days last month",
+          "custom": "{amount} in the days just before"
+        },
+        "none-before": {
+          "today": "No deliveries yesterday",
+          "days7": "No deliveries in the previous 7 days",
+          "days30": "No deliveries in the previous 30 days",
+          "month": "No deliveries in the same days last month",
+          "custom": "No deliveries in the days just before"
+        }
+      },
+      "daily": {
+        "title": "Paid and cost by day",
+        "help": "A delivery counts on the day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
+        "alt": "Buyers paid and courier cost by day, {range}"
+      },
+      "bridge": {
+        "title": "Where the result comes from",
+        "help": "The margin on the courier price, then everything that took money off or added to it. The rows add up to the delivery result. A row of zero is left out.",
+        "row": {
+          "margin": "Margin on courier price",
+          "free-delivery": "Free delivery",
+          "refunded": "Delivery refunded",
+          "courier-changed": "Courier changed",
+          "courier-cancelled": "Courier cancelled",
+          "courier-fees": "Courier fees",
+          "credited-to-stores": "Paid to stores by mistake",
+          "other": "Other"
+        },
+        "hint": {
+          "margin": {
+            "gain": "What buyers are charged above the quote",
+            "cost": "The quote was above what buyers are charged"
+          },
+          "free-delivery": {
+            "any": "Delivery Mondapac paid for the buyer"
+          },
+          "refunded": {
+            "any": "Delivery money given back to buyers"
+          },
+          "courier-changed": {
+            "cost": "Booked courier cost more than the quote",
+            "gain": "Booked courier cost less than the quote"
+          },
+          "courier-cancelled": {
+            "any": "The quote of a cancelled courier, which is not paid"
+          },
+          "courier-fees": {
+            "any": "Waiting, return and cancel fees"
+          },
+          "credited-to-stores": {
+            "any": "Delivery money paid to stores by mistake"
+          }
+        }
+      },
+      "breakdown": {
+        "title": "Breakdown",
+        "help": "The same deliveries by courier, state, delivery method or store, highest courier cost first. For stores, the ten with the highest cost are listed; every store is in the exported file.",
+        "by": "Break down by",
+        "option": {
+          "courier": "Courier",
+          "state": "State",
+          "method": "Method",
+          "store": "Store"
+        },
+        "caption": {
+          "courier": "Delivery costs by courier",
+          "state": "Delivery costs by state",
+          "method": "Delivery costs by delivery method",
+          "store": "Delivery costs by store"
+        },
+        "col": {
+          "deliveries": "Deliveries",
+          "buyers-paid": "Buyers paid",
+          "free-delivery": "Free delivery",
+          "courier-cost": "Courier cost",
+          "average-cost": "Average cost",
+          "result": "Result"
+        },
+        "total": "Total",
+        "not-known": "Not known",
+        "unnamed-store": "Unnamed store",
+        "other-stores": "{count, plural, one {# other store} other {# other stores}}"
+      },
+      "free": {
+        "title": "Free delivery by reason",
+        "help": "Why delivery was free or cheaper for the buyer. Orders from before the reason was kept show as Not recorded.",
+        "deliveries": "{count, plural, one {# delivery} other {# deliveries}}",
+        "empty": "No free delivery in this period.",
+        "reason": {
+          "threshold": "Order over the free delivery amount",
+          "offer": "Discount codes and offers",
+          "both": "Both the amount and an offer",
+          "not-recorded": "Not recorded",
+          "other": "Another reason"
+        }
+      },
+      "losses": {
+        "title": "Biggest losses",
+        "help": "The ten deliveries that cost Mondapac the most in this period, with what took the money off, largest first.",
+        "view-deliveries": "View deliveries",
+        "empty": "No delivery lost money in this period.",
+        "no-reference": "Order",
+        "col": {
+          "order": "Order",
+          "store": "Store",
+          "reason": "Reason",
+          "buyer-paid": "Buyer paid",
+          "cost": "Cost",
+          "result": "Result"
+        },
+        "reason": {
+          "free-delivery": "Free delivery",
+          "refunded": "Delivery refunded",
+          "courier-changed": "Courier changed",
+          "courier-fees": "Courier fees",
+          "credited-to-stores": "Paid to the store by mistake",
+          "price-below-quote": "Price below the quote",
+          "other": "Another reason"
+        }
+      },
+      "empty": {
+        "title": "No courier deliveries in this period",
+        "no-result": "No delivery has a result in this period yet",
+        "no-result-body": "A delivery joins the result once its courier is booked and the cost is known.",
+        "days30": "Show 30 days"
+      },
+      "export": {
+        "file": "{by}, {format}",
+        "by": {
+          "courier": "By courier",
+          "state": "By state",
+          "method": "By delivery method",
+          "store": "By store",
+          "day": "By day"
+        },
+        "help": {
+          "courier": "One row for each courier.",
+          "state": "One row for each state.",
+          "method": "One row for each delivery method.",
+          "store": "One row for each store, all stores.",
+          "day": "One row for each day."
+        }
+      }
     }
   },
   "refunds": {
@@ -27219,29 +27450,6 @@
           {
             "label": "Shipments",
             "href": "/shipments"
-          }
-        ]
-      },
-      "delivery-costs": {
-        "title": "Delivery costs",
-        "about": "What each courier delivery cost the platform, one row for each seller in each paid order.",
-        "good": [
-          "Buyer paid is the delivery price after free delivery and after delivery refunds. When Mondapac paid for the whole delivery it is zero.",
-          "Net is what the buyer paid less what the courier cost, including courier fees. Amounts include tax, so it is a gross margin before tax, not profit. A negative net is marked Loss.",
-          "Net has no amount while no courier is booked, when the order closed before a courier was booked, or when the courier's cost is not known. Later refunds and courier changes can change it.",
-          "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
-          "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
-          "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first.",
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
-        "related": [
-          {
-            "label": "Shipments",
-            "href": "/shipments"
-          },
-          {
-            "label": "Delivery fleets",
-            "href": "/settings/fleets"
           }
         ]
       },
@@ -29459,6 +29667,48 @@
                 "href": "/settings/offer-review"
               }
             ]
+          }
+        ]
+      },
+      "t-delivery-costs": {
+        "page": "Delivery costs",
+        "about": "What courier deliveries earned or cost the platform, as a report and as a list of deliveries.",
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "related": [
+          {
+            "label": "Shipments",
+            "href": "/shipments"
+          },
+          {
+            "label": "Delivery fleets",
+            "href": "/settings/fleets"
+          }
+        ],
+        "tabs": [
+          {
+            "label": "Report",
+            "text": "What delivery earned or cost Mondapac in a period, and why. Compare it with the period before and export it.",
+            "points": [
+              "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money.",
+              "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
+              "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
+              "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote.",
+              "The exported file has the period and the breakdown you see, or one row for each day."
+            ],
+            "related": []
+          },
+          {
+            "label": "Deliveries",
+            "text": "What each courier delivery cost the platform, one row for each seller in each paid order.",
+            "points": [
+              "Buyer paid is the delivery price after free delivery and after delivery refunds. When Mondapac paid for the whole delivery it is zero.",
+              "Net is what the buyer paid less what the courier cost, including courier fees. Amounts include tax, so it is a gross margin before tax, not profit. A negative net is marked Loss.",
+              "Net has no amount while no courier is booked, when the order closed before a courier was booked, or when the courier's cost is not known. Later refunds and courier changes can change it.",
+              "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
+              "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
+              "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first."
+            ],
+            "related": []
           }
         ]
       }

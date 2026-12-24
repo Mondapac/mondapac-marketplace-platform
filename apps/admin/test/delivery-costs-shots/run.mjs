@@ -44,10 +44,30 @@ const steps = [
     },
   ],
 ];
-for (const [step, query, act] of steps) {
-  if (process.env.ONLY && process.env.ONLY !== step) continue;
+// The Report tab: whole-page shots, also at the tablet width for the overflow check.
+const table = async (page) => {
+  await page.getByRole('button', { name: 'View as table' }).click();
+};
+const stores = async (page) => {
+  await page.getByRole('radio', { name: 'Store' }).click();
+};
+const hover = async (page) => {
+  const box = await page.getByRole('img', { name: /Buyers paid and courier cost/ }).boundingBox();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2);
+};
+const reports = [
+  ['report', '?report=full', hover],
+  ['report-table-and-stores', '?report=full', async (page) => (await table(page), stores(page))],
+  ['report-empty', '?report=empty', async () => {}],
+  ['report-adding', '?report=adding', async () => {}],
+  ['report-error', '?report=error', async () => {}],
+  ['report-loading', '?report=loading', async () => {}],
+];
+for (const [step, query, act] of [...steps, ...reports]) {
+  const report = query.startsWith('?report');
+  if (process.env.ONLY && !step.startsWith(process.env.ONLY)) continue;
   for (const scheme of ['light', 'dark']) {
-    for (const width of [1280, 375]) {
+    for (const width of step === 'report' ? [1280, 768, 375] : [1280, 375]) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
@@ -60,18 +80,23 @@ for (const [step, query, act] of steps) {
         scheme,
       );
       await page.getByRole('heading', { name: 'Delivery costs' }).waitFor();
-      await page
-        .getByText(/MP-7K3D-9Q\d+-1/)
-        .locator('visible=true')
-        .first()
-        .waitFor();
+      if (!report) {
+        await page
+          .getByText(/MP-7K3D-9Q\d+-1/)
+          .locator('visible=true')
+          .first()
+          .waitFor();
+      }
       await act(page);
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(report ? 500 : 300);
       const over = await page.evaluate(
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(step, width, scheme, 'horizontal overflow:', over);
-      await page.screenshot({ path: join(out, `delivery-costs-${step}-${width}-${scheme}.png`) });
+      await page.screenshot({
+        path: join(out, `delivery-costs-${step}-${width}-${scheme}.png`),
+        fullPage: report,
+      });
       await ctx.close();
     }
   }

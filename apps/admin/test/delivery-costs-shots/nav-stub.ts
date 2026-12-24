@@ -1,1 +1,5 @@
-export const useRouter = () => ({ push: () => undefined, replace: () => undefined });
+export const useRouter = () => ({
+  push: () => undefined,
+  replace: () => undefined,
+  refresh: () => undefined,
+});
