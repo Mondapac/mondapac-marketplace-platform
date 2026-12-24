@@ -27,7 +27,7 @@ export type DeliveryAddressFailure =
   | { readonly code: 'customers.address-not-found' }
   | { readonly code: 'customers.unavailable' };
 
-/** The address book as `ordering` reads it at checkout. */
+/** What a buyer's checkout reads of the buyer: `ordering`, and `promotions` for its discounts. */
 export interface CustomersCheckoutFacade {
   /** One of the signed-in customer's own addresses, by id. Customer only. */
   deliveryAddress(
