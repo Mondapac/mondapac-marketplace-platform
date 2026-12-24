@@ -14,6 +14,7 @@ vi.mock('../../categories/image-prepare.ts', async (original) => ({
 }));
 
 import { callApi } from '../../api/client.ts';
+import { useCrop } from '../../../test/use-crop.ts';
 import { popupChanges, type ChangeWords } from './popup-changes.ts';
 import { PopupEditor } from './popup-editor.tsx';
 import { emptyForm, formOf, requestOf, type PopupFormState } from './popup-form.ts';
@@ -185,7 +186,7 @@ describe('the editor of a picture-only popup', () => {
         : failed;
     mount({ pictureRef: '' });
     upload('Upload a designed picture');
-    fireEvent.click(await screen.findByRole('button', { name: 'Use this part' }));
+    await useCrop();
     await waitFor(() => expect(picture(/^Designed picture/)).toBeTruthy());
     size = { width: 640, height: 800 };
     upload('Upload a phone picture');

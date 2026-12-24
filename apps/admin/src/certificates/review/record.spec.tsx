@@ -326,15 +326,15 @@ describe('full history', () => {
     call.mockResolvedValueOnce({ ok: false, failure: { status: 403, code: 'access.denied' } });
     view(approved(), { canHistory: true });
     open('Show history');
-    expect(await screen.findByText(/Your role can't/)).toBeTruthy();
+    expect(await screen.findByText(/don't have permission to do this/)).toBeTruthy();
     call.mockResolvedValueOnce({
       ok: true,
       status: 200,
       body: { entries: [], nextBeforeId: null },
     });
     open('Show history');
-    const none = await screen.findByText('No history yet.', { selector: 'p.text-fg-muted' });
-    expect(none).toBeTruthy();
+    // The section above says the same words, so the second note is the one that was read.
+    await waitFor(() => expect(screen.getAllByText('No history yet.')).toHaveLength(2));
     await waitFor(() => expect(document.activeElement?.textContent).toBe('No history yet.'));
   });
 });

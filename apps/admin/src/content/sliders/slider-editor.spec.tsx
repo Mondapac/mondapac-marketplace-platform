@@ -28,6 +28,7 @@ import {
   viewOf,
 } from '../../../test/sliders-data.ts';
 import { agree } from '../../../test/confirm-question.ts';
+import { useCrop } from '../../../test/use-crop.ts';
 
 const call = vi.mocked(callApi);
 const upload = vi.mocked(uploadLibraryPicture);
@@ -66,9 +67,6 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
 /** The first dialog: the slide panel, also while the crop dialog is open inside it. */
 const dialog = () => within(screen.getAllByRole('dialog')[0]!);
-/** The part of a picked picture to send: the frame as it opens (slider PR 2.2). */
-const useCrop = async () =>
-  fireEvent.click(await screen.findByRole('button', { name: 'Use this part' }));
 /** The pixels the crop dialog reads of a picked picture. */
 let bitmap = { width: 1000, height: 1000 };
 const isRead = ([method, path]: readonly unknown[]) =>
