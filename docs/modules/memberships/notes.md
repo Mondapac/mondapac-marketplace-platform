@@ -242,9 +242,12 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
 - A benefit is public only when it works: today the two entitlement keys. When the library has states,
   replace the key check with `state = available`. The daily AI spend cap of a seller is never
   answered.
-- A plan without an offer is not the same as a free plan: PR 1.5 must not write "Free" from an empty
-  `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as soon as
-  the page is published and drawn.
+- A plan without an offer is not the same as a free plan: the buyer site never writes "Free" from an
+  empty `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as
+  soon as the page is published.
+- A new public benefit needs its words in the buyer site too (`apps/web/src/storefront/plan-source.ts`
+  and `src/plans/plan-facts.ts`): a key it does not know is not shown. `commission.rate` is already
+  worded; the seller calculator appears when every plan's public answer carries it.
 
 ## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
 

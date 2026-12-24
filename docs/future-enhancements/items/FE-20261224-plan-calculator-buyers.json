@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-plan-calculator-buyers",
+  "area": "storefront",
+  "title": "Plan calculator for buyers",
+  "desc": "The calculator answers for sellers only. For buyers (Is a pass worth it for me?) it needs the free delivery and credit of each plan and a delivery cost to compare with; those benefits are only planned, so the module is not drawn on a buyer program and the preview says so.",
+  "src": "Membership plan pages on the site, build PR 1.5 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "when the pass and its delivery benefits are in force (membership phase 3)",
+  "prio": "پایین",
+  "status": "موکول"
+}

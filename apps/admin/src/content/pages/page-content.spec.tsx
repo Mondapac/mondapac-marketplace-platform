@@ -187,14 +187,16 @@ describe('the Content tab', () => {
     expect(warning.textContent).toContain('Banner · Hero · title');
   });
 
-  it('offers a plan module only on a page the buyer site does not draw yet', () => {
+  it('offers the plan modules the buyer site draws, on every page that takes them', () => {
     const plans = (templateKey: string): PageDetail => {
       const base = page();
       return {
         ...base,
         templateKey,
         slots: base.slots.map((entry) =>
-          entry.key === 'main' ? { ...entry, modules: ['faq', 'plan-cards'] } : entry,
+          entry.key === 'main'
+            ? { ...entry, modules: ['faq', 'plan-cards', 'my-membership'] }
+            : entry,
         ),
       };
     };
@@ -203,8 +205,9 @@ describe('the Content tab', () => {
       return screen.getAllByRole('menuitem').map((item) => item.textContent);
     };
     mount(plans('campaign-landing'));
-    expect(offered()).toEqual(['FAQ']);
+    expect(offered()).toEqual(['FAQ', 'Plan cards']);
     cleanup();
+    // My membership is not drawn yet, and both plan pages may be live.
     mount(plans('system.membership'));
     expect(offered()).toEqual(['FAQ', 'Plan cards']);
   });

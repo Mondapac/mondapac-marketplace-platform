@@ -26,6 +26,9 @@ import { SectionFailed } from './section-failed.tsx';
 import { AnyShowcase } from './personal-showcase.tsx';
 import { BlockTracker } from './block-tracker.tsx';
 import { ShowcaseTracker } from './showcase-tracker.tsx';
+import { PlanCalculator } from '../plans/plan-calculator.tsx';
+import { PlanCards } from '../plans/plan-cards.tsx';
+import { PlanComparison } from '../plans/plan-comparison.tsx';
 import { InfoFaqSection, InfoSectionView } from '../info/info-page.tsx';
 import type { BrandHeader as BrandHeaderView, StripItem } from '../storefront/info-page-source.ts';
 import type { IconName } from '../icons/icon-paths.tsx';
@@ -181,6 +184,12 @@ export function SectionList({
             <InfoFaqSection faq={section.faq} faqLabel={tInfo('faq')} />
           </article>
         );
+      case 'plan-cards':
+        return <PlanCards key={index} section={section} />;
+      case 'plan-comparison':
+        return <PlanComparison key={index} section={section} />;
+      case 'plan-calculator':
+        return <PlanCalculator key={index} section={section} />;
       case 'brand':
         return <BrandHeader key={index} header={section.header} />;
       case 'failed':

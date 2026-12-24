@@ -1341,13 +1341,12 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Security note (for حسن): library pictures are public by unguessable id even while a page is a draft (existing slide-library behaviour). "See all" links stay internal paths only, no query, no `//host`.
 - Register: `FE-20261222-page-editor-uploaded-picture-preview`, `-change-one-banner-picture`, `-tile-picture-min-width`, `-tile-picture-alt`, `-faq-columns-narrow`.
 
-## Plan pages and plan modules (membership build PR 1.4, 24 Dec 2026)
+## Plan pages and plan modules (membership build PRs 1.4 and 1.5, 24 Dec 2026)
 
 - **Pages**: system pages `club` (`/club`, buyers) and `sell-plans` (`/sell/plans`, sellers) on the
   template `system.membership` (slots `top`: banner, slider; `main`: the plan modules and the usual
   text and picture modules). Buyers get `storefront.page-not-found` until the page is published and at
-  least one program it shows is live, never the template defaults. A menu or footer cannot link to
-  them yet.
+  least one program it shows is live, never the template defaults.
 - **Modules** `plan-cards`, `plan-comparison`, `my-membership` and `plan-calculator`, also allowed in
   `main` of `campaign-landing`. A module stores a program id and display settings only
   (`domain/modules.ts`); a price, a rate or a benefit value has no field and is refused.
@@ -1374,11 +1373,34 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   benefit keys by name. `apps/admin/src/content/pages/plan-fields.tsx` draws the fields.
 - **Starting pages** (`config/storefront-page-seeds/AU.json`): the arrangement of the design, no
   program and no number; the FAQ answers are `{{...}}` gaps.
-- **Not drawn yet**: the buyer site draws these pages and modules from PR 1.5. Until then
-  `registry.json` lists them under `notDrawnYet`: Add module offers them on the plan pages only, and
-  the plan pages have no Preview button. PR 1.5 removes the entries together with its renderers (a web
-  test fails when a drawn module is still listed), adds `system.membership` to `canPreviewPage`, and
-  opens the menu and footer links.
+- **Buyer site** (PR 1.5): the routes `apps/web/app/club` and `app/sell/plans` draw the page as a
+  landing page is drawn; `src/storefront/plan-source.ts` checks `programs` and turns each module into
+  a section, `src/plans/` draws them. Not published or no live program: 404. A failed read, or a
+  module whose program is not in the answer: "This section didn't load" with Try again. Title,
+  description and `noindex` come from the page's search settings (else the site's own name for the
+  page). The page is the same for everyone: "My plan" is a link to the seller panel's sign-in.
+- **What the site never does**: write "Free" where a plan has no offer (it says "Everyone starts on
+  this plan" for the default plan, else "No price published yet"), show a benefit key it does not know,
+  or decide by the name or id of a plan. The cards have one button for the whole list, because no plan
+  is bought there. Cards and table are drawn on the server and read without JavaScript; with it, a
+  phone picks two plans to compare.
+- **Calculator**: only for a seller program, and only while every plan carries `commission.rate`
+  (`{rateBps}`) in the public answer and a fee that can be told. The default plan without an offer counts as
+  no fee: everyone is on it and nothing can charge for it; any other plan without an offer has no fee
+  to tell, so the calculator is not drawn. No plan does today, so nothing is
+  drawn on `/sell/plans`. The buyer calculator waits for the benefits of a pass
+  (`FE-20261224-plan-calculator-buyers`).
+- **My membership** is not drawn yet: it reuses the member card of build PR 1.3. It is the one entry
+  left in `notDrawnYet`, so Add module does not offer it; the preview strip says so when a page holds
+  it (`FE-20261224-my-membership-module`).
+- **Links**: `club` and `sell-plans` are pages a menu, the footer or a slide may name (kind
+  `info-page`, `FOOTER_INFO_PAGES`). Such a link is live only while the page opens, which needs
+  memberships, so `application/plan-pages.ts` asks after the unit (`withOpenPages`), or before it when
+  the check is inside one (`openTargetPages`, `limitToOpen`). A new place that reads
+  `publishedSystemKeys` for links must do the same; a spec checks that every use case that reads pages
+  gets `PLAN_PROGRAMS`. `/sell` links to the plans only while the page opens.
+- A fault of memberships reads as "no such program", so the page is a 404 for that moment
+  (`FE-20261224-plan-pages-fault-is-404`).
 - Register: `FE-20261224-plan-pages-create-from-program`.
 
 ## Page versions: names, changes, restore of settings, Discard draft (page editor PR 4.2, 22 Dec 2026)
@@ -1430,7 +1452,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   hold the read permission; a retired version reads as invalid. All failures answer alike
   (`search.preview-invalid` 404). The answer is the public page shape, the page's showcases (a
   never-published draft showcase drawn from its draft) and notes for the strip.
-- Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
+- Pages drawn: home, landing pages, information pages and the plan pages. Other system pages have no Preview yet
   (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
   (FE-20261222-page-preview-language). An earlier or the live version is previewed from the Versions tab (phase 4.2): `POST storefront/admin/pages/:page/preview` takes `{versionId}` instead of `{version}` (never both), only for a published or earlier version of that page in that Market, never a draft or a discarded one; the link is bound to that one version like any other, answers `version: 'earlier'` once the version is retired, and a discarded version reads as invalid. Preview needs only `storefront.page.read`, so a reader sees the button too.
 - Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,

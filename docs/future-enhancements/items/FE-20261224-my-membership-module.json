@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-my-membership-module",
+  "area": "storefront",
+  "title": "Draw the My membership module on the buyer club page",
+  "desc": "The module can be placed on /club but the buyer site does not draw it. It should show the member card of the buyer account to a signed-in buyer and the text for signed-out visitors to everyone else. Then remove it from notDrawnYet in packages/ui/src/storefront-modules/registry.json, add it to DRAWN_MODULES in the web app and remove its preview note.",
+  "src": "Membership plan pages on the site, build PR 1.5 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "after membership build PR 1.3 (the member card in the buyer account) is merged",
+  "prio": "پایین",
+  "status": "موکول"
+}

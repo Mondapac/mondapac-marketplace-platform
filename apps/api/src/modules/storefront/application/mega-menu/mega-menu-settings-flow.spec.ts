@@ -32,6 +32,7 @@ import { MemoryMegaMenuSettingsStore } from './memory-mega-menu-settings-store';
 import { MemoryMegaMenuStore } from './memory-mega-menu-store';
 import type { MegaMenuListView } from './mega-menu-flow';
 import type { MegaMenuSettingsView, MenuPagesView } from './mega-menu-settings-flow';
+import { fakePlanPages } from '../fake-plan-pages';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-12-23T00:00:00Z');
@@ -399,6 +400,18 @@ describe.each([
       'access.unavailable',
     );
     expect((await view()).version).toBe(1);
+  });
+
+  it('labels a plan page open only while a program on it is live', async () => {
+    const plan = fakePlanPages();
+    plan.state.onAsk = () => expect(units.open).toBe(0);
+    deps = plan.into(deps);
+    await value(give(1, { 'info-page:club': MEATS }));
+    const status = async () =>
+      (await value<MenuPagesView>(pagesOf({ menuId: MEATS }))).items.map((row) => row.status);
+    expect(await status()).toEqual(['not-live']);
+    plan.state.live = true;
+    expect(await status()).toEqual(['live']);
   });
 
   it('labels a page that is not open or is gone, and still lets its choice be removed', async () => {

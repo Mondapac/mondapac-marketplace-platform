@@ -83,7 +83,8 @@ export function drawOf(templateKey: unknown): 'home' | 'landing' | 'info' | null
     templateKey === 'campaign-landing' ||
     templateKey === 'brand-page' ||
     templateKey === 'product-spotlight' ||
-    templateKey === 'info-page'
+    templateKey === 'info-page' ||
+    templateKey === 'system.membership'
   ) {
     return 'landing';
   }

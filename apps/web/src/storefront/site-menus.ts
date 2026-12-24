@@ -62,6 +62,11 @@ const PAGE_NAMES: ReadonlyMap<string, PageName> = new Map<string, PageName>([
   ),
   ['/brands', { message: 'brands.title', english: en.brands.title }] as const,
   ['/blog', { message: 'blog.title', english: en.blog.title }] as const,
+  ['/club', { message: 'plans.pages.club', english: en.plans.pages.club }] as const,
+  [
+    '/sell/plans',
+    { message: 'plans.pages.sell-plans', english: en.plans.pages['sell-plans'] },
+  ] as const,
   ...(
     [
       ['/', 'home'],
