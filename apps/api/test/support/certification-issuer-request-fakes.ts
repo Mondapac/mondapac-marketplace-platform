@@ -104,6 +104,7 @@ export class MemoryIssuerRequests implements IssuerRequestRepository {
           cleanSha256: request.document.cleanSha256,
           submitted: false,
           purpose: 'issuer-request',
+          requirementKey: null,
         },
       ],
     });

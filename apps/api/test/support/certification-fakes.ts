@@ -30,6 +30,8 @@ import type {
   SubmissionFacts,
   StoredCertificate,
   StoredDocument,
+  DraftWrite,
+  StoredAnswer,
   StoredDraft,
   SubmitWrite,
   WithdrawWrite,
@@ -65,6 +67,7 @@ interface MemoryCertificate {
   createdAt: Temporal.Instant;
   version: number;
   draft: StoredDraft;
+  answers: readonly StoredAnswer[];
 }
 
 export interface MemorySubmission {
@@ -251,7 +254,9 @@ export class MemoryCertificates implements SellerCertificateRepository {
         expiryDate: null,
         selfDeclared: null,
         selfDeclarationNoteCiphertext: null,
+        typeRevisionId: c.typeRevisionId,
       },
+      answers: [],
     });
     return Promise.resolve(null);
   }
@@ -285,11 +290,20 @@ export class MemoryCertificates implements SellerCertificateRepository {
     _m: MarketContext,
     id: Id<'SellerCertification'>,
     expectedVersion: number,
-    draft: StoredDraft,
+    draft: DraftWrite,
     now: Temporal.Instant,
   ) {
-    this.touch(id, expectedVersion, now).draft = { ...draft };
+    this.writeDraft(this.touch(id, expectedVersion, now), draft);
     return Promise.resolve();
+  }
+
+  private writeDraft(row: MemoryCertificate, { answers, ...draft }: DraftWrite) {
+    row.draft = draft;
+    if (answers !== undefined) row.answers = answers;
+  }
+
+  listAnswers(_m: MarketContext, certificateId: Id<'SellerCertification'>) {
+    return Promise.resolve(this.certificates.get(certificateId)?.answers ?? []);
   }
 
   deleteNeverSubmitted(_m: MarketContext, sellerId: Id<'Seller'>, id: Id<'SellerCertification'>) {
@@ -329,8 +343,9 @@ export class MemoryCertificates implements SellerCertificateRepository {
       objectKey: doc.objectKey,
       dataKeyEnvelope: doc.dataKeyEnvelope,
       cleanSha256: doc.cleanSha256,
-      submitted: this.submissions.some((s) => s.write.documentIds.includes(doc.id)),
+      submitted: this.submissions.some((s) => s.write.documents.some((d) => d.id === doc.id)),
       purpose: 'seller-certificate',
+      requirementKey: doc.requirementKey,
     };
   }
 
@@ -346,7 +361,9 @@ export class MemoryCertificates implements SellerCertificateRepository {
       (l) => l.certificateId === certificateId && l.documentId === documentId,
     );
     const submitted = this.submissions.find(
-      (s) => s.write.certificateId === certificateId && s.write.documentIds.includes(documentId),
+      (s) =>
+        s.write.certificateId === certificateId &&
+        s.write.documents.some((d) => d.id === documentId),
     );
     if (link === undefined && submitted === undefined) return Promise.resolve(null);
     return Promise.resolve(this.documentView(documentId, link?.position ?? 1));
@@ -366,6 +383,7 @@ export class MemoryCertificates implements SellerCertificateRepository {
       cleanSha256: d.cleanSha256,
       submitted: false,
       purpose: 'seller-certificate',
+      requirementKey: d.requirement?.key ?? null,
       sellerId: d.sellerId,
       certificateId: d.certificateId,
       marketId: market.marketId,
@@ -391,7 +409,7 @@ export class MemoryCertificates implements SellerCertificateRepository {
     if (index < 0) return Promise.resolve('missing' as const);
     this.touch(certificateId, expectedVersion, now);
     this.draftLinks.splice(index, 1);
-    if (this.submissions.some((s) => s.write.documentIds.includes(documentId))) {
+    if (this.submissions.some((s) => s.write.documents.some((d) => d.id === documentId))) {
       return Promise.resolve('unlinked' as const);
     }
     this.documents.delete(documentId);
@@ -419,7 +437,7 @@ export class MemoryCertificates implements SellerCertificateRepository {
     const row = this.touch(w.certificateId, w.expectedVersion, w.decidedAt);
     const submission = this.submissions.find((s) => s.write.submissionId === w.submissionId);
     if (submission !== undefined) submission.withdrawn = w;
-    if (w.draft !== undefined) row.draft = { ...w.draft };
+    if (w.draft !== undefined) this.writeDraft(row, w.draft);
     row.status = w.toStatus;
     row.pendingSubmissionId = null;
     row.pendingKind = null;
@@ -450,10 +468,18 @@ export class MemoryCertificates implements SellerCertificateRepository {
 /** A registry of types and issuers per Market. */
 export class MemoryTypeCatalog implements CertificateTypeCatalog {
   readonly types = new Map<string, SellerTypeView & { marketId: string }>();
+  /** Every revision a type was published with, by revision id. */
+  readonly revisions = new Map<
+    string,
+    { marketId: string; typeId: string; requirements: SellerTypeView['requirements'] }
+  >();
   readonly issuers = new Map<string, IssuerChoice & { marketId: string }>();
   unavailable = false;
 
+  /** Adds a type, or publishes a new revision of it. */
   addType(market: MarketContext, type: SellerTypeView) {
+    const { typeId, requirements } = type;
+    this.revisions.set(type.revisionId, { marketId: market.marketId, typeId, requirements });
     this.types.set(type.typeId, { ...type, marketId: market.marketId });
   }
   addIssuer(market: MarketContext, issuer: IssuerChoice) {
@@ -473,6 +499,17 @@ export class MemoryTypeCatalog implements CertificateTypeCatalog {
     this.guard();
     const type = this.types.get(typeId);
     return Promise.resolve(type?.marketId === market.marketId ? type : null);
+  }
+  requirementsOfRevision(
+    market: MarketContext,
+    typeId: Id<'CertificationType'>,
+    revisionId: Id<'CertificationTypeRevision'>,
+  ) {
+    this.guard();
+    const found = this.revisions.get(revisionId);
+    return Promise.resolve(
+      found?.marketId === market.marketId && found.typeId === typeId ? found.requirements : null,
+    );
   }
   issuer(market: MarketContext, issuerId: Id<'Issuer'>) {
     this.guard();

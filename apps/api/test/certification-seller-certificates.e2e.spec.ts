@@ -264,6 +264,8 @@ describe('seller certificate routes over HTTP (integration)', () => {
       'certificate.not-editable': 409,
       'certificate.edit-withdraws-submission': 409,
       'conflict.stale': 409,
+      'certificate.requirements-changed': 409,
+      'document.requirement-limit-reached': 409,
       'certificate.incomplete': 422,
       'file.too-large': 413,
       'file.unsupported-type': 415,
@@ -288,6 +290,7 @@ describe('seller certificate routes over HTTP (integration)', () => {
         mediaTypes: ['image/jpeg', 'image/png', 'application/pdf'],
         maxBytes: 10 * 1024 * 1024,
         maxFiles: 10,
+        maxFilesPerRequirement: 3,
         maxPdfPages: 20,
         draftQuotaBytes: 200 * 1024 * 1024,
       });
@@ -474,6 +477,108 @@ describe('seller certificate routes over HTTP (integration)', () => {
       expect(again.body).toMatchObject({ certificateId, kind: 'initial' });
     });
 
+    it("carries the answers to the type's requirements from the draft to the submission", async () => {
+      await boot();
+      await seeded(code);
+      const market = marketOf(code);
+      const halal = catalog.types.get(HALAL_TYPE)!;
+      const publish = (n: number, keys: readonly (readonly [string, 'short-text' | 'file'])[]) => {
+        const revisionId = id<'CertificationTypeRevision'>(n);
+        catalog.addType(market, {
+          ...halal,
+          revisionId,
+          requirements: keys.map(([key, kind]) => ({
+            key,
+            kind,
+            required: true,
+            locales: { en: { title: key, help: null } },
+            choices: [],
+          })),
+        });
+        return revisionId;
+      };
+      const first = publish(0xc301, [
+        ['site', 'short-text'],
+        ['licence', 'file'],
+      ]);
+      const h = headers(code, sessionOf(code));
+      const created = await http()
+        .post(`${base}/certificates`)
+        .set(h)
+        .send({ typeCode: 'halal' })
+        .expect(201);
+      const path = `${base}/certificates/${(created.body as { certificateId: string }).certificateId}`;
+      const saved = await http()
+        .put(path)
+        .set(h)
+        .send(draft({ typeRevisionId: first, answers: { site: 'North kitchen' } }))
+        .expect(200);
+      expect(saved.body).toMatchObject({
+        typeRevisionId: first,
+        answers: { site: 'North kitchen' },
+      });
+      const bad = await http()
+        .put(path)
+        .set(h)
+        .send(draft({ typeRevisionId: first, answers: { site: 7, extra: 'x' } }))
+        .expect(400);
+      expect(bad.body).toMatchObject({
+        details: {
+          fields: [
+            { path: 'answers.site', code: 'type' },
+            { path: 'answers.extra', code: 'unknown-field' },
+          ],
+        },
+      });
+      const data = PDF.toString('base64');
+      await http().post(`${path}/documents`).set(h).send({ data }).expect(201);
+      const missing = await http().post(`${path}/submit`).set(h).expect(422);
+      expect(missing.body).toMatchObject({
+        code: 'certificate.incomplete',
+        details: { fields: [{ path: 'answers.licence', code: 'required' }] },
+      });
+      const file = await http()
+        .post(`${path}/documents`)
+        .set(h)
+        .send({ data, requirementKey: 'licence' })
+        .expect(201);
+      expect(file.body).toMatchObject({ requirementKey: 'licence' });
+
+      publish(0xc303, [
+        ['site', 'short-text'],
+        ['licence', 'file'],
+        ['storage', 'short-text'],
+      ]);
+      const refused = await http().post(`${path}/submit`).set(h).expect(409);
+      expect((refused.body as { code: string }).code).toBe('certificate.requirements-changed');
+      const read = await http().get(path).set(h).expect(200);
+      expect(read.body).toMatchObject({
+        requirements: {
+          seenRevisionId: first,
+          changed: true,
+          changes: [{ key: 'storage', change: 'added' }],
+          answers: { site: 'North kitchen' },
+        },
+        documents: [{ requirementKey: null }, { requirementKey: 'licence' }],
+      });
+      await http()
+        .put(path)
+        .set(h)
+        .send(
+          draft({
+            typeRevisionId: id<'CertificationTypeRevision'>(0xc303),
+            answers: { site: 'North kitchen', storage: 'Cold room' },
+          }),
+        )
+        .expect(200);
+      await http().post(`${path}/submit`).set(h).expect(201);
+      expect(certificates.submissions[0]!.write.answers.map((a) => a.key)).toEqual([
+        'site',
+        'storage',
+      ]);
+      expect(JSON.stringify(outbox.events)).not.toMatch(/North kitchen|Cold room/);
+    });
+
     it('deletes a draft that was never submitted', async () => {
       await boot();
       await seeded(code);
@@ -600,6 +705,7 @@ describe('seller certificate routes over HTTP (integration)', () => {
         id: foreign,
         sellerId: OTHER_SELLER,
         typeId: HALAL_TYPE,
+        typeRevisionId: null,
         now: START,
       });
       const unknown = id<'SellerCertification'>(0x7002);

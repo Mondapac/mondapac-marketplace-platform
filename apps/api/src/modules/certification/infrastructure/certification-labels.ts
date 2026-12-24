@@ -22,6 +22,8 @@ export const CERTIFICATE_FIELD_LABELS = Object.freeze({
   'scope-text': fieldLabel('certification.scope-reading.scope'),
   'confirmation-reference': fieldLabel('certification.issuer-confirmation.reference'),
   'issuer-request-typed-name': fieldLabel('certification.issuer-request.typed-name'),
+  'draft-answer-text': fieldLabel('certification.seller-certification.draft-answer-text'),
+  'submission-answer-text': fieldLabel('certification.submission.answer-text'),
 } satisfies Record<CertificateField, ReturnType<typeof fieldLabel>>);
 
 /** The label under which a file's data key is wrapped (data design 4.2). */

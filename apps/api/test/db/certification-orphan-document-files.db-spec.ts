@@ -114,7 +114,9 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
           if (!r.ok) throw new Error('refused');
           return r.value;
         });
-    await unit(() => sellerSide.add(m, { id: certificateId, sellerId, typeId, now }));
+    await unit(() =>
+      sellerSide.add(m, { id: certificateId, sellerId, typeId, typeRevisionId: null, now }),
+    );
     await unit(() =>
       sellerSide.addDocument(m, {
         id: documentId,
@@ -130,6 +132,7 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
         dataKeyEnvelope: ENVELOPE,
         cleanSha256: sha(documentId),
         indexHmac: crypto.getRandomValues(new Uint8Array(32)),
+        requirement: null,
         now,
       }),
     );

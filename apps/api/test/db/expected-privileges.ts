@@ -318,6 +318,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [],
     },
     'certification.seller_submission_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The answers to a type's requirements: replaced on a draft, insert-only on a submission.
+    'certification.seller_certification_draft_answers': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'certification.seller_submission_answers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.seller_certification_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 4 (admin review): checks, scope readings and issuer confirmations are insert-only
     // (triggers); the two keyed indexes also get DELETE for erasure and for a removed draft file (L4).

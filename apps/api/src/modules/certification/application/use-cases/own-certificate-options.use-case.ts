@@ -3,6 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_OWN_CERTIFICATE_VIEW } from '../../contracts/permissions';
 import type { TypeRequirement } from '../../domain/type-requirement';
+import { MAX_DOCUMENTS_PER_REQUIREMENT } from '../../domain/requirement-answer';
 import { MAX_DOCUMENTS_PER_CERTIFICATE } from '../../domain/seller-certificate';
 import {
   DOCUMENT_MEDIA_TYPES,
@@ -44,6 +45,8 @@ export interface DocumentLimits {
   readonly maxBytes: number;
   /** Files on one certificate. */
   readonly maxFiles: number;
+  /** Files on one `file` requirement of the type, within `maxFiles`. */
+  readonly maxFilesPerRequirement: number;
   /** Pages of one PDF. */
   readonly maxPdfPages: number;
   /** Bytes of draft files one seller may hold, across certificates. */
@@ -123,6 +126,7 @@ export class OwnCertificateOptions extends UseCase<
               mediaTypes: DOCUMENT_MEDIA_TYPES,
               maxBytes: MAX_DOCUMENT_BYTES,
               maxFiles: MAX_DOCUMENTS_PER_CERTIFICATE,
+              maxFilesPerRequirement: MAX_DOCUMENTS_PER_REQUIREMENT,
               maxPdfPages: MAX_PDF_PAGES,
               draftQuotaBytes: deps.draftQuotaBytes,
             },

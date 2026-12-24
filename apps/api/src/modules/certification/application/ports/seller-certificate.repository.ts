@@ -1,6 +1,12 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { RequirementAnswer } from '../../domain/requirement-answer';
 import type { SubmissionKind, SubmissionOutcome } from '../../domain/seller-certificate';
 import type { IssuerState, SellerCertificationStatus } from '../../domain/validity';
+
+/** An answer to a requirement as it is stored (data design 3.5a); a text is ciphertext. */
+export type StoredAnswer =
+  | Exclude<RequirementAnswer, { readonly kind: 'short-text' }>
+  | { readonly key: string; readonly kind: 'short-text'; readonly textCiphertext: string };
 
 /** The draft columns of the root (data design 3.4); the number and the note are ciphertext. */
 export interface StoredDraft {
@@ -10,6 +16,16 @@ export interface StoredDraft {
   readonly expiryDate: Temporal.PlainDate | null;
   readonly selfDeclared: boolean | null;
   readonly selfDeclarationNoteCiphertext: string | null;
+  /** The type revision whose requirements the seller has seen (R8); null for an older draft. */
+  readonly typeRevisionId: Id<'CertificationTypeRevision'> | null;
+}
+
+/**
+ * A draft as a save writes it. `answers` replaces every answer of the draft, which are then of
+ * `typeRevisionId`; absent, the stored answers stay (their revision must then stay as well).
+ */
+export interface DraftWrite extends StoredDraft {
+  readonly answers?: readonly StoredAnswer[];
 }
 
 /** One seller certificate with what its seller-visible status needs (design 3.3). */
@@ -118,12 +134,16 @@ export interface StoredDocument {
   readonly submitted: boolean;
   /** What the file is for; a seller-certificate submission holds only `seller-certificate` files. */
   readonly purpose: string;
+  /** The `file` requirement the file answers; null for a file of the certificate itself. */
+  readonly requirementKey: string | null;
 }
 
 export interface NewCertificate {
   readonly id: Id<'SellerCertification'>;
   readonly sellerId: Id<'Seller'>;
   readonly typeId: Id<'CertificationType'>;
+  /** The revision published when the seller started: the one the form showed; null for none seen. */
+  readonly typeRevisionId: Id<'CertificationTypeRevision'> | null;
   readonly now: Temporal.Instant;
 }
 
@@ -142,6 +162,11 @@ export interface NewDocument {
   readonly cleanSha256: Buffer;
   /** The keyed index of the plaintext bytes (design 10.2): 32 bytes, for the reviewer's hint. */
   readonly indexHmac: Uint8Array;
+  /** The `file` requirement the file answers and the revision that asks it; null for neither. */
+  readonly requirement: {
+    readonly typeRevisionId: Id<'CertificationTypeRevision'>;
+    readonly key: string;
+  } | null;
   readonly now: Temporal.Instant;
 }
 
@@ -170,7 +195,13 @@ export interface SubmitWrite {
   readonly submittedAt: Temporal.Instant;
   readonly submittedByAccountId: Id<'Account'>;
   /** The draft's files in order; each joins the submission at its position (1, 2, ...). */
-  readonly documentIds: readonly Id<'UploadedDocument'>[];
+  readonly documents: readonly {
+    readonly id: Id<'UploadedDocument'>;
+    /** A `file` requirement of `typeRevisionId`; null for a file of the certificate itself. */
+    readonly requirementKey: string | null;
+  }[];
+  /** The answers to the requirements of `typeRevisionId`, sealed for the submission. */
+  readonly answers: readonly StoredAnswer[];
   readonly fromStatus: SellerCertificationStatus;
   readonly toStatus: SellerCertificationStatus;
   readonly historyId: Id<'CertificationHistory'>;
@@ -186,7 +217,7 @@ export interface WithdrawWrite {
    * Withdraw by edit (cause `edited`, design 3.2 row 2): the new draft, written in the same
    * statement as the root's pointer, so the edit and the withdrawal are one version step.
    */
-  readonly draft?: StoredDraft;
+  readonly draft?: DraftWrite;
   readonly accountId: Id<'Account'>;
   readonly decidedAt: Temporal.Instant;
   readonly fromStatus: SellerCertificationStatus;
@@ -219,12 +250,17 @@ export interface SellerCertificateRepository {
     market: MarketContext,
     id: Id<'SellerCertification'>,
     expectedVersion: number,
-    draft: StoredDraft,
+    draft: DraftWrite,
     now: Temporal.Instant,
   ): Promise<void>;
+  /** The answers of the draft, of the revision its `typeRevisionId` names. */
+  listAnswers(
+    market: MarketContext,
+    certificateId: Id<'SellerCertification'>,
+  ): Promise<readonly StoredAnswer[]>;
   /**
-   * Removes a record that never had a submission, with its draft links and its files (no
-   * submission can hold them); false when it has a submission.
+   * Removes a record that never had a submission, with its draft answers, its draft links and its
+   * files (no submission can hold them); false when it has a submission.
    */
   deleteNeverSubmitted(
     market: MarketContext,

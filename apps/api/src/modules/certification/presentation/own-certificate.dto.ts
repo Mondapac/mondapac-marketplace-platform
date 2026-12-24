@@ -110,6 +110,81 @@ export class CertificateListView {
   @ApiProperty({ nullable: true, type: String }) nextAfterId!: string | null;
 }
 
+class RequirementTextView {
+  @ApiProperty() title!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'May have line breaks.' })
+  help!: string | null;
+}
+
+class RequirementChoiceView {
+  @ApiProperty({ description: 'The stable key an answer names.' }) key!: string;
+  @ApiProperty({ type: Object, additionalProperties: { type: 'string' } })
+  labels!: Record<string, string>;
+}
+
+@ApiExtraModels(RequirementTextView)
+export class CertificateRequirementView {
+  @ApiProperty({ description: 'Stable across revisions of the type.' }) key!: string;
+  @ApiProperty({ enum: ['confirmation', 'short-text', 'date', 'choice', 'file'] }) kind!: string;
+  @ApiProperty() required!: boolean;
+  @ApiProperty({
+    type: Object,
+    additionalProperties: { $ref: getSchemaPath(RequirementTextView) },
+    description: 'The title and help per locale.',
+  })
+  locales!: Record<string, RequirementTextView>;
+  @ApiProperty({ type: [RequirementChoiceView], description: 'Empty unless kind is choice.' })
+  choices!: RequirementChoiceView[];
+}
+
+const ANSWERS_PROPERTY = {
+  type: Object,
+  additionalProperties: {
+    oneOf: [{ type: 'boolean' as const }, { type: 'string' as const }],
+  },
+  example: { 'site-name': 'North kitchen', hygiene: true, 'last-audit': '2026-05-31' },
+};
+
+class CertificateRequirementChangeView {
+  @ApiProperty({ description: 'The key of the requirement.' }) key!: string;
+  @ApiProperty({ enum: ['added', 'changed', 'removed'] }) change!: string;
+}
+
+export class CertificateRequirementsView {
+  @ApiProperty({ format: 'uuid' }) publishedRevisionId!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'The revision the draft was last saved with; null for an older draft.',
+  })
+  seenRevisionId!: string | null;
+  @ApiProperty({
+    description:
+      'True while a submit would be refused with certificate.requirements-changed: save the draft ' +
+      'with publishedRevisionId first. A pending submission keeps its own revision.',
+  })
+  changed!: boolean;
+  @ApiProperty({
+    type: [CertificateRequirementChangeView],
+    description: 'What is new since the seen revision; can be empty while changed is true.',
+  })
+  changes!: CertificateRequirementChangeView[];
+  @ApiProperty({
+    type: [CertificateRequirementView],
+    description: 'What the published revision asks, in the order shown.',
+  })
+  items!: CertificateRequirementView[];
+  @ApiProperty({
+    ...ANSWERS_PROPERTY,
+    description:
+      'The stored answers that still answer items, by requirement key: true, the text, the local ' +
+      'date or the choice key. A file requirement is answered by documents with its ' +
+      'requirementKey.',
+  })
+  answers!: Record<string, boolean | string>;
+}
+
 export class CertificateDraftView {
   @ApiProperty({ nullable: true, type: String, format: 'uuid' }) issuerId!: string | null;
   @ApiProperty({ nullable: true, type: String }) certificateNumber!: string | null;
@@ -126,6 +201,12 @@ export class CertificateDocumentView {
   @ApiProperty() byteSize!: number;
   @ApiProperty({ nullable: true, type: Number }) pageCount!: number | null;
   @ApiProperty() createdAt!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The file requirement it answers; null for a file of the certificate itself.',
+  })
+  requirementKey!: string | null;
 }
 
 export class CertificateDocumentUploaded extends CertificateDocumentView {
@@ -199,6 +280,7 @@ export class CertificateDetailView {
   @ApiProperty({ type: CertificateListItemView }) certificate!: CertificateListItemView;
   @ApiProperty({ type: CertificateDraftView }) draft!: CertificateDraftView;
   @ApiProperty({ type: [CertificateDocumentView] }) documents!: CertificateDocumentView[];
+  @ApiProperty({ type: CertificateRequirementsView }) requirements!: CertificateRequirementsView;
   @ApiProperty({
     nullable: true,
     type: CertificateDecisionView,
@@ -225,6 +307,9 @@ export class CertificateDetailView {
 export class CertificateDraftSaved {
   @ApiProperty({ type: CertificateSummaryView }) certificate!: CertificateSummaryView;
   @ApiProperty({ type: CertificateDraftView }) draft!: CertificateDraftView;
+  @ApiProperty({ nullable: true, type: String, format: 'uuid' }) typeRevisionId!: string | null;
+  @ApiProperty({ ...ANSWERS_PROPERTY, description: 'The answers stored, by requirement key.' })
+  answers!: Record<string, boolean | string>;
   @ApiProperty({
     nullable: true,
     type: String,
@@ -243,6 +328,23 @@ export class CertificateDraftRequest {
   @ApiProperty({ nullable: true, type: Boolean }) selfDeclared!: boolean | null;
   @ApiProperty({ nullable: true, type: String, description: 'At most 1000 characters.' })
   selfDeclarationNote!: string | null;
+  @ApiProperty({
+    required: false,
+    type: String,
+    format: 'uuid',
+    description:
+      'The type revision whose requirements the form showed; sent with answers, never alone.',
+  })
+  typeRevisionId?: string;
+  @ApiProperty({
+    ...ANSWERS_PROPERTY,
+    required: false,
+    description:
+      'Every answer to the requirements of typeRevisionId, by requirement key: true for a ' +
+      'confirmation, a text of at most 300 characters, a local date or a choice key. An absent key ' +
+      'is no answer; a key that revision does not ask is refused.',
+  })
+  answers?: Record<string, boolean | string | null>;
 }
 
 export class CertificateSubmitted {
@@ -259,38 +361,20 @@ export class CertificateDocumentUploadRequest {
       '`documentLimits` (types, bytes, PDF pages). The type is read from the content.',
   })
   data!: string;
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    description:
+      'The file requirement of the published type revision the file answers (at most ' +
+      '`maxFilesPerRequirement` files); absent for a file of the certificate itself.',
+  })
+  requirementKey?: string | null;
 }
 
 export class CertificateIssuerOption {
   @ApiProperty({ format: 'uuid' }) issuerId!: string;
   @ApiProperty() displayName!: string;
-}
-
-class RequirementTextView {
-  @ApiProperty() title!: string;
-  @ApiProperty({ nullable: true, type: String, description: 'May have line breaks.' })
-  help!: string | null;
-}
-
-class RequirementChoiceView {
-  @ApiProperty({ description: 'The stable key an answer names.' }) key!: string;
-  @ApiProperty({ type: Object, additionalProperties: { type: 'string' } })
-  labels!: Record<string, string>;
-}
-
-@ApiExtraModels(RequirementTextView)
-export class CertificateRequirementView {
-  @ApiProperty({ description: 'Stable across revisions of the type.' }) key!: string;
-  @ApiProperty({ enum: ['confirmation', 'short-text', 'date', 'choice', 'file'] }) kind!: string;
-  @ApiProperty() required!: boolean;
-  @ApiProperty({
-    type: Object,
-    additionalProperties: { $ref: getSchemaPath(RequirementTextView) },
-    description: 'The title and help per locale.',
-  })
-  locales!: Record<string, RequirementTextView>;
-  @ApiProperty({ type: [RequirementChoiceView], description: 'Empty unless kind is choice.' })
-  choices!: RequirementChoiceView[];
 }
 
 export class CertificateTypeOption {
@@ -319,6 +403,8 @@ export class CertificateDocumentLimitsView {
   mediaTypes!: string[];
   @ApiProperty({ description: 'Bytes of one file.' }) maxBytes!: number;
   @ApiProperty({ description: 'Files on one certificate.' }) maxFiles!: number;
+  @ApiProperty({ description: 'Files on one file requirement, within maxFiles.' })
+  maxFilesPerRequirement!: number;
   @ApiProperty({ description: 'Pages of one PDF.' }) maxPdfPages!: number;
   @ApiProperty({ description: 'Bytes of draft files one seller may hold.' })
   draftQuotaBytes!: number;
@@ -427,7 +513,13 @@ export class ReviewOtherSubmissionView {
 
 export class ReviewPageView {
   @ApiProperty({ type: Object }) certificate!: Record<string, unknown>;
-  @ApiProperty({ type: Object }) submission!: Record<string, unknown>;
+  @ApiProperty({
+    type: Object,
+    description:
+      'The submission under review. `requirements` is what its own type revision asked, each with ' +
+      '`answered` and `answer` (personal data; a file requirement is answered by documents).',
+  })
+  submission!: Record<string, unknown>;
   @ApiProperty({ type: [Object] }) documents!: Record<string, unknown>[];
   @ApiProperty({ type: [Object], description: 'Every check of the Market with its latest result.' })
   checks!: Record<string, unknown>[];

@@ -33,7 +33,7 @@ import type {
   SellerCertificateRepository,
   StoredCertificate,
   StoredDocument,
-  StoredDraft,
+  DraftWrite,
 } from '../ports/seller-certificate.repository';
 
 /** The ports the own-certificate use cases share; each takes the whole object and uses its part. */
@@ -102,6 +102,12 @@ export function ownerOf(context: CallContext, options: { write: boolean }): Owne
 export function parseCertificateId(raw: unknown): Id<'SellerCertification'> | null {
   if (typeof raw !== 'string') return null;
   const parsed = parseId<'SellerCertification'>(raw);
+  return parsed.ok ? parsed.value : null;
+}
+
+export function parseTypeRevisionId(raw: unknown): Id<'CertificationTypeRevision'> | null {
+  if (typeof raw !== 'string') return null;
+  const parsed = parseId<'CertificationTypeRevision'>(raw);
   return parsed.ok ? parsed.value : null;
 }
 
@@ -189,6 +195,8 @@ export interface DocumentView {
   readonly byteSize: number;
   readonly pageCount: number | null;
   readonly createdAt: string;
+  /** The `file` requirement the file answers; null for a file of the certificate itself. */
+  readonly requirementKey: string | null;
 }
 
 /**
@@ -241,6 +249,7 @@ export function documentViewOf(document: StoredDocument): DocumentView {
     byteSize: document.byteSize,
     pageCount: document.pageCount,
     createdAt: document.createdAt.toString(),
+    requirementKey: document.requirementKey,
   };
 }
 
@@ -302,7 +311,7 @@ export async function withdrawForEdit(
   owner: Owner,
   stored: StoredCertificate,
   now: Temporal.Instant,
-  draft?: StoredDraft,
+  draft?: DraftWrite,
 ): Promise<number> {
   const submissionId = stored.pendingSubmissionId;
   if (submissionId === null) throw new Error('withdraw by edit: nothing is pending');

@@ -11,7 +11,8 @@ import type {
   WarningWrite,
 } from '../application/ports/expiry.repository';
 import { expiryBoundary, isUsableZone, type SellerCertificationStatus } from '../domain/validity';
-import { fromDay, toDate, toInstant } from './prisma-seller-certificate.repository';
+import { fromDay } from './certificate-dates';
+import { toDate, toInstant } from './prisma-seller-certificate.repository';
 
 /** The marker kind of a seller certificate's submission (data design 3.18). */
 const SUBMISSION_KIND = 'submission';

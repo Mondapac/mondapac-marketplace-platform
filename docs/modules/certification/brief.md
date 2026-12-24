@@ -626,3 +626,17 @@ counted in the audit entry (R18). Changed requirements apply to new applications
 an application is reviewed under the revision it was sent with, and approved certificates and badges
 do not change. This PR is the API only: the admin screens are PR 1.2, the seller's answers PR 1.3.
 Details: `notes.md`, section "Seller guide and requirements of a type".
+
+### Change log: a seller answers the requirements of a type (certificate structure PR 1.3, 2026-12-24)
+
+Scope added (same approval): a seller answers the requirements of the type on the draft of a
+certificate, and the submission keeps the answers and files as sent. This PR is the API only: the
+seller's form is PR 1.5, the reviewer's screen PR 1.6.
+
+Hard rules: a certificate is sent only when every required requirement of the published revision is
+answered. The draft remembers which revision the seller answered; when an admin has published
+another one since, sending is refused until the seller has seen what changed. A submission is
+reviewed under the revision it was sent with, and a certificate already approved does not change.
+Answers and their files are read by the seller who owns them and by a reviewer only, every reviewer
+opening is recorded, text answers are encrypted, and none of it goes into an event, a log, an
+export or an AI input (R18). Details: `notes.md`, section "Answers to the requirements of a type".

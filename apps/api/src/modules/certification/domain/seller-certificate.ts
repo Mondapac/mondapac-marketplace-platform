@@ -10,8 +10,11 @@ import type { IssuerState, SellerCertificationStatus } from './validity';
 export const MAX_DOCUMENTS_PER_CERTIFICATE = 10;
 export const MAX_CERTIFICATE_NUMBER_LENGTH = 64;
 export const MAX_SELF_DECLARATION_NOTE_LENGTH = 1000;
-/** The content schema version of a submission (data design 3.5). */
-export const SUBMISSION_CONTENT_SCHEMA_VERSION = 1;
+/**
+ * The content schema version of a new submission (data design 3.5): 2 since the answers to the
+ * type's requirements; the form of each version is `submissionContentForm`.
+ */
+export const SUBMISSION_CONTENT_SCHEMA_VERSION = 2;
 
 export type SubmissionKind = 'initial' | 'resubmission' | 'renewal';
 
@@ -239,7 +242,9 @@ export function submissionKindFor(
 
 /**
  * What is missing from the draft for the type revision in force (design 3.2 row 1). The codes are
- * field paths with a reason; the issuer's state and the expiry boundary are checked apart.
+ * field paths with a reason; the issuer's state, the expiry boundary and the answers to the type's
+ * requirements are checked apart. `documentCount` is the files of the certificate itself: a file
+ * that answers a requirement is not one.
  */
 export function incompleteFields(
   settings: TypeSettings,
