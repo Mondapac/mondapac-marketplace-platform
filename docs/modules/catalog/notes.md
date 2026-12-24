@@ -136,6 +136,7 @@ does not say by itself.
 | Description per language, search texts, focus point, one save | 3.1 (#2196), 3.2 (#2203), 3.3 (#2200) | domain doc; three sections below |
 | Similar brands of a proposal | 4.1 (#2207), 4.2 (#2211) | domain doc; two sections below |
 | Products by brand, or without one | 4.1 (#2207), 4.3 (#2213) | domain doc; «products without a brand in the admin» below |
+| Merge of an archived brand, counts of spellings and proposals | #2225 | domain doc; «what the design left» below |
 
 Owner decisions (23 Dec 2026): the admin chooses what happens to the products of an archived brand;
 the brand name stays one text and only the short description is per language; the languages come from
@@ -144,25 +145,15 @@ Settings › Languages, never from a list in the code.
 Background jobs: `catalog.send-brand-merge-notices` (every minute), `catalog.purge-brand-merge-moves`
 (every 6 hours) and `catalog.release-archived-brand-products` (hourly).
 
-First deploy: four migrations, in this order: `20261224081000_catalog_brand_merges`,
+First deploy: five migrations, in this order: `20261224081000_catalog_brand_merges`,
 `20261225020210_storefront_brand_references`, `20261225020220_catalog_brand_archived_aliases`,
-`20261225020230_catalog_brand_texts`. Count the orphaned products first (query in the next section):
-the first run of the release job clears them.
+`20261225020230_catalog_brand_texts`, `20261225020240_catalog_brand_merge_archived_source`. Count
+the orphaned products first (query in the next section): the first run of the release job clears them.
 
-In the design but not built:
-
-- Restore of a brand whose name or spelling another brand took does not offer to merge into that
-  brand (`FE-20261223-brands-merge-archived`).
-- The Spellings tab does not show how many products each spelling links, nor «Open in Unlinked
-  names» (`FE-20261224-brands-spelling-product-counts`).
-- A proposal does not say how many products use its name, and its merge preview says so in words
-  without a number (`FE-20261224-brands-proposal-product-count`).
+What the design left out of these PRs came after them (#2225, «what the design left» below).
 
 Found while writing this:
 
-- An archived brand's Spellings tab says «No other spellings yet», although its spellings are set
-  aside for Restore; the API sends them as `archivedAliases` and the panel does not read them
-  (`FE-20261224-brands-archived-spellings-shown`).
 - The site's sitemap lists no brand pages, with or without «Hide from search engines»
   (`FE-20261224-brands-sitemap`).
 
