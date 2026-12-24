@@ -1110,6 +1110,14 @@
     }
   },
   {
+    "type": "marketing.campaign-budget-alert.v1",
+    "aggregateType": "campaign-budget-alert",
+    "fields": {
+      "alert": "enumOf(near-limit|used-up)",
+      "campaignId": "id"
+    }
+  },
+  {
     "type": "legal.marketing-consent-changed.v1",
     "aggregateType": "marketing-consent-change",
     "fields": {

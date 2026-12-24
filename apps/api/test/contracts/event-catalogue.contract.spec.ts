@@ -190,6 +190,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // AI Gateway G6e2: an in-house auto-rollback becomes an admin bell notice.
       'notifications.admin-ai-in-house-rollback-notice',
       'notifications.admin-assistant-spend-cap-notice',
+      // Marketing PR 4.1: a campaign near or at its budget.
+      'notifications.admin-campaign-budget-notice',
       'notifications.admin-certificate-notice',
       'notifications.admin-delivery-fallback-notice',
       'notifications.admin-language-turned-off-notice',

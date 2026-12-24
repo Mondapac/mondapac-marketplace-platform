@@ -560,6 +560,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'storefront.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON storefront.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Net revenue PR 1.2: the relay's claim indexes of promotions.outbox and wallet.outbox.
+  'marketing.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON marketing.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'promotions.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':

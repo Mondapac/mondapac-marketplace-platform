@@ -33,32 +33,32 @@ const { chromium } = process.env.PLAYWRIGHT_PATH
   ? requireFrom(process.env.PLAYWRIGHT_PATH)
   : requireFrom('playwright');
 const browser = await chromium.launch();
-// name, scenario: the dashboard with every card, a withheld net earnings, one day of data, no sales
+// name, scenario, widths, what to do first (`page:<id>` opens that Analytics page), and the page of
+// a pointer or keyboard state
 const views = [
-  ['admin-dashboard', 'full', [1280, 768, 375, 360]],
-  ['admin-dashboard-partial', 'partial', [1280]],
-  ['admin-dashboard-sparse', 'sparse', [1280]],
-  ['admin-dashboard-empty', 'empty', [1280]],
-  // Needs action v2: busy (more than six queues, one failed) and all clear.
-  ['admin-needs-action-busy', 'na-busy', [1280, 375]],
-  ['admin-needs-action-clear', 'na-clear', [1280, 375]],
-  ['admin-dashboard-custom', 'custom', [1280, 375]],
-  ['admin-dashboard-custom-refused', 'custom-bad', [1280, 375]],
-  // Dashboards v2 phase 2 cards: full (above), every card short of data, every card failed.
-  ['admin-dashboard-p2-not-enough', 'p2-thin', [1280, 768, 375]],
-  ['admin-dashboard-p2-failed', 'p2-failed', [1280, 375]],
-  // The delivery costs card beside Reviews (delivery cost report, PR 2.2) and its states.
-  ['admin-dashboard-delivery', 'full', [1280, 768, 375]],
-  ['admin-dashboard-delivery-empty', 'dc-empty', [1280, 375]],
-  ['admin-dashboard-delivery-history', 'dc-history', [1280, 375]],
-  ['admin-dashboard-delivery-failed', 'dc-failed', [1280]],
-  ['admin-dashboard-delivery-alone', 'dc-alone', [1280]],
+  // The dashboard: seven cards and Analytics highlights.
+  ['dashboard', 'full', [1440, 1280, 1024, 768, 390]],
+  ['dashboard-thin', 'thin', [1440, 390]],
+  ['dashboard-empty', 'empty', [1440]],
+  ['dashboard-tile-failed', 'tile-failed', [1440, 390]],
+  ['dashboard-all-failed', 'all-failed', [1440]],
+  ['dashboard-loading', 'loading', [1440, 390]],
+  ['dashboard-viewer', 'viewer', [1440]],
+  ['dashboard-orders-only', 'orders-only', [1440, 768, 390]],
+  ['dashboard-money-only', 'money-only', [1440, 768]],
+  ['dashboard-products-only', 'products-only', [1440, 390]],
+  ['dashboard-no-card', 'no-card', [1440]],
+  ['dashboard-net-partial', 'partial', [1440]],
+  ['dashboard-queue-busy', 'na-busy', [1440, 390]],
+  ['dashboard-queue-clear', 'na-clear', [1440]],
+  ['dashboard-custom', 'custom', [1440, 390]],
+  ['dashboard-custom-refused', 'custom-bad', [1440, 390]],
   // Drill-down: keyboard focus on a status link of Orders by status, and a pointer on a day of
   // the revenue chart (its link column; the tooltip and marker show the hovered day).
-  ['admin-dashboard-drill-focus', 'full', [1280, 375], 'drill-focus'],
-  ['admin-dashboard-drill-hover', 'full', [1280], 'drill-hover'],
+  ['analytics-orders-drill-focus', 'full', [1280, 390], 'drill-focus', 'orders'],
+  ['dashboard-drill-hover', 'full', [1280], 'drill-hover'],
   // A phone: the first tap on a day shows it, with the tooltip's "View orders" link.
-  ['admin-dashboard-drill-tap', 'full', [375], 'drill-tap'],
+  ['dashboard-drill-tap', 'full', [390], 'drill-tap'],
   // Analytics > Sales, inside the panel shell with its menu.
   ['analytics-sales', 'full', [1440, 1280, 1024, 768, 390], 'page:sales'],
   ['analytics-sales-failed', 'failed', [1440], 'page:sales'],
@@ -69,6 +69,20 @@ const views = [
   ['analytics-sales-money-only', 'money-only', [1440], 'page:sales'],
   ['analytics-sales-orders-only', 'orders-only', [1440], 'page:sales'],
   ['analytics-sales-range-refused', 'custom-bad', [390], 'page:sales'],
+  // Analytics > Orders and Sellers.
+  ['analytics-orders', 'full', [1440, 1280, 768, 390], 'page:orders'],
+  ['analytics-orders-failed', 'ops-failed', [1440], 'page:orders'],
+  ['analytics-orders-loading', 'loading', [1440], 'page:orders'],
+  ['analytics-orders-thin', 'thin', [1440], 'page:orders'],
+  ['analytics-orders-empty', 'empty', [1440], 'page:orders'],
+  ['analytics-sellers', 'full', [1440, 1280, 768, 390], 'page:sellers'],
+  ['analytics-sellers-failed', 'ops-failed', [1440], 'page:sellers'],
+  ['analytics-sellers-counts-failed', 'counts-failed', [1440], 'page:sellers'],
+  ['analytics-sellers-loading', 'loading', [1440], 'page:sellers'],
+  ['analytics-sellers-empty', 'empty', [1440], 'page:sellers'],
+  ['analytics-sellers-money-only', 'money-only', [1440], 'page:sellers'],
+  ['analytics-sellers-orders-only', 'orders-only', [1440], 'page:sellers'],
+  ['analytics-sellers-sellers-only', 'sellers-only', [1440], 'page:sellers'],
   // Analytics > Catalogue and Analytics > Customers.
   ['analytics-catalogue', 'full', [1440, 1280, 1024, 768, 390], 'page:catalogue'],
   ['analytics-catalogue-one-failed', 'one-failed', [1440], 'page:catalogue'],
@@ -110,7 +124,7 @@ const views = [
 // SHOTS_ONLY: a comma-separated list of view names to take (all when unset).
 const only = process.env.SHOTS_ONLY?.split(',');
 for (const scheme of ['light', 'dark']) {
-  for (const [name, scenario, widths, action] of views) {
+  for (const [name, scenario, widths, action, pageOf] of views) {
     if (only !== undefined && !only.includes(name)) continue;
     for (const width of widths) {
       const ctx = await browser.newContext({
@@ -120,7 +134,9 @@ for (const scheme of ['light', 'dark']) {
         hasTouch: action === 'drill-tap',
       });
       const page = await ctx.newPage();
-      const analytics = action?.startsWith('page:') ? action.slice('page:'.length) : null;
+      const analytics = action?.startsWith('page:')
+        ? action.slice('page:'.length)
+        : (pageOf ?? null);
       await page.goto(
         `http://localhost:${port}/?s=${scenario}${analytics === null ? '' : `&page=${analytics}`}`,
       );

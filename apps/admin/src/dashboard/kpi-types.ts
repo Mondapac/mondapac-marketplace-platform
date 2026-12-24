@@ -48,6 +48,8 @@ export type KpiSectionName =
 export const KPI_ORDERS_PERMISSION = 'ordering.order.view';
 /** The key that opens the sellers pages the top-sellers card links to. */
 export const KPI_SELLERS_PERMISSION = 'sellers.seller.view';
+/** With the sellers key, opens the sellers' access state (approved, suspended and the rest). */
+export const SELLER_ACCESS_PERMISSION = 'identity.seller-access.view';
 export const KPI_MONEY_PERMISSION = 'commission-payouts.settlement.view';
 /** With the money key, opens the month against the Market's monthly revenue target. */
 export const KPI_TARGET_PERMISSION = 'settings.monthly-revenue-target.view';
@@ -63,7 +65,7 @@ export const KPI_DISPUTES_PERMISSION = 'commission-payouts.dispute.view';
 export const KPI_REVIEWS_PERMISSION = 'reviews.settings.view';
 /** The key of the delivery costs card (protected; the Viewer role does not hold it). */
 export const KPI_DELIVERY_COSTS_PERMISSION = 'reporting.delivery-report.view';
-/** The keys of the numbers of the supply and health card; any one of them shows the card. */
+/** The keys of the live counts (listings, certificates, sellers at risk, holds, disputes). */
 export const KPI_HEALTH_PERMISSIONS = [
   'catalog.product.view',
   'sellers.seller.view',

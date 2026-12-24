@@ -1,0 +1,89 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import type { ApiFailure } from '../api/client.ts';
+import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
+import { campaignPath } from './types.ts';
+
+/** How the panel words a refused command: one message id per answer of the API, read by its code. */
+export type CampaignProblem =
+  | 'network'
+  | 'denied'
+  | 'changed'
+  | 'taken'
+  | 'promotions-off'
+  | 'promotions-unavailable'
+  | 'end-passed'
+  | 'not-usable'
+  | 'generic';
+
+const BY_CODE: Readonly<Record<string, CampaignProblem>> = {
+  network: 'network',
+  'marketing.changed': 'changed',
+  'marketing.invalid-state': 'changed',
+  'marketing.not-found': 'changed',
+  'marketing.promotion-taken': 'taken',
+  'marketing.promotions-off': 'promotions-off',
+  'marketing.promotions-unavailable': 'promotions-unavailable',
+};
+
+export function campaignProblemOf(failure: ApiFailure): CampaignProblem {
+  const fields = failure.details?.fields ?? [];
+  if (fields.some(({ path, code }) => path === 'endsAt' && code === 'in-past')) {
+    return 'end-passed';
+  }
+  if (fields.some(({ path }) => path?.startsWith('promotionIds') === true)) return 'not-usable';
+  return BY_CODE[failure.code] ?? (failure.status === 403 ? 'denied' : 'generic');
+}
+
+export type CampaignCommand =
+  | { readonly kind: 'schedule' | 'unschedule' | 'end' | 'delete' }
+  | { readonly kind: 'promotions'; readonly promotionIds: readonly string[] };
+
+/**
+ * The commands of one campaign, each with the version the admin saw. Scheduling a large budget (or
+ * none) asks for a fresh two-step code first. Null is done; `cancelled` is a closed code dialog.
+ */
+export function useCampaignCommand(csrfToken: string) {
+  const guarded = useGuardedCall();
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+
+  async function run(
+    { id, version }: { readonly id: string; readonly version: number },
+    command: CampaignCommand,
+  ): Promise<CampaignProblem | 'cancelled' | 'busy' | null> {
+    if (busy.current) return 'busy';
+    busy.current = true;
+    setPending(true);
+    const path = campaignPath(id);
+    const expectedVersion = version;
+    const result =
+      command.kind === 'delete'
+        ? await guarded(
+            'DELETE',
+            `${path}?expectedVersion=${expectedVersion}`,
+            undefined,
+            csrfToken,
+          )
+        : command.kind === 'promotions'
+          ? await guarded(
+              'PUT',
+              `${path}/promotions`,
+              { expectedVersion, promotionIds: command.promotionIds },
+              csrfToken,
+            )
+          : await guarded('POST', `${path}/${command.kind}`, { expectedVersion }, csrfToken);
+    busy.current = false;
+    setPending(false);
+    if (result.ok) return null;
+    if (isStepUpCancelled(result)) return 'cancelled';
+    if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+      return 'cancelled';
+    }
+    return campaignProblemOf(result.failure);
+  }
+
+  return { run, pending };
+}

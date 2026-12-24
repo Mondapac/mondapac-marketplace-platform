@@ -147,6 +147,8 @@ export interface OwnOffersFilter {
   readonly locale: string;
   /** Only these Offers (the rows an export names); absent or null keeps all that match. */
   readonly offerIds?: readonly Id<'Offer'>[] | null;
+  /** Only the Offers on these products; absent or null means all of them. */
+  readonly productIds?: readonly Id<'Product'>[] | null;
 }
 
 /** The filters of the seller's product list; `statuses` is already narrowed by view and status. */

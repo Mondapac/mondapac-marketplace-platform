@@ -5,7 +5,9 @@ export const HELP_REGISTRY: HelpRegistry = {
   pages: [
     { route: '/', slug: 'home' },
     { route: '/analytics/sales', slug: 'analytics-sales' },
+    { route: '/analytics/orders', slug: 'analytics-orders' },
     { route: '/analytics/delivery-costs', slug: 'analytics-delivery-costs' },
+    { route: '/analytics/sellers', slug: 'analytics-sellers' },
     { route: '/analytics/catalogue', slug: 'analytics-catalogue' },
     { route: '/analytics/customers', slug: 'analytics-customers' },
     { route: '/analytics/marketing', slug: 'analytics-marketing' },
@@ -82,6 +84,11 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/promotions', slug: 'promotions' },
     { route: '/promotions/new', slug: 'promotions-form' },
     { route: '/promotions/[promotionId]/edit', slug: 'promotions-form' },
+    { route: '/campaigns', slug: 'campaigns' },
+    { route: '/campaigns/new', slug: 'campaigns-form' },
+    { route: '/campaigns/calendar', slug: 'campaigns-calendar' },
+    { route: '/campaigns/[campaignId]', slug: 'campaigns-campaignId' },
+    { route: '/campaigns/[campaignId]/edit', slug: 'campaigns-form' },
     { route: '/customers/groups', slug: 'customers-groups' },
     { route: '/customers/groups/[groupId]', slug: 'customers-groups-groupId' },
     { route: '/customers/attributions', slug: 'customers-attributions' },
@@ -220,7 +227,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     {
       slug: 't-review',
       routes: ['/review'],
-      tabs: [{ label: 'Product revisions' }, { label: 'Offers' }],
+      tabs: [{ label: 'Product revisions' }, { label: 'Offers' }, { label: 'Promotions' }],
     },
     {
       slug: 't-catalog-categories',

@@ -864,9 +864,11 @@ describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', 
 
     it('goes on from the last page saved, keeps its window end and then stops', async () => {
       const orders = Array.from({ length: 101 }, () => placed());
-      const bad = orders[3]!;
-      facts.set(bad.sellerOrderId, { ...bad, refunded: -1n });
       history = orders.map((o) => o.sellerOrderId).sort();
+      // Chosen from the sorted ids: ids of one millisecond have no order, and this one must be
+      // among the 100 of the first page.
+      const bad = facts.get(history[3]!)!;
+      facts.set(bad.sellerOrderId, { ...bad, refunded: -1n });
       const startedAt = clock.now();
 
       failing = 'ordering';

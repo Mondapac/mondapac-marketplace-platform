@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-review-product-prices",
+  "area": "admin",
+  "title": "Prices before and after in the promotion review panel",
+  "desc": "The review panel names the products of a seller promotion but not each price before and after the discount, nor for how many of the last 90 days the price before was charged. A reviewer opens the product to check a misleading discount. Needs a catalog read of the seller's sell units of a product and pricing's price history for them.",
+  "src": "Marketing plan PR 0.5",
+  "date": "2026-12-24",
+  "trig": "Before the first Market with many seller promotions, or when reviewers reject for misleading prices often",
+  "prio": "متوسط",
+  "status": "موکول"
+}

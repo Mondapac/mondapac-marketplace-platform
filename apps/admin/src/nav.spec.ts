@@ -95,10 +95,11 @@ describe('admin nav: Inbox', () => {
   });
 
   it('opens Seller requests on the review tab of the sellers list, for sellers.seller.view', () => {
-    expect(ids(['sellers.seller.view']).slice(0, 4)).toEqual([
+    expect(ids(['sellers.seller.view']).slice(0, 5)).toEqual([
       'home',
       'work-queue',
       'seller-requests',
+      'analytics-sellers',
       'sellers',
     ]);
     expect(adminNav.items.find((item) => item.id === 'seller-requests')).toMatchObject({
@@ -206,6 +207,11 @@ describe('admin nav: Wallet', () => {
     );
   });
 
+  it('shows the review queue to who manages promotions too: it has their tab', () => {
+    expect(ids(['promotions.promotion.manage'])).toContain('review-queue');
+    expect(ids(['promotions.promotion.view'])).not.toContain('review-queue');
+  });
+
   it('puts the two credit items in Accounting with their routes and icons', () => {
     const wallet = adminNav.items.filter((item) => item.id.startsWith('wallet-'));
     expect(wallet.map((item) => [item.id, item.href, item.icon, item.group])).toEqual([
@@ -230,7 +236,9 @@ describe('admin nav: daily work only', () => {
       'price-holds',
       'system-requests',
       'analytics-sales',
+      'analytics-orders',
       'analytics-delivery-costs',
+      'analytics-sellers',
       'analytics-catalogue',
       'analytics-customers',
       'analytics-marketing',
@@ -256,6 +264,7 @@ describe('admin nav: daily work only', () => {
       'customer-attributions',
       'review-moderation',
       'promotions',
+      'campaigns',
       'payouts',
       'payout-accounts',
       'disputes',
@@ -477,7 +486,7 @@ describe('admin nav: Tags', () => {
 });
 
 describe('admin nav: Marketing', () => {
-  it('is a group between Customers and Accounting with the tag icon and holds Promotions', () => {
+  it('is a group between Customers and Accounting with the tag icon and holds Promotions and Campaigns', () => {
     const order = (adminNav.groups ?? []).map((group) => group.id);
     expect(order.indexOf('marketing')).toBe(order.indexOf('customers') + 1);
     expect(order.indexOf('accounting')).toBe(order.indexOf('marketing') + 1);
@@ -495,12 +504,24 @@ describe('admin nav: Marketing', () => {
         group: 'marketing',
         anyOf: ['promotions.promotion.view'],
       },
+      {
+        id: 'campaigns',
+        icon: 'tag',
+        labelKey: 'nav.campaigns',
+        href: '/campaigns',
+        group: 'marketing',
+        anyOf: ['marketing.campaign.view'],
+      },
     ]);
   });
 
   it('shows Promotions for promotions.promotion.view, and to nobody else', () => {
     expect(ids(['promotions.promotion.view'])).toEqual(['home', 'promotions']);
     expect(ids([])).not.toContain('promotions');
+  });
+
+  it('shows Campaigns for marketing.campaign.view alone', () => {
+    expect(ids(['marketing.campaign.view'])).toEqual(['home', 'campaigns']);
   });
 });
 

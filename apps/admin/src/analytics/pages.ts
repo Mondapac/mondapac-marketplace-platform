@@ -9,6 +9,7 @@ import {
   KPI_REVIEWS_PERMISSION,
   KPI_SELLERS_PERMISSION,
   KPI_TARGET_PERMISSION,
+  SELLER_ACCESS_PERMISSION,
 } from '../dashboard/kpi-types.ts';
 
 // The pages of the Analytics section: the one list the menu, the command palette and each page's
@@ -34,6 +35,8 @@ export interface AnalyticsPage {
   readonly icon: IconName;
   /** What opens each card of the page, by card. */
   readonly cards: Readonly<Record<string, CardRule>>;
+  /** The card whose figure stands for the page in the dashboard's Analytics highlights. */
+  readonly highlight: string;
   readonly ready: boolean;
 }
 
@@ -57,13 +60,15 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'monthly-target': { allOf: [money, KPI_TARGET_PERMISSION] },
       'sales-by-category': money,
     },
+    highlight: 'sales-by-category',
     ready: true,
   },
   {
     id: 'orders',
     icon: 'clipboard',
     cards: { orders },
-    ready: false,
+    highlight: 'orders',
+    ready: true,
   },
   {
     id: 'delivery-costs',
@@ -72,6 +77,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       report: KPI_DELIVERY_COSTS_PERMISSION,
       'costs-to-check': { allOf: [KPI_DELIVERY_COSTS_PERMISSION, orders] },
     },
+    highlight: 'report',
     ready: true,
   },
   {
@@ -81,10 +87,11 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'with-orders': orders,
       'gmv-per-seller': { allOf: [money, orders] },
       'top-sellers': money,
-      'access-state': { allOf: ['identity.seller-access.view', KPI_SELLERS_PERMISSION] },
+      'access-state': { allOf: [SELLER_ACCESS_PERMISSION, KPI_SELLERS_PERMISSION] },
       'at-risk': KPI_SELLERS_PERMISSION,
     },
-    ready: false,
+    highlight: 'with-orders',
+    ready: true,
   },
   {
     id: 'catalogue',
@@ -94,18 +101,21 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       searches: KPI_CATALOG_PERMISSION,
       'certificates-expiring': 'certification.seller-certificate.view',
     },
+    highlight: 'listings',
     ready: true,
   },
   {
     id: 'customers',
     icon: 'users',
     cards: { funnel: orders, 'abandoned-carts': orders, reviews: KPI_REVIEWS_PERMISSION },
+    highlight: 'funnel',
     ready: true,
   },
   {
     id: 'marketing',
     icon: 'tag',
     cards: { 'discount-cost': { allOf: [money, KPI_PROMOTIONS_PERMISSION] } },
+    highlight: 'discount-cost',
     ready: true,
   },
   {
@@ -116,6 +126,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'payouts-on-hold': money,
       'dispute-rate': { allOf: ['commission-payouts.dispute.view', orders] },
     },
+    highlight: 'dispute-rate',
     ready: true,
   },
 ];
@@ -159,6 +170,12 @@ export const maySeeCard = (
     permissionKeys.includes(key),
   );
 };
+
+/** The pages the session sees in the dashboard's highlights: by the key of the figure, not of the page. */
+export const highlightPages = (permissionKeys: readonly string[]): readonly AnalyticsPage[] =>
+  ANALYTICS_PAGES.filter(
+    (page) => page.ready && maySeeCard(page.id, page.highlight, permissionKeys),
+  );
 
 /** The address of a page, on a period or range when one is given. */
 export const analyticsHref = (id: AnalyticsPageId, selection?: KpiSelection): string =>

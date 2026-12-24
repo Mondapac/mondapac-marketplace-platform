@@ -1,29 +1,18 @@
 import 'server-only';
 import { workQueueRows } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
-import { VIEW_PERMISSION as OFFERS_VIEW } from '../catalog/types.ts';
-import { VIEW_PERMISSION as ACCOUNTS_VIEW } from '../payments/types.ts';
-import { VIEW_PERMISSION as HOLDS_VIEW } from '../pricing/types.ts';
 import { serverGet, type ServerGet } from '../server/server-fetch.ts';
 import type { AdminSession } from '../server/session.ts';
 import { LIST_PERMISSION as SELLERS_VIEW, type SellerListPage } from '../sellers/types.ts';
-import {
-  COUNT_LIMIT,
-  ORDER_VIEW_PERMISSION,
-  RECENT,
-  type AdminDashboardSources,
-  type DashboardOrderPage,
-  type Widget,
-} from './types.ts';
-import type { ReviewPage } from '../catalog/types.ts';
-import type { ConnectedAccountPage } from '../payments/types.ts';
-import type { PriceHoldPage } from '../pricing/types.ts';
 import {
   adminQueue,
   mayHaveWorkQueue,
   WORK_QUEUE_PATH,
   type WorkQueueAnswer,
 } from '../work-queue/queues.ts';
+import { KPI_ORDERS_PERMISSION, SELLER_ACCESS_PERMISSION } from './kpi-types.ts';
+import type { SellerCounts } from './seller-states.tsx';
+import type { AdminDashboardSources, Widget } from './types.ts';
 
 /**
  * One widget: not asked for without its key (null), else a read that answers on its own. Hidden
@@ -48,7 +37,7 @@ function widget<T>(
 }
 
 /**
- * Starts every read of the admin dashboard at once (one call each, no per-row calls) and does
+ * Starts the reads of the admin dashboard beside its KPI figures (startAdminKpis), at once, and does
  * not wait for them: each card streams in when its own read answers (panel loading L4), and a
  * widget that fails does not fail the others.
  */
@@ -65,25 +54,29 @@ export function startAdminDashboard(session: AdminSession): AdminDashboardSource
           adminQueue(key) === null ? null : { label: key, href: null, signal: 'age' },
         ).length > 0,
     ),
-    sellers: widget<SellerListPage>(keys.has(SELLERS_VIEW), () =>
-      serverGet<SellerListPage>('sellers/admin/list', {
-        post: {
-          body: { tab: 'awaiting-review', limit: RECENT },
-          csrfToken: session.csrfToken,
-        },
-      }),
-    ),
-    holds: widget<PriceHoldPage>(keys.has(HOLDS_VIEW), () =>
-      serverGet<PriceHoldPage>(`pricing/admin/price-holds?limit=${RECENT}`),
-    ),
-    offers: widget<ReviewPage>(keys.has(OFFERS_VIEW), () =>
-      serverGet<ReviewPage>(`catalog/admin/review-queue?limit=${COUNT_LIMIT}`),
-    ),
-    accounts: widget<ConnectedAccountPage>(keys.has(ACCOUNTS_VIEW), () =>
-      serverGet<ConnectedAccountPage>('payments/admin/connected-accounts?status=restricted'),
-    ),
-    orders: widget<DashboardOrderPage>(keys.has(ORDER_VIEW_PERMISSION), () =>
-      serverGet<DashboardOrderPage>(`ordering/admin/orders?limit=${RECENT}`),
-    ),
+    // One line of the highlights' Sellers tile, which needs the orders key.
+    sellerCounts: keys.has(KPI_ORDERS_PERMISSION) ? startSellerCounts(session) : null,
   };
+}
+
+/**
+ * The counts of the sellers list (every account, and by access state), without its rows: a page that
+ * shows totals never carries a seller's or an owner's name. Read only with both keys the state
+ * counts need.
+ */
+export function startSellerCounts(
+  session: AdminSession,
+): Promise<Widget<SellerCounts> | null> | null {
+  const keys = new Set(session.permissionKeys);
+  return widget<SellerCounts>(
+    keys.has(SELLERS_VIEW) && keys.has(SELLER_ACCESS_PERMISSION),
+    async () => {
+      const answer = await serverGet<SellerListPage>('sellers/admin/list', {
+        post: { body: { tab: 'all', limit: 1 }, csrfToken: session.csrfToken },
+      });
+      if (answer.kind !== 'ok') return answer;
+      const { counts, stateCounts } = answer.body;
+      return { ...answer, body: { counts, stateCounts } };
+    },
+  );
 }

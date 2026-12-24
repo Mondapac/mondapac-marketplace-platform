@@ -404,14 +404,8 @@ deliveries whose replacement courier costs more than the cap, from ordering's `c
 over cap tab of the Deliveries list), as they stand now whatever the period; null without
 `ordering.order.view`, and `error` on its own when only it fails.
 
-The card (PR 2.2, `apps/admin/src/dashboard/delivery-costs-card.tsx`) sits beside Reviews and follows
-the dashboard's period; a session with only this key also gets the dashboard's KPI read. It shows the
-result with the period before in the same line of words (an amount, not a percentage: the result can
-change sign), Buyers paid, Courier cost, Free delivery, the average and the costs to check. What is
-not in the amounts is said in words ("Not in the result: 14 waiting for a courier"), without
-`notCounted`, which were never deliveries. The note that older deliveries are still being added shows
-only while the period, or the one before it, starts before `completeFrom`. No delivery with a known
-cost: no figure, and a link to the last 30 days.
+The dashboard's Delivery costs card (PR 2.2) went with the slim dashboard (PR 7, below): the report
+page has its figures, and the costs to check stand above the report, read from this section.
 
 ### Monthly target and seller goal, with the month-end forecast (dashboards v2, phase 2)
 
@@ -507,7 +501,7 @@ under speed mode (FE-20261125-dashboards-phase2-cards-figma-backport). Screensho
 
 `GET dashboard/admin/kpis?sections=finance,dispute-rate` reads only the named sections; the other
 fields of the answer are null. Without `sections` nothing changes: every section but the highlights
-(next heading), as the dashboard asks. The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
+(next heading). The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
 (`application/admin-kpi-sections.ts`); the panel's copy of the names is `KpiSectionName`
 (`apps/admin/src/dashboard/kpi-types.ts`), passed to `startAdminKpis`.
 
@@ -529,7 +523,7 @@ fields of the answer are null. Without `sections` nothing changes: every section
 ## Analytics highlights: the light reads (analytics section, PR 1b)
 
 One figure of each Analytics page and the one before it, for the dashboard's "Analytics highlights"
-(PR 7 draws the tiles). They are in the field `highlights` and are read **only when named** in
+(drawn by PR 7, below). They are in the field `highlights` and are read **only when named** in
 `sections`: a call without `sections` neither reads them nor pays for them, and answers
 `highlights: null`. Each is `{ status, kpis }`, under its own 1.5 s limit, so one fails alone; null
 without the keys. No new key: a tile shows with the key of its own figure.
@@ -551,7 +545,7 @@ without the keys. No new key: a tile shows with the key of its own figure.
 - The catalogue figure is of now and has no previous value: the tile says "Now".
 - The delivery result has no percentage, since it can cross zero, and carries `history`: while older
   deliveries are still being added, the period before may be incomplete.
-- For PR 7: "Of N approved" on the Sellers tile needs the sellers key and comes from the sellers
+- In the panel: "Of N approved" on the Sellers tile needs the sellers key and comes from the sellers
   list; "% of GMV" on the Marketing tile is `amount` ÷ the GMV of `finance`, which the dashboard asks
   anyway and which needs only a key the tile already needs.
 
@@ -576,6 +570,16 @@ are described below the list.
   `renderAnalyticsShell` (session, page rule, place in the shell, period) without the KPI frame.
   `maySeeCard` asks the rule of one card. More: docs/modules/reporting/notes.md, "the report page".
 - One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
+- Orders (PR 3, `orders.tsx`): Cancelled and Refunded are rates of what happened in the period over the
+  orders paid in it, each on its own day (`operations`: `cancelRateBp`; `refunds` ÷ `ordersPaid`, worked
+  out in the panel with the API's rules for a change). Orders by status counts the period's own orders
+  instead, so its counts can differ, and the definitions say so. That count has no fair comparison: the
+  newest orders had less time to be cancelled or refunded. Below 5 paid orders there is no rate.
+- Sellers (PR 3, `sellers.tsx`): GMV per seller is GMV ÷ sellers with orders, null with none, and needs
+  the keys of both. Approved sellers and Sellers by access state read the counts of `sellers/admin/list`
+  (`startSellerCounts`: both seller keys, no row leaves the panel's server). The four states leave out
+  sellers who still wait for a first decision, so the bar says "sellers with a decision", not all
+  accounts. A figure that does not follow the period says "Now".
 - Deploy the API before the panel. With an older API the table says the change is not available.
 - Catalogue and Customers (PR 4, `catalogue.tsx`, `customers.tsx`) read only their own `sections`; no
   API change. Catalogue: Active listings, Out of stock and Lapsed certificate (`catalog.product.view`)
@@ -606,6 +610,58 @@ are described below the list.
 - Payouts on hold is a count right now, so it says "Now". `KpiAllowed.disputes` (the dispute and the
   order key) opens the dispute rate. Finance draws no card, and no placeholder while loading, for a
   figure whose key is missing.
+
+## The slim dashboard (analytics section, PR 7)
+
+The home page answers two questions: how is the business doing, and what needs work now. It has seven
+cards and Analytics highlights: GMV, Seller orders paid, Net revenue, Average order, Revenue analytics,
+Needs action, Monthly target. **No card is added here again**: a new total goes to its Analytics page.
+Everything the earlier headings place on the admin dashboard beside these is now on an Analytics page.
+
+- Removed: the cards that moved to Analytics; the four lists of waiting work (applications, held
+  prices, offers, restricted accounts), which are queues of the work queue; Recent orders; Quick
+  actions. "Create a role" and "Invite an admin" are found by these names in the command palette. The
+  daily report's Export is on Analytics > Sales only.
+- `dashboardSections(keys)` (`src/dashboard/sections.ts`) is what the page asks of the KPI answer:
+  `operations`, `finance`, `market-target` and the `highlight-*` names, each only with its keys. With
+  none of them nothing is read and there is no period switch. Beside it `startAdminDashboard` reads only
+  the work queue and, for the Sellers tile, the counts of the sellers list (the orders key and both
+  seller keys).
+- Analytics highlights (`src/dashboard/highlights.tsx`): the tile of a page opens with the key of its
+  own figure, not of its page: `highlight` in `analytics/pages.ts` names the card whose rule it takes.
+  A tile without a key is absent and the others fill the rows (`SPANS`); without tiles there is no card.
+  The foot of a tile is a change (arrow and colour), a share in plain text, or "Now". Too little data
+  is words, never a zero. One failed tile says so alone, with its own Try again.
+- The Sellers tile says "Of N approved now" with the seller keys and never waits for that count; without
+  it the foot is the change. The Marketing tile divides by the GMV of `finance`; without GMV it shows the
+  change. The Delivery costs tile has no change while older deliveries of the period before may still be
+  missing (`historyMissing`).
+- Cards side by side share a flex row, so an absent card leaves no hole. The rows start at `xl`: at
+  1024 px beside the open menu two cards were too narrow. The revenue chart fills the height beside
+  Needs action (`LineAreaChart fill`: at least `CHART_HEIGHT`, never taller than its row by itself).
+- With the orders key alone the highlights stand beside the one headline card. A role without any
+  dashboard card sees the empty state, as before.
+- Deploy the API of PR 1b before the panel: an older API refuses the `highlight-*` names (400), and the
+  page would then show no figure and ask for a valid range.
+
+Measured 24 Dec 2026 (Mojtaba's condition): PostgreSQL 16 with default settings on a 4-core container,
+800 days, 500 sellers, 1,200,000 rows in `daily_category_sales`, 1,000,000 in `seller_orders`, 499,000 in
+`delivery_costs`, 200,000 redemptions, 50,000 listings; the use case with its real permission reads, warm
+cache, pool of 10. Median of the runs after the first:
+
+| Read | 30 days | 13 months (the longest range) |
+|---|---|---|
+| The dashboard: 3 sections and 8 highlights | 122 ms | 624 to 696 ms |
+| The dashboard before this change (every section) | 130 ms | 961 ms |
+
+The slowest highlight alone is `highlight-sales` (184 ms at 13 months). `categorySales` and
+`paidSellerOrders` use the `(market_id, market_day, category_id)` and `(market_id, paid_day, seller_id)`
+indexes, with no sequential scan: 150 ms for 592,500 rows and 133 ms for 493,750 rows, read cold; 9 and
+11 ms for 30 days. All far below the 1.5 s limit of a section, so no index was added.
+
+Left for later: the header of the revenue chart is cramped in a narrow card, such as at 768 px beside
+the open menu (FE-20261224-dashboard-chart-header-narrow-card); a highlights card with one tile is
+almost empty (FE-20261224-dashboard-highlights-single-tile).
 
 ## Drill-down (dashboards v2, phase 2)
 

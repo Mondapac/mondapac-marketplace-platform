@@ -1,0 +1,115 @@
+// The marketing module's tables (marketing plan PR 4.1; docs/modules/marketing/notes.md). Every
+// model is named Marketing<Name> and mapped to its table with @@map. The CHECKs and the grants are
+// hand-written in the migration. No foreign key leaves the schema: promotion and account ids are
+// plain uuids.
+
+/// One marketing campaign: a name, a time, a goal and a budget over its offers.
+model MarketingCampaign {
+  /// UUIDv7; the audit target id.
+  id                 String                       @id @db.Uuid
+  marketId           String                       @map("market_id") @db.VarChar(8)
+  tenantId           String                       @map("tenant_id")
+  name               String
+  goal               String
+  kind               String
+  /// A template key of Market config `marketing.occasions`, with the year it was made for.
+  occasionKey        String?                      @map("occasion_key")
+  occasionYear       Int?                         @map("occasion_year") @db.SmallInt
+  startsAt           DateTime                     @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime                     @map("ends_at") @db.Timestamptz(3)
+  /// The cap over all offers, minor units; null is "no total limit".
+  budgetMinor        BigInt?                      @map("budget_minor")
+  currency           String                       @db.VarChar(3)
+  /// The delivery zones of a LOCAL campaign; empty for the other kinds.
+  zones              String[]
+  /// DRAFT or PLANNED; scheduled, running and ended follow from the dates.
+  status             String
+  /// What the platform paid through the campaign's promotions while it ran, as the budget check
+  /// last read it, minor units: the counted promotions plus those taken out.
+  spentMinor         BigInt                       @default(0) @map("spent_minor")
+  /// The part of it that promotions taken out of the campaign had spent.
+  spentUnlinkedMinor BigInt                       @default(0) @map("spent_unlinked_minor")
+  spentCheckedAt     DateTime?                    @map("spent_checked_at") @db.Timestamptz(3)
+  /// OK, NEAR (80% of the budget) or USED_UP at that check; a rise is told to the admins once.
+  budgetLevel        String                       @default("OK") @map("budget_level")
+  /// Optimistic lock; the budget check does not raise it.
+  version            Int
+  createdByAccountId String                       @map("created_by_account_id") @db.Uuid
+  createdAt          DateTime                     @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                     @map("updated_at") @db.Timestamptz(3)
+  promotions         MarketingCampaignPromotion[]
+
+  @@unique([marketId, id])
+  @@index([marketId, startsAt])
+  @@index([marketId, status, endsAt])
+  @@map("campaigns")
+  @@schema("marketing")
+}
+
+/// A promotion that belongs to a campaign; the key keeps it in one campaign at most.
+model MarketingCampaignPromotion {
+  marketId         String            @map("market_id") @db.VarChar(8)
+  tenantId         String            @map("tenant_id")
+  promotionId      String            @map("promotion_id") @db.Uuid
+  campaignId       String            @map("campaign_id") @db.Uuid
+  addedAt          DateTime          @map("added_at") @db.Timestamptz(3)
+  addedByAccountId String            @map("added_by_account_id") @db.Uuid
+  /// The promotion's platform spend when the campaign began to count it; null until then.
+  spentFromMinor   BigInt?           @map("spent_from_minor")
+  /// What it spent for the campaign since, as last read.
+  spentMinor       BigInt            @default(0) @map("spent_minor")
+  campaign         MarketingCampaign @relation(fields: [marketId, campaignId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, promotionId])
+  @@index([marketId, campaignId])
+  @@map("campaign_promotions")
+  @@schema("marketing")
+}
+
+/// The dates of an occasion in one year, as an admin confirmed them (calendar days of the Market).
+model MarketingOccasionDates {
+  /// UUIDv7; the audit target id.
+  id                   String   @id @db.Uuid
+  marketId             String   @map("market_id") @db.VarChar(8)
+  tenantId             String   @map("tenant_id")
+  occasionKey          String   @map("occasion_key")
+  year                 Int      @db.SmallInt
+  startsOn             DateTime @map("starts_on") @db.Date
+  endsOn               DateTime @map("ends_on") @db.Date
+  confirmedAt          DateTime @map("confirmed_at") @db.Timestamptz(3)
+  confirmedByAccountId String   @map("confirmed_by_account_id") @db.Uuid
+
+  @@unique([marketId, occasionKey, year])
+  @@map("occasion_dates")
+  @@schema("marketing")
+}
+
+/// Marketing's outbox: a campaign is near or at its budget. Ids and codes only, never a name or an
+/// amount. Every outbox of every module has exactly these fields.
+model MarketingOutbox {
+  /// UUIDv7 stamped by the outbox writer.
+  eventId          String    @id @map("event_id") @db.Uuid
+  /// "marketing.<subject>-<verb>.v<N>"; the CHECK refuses another module's type.
+  type             String
+  /// The instant the use case took from Clock (UTC).
+  occurredAt       DateTime  @map("occurred_at") @db.Timestamptz(6)
+  /// Market of the unit that wrote the event (ADR-0003); stamped by the writer.
+  marketId         String    @map("market_id") @db.VarChar(8)
+  /// Tenant seam (ADR-0001); stamped by the writer, no database default.
+  tenantId         String    @map("tenant_id")
+  aggregateType    String    @map("aggregate_type")
+  aggregateId      String    @map("aggregate_id") @db.Uuid
+  /// The aggregate's version after the change; unique per aggregate (P 10).
+  aggregateVersion Int       @map("aggregate_version")
+  correlationId    String    @map("correlation_id")
+  /// The consumed event that caused this one, or null.
+  causationId      String?   @map("causation_id") @db.Uuid
+  payload          Json      @db.JsonB
+  /// Set by the relay when the event was handed to the bus; the only column that changes.
+  publishedAt      DateTime? @map("published_at") @db.Timestamptz(6)
+
+  /// No two events of one aggregate share a version (I7); led by market_id (data design C7).
+  @@unique([marketId, aggregateId, aggregateVersion])
+  @@map("outbox")
+  @@schema("marketing")
+}
