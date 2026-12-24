@@ -1219,3 +1219,10 @@ FE-20261222-related-products-picked-follow-match.
 - The intro and the address of a tag are shown nowhere on the buyer site; the admin help texts say
   so. The tag page is register item `FE-20261224-product-tag-page`. Index details:
   `docs/modules/search/search.md`, "Product tags".
+
+## Variant type display on the product page (panel to site links PR 6, 2026-12-24)
+
+- The settings of Catalogue > Variants > Variant types (display style, option order, swatch colours) reach the buyer. `publishedProduct` gives `variantTypes` (`PublishedVariantType`): the axes the published Variants use, in the feature set's order, each with its name, `displayStyle` and the used options ALREADY in the setting's order (`orderOptions`, the function the admin page previews with; the whole option list is ordered, then cut). No stored settings means the defaults (buttons, manual order). Empty for a product with one published Variant. `swatch` is null for every style but `swatches`.
+- `GET search/product-detail/:productId` answers the same list as `variantTypes`, cut to the options of the Variants on sale, and each unit has `axes: {typeCode, optionCode}[]`. When the options do not name every sold Variant exactly once, the list is empty and the page keeps the picker of labels.
+- The page rule is in docs/modules/storefront/storefront.md, "Variant choice of the product page". The one help sentence for sellers (`sellerHelp`) stays in the panel.
+- Future items: FE-20261224-variant-type-display-language, FE-20261224-variant-structured-data-axes.

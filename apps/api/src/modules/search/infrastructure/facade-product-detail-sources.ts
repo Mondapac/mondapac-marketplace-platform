@@ -43,10 +43,20 @@ export class FacadeProductDetailSources implements ProductDetailSources {
           shortDescription: published.shortDescription,
           description: published.description,
           categoryIds: published.categoryIds,
-          variants: published.variants.map(({ variantId, label, imageIds }) => ({
+          variants: published.variants.map(({ variantId, label, imageIds, axes }) => ({
             variantId,
             label,
             imageIds,
+            axes: axes.map(({ attributeCode, optionCode }) => ({
+              typeCode: attributeCode,
+              optionCode,
+            })),
+          })),
+          variantTypes: published.variantTypes.map((type) => ({
+            code: type.code,
+            name: type.name,
+            displayStyle: type.displayStyle,
+            options: type.options.map(({ code, label, swatch }) => ({ code, label, swatch })),
           })),
           brand: published.brand,
           // Field by field: nothing catalog might add later reaches the page unreviewed.
