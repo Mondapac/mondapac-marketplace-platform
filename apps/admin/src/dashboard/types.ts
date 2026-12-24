@@ -1,33 +1,9 @@
-// What the admin dashboard reads. Every widget needs the permission its API use case needs; the
-// loader asks for a widget only when the session holds that key, so a smaller role gets a smaller
-// dashboard and never a refused call.
+// What the admin dashboard reads beside its KPI figures. Every widget needs the permission its API
+// use case needs; the loader asks for a widget only when the session holds that key, so a smaller
+// role gets a smaller dashboard and never a refused call.
 
-import type { ReviewPage } from '../catalog/types.ts';
-import type { ConnectedAccountPage } from '../payments/types.ts';
-import type { PriceHoldPage } from '../pricing/types.ts';
-import type { SellerListPage } from '../sellers/types.ts';
+import type { SellerCounts } from './seller-states.tsx';
 import type { WorkQueueAnswer } from '../work-queue/queues.ts';
-
-/** `GET ordering/admin/orders` (apps/api AdminOrderPageBody); only the fields the dashboard shows. */
-export interface DashboardOrder {
-  readonly orderId: string;
-  readonly status: string;
-  readonly total: { readonly amount: string; readonly currency: string };
-  readonly createdAt: string;
-}
-
-export interface DashboardOrderPage {
-  readonly orders: readonly DashboardOrder[];
-  readonly nextCursor: string | null;
-}
-
-export const ORDER_VIEW_PERMISSION = 'ordering.order.view';
-export const ORDER_STATUSES = ['pending-payment', 'confirmed', 'cancelled'] as const;
-
-/** Rows asked for so that the Offers table finds five Offers among the product revisions. */
-export const COUNT_LIMIT = 50;
-/** Rows listed in each recent-activity table. */
-export const RECENT = 5;
 
 export type Widget<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -37,11 +13,8 @@ export type Widget<T> =
 export interface AdminDashboardData {
   /** A widget is null when the session does not hold the permission its read needs. */
   readonly workQueue: Widget<WorkQueueAnswer> | null;
-  readonly sellers: Widget<SellerListPage> | null;
-  readonly holds: Widget<PriceHoldPage> | null;
-  readonly offers: Widget<ReviewPage> | null;
-  readonly accounts: Widget<ConnectedAccountPage> | null;
-  readonly orders: Widget<DashboardOrderPage> | null;
+  /** For the "Of N approved now" of the highlights; no seller's name is in it. */
+  readonly sellerCounts: Widget<SellerCounts> | null;
 }
 
 /**

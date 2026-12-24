@@ -65,7 +65,7 @@ export const KPI_DISPUTES_PERMISSION = 'commission-payouts.dispute.view';
 export const KPI_REVIEWS_PERMISSION = 'reviews.settings.view';
 /** The key of the delivery costs card (protected; the Viewer role does not hold it). */
 export const KPI_DELIVERY_COSTS_PERMISSION = 'reporting.delivery-report.view';
-/** The keys of the numbers of the supply and health card; any one of them shows the card. */
+/** The keys of the live counts (listings, certificates, sellers at risk, holds, disputes). */
 export const KPI_HEALTH_PERMISSIONS = [
   'catalog.product.view',
   'sellers.seller.view',

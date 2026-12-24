@@ -34,7 +34,7 @@ export function StatGrid({
   );
 }
 
-export type GridSpan = 3 | 4 | 6 | 8 | 12;
+export type GridSpan = 3 | 4 | 6 | 8 | 9 | 12;
 /** Where an item sits when the grid is one column wide: KPIs first, the tasks card next, then the rest. */
 export type MobileOrder = 'kpi' | 'tasks' | 'rest';
 
@@ -60,6 +60,7 @@ const LG_SPAN: Record<GridSpan, string> = {
   4: 'lg:col-span-4',
   6: 'lg:col-span-6',
   8: 'lg:col-span-8',
+  9: 'lg:col-span-9',
   12: 'lg:col-span-12',
 };
 const MD_SPAN: Record<GridSpan, string> = {
@@ -67,6 +68,7 @@ const MD_SPAN: Record<GridSpan, string> = {
   4: 'md:col-span-4',
   6: 'md:col-span-6',
   8: 'md:col-span-8',
+  9: 'md:col-span-9',
   12: 'md:col-span-12',
 };
 const PHONE_SPAN: Record<6 | 12, string> = {

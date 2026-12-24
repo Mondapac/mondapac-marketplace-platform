@@ -86,7 +86,13 @@ export const FACT_STORE = Symbol('reporting.FactStore');
  */
 export class ReportingFactConflict extends Error {
   constructor(
-    readonly kind: 'seller-order' | 'refund' | 'delivery-cost' | 'courier-invoice',
+    readonly kind:
+      | 'seller-order'
+      | 'refund'
+      | 'delivery-cost'
+      | 'courier-invoice'
+      | 'order-net-revenue'
+      | 'platform-credit',
     readonly id: string,
   ) {
     super(`reporting: the ${kind} ${id} conflicts with the stored fact`);
