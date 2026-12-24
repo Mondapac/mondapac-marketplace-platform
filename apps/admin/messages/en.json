@@ -54,8 +54,8 @@
       "pin-hint": "Pin or unpin a page: use the star in the top bar."
     },
     "action": {
-      "create-role": "Create role",
-      "invite-admin": "Invite admin"
+      "create-role": "Create a role",
+      "invite-admin": "Invite an admin"
     },
     "setting": {
       "support-email": "Support email address",
@@ -292,7 +292,6 @@
   "dashboard": {
     "loading": "Loading the dashboard",
     "view-all": "View all",
-    "unnamed-product": "Unnamed product",
     "error": {
       "card": "This could not be loaded. Reload the page to try again."
     },
@@ -300,62 +299,10 @@
       "title": "Nothing to show here yet",
       "body": "Your role has no dashboard widgets. Use the menu to open the sections you can use."
     },
-    "scope": {
-      "oldest": "Oldest {count} waiting",
-      "newest": "Newest {count}",
-      "latest": "Latest {count}"
-    },
-    "applications": {
-      "title": "Seller applications",
-      "empty": "No sellers are waiting for review."
-    },
-    "holds": {
-      "title": "Held prices",
-      "empty": "No held prices are waiting for a decision."
-    },
-    "offers": {
-      "title": "Offers waiting for review",
-      "empty": "No offers are waiting for their first publication.",
-      "col": {
-        "offer": "Offer",
-        "seller": "Seller ref",
-        "submitted": "Submitted"
-      }
-    },
-    "accounts": {
-      "title": "Restricted payout accounts",
-      "empty": "No payout account is restricted.",
-      "col": {
-        "checked": "Last checked"
-      }
-    },
-    "orders": {
-      "title": "Recent orders",
-      "empty": "No orders yet.",
-      "col": {
-        "order": "Order",
-        "status": "Status",
-        "total": "Total",
-        "placed": "Placed"
-      },
-      "status": {
-        "pending-payment": "Awaiting payment",
-        "confirmed": "Confirmed",
-        "cancelled": "Cancelled",
-        "unknown": "Unknown"
-      }
-    },
     "states": {
       "title": "Sellers by access state",
       "scope": "Seller accounts, all of them",
       "empty": "No seller accounts yet."
-    },
-    "actions": {
-      "title": "Quick actions",
-      "invite-admin": "Invite an admin",
-      "create-role": "Create a role",
-      "without-owner": "Sellers without an owner",
-      "find-customer": "Find a customer"
     },
     "kpis": {
       "market-time": "Market days",
@@ -412,11 +359,9 @@
         "breakdown": "Net revenue is commission plus delivery margin, less discounts and cashback Mondapac paid and fleet fees, all without GST. Commission is after what refunds gave back. A part that is not recorded yet has no amount, and net revenue has none until every part is recorded.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
-        "health": "Counts right now, except sellers with orders and the dispute rate, which follow the period.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
         "funnel": "Signed-in shoppers with personalization on. Each step counts customer-days: each day counts distinct shoppers, and a shopper who comes back on another day counts again. Each step is the shoppers of the step before who went on. A step with fewer than 5 is hidden in each answer, and so is every step after it; it is never shown as 0. Today is counted tomorrow.",
         "reviews": "Reviews published in the last 30 days, whatever period the page shows, against the 30 days before. The average is of the stars given (1 to 5). Only counts: no text, author or product. A review hidden or removed later stops counting. Nothing is shown below 5 reviews.",
-        "delivery": "What buyers paid for courier delivery, after free delivery and refunds, minus what couriers cost. A negative result is a loss. Courier costs are what a confirmed courier invoice billed. Until then they are estimates: the courier's quote, or the price booked when the courier changed, plus courier fees. Only deliveries with a known cost are in the amounts; store pickup is not included. Amounts include GST, so this is a gross margin before tax, not profit. A delivery belongs to the day its order was paid, so later refunds and courier changes alter past days.",
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
@@ -594,46 +539,8 @@
         "not-enough": "Not enough data"
       },
       "health": {
-        "title": "Supply and health",
-        "scope": "Live counts, except sellers with orders and dispute rate, which follow the period.",
         "incident": "Incident",
-        "watch": "Watch",
-        "clear": "All clear",
-        "failed": "Could not be loaded.",
-        "active": {
-          "label": "Sellers with orders",
-          "hint": "At least one paid order in the period"
-        },
-        "listings": {
-          "label": "Active listings",
-          "hint": "Offers a shopper can buy now"
-        },
-        "stock": {
-          "label": "Out of stock",
-          "hint": "Of active listings"
-        },
-        "expiring": {
-          "label": "Certificates expiring",
-          "hint": "Approved seller certificates ending in the next {days} days"
-        },
-        "lapsed": {
-          "label": "Listings with a lapsed certificate",
-          "hint": "A certification tag is still on after its certificate ended"
-        },
-        "risk": {
-          "label": "Sellers at risk",
-          "hint": "Sellers in the health queue"
-        },
-        "holds": {
-          "label": "Payouts on hold",
-          "hint": "Active payout holds",
-          "amount": "Amount held is not recorded yet"
-        },
-        "disputes": {
-          "label": "Dispute rate",
-          "none": "Not enough data",
-          "hint": "{disputes} opened of {paid} paid seller orders"
-        }
+        "clear": "All clear"
       },
       "export": {
         "label": "Export",
@@ -747,44 +654,6 @@
         "not-enough": "Not enough data yet",
         "not-enough-hint": "Fewer than {minimum} reviews were published in the last 30 days."
       },
-      "delivery": {
-        "title": "Delivery costs",
-        "scope": "Incl. GST",
-        "view-report": "View report",
-        "result": "Delivery result · {count, plural, one {# delivery} other {# deliveries}}",
-        "previous": {
-          "today": "{amount} yesterday",
-          "days7": "{amount} in the previous 7 days",
-          "days30": "{amount} in the previous 30 days",
-          "month": "{amount} on the same days last month",
-          "custom": "{amount} in the days just before"
-        },
-        "no-previous": "No courier deliveries in the previous period to compare.",
-        "buyers-paid": "Buyers paid",
-        "courier-cost": "Courier cost",
-        "details": "Delivery cost details",
-        "free": "Free delivery",
-        "count": "{count, plural, one {# delivery} other {# deliveries}}",
-        "average": "Average courier cost",
-        "average-note": "For each delivery",
-        "to-check": "Higher courier costs to check",
-        "to-check-note": "Open deliveries now",
-        "to-check-link": "Higher courier costs to check: {count, plural, one {# delivery} other {# deliveries}}",
-        "to-check-failed": "Could not be loaded",
-        "left-out": {
-          "line": "Not in the result: {list}",
-          "waiting": "{count} waiting for a courier",
-          "unknown": "{count} with an unknown cost",
-          "not-recorded": "{count} from before courier prices were kept"
-        },
-        "history": {
-          "adding": "Older deliveries are still being added.",
-          "complete-from": "Older deliveries are still being added. Figures are complete from {day}."
-        },
-        "empty": "No courier deliveries in this period",
-        "none-known": "No delivery with a known cost in this period",
-        "last-30": "Show the last 30 days"
-      },
       "by-state": {
         "title": "Orders by state",
         "scope": "Seller orders paid, by delivery state",
@@ -818,6 +687,54 @@
         "held": "Held back"
       },
       "retry": "Try again"
+    },
+    "highlights": {
+      "title": "Analytics highlights",
+      "scope": "One key figure from each page",
+      "previous": "vs previous",
+      "not-enough": "Not enough data",
+      "failed": "{figure} could not be loaded.",
+      "retry-name": "Try again: {page}",
+      "sales": {
+        "what": "Top category",
+        "top": "{name}, top category",
+        "of": "{amount} of sales",
+        "minimum": "Shown once {count} or more orders were paid."
+      },
+      "orders": {
+        "what": "Shipped on time",
+        "none": "No orders shipped"
+      },
+      "delivery-costs": {
+        "what": "Delivery result",
+        "none": "No courier deliveries",
+        "adding": "Older deliveries are still being added"
+      },
+      "sellers": {
+        "what": "Sellers with orders",
+        "of": "Of {count} approved now"
+      },
+      "catalogue": {
+        "what": "Listings out of stock",
+        "none": "No active listings",
+        "now": "Now",
+        "now-count": "Now, {count, plural, one {# listing} other {# listings}}"
+      },
+      "customers": {
+        "what": "Viewers who paid",
+        "held": "Fewer than 5 paid",
+        "minimum": "Shown once {count} or more people viewed a product."
+      },
+      "marketing": {
+        "what": "Discount cost",
+        "of": "{share} of GMV",
+        "minimum": "Shown once {count} or more orders were paid."
+      },
+      "finance": {
+        "what": "Dispute rate",
+        "none": "No paid seller orders",
+        "of": "{disputes} of {count, plural, one {# order} other {# orders}}"
+      }
     }
   },
   "work-queue": {
@@ -27946,10 +27863,12 @@
     "pages": {
       "home": {
         "title": "Dashboard",
-        "about": "What needs your attention today, and the latest activity you are allowed to see.",
+        "about": "The state of the business in one look: sales, orders, net revenue, the monthly target, and what needs work now.",
         "good": [
           "Each card shows only what your role can open.",
-          "Key numbers show how many minutes ago they were updated."
+          "Key numbers show how many minutes ago they were updated.",
+          "Analytics highlights shows one figure from each Analytics page. Select a tile to open that page for the same period.",
+          "To invite an admin or create a role, open search and type the name of the action."
         ],
         "related": [
           {
@@ -27959,6 +27878,10 @@
           {
             "label": "Orders",
             "href": "/orders"
+          },
+          {
+            "label": "Sales analytics",
+            "href": "/analytics/sales"
           }
         ]
       },
