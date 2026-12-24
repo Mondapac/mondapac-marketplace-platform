@@ -27,6 +27,9 @@ export function pageMenuTargets(
     const help = page.path === '/help' || page.path.startsWith('/help/');
     return { own: `info-page:${page.systemKey}`, group: help ? 'group:all-help-pages' : null };
   }
+  if (page.templateKey === 'system.membership') {
+    return { own: `info-page:${page.systemKey}`, group: null };
+  }
   return SITE_PAGES.has(page.systemKey)
     ? { own: `site-page:${page.systemKey}`, group: null }
     : null;

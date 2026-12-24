@@ -25,6 +25,7 @@ import { sliderVersionKey, type SliderRecord } from '../ports/slider.store';
 import { libraryImageOf } from '../slide-images/slide-image';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 import { siteCatalogFacts, targetPageFacts } from '../target-facts';
+import { withOpenPages } from '../plan-pages';
 
 // The sliders of a served page, inside the page's own answer (slider design v5, PR 1.2), so the
 // buyer site draws the hero from its one page read. Two steps: `readPageSliders` in the page's
@@ -54,6 +55,8 @@ type Deps = Pick<
   | 'siteOffers'
   | 'pageTranslations'
   | 'zones'
+  | 'unitOfWork'
+  | 'planPrograms'
 >;
 type OwnerFacts = Omit<SliderSiteFacts, 'publishedInfoPages' | 'liveLandingPages'>;
 type OfferAnswers = ReadonlyMap<string, SiteOfferAnswer>;
@@ -315,6 +318,7 @@ export async function drawPageSliders(
     return { owners, offers, place: where };
   };
   const translating = translationsOf(deps, context, read, language);
+  const opening = withOpenPages(deps, context, read.pages);
   const { market } = context;
   const {
     owners,
@@ -347,11 +351,12 @@ export async function drawPageSliders(
           },
         );
   const translated = await translating;
+  const pages = await opening;
   const now = deps.clock.now();
   return read.draw.flatMap(({ slider, version, document }) => {
     const shown = publicSliderOf(slider.id, document, {
       off: read.off.get(slider.id) ?? new Set(),
-      facts: { ...read.pages, ...owners },
+      facts: { ...pages, ...owners },
       language,
       translated: slider.publishedVersion === version ? translated : null,
       now,

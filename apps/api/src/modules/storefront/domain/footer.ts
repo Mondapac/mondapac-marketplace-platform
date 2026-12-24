@@ -11,7 +11,7 @@ import {
 } from './fields';
 import { externalUrl, flag, ownPath, plain, unique } from './link-fields';
 import { icuLiteral, wordsOf } from './page-texts';
-import { INFO_TEMPLATE_KEY, SYSTEM_PAGE_LIST } from './templates';
+import { INFO_TEMPLATE_KEY, MEMBERSHIP_TEMPLATE_KEY, SYSTEM_PAGE_LIST } from './templates';
 
 // The footer of the buyer site as one document (footer management design v3, phase 1; john's
 // decisions 18-19 Dec 2026). Five areas, each with one data source: the trust bar, the about text,
@@ -96,12 +96,15 @@ export const FOOTER_SITE_PAGES: readonly FooterSitePage[] = [
 
 const SITE_PAGES = new Map(FOOTER_SITE_PAGES.map((page) => [page.key, page]));
 
-/** The information pages (Content › Pages, template `system.info`): live once published. */
+/**
+ * The information pages (Content › Pages, template `system.info`), live once published, and the
+ * plan pages (`system.membership`), live once published while a program they show is live.
+ */
 export const FOOTER_INFO_PAGES: readonly { readonly key: string; readonly path: string }[] =
-  SYSTEM_PAGE_LIST.filter((page) => page.templateKey === INFO_TEMPLATE_KEY).map((page) => ({
-    key: page.key,
-    path: page.path,
-  }));
+  SYSTEM_PAGE_LIST.filter(
+    ({ templateKey }) =>
+      templateKey === INFO_TEMPLATE_KEY || templateKey === MEMBERSHIP_TEMPLATE_KEY,
+  ).map((page) => ({ key: page.key, path: page.path }));
 
 const INFO_PAGES = new Map(FOOTER_INFO_PAGES.map((page) => [page.key, page]));
 
@@ -501,7 +504,7 @@ export type FooterLinkStatus = 'live' | 'page-not-live' | 'category-archived' | 
 
 export interface FooterLinkFacts {
   /** The information pages that have a published version. */
-  readonly publishedInfoPages: ReadonlySet<string>;
+  readonly publishedInfoPages: Pick<ReadonlySet<string>, 'has'>;
   /** Live category id -> its site path; null when catalog could not answer. */
   readonly categoryPaths: ReadonlyMap<string, string> | null;
 }

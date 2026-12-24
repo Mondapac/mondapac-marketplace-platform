@@ -39,6 +39,7 @@ import { adminOf } from '../page-flow';
 import type { VersionRecord } from '../ports/page.repository';
 import type { NewSiteMenuVersion, SiteMenuVersionRecord } from '../ports/site-menu.store';
 import type { SiteMenuDependencies } from '../storefront-dependencies';
+import { withOpenPages } from '../plan-pages';
 import { closedInput, expectedVersionOf } from '../versioned-input';
 import { siteMenuTextsChanged } from './site-menu-events';
 
@@ -317,14 +318,15 @@ async function linkFacts(
     { readOnly: true },
   );
   if (!pages.ok) throw new Error('storefront.site-menu-pages');
-  const [categories, products] = await Promise.all([
+  const [openPageFacts, categories, products] = await Promise.all([
+    withOpenPages(deps, context, pages.value),
     needs.categories ? deps.menuTargets.categories(context) : [],
     needs.products.length > 0
       ? deps.menuTargets.publishedProducts(context, needs.products)
       : new Set<string>(),
   ]);
   return {
-    ...pages.value,
+    ...openPageFacts,
     categories: categories === null ? null : new Map(categories.map((row) => [row.id, row])),
     products,
   };

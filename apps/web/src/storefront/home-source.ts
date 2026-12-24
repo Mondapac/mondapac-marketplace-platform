@@ -17,6 +17,7 @@ import { languageQuery } from './language-query.ts';
 import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS } from './slides.ts';
 import { slidersOf } from './slider-source.ts';
+import { planProgramsOf, planSectionOf } from './plan-source.ts';
 import type {
   CertificationBadge,
   Category,
@@ -628,6 +629,7 @@ export function homeFrom(
   // The sliders come inside the page answer (slider PR 1.2); one it lacks (paused, or no slide to
   // show now) leaves no gap.
   const sliders = new Map(slidersOf(reads.page.kind === 'ok' ? reads.page.body : null, media));
+  const programs = planProgramsOf(reads.page.kind === 'ok' ? reads.page.body : null);
   const sliderId = (config: Json): string =>
     typeof config.sliderId === 'string' ? config.sliderId.toLowerCase() : '';
   // A page that holds a slider needs no banner to stand in for one, even while the slider shows
@@ -802,6 +804,13 @@ export function homeFrom(
       case 'tiles': {
         const tiles = tilesOf(m.config, media);
         if (tiles !== null) sections.push({ kind: 'tiles', ...tiles });
+        break;
+      }
+      case 'plan-cards':
+      case 'plan-comparison':
+      case 'plan-calculator': {
+        const section = planSectionOf(m.module, m.config, programs);
+        if (section !== null) sections.push(section);
         break;
       }
       default:

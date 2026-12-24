@@ -30,6 +30,7 @@ import { ViewPublicStorefrontFooter } from '../use-cases/view-public-footer.use-
 import { ViewStorefrontFooter } from '../use-cases/view-footer.use-case';
 import type { FooterAdminView, PublicFooterView } from './footer-flow';
 import { MemoryFooterStore } from './memory-footer-store';
+import { fakePlanPages } from '../fake-plan-pages';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-12-19T00:00:00Z');
@@ -218,6 +219,34 @@ describe.each([
       { id: 'about-us', label: 'About Mondapac', href: '/about', external: false },
     ]);
     expect((await view()).choices.infoPages.find((page) => page.key === 'about')?.live).toBe(true);
+  });
+
+  it('shows a link to a plan page only while a program on it is live', async () => {
+    const plan = fakePlanPages();
+    deps = plan.into(deps);
+    const next = clone(DEFAULT_FOOTER) as { columns: { links: unknown[] }[] };
+    next.columns[0]!.links = [
+      { id: 'club', label: 'Club', target: { kind: 'info-page', key: 'club' }, shown: true },
+      { id: 'typed', label: 'Club too', target: { kind: 'path', path: '/club' }, shown: true },
+      { id: 'offers', label: 'Offers', target: { kind: 'site-page', key: 'offers' }, shown: true },
+    ];
+    await value(save(next, 0));
+    await value(publish(1));
+    const shown = async () => (await publicFooter()).columns[0]!.links.map((entry) => entry.href);
+    expect(await shown()).toEqual(['/offers']);
+    expect((await view()).linkStatus).toMatchObject({
+      club: 'page-not-live',
+      typed: 'page-not-live',
+    });
+    plan.state.live = true;
+    expect(await shown()).toEqual(['/club', '/club', '/offers']);
+    const choices = (await view()).choices.infoPages;
+    expect(choices.find((page) => page.key === 'club')).toEqual({
+      key: 'club',
+      path: '/club',
+      live: true,
+    });
+    expect(choices.find((page) => page.key === 'sell-plans')?.live).toBe(false);
   });
 
   it('saves a draft that buyers do not see until it is published, then publishes it', async () => {

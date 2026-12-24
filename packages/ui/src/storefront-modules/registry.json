@@ -381,14 +381,9 @@
     }
   },
   "notDrawnYet": {
-    "pages": {
-      "system.membership": "The buyer site gets /club and /sell/plans in membership build PR 1.5; until then the pages can be prepared, not previewed."
-    },
+    "pages": {},
     "modules": {
-      "plan-cards": "Drawn by the buyer site from membership build PR 1.5.",
-      "plan-comparison": "Drawn by the buyer site from membership build PR 1.5.",
-      "my-membership": "Drawn by the buyer site from membership build PR 1.5.",
-      "plan-calculator": "Drawn by the buyer site from membership build PR 1.5."
+      "my-membership": "Drawn by the buyer site after membership build PR 1.3: it reuses the member card of the buyer account, which PR 1.3 makes."
     }
   },
   "notOffered": {

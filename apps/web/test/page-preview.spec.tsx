@@ -173,6 +173,9 @@ describe('the preview answer', () => {
     const category = answer();
     (category.page.page as Record<string, unknown>).templateKey = 'system.category';
     expect(previewFrom(category)).toEqual({ kind: 'failed' });
+    const plans = answer();
+    (plans.page.page as Record<string, unknown>).templateKey = 'system.membership';
+    expect(previewFrom(plans)).toMatchObject({ draw: 'landing' });
     expect(previewFrom(answer({ version: 'retired' }))).toEqual({ kind: 'failed' });
     expect(previewFrom(null)).toEqual({ kind: 'failed' });
   });
@@ -212,6 +215,17 @@ describe('the preview strip', () => {
       '1 draft showcase: shown here, but buyers will not see it until it is published.',
     );
     expect(strip.textContent).toContain('Eid gifts (paused): buyers see nothing here.');
+    expect(strip.textContent).not.toContain('plans');
+    cleanup();
+    render(
+      await PreviewBar({
+        version: 'draft',
+        notes: [],
+        planNotes: ['draft-program', 'my-membership'],
+      }),
+    );
+    expect(screen.getByRole('status').textContent).toContain('These plans are a draft');
+    expect(screen.getByRole('status').textContent).toContain('My membership is not shown');
   });
 
   it('names the sliders buyers do not see, drafts and hidden ones apart', async () => {

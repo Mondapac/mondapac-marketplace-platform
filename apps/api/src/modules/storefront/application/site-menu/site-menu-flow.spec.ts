@@ -32,6 +32,7 @@ import { SaveStorefrontSiteMenuDraft } from '../use-cases/save-site-menu-draft.u
 import { ViewStorefrontSiteMenu } from '../use-cases/view-site-menu.use-case';
 import { MemorySiteMenuStore } from './memory-site-menu-store';
 import type { SiteMenuAdminView, SiteMenuListView } from './site-menu-flow';
+import { fakePlanPages } from '../fake-plan-pages';
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const T0 = Temporal.Instant.from('2026-12-23T00:00:00Z');
@@ -417,6 +418,17 @@ describe.each([
     });
     categories = null;
     expect((await value(view('browse'))).linkStatus).toMatchObject({ meat: 'unknown' });
+  });
+
+  it('says a link to a plan page is live only while a program on it is', async () => {
+    const plan = fakePlanPages();
+    plan.state.onAsk = () => expect(units.open).toBe(0);
+    deps = plan.into(deps);
+    const target = { kind: 'info-page', key: 'club' };
+    await value(save(0, left(link('offers'), link('club', { target }))));
+    expect((await value(view())).linkStatus).toMatchObject({ club: 'page-not-live' });
+    plan.state.live = true;
+    expect((await value(view())).linkStatus).toMatchObject({ club: 'live' });
   });
 
   it('names the labels that hold a blocked word by path only', async () => {

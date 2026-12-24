@@ -7,7 +7,12 @@ import { ForgetPreviewToken } from '../../src/page-preview/forget-token.tsx';
 import { PreviewBar } from '../../src/page-preview/preview-bar.tsx';
 import { previewToken, readPagePreview } from '../../src/page-preview/preview-source.ts';
 import { apiGet } from '../../src/storefront/api.ts';
-import { loadLayoutContent, type HomeReader } from '../../src/storefront/home-source.ts';
+import {
+  loadLayoutContent,
+  placedModules,
+  type HomeReader,
+} from '../../src/storefront/home-source.ts';
+import { planNotesOf } from '../../src/storefront/plan-source.ts';
 import {
   infoPageOf,
   LEGAL_INFO_PAGES,
@@ -44,7 +49,12 @@ export default async function PagePreviewRoute({ searchParams }: Props = {}) {
   const bar = (
     <>
       <ForgetPreviewToken />
-      <PreviewBar version={read.version} notes={read.notes} sliderNotes={read.sliderNotes} />
+      <PreviewBar
+        version={read.version}
+        notes={read.notes}
+        sliderNotes={read.sliderNotes}
+        planNotes={planNotesOf(read.page.body, placedModules(read.page.body) ?? [])}
+      />
     </>
   );
   if (read.draw === 'info') {
@@ -99,7 +109,10 @@ export default async function PagePreviewRoute({ searchParams }: Props = {}) {
   // A landing page is drawn as its public route draws it: every module in the layout's order.
   const home = await getTranslations('home');
   const facts = landingFrom(read.page.body);
+  const plans = await getTranslations('plans');
   const title = 'title' in facts ? facts.title : '';
+  const ownName =
+    read.key === 'club' || read.key === 'sell-plans' ? plans(`pages.${read.key}`) : home('title');
   return (
     <>
       {bar}
@@ -107,7 +120,7 @@ export default async function PagePreviewRoute({ searchParams }: Props = {}) {
         sections={content.sections}
         categories={content.categories}
         sellers={content.sellers}
-        heading={title === '' ? home('title') : title}
+        heading={title === '' ? ownName : title}
       />
     </>
   );

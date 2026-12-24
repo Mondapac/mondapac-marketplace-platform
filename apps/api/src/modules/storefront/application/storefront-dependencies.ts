@@ -151,6 +151,7 @@ export interface FooterDependencies extends Pick<
   | 'audit'
   | 'clock'
   | 'pages'
+  | 'planPrograms'
   | 'links'
   | 'blockedWords'
   | 'outbox'
@@ -171,6 +172,7 @@ export interface MegaMenuDependencies extends Pick<
   | 'clock'
   | 'ids'
   | 'pages'
+  | 'planPrograms'
   | 'slideImages'
   | 'blockedWords'
   | 'actors'
@@ -182,7 +184,10 @@ export interface MegaMenuDependencies extends Pick<
 }
 
 /** What the page picker of the menu editors needs. */
-export type LinkPagesDependencies = Pick<StorefrontDependencies, 'unitOfWork' | 'clock' | 'pages'>;
+export type LinkPagesDependencies = Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'clock' | 'pages' | 'planPrograms'
+>;
 
 /**
  * What the use cases of the left menu and the Browse menu need (CMS › Menus): their history, the
@@ -190,7 +195,7 @@ export type LinkPagesDependencies = Pick<StorefrontDependencies, 'unitOfWork' | 
  */
 export interface SiteMenuDependencies extends Pick<
   StorefrontDependencies,
-  'unitOfWork' | 'audit' | 'clock' | 'pages' | 'blockedWords' | 'actors' | 'outbox'
+  'unitOfWork' | 'audit' | 'clock' | 'pages' | 'planPrograms' | 'blockedWords' | 'actors' | 'outbox'
 > {
   readonly siteMenus: SiteMenuStore;
   readonly menuTargets: MenuTargets;
@@ -205,7 +210,7 @@ export interface SiteMenuDependencies extends Pick<
  */
 export interface PublicSiteMenuDependencies extends Pick<
   StorefrontDependencies,
-  'unitOfWork' | 'clock' | 'pages' | 'pageTranslations'
+  'unitOfWork' | 'clock' | 'pages' | 'planPrograms' | 'pageTranslations'
 > {
   readonly siteMenus: SiteMenuStore;
   readonly siteTargets: SiteTargets;
@@ -217,7 +222,7 @@ export interface PublicSiteMenuDependencies extends Pick<
  */
 export interface PublicMegaMenuDependencies extends Pick<
   StorefrontDependencies,
-  'unitOfWork' | 'clock' | 'pages' | 'slideImages' | 'pageTranslations'
+  'unitOfWork' | 'clock' | 'pages' | 'planPrograms' | 'slideImages' | 'pageTranslations'
 > {
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
@@ -235,6 +240,7 @@ export interface SliderDependencies extends Pick<
   | 'clock'
   | 'ids'
   | 'pages'
+  | 'planPrograms'
   | 'slideImages'
   | 'blockedWords'
   | 'actors'
@@ -260,6 +266,7 @@ export type SliderUpkeepDependencies = Pick<
   | 'unitOfWork'
   | 'clock'
   | 'pages'
+  | 'planPrograms'
   | 'links'
   | 'brands'
   | 'sliders'
