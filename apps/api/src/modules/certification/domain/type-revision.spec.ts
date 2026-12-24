@@ -404,6 +404,28 @@ describe('validateTypeRevision, further cases (Sajad)', () => {
   const withEn = (over: Partial<TypeRevisionContent['locales'][string]>): TypeRevisionContent =>
     base({ locales: { en: { ...base().locales.en!, ...over }, ar: base().locales.ar! } });
 
+  it('takes a seller guide with line breaks, and refuses markup, length and forbidden words', () => {
+    const guide = (sellerGuide: string | null) => {
+      const { zz: entry } = zz().locales;
+      const result = validateTypeRevision(
+        zz({ locales: { zz: { ...entry!, sellerGuide } } }),
+        ['zz'],
+        null,
+        KEYS,
+      );
+      return result.ok ? [] : result.error;
+    };
+    expect(guide(null)).toEqual([]);
+    expect(guide('Ask your body first.\nIt takes two weeks.')).toEqual([]);
+    expect(guide('x'.repeat(1000))).toEqual([]);
+    for (const bad of ['', 'x'.repeat(1001), '<b>Ask</b>', 'a\tb', 'a\u202eb']) {
+      expect(guide(bad)).toEqual([{ code: 'type.guide-invalid', locale: 'zz' }]);
+    }
+    expect(guide('Approval is\nguaranteed')).toEqual([
+      { code: 'type.text-forbidden-word', locale: 'zz' },
+    ]);
+  });
+
   it('enforces the text limits', () => {
     expect(problems(withEn({ name: 'x'.repeat(81) }))).toContain('type.text-invalid');
     expect(problems(withEn({ name: 'x'.repeat(80) }))).toEqual([]);

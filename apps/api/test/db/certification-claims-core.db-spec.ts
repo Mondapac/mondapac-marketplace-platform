@@ -174,6 +174,30 @@ it('has exactly the row and the statement trigger on every insert-only table of 
         'certification.document_link_clean',
       ],
       [
+        'type_requirement_choice_labels',
+        'type_requirement_choice_labels_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_requirement_choices',
+        'type_requirement_choices_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_requirement_texts',
+        'type_requirement_texts_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
+        'type_requirements',
+        'type_requirements_revision_open',
+        7,
+        'certification.revision_content_guard_insert',
+      ],
+      [
         'type_revision_texts',
         'type_revision_texts_revision_open',
         7,
@@ -1257,6 +1281,25 @@ describe.each(TEST_MARKETS)('certification claims core in market %s (database)',
       type_revision_id: draftRevision,
       locale: 'en',
       phrase: 'halal',
+    });
+    const requirement = {
+      ...base(),
+      type_revision_id: draftRevision,
+      requirement_key: 'scope',
+    };
+    await insert('type_requirements', {
+      ...requirement,
+      kind: 'choice',
+      required: true,
+      position: 1,
+    });
+    await insert('type_requirement_texts', { ...requirement, locale: 'en', title: 'Scope' });
+    await insert('type_requirement_choices', { ...requirement, choice_key: 'all', position: 1 });
+    await insert('type_requirement_choice_labels', {
+      ...requirement,
+      choice_key: 'all',
+      locale: 'en',
+      label: 'Whole site',
     });
     await sql.query('COMMIT');
     const tables = insertOnlyTables();

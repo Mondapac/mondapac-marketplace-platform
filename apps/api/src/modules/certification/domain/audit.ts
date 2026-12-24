@@ -184,6 +184,16 @@ export const ISSUER_TARGET = 'certification.issuer';
 /** The audit target type of a relaxation proposal. */
 export const RELAXATION_PROPOSAL_TARGET = 'certification.relaxation-proposal';
 
+/**
+ * How many requirements the save added that collect a seller's own text or file, or turned into one
+ * (R18): such a requirement can collect personal data, so who added it is on record. Counts only;
+ * the requirements are read from the revision the entry names.
+ */
+const COLLECTING_REQUIREMENTS = {
+  textRequirementsAdded: auditField.integer(),
+  fileRequirementsAdded: auditField.integer(),
+} as const;
+
 /** A type revision that relaxes nothing, published at its save (design 3.6). */
 export const TypeRevisedAudit = defineAuditAction({
   action: 'certification.type.revised',
@@ -192,6 +202,7 @@ export const TypeRevisedAudit = defineAuditAction({
   after: {
     revisionId: auditField.id(),
     claimTermsChanged: auditField.boolean(),
+    ...COLLECTING_REQUIREMENTS,
     reasonGiven: auditField.boolean(),
   },
 });
@@ -223,6 +234,7 @@ export const TypeRelaxationRequestedAudit = defineAuditAction({
   after: {
     proposalId: auditField.id(),
     revisionId: auditField.id(),
+    ...COLLECTING_REQUIREMENTS,
     reasonGiven: auditField.boolean(),
   },
 });
@@ -232,7 +244,11 @@ export const TypeRelaxationApprovedAudit = defineAuditAction({
   action: 'certification.type.relaxation-approved',
   targetType: CERTIFICATION_TYPE_TARGET,
   actors: ['authenticated'],
-  after: { proposalId: auditField.id(), revisionId: auditField.id() },
+  after: {
+    proposalId: auditField.id(),
+    revisionId: auditField.id(),
+    ...COLLECTING_REQUIREMENTS,
+  },
 });
 
 /** A type was deactivated (design 3.6; CERT-03). */
@@ -272,6 +288,7 @@ export const TypeProposedAudit = defineAuditAction({
     proposalId: auditField.id(),
     revisionId: auditField.id(),
     revisionNo: auditField.integer(),
+    ...COLLECTING_REQUIREMENTS,
     reasonGiven: auditField.boolean(),
   },
 });
@@ -289,6 +306,7 @@ export const TypeProposalRevisedAudit = defineAuditAction({
     supersededProposalId: auditField.id(),
     revisionId: auditField.id(),
     revisionNo: auditField.integer(),
+    ...COLLECTING_REQUIREMENTS,
     reasonGiven: auditField.boolean(),
   },
 });

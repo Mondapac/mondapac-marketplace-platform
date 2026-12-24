@@ -1,7 +1,19 @@
 import { err, ok, type Result } from '@mondapac/shared-kernel';
-import { collapseRuns, compactForm, normaliseClaimText, tokenise } from './claim-text-matcher';
+import { compactForm, normaliseClaimText, tokenise } from './claim-text-matcher';
 import type { CertificationTypeCode } from './claim-types';
-import { CLAIM_TERM_STOP_LIST, FORBIDDEN_TYPE_TEXT_WORDS } from './type-wording-data';
+import {
+  classifyRequirements,
+  requirementsDiff,
+  requirementsOf,
+  validateRequirements,
+  type RequirementProblem,
+  type RequirementRelaxation,
+  type TypeRequirement,
+} from './type-requirement';
+import { hasForbiddenTypeWord, multilineTextOk, textOk, wordForms } from './type-text';
+import { CLAIM_TERM_STOP_LIST } from './type-wording-data';
+
+export { hasForbiddenTypeWord } from './type-text';
 
 export const VERIFICATION_MODES = ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'] as const;
 export type VerificationMode = (typeof VERIFICATION_MODES)[number];
@@ -14,6 +26,8 @@ export interface TypeLocaleContent {
   readonly customerDescription: string;
   /** Written by people (R10); each a phrase of one or more tokens. */
   readonly claimTerms: readonly string[];
+  /** What a seller should know before applying; may have line breaks. Absent or null is none. */
+  readonly sellerGuide?: string | null;
 }
 
 /** The content of one type revision (design 2.1). A revision is never edited. */
@@ -27,9 +41,15 @@ export interface TypeRevisionContent {
   /** A key of the design system's icon set (ADR-0017); never an uploaded file. */
   readonly badgeIconKey: string;
   readonly locales: Readonly<Record<string, TypeLocaleContent>>;
+  /**
+   * What a seller answers besides the certificate, its number and its dates, in the order shown.
+   * Absent is none: a revision saved before requirements existed reads that way.
+   */
+  readonly requirements?: readonly TypeRequirement[];
 }
 
 export type TypeRevisionProblem =
+  | RequirementProblem
   | { readonly code: 'type.code-invalid' }
   | { readonly code: 'type.verification-mode-invalid' }
   | { readonly code: 'type.default-basis-invalid' }
@@ -37,6 +57,7 @@ export type TypeRevisionProblem =
   | { readonly code: 'type.locale-not-supported'; readonly locale: string }
   | { readonly code: 'type.locale-missing'; readonly locale: string }
   | { readonly code: 'type.text-invalid'; readonly locale: string }
+  | { readonly code: 'type.guide-invalid'; readonly locale: string }
   | { readonly code: 'type.claim-term-unmatchable'; readonly locale: string }
   | { readonly code: 'type.claim-terms-missing' }
   | { readonly code: 'type.badge-icon-invalid' }
@@ -50,62 +71,15 @@ const CODE_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
 export const BADGE_ICON_KEY_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
 export const MAX_TYPE_NAME_LENGTH = 80;
 export const MAX_TYPE_DESCRIPTION_LENGTH = 500;
+export const MAX_SELLER_GUIDE_LENGTH = 1000;
 export const MAX_TERMS_PER_LOCALE = 200;
 export const MAX_TERM_LENGTH = 100;
 const MAX_NAME = MAX_TYPE_NAME_LENGTH;
 const MAX_DESCRIPTION = MAX_TYPE_DESCRIPTION_LENGTH;
 
-/** Each list entry as its token sequence after the matcher's normalisation and leet map. */
-function wordForms(text: string): string[] {
-  return tokenise(normaliseClaimText(text)).map((token) => compactForm(token));
-}
-
-const FORBIDDEN_FORMS: readonly (readonly string[])[] = FORBIDDEN_TYPE_TEXT_WORDS.map(wordForms);
-/** Each phrase with its separators removed and its runs folded: `guarantee` is `guarante`. */
-const FORBIDDEN_COMPACT: readonly string[] = FORBIDDEN_FORMS.map((words) =>
-  collapseRuns(words.join('')),
-).filter((form) => form.length > 0);
 const STOP_FORMS: ReadonlySet<string> = new Set(
   CLAIM_TERM_STOP_LIST.flatMap((word) => wordForms(word)),
 );
-
-/**
- * True when a run of whole words of the text, joined and with its runs folded, is a forbidden
- * phrase compacted the same way: `guaran-tee`, `g.u.a.r.a.n.t.e.e` and `guaaaranteed` are caught,
- * and the match never starts or ends inside a word, so `secure` never matches `cure`.
- */
-function hasCompactedForbiddenRun(tokens: readonly string[]): boolean {
-  for (let start = 0; start < tokens.length; start++) {
-    let joined = '';
-    for (let end = start; end < tokens.length; end++) {
-      joined += tokens[end];
-      const folded = collapseRuns(joined);
-      if (FORBIDDEN_COMPACT.includes(folded)) return true;
-      if (FORBIDDEN_COMPACT.every((form) => folded.length > form.length)) break;
-    }
-  }
-  return false;
-}
-
-/**
- * True when the text holds a forbidden word or phrase (design 5): as whole words, or as a run of
- * whole words that reads as one once separators are removed and stretched letters folded.
- */
-export function hasForbiddenTypeWord(text: string): boolean {
-  let tokens: string[];
-  try {
-    tokens = wordForms(text);
-  } catch {
-    return true; // fails closed: a text the matcher cannot read is refused
-  }
-  return (
-    FORBIDDEN_FORMS.some(
-      (phrase) =>
-        phrase.length > 0 &&
-        tokens.some((_, start) => phrase.every((word, i) => tokens[start + i] === word)),
-    ) || hasCompactedForbiddenRun(tokens)
-  );
-}
 
 /**
  * True when every word of the term is a common word of the stop-list (design 5): `fresh` and
@@ -144,18 +118,6 @@ function termMatchable(term: string): boolean {
 export function isCertificationTypeCode(value: unknown): value is CertificationTypeCode {
   return typeof value === 'string' && CODE_PATTERN.test(value);
 }
-
-// Plain text: no markup, control or invisible characters (brief s5). The zero-width non-joiner
-// and joiner stay allowed: Persian, Arabic and Indic scripts need them to spell words.
-const hasMarkupOrControl = (s: string): boolean =>
-  /[<>\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Cs}\p{Default_Ignorable_Code_Point}\u3164\uffa0\u2800]|\p{M}{4}/u.test(
-    s,
-  );
-const textOk = (s: unknown, max: number): boolean =>
-  typeof s === 'string' &&
-  s.length <= max &&
-  /[\p{L}\p{N}]/u.test(s) &&
-  !hasMarkupOrControl(s.replace(/[\u200c\u200d]/gu, ''));
 
 /** One refused part of a candidate term list: a path under `termsByLocale` and a code. */
 export interface CandidateTermsProblem {
@@ -284,6 +246,22 @@ export function validateTypeRevision(
       }
     }
   }
+  // The seller guide is optional in every language the revision carries, Draft ones too.
+  for (const [locale, l] of Object.entries(content.locales)) {
+    const guide = l?.sellerGuide ?? null;
+    if (guide === null) continue;
+    if (!multilineTextOk(guide, MAX_SELLER_GUIDE_LENGTH)) {
+      problems.push({ code: 'type.guide-invalid', locale });
+    } else if (hasForbiddenTypeWord(guide)) {
+      problems.push({ code: 'type.text-forbidden-word', locale });
+    }
+  }
+  problems.push(
+    ...validateRequirements(requirementsOf(content), supportedLocales, [
+      ...supportedLocales,
+      ...allowedLocales,
+    ]),
+  );
   // Every type has a human-written term list in at least one locale, active or not: without
   // one its words would pass the claim-text control unseen (Hassan).
   const anyTerm = Object.keys(content.locales).some((locale) => {
@@ -301,7 +279,8 @@ export type TypeRelaxation =
   | 'expiry-no-longer-required'
   | 'default-basis-relaxed'
   | 'claim-term-removed'
-  | 'locale-dropped';
+  | 'locale-dropped'
+  | RequirementRelaxation;
 
 export interface TypeRevisionClassification {
   readonly relaxations: readonly TypeRelaxation[];
@@ -313,7 +292,8 @@ const termKey = (t: string): string => normaliseClaimText(t);
 
 /**
  * Compares a new revision with the published one. A revision that relaxes a setting, removes a
- * claim term in any locale or drops a locale waits for a second admin (design 3.6; Hassan C2).
+ * claim term in any locale, drops a locale or eases a requirement ({@link classifyRequirements})
+ * waits for a second admin (design 3.6; Hassan C2).
  * Terms compare after normalisation, so a case-only edit is no removal.
  */
 export function classifyTypeRevision(
@@ -359,12 +339,16 @@ export function classifyTypeRevision(
   }
   if (removed) relaxations.push('claim-term-removed');
   if (dropped) relaxations.push('locale-dropped');
+  relaxations.push(...classifyRequirements(requirementsOf(previous), requirementsOf(next)));
   return { relaxations, claimTermsChanged: changed };
 }
 
 /** One line of the diff a second admin reads before approving (design 7.6). */
 export interface TypeRevisionDiffEntry {
-  /** A setting key, `locales.<locale>`, `names.<locale>`, `descriptions.<locale>`, `terms.<locale>`. */
+  /**
+   * A setting key, `locales.<locale>`, `names.<locale>`, `descriptions.<locale>`,
+   * `guides.<locale>`, `terms.<locale>`, or a path of {@link requirementsDiff}.
+   */
   readonly path: string;
   readonly before: string | boolean | null;
   readonly after: string | boolean | null;
@@ -403,7 +387,8 @@ function settingRelaxes(
 /**
  * The differences between the published revision and a proposed one, computed from the two
  * revisions (data design 3.20: the diff is never stored). Settings first, then dropped and added
- * locales, then per locale its name, description and terms (removed, then added). Terms compare
+ * locales, then per locale its name, description, guide and terms (removed, then added), then the
+ * requirements. Terms compare
  * after the matcher's normalisation, as {@link classifyTypeRevision} does; `relaxes` is that same
  * rule per line. `verificationMode` never differs (H1).
  */
@@ -453,6 +438,16 @@ export function typeRevisionDiff(
         relaxes: false,
       });
     }
+    const guideBefore = previous?.sellerGuide ?? null;
+    const guideAfter = next.sellerGuide ?? null;
+    if (guideBefore !== guideAfter) {
+      entries.push({
+        path: `guides.${locale}`,
+        before: guideBefore,
+        after: guideAfter,
+        relaxes: false,
+      });
+    }
     const beforeKeys = new Set((previous?.claimTerms ?? []).map(termKey));
     const afterKeys = new Set(next.claimTerms.map(termKey));
     for (const term of previous?.claimTerms ?? []) {
@@ -466,6 +461,7 @@ export function typeRevisionDiff(
       }
     }
   }
+  entries.push(...requirementsDiff(requirementsOf(before), requirementsOf(after)));
   return entries;
 }
 

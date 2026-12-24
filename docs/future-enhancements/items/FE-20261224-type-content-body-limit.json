@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-type-content-body-limit",
+  "area": "admin",
+  "title": "Certification type save: larger request body for many languages",
+  "desc": "A type revision is saved as one JSON body and the API takes 64 KB. With 12 requirements at their longest texts, about four Latin or two Persian or Arabic languages fill it, and the save is then refused with 413. Raise the limit for the two type save routes only, or save the wording per language.",
+  "src": "docs/modules/certification/notes.md",
+  "date": "2026-12-24",
+  "trig": "A Market with three or more languages, or a save of a type refused with 413",
+  "prio": "پایین",
+  "status": "موکول"
+}

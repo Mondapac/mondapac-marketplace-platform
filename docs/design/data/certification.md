@@ -42,6 +42,7 @@ the two status histories, decision rows, review checks and issuer confirmations 
 | `seller_certification_submissions` | `Submission` content | V1 revision, insert-only + trigger | 1 |
 | `seller_submission_decisions` | One terminal outcome per submission (approved, changes requested, declined, withdrawn) | V4, insert-only + trigger | 1 |
 | `type_revision_texts`, `claim_terms` | Per-locale names, descriptions and claim terms of a type revision | Insert-only + trigger | 2 |
+| `type_requirements`, `type_requirement_texts`, `type_requirement_choices`, `type_requirement_choice_labels` | What a type revision asks a seller besides the certificate, its number and dates (3.3a) | Insert-only + trigger | Requirements (PR 1.1a) |
 | `issuers`, `issuer_contact_channels` | `Issuer` root and its registered contact channels | Root; channels insert-only (retired, never deleted) | 2 |
 | `platform_subjects` | The Market's platform subject id for platform-key encryption (3.22) | One row per Market; insert-only | 2 |
 | `relaxation_proposals` | Pending relaxations of type revisions, policy revisions, issuer and type reactivation (D 7.6) | State row; one pending per subject | 2; subjects added in 12, 13 |
@@ -153,7 +154,9 @@ itself is the same either way.
 → `certification_type_revisions`, RESTRICT; `locale text` CHECK BCP 47 shape
 `^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$` (membership in the Market's `supportedLocales`
 is the aggregate's, INTL-10); `name text` (1 to 100), `customer_description text` (1 to 2,000), both
-clear, public, S7 class. Insert-only.
+clear, public, S7 class. `seller_guide text NULL` (1 to 1,000; migration `20261225142000`): what a
+seller should know before applying; clear, public, S7 class except that line breaks (`\n`) are
+allowed; NULL is none. Insert-only.
 
 `claim_terms`: PK `(market_id, type_revision_id, locale, phrase)`; FK `(market_id, type_revision_id,
 locale)` → `type_revision_texts`, RESTRICT (a term exists only in a locale the revision has);
@@ -165,6 +168,26 @@ Insert-only.
 Read path of the matcher and `ClaimGuard` (A6): every published revision of the Market, active or
 inactive types (D 4.6): `certification_types (market_id)` → pointer → `claim_terms` by the PK
 prefix `(market_id, type_revision_id)`. Tens of rows per type.
+
+### 3.3a Requirements of a type revision (certificate structure PR 1.1a)
+
+Up to 12 questions a seller answers when applying. The certificate file, its number and its dates
+stay the type's fixed settings (3.2) and are not rows here. All four tables are insert-only, clear
+and public, carry `market_id` and `tenant_id`, and take rows only in the transaction that inserts
+their revision (`revision_content_guard_insert`, 9.1). A revision with no rows has no requirements;
+that is how every revision saved before the migration reads.
+
+| Table | Primary key | Columns and CHECKs | Foreign key (RESTRICT) |
+|---|---|---|---|
+| `type_requirements` | `(market_id, type_revision_id, requirement_key)` | `requirement_key` `^[a-z][a-z0-9-]{1,31}$`; `kind` in `confirmation`, `short-text`, `date`, `choice`, `file`; `required boolean`; `position smallint` 1 to 12, unique per revision | `certification_type_revisions` |
+| `type_requirement_texts` | the above and `locale` | `locale` as 3.3; `title` 1 to 120, S7; `help` NULL or 1 to 300, S7 with line breaks | `type_requirements` |
+| `type_requirement_choices` | the requirement and `choice_key` | `choice_key` as `requirement_key`; `position smallint` 1 to 10, unique per requirement | `type_requirements` |
+| `type_requirement_choice_labels` | the choice and `locale` | `locale` as 3.3; `label` 1 to 80, S7 | `type_requirement_choices` |
+
+The keys are stable across revisions: an answer names them, so rewording never orphans an answer.
+Tables, not a JSON column, for the reason of `claim_terms`: each text has its own CHECK, and an
+answer table can reference a requirement by a foreign key. Read path: by the PK prefix
+`(market_id, type_revision_id)`, always with the revision; at most 12 requirements and 120 choices.
 
 ### 3.4 `seller_certifications` (slice 1; draft columns slice 5)
 
@@ -773,6 +796,7 @@ per column.
 | `approved_boundary_at` equals the approved decision's boundary | Denormalised (3.4) | The pointer-moving unit; not read by `evaluateClaims` |
 | Draft quota ≤ the Market limit | Configuration | Guarded reservation statement (3.12) |
 | Locales of texts are the Market's `supportedLocales` | Configuration | Aggregate |
+| Choices exist only for a requirement of kind `choice`, and then 2 to 10; every choice is labelled in exactly the requirement's locales | Cross-table | Domain (`validateRequirements`) |
 | `seller_id`, account, product, variant and category ids exist | Other schemas | Facades, `CatalogReferences` |
 | No personal data in payloads, audit values, logs | Not expressible | `defineEvent`, audit allow-lists |
 
@@ -793,6 +817,8 @@ CREATE TRIGGER "<t>_no_truncate" BEFORE TRUNCATE ON "certification"."<t>"
 ```
 
 Tables: `certification_type_revisions`, `type_revision_texts`, `claim_terms`,
+`type_requirements`, `type_requirement_texts`, `type_requirement_choices`,
+`type_requirement_choice_labels`,
 `seller_certification_submissions`, `seller_submission_decisions`, `seller_submission_documents`,
 `seller_certification_history`, `submission_review_checks`, `submission_scope_readings`,
 `seller_issuer_confirmations`, `issuer_request_documents`, `document_previews`, `expiry_warnings`,
@@ -1018,6 +1044,7 @@ in the expected map, so a new insert-only table without the trigger fails the te
 | 9 | 14 | `certification_product_certifications` | Every table of 3.15 and 3.16 |
 | 10 | 16 | `certification_ai_fill` | `draft_field_provenance`, `field_provenance`; `ai_field_suggestions`; `ai-fill.seller.day` in the counter CHECK (`DROP` and `ADD … NOT VALID`, then `VALIDATE`) |
 | 11 | 17 | `certification_ai_reading` | `ai_reading_results` |
+| `20261225142000` | Certificate structure PR 1.1a | `certification_type_requirements` | `type_revision_texts.seller_guide`; the four tables of 3.3a with their triggers and grants. The down loses every guide and requirement and keeps the revisions |
 
 Applied choices of the first migration (Hossein, 2026-10-08; Mojtaba signs either): `issuers` is
 created complete in migration 1 (all its columns and rules), because the submissions' issuer key

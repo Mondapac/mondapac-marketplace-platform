@@ -113,6 +113,8 @@ describe.each(['AU', 'ZZ'] as const)('issuer requests in market %s', (code) => {
       requiresDocument: true,
       requiresExpiry: true,
       names: { en: 'Halal' },
+      guides: {},
+      requirements: [],
     };
     const vegan = {
       ...halal,
@@ -124,6 +126,8 @@ describe.each(['AU', 'ZZ'] as const)('issuer requests in market %s', (code) => {
       requiresDocument: false,
       requiresExpiry: false,
       names: { en: 'Vegan' },
+      guides: {},
+      requirements: [],
     };
     const kosher = {
       ...halal,

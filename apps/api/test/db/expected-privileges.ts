@@ -284,6 +284,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // only retired; a relaxation proposal only decided; platform subject keys never change.
     'certification.type_revision_texts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.claim_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The requirements of a type revision: insert-only (6.1 triggers).
+    'certification.type_requirements': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_texts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_choices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_choice_labels': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'certification.issuer_contact_channels': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['retired_at'],

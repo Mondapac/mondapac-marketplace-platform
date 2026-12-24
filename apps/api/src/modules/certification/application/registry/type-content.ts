@@ -1,13 +1,17 @@
+import { requirementsOf, type TypeRequirement } from '../../domain/type-requirement';
 import type {
   TypeDefaultBasis,
   TypeLocaleContent,
   TypeRevisionContent,
   VerificationMode,
 } from '../../domain/type-revision';
+import { multilineTextIn, requirementsIn } from './type-requirement-content';
 
 // The input shape of a type revision save (design 3.6): a closed object. Only its shape is
 // checked here; its values are the domain's (`validateTypeRevision`). `verificationMode` may be
-// omitted: it is the type's for ever (H1), and a different one is the domain's refusal.
+// omitted: it is the type's for ever (H1), and a different one is the domain's refusal. The seller
+// guide of a language and the requirements may be omitted too: an omitted one keeps the published
+// revision's, so a client that does not know them never erases them. Null and [] clear them.
 
 const CONTENT_KEYS = [
   'verificationMode',
@@ -18,8 +22,9 @@ const CONTENT_KEYS = [
   'autoApproveSelfDeclaration',
   'badgeIconKey',
   'locales',
+  'requirements',
 ] as const;
-const LOCALE_KEYS = ['name', 'customerDescription', 'claimTerms'] as const;
+const LOCALE_KEYS = ['name', 'customerDescription', 'claimTerms', 'sellerGuide'] as const;
 const BOOLEAN_KEYS = [
   'requiresIssuerRegistry',
   'requiresDocument',
@@ -33,10 +38,19 @@ export type ContentProblem = { readonly path: string; readonly code: string };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The content of a revision from a request body, or the first problems (at most 10). */
+const publishedGuide = (published: TypeRevisionContent | null, locale: string): string | null =>
+  published !== null && Object.hasOwn(published.locales, locale)
+    ? (published.locales[locale]!.sellerGuide ?? null)
+    : null;
+
+/**
+ * The content of a revision from a request body, or the first problems (at most 10). `published`
+ * is the revision it replaces, null for a new type.
+ */
 export function typeRevisionContentIn(
   raw: unknown,
   typeMode: VerificationMode,
+  published: TypeRevisionContent | null,
 ): { ok: true; value: TypeRevisionContent } | { ok: false; problems: readonly ContentProblem[] } {
   if (!isRecord(raw)) return { ok: false, problems: [{ path: 'content', code: 'type' }] };
   const problems: ContentProblem[] = [];
@@ -80,7 +94,8 @@ export function typeRevisionContentIn(
         typeof entry.name !== 'string' ||
         typeof entry.customerDescription !== 'string' ||
         !Array.isArray(entry.claimTerms) ||
-        !entry.claimTerms.every((term) => typeof term === 'string')
+        !entry.claimTerms.every((term) => typeof term === 'string') ||
+        !['string', 'undefined'].includes(typeof (entry.sellerGuide ?? undefined))
       ) {
         problems.push({ path, code: 'type' });
         continue;
@@ -89,8 +104,19 @@ export function typeRevisionContentIn(
         name: entry.name.trim(),
         customerDescription: entry.customerDescription.trim(),
         claimTerms: [...new Set(entry.claimTerms.map((term) => term.trim()))],
+        sellerGuide:
+          entry.sellerGuide === undefined
+            ? publishedGuide(published, locale)
+            : multilineTextIn(entry.sellerGuide as string | null),
       };
     }
+  }
+  let requirements: readonly TypeRequirement[] =
+    published === null ? [] : requirementsOf(published);
+  if (raw.requirements !== undefined) {
+    const parsed = requirementsIn(raw.requirements, 'content.requirements');
+    if (parsed.ok) requirements = parsed.value;
+    else problems.push(...parsed.problems);
   }
   if (problems.length > 0) return { ok: false, problems: problems.slice(0, 10) };
   return {
@@ -104,6 +130,7 @@ export function typeRevisionContentIn(
       autoApproveSelfDeclaration: raw.autoApproveSelfDeclaration as boolean,
       badgeIconKey: raw.badgeIconKey as string,
       locales,
+      requirements,
     },
   };
 }

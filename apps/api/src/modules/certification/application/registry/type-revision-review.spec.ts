@@ -326,6 +326,21 @@ describe.each(['AU', 'ZZ'] as const)('type revision reviews in market %s', (code
   it.each([
     ['a setting it tightened', { requiresExpiry: true }, undefined],
     ['a claim term it added', {}, ['qorvane', 'qorvane seal']],
+    [
+      'a requirement it added',
+      {
+        requirements: [
+          {
+            key: 'declared',
+            kind: 'confirmation',
+            required: true,
+            locales: Object.fromEntries(locales.map((l) => [l, { title: 'Declared', help: null }])),
+            choices: [],
+          },
+        ],
+      },
+      undefined,
+    ],
   ] as const)(
     'never loosens enforcement: restoring %s is not permitted and writes nothing',
     async (_label, overrides, terms) => {
