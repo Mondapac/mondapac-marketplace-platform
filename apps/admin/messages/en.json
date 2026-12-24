@@ -25833,6 +25833,16 @@
     "loss": "Loss",
     "not-available": "Unavailable",
     "not-available-title": "Not available: this needs access to delivery costs, or shipping did not answer.",
+    "no-net": {
+      "waiting": "Not yet",
+      "not-counted": "No delivery",
+      "unknown": "Unknown"
+    },
+    "no-net-title": {
+      "waiting": "No courier is booked yet, so there is no courier cost.",
+      "not-counted": "Closed before a courier was booked, so there was no delivery.",
+      "unknown": "The courier's cost is not known."
+    },
     "none": "None",
     "no-fallback": "No fallback",
     "price-unreadable": "Price not readable",
@@ -25860,7 +25870,6 @@
       "order": "Order",
       "field": {
         "paid": "Paid",
-        "buyer-paid": "Buyer paid",
         "fleet-price": "Fleet price",
         "margin": "Margin"
       },
@@ -26768,7 +26777,9 @@
         "title": "Delivery costs",
         "about": "What each courier delivery cost the platform, one row for each seller in each paid order.",
         "good": [
-          "Net is the platform's margin less what it paid a pricier fleet than the buyer was charged for, and less fleet fees. A negative net is marked Loss.",
+          "Buyer paid is the delivery price after free delivery and after delivery refunds. When Mondapac paid for the whole delivery it is zero.",
+          "Net is what the buyer paid less what the courier cost, including courier fees. Amounts include tax, so it is a gross margin before tax, not profit. A negative net is marked Loss.",
+          "Net has no amount while no courier is booked, when the order closed before a courier was booked, or when the courier's cost is not known. Later refunds and courier changes can change it.",
           "Cost over cap opens first when something needs a look: the fallback fleet cost more than the Market's limit and the order is still open.",
           "Fleet price, margin, fallback, absorbed, fees and net need access to delivery costs. Without it, or when they can't be read, their columns are hidden, never shown as zero.",
           "Filters never use what was paid beyond the quote. Sorting by fleet price or margin needs the same access; without it the list stays newest first.",
