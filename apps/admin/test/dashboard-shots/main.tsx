@@ -5,6 +5,9 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { AnalyticsFrame } from '../../src/analytics/analytics-frame.tsx';
+import { CERTIFICATES_PERMISSION, CatalogueCards } from '../../src/analytics/catalogue.tsx';
+import { CustomersCards } from '../../src/analytics/customers.tsx';
+import { analyticsPage, type AnalyticsPageId } from '../../src/analytics/pages.ts';
 import { SalesCards } from '../../src/analytics/sales.tsx';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
 import { allowedOf } from '../../src/dashboard/kpi-types.ts';
@@ -388,7 +391,7 @@ const lastRow: Partial<AdminKpis> = {
       reviews: 148,
       reviewsChange: ok,
       averageTimes100: 433,
-      averageChangeTimes100: ok,
+      averageChangeTimes100: { value: 12, direction: 'up', state: 'ok' },
       histogram: [5, 7, 14, 34, 88],
       lowStarShareBp: 811,
       lowStarShareChange: down,
@@ -614,16 +617,19 @@ const EVERY_KEY = [
   'reporting.delivery-report.view',
 ];
 
-// Analytics pages (`?page=sales`), drawn inside the real panel shell: the menu takes its width from
+// Analytics pages (`?page=sales`, `catalogue`, `customers`), drawn inside the real panel shell: the menu takes its width from
 // the cards. Scenarios beside the dashboard's: `failed` (sales failed), `cat-failed`, `loading`,
-// `money-only`, `orders-only` (what the API answers a session with one key).
-const analytics = new URLSearchParams(window.location.search).get('page');
-const analyticsKeys =
-  scenario === 'money-only'
-    ? ['commission-payouts.settlement.view']
-    : scenario === 'orders-only'
-      ? ['ordering.order.view']
-      : EVERY_KEY;
+// `money-only`, `orders-only` (what the API answers a session with one key), the same for
+// `products-only`, `certificates-only` and `reviews-only`, and `one-failed` (one count, one card).
+const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
+const ONE_KEY: Readonly<Record<string, string>> = {
+  'money-only': 'commission-payouts.settlement.view',
+  'orders-only': 'ordering.order.view',
+  'products-only': 'catalog.product.view',
+  'certificates-only': CERTIFICATES_PERMISSION,
+  'reviews-only': 'reviews.settings.view',
+};
+const analyticsKeys = ONE_KEY[scenario] === undefined ? EVERY_KEY : [ONE_KEY[scenario]];
 const analyticsAnswer: Partial<AdminKpis> =
   scenario === 'failed'
     ? { finance: { status: 'error' }, topCategories: { status: 'error' } }
@@ -632,8 +638,24 @@ const analyticsAnswer: Partial<AdminKpis> =
       : scenario === 'money-only'
         ? { operations: null, marketTarget: null }
         : scenario === 'orders-only'
-          ? { finance: null, topCategories: null, marketTarget: null }
-          : {};
+          ? { finance: null, topCategories: null, marketTarget: null, reviews: null }
+          : scenario === 'products-only'
+            ? { health: { ...health, certificatesExpiring: null } }
+            : scenario === 'certificates-only'
+              ? {
+                  health: { ...health, listings: null, uncertifiedListings: null },
+                  zeroResultSearches: null,
+                }
+              : scenario === 'reviews-only'
+                ? { shoppingFunnel: null, abandonedCarts: null }
+                : scenario === 'one-failed'
+                  ? {
+                      health: { ...health, listings: { status: 'error' } },
+                      abandonedCarts: { status: 'error' },
+                    }
+                  : scenario === 'p2-thin'
+                    ? { reviews: { status: 'ok', kpis: { status: 'not-enough-data', minimum: 5 } } }
+                    : {};
 const analyticsSource =
   scenario === 'loading'
     ? new Promise<KpiResult>(() => undefined)
@@ -686,23 +708,33 @@ const analyticsCards = {
   allowed: allowedOf(analyticsKeys),
   period: selection.id,
 };
-const analyticsView = (
-  <PanelShell>
-    <AnalyticsFrame
-      pageId="sales"
-      source={analyticsSource}
-      selection={selection}
-      today="2026-11-23"
-      zone="Australia/Brisbane"
-      canExport={analyticsKeys === EVERY_KEY}
-    >
-      <SalesCards
-        {...analyticsCards}
-        editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined}
-      />
-    </AnalyticsFrame>
-  </PanelShell>
-);
+const analyticsPageCards: Partial<Record<AnalyticsPageId, ReactNode>> = {
+  sales: (
+    <SalesCards {...analyticsCards} editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined} />
+  ),
+  catalogue: (
+    <CatalogueCards
+      {...analyticsCards}
+      mayCertificates={analyticsKeys.includes(CERTIFICATES_PERMISSION)}
+    />
+  ),
+  customers: <CustomersCards {...analyticsCards} />,
+};
+const analyticsView =
+  analytics === null ? null : (
+    <PanelShell>
+      <AnalyticsFrame
+        pageId={analyticsPage(analytics).id}
+        source={analyticsSource}
+        selection={selection}
+        today="2026-11-23"
+        zone="Australia/Brisbane"
+        canExport={analytics === 'sales' && analyticsKeys === EVERY_KEY}
+      >
+        {analyticsPageCards[analytics]}
+      </AnalyticsFrame>
+    </PanelShell>
+  );
 
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">

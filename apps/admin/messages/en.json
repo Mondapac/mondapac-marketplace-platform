@@ -200,7 +200,31 @@
   "analytics": {
     "page-name": "Analytics / {page}",
     "no-access": "You don't have access to these figures.",
-    "back-home": "Back to dashboard"
+    "back-home": "Back to dashboard",
+    "catalogue": {
+      "now": "Now",
+      "active": {
+        "label": "Active listings",
+        "scope": "Now, offers a shopper can buy",
+        "definition": "Offers a shopper can buy right now, of every seller. The count does not follow the period."
+      },
+      "out-of-stock": {
+        "label": "Out of stock",
+        "scope": "Now, {rate} of active listings",
+        "scope-none": "Now, of active listings",
+        "definition": "Active listings with nothing left to sell right now. The count does not follow the period."
+      },
+      "expiring": {
+        "label": "Certificates expiring",
+        "scope": "Now, ending in the next {days} days",
+        "definition": "Approved seller certificates that end soon, counted from today. The count does not follow the period."
+      },
+      "lapsed": {
+        "label": "Lapsed certificate",
+        "scope": "Now, listings still tagged",
+        "definition": "Listings that still carry a certification tag after the certificate behind it ended. It should be 0. The count does not follow the period."
+      }
+    }
   },
   "home": {
     "title": "Dashboard",
@@ -614,6 +638,9 @@
         "scope": "Last 30 days",
         "average": "{average} average",
         "count": "{count, plural, one {# review} other {# reviews}}",
+        "change-average": "Average rating",
+        "change-count": "Number of reviews",
+        "change-stars": "{value} stars",
         "low-star": "{share} of 1 or 2 stars",
         "stars": "{stars}★",
         "off": "Reviews are switched off in this market.",
@@ -27829,6 +27856,55 @@
           }
         ]
       },
+      "analytics-catalogue": {
+        "title": "Catalogue analytics",
+        "about": "Whether there is enough to sell, whether its certificates are in order, and what shoppers searched for and did not find.",
+        "good": [
+          "The four counts at the top are right now. The period you choose moves only Searches with no results.",
+          "A search text is shown only on days at least 10 signed-in shoppers searched it, exactly as they typed it, in lower case.",
+          "Lapsed certificate should be 0. Any other number needs action today: find those listings in the Work queue.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Products",
+            "href": "/catalog/products"
+          },
+          {
+            "label": "Certification",
+            "href": "/certificates"
+          },
+          {
+            "label": "Work queue",
+            "href": "/work-queue"
+          }
+        ]
+      },
+      "analytics-customers": {
+        "title": "Customer analytics",
+        "about": "At which step shoppers leave before they pay, what stays behind in carts, and how buyers rate what they bought.",
+        "good": [
+          "The funnel counts signed-in shoppers with personalization on. Today is counted tomorrow.",
+          "A step with fewer than 5 shoppers is hidden, and so is every step after it. Hidden does not mean 0.",
+          "Abandoned carts is a level on the day the card names, not a total of the period.",
+          "Reviews always covers the last 30 days, whatever period you choose. Its rating and its number of reviews each have their own change.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Customers",
+            "href": "/customers"
+          },
+          {
+            "label": "Reviews",
+            "href": "/reviews/moderation"
+          },
+          {
+            "label": "Orders",
+            "href": "/orders"
+          }
+        ]
+      },
       "analytics-sales": {
         "title": "Sales analytics",
         "about": "How much the marketplace sold in a period, from which categories, and whether the month will reach its target.",
@@ -29617,7 +29693,7 @@
         "related": [
           {
             "label": "Review moderation",
-            "href": "/reviews"
+            "href": "/reviews/moderation"
           }
         ]
       },

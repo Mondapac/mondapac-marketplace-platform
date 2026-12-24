@@ -984,6 +984,13 @@ kind), so the shares shown add up to 10000 basis points.
   checked, so counting it would overstate the mails sent
   (FE-20261125-dashboards-abandoned-carts-reminders-sent).
 
+## Where the panel shows the catalogue and customer figures (analytics section, PR 4)
+
+Zero-result searches are on Analytics > Catalogue; the shopping funnel, abandoned carts and the
+reviews of the last 30 days are on Analytics > Customers. The reads, keys and minimums are the same;
+until the dashboard is slimmed (PR 7) the same cards are there too. `averageChangeTimes100` is a
+difference in hundredths of a star: show it in stars, never as a percentage.
+
 ## One-figure reads for the analytics highlights (analytics section, PR 1b)
 
 Six reads behind the dashboard's `highlight-` sections (docs/modules/dashboard/notes.md has the table

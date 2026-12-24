@@ -557,7 +557,7 @@ without the keys. No new key: a tile shows with the key of its own figure.
 
 ## The Analytics section of the admin panel (analytics section, PR 2)
 
-`apps/admin/src/analytics/` holds the section; Sales is its first page.
+`apps/admin/src/analytics/` holds the section; Sales was its first page.
 
 - `pages.ts` is the one list of the eight pages: icon, what opens each card, and `ready`. The menu,
   the palette and the page's own server check (`maySeeAnalyticsPage`) read it. A page opens when any
@@ -573,6 +573,18 @@ without the keys. No new key: a tile shows with the key of its own figure.
   (more is worse) and Sales by category with a table (`sales.tsx`).
 - One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
 - Deploy the API before the panel. With an older API the table says the change is not available.
+- Catalogue and Customers (PR 4, `catalogue.tsx`, `customers.tsx`) read only their own `sections`; no
+  API change. Catalogue: Active listings, Out of stock and Lapsed certificate (`catalog.product.view`)
+  and Certificates expiring (`certification.seller-certificate.view`) are the catalogue numbers of
+  Supply and health, one card each; they are counts of this moment, so each says "Now" and has no
+  change. Under them Searches with no results, the dashboard's own card: a text stays a plain text
+  node and the API keeps the minimum of ten searchers.
+- Customers: Shopping funnel over Abandoned carts (`ordering.order.view`) beside Reviews
+  (`reviews.settings.view`, a protected key: the Viewer role sees the first two only). With one of
+  the keys the cards it opens fill the row.
+- The Reviews card names its two changes, Average rating and Number of reviews, on the dashboard too.
+  The rating's change is hundredths of a star and is written in stars ("−0.30 stars"); it was shown as
+  a percentage before, which it is not.
 
 ## Drill-down (dashboards v2, phase 2)
 
