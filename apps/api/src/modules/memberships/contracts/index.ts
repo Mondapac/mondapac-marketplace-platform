@@ -47,7 +47,12 @@ export {
   type EntitlementKey,
   type PhotoStudioEntitlement,
 } from '../domain/entitlements';
-export type { PublicBenefit, PublicOffer, PublicPlan } from '../domain/public-plans';
+export type {
+  PublicBenefit,
+  PublicConditions,
+  PublicOffer,
+  PublicPlan,
+} from '../domain/public-plans';
 export {
   DEFAULT_SELLER_PLAN,
   SELLER_PLAN_CODES,
