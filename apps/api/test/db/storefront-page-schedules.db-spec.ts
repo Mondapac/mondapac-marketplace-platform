@@ -36,11 +36,15 @@ import { createPersistence, marketOf, type Persistence } from './persistence-sup
 // both Market fixtures (page editor PR 4.1, design v5 section 8): the frozen content goes up as a
 // new version while the changed draft stays, the return puts the earlier content back as another
 // new version, a second run finds nothing due, and the table keeps one active schedule per page.
+//
+// Each fixture runs in a Market of its own: a run takes every due schedule of its Market, and the
+// spec files share the database (storefront-page-delete.db-spec.ts leaves one waiting).
 
 const T0 = Temporal.Instant.from('2026-12-23T02:00:00Z');
+const OWN_MARKET: Readonly<Record<(typeof TEST_MARKETS)[number], string>> = { AU: 'YA', ZZ: 'YB' };
 
-describe.each(TEST_MARKETS)('page schedules in market %s (database)', (code) => {
-  const market: MarketContext = marketOf(code);
+describe.each(TEST_MARKETS)('page schedules, fixture %s (database)', (code) => {
+  const market: MarketContext = marketOf(OWN_MARKET[code]);
   const start = T0.add({ hours: TEST_MARKETS.indexOf(code) * 24 });
   const clock = new FixedClock(start);
   const ids = new UuidV7IdGenerator(clock);
