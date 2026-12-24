@@ -25,6 +25,7 @@ vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ host: 'storefront.localhost:3003' })),
 }));
 vi.mock('next-intl/server', () => ({
+  getLocale: () => Promise.resolve('en'),
   getTranslations: (namespace: string) =>
     Promise.resolve(createTranslator({ locale: 'en', messages, namespace: namespace as 'store' })),
 }));
@@ -193,6 +194,18 @@ describe('the popup preview read', () => {
     ]);
     expect(screen.getByText('home page')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Welcome to Mondapac' })).toBeTruthy();
+  });
+
+  it('sends the language and the popup of its address, and nothing that is not one', async () => {
+    api.apiSendWith.mockResolvedValue({ kind: 'ok', body: { popup, offer: 'none' } });
+    await open({ token: TOKEN, language: 'fa', popup: ID });
+    cleanup();
+    await open({ token: TOKEN, language: '../x', popup: 'x' });
+    const bodies = api.apiSendWith.mock.calls.map((call) => (call[3] as { body: object }).body);
+    expect(bodies).toEqual([
+      { token: TOKEN, language: 'fa', popupId: ID },
+      { token: TOKEN, language: 'en' },
+    ]);
   });
 
   it('says the link has ended, or that it failed, and asks nothing for a malformed token', async () => {

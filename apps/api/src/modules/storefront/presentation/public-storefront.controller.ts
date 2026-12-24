@@ -187,6 +187,13 @@ export class PublicStorefrontController {
   })
   @ApiQuery({ name: 'device', enum: ['desktop', 'mobile'] })
   @ApiQuery({ name: 'area', required: false, description: 'The delivery area the buyer chose.' })
+  @ApiQuery({
+    name: 'language',
+    required: false,
+    description:
+      'A language code, e.g. fa: the words that have a Reviewed translation in that Published ' +
+      'language are answered in it, the others in English.',
+  })
   @ApiOkResponse({ type: PublishedPopupAnswerBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
   async publishedPopup(

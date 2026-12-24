@@ -250,6 +250,26 @@ const shots = [
       await p.getByRole('dialog').waitFor();
     },
   ],
+  ['translation-warning', '#translated', (p) => p.getByText('Not fully translated').waitFor()],
+  [
+    'translation-open',
+    '#translated',
+    async (p) => {
+      await p.getByText('Arabic missing').waitFor();
+      await p.getByRole('button', { name: 'Translations' }).click();
+      await p.getByRole('dialog').waitFor();
+    },
+  ],
+  [
+    'translation-preview',
+    '#translated',
+    async (p) => {
+      await openPreview(p);
+      await p.getByLabel('Language').selectOption('fa');
+      await p.getByText('Loading the preview').waitFor({ state: 'detached' });
+      await p.waitForTimeout(800);
+    },
+  ],
   ['editor-preview', '#draft', (p) => openPreview(p)],
   ['editor-preview-phone', '#draft', (p) => openPreview(p, 'Phone')],
 ];
@@ -276,7 +296,7 @@ for (const scheme of ['light', 'dark']) {
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
         fullPage:
-          !/preview|start|unsaved|review|versions|duplicate|approve|open|^order|extended/u.test(
+          !/preview|start|unsaved|review|versions|duplicate|approve|open|^order|extended|warning/u.test(
             name,
           ),
       });

@@ -3,6 +3,8 @@
 // closed lists of the screens live here, once.
 
 export const POPUP_READ_PERMISSION = 'storefront.popup.read';
+/** The translation store's key: without it the editor's Translations line only says so. */
+export const POPUP_TRANSLATE_PERMISSION = 'languages.translation.edit';
 export const POPUP_EDIT_PERMISSION = 'storefront.popup.edit';
 export const POPUP_PAUSE_PERMISSION = 'storefront.popup.pause';
 export const POPUP_APPROVE_PERMISSION = 'storefront.popup.approve';
@@ -85,6 +87,7 @@ export const POPUP_ATTENTION = [
   'not-seen',
   'offer-extended',
   'ends-soon',
+  'no-translation',
 ] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 

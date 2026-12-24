@@ -46,13 +46,15 @@ export class PopupSummaryBody {
       'not-seen',
       'offer-extended',
       'ends-soon',
+      'no-translation',
     ],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
       'live version is aimed, in part or in whole, at delivery areas, which the buyer site does ' +
       'not use yet. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
       'over, or on hold, not started or without a special now, so it is hidden. ' +
-      'offer-extended: it ends with its offer, which now ends later. Only in the list ' +
+      'offer-extended: it ends with its offer, which now ends later. no-translation: a word of it ' +
+      'has no Reviewed translation in a Published language, whose buyers read it in English. Only in the list ' +
       'and the calendar: target-gone (a category, product, seller store or landing page it is ' +
       'aimed at is not on the site now), not-seen (live for 7 days, not shown in the last 7) and ends-soon (under 3 days). A ' +
       'source that does not answer adds no reason.',
@@ -569,6 +571,15 @@ export class PublishedPopupBody {
     description: 'The terms line, written from the offer and never edited; null: no offer.',
   })
   terms!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: Object,
+    description:
+      'The facts behind offerText and terms (both always English), for a site that words them in ' +
+      "another language: the offer line of a slide (kind reward or price) with productName (a price's " +
+      'product), endsAt and timeZone; null: no offer.',
+  })
+  offer!: object | null;
 }
 
 export class PublishedPopupAnswerBody {

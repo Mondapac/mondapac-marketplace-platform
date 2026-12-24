@@ -9,7 +9,7 @@ import {
 
 // The two popup preview routes (popup upgrade PR 2.3): the unsaved form and a saved version go to
 // their own use case (each has its own permission) and never together; the site's read takes the
-// token alone and never repeats what a refused body held.
+// token, the language and the popup, and never repeats what a refused body held.
 
 const context = testCallContext(testMarketContext('ZZ', 'default'), 'anonymous');
 const json = { is: () => 'application/json' } as unknown as Request;
@@ -17,6 +17,8 @@ const started = ok({
   url: 'https://shop.example/popup-preview?token=t',
   expiresAt: Temporal.Instant.from('2026-12-22T00:10:00Z'),
   offer: 'none',
+  languages: ['fa'],
+  translation: 'some',
 });
 
 function admin() {
@@ -43,12 +45,22 @@ describe('popup preview routes', () => {
       url: 'https://shop.example/popup-preview?token=t',
       expiresAt: '2026-12-22T00:10:00Z',
       offer: 'none',
+      languages: ['fa'],
+      translation: 'some',
     });
     expect(form.execute).toHaveBeenCalledTimes(1);
     expect(version.execute).not.toHaveBeenCalled();
     await post({ popupId: 'p', versionId: 'v' });
     expect(version.execute).toHaveBeenCalledWith(context, { popupId: 'p', versionId: 'v' });
     expect(form.execute).toHaveBeenCalledTimes(1);
+    // The unsaved form of a saved popup names it beside the draft, for its translations.
+    await post({ draft: {}, popupId: 'p', language: 'fa' });
+    expect(form.execute).toHaveBeenLastCalledWith(context, {
+      draft: {},
+      popupId: 'p',
+      language: 'fa',
+    });
+    expect(version.execute).toHaveBeenCalledTimes(1);
     expect(headers.get('Cache-Control')).toBe('no-store');
   });
 
@@ -71,6 +83,12 @@ describe('popup preview routes', () => {
     expect(await controller.read(context, json, { token: 't' })).toEqual({
       popup,
       offer: 'hidden',
+    });
+    await controller.read(context, json, { token: 't', language: 'fa', popupId: 'p' });
+    expect(redeem.execute).toHaveBeenLastCalledWith(context, {
+      token: 't',
+      language: 'fa',
+      popupId: 'p',
     });
     const refused = await refusalOf(controller.read(context, json, { mpu1_secret: 1 }));
     expect(refused).toMatchObject({ statusCode: 400, code: 'validation.failed' });
