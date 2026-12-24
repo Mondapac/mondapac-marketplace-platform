@@ -4,6 +4,7 @@ import {
   ChartCardSkeleton,
   DashboardCard,
   DashboardSlot,
+  Icon,
   WorkQueueCard,
   needsAction,
   workQueueRows,
@@ -86,6 +87,24 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
   const generated = Date.parse(widget.value.generatedAt);
   const rows = workQueueRows(widget.value, define);
   const waiting = rows.filter(needsAction).length;
+  if (waiting === 0) {
+    // One short row, not a card of zeros; the dashboard's layout reads the attribute.
+    return (
+      <section
+        aria-labelledby={ID}
+        data-tasks-clear=""
+        className="flex min-h-12 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-4 py-3"
+      >
+        <span className="text-success-fg">
+          <Icon name="check" />
+        </span>
+        <h2 id={ID} className="text-base font-semibold text-fg">
+          {labels.title}
+        </h2>
+        <p className="text-sm text-fg-secondary">{labels.allClear}</p>
+      </section>
+    );
+  }
   return (
     <WorkQueueCard
       id={ID}
@@ -106,7 +125,7 @@ function Card({ widget }: { readonly widget: Widget<WorkQueueAnswer> }) {
 /**
  * The seller dashboard's "Today's tasks" card (design section 3): the store's own work, most
  * urgent first, each task linked to the page where it is done. Its skeleton while the tasks are
- * read; absent when the member holds no task's key or the API shows none the panel knows.
+ * read; one short row when nothing waits; absent when the member holds no task's key or the API shows none the panel knows.
  */
 export function TodaysTasks({
   source,
