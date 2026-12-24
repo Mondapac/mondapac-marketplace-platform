@@ -72,6 +72,14 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
+- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+  asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
+  seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
+  2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
+  hold, so no seller saw the two cards. `apps/seller/test/permission-keys.spec.ts` now fails when the
+  seller panel names a key that is not a seller key of the API.
+  Later (FE-20261224-seller-perks-intro-by-card): the page's intro speaks of the discount and the
+  cashback also to a member who sees only the commission card.
 - A Viewer reads usage counts only (`promotions.promotion.view`); budget, caps and spend need
   `promotions.promotion.manage`.
 
@@ -625,7 +633,8 @@ a page). `discountCost` with its admin keys is unchanged.
 - `funding` SELLER is the seller's money: the reader must not count it as a cost of the platform.
 - A referral reward answers no order, although its row names the qualifying one: it is a cost of its
   own day, not of the order.
-- The instant given is `created_at`. It never changes, so a credit keeps its Market day when it is
+- The instant given is `created_at`, taken before the commit: a window that ends now can miss a credit
+  that is not committed yet. It never changes, so a credit keeps its Market day when it is
   granted, fixed or failed later.
 
 `promotions.credit-changed.v1` goes to the new `promotions.outbox` in the unit of the change. Payload:
@@ -633,8 +642,8 @@ a page). `discountCost` with its admin keys is unchanged.
 `granted`, `failed`, `clawed-back`). The aggregate is the change (a fresh id, version 1) because a
 credit has no version column. Only a row that really changed publishes: not a replay, a RECORDED note,
 a longer wait or a clawback that took nothing. Two changes of one credit can arrive in any order, so a
-subscriber reads the credit again and never applies the event as a delta. No subscriber yet:
-reporting subscribes in Net revenue phase 2.
+subscriber reads the credit again and never applies the event as a delta. Reporting subscribes
+(`reporting.net-revenue-credit`, net revenue PR 2.2).
 
 - Migration `20261225105000_promotions_wallet_outbox` (with the wallet's outbox).
 - Deferred: an index for the window read of referral rewards

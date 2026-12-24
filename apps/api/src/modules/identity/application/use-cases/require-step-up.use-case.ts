@@ -42,7 +42,9 @@ export interface RequireStepUpDependencies {
  * proof of this session for this action from the last {@link STEP_UP_PROOF_MINUTES} minutes,
  * made with the admin's own active factor (`VerifyAdminStepUp` writes it); there is no per-shop
  * rule. Any other caller of an admin action is refused `access.denied`. An acting-as session is
- * refused for every action.
+ * refused for every action. An action that binds a subject is never opened here: only the use case
+ * that spends the proof knows the subject (`StepUpProofConsumer`), so it answers
+ * `access.unavailable`, like any wiring mistake.
  */
 export class RequireStepUp extends UseCase<
   RequireStepUpInput,
@@ -72,9 +74,12 @@ export class RequireStepUp extends UseCase<
     const { market, actor } = context;
     if (actor.kind !== 'authenticated') return err({ code: 'access.denied' });
     const action = this.deps.stepUpActions.get(input.actionKey);
-    if (action === undefined) {
+    if (action === undefined || action.subjectBound === true) {
       this.#logger.error({
-        msg: 'identity.require-step-up.unregistered-action',
+        msg:
+          action === undefined
+            ? 'identity.require-step-up.unregistered-action'
+            : 'identity.require-step-up.subject-bound-action',
         marketId: market.marketId,
         correlationId: context.correlationId,
       });

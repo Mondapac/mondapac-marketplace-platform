@@ -375,7 +375,9 @@ of the instant given (`[from, to)`, by id after a cursor, at most 500 a page).
   the new `wallet.outbox` in the unit that writes the journal: once, at the grant or at the approval.
   A pending, rejected or expired request publishes nothing. An admin credit cannot fail or be taken
   back after it was given, so there is no other event. If a reversal is ever built, it needs one.
-- No subscriber yet: reporting subscribes in Net revenue phase 2.
+- Reporting subscribes (`reporting.net-revenue-admin-credit`, net revenue PR 2.2).
+- The window read has no index on `decided_at`: it walks the given requests of the Market. Fine while
+  admin credits are few (FE-20261224-referral-credits-window-index).
 - Migration `20261225105000_promotions_wallet_outbox` (with promotions' outbox).
 
 ## Clawback of a promo grant (customers phase 4c-2)

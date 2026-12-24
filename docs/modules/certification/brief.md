@@ -43,7 +43,7 @@
 |---|---|---|
 | CERT-21 | قانون سخت و تنها نقطهٔ ورود آن، `evaluateClaim`؛ fail-closed؛ برای هر نوع گواهی و هر مسیر ورود Offer، هنگام ثبت، به‌صورت مستمر و در لحظهٔ خرید. قرارداد از برش اول هر دو مبنا را می‌شناسد | P0 |
 | CERT-01 | تعریف و ویرایش نوع گواهی توسط ادمین: کد، نام و توضیح به‌ازای زبان، نشان بصری، حالت راستی‌آزمایی، الزام رجیستری/مدرک/انقضا، مبنای پیش‌فرض ادعا. تعریف نسخه‌دار است (ADR-0009 تصمیم ۲). **فیلد تازه:** واژه‌های ادعای همان نوع به‌ازای زبان، برای نگهبان ادعا (ADR-0019 تصمیم ۱۲) | P0 |
-| CERT-02 | دادهٔ اولیهٔ هر Market: Halal، Kosher، Vegan به‌صورت seed نسخه‌دار، نه کد. در راه‌اندازی فقط Halal برای فروشنده‌ها **فعال** است؛ Kosher و Vegan تعریف‌شده و غیرفعال‌اند و با یک تنظیم روشن می‌شوند (سؤال ۱) | P0 |
+| CERT-02 | دادهٔ اولیهٔ هر Market: Halal، Kosher، Vegan و Organic به‌صورت seed نسخه‌دار، نه کد. در راه‌اندازی Halal و Organic برای فروشنده‌ها **فعال** است؛ Kosher و Vegan تعریف‌شده و غیرفعال‌اند و با یک تنظیم روشن می‌شوند (سؤال ۱) | P0 |
 | CERT-03 | غیرفعال‌سازی نوع: گواهی تازه از آن نوع نمی‌شود اضافه کرد؛ گواهی‌ها و برچسب‌های قبلی معتبر می‌مانند مگر ادمین لغو کند | P1 |
 | CERT-04، INTL-50 | رجیستری صادرکنندگان به‌ازای نوع و Market: افزودن و غیرفعال‌سازی، بدون حذف؛ درخواست «صادرکنندهٔ من در فهرست نیست». خودِ رجیستری و seed آن در مسیر P0 است، چون فرم Halal صادرکننده را از آن می‌گیرد (بخش ۸، مورد ۹)؛ صفحهٔ مدیریت آن P1. اثر غیرفعال‌سازی بر گواهی‌های تأییدشده: سؤال ۶ | P1 |
 | CERT-10 | افزودن گواهی توسط فروشنده: انتخاب نوع فعال، فرمی از فیلدهای ثابت که الزامشان از تنظیمات همان نوع می‌آید، بارگذاری فایل مدرک (چند صفحه یا عکس)، ارسال برای بازبینی. در ورود محدود هم در دسترس است | P0 |
@@ -602,6 +602,12 @@ from `ux.md`:
 - Not yet built: reading older revisions' rows (the history lists number, date and whether a
   reason exists, as the API returns them).
 
+### Change log: issuer readiness (certificate structure upgrade PR 0.4, 2026-12-24)
+
+No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
+earlier. The admin types list counts active issuers and marks an active type without one; a seller
+sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
+
 ### Change log: add a new certificate type from admin (FE-091, 2026-11-22)
 
 Scope added: a type can be proposed from the admin panel and goes live only when a second admin
@@ -613,11 +619,13 @@ no issuer registry for a self-declaration, badge artwork from a checked-in list,
 claim-term stop-list). Details and deviations: `notes.md`, section "Add a new certificate type from
 the admin panel". Security review (Hassan) needed: CERT-* enforcement path.
 
-### Change log: issuer readiness (certificate structure upgrade PR 0.4, 2026-12-24)
+### Change log: Organic in the AU seed (2026-12-24)
 
-No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
-earlier. The admin types list counts active issuers and marks an active type without one; a seller
-sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
+Certificate structure upgrade, phase 0 (the owner approved the build and the two terms on
+2026-12-24). A new AU installation now starts with Halal and Organic active; before, Organic existed
+only in the sample data. Organic needs a certificate, an accepted issuer and an expiry date, and `organic` and `certified organic` may no
+longer be written in product texts: the claim is made only through the badge. No seller can apply
+until an organic issuer is active. Details: `notes.md`, section "Organic in the seed".
 
 ### Change log: starting list of issuers (2026-12-24)
 
