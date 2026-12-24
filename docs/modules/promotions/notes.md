@@ -769,3 +769,12 @@ a reward, a budget or a funding split.
   every store): `FE-20261224-store-offers-goods-groups`.
 - The audit log keeps the kind of goods (`goodsTarget`), never which ones.
 - The seller panel (PR 0.6) can use `categoryIds` and `brandIds` as they are.
+
+## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
+
+`marketing` groups the platform's promotions into campaigns (docs/modules/marketing/notes.md). It reads
+them through `PROMOTIONS_CAMPAIGN_FACADE.offersOf`, at most 200 ids a call: name, type, funding,
+owner, state, dates, budget, spend and how many sellers joined. The use case
+`promotions.describe-campaign-offers` needs `promotions.promotion.manage`, because it answers money,
+and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
+changes a promotion.

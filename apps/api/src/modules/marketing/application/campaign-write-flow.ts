@@ -1,0 +1,329 @@
+import { err, ok, parseId } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { ConsumedStepUp } from '../../../platform/authz';
+import {
+  CampaignCreated,
+  CampaignDeleted,
+  CampaignEdited,
+  CampaignPromotionsChanged,
+  CampaignScheduled,
+  CampaignUnscheduled,
+  auditStatusOf,
+  auditTermsOf,
+} from '../domain/audit';
+import {
+  MAX_CAMPAIGN_PROMOTIONS,
+  budgetGrows,
+  budgetNeedsProof,
+  campaignStateOf,
+  lockedFieldIssues,
+  parseCampaignTerms,
+  type CampaignRecord,
+  type CampaignStatus,
+  type FieldIssue,
+} from '../domain/campaign';
+import type { MarketingFailure } from './failures';
+import type { MarketingDependencies } from './marketing-dependencies';
+import type { OffersUnread } from './ports/campaign-offers';
+import { campaignIdOf, invalid, opened, spendBudgetProof, versionOf } from './shared';
+
+// Every change of a campaign. A change is decided on the version the admin saw and written only
+// over that version, so two admins never overwrite each other. Nothing here starts, stops or
+// changes a promotion.
+
+/** The campaign at the version the caller read, or why there is none. Inside a unit. */
+async function atVersion(
+  deps: MarketingDependencies,
+  context: CallContext,
+  id: Id<'Campaign'>,
+  version: number,
+): Promise<Result<CampaignRecord, MarketingFailure>> {
+  const found = await deps.campaigns.find(context.market, id);
+  if (found === null) return err({ code: 'marketing.not-found' });
+  return found.version === version ? ok(found) : err({ code: 'marketing.changed' });
+}
+
+const proofFields = (proof: ConsumedStepUp | null) => ({
+  stepUpSessionId: proof?.sessionId ?? null,
+  stepUpVerifiedAt: proof?.verifiedAt ?? null,
+});
+
+const occasionKeys = (settings: { readonly occasions: readonly { readonly key: string }[] }) =>
+  settings.occasions.map((occasion) => occasion.key);
+
+export async function createCampaign(
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: { readonly terms?: unknown },
+): Promise<Result<CampaignRecord, MarketingFailure>> {
+  const open = opened(deps, context);
+  if (!open.ok) return open;
+  const { accountId, settings } = open.value;
+  const terms = parseCampaignTerms(input.terms, occasionKeys(settings));
+  if (!terms.ok) return invalid(terms.error);
+  const now = deps.clock.now();
+  const campaign: CampaignRecord = {
+    ...terms.value,
+    id: deps.ids.next<'Campaign'>(),
+    status: 'DRAFT',
+    currency: settings.currency,
+    version: 1,
+    createdByAccountId: accountId,
+    createdAt: now,
+    updatedAt: now,
+  };
+  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
+    await deps.campaigns.insert(context.market, campaign);
+    await deps.audit.record(
+      context,
+      CampaignCreated.entry(campaign.id, { after: auditTermsOf(campaign) }),
+    );
+    return ok(campaign);
+  });
+}
+
+interface VersionedInput {
+  readonly campaignId?: unknown;
+  readonly expectedVersion?: unknown;
+}
+
+function targetOf(
+  input: VersionedInput,
+): Result<{ readonly id: Id<'Campaign'>; readonly version: number }, MarketingFailure> {
+  const id = campaignIdOf(input.campaignId);
+  if (!id.ok) return id;
+  const version = versionOf(input.expectedVersion);
+  return version.ok ? ok({ id: id.value, version: version.value }) : version;
+}
+
+/** All terms are sent again. An ended campaign is not edited: a new one is made from it. */
+export async function editCampaign(
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: VersionedInput & { readonly terms?: unknown },
+): Promise<Result<CampaignRecord, MarketingFailure>> {
+  const open = opened(deps, context);
+  if (!open.ok) return open;
+  const { settings } = open.value;
+  const target = targetOf(input);
+  if (!target.ok) return target;
+  const terms = parseCampaignTerms(input.terms, occasionKeys(settings));
+  if (!terms.ok) return invalid(terms.error);
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
+    const found = await atVersion(deps, context, target.value.id, target.value.version);
+    if (!found.ok) return found;
+    const before = found.value;
+    if (campaignStateOf(before, now) === 'ENDED') return err({ code: 'marketing.invalid-state' });
+    const locked = lockedFieldIssues(before, terms.value, now);
+    if (locked.length > 0) return invalid(locked);
+    let proof: ConsumedStepUp | null = null;
+    if (
+      before.status === 'PLANNED' &&
+      budgetGrows(before.budgetMinor, terms.value.budgetMinor) &&
+      budgetNeedsProof(terms.value.budgetMinor, settings.budgetStepUpMinor)
+    ) {
+      const spent = await spendBudgetProof(deps, context);
+      if (!spent.ok) return spent;
+      proof = spent.value;
+    }
+    const after = { ...before, ...terms.value, version: before.version + 1, updatedAt: now };
+    if (!(await deps.campaigns.update(context.market, after))) {
+      return err({ code: 'marketing.changed' });
+    }
+    await deps.audit.record(
+      context,
+      CampaignEdited.entry(after.id, {
+        before: auditTermsOf(before),
+        after: { ...auditTermsOf(after), ...proofFields(proof) },
+      }),
+    );
+    return ok(after);
+  });
+}
+
+/**
+ * Plans a draft (it then runs by its dates) or takes a planned campaign that has not started back
+ * to a draft. Planning a budget above the Market's threshold, or no limit, spends a fresh code.
+ */
+async function moveCampaign(
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: VersionedInput,
+  to: CampaignStatus,
+): Promise<Result<CampaignRecord, MarketingFailure>> {
+  const open = opened(deps, context);
+  if (!open.ok) return open;
+  const target = targetOf(input);
+  if (!target.ok) return target;
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
+    const found = await atVersion(deps, context, target.value.id, target.value.version);
+    if (!found.ok) return found;
+    const before = found.value;
+    const state = campaignStateOf(before, now);
+    if (state !== (to === 'PLANNED' ? 'DRAFT' : 'SCHEDULED')) {
+      return err({ code: 'marketing.invalid-state' });
+    }
+    const after = { ...before, status: to, version: before.version + 1, updatedAt: now };
+    if (campaignStateOf(after, now) === 'ENDED') {
+      return invalid([{ path: 'endsAt', code: 'in-past' }]);
+    }
+    let proof: ConsumedStepUp | null = null;
+    if (
+      to === 'PLANNED' &&
+      budgetNeedsProof(before.budgetMinor, open.value.settings.budgetStepUpMinor)
+    ) {
+      const spent = await spendBudgetProof(deps, context);
+      if (!spent.ok) return spent;
+      proof = spent.value;
+    }
+    if (!(await deps.campaigns.update(context.market, after))) {
+      return err({ code: 'marketing.changed' });
+    }
+    await deps.audit.record(
+      context,
+      to === 'PLANNED'
+        ? CampaignScheduled.entry(after.id, {
+            after: { ...auditTermsOf(after), ...proofFields(proof) },
+          })
+        : CampaignUnscheduled.entry(after.id, {
+            before: auditStatusOf(before),
+            after: auditStatusOf(after),
+          }),
+    );
+    return ok(after);
+  });
+}
+
+export const scheduleCampaign = (
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: VersionedInput,
+) => moveCampaign(deps, context, input, 'PLANNED');
+
+export const unscheduleCampaign = (
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: VersionedInput,
+) => moveCampaign(deps, context, input, 'DRAFT');
+
+/** Only a draft is deleted; its promotions stay as they are and are free for another campaign. */
+export async function deleteCampaign(
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: VersionedInput,
+): Promise<Result<{ readonly id: Id<'Campaign'> }, MarketingFailure>> {
+  const open = opened(deps, context);
+  if (!open.ok) return open;
+  const target = targetOf(input);
+  if (!target.ok) return target;
+  const { id, version } = target.value;
+  return deps.unitOfWork.run<{ readonly id: Id<'Campaign'> }, MarketingFailure>(
+    context.market,
+    async () => {
+      const found = await atVersion(deps, context, id, version);
+      if (!found.ok) return found;
+      if (found.value.status !== 'DRAFT') return err({ code: 'marketing.invalid-state' });
+      if (!(await deps.campaigns.deleteDraft(context.market, id, version))) {
+        return err({ code: 'marketing.changed' });
+      }
+      await deps.audit.record(
+        context,
+        CampaignDeleted.entry(id, { before: auditTermsOf(found.value) }),
+      );
+      return ok({ id });
+    },
+  );
+}
+
+const UNREAD: Readonly<Record<OffersUnread, MarketingFailure>> = {
+  denied: { code: 'access.denied' },
+  off: { code: 'marketing.promotions-off' },
+  unavailable: { code: 'marketing.promotions-unavailable' },
+};
+
+function promotionIdsOf(raw: unknown): Result<readonly Id<'Promotion'>[], MarketingFailure> {
+  if (!Array.isArray(raw)) return invalid([{ path: 'promotionIds', code: 'type' }]);
+  if (raw.length > MAX_CAMPAIGN_PROMOTIONS) {
+    return invalid([{ path: 'promotionIds', code: 'too-many' }]);
+  }
+  const fields: FieldIssue[] = [];
+  const ids = new Set<Id<'Promotion'>>();
+  for (const [index, item] of raw.entries()) {
+    const id = typeof item === 'string' ? parseId<'Promotion'>(item) : null;
+    if (id !== null && id.ok) ids.add(id.value);
+    else fields.push({ path: `promotionIds.${index}`, code: 'value' });
+  }
+  return fields.length > 0 ? invalid(fields) : ok([...ids]);
+}
+
+/**
+ * Replaces the promotions of a campaign as a set. Only the platform's own promotions are linked,
+ * each to one campaign at most. The promotions themselves do not change.
+ */
+export async function setCampaignPromotions(
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: VersionedInput & { readonly promotionIds?: unknown },
+): Promise<Result<CampaignRecord, MarketingFailure>> {
+  const open = opened(deps, context);
+  if (!open.ok) return open;
+  const target = targetOf(input);
+  if (!target.ok) return target;
+  const { id, version } = target.value;
+  const wanted = promotionIdsOf(input.promotionIds);
+  if (!wanted.ok) return wanted;
+  const now = deps.clock.now();
+
+  // Promotions are read before the write unit opens: a unit calls no other module.
+  const linked = await deps.unitOfWork.run<readonly Id<'Promotion'>[], MarketingFailure>(
+    context.market,
+    async () => {
+      const found = await atVersion(deps, context, id, version);
+      if (!found.ok) return found;
+      if (campaignStateOf(found.value, now) === 'ENDED') {
+        return err({ code: 'marketing.invalid-state' });
+      }
+      return ok(await deps.campaigns.promotionIdsOf(context.market, id));
+    },
+    { readOnly: true },
+  );
+  if (!linked.ok) return linked;
+  const added = wanted.value.filter((one) => !linked.value.includes(one));
+  const removed = linked.value.filter((one) => !wanted.value.includes(one));
+  if (added.length > 0) {
+    const offers = await deps.offers.describe(context, added);
+    if (!offers.ok) return err(UNREAD[offers.error]);
+    const fields = added.flatMap((one): FieldIssue[] => {
+      const offer = offers.value.get(one);
+      if (offer?.platformOwned === true) return [];
+      const code = offer === undefined ? 'not-found' : 'not-platform';
+      return [{ path: `promotionIds.${wanted.value.indexOf(one)}`, code }];
+    });
+    if (fields.length > 0) return invalid(fields);
+  }
+
+  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
+    const found = await atVersion(deps, context, id, version);
+    if (!found.ok) return found;
+    if (added.length === 0 && removed.length === 0) return found;
+    const after = { ...found.value, version: version + 1, updatedAt: now };
+    // The version first: what was read above is still what is linked once this row is ours.
+    if (!(await deps.campaigns.update(context.market, after))) {
+      return err({ code: 'marketing.changed' });
+    }
+    const change = { added, removed, at: now, by: open.value.accountId };
+    if (!(await deps.campaigns.changePromotions(context.market, id, change))) {
+      return err({ code: 'marketing.promotion-taken' });
+    }
+    await deps.audit.record(
+      context,
+      CampaignPromotionsChanged.entry(id, {
+        before: { promotionIds: linked.value },
+        after: { promotionIds: wanted.value },
+      }),
+    );
+    return ok(after);
+  });
+}
