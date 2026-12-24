@@ -23,16 +23,22 @@ export function useHoursWords() {
   const weekday = (day: number) =>
     format({ weekday: 'long' }).format(noon(addDays(MONDAY, day - 1)));
 
+  /** "16:00" as the Market writes it ("4:00 pm"), so that it reads like the time fields. */
+  const clock = (time: string): string =>
+    time === '' // a time that is not chosen yet
+      ? '…'
+      : format({ hour: 'numeric', minute: '2-digit' }).format(new Date(`${MONDAY}T${time}:00Z`));
+
   const period = (one: PeriodDraft): string => {
     const span = spanOf(one);
     if (span === 'whole-day') {
       return one.start === '00:00'
         ? t('period.all-day')
-        : t('period.day-long', { start: one.start });
+        : t('period.day-long', { start: clock(one.start) });
     }
     return t(span === 'next-day' ? 'period.next-day' : 'period.same-day', {
-      start: one.start,
-      end: one.end,
+      start: clock(one.start),
+      end: clock(one.end),
     });
   };
   const periods = (all: readonly PeriodDraft[]): string =>
@@ -41,6 +47,7 @@ export function useHoursWords() {
   return {
     weekdays: WEEKDAYS.map((day) => ({ day, name: weekday(day) })),
     weekday,
+    clock,
     period,
     periods,
     day: (one: DayDraft): string => periods(one.open ? one.periods : []),
@@ -63,7 +70,7 @@ export function useHoursWords() {
         ? t('error.overlap-next-day', {
             day: weekday(problem.day),
             other: weekday(problem.other),
-            at: problem.at,
+            at: clock(problem.at),
           })
         : t(`error.${problem.code}`),
   };

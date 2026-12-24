@@ -123,7 +123,10 @@ export function StoreHours({
   for (const group of draft.special) {
     const clash = neighbourProblem(group, week, draft.special);
     if (clash !== null) {
-      groupErrors.set(group.first, p(`error.neighbour-${clash.side}`, { at: clash.at }));
+      groupErrors.set(
+        group.first,
+        p(`error.neighbour-${clash.side}`, { at: words.clock(clash.at) }),
+      );
     }
   }
   const noOpenDay = draft.own && draft.week.every(({ open }) => !open);
@@ -245,7 +248,7 @@ export function StoreHours({
           />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <NextDays week={week} special={draft.special} today={today} />
+          <NextDays changed={count > 0} week={week} special={draft.special} today={today} />
           <SettingsSection title={p('effects.title')}>
             <ul className="flex list-disc flex-col gap-2 py-4 pe-5 ps-9 text-sm text-fg-secondary">
               {(['buyers', 'instant', 'windows', 'accept'] as const).map((key) => (
@@ -261,10 +264,13 @@ export function StoreHours({
 
 /** The next seven days as the draft would have them, special days marked by their name. */
 function NextDays({
+  changed,
   week,
   special,
   today,
 }: {
+  /** The page holds changes that are not saved yet. */
+  readonly changed: boolean;
   readonly week: HoursDraft['week'];
   readonly special: readonly SpecialGroup[];
   readonly today: string;
@@ -272,7 +278,10 @@ function NextDays({
   const p = useTranslations('store-hours');
   const words = useHoursWords();
   return (
-    <SettingsSection title={p('preview.title')} description={p('preview.help')}>
+    <SettingsSection
+      title={p('preview.title')}
+      description={changed ? p('preview.help') : undefined}
+    >
       <ul aria-label={p('preview.title')}>
         {Array.from({ length: PREVIEW_DAYS }, (_, i) => addDays(today, i)).map((date) => {
           const { periods, label } = hoursOn(date, week, special);

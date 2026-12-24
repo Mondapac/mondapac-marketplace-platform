@@ -92,11 +92,19 @@ describe('the week', () => {
     fireEvent.click(button('Add hours to Saturday'));
     expect(screen.getByLabelText<HTMLInputElement>('Saturday, closing time 2').value).toBe('21:00');
     expect(screen.queryByRole('button', { name: 'Add hours to Saturday' })).toBeNull();
-    fireEvent.click(button('Remove Saturday, 18:00 to 21:00'));
+    fireEvent.click(button('Remove Saturday, 6:00 pm to 9:00 pm'));
     await agree();
     expect(screen.queryByLabelText('Saturday, opening time 2')).toBeNull();
+    expect(document.activeElement).toBe(button('Add hours to Saturday'));
+    fireEvent.click(button('Add hours to Saturday'));
+    fireEvent.click(button('Remove Saturday, 9:00 am to 5:00 pm'));
+    await agree();
+    const left = screen.getByLabelText<HTMLInputElement>('Saturday, opening time 1');
+    expect(document.activeElement).toBe(left);
+    expect(left.value).toBe('18:00');
     fireEvent.click(saturday);
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(screen.queryByText('With the changes on this page.')).toBeNull();
   });
 
   it('says when hours end the next day, and refuses the morning they run into', () => {
@@ -106,11 +114,22 @@ describe('the week', () => {
     type('Tuesday, opening time 1', '00:30');
     expect(
       screen.getByText(
-        'Tuesday starts before Monday ends at 01:00. Start Tuesday at 01:00 or later.',
+        'Tuesday starts before Monday ends at 1:00 am. Start Tuesday at 1:00 am or later.',
       ),
     ).toBeTruthy();
+    const field = screen.getByLabelText('Tuesday, opening time 1');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(field.getAttribute('aria-describedby')!)?.textContent).toContain(
+      'Tuesday starts before Monday ends',
+    );
     expect(button('Save changes').disabled).toBe(true);
+    type('Tuesday, opening time 1', '');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(
+      screen.getByLabelText('Tuesday, closing time 1').getAttribute('aria-invalid'),
+    ).toBeNull();
     type('Tuesday, opening time 1', '01:00');
+    expect(field.getAttribute('aria-invalid')).toBeNull();
     expect(button('Save changes').disabled).toBe(false);
   });
 
@@ -152,7 +171,7 @@ describe('special days', () => {
     type('Special day, closing time 1', '23:00', add);
     type('Name (optional)', 'Late days', add);
     fireEvent.click(add.getByRole('button', { name: 'Add' }));
-    expect(card('Special days').getByText('15:00 to 23:00')).toBeTruthy();
+    expect(card('Special days').getByText('3:00 pm to 11:00 pm')).toBeTruthy();
     expect(card('Next 7 days').getAllByText('Late days')).toHaveLength(2);
     save();
     const periods = [{ startMinute: 900, lengthMinutes: 480 }];
@@ -169,7 +188,14 @@ describe('special days', () => {
   });
 
   it('refuses a date that is taken, and asks before one is removed', async () => {
-    mount(view({ specialDays: [{ date: '2027-01-08', periods: [], label: 'Inventory' }] }));
+    mount(
+      view({
+        specialDays: [
+          { date: '2027-01-08', periods: [], label: 'Inventory' },
+          { date: '2027-01-12', periods: [], label: 'Zed' },
+        ],
+      }),
+    );
     fireEvent.click(button('Add a day'));
     const add = dialog('Add a special day');
     type('Date', '2027-01-08', add);
@@ -178,8 +204,12 @@ describe('special days', () => {
     fireEvent.click(add.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(button(/^Remove Inventory/));
     await agree();
+    expect(document.activeElement).toBe(button(/^Edit Zed/));
+    fireEvent.click(button(/^Remove Zed/));
+    await agree();
     expect(card('Special days').getByText(/No special days yet/)).toBeTruthy();
-    expect(screen.getByText('1 unsaved change')).toBeTruthy();
+    expect(document.activeElement).toBe(button('Add a day'));
+    expect(screen.getByText('2 unsaved changes')).toBeTruthy();
   });
 
   it('adds the ticked public holidays as closed days; an occasion only brings its name', () => {
@@ -212,7 +242,7 @@ describe('special days', () => {
       }),
     );
     expect(screen.getByRole('alert').textContent).toBe(
-      'The day before is open until 02:00. Start at 02:00 or later.',
+      'The day before is open until 2:00 am. Start at 2:00 am or later.',
     );
   });
 });
@@ -254,6 +284,6 @@ describe('what the API answers', () => {
       screen.getByRole<HTMLButtonElement>('switch', { name: 'Use your own opening hours' })
         .disabled,
     ).toBe(true);
-    expect(card('Weekly hours').getAllByText('09:00 to 17:00')).toHaveLength(5);
+    expect(card('Weekly hours').getAllByText('9:00 am to 5:00 pm')).toHaveLength(5);
   });
 });

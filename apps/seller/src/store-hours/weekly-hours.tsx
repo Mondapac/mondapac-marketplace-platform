@@ -1,8 +1,17 @@
 'use client';
 
-import { Button, Icon, SettingRow, SettingsSection, SettingSwitch, SwitchRow } from '@mondapac/ui';
+import {
+  Button,
+  Icon,
+  SettingRow,
+  SettingsSection,
+  SettingSwitch,
+  Switch,
+  SWITCH_CHANGED_RING,
+  SWITCH_HIT_AREA,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { CopyDaysDialog } from './copy-days-dialog.tsx';
 import { sameDay, type DayDraft, type HoursDraft } from './hours.ts';
 import { PeriodsEditor, USUAL_HOURS } from './periods-editor.tsx';
@@ -34,6 +43,7 @@ export function WeeklyHours({
 }) {
   const t = useTranslations('store-hours');
   const words = useHoursWords();
+  const id = useId();
   const [copying, setCopying] = useState(false);
   const editing = canEdit && draft.own;
   const shown = draft.own ? draft.week : marketWeek;
@@ -77,15 +87,24 @@ export function WeeklyHours({
               className="grid gap-3 border-b border-line-row px-5 py-3 last:border-b-0 @[39rem]:grid-cols-[14rem_minmax(0,1fr)] @[39rem]:gap-6"
             >
               {editing ? (
-                <div className="@[39rem]:py-2">
-                  <SwitchRow
-                    label={name}
-                    checked={one.open}
-                    changed={saved.own && !sameDay(one, saved.week[day - 1]!)}
-                    onCheckedChange={(on) => (on ? open(day) : setDay(day, { open: false }))}
-                    onText={t('open')}
-                    offText={t('closed')}
-                  />
+                <div className="flex items-center justify-between gap-4 max-lg:min-h-11 @[39rem]:h-(--mp-size-control)">
+                  <span id={`${id}-${day}`} className="text-sm font-medium text-fg">
+                    {name}
+                  </span>
+                  <span className="inline-flex items-center gap-2">
+                    <Switch
+                      aria-labelledby={`${id}-${day}`}
+                      checked={one.open}
+                      onCheckedChange={(on) => (on ? open(day) : setDay(day, { open: false }))}
+                      className={`${SWITCH_HIT_AREA} ${
+                        saved.own && !sameDay(one, saved.week[day - 1]!) ? SWITCH_CHANGED_RING : ''
+                      }`}
+                    />
+                    {/* One width for both words, so that the switches stay in line. */}
+                    <span aria-hidden="true" className="w-13 text-sm text-fg-secondary">
+                      {t(one.open ? 'open' : 'closed')}
+                    </span>
+                  </span>
                 </div>
               ) : (
                 <span className="text-sm font-medium text-fg">{name}</span>

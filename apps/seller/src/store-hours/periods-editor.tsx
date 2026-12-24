@@ -2,6 +2,7 @@
 
 import { Badge, Button, Icon, IconButton, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useEffect, useId, useRef } from 'react';
 import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { clockOf, minuteOf, periodOf, spanOf, type PeriodDraft } from './hours.ts';
 import { useHoursWords } from './wording.ts';
@@ -44,11 +45,25 @@ export function PeriodsEditor({
   const t = useTranslations('store-hours');
   const words = useHoursWords();
   const { ask, dialog } = useConfirmRemove();
+  const errorId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const removed = useRef<number | null>(null);
+  // The button that had the focus is gone with its period: the next one takes it, or Add hours.
+  useEffect(() => {
+    const index = removed.current;
+    if (index === null) return;
+    removed.current = null;
+    const next = root.current?.querySelectorAll<HTMLElement>('[data-period] input')[index * 2];
+    (next ?? root.current?.querySelector<HTMLElement>('[data-add-hours]'))?.focus();
+  }, [periods]);
   const set = (index: number, change: Partial<PeriodDraft>) =>
     onChange(periods.map((one, i) => (i === index ? { ...one, ...change } : one)));
 
+  // A missing time is one empty field; hours that run into each other are about all of them.
+  const whole = periods.every(({ start, end }) => start !== '' && end !== '');
+
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div ref={root} className="flex min-w-0 flex-col gap-2">
       {periods.map((one, index) => {
         const span = spanOf(one);
         const name = { day: dayName, number: index + 1 };
@@ -61,13 +76,15 @@ export function PeriodsEditor({
             type="time"
             hideFieldLabel
             className="px-2"
+            invalid={error !== undefined && (whole || one[edge] === '')}
+            describedBy={error === undefined ? undefined : errorId}
             label={t(`period.${edge}`, name)}
             value={one[edge]}
             onChange={(event) => set(index, { [edge]: event.target.value })}
           />
         );
         return (
-          <div key={index} className="flex flex-wrap items-center gap-2">
+          <div key={index} data-period className="flex flex-wrap items-center gap-2">
             <div className="grid w-full max-w-80 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
               {field('start')}
               <span aria-hidden="true" className="text-sm text-fg-muted">
@@ -79,12 +96,16 @@ export function PeriodsEditor({
             {periods.length > 1 ? (
               <IconButton
                 icon="trash"
+                className="max-sm:ms-auto"
                 label={t('period.remove', { name: removeName })}
                 onClick={() =>
                   ask({
                     what: { name: removeName },
                     effect: 'save',
-                    onConfirm: () => onChange(periods.filter((_, i) => i !== index)),
+                    onConfirm: () => {
+                      removed.current = index;
+                      onChange(periods.filter((_, i) => i !== index));
+                    },
                   })
                 }
               />
@@ -93,7 +114,7 @@ export function PeriodsEditor({
         );
       })}
       {error === undefined ? null : (
-        <p role="alert" className="text-sm text-critical-fg">
+        <p id={errorId} role="alert" className="text-sm text-critical-fg">
           {error}
         </p>
       )}
@@ -102,6 +123,7 @@ export function PeriodsEditor({
           <Button
             variant="quiet"
             size="sm"
+            data-add-hours
             aria-label={t('period.add-name', { day: dayName })}
             onClick={() => onChange([...periods, nextPeriod(periods)])}
           >

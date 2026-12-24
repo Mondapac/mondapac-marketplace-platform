@@ -7394,7 +7394,7 @@
         "about": "When your store is open, in your store's own time zone.",
         "good": [
           "While your own hours are off, your store follows Mondapac's usual hours.",
-          "A closing time before the opening time is on the next day. For example, 16:00 to 01:00.",
+          "A closing time before the opening time is on the next day. For example, 4:00 pm to 1:00 am.",
           "A special day replaces the weekly hours of that date. Use it for holidays, and for longer or shorter days.",
           "Buyers see the name of a special day, so keep it short and clear.",
           "Next 7 days shows how your store opens with the changes you have not saved yet."
