@@ -81,7 +81,7 @@ export type PopupFailure =
  * that is neither archived nor over, and a source that does not answer never adds one.
  *
  * - `target-not-served`: approved before the lock of popup upgrade PR 1.4, it is aimed (in part or
- *   in whole) at a page kind or delivery areas the buyer site does not show yet.
+ *   in whole) at delivery areas, which the buyer site does not use yet.
  * - `offer-missing`: the offer it advertises cannot be advertised any more, so it is hidden.
  * - `offer-ended`: its offer is over, so it is hidden.
  * - `offer-not-running`: it is live, but its offer is on hold, has not started or (a product) has no
@@ -92,7 +92,8 @@ export type PopupFailure =
  * The `offer-*` reasons are added by `popup-offer-flow`, which asks the offer's owner outside the
  * unit. The next ones are told by the list only (`popup-list-rows`), not by a popup's own page:
  *
- * - `target-gone`: a category or product it is aimed at is not on the buyer site any more.
+ * - `target-gone`: a category, product, seller store or landing page it is aimed at is not on the
+ *   buyer site any more (a store: not open to buyers now).
  * - `not-seen`: live for at least 7 days and not shown once in the last 7, with no reason above.
  * - `ends-soon`: live with less than 3 days left.
  */

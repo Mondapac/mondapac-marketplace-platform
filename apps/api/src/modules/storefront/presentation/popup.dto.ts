@@ -49,12 +49,12 @@ export class PopupSummaryBody {
     ],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
-      'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
-      'site does not show yet. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
+      'live version is aimed, in part or in whole, at delivery areas, which the buyer site does ' +
+      'not use yet. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
       'over, or on hold, not started or without a special now, so it is hidden. ' +
       'offer-extended: it ends with its offer, which now ends later. Only in the list ' +
-      'and the calendar: target-gone (a category or product it is aimed at is not on the site any ' +
-      'more), not-seen (live for 7 days, not shown in the last 7) and ends-soon (under 3 days). A ' +
+      'and the calendar: target-gone (a category, product, seller store or landing page it is ' +
+      'aimed at is not on the site now), not-seen (live for 7 days, not shown in the last 7) and ends-soon (under 3 days). A ' +
       'source that does not answer adds no reason.',
   })
   attention!: string[];

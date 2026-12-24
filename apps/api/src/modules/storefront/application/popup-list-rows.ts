@@ -106,7 +106,11 @@ interface Targets {
     { readonly parentId: string | null; readonly name: string }
   > | null;
   readonly products: ReadonlyMap<string, { readonly name: string }> | null;
-  readonly sellers: ReadonlyMap<string, { readonly name: string }> | null;
+  /** `slug` is null while the store is not open to buyers. */
+  readonly sellers: ReadonlyMap<
+    string,
+    { readonly name: string; readonly slug: string | null }
+  > | null;
   readonly landings: ReadonlyMap<string, { readonly name: string }> | null;
 }
 
@@ -145,8 +149,11 @@ function whereIn(targets: Targets, page: PopupPage): PopupWhere {
     }
     case 'product':
       return answered(targets.products);
-    case 'seller':
-      return answered(targets.sellers);
+    case 'seller': {
+      const own = answered(targets.sellers);
+      const closed = own.state === 'ok' && targets.sellers?.get(id)?.slug === null;
+      return closed ? { ...own, state: 'gone' } : own;
+    }
     case 'landing':
       return answered(targets.landings);
     default:
@@ -171,13 +178,11 @@ async function readTargets(
   deps: StorefrontDependencies,
   context: CallContext,
   rows: readonly Stored[],
-  named: boolean,
 ): Promise<Targets> {
   const categories = idsAt(rows, 'category');
   const products = idsAt(rows, 'product');
-  // A seller store and a landing page are not served yet, so only their names are of use.
-  const sellers = named ? idsAt(rows, 'seller') : [];
-  const landings = (named ? idsAt(rows, 'landing') : []).flatMap((value) => {
+  const sellers = idsAt(rows, 'seller');
+  const landings = idsAt(rows, 'landing').flatMap((value) => {
     const parsed = parseId<'StorefrontPage'>(value);
     return parsed.ok ? [parsed.value] : [];
   });
@@ -253,7 +258,7 @@ function listReasons(
 
 /**
  * Every popup of the Market as a list row. `attention` asks other modules only about the popups
- * that can need a person and leaves the names out: the counts of the tabs need no more.
+ * that can need a person: the counts of the tabs need no more.
  */
 export async function readPopupRows(
   deps: StorefrontDependencies,
@@ -305,7 +310,7 @@ export async function readPopupRows(
       : [row.popup.id as string],
   );
   const [targets, offers, counts] = await Promise.all([
-    readTargets(deps, context, stored, want === 'rows'),
+    readTargets(deps, context, stored),
     popupOfferAnswers(
       deps,
       context,
