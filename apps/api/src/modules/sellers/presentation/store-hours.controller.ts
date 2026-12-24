@@ -22,8 +22,10 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import type { StoreHoursView } from '../application/store-settings/store-hours';
-import { StoreHoursRead } from '../application/use-cases/store-hours-read.use-case';
+import {
+  StoreHoursRead,
+  type StoreHoursView,
+} from '../application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from '../application/use-cases/store-hours-save.use-case';
 import { errorOf, fail, type MyFileError } from './my-file.answer';
 import { isRecord, unknownFields } from './my-file.body';
