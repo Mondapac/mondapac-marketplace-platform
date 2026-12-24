@@ -171,6 +171,57 @@ describe('rate-limit counters shared across API instances (database)', () => {
   });
 });
 
+describe('a counted try given back (database)', () => {
+  it('takes one from the running window only, never below zero, and leaves an ended window alone', async () => {
+    const persistence = createPersistence();
+    const counters = new PostgresRateLimitCounters(persistence.root, new SystemClock());
+    const sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+    const [mine, other, ended] = ['1', '2', '3'].map((digit) => digit.repeat(64)) as [
+      string,
+      string,
+      string,
+    ];
+    const points = async (key: string) =>
+      (
+        await sql.query<{ points: number }>(
+          'SELECT points FROM platform.rate_limit_counters WHERE key = $1',
+          [`checkout-payment:${key}`],
+        )
+      ).rows[0]?.points;
+    try {
+      await sql.query('DELETE FROM platform.rate_limit_counters');
+      // Many at once: every one is counted, and every one can be given back.
+      const counts = await Promise.all(
+        Array.from({ length: 8 }, () => counters.consume('checkout-payment', mine)),
+      );
+      expect(counts.map((c) => c.count).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      await counters.consume('checkout-payment', other);
+      await Promise.all(
+        Array.from({ length: 5 }, () => counters.giveBack('checkout-payment', mine)),
+      );
+      expect(await points(mine)).toBe(3);
+      expect(await points(other)).toBe(1);
+
+      for (let n = 0; n < 5; n += 1) await counters.giveBack('checkout-payment', mine);
+      expect(await points(mine)).toBe(0);
+      // A subject that was never counted gets no row.
+      await counters.giveBack('checkout-payment', 'f'.repeat(64));
+      expect(await points('f'.repeat(64))).toBeUndefined();
+
+      await sql.query('INSERT INTO platform.rate_limit_counters VALUES ($1, 4, 1000)', [
+        `checkout-payment:${ended}`,
+      ]);
+      await counters.giveBack('checkout-payment', ended);
+      expect(await points(ended)).toBe(4);
+    } finally {
+      counters.onModuleDestroy();
+      await sql.end();
+      await persistence.close();
+    }
+  });
+});
+
 describe('rate-limit counters purge (database)', () => {
   it('deletes only the windows that ended before the cut-off', async () => {
     const persistence = createPersistence();

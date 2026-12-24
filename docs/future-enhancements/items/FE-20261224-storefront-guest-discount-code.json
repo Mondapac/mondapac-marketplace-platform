@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-storefront-guest-discount-code",
+  "area": "storefront",
+  "title": "Discount code box for a guest",
+  "desc": "The cart shows the code box only to a signed-in buyer: POST /orders/summary prices for a customer, and nothing tells the site whether codes are on in the Market for a guest. A guest types the code after the log-in that checkout needs anyway. To let a guest type it earlier, keep the code in the tab and check it after log-in, or add an anonymous answer that never says more than a public code's own rules and has its own limit of tries per origin.",
+  "src": "Marketing PR 0.1, 24 Dec 2026",
+  "date": "2026-12-24",
+  "trig": "Guests often ask where to enter a code, or campaigns link straight to the cart",
+  "prio": "پایین",
+  "status": "موکول"
+}

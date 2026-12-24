@@ -1,3 +1,4 @@
+import { codeToSend } from '../cart/discount-code.ts';
 import type { AppliedDiscount, DeliveryMethod, DeliveryWish } from '../storefront/types.ts';
 
 // What a buyer typed or picked at checkout, kept in this tab (sessionStorage) so that a visit to a
@@ -103,8 +104,15 @@ export function readDraft(): CheckoutDraft {
 /** Keeps the draft for this tab; an empty one removes the entry. */
 export function writeDraft(draft: CheckoutDraft): void {
   try {
-    if (isEmpty(draft)) window.sessionStorage.removeItem(KEY);
-    else window.sessionStorage.setItem(KEY, JSON.stringify({ v: VERSION, ...draft }));
+    // The code without the server's answer (it is asked again), and not one the server refused.
+    const code = codeToSend(draft.discount);
+    const discount =
+      code === null || draft.discount === null
+        ? null
+        : { code, percentOff: draft.discount.percentOff };
+    const kept: CheckoutDraft = { ...draft, discount };
+    if (isEmpty(kept)) window.sessionStorage.removeItem(KEY);
+    else window.sessionStorage.setItem(KEY, JSON.stringify({ v: VERSION, ...kept }));
   } catch {
     // Storage blocked or full: the page works without the draft.
   }

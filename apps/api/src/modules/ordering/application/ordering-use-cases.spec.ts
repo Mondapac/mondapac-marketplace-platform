@@ -180,6 +180,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
   let labels: FakeLabels;
   let customers: FakeCustomers;
   let shipToCipher: FakeShipToCipher;
+  let codeAttempts: FakeAttemptLimits;
   let deps: OrderingDependencies;
   let written: PendingEvent[];
 
@@ -202,7 +203,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
   });
 
   beforeEach(() => {
-    const codeAttempts = new FakeAttemptLimits();
+    codeAttempts = new FakeAttemptLimits();
     orders = new MemoryOrders();
     gateway = new FakeGateway();
     inventory = new FakeInventory();
@@ -262,9 +263,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // here; the discount-code attempts are counted as they are in production.
       attempts: {
         count: (subject: string) =>
-          subject.startsWith('discount-code:')
+          subject.startsWith('discount-code')
             ? codeAttempts.count(subject)
             : Promise.resolve({ count: 1, retryAfterSeconds: 0 }),
+        giveBack: (subject: string) => codeAttempts.giveBack(subject),
       },
     };
     // The PaymentIntent of the n-th card payment is pi_test_<n>.
@@ -5016,7 +5018,11 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
       inventory.calls.length = 0;
       expect(await startWith({ code: 'NOPE' })).toEqual(
-        err({ code: 'ordering.discount-code-not-applied' }),
+        err({
+          code: 'ordering.discount-code-not-applied',
+          reason: 'not-usable',
+          remaining: null,
+        }),
       );
       expect(await startWith({ code: 42 })).toEqual(
         err({ code: 'validation.failed', fields: [{ path: 'code', code: 'format' }] }),
@@ -5064,7 +5070,11 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     it('counts checkouts with a code per account and throttles the eleventh in a window', async () => {
       for (let n = 0; n < 10; n += 1) {
         expect(await startWith({ code: `GUESS${n}` })).toEqual(
-          err({ code: 'ordering.discount-code-not-applied' }),
+          err({
+            code: 'ordering.discount-code-not-applied',
+            reason: 'not-usable',
+            remaining: null,
+          }),
         );
       }
       promotions.codes.add('REAL');
@@ -5075,6 +5085,40 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(promotions.quotes).toHaveLength(10);
       // A checkout without a code is not counted.
       expect((await start()).ok).toBe(true);
+    });
+
+    it('says why a code gives nothing, with what is still to add', async () => {
+      promotions.refusals.set('SPEND50', { reason: 'minimum-spend', remaining: 1250n });
+
+      expect(await startWith({ code: 'SPEND50' })).toEqual(
+        err({
+          code: 'ordering.discount-code-not-applied',
+          reason: 'minimum-spend',
+          remaining: money(1250n, currency),
+        }),
+      );
+      expect(inventory.calls).toEqual([]);
+    });
+
+    it('never counts a code that works, or a public one with a clear reason', async () => {
+      promotions.codes.add('REAL');
+      sellerFundedOnOffer1();
+      promotions.refusals.set('SPEND50', { reason: 'minimum-spend', remaining: 1n });
+      for (let n = 0; n < 12; n += 1) {
+        const refused = await startWith({ code: 'SPEND50' });
+        expect(refused).toMatchObject({ error: { reason: 'minimum-spend' } });
+      }
+
+      expect((await startWith({ code: 'REAL' })).ok).toBe(true);
+    });
+
+    it('counts a wrong code per account and per client address', async () => {
+      await startWith({ code: 'NOPE', clientOrigin: '203.0.113.9' });
+
+      expect([...codeAttempts.counts]).toEqual([
+        [`discount-code:${code}:${ACCOUNT}`, 1],
+        [`discount-code-origin:${code}:203.0.113.9`, 1],
+      ]);
     });
 
     it('charges no line for a seller part discounted to nothing', async () => {

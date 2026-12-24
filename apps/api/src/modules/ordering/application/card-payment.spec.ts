@@ -582,9 +582,8 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       const over = await summarise({ code: 'SPRING10' });
 
       expect(over).toEqual(err({ code: 'request.throttled', retryAfterSeconds: 120 }));
-      expect([...attempts.counts.keys()].some((key) => key.startsWith('discount-code:'))).toBe(
-        false,
-      );
+      // A code that works is not counted as a try either.
+      expect(attempts.counts.get(`discount-code:${market.marketId}:${ACCOUNT}`)).toBe(0);
       expect((await pay({ code: 'SPRING10' })).ok).toBe(true);
     });
 
@@ -594,11 +593,101 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(await summarise()).toEqual(err({ code: 'access.unavailable' }));
     });
 
-    it('refuses a code that gives nothing, as Pay does', async () => {
-      const summary = await summarise({ code: 'NOTHING10' });
+    describe('with a discount code', () => {
+      const GOODS = 2000n + 750n + 99n;
+      const refused = (reason: string, remaining: bigint | null = null) => ({
+        status: 'refused',
+        reason,
+        remaining: remaining === null ? null : money(remaining, currency),
+      });
 
-      expect(summary).toEqual(err({ code: 'ordering.discount-code-not-applied' }));
-      expect(inventory.calls).toEqual([]);
+      it('answers that it applied, with each discount on its own line', async () => {
+        promotions.codes.add('SPRING10');
+        sellerDiscountOnOffer1();
+        promotions.shippingDiscount = () => 50n;
+
+        const summary = await summarise({ code: 'SPRING10' });
+
+        if (!summary.ok) throw new Error(summary.error.code);
+        const { code: answer, discountCodes, discounts, deliveryDiscount } = summary.value;
+        expect(answer).toEqual({ status: 'applied' });
+        expect(discountCodes).toBe(true);
+        // The ZZ fixture has no delivery zone here, so its delivery cannot be discounted.
+        expect(deliveryDiscount).toEqual(money(code === 'AU' ? 50n : 0n, currency));
+        expect(discounts).toEqual([
+          { kind: 'code', sellerId: null, amount: money(100n, currency) },
+          ...(code === 'AU'
+            ? [{ kind: 'delivery', sellerId: null, amount: deliveryDiscount }]
+            : []),
+        ]);
+      });
+
+      it('prices the cart without a code that gives nothing and says why, where Pay refuses', async () => {
+        promotions.refusals.set('SPEND50', { reason: 'minimum-spend', remaining: 1250n });
+
+        for (const [code, answer] of [
+          ['NOTHING10', refused('not-usable')],
+          ['SPEND50', refused('minimum-spend', 1250n)],
+        ] as const) {
+          expect(await summarise({ code })).toMatchObject({
+            ok: true,
+            value: { code: answer, total: money(GOODS + 500n, currency), discounts: [] },
+          });
+          expect(await pay({ code })).toMatchObject({
+            ok: false,
+            error: { code: 'ordering.discount-code-not-applied', reason: answer.reason },
+          });
+        }
+        expect(inventory.calls).toEqual([]);
+        expect(orders.rows.size).toBe(0);
+      });
+
+      it('shares one limit on wrong codes between the cart, checkout and Pay', async () => {
+        for (let n = 0; n < 4; n += 1) await summarise({ addressId: undefined, code: `CART${n}` });
+        for (let n = 0; n < 3; n += 1) await summarise({ code: `CHECK${n}` });
+        for (let n = 0; n < 3; n += 1) await pay({ code: `PAY${n}` });
+        promotions.codes.add('REAL');
+
+        // Over the limit nothing is said about the code, right or wrong; the prices still are.
+        for (const code of ['REAL', 'WRONG']) {
+          expect(await summarise({ code })).toMatchObject({
+            ok: true,
+            value: {
+              total: money(GOODS + 500n, currency),
+              code: {
+                status: 'refused',
+                reason: 'too-many-attempts',
+                retryAfterSeconds: 120,
+              },
+            },
+          });
+          expect(promotions.quotes.at(-1)!.request.code).toBeNull();
+        }
+        expect(await pay({ code: 'REAL' })).toEqual(
+          err({ code: 'request.throttled', retryAfterSeconds: 120 }),
+        );
+      });
+
+      it('says when codes cannot work at all, so the page shows no code box', async () => {
+        promotions.enabled = false;
+
+        expect(await summarise()).toMatchObject({
+          ok: true,
+          value: { discountCodes: false, code: null },
+        });
+      });
+
+      it('keeps working after a declined card: the same code pays the next time', async () => {
+        promotions.codes.add('SPRING10');
+        sellerDiscountOnOffer1();
+        gateway.cardFails = { code: 'payment.card-declined', paymentIntentId: 'pi_declined_1' };
+
+        expect(await pay({ code: 'SPRING10' })).toEqual(err({ code: 'ordering.card-declined' }));
+        gateway.cardFails = null;
+        const again = await pay({ code: 'SPRING10' });
+
+        expect(again).toMatchObject({ ok: true, value: { total: money(TOTAL - 100n, currency) } });
+      });
     });
   });
 
