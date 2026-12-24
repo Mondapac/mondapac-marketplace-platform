@@ -3301,10 +3301,12 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         }),
       );
       if (!created.ok) throw new Error('create failed');
-      await make(SetCoFundingOptIn).execute(seller(), {
+      const joined = await make(SetCoFundingOptIn).execute(seller(), {
         promotionId: created.value.id,
         optIn: true,
+        expectedUpdatedAt: created.value.updatedAt.toString(),
       });
+      expect(joined.ok).toBe(true);
       expect(await priceOf()).toBeNull();
       // One an admin set apart from the commission limit is shown, where the platform may pay.
       change(created.value.id, { specialCampaign: true });
