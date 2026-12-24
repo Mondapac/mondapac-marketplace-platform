@@ -5879,7 +5879,15 @@
       },
       "attention": {
         "target-not-served": "Partly or not shown on the site",
+        "target-gone": "A target is no longer on the site",
         "offer-missing": "Offer no longer exists",
+        "offer-ended": "Offer ended",
+        "offer-ended-on": "Offer ended {date}",
+        "offer-held": "Offer on hold",
+        "offer-waiting": "No special price now",
+        "offer-starts-on": "Offer starts {date}",
+        "not-seen": "Not seen for 7 days",
+        "ends-soon": "Ends soon: {date}",
         "offer-extended": "Offer extended",
         "unknown": "Needs attention"
       },
@@ -5919,7 +5927,8 @@
             "status": "Status",
             "starts": "Start",
             "ends": "End",
-            "priority": "Priority"
+            "priority": "Priority",
+            "views": "Views, 7 days"
           },
           "az": {
             "first": "A to Z",
@@ -5936,6 +5945,10 @@
           "priority": {
             "first": "Highest first",
             "second": "Lowest first"
+          },
+          "views": {
+            "first": "Most first",
+            "second": "Fewest first"
           }
         },
         "sorted": "Sorted by {field}, {order}",
@@ -5945,7 +5958,12 @@
           "window": "Live window",
           "priority": "Priority",
           "updated": "Last updated",
-          "status": "Status"
+          "status": "Status",
+          "where": "Where",
+          "offer": "Offer",
+          "views": "Views, 7 days",
+          "rate": "Click rate",
+          "attention": "Attention"
         },
         "chip-search": "Search: {text}",
         "window": "{from} – {to}",
@@ -5986,6 +6004,7 @@
           "review": "Review…",
           "pause": "Pause…",
           "resume": "Resume…",
+          "duplicate": "Duplicate…",
           "archive": "Archive…",
           "preview": "Preview"
         },
@@ -6017,7 +6036,9 @@
           "resume": "Resumed “{name}”. Buyers see it again within a minute.",
           "archive": "Archived “{name}”. It is never shown again."
         },
-        "stale": "That popup changed while you were looking at it. The list shows it as it is now."
+        "stale": "That popup changed while you were looking at it. The list shows it as it is now.",
+        "about": "~{count}",
+        "approximate": "Views and click rate are approximate and cover the last 7 days."
       },
       "bulk-dialog": {
         "pause": {
@@ -6582,6 +6603,71 @@
           "scheduled": "Starts {at}",
           "ended": "Ended"
         }
+      },
+      "unknown": "Unknown",
+      "unknown-help": "Something about this popup could not be checked. Reload the page to try again.",
+      "show": {
+        "label": "Show popups as",
+        "list": "List",
+        "calendar": "Calendar"
+      },
+      "where": {
+        "every": {
+          "all": "All allowed pages",
+          "home": "Home",
+          "category": "All categories",
+          "product": "All products",
+          "seller": "Seller store",
+          "landing": "Landing page"
+        },
+        "named": {
+          "seller": "Seller store: {name}",
+          "landing": "Landing page: {name}"
+        },
+        "gone": {
+          "all": "All allowed pages",
+          "home": "Home",
+          "category": "A removed category",
+          "product": "A removed product",
+          "seller": "A store that is not open",
+          "landing": "A removed landing page"
+        },
+        "unknown": {
+          "all": "All allowed pages",
+          "home": "Home",
+          "category": "Category: unknown",
+          "product": "Product: unknown",
+          "seller": "Seller store: unknown",
+          "landing": "Landing page: unknown"
+        },
+        "with-subcategories": "{name} (+ sub)",
+        "more": "{count, plural, other {+# more}}",
+        "device": {
+          "desktop": "Desktop only",
+          "mobile": "Phones only"
+        }
+      },
+      "offer-cell": {
+        "missing": "No longer exists",
+        "first-order": "First order"
+      },
+      "calendar": {
+        "title": "Calendar of popups",
+        "span": "{from} – {to}",
+        "window": "{from} – {to}",
+        "previous": "Previous 14 days",
+        "next": "Next 14 days",
+        "today": "Today",
+        "today-is": "Today, {date}",
+        "loading": "Loading the calendar",
+        "unavailable": "The calendar could not be loaded.",
+        "retry": "Try again",
+        "empty": "No popups in these days",
+        "starts": "Starts",
+        "ends": "Ends",
+        "overlap": "{pages}, {dates}: “{first}” is ordered before “{second}”. A buyer who closed the first sees the second after the rest between popups.",
+        "more-overlaps": "More popups overlap in these days than are listed here.",
+        "incomplete": "The categories could not be checked, so an overlap may be missing. Reload the page to try again."
       },
       "off": "Popups are off on the buyer site. Live rows are not shown to buyers.",
       "off-settings": "Open popup settings",

@@ -48,11 +48,13 @@ import { PauseStorefrontPopup } from '../application/use-cases/pause-popup.use-c
 import { ResumeStorefrontPopup } from '../application/use-cases/resume-popup.use-case';
 import { SubmitStorefrontPopup } from '../application/use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from '../application/use-cases/update-popup-draft.use-case';
+import { ViewStorefrontPopupCalendar } from '../application/use-cases/view-popup-calendar.use-case';
 import { ViewStorefrontPopup } from '../application/use-cases/view-popup.use-case';
 import { ViewStorefrontPopupOverlaps } from '../application/use-cases/view-popup-overlaps.use-case';
 import { closedBody, refusal } from './http-answers';
 import {
   PopupApproveRequest,
+  PopupCalendarBody,
   PopupCountsBody,
   PopupDetailBody,
   PopupListBody,
@@ -60,6 +62,7 @@ import {
   PopupOverlapsBody,
   PopupRequest,
   PopupRestoreRequest,
+  popupCalendarBody,
   popupDetailBody,
   popupListBody,
   popupOfferChoicesBody,
@@ -109,6 +112,7 @@ export class AdminPopupController {
   constructor(
     private readonly list: ListStorefrontPopups,
     private readonly count: CountStorefrontPopups,
+    private readonly viewCalendar: ViewStorefrontPopupCalendar,
     private readonly listOffers: ListStorefrontPopupOffers,
     private readonly exportList: ExportStorefrontPopups,
     private readonly create: CreateStorefrontPopup,
@@ -146,8 +150,10 @@ export class AdminPopupController {
     description:
       'Needs storefront.popup.read. The list query contract: `view` (all, one status, or attention), `q` ' +
       '(part of the name), `kind` (modal or top-bar), `endsFrom` and `endsTo` (ISO instants), `sort` ' +
-      '(updated, name, starts, ends, priority, status), `direction`, `page`, `pageSize` and ' +
-      '`paging` (pages or prev-next). An unknown key is refused.',
+      '(updated, name, starts, ends, priority, status, views), `direction`, `page`, `pageSize` and ' +
+      '`paging` (pages or prev-next). An unknown key is refused. Each row also says where the popup ' +
+      'is shown, its offer now and its views of the last 7 days; what an owner does not answer is ' +
+      'unknown (null or `unknown`), never gone, ended or 0.',
   })
   @ApiQuery({ name: 'view', required: false })
   @ApiQuery({ name: 'q', required: false })
@@ -194,6 +200,30 @@ export class AdminPopupController {
     return this.answer('storefront.count-popups-route', context, result, (counts) => ({ counts }));
   }
 
+  @Get('calendar')
+  @ApiOperation({
+    summary: 'The popups of a span of days, and which of them overlap (admin)',
+    description:
+      'Needs storefront.popup.read. `from` and `to`: ISO instants, at most 31 days apart. Every ' +
+      'popup not archived whose window touches the span, and the pairs (draft, waiting, scheduled ' +
+      'or live) a buyer could meet on the same page at the same time, with the one offered first.',
+  })
+  @ApiQuery({ name: 'from', required: true })
+  @ApiQuery({ name: 'to', required: true })
+  @ApiOkResponse({ type: PopupCalendarBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async calendar(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewCalendar.execute(context, { query: request.query });
+    return this.answer('storefront.view-popup-calendar-route', context, result, popupCalendarBody);
+  }
+
   @Get('offers')
   @ApiOperation({
     summary: 'The offers a popup may advertise (admin)',
@@ -229,8 +259,8 @@ export class AdminPopupController {
   @ApiOperation({
     summary: 'The popups list as a CSV or XLSX file (admin)',
     description:
-      'Needs storefront.popup.read. `format` csv (default) or xlsx; `columns` adds priority, ' +
-      'updated, draft (comma-separated); popup id, name, format, status, starts and ends are ' +
+      'Needs storefront.popup.read. `format` csv (default) or xlsx; `columns` adds where, ' +
+      'offer, views, rate, attention, priority, updated, draft (comma-separated); popup id, name, format, status, starts and ends are ' +
       'always there. The popups are `ids` (comma-separated, at most 200; an id that is not a popup ' +
       'of the Market refuses the whole file as not found) or the view, filters and sort of the ' +
       'list, at most 10,000. Names are text (a CSV cell that starts like a formula is guarded).',
