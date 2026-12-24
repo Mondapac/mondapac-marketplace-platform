@@ -221,20 +221,25 @@ describe('collectingRequirementsAdded (R18)', () => {
 });
 
 describe('requirementsDiff', () => {
+  const diff = (before: TypeRequirement[], after: TypeRequirement[]) => {
+    const { rules, texts } = requirementsDiff(before, after);
+    return [...rules, ...texts];
+  };
+
   it('lists every line of an added and a removed requirement; only the removal relaxes', () => {
-    const lines = requirementsDiff([zz()], [zz({ key: 'new' })]);
+    const lines = diff([zz()], [zz({ key: 'new' })]);
     expect(lines).toEqual([
       { path: 'requirements.zed', before: 'short-text', after: null, relaxes: true },
       { path: 'requirements.zed.required', before: true, after: null, relaxes: false },
-      { path: 'requirements.zed.title.zz', before: 'Zed site', after: null, relaxes: false },
       { path: 'requirements.new', before: null, after: 'short-text', relaxes: false },
       { path: 'requirements.new.required', before: null, after: true, relaxes: false },
+      { path: 'requirements.zed.title.zz', before: 'Zed site', after: null, relaxes: false },
       { path: 'requirements.new.title.zz', before: null, after: 'Zed site', relaxes: false },
     ]);
   });
 
   it('marks a lost required and another kind as relaxing', () => {
-    expect(requirementsDiff([zz()], [zz({ required: false, kind: 'date' })])).toEqual([
+    expect(diff([zz()], [zz({ required: false, kind: 'date' })])).toEqual([
       { path: 'requirements.zed', before: 'short-text', after: 'date', relaxes: true },
       { path: 'requirements.zed.required', before: true, after: false, relaxes: true },
     ]);
@@ -247,11 +252,7 @@ describe('requirementsDiff', () => {
       locales: { ...choice().locales, en: { title: 'Scope', help: null } },
     });
     expect(
-      requirementsDiff([text(), choice()], [changed, text()]).map((l) => [
-        l.path,
-        l.before,
-        l.after,
-      ]),
+      diff([text(), choice()], [changed, text()]).map((l) => [l.path, l.before, l.after]),
     ).toEqual([
       ['requirements.scope.title.en', 'Name of the site', 'Scope'],
       ['requirements.scope.help.en', 'As on the certificate.\nOne site only.', null],
@@ -263,7 +264,7 @@ describe('requirementsDiff', () => {
   });
 
   it('is empty for the same requirements', () => {
-    expect(requirementsDiff([text(), choice()], [text(), choice()])).toEqual([]);
+    expect(diff([text(), choice()], [text(), choice()])).toEqual([]);
   });
 
   it('has a relaxing line exactly when the classification relaxes', () => {
@@ -276,7 +277,7 @@ describe('requirementsDiff', () => {
     ];
     for (const before of variants) {
       for (const after of variants) {
-        expect(requirementsDiff(before, after).some((l) => l.relaxes)).toBe(
+        expect(diff(before, after).some((l) => l.relaxes)).toBe(
           classifyRequirements(before, after).length > 0,
         );
       }
