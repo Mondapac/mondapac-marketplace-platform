@@ -6401,7 +6401,7 @@
             "choose-title": "Choose a phone picture",
             "upload": "Upload a phone picture",
             "remove": "Remove phone picture",
-            "help": "Shown on phones instead of the main picture. Phones show a thin strip of it, so keep what matters in the middle. The description above serves both, so both must show the same thing."
+            "help": "Shown on phones instead of the main picture. Phones show a wide strip of it, about 3.5 times as wide as high, so keep what matters in the middle. The description above serves both, so both must show the same thing."
           }
         }
       },
