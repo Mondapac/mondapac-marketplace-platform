@@ -79,6 +79,8 @@ export interface PromotionRow {
   readonly endsAt: string | null;
   readonly usesCount: number;
   readonly createdAt: string;
+  /** The entry of the review queue that waits for a decision; null for a viewer. */
+  readonly openReviewId: string | null;
   /** Null for a viewer. */
   readonly money: {
     readonly funding: Funding;
@@ -150,7 +152,14 @@ export interface PromotionDetail {
     readonly sellerShareMinor: string;
     readonly platformShareMinor: string;
   };
+  /** The entry of the review queue that waits for a decision, if there is one. */
+  readonly openReviewId: string | null;
+  /** Why an admin rejected it; null when it was not, or before reasons were kept. */
+  readonly rejection: { readonly reason: string; readonly note: string | null } | null;
 }
+
+/** What the plain words of a rule read of a promotion. */
+export type PromotionTerms = Omit<PromotionDetail, 'displayStatus' | 'openReviewId' | 'rejection'>;
 
 /** What a command needs to know of a promotion, from a row or from its page. */
 export interface PromotionTarget {

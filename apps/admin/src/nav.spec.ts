@@ -205,6 +205,11 @@ describe('admin nav: Wallet', () => {
     );
   });
 
+  it('shows the review queue to who manages promotions too: it has their tab', () => {
+    expect(ids(['promotions.promotion.manage'])).toContain('review-queue');
+    expect(ids(['promotions.promotion.view'])).not.toContain('review-queue');
+  });
+
   it('puts the two credit items in Accounting with their routes and icons', () => {
     const wallet = adminNav.items.filter((item) => item.id.startsWith('wallet-'));
     expect(wallet.map((item) => [item.id, item.href, item.icon, item.group])).toEqual([

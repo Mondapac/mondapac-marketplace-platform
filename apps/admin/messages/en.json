@@ -11270,7 +11270,8 @@
       "tabs": "Review queue",
       "tab": {
         "revision": "Product revisions",
-        "offer": "Offers"
+        "offer": "Offers",
+        "promotion": "Promotions"
       },
       "tab-count": "{tab} ({count})",
       "no-access": "You don't have access to the review queue.",
@@ -27919,7 +27920,9 @@
       "certificates-issuer-requests-issuerRequestId": {
         "title": "Issuer request",
         "about": "One seller's request to add an issuer, with the documents they sent.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Issuers",
@@ -27930,7 +27933,9 @@
       "certificates-types-typeId": {
         "title": "Certificate type",
         "about": "One certificate type: its name, the words sellers may use for it, and its review policy.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "good": [
+          "A new type proposed by an admin needs a second admin to approve it."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -27941,7 +27946,9 @@
       "certificates-types-new": {
         "title": "New certificate type",
         "about": "Propose a new certificate type. It goes live after another admin approves it.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "good": [
+          "A new type proposed by an admin needs a second admin to approve it."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -27952,7 +27959,9 @@
       "certificates-types-typeId-edit": {
         "title": "Edit certificate type",
         "about": "Change a certificate type's name, description or claim words.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "good": [
+          "A new type proposed by an admin needs a second admin to approve it."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -27963,7 +27972,9 @@
       "certificates-types-typeId-policy": {
         "title": "Review policy",
         "about": "How certificates of this type are reviewed and how long an approval lasts.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "good": [
+          "A new type proposed by an admin needs a second admin to approve it."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -27992,7 +28003,9 @@
       "price-holds": {
         "title": "Held prices",
         "about": "Price changes held back because they moved more than the allowed amount. Approve or reject each one.",
-        "good": ["Search by the full record ID or Offer ID."],
+        "good": [
+          "Search by the full record ID or Offer ID."
+        ],
         "related": [
           {
             "label": "Catalogue requests",
@@ -28031,7 +28044,9 @@
       "orders": {
         "title": "Orders",
         "about": "Every order in this Market. Open one to see its payment, delivery and notes.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Shipments",
@@ -28050,7 +28065,9 @@
       "orders-orderId": {
         "title": "Order",
         "about": "One order: what was bought from each seller, the payment, the delivery, refunds and internal notes.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Shipments",
@@ -28069,7 +28086,9 @@
       "orders-orderId-document": {
         "title": "Order confirmation",
         "about": "The order confirmation the buyer received, ready to print or save as PDF.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Shipments",
@@ -28247,7 +28266,9 @@
       "payout-accounts": {
         "title": "Seller accounts",
         "about": "The Stripe payout accounts of the sellers. Read only.",
-        "good": ["Bank details live on Stripe; MondaPac never sees them."],
+        "good": [
+          "Bank details live on Stripe; MondaPac never sees them."
+        ],
         "related": [
           {
             "label": "Payouts",
@@ -28262,7 +28283,9 @@
       "payout-accounts-sellerId": {
         "title": "Seller account",
         "about": "One seller's Stripe account: whether it can receive payouts and what Stripe still needs.",
-        "good": ["Bank details live on Stripe; MondaPac never sees them."],
+        "good": [
+          "Bank details live on Stripe; MondaPac never sees them."
+        ],
         "related": [
           {
             "label": "Payouts",
@@ -28367,7 +28390,9 @@
       "catalog-products-import": {
         "title": "Import products",
         "about": "Add many products to this Market's catalogue from one file.",
-        "good": ["A check shows what each row would do before anything is written."],
+        "good": [
+          "A check shows what each row would do before anything is written."
+        ],
         "related": [
           {
             "label": "Catalogue requests",
@@ -28447,7 +28472,9 @@
       "catalog-brands-duplicates": {
         "title": "Duplicate brands",
         "about": "Brand values that look like one brand. Merge them so products point to one, or mark them as different brands.",
-        "good": ["Merge shows what changes before you confirm, and can be undone for 30 days."],
+        "good": [
+          "Merge shows what changes before you confirm, and can be undone for 30 days."
+        ],
         "related": [
           {
             "label": "Brands",
@@ -28493,7 +28520,9 @@
       "catalog-business-activities": {
         "title": "Business activities",
         "about": "A business activity, such as Grocery or Butcher, decides which categories and platform products a seller can reach.",
-        "good": ["Sellers choose their activities at sign-up."],
+        "good": [
+          "Sellers choose their activities at sign-up."
+        ],
         "related": [
           {
             "label": "Categories",
@@ -29054,7 +29083,9 @@
       "content-blog": {
         "title": "Blog",
         "about": "Posts on the buyer site for this Market.",
-        "good": ["A published post stays live while a new version is in review."],
+        "good": [
+          "A published post stays live while a new version is in review."
+        ],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -29065,7 +29096,9 @@
       "content-blog-new": {
         "title": "New post",
         "about": "Choose the type and give the post a title. The draft opens in the editor.",
-        "good": ["A published post stays live while a new version is in review."],
+        "good": [
+          "A published post stays live while a new version is in review."
+        ],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -29076,7 +29109,9 @@
       "content-blog-postId": {
         "title": "Edit post",
         "about": "Write and edit a post. Send it for review when it is ready.",
-        "good": ["A published post stays live while a new version is in review."],
+        "good": [
+          "A published post stays live while a new version is in review."
+        ],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -29087,7 +29122,9 @@
       "content-blog-postId-review": {
         "title": "Review post",
         "about": "Read a post sent for review, then publish it or ask for changes.",
-        "good": ["A published post stays live while a new version is in review."],
+        "good": [
+          "A published post stays live while a new version is in review."
+        ],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -29141,7 +29178,9 @@
       "settings-support": {
         "title": "Support contact",
         "about": "The address customers and sellers are told to write to when they need help.",
-        "good": ["A change applies from now on."],
+        "good": [
+          "A change applies from now on."
+        ],
         "related": []
       },
       "settings-service-areas": {
@@ -29256,7 +29295,9 @@
       "settings-fleets": {
         "title": "Delivery fleets",
         "about": "How the platform picks a fleet for every seller order, and how reliable each fleet is.",
-        "good": ["Sellers never choose a method or a fleet."],
+        "good": [
+          "Sellers never choose a method or a fleet."
+        ],
         "related": [
           {
             "label": "Delivery rules",
@@ -29424,7 +29465,9 @@
       "settings-ai": {
         "title": "Write with AI",
         "about": "Turn AI features on or off for this Market.",
-        "good": ["Changes apply at once."],
+        "good": [
+          "Changes apply at once."
+        ],
         "related": []
       },
       "settings-account-deletion": {
@@ -29441,13 +29484,17 @@
       "settings-ship-to-retention": {
         "title": "Order address retention",
         "about": "Permanently deletes the delivery address, phone and buyer note of orders completed at least the chosen number of months ago.",
-        "good": ["Deleted addresses cannot be brought back."],
+        "good": [
+          "Deleted addresses cannot be brought back."
+        ],
         "related": []
       },
       "account-profile": {
         "title": "My profile",
         "about": "Your name, time zone and language in this panel.",
-        "good": ["Your time zone decides how dates and times show in your lists."],
+        "good": [
+          "Your time zone decides how dates and times show in your lists."
+        ],
         "related": []
       },
       "account-security": {
@@ -29929,7 +29976,9 @@
       "t-certificates": {
         "page": "Certification",
         "about": "Everything about the certificates sellers show on their products: the certificates to review, who issues them and which kinds we accept.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "tabs": [
           {
             "label": "Review queue",
@@ -29974,7 +30023,9 @@
           {
             "label": "Types",
             "text": "The kinds of certificate the platform accepts, such as Halal or Organic, and the rules for each.",
-            "points": ["A new type proposed by an admin needs a second admin to approve it."],
+            "points": [
+              "A new type proposed by an admin needs a second admin to approve it."
+            ],
             "related": [
               {
                 "label": "Review queue",
@@ -29987,7 +30038,9 @@
       "t-security": {
         "page": "Security",
         "about": "Alerts from the security rules, and who responds to them.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "tabs": [
           {
             "label": "Alerts",
@@ -30068,7 +30121,9 @@
           {
             "label": "Suggestions",
             "text": "Tags sellers asked for. Add one to the list, match it to an existing tag, or refuse it.",
-            "points": ["The seller is emailed the answer."],
+            "points": [
+              "The seller is emailed the answer."
+            ],
             "related": [
               {
                 "label": "Tags",
@@ -30081,7 +30136,9 @@
       "t-review": {
         "page": "Catalogue requests",
         "about": "Changes sellers sent that wait for a review before buyers see them.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Products",
@@ -30209,7 +30266,9 @@
       "t-invoices": {
         "page": "Invoices",
         "about": "Order confirmations and credit notes issued in this Market. These are not tax invoices.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Orders",
@@ -30399,7 +30458,9 @@
       "t-delivery-costs": {
         "page": "Delivery costs",
         "about": "What courier deliveries earned or cost the platform, as a report, as a list of deliveries and against the invoices couriers send.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Shipments",
@@ -30455,7 +30516,9 @@
       "t-promotions-promotionId": {
         "page": "Promotion",
         "about": "What one promotion does, how often it was used, who paid for it and who changed it.",
-        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
+        "good": [
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
         "related": [
           {
             "label": "Promotions",
@@ -30479,13 +30542,17 @@
           {
             "label": "Codes",
             "text": "How many single-use codes were made, used and are left.",
-            "points": ["The codes themselves are shown only once, when they are made."],
+            "points": [
+              "The codes themselves are shown only once, when they are made."
+            ],
             "related": []
           },
           {
             "label": "Credits",
             "text": "The store credit this promotion owes or has paid.",
-            "points": ["Reserved waits for the wallet. Not paid says why."],
+            "points": [
+              "Reserved waits for the wallet. Not paid says why."
+            ],
             "related": []
           },
           {
@@ -34068,6 +34135,7 @@
         "header": "Actions",
         "for": "Actions for {name}",
         "view": "View",
+        "review": "Review…",
         "pause": "Pause…",
         "resume": "Resume…",
         "budget": "Change budget…",
@@ -34184,7 +34252,11 @@
       "starts": "Starts",
       "ends": "Ends",
       "no-end": "No end",
-      "created": "Created"
+      "created": "Created",
+      "review": "Review…",
+      "rejected": "Rejected: {reason}",
+      "rejected-note": "Note to the seller: {note}",
+      "rejected-no-note": "The seller got no note."
     },
     "rule": {
       "off": "{amount} off",
@@ -34333,6 +34405,209 @@
         "rewardBps": "Percentage",
         "rewardAmount": "Amount",
         "budget": "Budget"
+      }
+    },
+    "review": {
+      "reason": {
+        "NEW_SELLER": "New seller",
+        "HIGH_DISCOUNT": "High discount",
+        "POST_REVIEW": "After-the-fact check"
+      },
+      "live": {
+        "PENDING_APPROVAL": "Not live until approved",
+        "ACTIVE": "Live now",
+        "SCHEDULED": "Goes live on its start date"
+      },
+      "status": {
+        "OPEN": "Waiting",
+        "APPROVED": "Approved",
+        "REJECTED": "Rejected"
+      },
+      "rejection": {
+        "MISLEADING": "Misleading discount or price",
+        "DISCOUNT_TOO_HIGH": "Discount too high",
+        "WRONG_PRODUCTS": "Wrong products",
+        "NAME_OR_TEXT": "Name or text not allowed",
+        "OTHER": "Other"
+      },
+      "done": {
+        "approve": "Approved “{name}”.",
+        "reject": "Rejected “{name}”."
+      },
+      "reject": {
+        "title": "Reject “{name}”?",
+        "body": "Carts stop getting this promotion and the seller cannot start it again. The seller can create a new one. Orders already placed keep their discount.",
+        "reason": "Why?",
+        "reason-required": "Choose a reason.",
+        "note": "Note to the seller",
+        "optional": "optional",
+        "note-help": "The seller reads the reason and this note beside the promotion.",
+        "note-required": "Write a note: “Other” alone tells the seller nothing.",
+        "note-long": "Use at most {max} characters.",
+        "counter": "{count} / {max}",
+        "action": "Reject promotion"
+      },
+      "bulk": {
+        "title": "Approve {count, plural, one {# promotion} other {# promotions}}?",
+        "body": "Promotions that wait for approval go live within their dates. Ones that are live already stay live.",
+        "left-out": "{count, plural, one {# ticked promotion was decided already and is left out.} other {# ticked promotions were decided already and are left out.}}",
+        "none": "None of the ticked promotions waits for a decision.",
+        "action": "Approve now",
+        "cancel": "Cancel",
+        "close": "Close",
+        "more": "and {count} more",
+        "result": "{done, plural, =0 {Nothing was approved.} one {# promotion was approved.} other {# promotions were approved.}} {failed, plural, =0 {} one {# could not be approved. The seller may have changed it: review it on its own.} other {# could not be approved. The sellers may have changed them: review them one by one.}}"
+      },
+      "panel": {
+        "title": "Review promotion",
+        "close": "Close",
+        "loading": "Loading the promotion",
+        "failed": "This promotion can’t be loaded right now. Try again in a minute.",
+        "retry": "Try again",
+        "gone": "This entry is not in the review queue any more. Close this panel and reload the list.",
+        "open": "Open the promotion page",
+        "why": {
+          "NEW_SELLER": "This seller is new here, so its discounts wait for approval before they go live.",
+          "HIGH_DISCOUNT": "The discount is above the share of the price that needs approval, so it waits before it goes live.",
+          "POST_REVIEW": "This promotion did not need approval first. Check that the discount is fair and the products are right."
+        },
+        "decided": {
+          "APPROVED": "Approved {at}.",
+          "REJECTED": "Rejected {at}."
+        },
+        "approve": "Approve",
+        "reject": "Reject…",
+        "changed": "The seller changed this promotion, or someone decided it, while you were looking. Reload to see the new version.",
+        "paused": "Paused “{name}”. The review stays open.",
+        "products": "{count, plural, =0 {Products} one {# product} other {# products}}",
+        "products-all": "The discount covers every product of this store.",
+        "products-more": "Show all {count, number}",
+        "product-unnamed": "Product {id} (no published name)",
+        "seller": "Seller",
+        "store": "Store",
+        "sells-since": "Sells here since",
+        "approved-before": "Promotions approved before",
+        "rejected-before": "Promotions rejected before",
+        "history": "Latest promotions of this seller",
+        "history-none": "This is the seller’s first promotion.",
+        "unknown": "Not known"
+      },
+      "list": {
+        "title": "Promotions",
+        "tabs": "Promotion review views",
+        "tab": {
+          "open": "Waiting",
+          "approved": "Approved",
+          "rejected": "Rejected",
+          "all": "All"
+        },
+        "search": {
+          "label": "Search promotions to review",
+          "placeholder": "Promotion name or code"
+        },
+        "filter": {
+          "title": "Filter reviews",
+          "name": {
+            "reason": "Why it’s here",
+            "type": "Type",
+            "seller": "Seller"
+          }
+        },
+        "sort": {
+          "by": "Sort by",
+          "order": "Order",
+          "field": {
+            "opened": "Waiting since",
+            "starts": "Start",
+            "decided": "Decided"
+          },
+          "opened": {
+            "first": "Oldest first",
+            "second": "Newest first"
+          },
+          "starts": {
+            "first": "Soonest first",
+            "second": "Latest first"
+          },
+          "decided": {
+            "first": "Newest first",
+            "second": "Oldest first"
+          }
+        },
+        "sorted": "Sorted by {field}, {order}",
+        "col": {
+          "promotion": "Promotion",
+          "seller": "Seller",
+          "type": "Type",
+          "discount": "Discount",
+          "reason": "Why it’s here",
+          "status": "Decision",
+          "starts": "Starts",
+          "opened": "Waiting",
+          "decided": "Decided"
+        },
+        "chip-search": "Search: {text}",
+        "loading": "Loading promotions",
+        "match": "{count, plural, one {# promotion matches} other {# promotions match}}",
+        "range": "{from}–{to} of {total}",
+        "too-many": "More than {limit} promotions match. Add a search to see the rest.",
+        "row-name": "{name}",
+        "row-detail": "{type} · {count, plural, =0 {all products} one {# product} other {# products}}",
+        "open-named": "Review {name}",
+        "seller-unnamed": "Unnamed store",
+        "error": {
+          "unavailable": "The promotions to review can’t be loaded right now. Try again in a minute.",
+          "refused": "The search cannot be used. Change it and try again."
+        },
+        "empty": {
+          "title": "Nothing to review",
+          "body": "Promotions that sellers create or change show here.",
+          "no-match": "No promotions match",
+          "no-match-help": "Change the search or the filters, or clear them."
+        },
+        "select": {
+          "page": "Select all promotions on this page",
+          "page-short": "Select all on this page",
+          "row": "Select {name}"
+        },
+        "selection": {
+          "selected": "{count, plural, one {# promotion selected} other {# promotions selected}}",
+          "all": "{count, plural, one {The # matching promotion is selected} other {All # matching promotions are selected}}",
+          "all-open": "All matching promotions are selected",
+          "select-all": "Select all {count, number} matching",
+          "select-all-open": "Select all matching",
+          "clear": "Clear selection"
+        },
+        "actions": {
+          "header": "Actions",
+          "for": "Actions for {name}",
+          "review": "Review…",
+          "view": "Open promotion",
+          "seller": "Open seller"
+        },
+        "bulk": {
+          "button": "Bulk action",
+          "selected": "{count, plural, one {# promotion selected} other {# promotions selected}}",
+          "all-open": "All matching promotions selected",
+          "export": "Export…",
+          "approve": "Approve…"
+        },
+        "export": {
+          "title": "Export promotion reviews",
+          "body": "The file holds every promotion the current view, search and filters match, with the columns you see, in the list’s order.",
+          "body-selected": "{count, plural, one {The file holds the # promotion you ticked} other {The file holds the # promotions you ticked}}, with the columns you see.",
+          "legend": "File format",
+          "csv": "CSV",
+          "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+          "xlsx": "XLSX",
+          "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+          "confirm": "Export",
+          "cancel": "Cancel",
+          "pending": "Preparing the file",
+          "done": "File downloaded",
+          "too-large": "More than {max} promotions match. Narrow the filter and export again.",
+          "unavailable": "The file could not be made. Try again in a moment."
+        }
       }
     }
   }

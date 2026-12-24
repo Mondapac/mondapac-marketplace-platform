@@ -3,8 +3,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { ReviewQueueView } from '../../src/catalog/review-queue-view.tsx';
 import { PromotionPage } from '../../src/promotions/promotion-page.tsx';
 import { PromotionsView } from '../../src/promotions/promotions-view.tsx';
+import type { ReviewDetail, ReviewRow } from '../../src/promotions/review/types.ts';
 import type { PromotionDetail, PromotionRow } from '../../src/promotions/types.ts';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'list';
@@ -43,6 +45,7 @@ const row = (n: number, patch: Partial<PromotionRow>): PromotionRow => ({
   pausedBy: null,
   testMode: false,
   seller: null,
+  openReviewId: null,
   startsAt: '2026-10-31T14:00:00Z',
   endsAt: '2026-11-30T13:59:00Z',
   usesCount: 0,
@@ -71,6 +74,7 @@ const ROWS: readonly PromotionRow[] = [
     type: 'SELLER_SALE',
     status: 'PENDING_APPROVAL',
     seller: kuraby,
+    openReviewId: id(801),
     endsAt: null,
     money: money('SELLER', '0'),
   }),
@@ -121,6 +125,8 @@ const base: PromotionDetail = {
   funding: 'PLATFORM',
   platformSplitBps: null,
   seller: null,
+  openReviewId: null,
+  rejection: null,
   combinable: true,
   startsAt: '2026-10-31T14:00:00Z',
   endsAt: '2026-11-30T13:59:00Z',
@@ -183,6 +189,28 @@ const PAGES: Readonly<Record<string, { promotion: PromotionDetail; tab?: string 
       },
     },
   },
+  rejected: {
+    promotion: {
+      ...base,
+      type: 'SELLER_SALE',
+      name: 'Dates half price',
+      code: null,
+      displayStatus: 'REJECTED',
+      testMode: false,
+      funding: 'SELLER',
+      seller: kuraby,
+      reward: { kind: 'PERCENT', bps: 5000, amountMinor: null },
+      minSpendMinor: null,
+      capMinor: null,
+      budgetMinor: null,
+      budgetUse: null,
+      usage: { usesCount: 0, spentMinor: '0', sellerShareMinor: '0', platformShareMinor: '0' },
+      rejection: {
+        reason: 'MISLEADING',
+        note: 'The price before the discount was never charged. Please use the usual price.',
+      },
+    },
+  },
   campaign: {
     promotion: {
       ...base,
@@ -195,6 +223,101 @@ const PAGES: Readonly<Record<string, { promotion: PromotionDetail; tab?: string 
     tab: 'sellers',
   },
 };
+
+const { displayStatus: _status, seller: _seller, ...common } = base;
+const reviewed = (
+  n: number,
+  name: string,
+  reason: ReviewRow['review']['reason'],
+  patch: Partial<ReviewRow['promotion']>,
+  more: Partial<ReviewRow> = {},
+): ReviewRow => ({
+  review: {
+    id: id(800 + n),
+    reason,
+    status: 'OPEN',
+    openedAt: `2026-11-1${String(n)}T01:00:00Z`,
+    decidedAt: null,
+    rejection: null,
+  },
+  promotion: {
+    ...common,
+    id: id(n),
+    type: 'SELLER_SALE',
+    name,
+    code: null,
+    testMode: false,
+    funding: 'SELLER',
+    minSpendMinor: null,
+    capMinor: null,
+    budgetMinor: null,
+    budgetUse: null,
+    maxUsesPerCustomer: null,
+    productIds: [id(1), id(2)],
+    startsAt: '2026-11-13T14:00:00Z',
+    endsAt: null,
+    usage: { usesCount: 0, spentMinor: '0', sellerShareMinor: '0', platformShareMinor: '0' },
+    updatedAt: '2026-11-12T01:00:00.000Z',
+    ...patch,
+  },
+  displayStatus: 'PENDING_APPROVAL',
+  seller: kuraby,
+  ...more,
+});
+const REVIEWS: readonly ReviewRow[] = [
+  reviewed(1, 'Organic honey 20% off', 'NEW_SELLER', {
+    reward: { kind: 'PERCENT', bps: 2000, amountMinor: null },
+  }),
+  reviewed(
+    2,
+    'Buy 2 bread, 3rd free',
+    'POST_REVIEW',
+    {
+      type: 'BUY_X_GET_Y',
+      reward: { kind: 'PERCENT', bps: 10000, amountMinor: null },
+      buyQty: 2,
+      getQty: 1,
+    },
+    { displayStatus: 'ACTIVE', seller: sunnybank },
+  ),
+  reviewed(3, 'End of season: everything in the store 70% off', 'HIGH_DISCOUNT', {
+    type: 'CART_DISCOUNT',
+    reward: { kind: 'PERCENT', bps: 7000, amountMinor: null },
+    productIds: [],
+    minSpendMinor: '3000',
+  }),
+];
+const reviewDetail = (entry: ReviewRow): ReviewDetail => ({
+  ...entry,
+  products:
+    entry.promotion.productIds.length === 0
+      ? []
+      : [
+          { id: id(1), name: 'Organic honey 500 g' },
+          { id: id(2), name: 'Raw honeycomb 250 g' },
+        ],
+  history: {
+    approved: 2,
+    rejected: 1,
+    latest: [
+      {
+        promotionId: id(31),
+        name: 'Dates half price',
+        status: 'REJECTED',
+        openedAt: '2026-10-20T01:00:00Z',
+        rejectionReason: 'MISLEADING',
+      },
+      {
+        promotionId: id(32),
+        name: 'Olive oil 10% off',
+        status: 'APPROVED',
+        openedAt: '2026-10-02T01:00:00Z',
+        rejectionReason: null,
+      },
+    ],
+  },
+  sellerActiveSince: '2026-09-14T00:00:00Z',
+});
 
 const ANSWERS: Readonly<Record<string, unknown>> = {
   'promotions/admin/list': {
@@ -215,6 +338,24 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     testMode: true,
   },
   'lists/admin/saved-filters': { items: [] },
+  'promotions/admin/reviews/list': {
+    items: scenario === 'reviews-empty' ? [] : REVIEWS,
+    sellers: [kuraby, sunnybank],
+    total: scenario === 'reviews-empty' ? 0 : REVIEWS.length,
+    page: 1,
+    pageSize: 25,
+    paging: 'pages',
+    hasNext: false,
+  },
+  'promotions/admin/reviews/list/counts': {
+    counts:
+      scenario === 'reviews-empty'
+        ? { open: 0, approved: 0, rejected: 0, all: 0 }
+        : { open: 3, approved: 21, rejected: 2, all: 26 },
+  },
+  ...Object.fromEntries(
+    REVIEWS.map((entry) => [`promotions/admin/reviews/${entry.review.id}`, reviewDetail(entry)]),
+  ),
   'sellers/admin/list': {
     items: [kuraby, sunnybank].map((seller) => ({ ...seller, sellerId: seller.id })),
     next: null,
@@ -286,12 +427,28 @@ const page = PAGES[scenario];
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
     <main className="mx-auto max-w-7xl p-4">
-      {page === undefined ? (
+      {scenario.startsWith('reviews') ? (
+        <>
+          <PageHeader title="Catalogue requests" className="mb-4" />
+          <ReviewQueueView
+            tab="promotion"
+            paging="pages"
+            accountId="a"
+            marketId="AU"
+            csrfToken="tok"
+            zone="Australia/Brisbane"
+            products
+            promotions={{ open: scenario === 'reviews' ? 3 : 0 }}
+            canOpenSellers
+          />
+        </>
+      ) : page === undefined ? (
         <>
           <PageHeader title="Promotions" className="mb-4" />
           <PromotionsView
             manager={!viewer}
             canOpenSellers={!viewer}
+            canOpenProducts
             csrfToken="tok"
             paging="pages"
             accountId="a"
@@ -303,7 +460,7 @@ createRoot(document.getElementById('root')!).render(
         <PromotionPage
           initial={page.promotion}
           initialTab={page.tab}
-          gates={{ sellers: true, customers: true, orders: true }}
+          gates={{ sellers: true, customers: true, orders: true, products: true }}
           csrfToken="tok"
           zone="Australia/Brisbane"
         />

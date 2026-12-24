@@ -650,8 +650,31 @@ a reward, a budget or a funding split.
 - Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
   the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
   opt-ins; the dialog says so before saving.
-- Left for the next parts: New promotion, Edit, Duplicate and Generate more codes (PR 0.4), Approve
-  and Reject with the review queue (PR 0.5). Their places are marked in the code.
+- Left for the next part: New promotion, Edit, Duplicate and Generate more codes (PR 0.4). Their
+  places are marked in the code.
+
+## Review queue of seller promotions (marketing plan PR 0.5, 2026-12-24)
+
+- Panel: Catalogue requests › Promotions (`/review?type=promotion`, `apps/admin/src/promotions/review`),
+  for `promotions.promotion.manage` (no new permission). The tab shows only where promotions are on:
+  the count route answers 404 while they are off. The same review panel opens from the row menu of
+  Marketing › Promotions and from the page of a promotion, through `openReviewId`.
+- Super list routes, read only: `GET promotions/admin/reviews/list`, `/list/counts`, `/list/export`
+  (`review-list-flow.ts`); one entry with its products and the seller's history:
+  `GET promotions/admin/reviews/:id`. Saved filters: list key `admin.promotions.reviews`.
+- **Rejection reason.** `PUT promotions/admin/reviews/:id` with `REJECT` takes `rejectionReason`
+  (`MISLEADING`, `DISCOUNT_TOO_HIGH`, `WRONG_PRODUCTS`, `NAME_OR_TEXT`, `OTHER`) and
+  `rejectionNote` (500 characters at most, required with `OTHER`). Both are stored on the review
+  entry (migration `20261225110000`), answered to managers and on the seller's own list (the
+  seller's page shows them in PR 0.6). The audit record holds the reason, never the note.
+- A decision is made on the version the admin saw (`promotionVersion`): when the seller changed the
+  promotion meanwhile nothing is decided and the panel asks to reload. A rejected promotion never
+  comes back; the dialog says so. Pause keeps the entry open.
+- Bulk Approve sends one request for each ticked row of the page, each on the version the list
+  showed, and names the ones that were not approved. Reject is one at a time, because the seller is
+  told why.
+- Not shown yet: the products' prices before and after, and how long the price before was charged
+  (`FE-20261224-promotion-review-product-prices`). Work queue and dashboard counts are PR 0.8.
 
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
 

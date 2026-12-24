@@ -34,6 +34,7 @@ import {
 
 export type PromotionDialog =
   | { readonly kind: 'pause' | 'resume'; readonly promotion: PromotionTarget }
+  | { readonly kind: 'review'; readonly reviewId: string }
   | { readonly kind: 'budget'; readonly promotion: BudgetTarget }
   | { readonly kind: 'bulk-pause'; readonly promotions: readonly PromotionTarget[] };
 
@@ -59,8 +60,9 @@ const HIDDEN_AT_FIRST: ReadonlySet<string> = new Set(['created']);
  * count, search by name or code, filters with chips, sort, column picker, saved personal and
  * shared filters, row selection with the bulk Pause, export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone layout. A viewer
- * sees no money, no review tab and no commands. Edit and Duplicate join the row menu with the form
- * (PR 0.4), Review with the review queue (PR 0.5).
+ * sees no money, no review tab and no commands. Review… opens the review panel of a seller's
+ * promotion that waits for a decision (PR 0.5). Edit and Duplicate join the row menu with the form
+ * (PR 0.4).
  */
 export function PromotionsList({
   paging,
@@ -99,13 +101,20 @@ export function PromotionsList({
   const rowActions = useCallback(
     (row: PromotionRow): readonly MenuItem[] => {
       const items: MenuItem[] = [];
-      const { seller, money } = row;
+      const { seller, money, openReviewId } = row;
       if (manager) {
         items.push({
           id: 'view',
           label: tl('actions.view'),
           onSelect: () => router.push(promotionHref(row.id)),
         });
+        if (openReviewId !== null) {
+          items.push({
+            id: 'review',
+            label: tl('actions.review'),
+            onSelect: () => onOpen({ kind: 'review', reviewId: openReviewId }),
+          });
+        }
         if (canPause(row.status)) {
           items.push({
             id: 'pause',

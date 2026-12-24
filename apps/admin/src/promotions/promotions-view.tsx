@@ -2,7 +2,7 @@
 
 import { Banner, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import {
   PromotionBudgetDialog,
@@ -10,6 +10,7 @@ import {
   PromotionConfirmDialog,
 } from './promotion-dialogs.tsx';
 import { PromotionsList, type PromotionDialog } from './promotions-list.tsx';
+import { PromotionReviewPanel } from './review/review-panel.tsx';
 import type { PromotionCounts } from './types.ts';
 
 /**
@@ -20,6 +21,7 @@ import type { PromotionCounts } from './types.ts';
 export function PromotionsView({
   manager,
   canOpenSellers,
+  canOpenProducts,
   csrfToken,
   paging,
   accountId,
@@ -28,6 +30,8 @@ export function PromotionsView({
 }: {
   readonly manager: boolean;
   readonly canOpenSellers: boolean;
+  /** Holds `catalog.product.view`. */
+  readonly canOpenProducts: boolean;
   readonly csrfToken: string;
   readonly paging: ListPagingMode;
   readonly accountId: string;
@@ -38,8 +42,8 @@ export function PromotionsView({
   const [dialog, setDialog] = useState<PromotionDialog | null>(null);
   const [counts, setCounts] = useState<PromotionCounts | null>(null);
   const [refresh, setRefresh] = useState(0);
-  const close = () => setDialog(null);
-  const reload = () => setRefresh((value) => value + 1);
+  const close = useCallback(() => setDialog(null), []);
+  const reload = useCallback(() => setRefresh((value) => value + 1), []);
   const warnings = counts?.budgetWarnings ?? 0;
 
   return (
@@ -62,7 +66,7 @@ export function PromotionsView({
         onCounts={setCounts}
         refreshKey={refresh}
         dialogs={
-          dialog === null ? null : dialog.kind === 'bulk-pause' ? (
+          dialog === null || dialog.kind === 'review' ? null : dialog.kind === 'bulk-pause' ? (
             <PromotionBulkPauseDialog
               promotions={dialog.promotions}
               csrfToken={csrfToken}
@@ -96,6 +100,14 @@ export function PromotionsView({
             />
           )
         }
+      />
+      <PromotionReviewPanel
+        reviewId={dialog?.kind === 'review' ? dialog.reviewId : null}
+        csrfToken={csrfToken}
+        zone={zone}
+        gates={{ sellers: canOpenSellers, products: canOpenProducts }}
+        onClose={close}
+        onChanged={reload}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PROMOTIONS_SETTINGS_VIEW, SELLERS_VIEW } from '../../../src/promotions-settings/types.ts';
+import { VIEW_PERMISSION } from '../../../src/catalog/types.ts';
 import { PromotionsView } from '../../../src/promotions/promotions-view.tsx';
 import {
   PROMOTIONS_LIST_PATH,
@@ -67,6 +68,7 @@ export default async function PromotionsPage() {
     <PromotionsView
       manager={permissionKeys.includes(PROMOTIONS_MANAGE)}
       canOpenSellers={permissionKeys.includes(SELLERS_VIEW)}
+      canOpenProducts={permissionKeys.includes(VIEW_PERMISSION)}
       csrfToken={csrfToken}
       paging={mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next'}
       accountId={accountId}

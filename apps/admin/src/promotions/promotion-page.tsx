@@ -23,6 +23,8 @@ import { PromotionBudgetDialog, PromotionConfirmDialog } from './promotion-dialo
 import { BudgetBar, PromotionStatusBadges, useOwnerName } from './promotion-labels.tsx';
 import { ruleRows, ruleSentences, type RuleWords } from './promotion-rule.ts';
 import { PromotionCodes, PromotionCredits, PromotionSellers } from './promotion-tabs.tsx';
+import { useRejectionLabel } from './review/review-labels.tsx';
+import { PromotionReviewPanel } from './review/review-panel.tsx';
 import {
   PROMOTIONS_HREF,
   canChangeBudget,
@@ -51,6 +53,7 @@ export function promotionTabs(promotion: Pick<PromotionDetail, 'type'>): readonl
 
 export interface PromotionPageGates {
   readonly sellers: boolean;
+  readonly products: boolean;
   readonly customers: boolean;
   readonly orders: boolean;
 }
@@ -58,9 +61,9 @@ export interface PromotionPageGates {
 /**
  * One promotion for a manager (marketing plan PR 0.3): what it does in plain words, how often it
  * was used and who paid, its budget with the warning near its end, its dates, and tabs for its
- * codes, credits, sellers and history. Pause, Resume and Change budget… are here; Edit and
- * Duplicate join the title row with the form (PR 0.4), Approve and Reject with the review queue
- * (PR 0.5).
+ * codes, credits, sellers and history. Pause, Resume and Change budget… are here, and Review…
+ * while a seller's promotion waits for a decision (PR 0.5); Edit and Duplicate join the title row
+ * with the form (PR 0.4).
  */
 export function PromotionPage({
   initial,
@@ -81,15 +84,25 @@ export function PromotionPage({
   const tr = useTranslations('promotions.rule');
   const locale = useLocale();
   const ownerName = useOwnerName();
+  const rejectionLabel = useRejectionLabel();
   const [promotion, setPromotion] = useState(initial);
   const tabs = promotionTabs(promotion);
   const [tab, setTab] = useState<PromotionTab>(
     tabs.find((candidate) => candidate === initialTab) ?? 'overview',
   );
-  const [dialog, setDialog] = useState<'pause' | 'resume' | 'budget' | null>(null);
+  const [dialog, setDialog] = useState<'pause' | 'resume' | 'budget' | 'review' | null>(null);
   const [version, setVersion] = useState(0);
   const [stale, setStale] = useState(false);
-  const { currency, displayStatus, budgetMinor, budgetUse, usage, seller } = promotion;
+  const {
+    currency,
+    displayStatus,
+    budgetMinor,
+    budgetUse,
+    usage,
+    seller,
+    openReviewId,
+    rejection,
+  } = promotion;
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
@@ -231,6 +244,9 @@ export function PromotionPage({
             {canResume(displayStatus) ? (
               <Button onClick={() => setDialog('resume')}>{td('resume')}</Button>
             ) : null}
+            {openReviewId === null ? null : (
+              <Button onClick={() => setDialog('review')}>{td('review')}</Button>
+            )}
           </>
         }
       />
@@ -242,6 +258,18 @@ export function PromotionPage({
         })}
       </p>
       {stale ? <Banner tone="attention">{td('stale')}</Banner> : null}
+      {rejection === null ? null : (
+        <Banner
+          tone="critical"
+          title={td('rejected', { reason: rejectionLabel(rejection.reason) })}
+        >
+          {rejection.note === null ? (
+            td('rejected-no-note')
+          ) : (
+            <span className="wrap-anywhere">{td('rejected-note', { note: rejection.note })}</span>
+          )}
+        </Banner>
+      )}
       {promotion.testMode ? <Banner tone="info">{td('test-mode')}</Banner> : null}
       {displayStatus === 'BUDGET_USED_UP' ? (
         <Banner tone="attention">{td('budget-gone')}</Banner>
@@ -303,7 +331,7 @@ export function PromotionPage({
           onStale={() => void refresh()}
           onDone={() => done('budget')}
         />
-      ) : dialog === null ? null : (
+      ) : dialog === null || dialog === 'review' ? null : (
         <PromotionConfirmDialog
           kind={dialog}
           promotion={target}
@@ -313,6 +341,14 @@ export function PromotionPage({
           onDone={() => done(dialog)}
         />
       )}
+      <PromotionReviewPanel
+        reviewId={dialog === 'review' ? openReviewId : null}
+        csrfToken={csrfToken}
+        zone={zone}
+        gates={{ sellers: gates.sellers, products: gates.products }}
+        onClose={close}
+        onChanged={() => void refresh()}
+      />
     </div>
   );
 }
