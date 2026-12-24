@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261223-popup-top-bar-center-phone",
+  "area": "storefront",
+  "title": "Center a top bar's text on phones",
+  "desc": "Alignment of a top bar (Center or Start) changes the bar from 700px up. On a phone the text always stands at the start, because it wraps to two lines beside the button and the close button. If Center is wanted there too, design the two-line centred layout first.",
+  "src": "Popup upgrade PR 3.1, 23 Dec 2026; docs/modules/storefront/storefront.md",
+  "date": "2026-12-23",
+  "trig": "When the owner asks for a centred top bar on phones",
+  "prio": "پایین",
+  "status": "موکول"
+}

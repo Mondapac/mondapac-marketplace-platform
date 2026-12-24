@@ -29,6 +29,13 @@ import {
 export const POPUP_FORMATS = ['modal', 'top-bar'] as const;
 export type PopupFormat = (typeof POPUP_FORMATS)[number];
 
+/**
+ * Where the text of a top bar stands: in the middle, or at the start of the line (right in Persian
+ * and Arabic, left in English). A modal has one layout, so it is always `center`.
+ */
+export const POPUP_ALIGNMENTS = ['center', 'start'] as const;
+export type PopupAlignment = (typeof POPUP_ALIGNMENTS)[number];
+
 export const HEADLINE_MAX = 60;
 export const BODY_MAX = 160;
 export const CTA_MAX = 24;
@@ -59,6 +66,7 @@ export const CTA_PATH_ROOTS: readonly string[] = [
   'p',
   's',
   'l',
+  'help',
 ];
 
 export function ctaPathAllowed(value: string): boolean {
@@ -79,6 +87,8 @@ export interface PopupContent {
   readonly image: SlideImage | null;
   /** The offer the popup advertises: its terms line is built from the offer itself; null: none. */
   readonly offer: PopupOfferRef | null;
+  /** Of a top bar; left out of stored content while it is `center`. */
+  readonly alignment: PopupAlignment;
 }
 
 /**
@@ -196,6 +206,7 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       'dismissLabel',
       'image',
       'offer',
+      'alignment',
     ])
   ) {
     return null;
@@ -218,10 +229,22 @@ function parseContent(problems: Problems, path: string, value: unknown): PopupCo
       ? null
       : parseImage(problems, at(path, 'image'), value.image);
   const offer = parseOffer(problems, at(path, 'offer'), value.offer);
-  if (problems.length > before || headline === null || ctaLabel === null || ctaPath === null) {
+  const alignment = oneOf(
+    problems,
+    at(path, 'alignment'),
+    value.alignment ?? 'center',
+    POPUP_ALIGNMENTS,
+  );
+  if (
+    problems.length > before ||
+    headline === null ||
+    ctaLabel === null ||
+    ctaPath === null ||
+    alignment === null
+  ) {
     return null;
   }
-  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image, offer };
+  return { eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image, offer, alignment };
 }
 
 function parsePages(problems: Problems, path: string, value: unknown): PopupPage[] | null {
@@ -364,6 +387,13 @@ export function parseDraft(
   if (fixedFormat !== null && isRecord(body.content) && body.content.offer === undefined) {
     problem(problems, 'content.offer', 'required');
   }
+  // The same for a top bar's alignment: a change that does not name it would put it back to center.
+  if (format === 'top-bar' && fixedFormat !== null && isRecord(body.content)) {
+    if (body.content.alignment === undefined) problem(problems, 'content.alignment', 'required');
+  }
+  if (format === 'modal' && content !== null && content.alignment !== 'center') {
+    problem(problems, 'content.alignment', 'not-allowed-here');
+  }
   const targeting = parseTargeting(problems, 'targeting', body.targeting);
   const timing = parseTiming(problems, 'timing', body.timing ?? {});
   const priority =
@@ -404,9 +434,17 @@ export function parseDraft(
 
 export const parseNewPopup = (body: unknown): Parsed<PopupDraftInput> => parseDraft(body, null);
 
-/** The stored forms (jsonb): an absent optional field is left out, not stored as null. */
-export const storedContent = (content: PopupContent): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null));
+/**
+ * The stored forms (jsonb): an absent optional field is left out, not stored as null, and so is the
+ * default alignment (a release from before that field can then still read the popup).
+ */
+export const storedContent = ({
+  alignment,
+  ...content
+}: PopupContent): Record<string, unknown> => ({
+  ...Object.fromEntries(Object.entries(content).filter(([, value]) => value !== null)),
+  ...(alignment === 'center' ? {} : { alignment }),
+});
 export const storedTargeting = (targeting: PopupTargeting): Record<string, unknown> => ({
   audience: targeting.audience,
   devices: targeting.devices,

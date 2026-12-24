@@ -5,10 +5,12 @@ on:
     branches: [main]
   pull_request:
 
-# A newer push to a pull request cancels its older run. On main every commit gets its own group
-# and is never cancelled, so each merge gets a CI verdict of its own.
+# A newer push to a pull request cancels its older run. All pushes to main share one group (owner
+# decision 2026-12-23, CI capacity): the run in progress always finishes, and of the runs waiting
+# behind it GitHub keeps only the newest. A merge in between shows a cancelled run, which is not a
+# failure: the next run on main covers its changes.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -30,7 +32,7 @@ jobs:
             hosted_markets: AU
         # ADR-0021 decision 2, as amended on 2026-11-20: a pull request runs the .nvmrc version
         # only; a push to main runs both the exact minimum of `engines` (24.20.0) and .nvmrc, so
-        # every merge is still tested on the minimum. This halves the jobs of each pull request
+        # what is on main is still tested on the minimum. This halves the jobs of each pull request
         # run (16 to 8); the account runs at most 20 jobs at once. Raise the number together
         # with package.json `engines` (ADR-0021 decision 3).
         node: ${{ fromJSON(github.event_name == 'pull_request' && '[{"label":".nvmrc","version-file":".nvmrc"}]' || '[{"label":"minimum","version":"24.20.0"},{"label":".nvmrc","version-file":".nvmrc"}]') }}

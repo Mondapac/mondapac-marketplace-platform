@@ -389,13 +389,18 @@ export async function readSliderEntries(
             market,
             sliders.map((slider) => slider.id),
           ),
+          tall: await tallPictures(
+            deps,
+            market,
+            rows.map(({ slider, published }) => (slider.pausedAt === null ? published : null)),
+          ),
           pages: await targetPageFacts(deps, market, targets),
         });
       },
       { readOnly: true },
     );
     if (!read.ok) return err({ code: 'access.unavailable' });
-    const { rows, targets, off, shownOn, pages } = read.value;
+    const { rows, targets, off, shownOn, tall, pages } = read.value;
     const [owners, names, offers] = await Promise.all([
       ownerFacts(deps, context, targets),
       namesOf(
@@ -443,6 +448,7 @@ export async function readSliderEntries(
             off: slidesOff,
             links,
             offers: offerStates,
+            tall,
             now,
             zone,
           }).length,
@@ -515,13 +521,14 @@ export async function viewSlider(
           targets,
           off: (await deps.sliders.slidesOff(market, [id])).get(id) ?? NONE_OFF,
           shownOnPage: (await deps.sliders.shownOnPages(market, [id])).has(id),
+          tall: await tallPictures(deps, market, [live?.document ?? null]),
           pages: await targetPageFacts(deps, market, targets),
         });
       },
       { readOnly: true },
     );
     if (!read.ok) return read;
-    const { slider, latest, published, live, document, targets, off, shownOnPage, pages } =
+    const { slider, latest, published, live, document, targets, off, shownOnPage, tall, pages } =
       read.value;
     const draftBy = latest?.changedBy ?? slider.updatedBy;
     const submitted = isSubmitted(slider) ? slider : null;
@@ -578,6 +585,7 @@ export async function viewSlider(
         off,
         links: shownLinks,
         offers: offerStates,
+        tall,
         now,
         zone,
       }),
@@ -878,6 +886,25 @@ const draftOf = (
 
 /** A draft leaves room for the version its publish appends. */
 const draftFits = (version: number): boolean => version < SLIDER_LIMITS.versions;
+
+/**
+ * The main pictures of these documents whose upload has its own tall size (a slide moved from the
+ * old slides may), by ref: a phone shows that, so the slide needs no phone picture. Read in a unit.
+ */
+export async function tallPictures(
+  deps: Pick<SliderDependencies, 'slideImages'>,
+  market: CallContext['market'],
+  documents: readonly (SliderDocument | null)[],
+): Promise<ReadonlySet<string>> {
+  const ids = documents.flatMap((document) =>
+    (document?.slides ?? []).flatMap(({ picture }) =>
+      picture === null || picture.phone !== null ? [] : (libraryImageOf(picture.ref) ?? []),
+    ),
+  );
+  if (ids.length === 0) return new Set();
+  const found = await deps.slideImages.existing(market, [...new Set(ids)]);
+  return new Set([...found].filter(([, { hasMobile }]) => hasMobile).map(([id]) => id));
+}
 
 /** `{ expectedVersion }` and nothing else, or its problems. */
 function onlyExpected(input: unknown): Result<number, SliderFailure> {

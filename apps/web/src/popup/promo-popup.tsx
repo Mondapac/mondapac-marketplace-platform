@@ -325,7 +325,12 @@ export function PopupFrame({
 
   if (!modal) {
     return (
-      <section className="pu-bar" aria-label={t('region')} ref={bar}>
+      <section
+        className="pu-bar"
+        data-align={view.alignment ?? 'center'}
+        aria-label={t('region')}
+        ref={bar}
+      >
         <div className="pu-line">
           {offerBadge}
           {headline}

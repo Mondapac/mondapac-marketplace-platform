@@ -259,6 +259,7 @@ export type SliderUpkeepDependencies = Pick<
   | 'outbox'
   | 'pageTranslations'
   | 'siteOffers'
+  | 'slideImages'
   | 'zones'
 >;
 

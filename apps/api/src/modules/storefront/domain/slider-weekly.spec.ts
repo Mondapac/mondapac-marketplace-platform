@@ -231,6 +231,7 @@ describe.each([
         shown: true,
         off: none,
         links: noLinks,
+        tall: none,
         now: local(23, '10:00'),
         zone,
       }),

@@ -329,6 +329,26 @@ describe.each([
       run(ViewPublishedStorefrontPopup, context, { page: 'home', device: 'desktop', ...query }),
     );
 
+  it('keeps where a top bar stands, from the draft to the buyer', async () => {
+    const bar = (alignment?: string) => ({
+      format: 'top-bar',
+      content: { ...body().content, ...(alignment === undefined ? {} : { alignment }) },
+    });
+    const popup = await live(bar('start'));
+    expect(popup.live?.content?.alignment).toBe('start');
+    expect((await ask()).popup).toMatchObject({ format: 'top-bar', alignment: 'start' });
+    // A change that does not name it is refused; it never slips back to the middle.
+    const put = (content: Record<string, unknown>) =>
+      run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change(content) });
+    expect(await errorOf(put(bar()))).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'content.alignment', code: 'required' }],
+    });
+    expect((await value<PopupDetailView>(put(bar('center')))).draft?.content?.alignment).toBe(
+      'center',
+    );
+  });
+
   describe('the public read under failure and repetition', () => {
     it('answers no popup, uncached, when the read fails', async () => {
       await live();

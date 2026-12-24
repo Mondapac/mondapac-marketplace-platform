@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { isReadyPicture } from './ready-pictures.ts';
 import { objectPosition } from './slide-crop.ts';
 import type { SliderTools } from './slider-tools.ts';
 import type { Slide, SlideBackground, SliderDisplay, TextSide } from './slider-types.ts';
@@ -62,6 +61,7 @@ export function SlideFrame({
   const phone = device === 'phone';
   // A phone shows the slide's phone picture when it has one; every picture keeps its point in view.
   const own = phone && picture !== null ? picture.phone : null;
+  // Every picture fills its place and is cut to it, a ready-made one too: the site does the same.
   const image = (className: string) =>
     picture === null ? null : (
       <img
@@ -71,9 +71,6 @@ export function SlideFrame({
         style={{ objectPosition: objectPosition(own === null ? picture.focus : own.focus) }}
       />
     );
-  // A ready-made picture is a square drawing on white: it is shown whole, never cut.
-  const whole = picture !== null && isReadyPicture(picture.ref);
-  const fit = whole ? 'object-contain' : 'object-cover';
   const frame = `relative w-full min-w-0 overflow-hidden rounded-lg border border-line ${FRAME[device][height]}`;
 
   if (style === 'picture-only') {
@@ -84,7 +81,7 @@ export function SlideFrame({
             {t('no-picture')}
           </p>
         ) : (
-          image(`absolute inset-0 size-full ${fit}`)
+          image('absolute inset-0 size-full object-cover')
         )}
         {slide.sponsored ? (
           <span className="absolute start-2 top-2 rounded-sm bg-surface px-1.5 py-0.5 text-xs text-fg">
@@ -131,7 +128,7 @@ export function SlideFrame({
   if (style === 'over') {
     return (
       <div className={`${frame} bg-showcase-admin text-on-showcase`}>
-        {image(`absolute inset-0 size-full ${fit}`)}
+        {image('absolute inset-0 size-full object-cover')}
         <span aria-hidden="true" className={`absolute inset-0 ${SHADE[textSide]}`} />
         <div
           className={`absolute inset-0 flex items-center ${phone ? 'p-4' : 'px-8 py-4'} ${PLACE[textSide]}`}
@@ -143,12 +140,8 @@ export function SlideFrame({
   }
 
   const pictureBox = (
-    <span
-      className={`relative min-w-0 overflow-hidden ${phone ? 'h-1/2 w-full' : 'h-full w-1/2'} ${
-        whole ? 'bg-showcase-card' : ''
-      }`}
-    >
-      {image(`absolute inset-0 size-full ${fit}`)}
+    <span className={`relative min-w-0 overflow-hidden ${phone ? 'h-1/2 w-full' : 'h-full w-1/2'}`}>
+      {image('absolute inset-0 size-full object-cover')}
     </span>
   );
   const centred = textSide === 'center';

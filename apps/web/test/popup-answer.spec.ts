@@ -110,6 +110,15 @@ describe('the popup answer', () => {
     expect(popupOf(answer(over), null)).toBeNull();
   });
 
+  it('reads where a top bar stands; anything else is the middle, and a modal has no choice', () => {
+    const alignmentOf = (patch: object) => popupOf({ ...base, ...patch }, null)?.alignment;
+    expect(alignmentOf({ format: 'top-bar', alignment: 'start' })).toBe('start');
+    expect(alignmentOf({ format: 'top-bar', alignment: 'center' })).toBeUndefined();
+    expect(alignmentOf({ format: 'top-bar' })).toBeUndefined();
+    expect(alignmentOf({ format: 'modal', alignment: 'start' })).toBeUndefined();
+    expect(popupOf({ ...base, format: 'top-bar', alignment: 'left' }, null)).not.toBeNull();
+  });
+
   it('keeps "never again" (rest null) and refuses an image off the media origin', () => {
     expect(popupOf(answer({ restDays: null }), null)).toMatchObject({ restDays: null });
     const image = {

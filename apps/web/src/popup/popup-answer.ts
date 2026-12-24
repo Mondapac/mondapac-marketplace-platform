@@ -22,6 +22,8 @@ export interface PopupView {
   readonly ctaLabel: string;
   readonly href: string;
   readonly dismissLabel?: string;
+  /** A top bar whose text stands at the start of the line; absent: in the middle. */
+  readonly alignment?: 'start';
   readonly image?: {
     readonly src: string;
     readonly alt: string;
@@ -71,6 +73,7 @@ const PATH_ROOTS = new Set([
   'p',
   's',
   'l',
+  'help',
 ]);
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -172,6 +175,8 @@ export function popupOf(raw: unknown, mediaOrigin: string | null): PopupView | n
     ctaLabel,
     href,
     ...(dismissLabel === undefined ? {} : { dismissLabel }),
+    // Only a look: any other value, or none from an older API, is the middle.
+    ...(raw.format === 'top-bar' && raw.alignment === 'start' ? { alignment: 'start' } : {}),
     ...(image === undefined ? {} : { image }),
     trigger: raw.trigger as PopupTriggerName,
     delaySeconds: delay,
