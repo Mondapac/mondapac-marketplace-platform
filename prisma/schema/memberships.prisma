@@ -109,6 +109,7 @@ model MembershipsProgram {
   memberSources      MembershipsMemberSource[]
   members            MembershipsMember[]
   memberChanges      MembershipsMemberChange[]
+  memberMoves        MembershipsMemberMove[]
 
   /// The foreign-key target of the plans.
   @@unique([marketId, id])
@@ -141,6 +142,7 @@ model MembershipsPlan {
   members            MembershipsMember[]
   changesFrom        MembershipsMemberChange[] @relation("changesFrom")
   changesTo          MembershipsMemberChange[] @relation("changesTo")
+  memberMoves        MembershipsMemberMove[]
 
   /// The foreign-key target of the versions.
   @@unique([marketId, id])
@@ -255,7 +257,7 @@ model MembershipsMemberSource {
   createdByAccountId String?                 @map("created_by_account_id") @db.Uuid
   /// When it stopped counting, with `ended_reason`; null while it is open.
   endedAt            DateTime?               @map("ended_at") @db.Timestamptz(6)
-  /// renewed, not-met, expired, refunded or replaced (CHECK).
+  /// renewed, not-met, expired, refunded, replaced or undone (CHECK).
   endedReason        String?                 @map("ended_reason") @db.VarChar(16)
   program            MembershipsProgram      @relation(fields: [marketId, programId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   plan               MembershipsPlan         @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -268,29 +270,107 @@ model MembershipsMemberSource {
 
 /// The plan of a member in a program as the last evaluation found it, with when to look again.
 model MembershipsMember {
-  marketId    String             @map("market_id") @db.VarChar(8)
-  tenantId    String             @map("tenant_id")
-  memberId    String             @map("member_id") @db.Uuid
-  programId   String             @map("program_id") @db.Uuid
+  marketId          String             @map("market_id") @db.VarChar(8)
+  tenantId          String             @map("tenant_id")
+  memberId          String             @map("member_id") @db.Uuid
+  programId         String             @map("program_id") @db.Uuid
   /// Null, with `source_kind` and `plan_since`, when the member is on no plan of the program.
-  planId      String?            @map("plan_id") @db.Uuid
+  planId            String?            @map("plan_id") @db.Uuid
   /// What gives the plan: a kind of source, or default (CHECK).
-  sourceKind  String?            @map("source_kind") @db.VarChar(16)
-  planSince   DateTime?          @map("plan_since") @db.Timestamptz(6)
+  sourceKind        String?            @map("source_kind") @db.VarChar(16)
+  planSince         DateTime?          @map("plan_since") @db.Timestamptz(6)
   /// When the plan ends if nothing else happens; null for no end.
-  until       DateTime?          @db.Timestamptz(6)
+  until             DateTime?          @db.Timestamptz(6)
   /// When time alone may change the plan; null for never.
-  reviewAt    DateTime?          @map("review_at") @db.Timestamptz(6)
-  evaluatedAt DateTime           @map("evaluated_at") @db.Timestamptz(6)
+  reviewAt          DateTime?          @map("review_at") @db.Timestamptz(6)
+  evaluatedAt       DateTime           @map("evaluated_at") @db.Timestamptz(6)
   /// 1 when first evaluated, +1 for each write of the member's rows.
-  version     Int
-  program     MembershipsProgram @relation(fields: [marketId, programId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
-  plan        MembershipsPlan?   @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  version           Int
+  /// An admin stopped the program for this buyer: no plan until it is taken back. With who and why
+  /// (1 to 500 trimmed characters), or all three null (CHECK).
+  pausedAt          DateTime?          @map("paused_at") @db.Timestamptz(6)
+  pausedByAccountId String?            @map("paused_by_account_id") @db.Uuid
+  pauseReason       String?            @map("pause_reason")
+  /// What the buyer bought in the last `spend_days` days, as the last evaluation read it, so the
+  /// Members list can sort and filter by it. All three null before the first (CHECK).
+  spendMinor        BigInt?            @map("spend_minor")
+  spendOrders       Int?               @map("spend_orders")
+  spendDays         Int?               @map("spend_days") @db.SmallInt
+  program           MembershipsProgram @relation(fields: [marketId, programId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan              MembershipsPlan?   @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, memberId, programId])
   @@index([marketId, reviewAt])
   @@index([marketId, programId, evaluatedAt])
+  /// The Members list: its default order, and its "ends soon" view.
+  @@index([marketId, planSince])
+  @@index([marketId, until])
   @@map("members")
+  @@schema("memberships")
+}
+
+/// How many members an admin gave a plan on one day of the Market's zone, by grants and bulk moves
+/// together. The row is the lock that keeps two requests at once under the daily limit.
+model MembershipsGrantDay {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  tenantId       String   @map("tenant_id")
+  adminAccountId String   @map("admin_account_id") @db.Uuid
+  day            DateTime @db.Date
+  members        Int
+
+  @@id([marketId, adminAccountId, day])
+  @@map("grant_days")
+  @@schema("memberships")
+}
+
+/// A bulk move: several buyers put on one plan at once, undone at once. Never deleted.
+model MembershipsMemberMove {
+  /// UUIDv7; the audit target id.
+  id                String                      @id @db.Uuid
+  marketId          String                      @map("market_id") @db.VarChar(8)
+  tenantId          String                      @map("tenant_id")
+  programId         String                      @map("program_id") @db.Uuid
+  planId            String                      @map("plan_id") @db.Uuid
+  /// The end of every grant of the move.
+  endsAt            DateTime                    @map("ends_at") @db.Timestamptz(6)
+  /// 1 to 500 trimmed characters (CHECK).
+  reason            String
+  /// How many members it moved.
+  members           Int
+  movedAt           DateTime                    @map("moved_at") @db.Timestamptz(6)
+  /// The admin who made it, or who approved the request below.
+  movedByAccountId  String                      @map("moved_by_account_id") @db.Uuid
+  /// The System request whose approval made it; null within the daily limit.
+  systemRequestId   String?                     @map("system_request_id") @db.Uuid
+  /// Both or neither (CHECK).
+  undoneAt          DateTime?                   @map("undone_at") @db.Timestamptz(6)
+  undoneByAccountId String?                     @map("undone_by_account_id") @db.Uuid
+  program           MembershipsProgram          @relation(fields: [marketId, programId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan              MembershipsPlan             @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  items             MembershipsMemberMoveItem[]
+
+  /// The foreign-key target of the items.
+  @@unique([marketId, id])
+  @@index([marketId, movedAt])
+  @@map("member_moves")
+  @@schema("memberships")
+}
+
+/// One member of a bulk move, with the grant it got and the one that grant replaced: what an undo
+/// ends and gives back. Goes with the buyer's account.
+model MembershipsMemberMoveItem {
+  marketId         String                @map("market_id") @db.VarChar(8)
+  tenantId         String                @map("tenant_id")
+  moveId           String                @map("move_id") @db.Uuid
+  memberId         String                @map("member_id") @db.Uuid
+  /// `member_sources` rows; no foreign key, because account erasure deletes both.
+  sourceId         String                @map("source_id") @db.Uuid
+  replacedSourceId String?               @map("replaced_source_id") @db.Uuid
+  move             MembershipsMemberMove @relation(fields: [marketId, moveId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, moveId, memberId])
+  @@index([marketId, memberId])
+  @@map("member_move_items")
   @@schema("memberships")
 }
 

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-delivery-paid-by-us",
+  "area": "users",
+  "title": "Free deliveries and what we paid for them on the Members list",
+  "desc": "The design's column Free deliveries and the tile Delivery paid by us need the delivery benefit, which is phase 2.",
+  "src": "Membership build PR 1.2 (Members list, 24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "membership phase 2 (free delivery)",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -213,6 +213,82 @@ export const PlanDraftSaved = defineAuditAction({
   after: { revision: auditField.integer() },
 });
 
+/** The audit target type of one member; the target id is the buyer's account id. */
+export const MEMBER_TARGET = 'memberships.member';
+
+/** An admin gave one buyer a plan until `endsAt` (with a fresh two-step code; the reason is on the row). */
+export const MemberGranted = defineAuditAction({
+  action: 'memberships.member.granted',
+  targetType: MEMBER_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { planId: auditField.optional(auditField.id()) },
+  after: {
+    programId: auditField.id(),
+    planId: auditField.id(),
+    endsAt: auditField.instant(),
+  },
+});
+
+/** An admin stopped the program for one buyer; the reason is on the row. */
+export const MemberPaused = defineAuditAction({
+  action: 'memberships.member.paused',
+  targetType: MEMBER_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  before: { planId: auditField.optional(auditField.id()) },
+  after: { programId: auditField.id() },
+});
+
+/** An admin took a pause back (with a fresh two-step code). */
+export const MemberResumed = defineAuditAction({
+  action: 'memberships.member.resumed',
+  targetType: MEMBER_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { programId: auditField.id() },
+});
+
+/** The audit target type of a bulk move; the target id is the move's id. */
+export const MOVE_TARGET = 'memberships.member-move';
+
+/** An admin put several buyers on a plan at once, or approved another admin's request to. */
+export const MembersMoved = defineAuditAction({
+  action: 'memberships.members.moved',
+  targetType: MOVE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    programId: auditField.id(),
+    planId: auditField.id(),
+    endsAt: auditField.instant(),
+    members: auditField.integer(),
+    requestId: auditField.optional(auditField.id()),
+  },
+});
+
+/** An admin took a bulk move back; `members` counts those still on it, the others were left alone. */
+export const MembersMoveUndone = defineAuditAction({
+  action: 'memberships.members.move-undone',
+  targetType: MOVE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: { members: auditField.integer(), left: auditField.integer() },
+});
+
+/** An admin took the Members list out as a file (with a fresh two-step code). */
+export const MembersExported = defineAuditAction({
+  action: 'memberships.members.exported',
+  targetType: 'memberships.member-export',
+  targetId: auditField.enumOf(['members-export']),
+  actors: ['authenticated'],
+  after: {
+    format: auditField.enumOf(['csv', 'xlsx']),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['rows', 'filter']),
+  },
+});
+
 export const MEMBERSHIPS_AUDIT_ACTIONS = [
   PlanEntitlementChanged,
   PlanPhotoStudioChanged,
@@ -227,4 +303,10 @@ export const MEMBERSHIPS_AUDIT_ACTIONS = [
   ProgramCreated,
   PlanCreated,
   PlanDraftSaved,
+  MemberGranted,
+  MemberPaused,
+  MemberResumed,
+  MembersMoved,
+  MembersMoveUndone,
+  MembersExported,
 ] as const;

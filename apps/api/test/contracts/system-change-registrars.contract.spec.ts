@@ -43,6 +43,7 @@ const REGISTERING_MODULES: readonly (readonly [string, string])[] = [
   ['certification', 'certification'],
   ['commission-payouts', 'money'],
   ['identity', 'people'],
+  ['memberships', 'money'],
   ['settings', 'marketplace'],
   ['shipping', 'delivery'],
   // system-requests owns only review-policy, which the facade never takes: an impostor of it
@@ -106,6 +107,13 @@ const REGISTERED_KINDS: readonly (readonly [string, string, string, string, stri
     'people',
     'approval',
     ['identity.platform-role.delete'],
+  ],
+  [
+    'memberships.member-move',
+    'memberships',
+    'money',
+    'approval',
+    ['memberships.member.view', 'memberships.member.grant'],
   ],
   ['settings.market-setting', 'settings', 'marketplace', 'review', null],
   ['shipping.delivery-settings', 'shipping', 'delivery', 'review', null],

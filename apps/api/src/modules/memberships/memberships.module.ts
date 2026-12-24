@@ -8,14 +8,27 @@ import {
   USE_CASE_GATE,
   type UseCaseGate,
 } from '../../platform/authz';
+import { SHEET_WRITER } from '../../platform/list-export';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { ListsModule, registerLists } from '../lists';
 import { SellersModule } from '../sellers';
+import { createSystemChangeRegistrar, SYSTEM_ACTION_PROPOSER } from '../system-requests';
 import type { CountingDependencies } from './application/counting/counting-dependencies';
+import {
+  MEMBER_MOVE_REVIEW_AREA,
+  MEMBER_MOVE_SUBJECT_KIND,
+} from './application/member-grants-flow';
+import { MemberMoveApplier } from './application/member-move-applier';
+import { MEMBERSHIPS_LISTS } from './application/member-list-definition';
+import { MEMBER_ROW_KEYS, type MembersDependencies } from './application/members-dependencies';
 import type { MembershipsDependencies } from './application/memberships-dependencies';
+import { BUYER_DIRECTORY, STORE_SEARCH } from './application/ports/member-directory';
+import { MEMBER_LIST_READER } from './application/ports/member-list.reader';
+import { MEMBER_MOVES_REPOSITORY } from './application/ports/member-moves.repository';
 import { MEMBERS_REPOSITORY } from './application/ports/members.repository';
 import { COUNTED_ORDERS_REPOSITORY } from './application/ports/counted-orders.repository';
 import { COUNTING_PEERS } from './application/ports/delivered-purchases';
@@ -29,6 +42,17 @@ import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use
 import { CountClubOrder } from './application/use-cases/count-club-order.use-case';
 import { EndOverride } from './application/use-cases/end-override.use-case';
 import { EvaluateBuyer } from './application/use-cases/evaluate-buyer.use-case';
+import { ExportMembers } from './application/use-cases/export-members.use-case';
+import { GrantMember } from './application/use-cases/grant-member.use-case';
+import { ListMemberMoves } from './application/use-cases/list-member-moves.use-case';
+import { ListMembers } from './application/use-cases/list-members.use-case';
+import { MoveMembers } from './application/use-cases/move-members.use-case';
+import { PauseMember } from './application/use-cases/pause-member.use-case';
+import { PreviewMemberMove } from './application/use-cases/preview-member-move.use-case';
+import { UndoMemberMove } from './application/use-cases/undo-member-move.use-case';
+import { ViewMember } from './application/use-cases/view-member.use-case';
+import { MemberGrantProbe } from './application/use-cases/member-grant-probe.use-case';
+import { PlanManageProbe } from './application/use-cases/plan-manage-probe.use-case';
 import { ForgetClubBuyer } from './application/use-cases/forget-club-buyer.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './application/use-cases/list-open-overrides.use-case';
@@ -56,7 +80,11 @@ import {
   type MembershipsPrivacyFacade,
 } from './contracts/memberships-privacy.facade';
 import { MEMBERSHIPS_FACADE } from './contracts/memberships.facade';
-import { MEMBERSHIPS_PERMISSIONS } from './contracts/permissions';
+import {
+  MEMBERSHIPS_MEMBER_GRANT,
+  MEMBERSHIPS_MEMBER_VIEW,
+  MEMBERSHIPS_PERMISSIONS,
+} from './contracts/permissions';
 import { MEMBERSHIPS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MEMBERSHIPS_AUDIT_ACTIONS } from './domain/audit';
 import { membershipsProviders } from './infrastructure/memberships-providers';
@@ -64,6 +92,7 @@ import { reviewMembersJob } from './presentation/jobs/review-members.job';
 import { seedBuyerClubJob } from './presentation/jobs/seed-buyer-club.job';
 import { seedSellerPlansJob } from './presentation/jobs/seed-seller-plans.job';
 import { AdminMembershipsController } from './presentation/memberships.controller';
+import { AdminMembersController } from './presentation/members.controller';
 import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
 
@@ -109,6 +138,45 @@ function countingUseCaseProvider<U>(
   };
 }
 
+/** The module's own registrar for System requests (never exported). */
+const MEMBERSHIPS_SYSTEM_CHANGES = createSystemChangeRegistrar('memberships');
+const MEMBER_MOVE_APPLIER = Symbol('MEMBERSHIPS_APPLIER:member-move');
+
+const MEMBER_PORTS: readonly [keyof MembersDependencies, InjectionToken][] = [
+  ['list', MEMBER_LIST_READER],
+  ['moves', MEMBER_MOVES_REPOSITORY],
+  ['buyers', BUYER_DIRECTORY],
+  ['storeSearch', STORE_SEARCH],
+  ['proposer', SYSTEM_ACTION_PROPOSER],
+  ['sheetWriter', SHEET_WRITER],
+];
+const MEMBER_TOKENS = [
+  MemberGrantProbe,
+  PlanManageProbe,
+  ...MEMBER_PORTS.map(([, token]) => token),
+  ...PORTS.map(([, token]) => token),
+];
+const memberPortsOf = (values: readonly unknown[]): MembersDependencies => {
+  const [grant, manage, ...ports] = values;
+  const [grantKey, manageKey] = MEMBER_ROW_KEYS;
+  return {
+    ...portsOf(ports.slice(MEMBER_PORTS.length)),
+    ...Object.fromEntries(MEMBER_PORTS.map(([name], index) => [name, ports[index]])),
+    probes: { [grantKey]: grant, [manageKey]: manage },
+  } as unknown as MembersDependencies;
+};
+
+/** The use cases of the Members list: the shared ports and the list's own. */
+function memberUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: MembersDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...MEMBER_TOKENS],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) => new type(gate, memberPortsOf(values)),
+  };
+}
+
 /** Every memberships use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   return {
@@ -125,12 +193,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * both sets of tables. Who is on a plan, and why, is decided by the evaluator over the member's ways
  * in (`domain/evaluation`); the buyer club is seeded as drafts and off. The plan an admin put a seller on and the admin overrides are rows, each
  * change audited. Other modules ask {@link MEMBERSHIPS_FACADE} "what is this seller entitled to";
- * the answer fails closed. memberships imports sellers only (store names). It publishes no events
+ * the answer fails closed. memberships imports sellers only (store names), and
+ * the shared kits lists and system-requests, which import no module of the business. It publishes no events
  * yet: nothing consumes a plan change in M1. Stripe billing, prices and commission by plan are M3.
  */
 @Module({
-  imports: [SellersModule],
-  controllers: [AdminMembershipsController, AdminPlanBuilderController],
+  imports: [SellersModule, ListsModule],
+  controllers: [AdminMembershipsController, AdminPlanBuilderController, AdminMembersController],
   providers: [
     PersistenceModule.auditWriterFor('memberships'),
     registerAuditActions('memberships', MEMBERSHIPS_AUDIT_ACTIONS),
@@ -200,6 +269,37 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           benefitsOf,
         }),
     },
+    ...[MemberGrantProbe, PlanManageProbe].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new type(gate),
+    })),
+    ...[
+      ListMembers,
+      ExportMembers,
+      ViewMember,
+      GrantMember,
+      PreviewMemberMove,
+      MoveMembers,
+      UndoMemberMove,
+      ListMemberMoves,
+      PauseMember,
+    ].map((type) =>
+      memberUseCaseProvider(type as new (gate: UseCaseGate, deps: MembersDependencies) => unknown),
+    ),
+    registerLists('memberships', MEMBERSHIPS_LISTS),
+    // A move over an admin's daily limit waits for a second admin (System requests).
+    {
+      provide: MEMBER_MOVE_APPLIER,
+      inject: MEMBER_TOKENS,
+      useFactory: (...values: unknown[]) => new MemberMoveApplier(memberPortsOf(values)),
+    },
+    MEMBERSHIPS_SYSTEM_CHANGES.applier(
+      MEMBER_MOVE_SUBJECT_KIND,
+      MEMBER_MOVE_REVIEW_AREA,
+      [MEMBERSHIPS_MEMBER_VIEW.key, MEMBERSHIPS_MEMBER_GRANT.key],
+      MEMBER_MOVE_APPLIER,
+    ),
     // The buyer club's order counting: runs whether or not the club is on.
     countingUseCaseProvider(CountClubOrder),
     countingUseCaseProvider(ReconcileClubOrders),
@@ -212,11 +312,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       }),
     },
   ],
-  // The peers and the two counting use cases only for `MembershipsOrderEventsModule`.
+  // The peers, the buyers' names and the two counting use cases only for `MembershipsOrderEventsModule`.
   exports: [
     MEMBERSHIPS_FACADE,
     MEMBERSHIPS_PRIVACY_FACADE,
     COUNTING_PEERS,
+    BUYER_DIRECTORY,
     CountClubOrder,
     ReconcileClubOrders,
   ],

@@ -12,6 +12,16 @@ export type MembershipsFailure =
   | { readonly code: 'memberships.override-open' }
   /** The override has already ended (early or at its end date). */
   | { readonly code: 'memberships.override-ended' }
+  /** The admin's grants of the day are used up and the Market has nobody to review more. */
+  | {
+      readonly code: 'memberships.grant-limit';
+      readonly limit: number;
+      readonly used: number;
+    }
+  /** The bulk move was undone already. */
+  | { readonly code: 'memberships.move-undone' }
+  /** More rows or members than one request may hold. */
+  | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number }
   /** sellers could not answer; nothing was written. */
   | { readonly code: 'memberships.unavailable' }
   | {

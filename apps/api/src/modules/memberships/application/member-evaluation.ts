@@ -3,11 +3,13 @@ import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kerne
 import type { PurchaseTotals } from '../domain/counting/purchase-totals';
 import type { Purchases } from '../domain/evaluation/conditions';
 import {
+  activityQuestion,
   decideMembership,
   questionKey,
   questionsOf,
   type Decision,
   type DecisionInput,
+  type EndReason,
   type Source,
 } from '../domain/evaluation/decide-membership';
 import { versionRules, type PlanRules } from '../domain/evaluation/plan-rules';
@@ -15,8 +17,10 @@ import { SELLER_PROGRAM_KEY } from '../domain/programs';
 import type { EvaluationDependencies } from './memberships-dependencies';
 import type { MembershipsFailure } from './memberships-failure';
 import type {
+  MemberActivity,
   MemberId,
   MemberKey,
+  MemberPause,
   MemberState,
   PlanChangeRecord,
   SourceRecord,
@@ -51,6 +55,8 @@ export interface MemberSnapshot extends ProgramPlans {
 export interface EvaluatedMember extends MemberSnapshot {
   readonly purchases: Purchases;
   readonly decision: Decision;
+  /** The purchases to show, as read now; null when they were not read. */
+  readonly activity: MemberActivity | null;
 }
 
 /** The programs of an audience with their plans, inside a unit. */
@@ -77,15 +83,29 @@ export async function programsOf(
 export async function snapshotOf(
   deps: EvaluationDependencies,
   market: MarketContext,
-  { program, plans }: ProgramPlans,
+  program: ProgramPlans,
   memberId: MemberId,
   now: Temporal.Instant,
 ): Promise<MemberSnapshot> {
-  const state = await deps.members.state(market, { programId: program.id, memberId });
+  const [snapshot] = await snapshotsOf(deps, market, program, [memberId], now);
+  return snapshot!;
+}
+
+/** Reads several members of a program, inside a unit; the answers in the order asked. */
+export async function snapshotsOf(
+  deps: EvaluationDependencies,
+  market: MarketContext,
+  { program, plans }: ProgramPlans,
+  memberIds: readonly MemberId[],
+  now: Temporal.Instant,
+): Promise<readonly MemberSnapshot[]> {
+  const states = await deps.members.states(market, program.id, memberIds);
   const held = new Map(
     (
       await deps.planBuilder.publishedVersions(market, [
-        ...new Set(state.sources.flatMap((source) => source.planVersionId ?? [])),
+        ...new Set(
+          states.flatMap((state) => state.sources.flatMap((source) => source.planVersionId ?? [])),
+        ),
       ])
     ).map((version) => [version.id as string, version]),
   );
@@ -99,17 +119,26 @@ export async function snapshotOf(
     retired: plan.retiredAt !== null,
     live: plan.live === null ? null : rulesOf(plan.live),
   }));
-  const sources: Source[] = state.sources.map((source) => {
-    const version = source.planVersionId === null ? undefined : held.get(source.planVersionId);
-    return { ...source, version: version === undefined ? null : rulesOf(version) };
+  return states.map((state) => {
+    const sources: Source[] = state.sources.map((source) => {
+      const version = source.planVersionId === null ? undefined : held.get(source.planVersionId);
+      return { ...source, version: version === undefined ? null : rulesOf(version) };
+    });
+    return {
+      program,
+      plans,
+      state,
+      held,
+      input: {
+        now,
+        zone: program.timeZone,
+        open: program.status === 'on',
+        paused: state.member?.pause != null,
+        plans: rules,
+        sources,
+      },
+    };
   });
-  return {
-    program,
-    plans,
-    state,
-    held,
-    input: { now, zone: program.timeZone, open: program.status === 'on', plans: rules, sources },
-  };
 }
 
 /** Reads the purchases the decision needs, outside any unit, and decides. */
@@ -135,7 +164,17 @@ export async function decide(
     }),
   );
   const purchases: Purchases = (question) => known.get(questionKey(question)) ?? null;
-  return { ...snapshot, purchases, decision: decideMembership(input, purchases) };
+  const shown = activityQuestion(input);
+  const bought = shown === null ? null : purchases(shown);
+  return {
+    ...snapshot,
+    purchases,
+    decision: decideMembership(input, purchases),
+    activity:
+      shown === null || bought === null
+        ? null
+        : { days: shown.days, spendMinor: bought.earned.spend, orders: bought.earned.orders },
+  };
 }
 
 interface Write {
@@ -146,16 +185,22 @@ interface Write {
   readonly add?: readonly SourceRecord[];
   /** Sources a grant takes the place of, already left out of the decision's sources. */
   readonly replace?: readonly SourceRecord[];
+  /** Why the replaced sources ended; `replaced` when left out. */
+  readonly replacedAs?: EndReason;
+  /** The pause from now on; the member's own when left out. */
+  readonly pause?: MemberPause | null;
+  /** The purchases read for this write; the stored ones stay when there are none. */
+  readonly activity?: MemberActivity | null;
 }
 
 /** Writes a decision inside the caller's unit; false when the member changed since it was read. */
-async function writeDecision(
+export async function writeDecision(
   deps: EvaluationDependencies,
   market: MarketContext,
   key: MemberKey,
   state: MemberState,
   decision: Decision,
-  { now, by, add = [], replace = [] }: Write,
+  { now, by, add = [], replace = [], replacedAs = 'replaced', ...write }: Write,
 ): Promise<boolean> {
   const before = state.member?.plan ?? null;
   const { effective, starts, ends } = decision;
@@ -177,6 +222,8 @@ async function writeDecision(
               since: before?.id === planId ? before.since : beganAt,
               until: effective.until,
             },
+      pause: write.pause === undefined ? (state.member?.pause ?? null) : write.pause,
+      activity: write.activity ?? state.member?.activity ?? null,
       reviewAt: decision.reviewAt,
       evaluatedAt: now,
       version: (state.member?.version ?? 0) + 1,
@@ -184,10 +231,7 @@ async function writeDecision(
     state.member?.version ?? null,
   );
   if (!saved) return false;
-  const endings = [
-    ...replace.map((source) => ({ source, at: now, reason: 'replaced' as const })),
-    ...ends,
-  ];
+  const endings = [...replace.map((source) => ({ source, at: now, reason: replacedAs })), ...ends];
   for (const { source, at, reason } of endings) {
     const ended = await deps.members.endSource(
       market,
@@ -268,7 +312,7 @@ export async function evaluateMember(
     );
     if (!read.ok) return read;
     const { state, input } = read.value;
-    const { decision } = await decide(deps, market, read.value);
+    const { decision, activity } = await decide(deps, market, read.value);
     // A program that is off takes nobody in, so it keeps no row of who only passed by.
     const stranger = state.member === null && state.sources.length === 0;
     if (stranger && (knownOnly || !input.open)) return ok(decision);
@@ -276,7 +320,7 @@ export async function evaluateMember(
     // number at once agree, instead of using up the attempts against each other.
     if (attempt > 0 && isRecorded(state, decision)) return ok(decision);
     const written = await deps.unitOfWork.run<Decision, MembershipsFailure>(market, async () =>
-      (await writeDecision(deps, market, key, state, decision, { now, by: null }))
+      (await writeDecision(deps, market, key, state, decision, { now, by: null, activity }))
         ? ok(decision)
         : err({ code: 'memberships.conflict' }),
     );
@@ -318,6 +362,46 @@ export async function evaluateBuyers(
   return failed;
 }
 
+/** The open grants by an admin; at most one (a partial unique index). */
+export const grantsOf = (state: MemberState): readonly SourceRecord[] =>
+  state.sources.filter((source) => source.kind === 'admin');
+
+/**
+ * What the member has with `grant` in place of its open grant (null: with none). The purchases are
+ * left unknown, which starts and ends nothing by conditions: that is for the next evaluation.
+ */
+export const decideWithGrant = ({ input }: MemberSnapshot, grant: SourceRecord | null): Decision =>
+  decideMembership(
+    {
+      ...input,
+      sources: [
+        ...input.sources.filter((source) => source.kind !== 'admin'),
+        // What an admin gives is always the live version.
+        ...(grant === null ? [] : [{ ...grant, version: null }]),
+      ],
+    },
+    () => null,
+  );
+
+/** Puts `grant` in the place of the member's open grant, in the caller's unit; false: read again. */
+export function writeGrant(
+  deps: EvaluationDependencies,
+  market: MarketContext,
+  snapshot: MemberSnapshot,
+  grant: SourceRecord | null,
+  { by, replacedAs = 'replaced' }: { by: Id<'Account'> | null; replacedAs?: EndReason },
+): Promise<boolean> {
+  const { program, state, input } = snapshot;
+  const key = { programId: program.id, memberId: state.memberId };
+  return writeDecision(deps, market, key, state, decideWithGrant(snapshot, grant), {
+    now: input.now,
+    by,
+    add: grant === null ? [] : [grant],
+    replace: grantsOf(state),
+    replacedAs,
+  });
+}
+
 /**
  * Puts a seller on the plan its `seller_plans` row names, in the caller's unit: the bridge while
  * that table lives. The caller reads `snapshot` before the row, so a change between the two reads is
@@ -333,11 +417,10 @@ export async function putSellerOnPlan(
   const { program, plans, state, input } = snapshot;
   const plan = plans.find((entry) => entry.key === row.planCode);
   if (plan === undefined) return 'skipped';
-  const replace = state.sources.filter((source) => source.kind === 'admin');
-  if (replace.some((source) => source.planId === plan.id)) return 'skipped';
-  const key = { programId: program.id, memberId: row.sellerId };
+  if (grantsOf(state).some((source) => source.planId === plan.id)) return 'skipped';
   const add: SourceRecord = {
-    ...key,
+    programId: program.id,
+    memberId: row.sellerId,
     id: deps.ids.next<'MembershipSource'>(),
     planId: plan.id,
     // A seller on a plan an admin chose always has what the plan gives now, as before.
@@ -349,18 +432,9 @@ export async function putSellerOnPlan(
     createdAt: input.now,
     createdBy: row.changedBy,
   };
-  const decision = decideMembership(
-    {
-      ...input,
-      sources: [
-        ...input.sources.filter((source) => source.kind !== 'admin'),
-        { ...add, version: null },
-      ],
-    },
-    () => null,
-  );
-  const write = { now: input.now, by: row.changedBy, add: [add], replace };
-  return (await writeDecision(deps, market, key, state, decision, write)) ? 'written' : 'conflict';
+  return (await writeGrant(deps, market, snapshot, add, { by: row.changedBy }))
+    ? 'written'
+    : 'conflict';
 }
 
 /** The seller program of the Market with its plans, inside a unit; null while it is not seeded. */

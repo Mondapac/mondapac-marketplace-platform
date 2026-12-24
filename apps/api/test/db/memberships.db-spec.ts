@@ -17,6 +17,11 @@ import { ChangeSellerPlan } from '../../src/modules/memberships/application/use-
 import { EvaluateBuyer } from '../../src/modules/memberships/application/use-cases/evaluate-buyer.use-case';
 import { MoveSellerPlans } from '../../src/modules/memberships/application/use-cases/move-seller-plans.use-case';
 import { SeedBuyerClub } from '../../src/modules/memberships/application/use-cases/seed-buyer-club.use-case';
+import type { MembersDependencies } from '../../src/modules/memberships/application/members-dependencies';
+import { ListMembers } from '../../src/modules/memberships/application/use-cases/list-members.use-case';
+import { MoveMembers } from '../../src/modules/memberships/application/use-cases/move-members.use-case';
+import { PauseMember } from '../../src/modules/memberships/application/use-cases/pause-member.use-case';
+import { UndoMemberMove } from '../../src/modules/memberships/application/use-cases/undo-member-move.use-case';
 import { EndOverride } from '../../src/modules/memberships/application/use-cases/end-override.use-case';
 import { GrantOverride } from '../../src/modules/memberships/application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from '../../src/modules/memberships/application/use-cases/list-open-overrides.use-case';
@@ -28,11 +33,14 @@ import { ViewProgram } from '../../src/modules/memberships/application/use-cases
 import { SeedSellerPlans } from '../../src/modules/memberships/application/use-cases/seed-seller-plans.use-case';
 import type { AssistantSellerEntitlement } from '../../src/modules/memberships/domain/entitlements';
 import { ConfigMarketFacts } from '../../src/modules/memberships/infrastructure/config-market-facts';
+import { PrismaMemberListReader } from '../../src/modules/memberships/infrastructure/prisma-member-list.reader';
+import { PrismaMemberMovesRepository } from '../../src/modules/memberships/infrastructure/prisma-member-moves.repository';
 import { PrismaMembersRepository } from '../../src/modules/memberships/infrastructure/prisma-members.repository';
 import { PrismaMembershipsRepository } from '../../src/modules/memberships/infrastructure/prisma-memberships.repository';
 import { PrismaPlanBuilderRepository } from '../../src/modules/memberships/infrastructure/prisma-plan-builder.repository';
 import { facadeOver } from '../support/memberships-facade';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { ExceljsSheetWriter } from '../../src/platform/list-export';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
@@ -51,7 +59,7 @@ import { migrationDatabaseUrl, REPO_ROOT, testDatabaseUrl } from './test-databas
 // grants for one seller leave one open override. The CHECKs refuse an empty reason, an end before
 // the grant and a half-ended row; the trigger keeps an ended override from changing; the grants
 // allow no DELETE. The Markets' plans are not seeded in the first block (the old tables answer); the
-// second block seeds them. Only this file writes the memberships tables.
+// second block seeds them. The last block holds the Members list and its actions (build PR 1.2). Only this file writes the memberships tables.
 
 const T0 = Temporal.Instant.from('2026-12-07T09:00:00Z');
 const CHECK = '23514';
@@ -412,7 +420,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     const migration = (file: string, name = '20261225020200_memberships_plan_builder') =>
       readFileSync(join(REPO_ROOT, 'prisma/migrations', name, file), 'utf8');
     // The members' tables stand on the plan builder's, so they go first and come back last.
-    const members = '20261225030000_memberships_members';
+    const above = ['20261225030000_memberships_members', '20261225060000_memberships_member_moves'];
     // As the owner of the tables, in one transaction that is undone at the end.
     const owner = new Client({ connectionString: ownerUrl() });
     await owner.connect();
@@ -427,11 +435,11 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
       await owner.query('BEGIN');
       const before = await old();
       expect(new Set(before.map((row) => (row as { market_id: string }).market_id)).size).toBe(2);
-      await owner.query(migration('down.sql', members));
+      for (const name of [...above].reverse()) await owner.query(migration('down.sql', name));
       await owner.query(migration('down.sql'));
       expect(await old()).toEqual(before);
       await owner.query(migration('migration.sql'));
-      await owner.query(migration('migration.sql', members));
+      for (const name of above) await owner.query(migration('migration.sql', name));
       expect(await old()).toEqual(before);
       const { rows } = await owner.query('SELECT 1 FROM memberships.programs');
       expect(rows).toHaveLength(0);
@@ -946,6 +954,238 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
       await expect(owner.query(update, [change.id])).rejects.toMatchObject({ code: RESTRICT });
     } finally {
       await owner.end();
+    }
+  });
+});
+
+describe.each(TEST_MARKETS)('the Members list store in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const other = marketOf(otherMarketOf(code));
+  const clock = new FixedClock(T0.add({ hours: 3 }));
+  const ids = new UuidV7IdGenerator(clock);
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const programId = ids.next<'MembershipProgram'>();
+  const plans = { bronze: ids.next<'MembershipPlan'>(), silver: ids.next<'MembershipPlan'>() };
+  let db: Persistence;
+  let sql: Client;
+  let deps: MembersDependencies;
+  let proposed: number;
+
+  beforeAll(async () => {
+    db = createPersistence();
+    sql = new Client({ connectionString: testDatabaseUrl() });
+    await sql.connect();
+    const held = { execute: () => Promise.resolve({ ok: true }) };
+    deps = {
+      unitOfWork: db.unitOfWork,
+      memberships: new PrismaMembershipsRepository(db.service),
+      members: new PrismaMembersRepository(db.service),
+      purchases: new PurchaseLedger(),
+      planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
+      marketFacts: new ConfigMarketFacts(markets),
+      sellers: { storeNames: () => Promise.resolve(new Map()) },
+      audit: { record: () => Promise.resolve() },
+      stepUp: {
+        consume: () => Promise.resolve(ok({ sessionId: ids.next<'Session'>(), verifiedAt: T0 })),
+      },
+      ids,
+      clock,
+      list: new PrismaMemberListReader(db.service),
+      moves: new PrismaMemberMovesRepository(db.service),
+      buyers: {
+        names: (_c, accounts) =>
+          Promise.resolve(
+            new Map(accounts.map((account) => [account, { displayName: null, email: 'x@x.test' }])),
+          ),
+        search: () => Promise.resolve({ ids: [], capped: false }),
+      },
+      storeSearch: { search: () => Promise.resolve({ ids: [], capped: false }) },
+      proposer: {
+        proposeChange: () => {
+          proposed += 1;
+          return Promise.resolve(
+            ok({ id: ids.next<'SystemRequest'>(), number: proposed } as never),
+          );
+        },
+      },
+      probes: { 'memberships.member.grant': held, 'memberships.plan.manage': held },
+      sheetWriter: new ExceljsSheetWriter(),
+    };
+    await db.unitOfWork.run(market, async () => {
+      await deps.planBuilder.addProgram(market, {
+        id: programId,
+        key: 'club-list',
+        name: 'List club',
+        audience: 'buyer',
+        timeZone: 'Australia/Brisbane',
+        status: 'on',
+        version: 1,
+        createdAt: T0,
+        createdBy: null,
+      });
+      const drafts = buyerClubPlans(deps.marketFacts.of(market).currency);
+      for (const [index, key] of (['bronze', 'silver'] as const).entries()) {
+        const { presentation, audience, entryConditions, stayConditions, benefits, lifeCycle } =
+          drafts[index]!.draft;
+        await deps.planBuilder.addPlan(market, {
+          id: plans[key],
+          programId,
+          key,
+          rank: index + 1,
+          isDefault: index === 0,
+          retiredAt: null,
+          version: 1,
+          createdAt: T0,
+          createdBy: null,
+        });
+        await deps.planBuilder.addPublishedVersion(market, {
+          id: ids.next<'MembershipPlanVersion'>(),
+          planId: plans[key],
+          number: 1,
+          content: {
+            presentation,
+            audience,
+            entryConditions,
+            stayConditions,
+            benefits,
+            lifeCycle,
+          },
+          publishedAt: T0,
+          publishedBy: null,
+        });
+      }
+      return ok(null);
+    });
+  });
+  beforeEach(() => {
+    proposed = 0;
+  });
+  afterAll(async () => {
+    await db.close();
+    await sql.end();
+  });
+
+  const admin = (accountId = ids.next<'Account'>(), target = market) =>
+    testCallContext(
+      target,
+      testAuthenticatedActor(target, {
+        population: 'admin',
+        accountId,
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'memb-db-abcd',
+    );
+  const buyers = (count: number) => Array.from({ length: count }, () => ids.next<'Account'>());
+  const asked = { planId: plans.silver, until: '2027-01-31', reason: 'Goodwill' };
+  const move = (context: CallContext, memberIds: readonly string[]) =>
+    new MoveMembers(gate, deps).execute(context, { ...asked, memberIds });
+  const list = async (query: object, context = admin()) => {
+    const page = await new ListMembers(gate, deps).execute(context, { programId, ...query });
+    if (!page.ok) throw new Error(page.error.code);
+    return page.value;
+  };
+
+  it('counts requests at once against one daily limit, and files what is over it', async () => {
+    const accountId = ids.next<'Account'>();
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, () => move(admin(accountId), buyers(4))),
+    );
+    // 24 members in 6 moves of 4: five moves fit in 20, whichever they are.
+    const moved = answers.map((answer) => (answer.ok ? answer.value.moved : -1)).sort();
+    expect(moved).toEqual([0, 4, 4, 4, 4, 4]);
+    expect(proposed).toBe(1);
+    const { rows } = await sql.query(
+      'SELECT members FROM memberships.grant_days WHERE market_id = $1 AND admin_account_id = $2',
+      [market.marketId, accountId],
+    );
+    expect(rows).toEqual([{ members: 20 }]);
+  });
+
+  it('gives a buyer named in two moves at once one grant', async () => {
+    const same = buyers(3);
+    const answers = await Promise.all([move(admin(), same), move(admin(), [...same].reverse())]);
+    expect(answers.filter((answer) => answer.ok)).toHaveLength(1);
+    const { rows } = await sql.query(
+      `SELECT count(*)::int AS open FROM memberships.member_sources
+        WHERE market_id = $1 AND member_id = ANY($2) AND ended_at IS NULL`,
+      [market.marketId, same],
+    );
+    expect(rows).toEqual([{ open: 3 }]);
+  });
+
+  it('undoes a move once when two admins undo it at once, and keeps it from another Market', async () => {
+    const moved = await move(admin(), buyers(2));
+    const moveId = moved.ok ? moved.value.moveId : null;
+    const undo = (context = admin()) => new UndoMemberMove(gate, deps).execute(context, { moveId });
+    expect(await undo(admin(undefined, other))).toEqual(err({ code: 'memberships.not-found' }));
+    const answers = await Promise.all([undo(), undo()]);
+    expect(answers.filter((answer) => answer.ok)).toEqual([ok({ undone: 2, left: 0 })]);
+    expect(answers.find((answer) => !answer.ok)).toEqual(err({ code: 'memberships.move-undone' }));
+  });
+
+  it('filters, sorts and counts on the stored rows, and forgets an erased buyer', async () => {
+    const [a, b, c] = buyers(3);
+    await move(admin(), [a!, b!, c!]);
+    const spend = (memberId: string, minor: number, orders: number) =>
+      sql.query(
+        `UPDATE memberships.members SET spend_minor = $3, spend_orders = $4, spend_days = 90
+          WHERE market_id = $1 AND member_id = $2`,
+        [market.marketId, memberId, minor, orders],
+      );
+    await spend(a!, 500, 9);
+    await spend(b!, 9_000, 2);
+    const mine = async (query: object) =>
+      (await list({ pageSize: 100, ...query })).items
+        .map((row) => row.memberId)
+        .filter((id) => [a, b, c].includes(id as never));
+    expect(await mine({ sort: 'spend', direction: 'desc' })).toEqual([b, a, c]);
+    expect(await mine({ sort: 'spend', direction: 'asc' })).toEqual([a, b, c]);
+    expect(await mine({ sort: 'orders', direction: 'desc', minSpend: '500' })).toEqual([a, b]);
+    expect(await mine({ maxSpend: '500' })).toEqual([a]);
+    expect(await mine({ view: 'paused' })).toEqual([]);
+    expect(await mine({ planId: plans.silver, source: 'admin', q: c })).toEqual([c]);
+    expect(await mine({ untilFrom: '2027-02-01T00:00:00Z' })).toEqual([]);
+
+    const pause = await new PauseMember(gate, deps).execute(admin(), {
+      memberId: c,
+      programId,
+      paused: true,
+      reason: 'Abuse',
+    });
+    expect(pause).toEqual(ok({ paused: true }));
+    expect(await mine({ view: 'paused' })).toEqual([c]);
+    expect(await mine({ source: 'none' })).toEqual([c]);
+    expect((await list({})).counts.paused).toBeGreaterThanOrEqual(1);
+    expect((await list({}, admin(undefined, other))).items).toEqual([]);
+
+    await db.unitOfWork.run(market, async () => ok(await deps.members.removeAllOf(market, a!)));
+    const { rows } = await sql.query(
+      'SELECT 1 FROM memberships.member_move_items WHERE market_id = $1 AND member_id = $2',
+      [market.marketId, a],
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('refuses a paused member with a plan, half a spend, and the change of a move (CHECKs, grants)', async () => {
+    const [buyer] = buyers(1);
+    await move(admin(), [buyer!]);
+    const update = (set: string) =>
+      sql.query(`UPDATE memberships.members SET ${set} WHERE market_id = $1 AND member_id = $2`, [
+        market.marketId,
+        buyer,
+      ]);
+    await expect(
+      update(`paused_at = now(), paused_by_account_id = '${ids.next()}', pause_reason = 'x'`),
+    ).rejects.toMatchObject({ code: CHECK });
+    await expect(update('spend_minor = 5')).rejects.toMatchObject({ code: CHECK });
+    for (const statement of [
+      "UPDATE memberships.member_moves SET reason = 'x'",
+      'DELETE FROM memberships.member_moves',
+      'UPDATE memberships.member_move_items SET source_id = source_id',
+      'DELETE FROM memberships.grant_days',
+    ]) {
+      await expect(sql.query(statement)).rejects.toMatchObject({ code: DENIED });
     }
   });
 });
