@@ -40,9 +40,11 @@ started campaign, until a day after its end.
 - **What counts** is what the platform pays through each offer from the first check after the
   campaign starts (or after the offer is added) to the last one before it ends. That is up to 5
   minutes at each side, and longer when the worker does not run at that time. After the end the
-  offers go on by themselves: only a refund still counts, for a day, and no notice is sent. Money the offer spent before is not the campaign's,
-  a seller's part of a shared discount never is, and a refund counts down. What an offer had spent
-  stays counted when it is taken out of the campaign (as last read).
+  offers go on by themselves: only a refund still counts, for a day, and no notice is sent. A refund
+  can then stay hidden behind new spend of the same offer, so the number may not go down. Money the
+  offer spent before is not the campaign's, a seller's part of a shared discount never is, and a
+  refund counts down. What an offer had spent stays counted when it is taken out of the campaign (as
+  last read).
 - **At 80%** the admins who hold `marketing.campaign.view` get a bell notice
   (`marketing.campaign-budget-alert.v1` to `admin.campaign-budget-alert`); **at the whole budget**
   one more, and the campaign's live offers are paused through promotions' campaign facade, as paused
@@ -75,6 +77,23 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 `campaigns` (POST; GET, PATCH, DELETE `?expectedVersion=`; `/form-options`, `/:id/schedule`,
 `/:id/unschedule`, `/:id/end`, `/:id/promotions`), `calendar?from&to` (at most 400 days and 200 campaigns) and
 `occasions/:key/:year` (PUT). All are `no-store`; logs hold codes only.
+
+## Admin panel (`apps/admin/src/marketing`)
+
+- **Campaigns** (`/campaigns`, Marketing group) is a super list with a tab per state; the only bulk
+  action is the file. A viewer opens campaigns and gets no command. Edit, Schedule, Back to draft,
+  End now and Delete show only in the states that allow them, and each sends the version seen.
+- **A campaign** (`/campaigns/:id`) shows its promotions with what is not ready and why, the budget,
+  the goal and the time. Promotions are chosen in a dialog that searches the platform's own ones and
+  saves them as a set. The parts of 4.2, 4.3 and phase 5 go on this page.
+- **The form** (`/campaigns/new`, `/campaigns/:id/edit`) always saves a new campaign as a draft.
+  `?from=` copies the plan without its time and promotions. `?occasion=&year=` takes the confirmed
+  days of the occasion and leaves the times empty while no admin confirmed them. Times are on the
+  Market's clock.
+- **The calendar** (`/campaigns/calendar?year=`) draws one year of campaigns and occasions as bars
+  that are hidden from screen readers: each row has its dates in words. The dates of an occasion are
+  confirmed here.
+- The bell notice about a budget opens the campaign. Screenshots: `apps/admin/test/campaigns-shots`.
 
 ## Later
 

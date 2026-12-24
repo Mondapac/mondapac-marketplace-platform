@@ -196,7 +196,8 @@
     "membership-plans": "Plans",
     "membership-members": "Members",
     "membership-library": "Library",
-    "promotions": "Promotions"
+    "promotions": "Promotions",
+    "campaigns": "Campaigns"
   },
   "analytics": {
     "page-name": "Analytics / {page}",
@@ -15307,6 +15308,7 @@
       "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
       "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
+      "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -15325,7 +15327,8 @@
       "ai-models": "AI models",
       "languages": "Languages",
       "pages": "Pages",
-      "phone-notifications": "Phone notifications"
+      "phone-notifications": "Phone notifications",
+      "campaigns": "Campaigns"
     },
     "empty": {
       "unread": {
@@ -30310,6 +30313,80 @@
           }
         ]
       },
+      "campaigns": {
+        "title": "Campaigns",
+        "about": "A campaign puts promotions of the platform under one name, one time, one goal and one budget.",
+        "good": [
+          "A campaign does not start or change a promotion. Each one keeps its own dates and rules.",
+          "At 80% of the budget you get a notification. When it is used up, the campaign’s promotions are paused.",
+          "Only a draft can be deleted. To repeat an ended campaign, duplicate it."
+        ],
+        "related": [
+          {
+            "label": "Marketing calendar",
+            "href": "/campaigns/calendar"
+          },
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          }
+        ]
+      },
+      "campaigns-form": {
+        "title": "Campaign form",
+        "about": "Create or change a campaign: its goal, who pays or where it runs, its time and its total budget.",
+        "good": [
+          "A new campaign is always a draft. Nothing starts until you schedule it.",
+          "The type is fixed once the campaign is scheduled, and the start once it runs.",
+          "A higher budget does not resume promotions that were paused. Resume them yourself."
+        ],
+        "related": [
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
+          },
+          {
+            "label": "Marketing calendar",
+            "href": "/campaigns/calendar"
+          }
+        ]
+      },
+      "campaigns-campaignId": {
+        "title": "Campaign",
+        "about": "One campaign: its promotions and what is not ready yet, what it has spent, its goal and its time.",
+        "good": [
+          "Spent here counts what the platform paid through a promotion while this campaign ran. The sellers’ part is not in it.",
+          "The budget is checked every 5 minutes, so a campaign can go a little over it.",
+          "Ending a campaign does not stop its promotions.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
+          },
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          }
+        ]
+      },
+      "campaigns-calendar": {
+        "title": "Marketing calendar",
+        "about": "The campaigns and occasions of one year.",
+        "good": [
+          "Dates of Ramadan, Eid, Nowruz and other occasions are used only after an admin confirms them for that year.",
+          "The outlined bar before an occasion is the time to prepare.",
+          "Changing the dates of an occasion does not move campaigns you made already.",
+          "Days are on the clock of your market."
+        ],
+        "related": [
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
+          }
+        ]
+      },
       "promotions": {
         "title": "Promotions",
         "about": "Every discount in this Market: the platform’s own and the ones sellers create.",
@@ -34239,6 +34316,12 @@
       "failed": "The delivery areas could not be read.",
       "no-delivery": "No delivery now",
       "removed": "Removed"
+    },
+    "promotion": {
+      "add": "Add promotions…",
+      "choose": "Choose a promotion…",
+      "search": "Search promotions by name or code",
+      "no-results": "No promotions found."
     }
   },
   "mega-menu-settings": {
@@ -34985,6 +35068,382 @@
         "pays": "Buyer pays",
         "platform": "Mondapac pays",
         "sellers": "Sellers pay"
+      }
+    }
+  },
+  "campaigns": {
+    "new": "New campaign",
+    "unavailable": "Campaigns can't be loaded right now. Try again in a minute.",
+    "state": {
+      "DRAFT": "Draft",
+      "SCHEDULED": "Scheduled",
+      "RUNNING": "Running",
+      "ENDED": "Ended"
+    },
+    "goal": {
+      "NEW_BUYERS": "New buyers",
+      "REPEAT_ORDERS": "More repeat orders",
+      "BIGGER_BASKET": "Bigger baskets",
+      "NEW_SELLERS": "New sellers",
+      "CATEGORY_SALES": "Sales of a category"
+    },
+    "kind": {
+      "PLATFORM": "Platform campaign",
+      "CO_FUNDED": "Shared with sellers",
+      "LOCAL": "Local campaign"
+    },
+    "runs": "{from} – {to}",
+    "no-limit": "{spent} spent, no total limit",
+    "done": {
+      "schedule": "“{name}” is scheduled.",
+      "unschedule": "“{name}” is a draft again.",
+      "end": "“{name}” has ended.",
+      "delete": "“{name}” is deleted.",
+      "promotions": "The promotions of “{name}” are saved."
+    },
+    "list": {
+      "no-access": "You do not have access to campaigns.",
+      "title": "Campaigns",
+      "tabs": "Campaign views",
+      "tab": {
+        "all": "All",
+        "draft": "Draft",
+        "scheduled": "Scheduled",
+        "running": "Running",
+        "ended": "Ended"
+      },
+      "search": {
+        "label": "Search campaigns",
+        "placeholder": "Name"
+      },
+      "filter": {
+        "title": "Filter campaigns",
+        "name": {
+          "goal": "Goal",
+          "kind": "Type",
+          "occasion": "Occasion"
+        }
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "starts": "Start",
+          "ends": "End",
+          "name": "Name",
+          "budget": "Budget",
+          "created": "Created"
+        },
+        "date": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "az": {
+          "first": "A to Z",
+          "second": "Z to A"
+        },
+        "ends": {
+          "first": "Ends soonest",
+          "second": "Ends latest"
+        },
+        "budget": {
+          "first": "Largest first",
+          "second": "Smallest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "name": "Campaign",
+        "status": "Status",
+        "goal": "Goal",
+        "kind": "Type",
+        "occasion": "Occasion",
+        "runs": "Runs",
+        "budget": "Budget used",
+        "spent": "Spent",
+        "offers": "Promotions",
+        "created": "Created"
+      },
+      "chip-search": "Search: {text}",
+      "loading": "Loading campaigns",
+      "match": "{count, plural, one {# campaign matches} other {# campaigns match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} campaigns match. Add a search to see the rest.",
+      "row-name": "{name}",
+      "error": {
+        "unavailable": "Campaigns can't be loaded right now. Try again in a minute.",
+        "refused": "The search cannot be used. Change it and try again."
+      },
+      "empty": {
+        "title": "No campaigns yet",
+        "body": "A campaign puts promotions under one name, one time and one budget.",
+        "no-match": "No campaigns match",
+        "no-match-help": "Change the search or the filters, or clear them."
+      },
+      "select": {
+        "page": "Select all campaigns on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# campaign selected} other {# campaigns selected}}",
+        "all": "{count, plural, one {The # matching campaign is selected} other {All # matching campaigns are selected}}",
+        "all-open": "All matching campaigns are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}",
+        "view": "View",
+        "edit": "Edit",
+        "duplicate": "Duplicate",
+        "schedule": "Schedule…",
+        "unschedule": "Back to draft…",
+        "end": "End now…",
+        "delete": "Delete…"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# campaign selected} other {# campaigns selected}}",
+        "all-open": "All matching campaigns selected",
+        "export": "Export…"
+      },
+      "export": {
+        "title": "Export campaigns",
+        "body": "The file holds every campaign the current view, search and filters match, with the columns you see, in the list’s order.",
+        "body-selected": "{count, plural, one {The file holds the # campaign you ticked} other {The file holds the # campaigns you ticked}}, with the columns you see.",
+        "legend": "File format",
+        "csv": "CSV",
+        "csv-help": "Plain text. Opens in any spreadsheet or tool.",
+        "xlsx": "XLSX",
+        "xlsx-help": "An Excel workbook. Every cell is plain text, so nothing runs as a formula.",
+        "confirm": "Export",
+        "cancel": "Cancel",
+        "pending": "Preparing the file",
+        "done": "File downloaded",
+        "too-large": "More than {max} campaigns match. Narrow the filter and export again.",
+        "unavailable": "The file could not be made. Try again in a moment."
+      }
+    },
+    "detail": {
+      "back": "Campaigns",
+      "edit": "Edit",
+      "duplicate": "Duplicate",
+      "schedule": "Schedule…",
+      "unschedule": "Back to draft…",
+      "end": "End now…",
+      "delete": "Delete…",
+      "stale": "The latest could not be read. What you see may be old. Reload the page.",
+      "near": "80% or more of the campaign budget is used. When all of it is used, the campaign’s promotions are paused.",
+      "used-up": {
+        "title": "The campaign budget is used up",
+        "body": "Its promotions are paused. To go on, raise the budget first, then resume each promotion."
+      },
+      "parts-not-ready": "{count, plural, one {# promotion is not ready.} other {# promotions are not ready.}} The table says why. This does not stop the campaign.",
+      "parts": "Promotions",
+      "parts-help": "Each promotion keeps its own dates, rules and budget. Adding one here does not start it.",
+      "choose": "Choose promotions…",
+      "no-parts": "No promotions yet",
+      "no-parts-help": "Create the promotions first, then add them here.",
+      "offers-denied": "{count, plural, =0 {No promotions yet.} one {# promotion.} other {# promotions.}} You need permission to manage promotions to see and choose them.",
+      "offers-off": "{count, plural, =0 {No promotions yet.} one {# promotion.} other {# promotions.}} Promotions are switched off in this market, so nothing runs.",
+      "offers-unavailable": "{count, plural, =0 {No promotions yet.} one {# promotion.} other {# promotions.}} Their details can’t be read right now. Try again in a minute.",
+      "col": {
+        "item": "Promotion",
+        "ready": "Ready",
+        "status": "Status",
+        "runs": "Runs",
+        "spent": "Spent here"
+      },
+      "unknown": "Promotion not found",
+      "offer-line": "{type}{code, select, none {} other { · {code}}}{funding, select, CO_FUNDED {{sellers, plural, =0 { · no sellers joined} one { · # seller joined} other { · # sellers joined}}} other {}}",
+      "ready": "Ready",
+      "not-ready": "Not ready",
+      "issue": {
+        "missing": "It can’t be found any more.",
+        "waiting-approval": "It waits for approval.",
+        "rejected": "It was rejected.",
+        "paused": "It is paused.",
+        "ended": "It has ended.",
+        "budget-used-up": "Its own budget is used up.",
+        "outside-dates": "Its dates do not cover the whole campaign.",
+        "test-mode": "It runs in test mode only.",
+        "no-sellers": "No seller has joined it yet."
+      },
+      "from": "From {from}",
+      "budget": "Budget",
+      "budget-not-started": "Counting starts when the campaign starts. It counts what the platform pays, not the sellers’ part.",
+      "budget-checked": "Checked every 5 minutes, last at {at}. It counts what the platform pays while the campaign runs, not the sellers’ part.",
+      "about": "Goal and time",
+      "none": "None",
+      "goal": "Goal",
+      "kind": "Type",
+      "occasion": "Occasion",
+      "zones": "Delivery areas",
+      "starts": "Starts",
+      "ends": "Ends",
+      "created": "Created"
+    },
+    "dialog": {
+      "cancel": "Cancel",
+      "close": "Close",
+      "reload": "Reload",
+      "schedule": {
+        "title": "Schedule “{name}”?",
+        "body": "The campaign starts and ends by itself at its times. Its promotions follow their own dates.",
+        "code": "A large budget asks for a fresh sign-in code.",
+        "no-limit": "This campaign has no total limit, so a fresh sign-in code is needed.",
+        "not-ready": "{count, plural, one {# promotion is not ready.} other {# promotions are not ready.}} You can schedule now and fix this before the start.",
+        "action": "Schedule campaign"
+      },
+      "unschedule": {
+        "title": "Take “{name}” back to draft?",
+        "body": "It will not start until you schedule it again. Its promotions do not change.",
+        "action": "Back to draft"
+      },
+      "end": {
+        "title": "End “{name}” now?",
+        "body": "This cannot be undone. Its promotions go on until their own end: pause them one by one if they must stop too.",
+        "action": "End campaign"
+      },
+      "delete": {
+        "title": "Delete “{name}”?",
+        "body": "This cannot be undone. Its promotions stay and can join another campaign.",
+        "action": "Delete draft"
+      },
+      "promotions": {
+        "title": "Promotions of “{name}”",
+        "label": "Promotions in this campaign",
+        "help": "Only the platform’s own promotions, each in one campaign at a time. When the campaign budget is used up, they are all paused.",
+        "unknown": "Promotion not found",
+        "action": "Save promotions"
+      },
+      "problem": {
+        "network": "The connection failed. Reload the page to see if anything changed.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller.",
+        "changed": "This campaign changed while you were looking. Close this to see the latest.",
+        "taken": "One of these promotions is already in another campaign. Take it out there first.",
+        "promotions-off": "Promotions were switched off in this market. Nothing was changed.",
+        "promotions-unavailable": "Promotions can’t be read right now. Nothing was changed. Try again in a minute.",
+        "end-passed": "The end of this campaign has passed. Edit it and choose a later end.",
+        "not-usable": "One of these promotions can’t be used. Only the platform’s own promotions can join a campaign.",
+        "generic": "Something went wrong. Nothing was changed. Try again."
+      }
+    },
+    "form": {
+      "unnamed": "New campaign",
+      "title-new": "New campaign",
+      "title-edit": "Edit campaign",
+      "back": "Campaigns",
+      "back-one": "Back to the campaign",
+      "no-access": "You do not have access to create or change a campaign.",
+      "cannot-edit": "This campaign has ended, so it cannot be edited. Duplicate it to run it again.",
+      "copy-name": "Copy of {name}",
+      "basics": "Basics",
+      "name": {
+        "label": "Name",
+        "help": "Only admins see this name."
+      },
+      "goal-help": "What this campaign is for. Its results will be measured against this.",
+      "kind-help": {
+        "PLATFORM": "The platform pays.",
+        "CO_FUNDED": "The platform and the sellers who join pay together.",
+        "LOCAL": "For some delivery areas only."
+      },
+      "kind-locked": "The type cannot change once the campaign is scheduled. Take it back to draft first.",
+      "zones-help": "Where the campaign runs.",
+      "zones-no-access": "{count, plural, =0 {No delivery areas chosen.} one {# delivery area chosen.} other {# delivery areas chosen.}} You need permission to see sellers to change them.",
+      "no-occasion": "No occasion",
+      "year": "Year",
+      "template": {
+        "when": "Usually",
+        "categories": "Categories that matter",
+        "prepare": "Start preparing",
+        "weeks": "{count, plural, one {# week before} other {# weeks before}}",
+        "text": "Suggested text",
+        "dates": "The dates are never worked out for you. See the confirmed ones in the <link>marketing calendar</link>."
+      },
+      "time": "Time",
+      "zone": "Times are in {zone}.",
+      "start-locked": "The campaign has started, so its start cannot change.",
+      "ends-help": "The campaign stops at this moment. For a whole last day, choose 12:00 am of the next day.",
+      "limited": {
+        "label": "Total budget limit",
+        "help": "At 80% you get a notification. When the limit is reached, the campaign’s promotions are paused."
+      },
+      "budget": {
+        "label": "Total budget ({currency})",
+        "help": "What the platform pays through all promotions of the campaign."
+      },
+      "code-later": "Scheduling a budget above {amount}, or no limit, asks for a fresh sign-in code.",
+      "code-now": "Saving this larger budget asks for a fresh sign-in code.",
+      "draft-note": "It is saved as a draft. Next, choose its promotions and schedule it.",
+      "create": "Create draft",
+      "save": "Save changes",
+      "created": "Created “{name}”.",
+      "saved": "Saved “{name}”.",
+      "error": {
+        "required": "Fill in this field.",
+        "too-long": "Use at most 120 characters.",
+        "year": "Enter a year such as 2027.",
+        "amount": "Enter an amount such as {example}.",
+        "zones": "Choose at least one delivery area.",
+        "date": "Enter a date and time.",
+        "before-start": "The end must be after the start.",
+        "too-long-time": "A campaign can run for at most 366 days.",
+        "in-past": "Choose an end that is still to come.",
+        "locked": "The campaign has started, so its start cannot change.",
+        "value": "Check this value."
+      },
+      "problem": {
+        "network": "The connection failed. Look at the Campaigns list before you try again.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller.",
+        "changed": "This campaign changed while you were editing. Reload to see the latest; your changes here are lost.",
+        "taken": "One of these promotions is already in another campaign. Take it out there first.",
+        "promotions-off": "Promotions were switched off in this market. Nothing was changed.",
+        "promotions-unavailable": "Promotions can’t be read right now. Nothing was changed. Try again in a minute.",
+        "end-passed": "The end of this campaign has passed. Edit it and choose a later end.",
+        "not-usable": "One of these promotions can’t be used. Only the platform’s own promotions can join a campaign.",
+        "generic": "Something went wrong. Nothing was changed. Try again.",
+        "fields": "Check the marked fields. Nothing was saved."
+      }
+    },
+    "calendar": {
+      "link": "Calendar",
+      "title": "Marketing calendar {year}",
+      "stale": "The latest could not be read. What you see may be old. Reload the page.",
+      "truncated": "There are more campaigns this year than fit here. The Campaigns list has them all.",
+      "campaigns": "Campaigns",
+      "no-campaigns": "No campaigns this year",
+      "occasions": "Occasions",
+      "occasions-help": "Holidays that move each year need an admin to confirm their dates. They are never worked out for you.",
+      "plan": "Plan a campaign",
+      "confirm": "Confirm dates…",
+      "change": "Change dates…",
+      "waiting": "Waiting for dates",
+      "unconfirmed": "Dates not confirmed",
+      "prepare": "Start preparing on {day}",
+      "usually": "{when}. Start preparing {count, plural, one {# week} other {# weeks}} before.",
+      "done": "The dates of {name} are saved.",
+      "dialog": {
+        "title": "Dates of {name}",
+        "body": "Usually: {when}. Enter the days from a source you trust.",
+        "starts": "First day",
+        "ends": "Last day",
+        "keeps": "Campaigns you made already keep their own dates.",
+        "action": "Save dates"
+      },
+      "error": {
+        "required": "Choose a day.",
+        "other-year": "The first day must be in {year}.",
+        "before-start": "The last day cannot be before the first.",
+        "too-long": "An occasion can last at most 62 days.",
+        "value": "Check this day.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
       }
     }
   }
