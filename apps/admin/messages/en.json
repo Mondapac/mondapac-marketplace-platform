@@ -22357,7 +22357,8 @@
           "fee": "Monthly fee",
           "invite": "Invite"
         },
-        "numbered": "{kind} {number}",
+        "price-number": "Price {number}",
+        "invite-number": "Invite {number}",
         "price": "Price",
         "price-help": "Tax included.",
         "months": "Months",

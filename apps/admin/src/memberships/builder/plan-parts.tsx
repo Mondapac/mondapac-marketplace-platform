@@ -291,14 +291,29 @@ export function WaysInPart(props: PlanPartProps & { readonly isDefault: boolean 
               })
             }
           >
-            {mine.map((offer, index) => (
-              <div
-                key={offer.uid}
-                role="group"
-                aria-label={t('offer.numbered', { kind: text.offerKind(kind), number: index + 1 })}
-                className="flex items-start gap-2 rounded-md border border-line p-4"
-              >
-                <div className="min-w-0 flex-1">
+            {mine.map((offer, index) => {
+              const name = t(isSold(kind) ? 'offer.price-number' : 'offer.invite-number', {
+                number: index + 1,
+              });
+              return (
+                <div
+                  key={offer.uid}
+                  role="group"
+                  aria-label={name}
+                  className="flex min-w-0 flex-col gap-3 rounded-md border border-line p-4"
+                >
+                  <div className="flex min-h-(--mp-size-control-sm) items-center justify-between gap-2">
+                    <span className="font-medium text-fg">{name}</span>
+                    {disabled ? null : (
+                      <IconButton
+                        icon="trash"
+                        label={t('remove', { name })}
+                        onClick={() =>
+                          set({ offers: form.offers.filter((each) => each.uid !== offer.uid) })
+                        }
+                      />
+                    )}
+                  </div>
                   <OfferFields
                     offer={offer}
                     path={`offers.${sent.indexOf(offer)}`}
@@ -312,22 +327,8 @@ export function WaysInPart(props: PlanPartProps & { readonly isDefault: boolean 
                     }
                   />
                 </div>
-                {disabled ? null : (
-                  <IconButton
-                    icon="trash"
-                    label={t('remove', {
-                      name: t('offer.numbered', {
-                        kind: text.offerKind(kind),
-                        number: index + 1,
-                      }),
-                    })}
-                    onClick={() =>
-                      set({ offers: form.offers.filter((each) => each.uid !== offer.uid) })
-                    }
-                  />
-                )}
-              </div>
-            ))}
+              );
+            })}
             {issues.has(`offers.${kind}`) ? (
               <p className="m-0 text-sm text-critical-fg">{t('error.no-offer')}</p>
             ) : null}
@@ -610,9 +611,12 @@ export function ReviewPart({
           label: t('ways.by-conditions', { audience }),
           value: text.treeText(content.entryConditions) ?? t('off'),
         },
-        ...content.offers.map((offer, index) => ({
-          label: t('offer.numbered', { kind: text.offerKind(offer.kind), number: index + 1 }),
-          value: text.offerText(offer),
+        ...[...new Set(content.offers.map((offer) => offer.kind))].map((kind) => ({
+          label: text.offerKind(kind),
+          value: content.offers
+            .filter((offer) => offer.kind === kind)
+            .map(text.offerText)
+            .join('; '),
         })),
       ],
     },
