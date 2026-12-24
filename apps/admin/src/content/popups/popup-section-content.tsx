@@ -1,18 +1,17 @@
 'use client';
 
-import { Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
+import { TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { PopupButtonPath } from './popup-button-path.tsx';
 import { CountedHelp, EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
+import { PopupPictureFields, type PopupPictureTools } from './popup-picture.tsx';
 import {
-  ALT_MAX,
   BODY_MAX,
   CTA_MAX,
   EYEBROW_MAX,
   HEADLINE_MAX,
-  IMAGE_KEYS,
   NAME_MAX,
   POPUP_ALIGNMENTS,
 } from './popup-types.ts';
@@ -30,10 +29,12 @@ export function PopupContentSection({
   change,
   categories,
   disabled,
+  pictures,
   translations,
 }: PopupSectionProps & {
   readonly categories: SiteCategories;
   readonly disabled: boolean;
+  readonly pictures: PopupPictureTools;
   readonly translations: ReactNode;
 }) {
   const t = useTranslations('content.popups.editor');
@@ -131,41 +132,14 @@ export function PopupContentSection({
         />
       )}
       {form.format === 'top-bar' ? null : (
-        <>
-          <Select
-            label={t('image')}
-            placeholder={t('image-none')}
-            value={form.imageRef}
-            error={errorOf('imageRef')}
-            help={t('image-help')}
-            options={IMAGE_KEYS.map((key) => ({
-              value: key,
-              label: t(`image-key.${key}`),
-            }))}
-            onChange={(event) => change({ imageRef: event.target.value }, 'imageRef', 'alt')}
-          />
-          {form.imageRef === '' ? null : (
-            <>
-              <SwitchRow
-                label={t('decorative')}
-                help={t('decorative-help')}
-                checked={form.decorative}
-                changed={form.decorative !== baseline.decorative}
-                onCheckedChange={(checked) => change({ decorative: checked }, 'alt')}
-              />
-              {form.decorative ? null : (
-                <TextField
-                  label={t('alt')}
-                  value={form.alt}
-                  autoComplete="off"
-                  error={errorOf('alt')}
-                  help={<CountedHelp text={t('alt-help')} value={form.alt} max={ALT_MAX} />}
-                  onChange={(event) => change({ alt: event.target.value }, 'alt')}
-                />
-              )}
-            </>
-          )}
-        </>
+        <PopupPictureFields
+          form={form}
+          baseline={baseline}
+          errorOf={errorOf}
+          change={change}
+          disabled={disabled}
+          tools={pictures}
+        />
       )}
     </ContentCard>
   );

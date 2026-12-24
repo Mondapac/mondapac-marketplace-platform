@@ -1,6 +1,7 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
 import { PopupEditor } from '../../../../../src/content/popups/popup-editor.tsx';
 import {
@@ -8,9 +9,12 @@ import {
   POPUP_READ_PERMISSION,
   POPUP_TRANSLATE_PERMISSION,
   gatesOf,
+  pictureAccessOf,
   type PopupDetail,
 } from '../../../../../src/content/popups/popup-types.ts';
 import { PopupPreviewFrame } from '../../../../../src/content/popups/popup-preview-frame.tsx';
+import { panelConfig } from '../../../../../src/server/config.ts';
+import { panelHostFor } from '../../../../../src/server/bff.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
@@ -53,6 +57,7 @@ export default async function PopupPage({
       </AdminShell>
     );
   }
+  const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   return (
     <AdminShell session={gate.session} activeId="popups" title={title}>
       <PopupPreviewFrame>
@@ -64,6 +69,7 @@ export default async function PopupPage({
           csrfToken={csrfToken}
           zone={localZone(timezone, marketTimezone)}
           canTranslate={permissionKeys.includes(POPUP_TRANSLATE_PERMISSION)}
+          pictures={pictureAccessOf(permissionKeys, marketId)}
           startReview={review === '1'}
         />
       </PopupPreviewFrame>

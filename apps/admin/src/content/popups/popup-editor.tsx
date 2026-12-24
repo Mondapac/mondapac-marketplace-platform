@@ -58,6 +58,7 @@ import {
   popupPath,
   type PopupDetail,
   type PopupGates,
+  type PopupPictureAccess,
 } from './popup-types.ts';
 import { PopupTranslationsLine } from './popup-translations.tsx';
 import { PopupVersions } from './popup-versions.tsx';
@@ -72,6 +73,8 @@ const MAX: Partial<Record<FormField, number>> = {
   dismissLabel: CTA_MAX,
   alt: ALT_MAX,
 };
+
+const NO_PICTURE_ACCESS: PopupPictureAccess = { marketId: '', browse: false, upload: false };
 
 type Problem = { readonly text: string } | null;
 
@@ -91,6 +94,7 @@ export function PopupEditor({
   zone,
   canTranslate = false,
   startReview = false,
+  pictures = NO_PICTURE_ACCESS,
 }: {
   readonly popup: PopupDetail | null;
   /** What a new popup starts with (the start window's choice); an empty form without it. */
@@ -103,6 +107,8 @@ export function PopupEditor({
   readonly canTranslate?: boolean;
   /** The list's Review link: the approval dialog opens at once. */
   readonly startReview?: boolean;
+  /** What the admin may do in the slide library; without it only the ready-made pictures. */
+  readonly pictures?: PopupPictureAccess;
 }) {
   const t = useTranslations('content.popups.editor');
   const tstatus = useTranslations('content.popups.status');
@@ -122,12 +128,14 @@ export function PopupEditor({
   const [focusRequest, setFocusRequest] = useState(0);
   // Counts discards and restores: the ready choices of the timing section are read from the form again.
   const [resets, setResets] = useState(0);
+  // Pictures on their way to the library: nothing is saved or discarded meanwhile.
+  const [uploads, setUploads] = useState(0);
   const [previewing, setPreviewing] = useState<PreviewSubject | null>(null);
 
   const archived = detail?.status === 'archived';
   const editable = gates.edit && !archived;
   const creating = detail === null;
-  const dirty = !sameForm(form, baseline);
+  const dirty = uploads > 0 || !sameForm(form, baseline);
   const offers = usePopupOffers(editable, form.offer, detail?.offers ?? {});
   const offer =
     form.offer !== null && namesOffer(form.offer) ? offers.viewOf(form.offer) : undefined;
@@ -187,7 +195,7 @@ export function PopupEditor({
 
   async function save(event?: FormEvent) {
     event?.preventDefault();
-    if (!editable || inFlight.current) return;
+    if (!editable || inFlight.current || uploads > 0) return;
     setProblem(null);
     const checked = validate(sent, zone);
     if (hasErrors(checked)) {
@@ -434,6 +442,12 @@ export function PopupEditor({
             {...section}
             categories={categories}
             disabled={!editable}
+            pictures={{
+              ...pictures,
+              csrfToken,
+              zone,
+              uploading: (by) => setUploads((now) => now + by),
+            }}
             translations={
               // Read again after each save, approval and restore. An archived popup has no words left
               // to translate.
@@ -497,7 +511,7 @@ export function PopupEditor({
           {editable ? (
             <FormSaveBar
               dirty={dirty}
-              saving={pending}
+              saving={pending || uploads > 0}
               saveLabel={t('save')}
               note={t('approval-note')}
               {...(creating ? { emptySummary: t('bar-new') } : {})}

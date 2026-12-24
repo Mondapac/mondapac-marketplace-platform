@@ -2982,6 +2982,7 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
       ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
+      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(

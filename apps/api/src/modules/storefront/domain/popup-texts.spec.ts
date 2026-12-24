@@ -10,7 +10,7 @@ const content = (over: Partial<PopupContent> = {}): PopupContent => ({
   ctaLabel: 'Shop now',
   ctaPath: '/offers',
   dismissLabel: 'Not now',
-  image: { ref: 'fruits', alt: 'A bowl of fruit', decorative: false },
+  image: { ref: 'fruits', alt: 'A bowl of fruit', decorative: false, phone: null },
   offer: null,
   alignment: 'center',
   ...over,
@@ -28,7 +28,7 @@ describe('the words of a popup in another language (popup upgrade PR 4.3)', () =
     const plain = content({
       eyebrow: null,
       dismissLabel: null,
-      image: { ref: 'fruits', alt: '', decorative: true },
+      image: { ref: 'fruits', alt: '', decorative: true, phone: null },
     });
     expect(popupTextsOf(ID, plain).map(({ key }) => key)).toEqual([`${P}headline`, `${P}button`]);
   });
@@ -43,7 +43,7 @@ describe('the words of a popup in another language (popup upgrade PR 4.3)', () =
     expect(words).toEqual(
       content({
         headline: "ا'ینجاست",
-        image: { ref: 'fruits', alt: 'ظرف میوه', decorative: false },
+        image: { ref: 'fruits', alt: 'ظرف میوه', decorative: false, phone: null },
       }),
     );
     expect(popupWordsIn(ID, content(), null)).toEqual(content());

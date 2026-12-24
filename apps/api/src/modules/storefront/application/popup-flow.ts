@@ -10,6 +10,7 @@ import {
   MAX_VERSIONS_PER_POPUP,
   parseDraft,
   parseNewPopup,
+  picturesOf,
   popupStatusOf,
   readContent,
   readTargeting,
@@ -26,6 +27,7 @@ import {
 } from '../domain/popups';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
+import { libraryIdsOf } from './public-popup-flow';
 import type {
   PopupRecord,
   PopupStamp,
@@ -358,16 +360,18 @@ async function insertDraftVersion(
   return { ok: true, version: { ...version, approvedBy: null, approvedAt: null } };
 }
 
-/** A library image the content names must exist in this Market (a ready-made key is not checked). */
+/** Each library picture the content names must exist in this Market (a ready-made key is not checked). */
 export async function libraryImageProblems(
   deps: StorefrontDependencies,
   context: CallContext,
   content: PopupContent,
 ): Promise<Problems> {
-  const imageId = content.image === null ? null : libraryImageOf(content.image.ref);
-  if (imageId === null) return [];
-  const found = await deps.slideImages.existing(context.market, [imageId]);
-  return found.has(imageId) ? [] : [{ path: 'content.image.ref', code: 'not-found' }];
+  const named = picturesOf(content).filter(({ ref }) => libraryImageOf(ref) !== null);
+  if (named.length === 0) return [];
+  const found = await deps.slideImages.existing(context.market, libraryIdsOf(content));
+  return named
+    .filter(({ ref }) => !found.has(ref))
+    .map(({ path }) => ({ path, code: 'not-found' }));
 }
 
 type SavedVersion =

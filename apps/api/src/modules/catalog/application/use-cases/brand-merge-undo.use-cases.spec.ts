@@ -1,0 +1,364 @@
+import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import {
+  brandState,
+  MemoryBrandMerges,
+  MemoryBrands,
+} from '../../../../../test/support/catalog-brand-fakes';
+import { RecordingOutbox } from '../../../../../test/support/catalog-tag-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { ChangeActorSource } from '../../../../platform/audit/change-trail';
+import type { AuthorisationCheck } from '../../../../platform/authz';
+import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { CATALOG_BRAND_EDIT, CATALOG_BRAND_READ } from '../../contracts/permissions';
+import { PurgeBrandMergeMoves } from './purge-brand-merge-moves.use-case';
+import { SendBrandMergeNotices } from './send-brand-merge-notices.use-case';
+import { BrandMergeImpact } from './brand-merge-impact.use-case';
+import { BrandMergeUndo } from './brand-merge-undo.use-case';
+import { BrandMerge } from './brand-merge.use-case';
+import { BrandMerges } from './brand-merges.use-case';
+
+// Brands upgrade PR 2.1 (design admin/brands-upgrade v3 section 6): a merge leaves a record per
+// source and a run per Market; Undo within 30 days puts back what is still as the merge left it,
+// refuses a chain out of order, brings the source back only with the last Market, and cancels the
+// seller notice held for 15 minutes. The product rule (same brand text key) is proved against the
+// database in prisma-brand-merge.store.db-spec.ts.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-12-23T10:00:00Z');
+const ADMIN = '01990000-0000-7000-8000-0000000000a1';
+const SELLER = '01990000-0000-7000-8000-0000000000a3' as Id<'Seller'>;
+const id = (n: number) =>
+  `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}` as Id<'Brand'>;
+const [A, B, C, P] = [id(1), id(2), id(3), id(4)];
+
+describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s', (code) => {
+  const other = code === 'AU' ? 'ZZ' : 'AU';
+  const market: MarketContext = testMarketContext(code, 'default');
+  const otherMarket: MarketContext = testMarketContext(other, 'default');
+  const contextOf = (m: MarketContext): CallContext =>
+    testCallContext(
+      m,
+      testAuthenticatedActor(m, {
+        population: 'admin',
+        accountId: ADMIN as never,
+        sessionId: '01990000-0000-7000-8000-0000000000a2' as never,
+        sellerId: null,
+      }),
+    );
+  const context = (): CallContext => contextOf(market);
+
+  let brands: MemoryBrands;
+  let merges: MemoryBrandMerges;
+  let audits: AuditEntry[];
+  let outbox: RecordingOutbox;
+  let granted: string[];
+  let clock: FixedClock;
+  let ids: SequenceIdGenerator;
+  const check: AuthorisationCheck = {
+    check: (_c, declaration) =>
+      Promise.resolve(
+        declaration.rule.kind === 'system' ||
+          (declaration.rule.kind === 'permissions' &&
+            declaration.rule.allOf.every((key) => granted.includes(key)))
+          ? { allowed: true }
+          : { allowed: false, denial: { code: 'access.denied' } },
+      ),
+  };
+  const unitOfWork = {
+    run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
+  } as unknown as UnitOfWork;
+  const audit: AuditWriter = {
+    record: (_c, entry) => {
+      audits.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const actors: ChangeActorSource = {
+    labelsOf: (_c, ids) =>
+      Promise.resolve(
+        new Map(
+          ids.map((accountId) => [accountId, { kind: 'member' as const, displayName: 'Sara A.' }]),
+        ),
+      ),
+  };
+
+  const build = () => {
+    const gate = createUseCaseGate(markets, check);
+    const deps = { unitOfWork, brands, merges, clock, audit };
+    return {
+      merge: new BrandMerge(gate, { ...deps, ids }),
+      undo: new BrandMergeUndo(gate, deps),
+      impact: new BrandMergeImpact(gate, { unitOfWork, brands, merges }),
+      list: new BrandMerges(gate, { unitOfWork, brands, merges, clock, actors }),
+      notices: new SendBrandMergeNotices(gate, { unitOfWork, brands, merges, clock, outbox }),
+      purge: new PurgeBrandMergeMoves(gate, { unitOfWork, merges, clock }),
+    };
+  };
+
+  const products = (m: MarketContext, brandId: string) =>
+    brands.productCounts.get(`${m.marketId}:${brandId}`) ?? 0;
+
+  beforeEach(() => {
+    brands = new MemoryBrands();
+    merges = new MemoryBrandMerges(brands);
+    audits = [];
+    outbox = new RecordingOutbox();
+    granted = [CATALOG_BRAND_EDIT.key, CATALOG_BRAND_READ.key];
+    clock = new FixedClock(T0);
+    ids = new SequenceIdGenerator(clock);
+    brands.seed(brandState(A, 'Al-Noor Foods'));
+    brands.seed(brandState(B, 'Al Noor Foods', { slug: 'al-noor-foods-co' }));
+    brands.seed(brandState(C, 'Noor Group'));
+    brands.seedAlias(A, 'AL NOOR');
+    brands.productCounts.set(`${code}:${A}`, 11);
+    brands.productCounts.set(`${code}:${B}`, 4);
+    brands.sellerCounts.set(`${code}:${A}`, 2);
+    brands.candidates.push(
+      { groupKey: 'alnoorfoods', brandId: A, status: 'open' },
+      { groupKey: 'alnoorfoods', brandId: B, status: 'open' },
+    );
+  });
+
+  async function mergeAIntoB(m: MarketContext = market): Promise<string> {
+    const answer = await build().merge.execute(contextOf(m), { brandId: B, sourceBrandIds: [A] });
+    if (!answer.ok) throw new Error(answer.error.code);
+    return answer.value.merged[0]!.mergeId!;
+  }
+
+  it('records the merge: prior status, spellings, the Duplicates rows and the moved products', async () => {
+    const answer = await build().merge.execute(context(), { brandId: B, sourceBrandIds: [A] });
+    expect(answer.ok).toBe(true);
+    if (!answer.ok) return;
+    const [row] = answer.value.merged;
+    expect(row).toMatchObject({ brandId: A, productsMoved: 11, productsLinked: 0 });
+    const record = merges.merges.get(row!.mergeId!)!;
+    expect(record).toMatchObject({
+      sourceBrandId: A,
+      targetBrandId: B,
+      sourcePriorStatus: 'active',
+      proposal: false,
+      sourceAliases: ['AL NOOR'],
+      nameAlias: 'Al-Noor Foods',
+      openRuns: 1,
+      undoneAt: null,
+    });
+    expect([...record.resolvedCandidates].sort()).toEqual([A, B]);
+    const run = merges.runs.get(`${code}:${row!.mergeId}`)!;
+    expect(run).toMatchObject({ productsMoved: 11, noticeState: 'none', noticeDueAt: null });
+    expect(run.undoUntil.toString()).toBe('2027-01-22T10:00:00Z');
+    expect(audits.map((entry) => [entry.action, entry.targetId])).toEqual([
+      ['catalog.brand.merged-into', A],
+      ['catalog.brand.merged', B],
+    ]);
+  });
+
+  it('undoes it: products, status, spellings and Duplicates rows come back; both brands audited', async () => {
+    const mergeId = await mergeAIntoB();
+    audits = [];
+    const undone = await build().undo.execute(context(), { mergeId });
+    expect(undone.ok ? 'ok' : undone.error).toBe('ok');
+    if (!undone.ok) return;
+    expect(undone.value).toMatchObject({ productsBack: 11, productsKept: 0, brandBack: true });
+    expect(undone.value.source).toMatchObject({ id: A, status: 'active' });
+    expect(brands.brands.get(A)).toMatchObject({ status: 'active', mergedIntoId: null });
+    expect(products(market, A)).toBe(11);
+    expect(products(market, B)).toBe(4);
+    expect(brands.aliases.get('al noor')).toBe(A);
+    expect(brands.aliases.has('al-noor foods')).toBe(false);
+    expect(brands.candidates.every((row) => row.status === 'open')).toBe(true);
+    expect(merges.merges.get(mergeId)).toMatchObject({ openRuns: 0, undoneBy: ADMIN });
+    expect(audits.map((entry) => [entry.action, entry.targetId, entry.after])).toEqual([
+      [
+        'catalog.brand.merge-undone',
+        B,
+        { side: 'target', productsBack: 11, productsKept: 0, brandBack: true },
+      ],
+      [
+        'catalog.brand.merge-undone',
+        A,
+        { side: 'source', productsBack: 11, productsKept: 0, brandBack: true },
+      ],
+    ]);
+    const again = await build().undo.execute(context(), { mergeId });
+    expect(!again.ok && again.error.code).toBe('brand-merge.already-undone');
+  });
+
+  it('leaves the products published again since on the target and counts them', async () => {
+    const mergeId = await mergeAIntoB();
+    merges.keepOnTarget.set(merges.runs.get(`${code}:${mergeId}`)!.id, 2);
+    const listed = await build().list.execute(context(), { brandId: A });
+    expect(listed.ok && listed.value.items[0]).toMatchObject({
+      mergeId,
+      role: 'source',
+      canUndo: true,
+      undoBlockedBy: null,
+      mergedBy: { kind: 'member', displayName: 'Sara A.' },
+      here: { productsMoved: 11, returnable: { back: 9, total: 11 } },
+    });
+    const undone = await build().undo.execute(context(), { mergeId });
+    expect(undone.ok && undone.value).toMatchObject({ productsBack: 9, productsKept: 2 });
+    expect(products(market, B)).toBe(6);
+  });
+
+  it('refuses the Undo of the first merge of a chain until the later one is undone', async () => {
+    const first = await mergeAIntoB();
+    const later = await build().merge.execute(context(), { brandId: C, sourceBrandIds: [B] });
+    if (!later.ok) throw new Error(later.error.code);
+    const laterId = later.value.merged[0]!.mergeId!;
+
+    const refused = await build().undo.execute(context(), { mergeId: first });
+    expect(!refused.ok && refused.error).toEqual({
+      code: 'brand-merge.later-merge-first',
+      later: { mergeId: laterId, brandId: C },
+    });
+    const listed = await build().list.execute(context(), { brandId: A });
+    expect(listed.ok && listed.value.items[0]).toMatchObject({
+      canUndo: false,
+      undoBlockedBy: { mergeId: laterId, brandId: C },
+    });
+
+    expect((await build().undo.execute(context(), { mergeId: laterId })).ok).toBe(true);
+    expect((await build().undo.execute(context(), { mergeId: first })).ok).toBe(true);
+    expect(brands.brands.get(A)?.status).toBe('active');
+    expect(brands.brands.get(B)?.status).toBe('active');
+  });
+
+  it('refuses an Undo after 30 days, and an unknown merge', async () => {
+    const mergeId = await mergeAIntoB();
+    clock.advance(Temporal.Duration.from({ hours: 30 * 24, seconds: 1 }));
+    const late = await build().undo.execute(context(), { mergeId });
+    expect(!late.ok && late.error.code).toBe('brand-merge.undo-expired');
+    for (const unknown of [id(99), 'nope', undefined]) {
+      const missing = await build().undo.execute(context(), { mergeId: unknown });
+      expect(!missing.ok && missing.error.code).toBe('brand-merge.not-found');
+    }
+    clock.advance(Temporal.Duration.from({ hours: 1 }));
+    expect(await build().purge.execute(testCallContext(market, 'system'), {})).toEqual({
+      ok: true,
+      value: { runs: 1 },
+    });
+  });
+
+  it('keeps each Market apart: the source comes back only when the last Market undoes', async () => {
+    brands.productCounts.set(`${other}:${A}`, 5);
+    const mergeId = await mergeAIntoB();
+    // The same merge run again by an admin of the other Market moves that Market's products.
+    expect(await mergeAIntoB(otherMarket)).toBe(mergeId);
+    expect(products(otherMarket, B)).toBe(5);
+    expect(merges.merges.get(mergeId)?.openRuns).toBe(2);
+
+    const here = await build().undo.execute(context(), { mergeId });
+    expect(here.ok && here.value).toMatchObject({ productsBack: 11, brandBack: false });
+    expect(brands.brands.get(A)).toMatchObject({ status: 'archived', mergedIntoId: B });
+    expect(products(otherMarket, B)).toBe(5);
+
+    const there = await build().undo.execute(contextOf(otherMarket), { mergeId });
+    expect(there.ok && there.value).toMatchObject({ productsBack: 5, brandBack: true });
+    expect(brands.brands.get(A)).toMatchObject({ status: 'active', mergedIntoId: null });
+  });
+
+  it('links the proposal products, holds the seller notice 15 minutes and lets Undo cancel it', async () => {
+    brands.seed(brandState(P, 'Noor Fresh', { status: 'draft', proposedBySellerId: SELLER }));
+    brands.unbranded.set(`${code}:noor fresh`, 3);
+    const use = build();
+    const merged = await use.merge.execute(context(), { brandId: B, sourceBrandIds: [P] });
+    if (!merged.ok) throw new Error(merged.error.code);
+    expect(merged.value.merged[0]).toMatchObject({ productsLinked: 3 });
+    expect(outbox.appended).toHaveLength(0);
+
+    const system = testCallContext(market, 'system');
+    clock.advance(Temporal.Duration.from({ minutes: 14 }));
+    expect(await use.notices.execute(system, {})).toEqual({
+      ok: true,
+      value: { sent: 0, skipped: 0 },
+    });
+
+    // Undone before the 15 minutes: no notice ever, and the linked products lose the brand again.
+    const undone = await use.undo.execute(context(), { mergeId: merged.value.merged[0]!.mergeId });
+    expect(undone.ok && undone.value).toMatchObject({ productsBack: 3, brandBack: true });
+    expect(brands.brands.get(P)).toMatchObject({ status: 'draft', mergedIntoId: null });
+    clock.advance(Temporal.Duration.from({ minutes: 2 }));
+    expect(await use.notices.execute(system, {})).toEqual({
+      ok: true,
+      value: { sent: 0, skipped: 0 },
+    });
+    expect(outbox.appended).toHaveLength(0);
+
+    // Merged again and left alone: the notice goes out once its time comes.
+    const again = await use.merge.execute(context(), { brandId: B, sourceBrandIds: [P] });
+    if (!again.ok) throw new Error(again.error.code);
+    clock.advance(Temporal.Duration.from({ minutes: 15 }));
+    expect(await use.notices.execute(system, {})).toEqual({
+      ok: true,
+      value: { sent: 1, skipped: 0 },
+    });
+    expect(outbox.appended.map((event) => [event.type, event.payload])).toEqual([
+      ['catalog.brand-proposal-decided.v1', { brandId: P, sellerId: SELLER, outcome: 'merged' }],
+    ]);
+    expect(await use.notices.execute(system, {})).toEqual({
+      ok: true,
+      value: { sent: 0, skipped: 0 },
+    });
+  });
+
+  it('previews the impact without changing anything', async () => {
+    brands.seed(brandState(P, 'Old Brand', { status: 'archived' }));
+    const answer = await build().impact.execute(context(), {
+      brandId: B,
+      sourceBrandIds: `${A},${P}`,
+    });
+    expect(answer.ok).toBe(true);
+    if (!answer.ok) return;
+    expect(answer.value.sources).toMatchObject([
+      {
+        id: A,
+        products: 11,
+        sellers: 2,
+        spellings: ['Al-Noor Foods', 'AL NOOR'],
+        duplicatesClosed: 1,
+        redirect: { from: brands.brands.get(A)!.slug, to: brands.brands.get(B)!.slug },
+        refusal: null,
+        repeat: false,
+      },
+      { id: P, refusal: 'brand.merge-source-archived', spellings: [], redirect: null },
+    ]);
+    expect(answer.value.totals).toEqual({
+      products: 11,
+      sellers: 2,
+      spellings: 2,
+      duplicatesClosed: 2,
+      redirects: 1,
+    });
+    expect(answer.value.undoDays).toBe(30);
+    expect(brands.brands.get(A)?.status).toBe('active');
+
+    const bad = await build().impact.execute(context(), { brandId: B, sourceBrandIds: '' });
+    expect(!bad.ok && bad.error.code).toBe('validation.failed');
+    const notActive = await build().impact.execute(context(), { brandId: P, sourceBrandIds: A });
+    expect(!notActive.ok && notActive.error.code).toBe('brand.merge-target-not-active');
+  });
+
+  it('needs catalog.brand.edit to undo and catalog.brand.read to preview', async () => {
+    const mergeId = await mergeAIntoB();
+    granted = [CATALOG_BRAND_READ.key];
+    const undo = await build().undo.execute(context(), { mergeId });
+    expect(!undo.ok && undo.error.code).toBe('access.denied');
+    granted = [];
+    const impact = await build().impact.execute(context(), { brandId: B, sourceBrandIds: A });
+    expect(!impact.ok && impact.error.code).toBe('access.denied');
+    const list = await build().list.execute(context(), { brandId: A });
+    expect(!list.ok && list.error.code).toBe('access.denied');
+  });
+});

@@ -1,13 +1,17 @@
 import { LoadError } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
 import { ContentNoAccess } from '../../../../../src/content/content-no-access.tsx';
 import { PopupNew } from '../../../../../src/content/popups/popup-new.tsx';
 import {
   POPUP_EDIT_PERMISSION,
   POPUP_READ_PERMISSION,
   gatesOf,
+  pictureAccessOf,
 } from '../../../../../src/content/popups/popup-types.ts';
 import { PopupPreviewFrame } from '../../../../../src/content/popups/popup-preview-frame.tsx';
+import { panelConfig } from '../../../../../src/server/config.ts';
+import { panelHostFor } from '../../../../../src/server/bff.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { requireSession } from '../../../../../src/server/session.ts';
 import { localZone } from '../../../../../src/shared/format.ts';
@@ -31,6 +35,7 @@ export default async function NewPopupPage() {
   ) {
     return <ContentNoAccess session={gate.session} activeId="popups" />;
   }
+  const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   return (
     <AdminShell session={gate.session} activeId="popups" title={t('content.popups.title')}>
       <PopupPreviewFrame>
@@ -38,6 +43,7 @@ export default async function NewPopupPage() {
           gates={gatesOf(permissionKeys)}
           csrfToken={csrfToken}
           zone={localZone(timezone, marketTimezone)}
+          pictures={pictureAccessOf(permissionKeys, marketId)}
         />
       </PopupPreviewFrame>
     </AdminShell>

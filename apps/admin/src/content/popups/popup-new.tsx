@@ -13,7 +13,13 @@ import {
   type PopupTemplate,
   type TemplateWords,
 } from './popup-templates.ts';
-import { POPUPS_PATH, POPUP_FORMATS, type PopupFormat, type PopupGates } from './popup-types.ts';
+import {
+  POPUPS_PATH,
+  POPUP_FORMATS,
+  type PopupFormat,
+  type PopupGates,
+  type PopupPictureAccess,
+} from './popup-types.ts';
 
 /**
  * A new popup: first the start window (the format, which cannot be changed later, and a template
@@ -23,16 +29,25 @@ export function PopupNew({
   gates,
   csrfToken,
   zone,
+  pictures,
 }: {
   readonly gates: PopupGates;
   readonly csrfToken: string;
   readonly zone: string;
+  readonly pictures?: PopupPictureAccess;
 }) {
   const t = useTranslations('content.popups.editor');
   const [start, setStart] = useState<PopupFormState | null>(null);
   if (start !== null) {
     return (
-      <PopupEditor popup={null} start={start} gates={gates} csrfToken={csrfToken} zone={zone} />
+      <PopupEditor
+        popup={null}
+        start={start}
+        gates={gates}
+        csrfToken={csrfToken}
+        zone={zone}
+        {...(pictures === undefined ? {} : { pictures })}
+      />
     );
   }
   return (

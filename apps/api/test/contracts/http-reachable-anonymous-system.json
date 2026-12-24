@@ -113,7 +113,7 @@
   {
     "name": "catalog.public-brand",
     "rule": "anonymous",
-    "reason": "The public page of a brand (/brands/<slug>) for a visitor with no session: an ACTIVE brand's name, summary, origin country and image ids, with the count of its products that are published and on sale in the request's Market; a draft, an archived or an unknown slug answers the same not-found; no seller, account or version; no-store; rate limited per origin."
+    "reason": "The public page of a brand (/brands/<slug>) for a visitor with no session: an ACTIVE brand's name, summary, origin country and image ids, with the count of its products that are published and on sale in the request's Market; the slug of a brand that was public and then merged answers only the target's slug and whether the redirect is permanent; a draft, an archived, a merged but never approved proposal or an unknown slug answers the same not-found; no seller, account or version; no-store; rate limited per origin."
   },
   {
     "name": "catalog.public-brands-az",

@@ -22,6 +22,7 @@ const SECTION_OF: Readonly<Record<FormField, FormSection>> = {
   ctaPath: 'content',
   dismissLabel: 'content',
   imageRef: 'content',
+  phoneRef: 'content',
   alt: 'content',
   offer: 'offer',
   areas: 'where',

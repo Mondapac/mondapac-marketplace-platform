@@ -421,6 +421,7 @@ import {
 } from '../application/ports/published-images.reader';
 import { PrismaPublishedImagesReader } from './prisma-published-images.reader';
 import { BRAND_REPOSITORY, type BrandRepository } from '../application/ports/brand.repository';
+import { BRAND_MERGE_STORE, type BrandMergeStore } from '../application/ports/brand-merge.store';
 import { BRAND_READER, type BrandReader } from '../application/ports/brand.reader';
 import {
   ATTRIBUTE_ADMIN_READER,
@@ -469,6 +470,7 @@ import { TOPIC_READER, type TopicReader } from '../application/ports/topic.reade
 import { PrismaTopicRepository } from './prisma-topic.repository';
 import { PrismaTopicReader } from './prisma-topic.reader';
 import { PrismaBrandRepository } from './prisma-brand.repository';
+import { PrismaBrandMergeStore } from './prisma-brand-merge.store';
 import { PrismaBrandReader } from './prisma-brand.reader';
 import { PrismaAdminCategoryReader } from './prisma-admin-category.reader';
 import { PrismaCategoryHistoryReader } from './prisma-category-history.reader';
@@ -979,6 +981,11 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService, ID_GENERATOR],
     useFactory: (prisma: PrismaService, ids: IdGenerator): BrandRepository =>
       new PrismaBrandRepository(prisma, ids),
+  },
+  {
+    provide: BRAND_MERGE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BrandMergeStore => new PrismaBrandMergeStore(prisma),
   },
   {
     provide: ADMIN_CATEGORY_READER,

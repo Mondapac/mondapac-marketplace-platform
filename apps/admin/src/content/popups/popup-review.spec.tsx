@@ -237,6 +237,16 @@ describe('what a draft changes', () => {
       content: { ...draft.content!, image: { ...image, decorative: true } },
     };
     expect(fields(draft, decorated)).toEqual(['alt']);
+    // The phone picture is a change of its own; none and absent (an older version) are the same.
+    const withPhone = (phone: { ref: string } | null) => ({
+      ...draft,
+      content: { ...draft.content!, image: { ...image, phone } },
+    });
+    expect(popupChanges(draft, withPhone({ ref: 'egg' }), words).changes).toEqual([
+      { field: 'phoneImage', before: [], after: ['egg'] },
+    ]);
+    expect(fields(withPhone({ ref: 'egg' }), withPhone({ ref: 'meat' }))).toEqual(['phoneImage']);
+    expect(fields(draft, withPhone(null))).toEqual([]);
     const bar = (alignment?: 'start') =>
       version(4, {
         format: 'top-bar',
@@ -260,6 +270,21 @@ describe('what a draft changes', () => {
 });
 
 describe('the Review window', () => {
+  it('names a changed picture for phones, ready-made or uploaded', () => {
+    const withPhone = (ref: string) => ({
+      ...LIVE.content!,
+      image: { ref: 'fruits', alt: 'Fruit', decorative: false, phone: { ref } },
+    });
+    mount(
+      popup({
+        live: { ...LIVE, content: withPhone('meat') },
+        draft: version(4, { content: withPhone(MEAT) }),
+      }),
+      { review: true },
+    );
+    expect(rows()).toEqual([['Phone picture', 'v3Meat', 'v4Picture …000000C1']]);
+  });
+
   it('shows who sent the draft, each change with both values, and what stays', async () => {
     const draft = version(4, {
       content: { ...LIVE.content!, headline: 'Eid specials are here' },

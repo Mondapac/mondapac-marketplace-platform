@@ -12,6 +12,7 @@ import {
 import { brandRefOf } from '../src/storefront/product-detail.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
 import { loadBrand, loadBrands } from '../src/storefront/source.ts';
+import type { BrandPage } from '../src/storefront/types.ts';
 
 // The brand reads: the checks on what the API answers (field by field, untrusted), and the reads of
 // source.ts with the API configured: which routes, how a missing brand differs from a fault, and the
@@ -68,6 +69,13 @@ const item = (n: number) => ({
   primaryImage: null,
 });
 const IMAGE = { src: 'https://img.example/b.jpg', width: 800, height: 400 };
+
+/** The read of a brand that did not move. */
+const loadPage = async (...args: Parameters<typeof loadBrand>): Promise<BrandPage | undefined> => {
+  const page = await loadBrand(...args);
+  if (page !== undefined && 'movedTo' in page) throw new Error('the brand moved');
+  return page;
+};
 
 beforeEach(() => {
   reads.answers = new Map();
@@ -284,7 +292,7 @@ describe('the brand reads of the storefront', () => {
   it('shows the logo and header the API names, from the public picture route', async () => {
     reads.answers.set('catalog/brands/saffron-co', { kind: 'ok', body: brandBody() });
     reads.answers.set('search/products', { kind: 'ok', body: { items: [], hasMore: false } });
-    const page = await loadBrand('saffron-co');
+    const page = await loadPage('saffron-co');
     expect(page?.brand.logo).toEqual({
       src: `https://img.example/catalog/brand-images/AU/${ID}/l256.webp`,
       width: 256,
@@ -329,7 +337,7 @@ describe('the brand reads of the storefront', () => {
 
   it('reads the short list under the header: the first BRAND_PREVIEW_SIZE products of the brand', async () => {
     live();
-    const page = await loadBrand('saffron-co');
+    const page = await loadPage('saffron-co');
     expect(reads.paths).toContain('catalog/brands/saffron-co');
     expect(reads.paths).toContain(`search/products?brand=saffron-co&page=1&pageSize=48`);
     expect(page?.all).toBe(false);
@@ -339,10 +347,10 @@ describe('the brand reads of the storefront', () => {
 
   it('reads page N of 24 for the full list, and ignores the page for the short list', async () => {
     live();
-    await loadBrand('saffron-co', 3, true);
+    await loadPage('saffron-co', 3, true);
     expect(reads.paths).toContain(`search/products?brand=saffron-co&page=1&pageSize=48`);
     reads.paths = [];
-    await loadBrand('saffron-co', 3, false);
+    await loadPage('saffron-co', 3, false);
     expect(reads.paths).toContain(`search/products?brand=saffron-co&page=1&pageSize=48`);
   });
 
@@ -372,10 +380,28 @@ describe('the brand reads of the storefront', () => {
     await expect(loadBrand('saffron-co')).rejects.toThrow('the brand read failed');
   });
 
+  it('says where a merged brand went, and fails on a target that is no other slug', async () => {
+    const answer = (redirectTo: unknown, permanent: unknown = false) =>
+      reads.answers.set('catalog/brands/old-saffron', {
+        kind: 'ok',
+        body: { redirectTo, permanent },
+      });
+    answer('saffron-co');
+    expect(await loadBrand('old-saffron')).toEqual({ movedTo: 'saffron-co', permanent: false });
+    answer('saffron-co', true);
+    expect(await loadBrand('old-saffron')).toEqual({ movedTo: 'saffron-co', permanent: true });
+    for (const bad of ['old-saffron', '//evil.example', 'https://evil.example', '', null]) {
+      answer(bad);
+      await expect(loadBrand('old-saffron')).rejects.toThrow('the brand read failed');
+    }
+    answer('saffron-co', 'yes');
+    await expect(loadBrand('old-saffron')).rejects.toThrow('the brand read failed');
+  });
+
   it('keeps the page when only the products read fails: the section says so', async () => {
     live();
     reads.answers.set('search/products', { kind: 'failed', status: 503 });
-    const page = await loadBrand('saffron-co');
+    const page = await loadPage('saffron-co');
     expect(page?.brand.name).toBe('Saffron & Co');
     expect(page?.products).toEqual({ kind: 'failed', page: 1 });
   });
@@ -399,12 +425,12 @@ describe('the brand reads while the API is off', () => {
   });
 
   it('answers a sample brand with its products, 12 under the header and 24 to a page in the full list', async () => {
-    const short = await loadBrand('saffron-co');
+    const short = await loadPage('saffron-co');
     expect(short?.brand.productCount).toBe(10);
     // The sample brand has 10 products, which all fit under the header.
     expect(short?.products).toMatchObject({ kind: 'ok', hasMore: false });
     expect(short?.products.kind === 'ok' && short.products.items).toHaveLength(10);
-    const full = await loadBrand('saffron-co', 1, true);
+    const full = await loadPage('saffron-co', 1, true);
     expect(full?.products.kind === 'ok' && full.products.items).toHaveLength(10);
     expect(full?.products).toMatchObject({ hasMore: false });
   });

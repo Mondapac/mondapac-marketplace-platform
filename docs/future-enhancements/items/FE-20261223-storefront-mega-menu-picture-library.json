@@ -2,7 +2,7 @@
   "id": "FE-20261223-storefront-mega-menu-picture-library",
   "area": "storefront",
   "title": "Choose an existing picture for a mega menu",
-  "desc": "The design's Library button: browse the pictures already in the slide image library for a banner or a tile. There is no API that lists the library, so PR 2.1 only uploads.",
+  "desc": "The design's Library button: browse the pictures already in the slide image library for a banner or a tile. PR 2.1 only uploads. Popup upgrade PR 3.3 built the list API and the window (PictureLibraryDialog); the mega menu, slider and page editors still have to open it.",
   "src": "Mega menu design v6, section 4 (23 Dec 2026); recorded in mega menu PR 2.1",
   "date": "2026-12-23",
   "trig": "When admins upload the same picture again, or the page editor gets a picture library",

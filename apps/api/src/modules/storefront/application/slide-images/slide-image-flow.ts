@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { IMAGE_BUSY_RETRY_SECONDS } from '../../../../platform/images/image-pipeline';
 import {
   IMAGE_CONTENT_TYPE,
@@ -165,6 +165,60 @@ export async function uploadSlideImage(
     correlationId: context.correlationId,
   });
   return ok({ imageId, hasMobile, width: largest.width, height: largest.height });
+}
+
+/** Pictures in one answer of the library list: the panel shows them as a grid with "Show more". */
+export const SLIDE_IMAGES_PER_PAGE = 24;
+
+export interface SlideImageListView {
+  readonly items: readonly (SlideImageView & { readonly createdAt: Temporal.Instant })[];
+  /** The `before` of the next, older answer; null: there are no older pictures. */
+  readonly nextBefore: Id<'SlideImage'> | null;
+}
+
+/** The pictures of this Market's library, newest first, a page at a time; for staff. */
+export async function listSlideImages(
+  deps: Pick<StorefrontDependencies, 'unitOfWork' | 'slideImages'>,
+  context: CallContext,
+  input: { readonly query?: unknown },
+): Promise<Result<SlideImageListView, SlideImageFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const fields: Problems = [];
+  const query = (input?.query ?? {}) as Record<string, unknown>;
+  for (const key of Object.keys(query)) {
+    if (key !== 'before') problem(fields, key, 'unknown');
+  }
+  let before: Id<'SlideImage'> | null = null;
+  if (query['before'] !== undefined) {
+    const parsed =
+      typeof query['before'] === 'string' ? parseId<'SlideImage'>(query['before']) : null;
+    if (parsed === null || !parsed.ok) problem(fields, 'before', 'format');
+    else before = parsed.value;
+  }
+  if (fields.length > 0) return err({ code: 'validation.failed', fields });
+  const { market } = context;
+  return deps.unitOfWork.run<SlideImageListView, SlideImageFailure>(
+    market,
+    async () => {
+      // One more than a page tells whether there are older ones.
+      const rows = await deps.slideImages.list(market, {
+        before,
+        limit: SLIDE_IMAGES_PER_PAGE + 1,
+      });
+      const items = rows.slice(0, SLIDE_IMAGES_PER_PAGE);
+      return ok({
+        items: items.map(({ id, hasMobile, width, height, createdAt }) => ({
+          imageId: id,
+          hasMobile,
+          width,
+          height,
+          createdAt,
+        })),
+        nextBefore: rows.length > items.length ? (items.at(-1)?.id ?? null) : null,
+      });
+    },
+    { readOnly: true },
+  );
 }
 
 function refusal(code: SlideImageRefusalCode): Result<never, SlideImageFailure> {

@@ -26,6 +26,16 @@ const server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' }).end('<p>Buyer site</p>');
     return;
   }
+  // A picture of the slide library: a plain drawing, its colour from the id.
+  if (p.startsWith('/api/storefront/slide-images/')) {
+    const hue = (parseInt(p.split('/').at(-2).slice(-2), 16) * 47) % 360;
+    res
+      .writeHead(200, { 'content-type': 'image/svg+xml' })
+      .end(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 360" width="960" height="360"><rect width="960" height="360" fill="hsl(${hue} 45% 70%)"/><circle cx="480" cy="190" r="120" fill="hsl(${hue} 50% 45%)"/><rect y="290" width="960" height="70" fill="hsl(${hue} 35% 35%)"/></svg>`,
+      );
+    return;
+  }
   const site = siteDist !== undefined && (p === '/popup-preview' || !existsSync(join(dist, p)));
   const f = join(site ? siteDist : dist, p === '/' || !extname(p) ? 'index.html' : p);
   if (!existsSync(f)) {
@@ -107,6 +117,20 @@ const shots = [
     },
   ],
   ['editor-top-bar', '#top-bar', (p) => p.getByRole('radio', { name: 'Start' }).waitFor()],
+  ['picture-fields', '#pictures', (p) => p.getByRole('group', { name: /^Phone/u }).waitFor()],
+  [
+    'picture-library-open',
+    '#pictures',
+    async (p) => {
+      await p.getByRole('button', { name: 'Choose a picture' }).click();
+      await p.getByRole('button', { name: 'Show more' }).waitFor();
+    },
+  ],
+  [
+    'picture-ready-only-open',
+    '#pictures-ready-only',
+    (p) => p.getByRole('button', { name: 'Choose a picture' }).click(),
+  ],
   ['where-picked', '#where', (p) => p.getByText(/^Shows on the home page, Meat/u).waitFor()],
   [
     'where-list-open',
