@@ -25,7 +25,8 @@ import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { FakeStepUp } from './support/step-up-fakes';
-import { createTestApp, type LogLine } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
+import type { LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The admin team routes over HTTP (identity design 3.1, 3.4, 3.6, 5.3 to 5.5; slices 8a-2 and
@@ -58,12 +59,14 @@ const MISSING = '01990000-0000-7000-8000-00000000ffff';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 let clock: FixedClock;
+let stepUp: FakeStepUp;
 let deliveries = 0;
 
 /** The answer of `GET profile/sessions` (profile package 4). */
 type OwnSessionsBody = { items: { current: boolean; device: string | null }[] };
 describe('admin team routes over HTTP (integration, slices 8a-2 and 8b)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   const http = () => request(app.getHttpServer());
 
@@ -78,11 +81,14 @@ describe('admin team routes over HTTP (integration, slices 8a-2 and 8b)', () => 
       readonly realStepUp?: boolean;
     } = {},
   ) {
-    ({ app, logLines } = await createTestApp({
+    ({ app, logLines } = await apps.get(JSON.stringify(options), {
       env: { LOG_LEVEL: 'info' },
       panelOrigins: true,
       override: (builder) => {
-        const clocked = fakes.override(builder).overrideProvider(CLOCK).useValue(clock);
+        const clocked = fakes
+          .override(builder)
+          .overrideProvider(CLOCK)
+          .useValue(current(() => clock));
         const built =
           options.realStepUp === true
             ? clocked
@@ -90,7 +96,7 @@ describe('admin team routes over HTTP (integration, slices 8a-2 and 8b)', () => 
                 .overrideProvider(STEP_UP_SOURCE)
                 .useValue({ check: () => Promise.resolve(ok(undefined)) })
                 .overrideProvider(STEP_UP_CONSUMER_SOURCE)
-                .useValue(new FakeStepUp());
+                .useValue(current(() => stepUp));
         return options.withoutInvitationLifetime === true
           ? built
               .overrideProvider(IDENTITY_MARKET_POLICY)
@@ -227,10 +233,9 @@ describe('admin team routes over HTTP (integration, slices 8a-2 and 8b)', () => 
   beforeEach(() => {
     fakes.reset();
     clock = new FixedClock(START);
+    stepUp = new FakeStepUp();
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('logs each outcome with the correlation id, never the invitee address', async () => {
     await boot();

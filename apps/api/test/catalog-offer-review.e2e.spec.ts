@@ -56,7 +56,7 @@ import {
 } from './support/catalog-tag-fakes';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { FakeUnitOfWork } from './support/pricing-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The Offer review queue over HTTP (catalog design 4.4, 8.2, 9.2): the real guards, controller,
@@ -112,6 +112,7 @@ it('maps every refusal code of the review use cases to its exact status', () => 
 
 describe('admin Offer review over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let offers: Map<string, Offer>;
   let saved: { offer: Offer; actor: OfferActor }[];
@@ -137,14 +138,14 @@ describe('admin Offer review over HTTP (integration)', () => {
   const http = () => request(app.getHttpServer());
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       env: { LOG_LEVEL: 'info' },
       panelOrigins: true,
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(new FakeUnitOfWork())
           .overrideProvider(OUTBOX_WRITER)
@@ -214,9 +215,9 @@ describe('admin Offer review over HTTP (integration)', () => {
           .overrideProvider(SELLER_ELIGIBILITY_READER)
           .useValue({ isEligible: () => Promise.resolve(eligible) })
           .overrideProvider(OFFER_PENDING_CHANGE_REPOSITORY)
-          .useValue(pendingChanges)
+          .useValue(current(() => pendingChanges))
           .overrideProvider(SELLER_REVIEW_STANDING_REPOSITORY)
-          .useValue(standings)
+          .useValue(current(() => standings))
           .overrideProvider(SELLER_OFFER_REVIEW_FLAGS_READER)
           .useValue({ flagsOf: () => Promise.resolve(FLAGS_OFF) })
           .overrideProvider(OFFER_REVIEW_QUEUE_FACTS)
@@ -308,9 +309,9 @@ describe('admin Offer review over HTTP (integration)', () => {
             },
           })
           .overrideProvider(CLAIM_EVALUATOR)
-          .useValue(evaluator)
+          .useValue(current(() => evaluator))
           .overrideProvider(ClaimQueryBuilder)
-          .useValue(claimFacts)
+          .useValue(current(() => claimFacts))
           .overrideProvider(CheckClaimText)
           .useValue({
             execute: (_c: CallContext, texts: readonly { locale: string }[]) =>
@@ -495,9 +496,7 @@ describe('admin Offer review over HTTP (integration)', () => {
     hasPublished = true;
     ticks = [];
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('documents the three routes and their error codes in OpenAPI', async () => {
     await boot();
@@ -526,11 +525,14 @@ describe('admin Offer review over HTTP (integration)', () => {
   }, 30_000);
 
   async function createDocs() {
-    await app.close();
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('docs', {
       env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
       panelOrigins: true,
-      override: (builder) => fakes.override(builder).overrideProvider(CLOCK).useValue(clock),
+      override: (builder) =>
+        fakes
+          .override(builder)
+          .overrideProvider(CLOCK)
+          .useValue(current(() => clock)),
     }));
     return (await http().get('/docs-json').expect(200)).body as {
       paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;

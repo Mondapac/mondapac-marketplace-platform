@@ -13,18 +13,32 @@ import { MemoryRateLimitCounters } from './memory-rate-limit-counters';
  * What a fresh application gave a test and this keeps: empty rate-limit counters and empty log
  * lines. The fakes behind the application are the file's own: it resets them before each test, or
  * creates them again and registers them through {@link current}.
+ *
+ * State the application keeps in its own memory stays from test to test: the short-lived caches of
+ * the storefront briefs, the store directory, area names and Market languages, and the carriers'
+ * circuit breakers. A file whose tests reach one of those with changing answers boots its own
+ * application per test (`createTestApp`), or replaces the provider that holds the state.
  */
 export class SharedTestApps {
-  readonly #booted = new Map<string, TestApp & { readonly counters: MemoryRateLimitCounters }>();
+  readonly #booted = new Map<
+    string,
+    TestApp & { readonly counters: MemoryRateLimitCounters; readonly setup: string }
+  >();
 
   async get(
     variant: string,
     options: Omit<TestAppOptions, 'rateLimitStore' | 'rateLimitCounters'>,
   ): Promise<TestApp> {
+    const { env, panelOrigins, serviceAreas } = options;
+    const setup = JSON.stringify({ env, panelOrigins, serviceAreas });
     let shared = this.#booted.get(variant);
+    if (shared !== undefined && shared.setup !== setup) {
+      throw new Error(`the shared application "${variant}" was booted with other options`);
+    }
     if (shared === undefined) {
       const counters = new MemoryRateLimitCounters();
-      shared = { ...(await createTestApp({ ...options, rateLimitCounters: counters })), counters };
+      const booted = await createTestApp({ ...options, rateLimitCounters: counters });
+      shared = { ...booted, counters, setup };
       this.#booted.set(variant, shared);
     }
     shared.counters.reset();
@@ -43,6 +57,8 @@ export class SharedTestApps {
 /**
  * A provider value that passes every call on to the fake `read` returns at that moment, so a
  * shared application uses the fake the running test created, never the one of an earlier test.
+ * It passes on properties and methods only: `instanceof`, spreading and the properties of a method
+ * (such as a mock's `.mock`) do not work through it, so a test looks at its own fake instead.
  */
 export function current<T extends object>(read: () => T): T {
   return new Proxy({} as T, {

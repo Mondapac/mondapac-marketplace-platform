@@ -7,7 +7,7 @@ import type { PublishedImagesReader } from '../src/modules/catalog/application/p
 import { PUBLISHED_IMAGES_READER } from '../src/modules/catalog/application/ports/published-images.reader';
 import { MemoryObjectStore } from '../src/platform/storage/disk-object-store';
 import { OBJECT_STORE } from '../src/platform/storage/object-store';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // GET /catalog/products/:productId/images/:imageId/:size over HTTP: the real guards, rate limiter,
@@ -69,6 +69,7 @@ class MemoryPublished implements PublishedImagesReader {
 describe.each(TEST_MARKETS)('public product photos over HTTP in market %s', (code) => {
   const otherCode = TEST_MARKETS.find((c) => c !== code)!;
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let reader: MemoryPublished;
   let store: MemoryObjectStore;
   let jpeg: Buffer;
@@ -112,18 +113,16 @@ describe.each(TEST_MARKETS)('public product photos over HTTP in market %s', (cod
         await store.put(`${PRODUCT}/${imageId}/${size}`, jpeg);
       }
     }
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         builder
           .overrideProvider(PUBLISHED_IMAGES_READER)
-          .useValue(reader)
+          .useValue(current(() => reader))
           .overrideProvider(OBJECT_STORE)
-          .useValue(store),
+          .useValue(current(() => store)),
     }));
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it.each(['thumb', 'medium', 'large'])(
     'serves the %s rendition to a visitor with no session, as a sandboxed JPEG',
