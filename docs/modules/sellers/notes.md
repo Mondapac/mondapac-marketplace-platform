@@ -132,3 +132,15 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   among the customer's own paid pickups. Ordering's `ViewPickupAddresses` is the only caller; its rules
   are in `docs/design/domain/ordering.md`.
 - **Privacy.** The address may be a home. It is never in an event, a log, a mail, a cache or a model.
+
+## Public openings of a store (ADR-0064; seller panel upgrade PR 1.6, 2026-12-24)
+
+- **HTTP.** `GET /sellers/store-openings?sellerIds=a,b` (use case `sellers.store-openings`, anonymous, 1 to 20
+  ids, `no-store`). Switch off: `{ enabled: false, stores: [] }`, and no schedule is read. A store that is not
+  approved, or whose schedule cannot be read, is left out; a failed read of all is 503.
+- **What it says.** The store's zone, status, `openNow`, `closesAt`, `opensAt`, `changesAt`, the busy minutes, the
+  week, the special days of the next 28 days and the closed days. The store's message is given only once the
+  closed days have begun, so a planned holiday is not announced early. No reason, name of a member or audit data.
+- **Cost.** `domain/store-opening.ts` walks 4 days, then 10, then 61 only when nothing was found, because the full
+  60-day walk costs about 17 ms a store and most stores open within 4 days.
+- The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".

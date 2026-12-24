@@ -778,6 +778,16 @@ Phase 3 adds the two sales sorts and two filters:
   stores; no code, customer group, follower, credit, test or used-up one), checked against the
   store's indexed products. The answer says only that the store has offers, never which.
 
+Seller panel upgrade PR 1.6 adds **`open=1`** ("Open now", ADR-0064), behind the Market's store hours switch:
+
+- The composition keeps each store's open spans from yesterday to three days ahead
+  (`SellersFacade.storeSchedulesOf` in batches of 100, then `openSpans`), so a cached composition is judged
+  against the clock of each request and an opening or closing shows at once. A pause or a changed week shows
+  when the composition is rebuilt, at most 60 seconds later.
+- The facet `openNow` is `null`, and `open=1` narrows nothing, while the switch is off or the hours cannot be
+  read; the site then hides the option. A store whose own schedule cannot be read is never "open".
+- With the switch off no schedule is read.
+
 Phase 4 adds the page's Search stores box and the "Stores I follow" filter. The composition and its
 cache moved into `StoreDirectoryReader`, which both use cases call:
 

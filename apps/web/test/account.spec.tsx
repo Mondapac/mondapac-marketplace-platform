@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CLOSED_NOW, openingOf, openingsOf } from './fixtures/store-hours.ts';
 import messages from '../messages/en.json';
 import { AccountDrawer } from '../src/account/account-drawer.tsx';
 import { AccountArea, backTarget } from '../src/account/account-area.tsx';
@@ -539,6 +540,33 @@ describe('order details', () => {
       expect(card({ status }), status).toBeNull();
     }
     expect(card({ deliveryMethod: 'instant' })).toBeNull();
+  });
+
+  it('says at the pickup address whether the store is open', async () => {
+    const SELLER = '0198a2c4-7d1e-7b3a-9c55-2f6e8a1b4d90';
+    const fetch = vi.fn(() =>
+      Promise.resolve(Response.json(openingsOf(openingOf(SELLER, CLOSED_NOW)))),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const source = {
+      ...account,
+      orders: account.orders.map((o) => ({
+        ...o,
+        parts: o.parts.map((p) => ({ ...p, sellerId: SELLER })) as unknown as typeof o.parts,
+      })),
+    };
+    try {
+      renderStore(<OrderDetails reference="MP-20503" />, true, source);
+      const card = within(main()).getByRole('group', { name: /^Pick up from/ });
+      expect(await within(card).findByText('Closed now. Opens Wed 10:00 am')).toBeTruthy();
+      cleanup();
+      fetch.mockClear();
+      // An order with nothing to collect asks for no hours.
+      renderStore(<OrderDetails reference="MP-20481" />, true, source);
+      expect(fetch.mock.calls.flat().join()).not.toContain('store-hours');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('links the delivery partner tracking page as an inert https link', () => {

@@ -461,7 +461,7 @@ function facetsOf(value: unknown): SellerFacets {
       ? undefined
       : count(recordOf(rating, 'facets.rating')['count'], 'facets.rating.count');
   // Absent from an answer or null: not offered, so the option stays hidden.
-  const optional = (key: 'freeDelivery' | 'offers' | 'following') => {
+  const optional = (key: 'freeDelivery' | 'offers' | 'openNow' | 'following') => {
     const found = f[key];
     return found === undefined || found === null ? {} : { [key]: count(found, `facets.${key}`) };
   };
@@ -476,6 +476,7 @@ function facetsOf(value: unknown): SellerFacets {
     ...(topRated === undefined ? {} : { topRated }),
     ...optional('freeDelivery'),
     ...optional('offers'),
+    ...optional('openNow'),
     ...optional('following'),
     distances: [],
   };

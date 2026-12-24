@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { StoreStatus } from '../store-hours/store-hours-view.tsx';
+import type { StoreHours } from '../store-hours/store-hours.ts';
+import { useStoreHours } from '../store-hours/use-store-hours.ts';
 import { TAX_INVOICE_SHOWN } from '../storefront/features.ts';
 import type { AccountOrder, OrderPart, PickupCode, UpcomingCashback } from '../storefront/types.ts';
 import {
@@ -111,6 +114,12 @@ export function OrderDetails({
     wasAsking.current = asking;
   }, [asking]);
   const found = given ?? orders.find((o) => (o.id ?? o.reference) === reference);
+  // Only for what is still to be collected: the buyer goes there in person.
+  const hours = useStoreHours(
+    (found?.parts ?? [])
+      .filter((part) => part.pickupAddress !== undefined && toCollect(part))
+      .map((part) => part.sellerId),
+  );
   if (!found) return null;
   const order = cancelledHere.reduce((current, id) => withPartCancelled(current, id), found);
   const totals = orderTotals(order);
@@ -229,6 +238,7 @@ export function OrderDetails({
               lines={part.pickupAddress}
               sellerName={part.sellerName}
               ready={part.status === 'confirmed'}
+              hours={hours[part.sellerId.toLowerCase()]}
             />
           ) : null}
           <div>
@@ -646,10 +656,13 @@ function PickupAddressCard({
   lines,
   sellerName,
   ready,
+  hours,
 }: {
   readonly lines: readonly string[] | null;
   readonly sellerName: string;
   readonly ready: boolean;
+  /** When the store is open, so the buyer does not come to a closed door. */
+  readonly hours: StoreHours | undefined;
 }) {
   const t = useTranslations('account.order.pickup-address');
   const heading = useId();
@@ -665,6 +678,7 @@ function PickupAddressCard({
           ))}
         </address>
       )}
+      <StoreStatus hours={hours} message />
       {ready ? null : <p className="ac-pickup-hint">{t('wait')}</p>}
       {lines === null ? null : (
         <a
