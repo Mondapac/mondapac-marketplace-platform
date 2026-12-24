@@ -650,8 +650,35 @@ a reward, a budget or a funding split.
 - Commands on the panel: Pause and Resume (one, or Pause on the ticked rows, one request each) and
   the budget of a platform promotion. A higher budget of a shared campaign withdraws its sellers'
   opt-ins; the dialog says so before saving.
-- Left for the next parts: New promotion, Edit, Duplicate and Generate more codes (PR 0.4), Approve
-  and Reject with the review queue (PR 0.5). Their places are marked in the code.
+- Left for the next part: Approve and Reject with the review queue (PR 0.5). Their places are marked
+  in the code.
+
+## Admin promotion form and test cart (marketing plan PR 0.4, 2026-12-24)
+
+- Pages: `/promotions/new?type=…`, `/promotions/new?from=<id>` (a copy, without the code and the
+  dates) and `/promotions/:id/edit`, all for `promotions.promotion.manage`. Code:
+  `apps/admin/src/promotions/form`; `promotion-form.ts` is the pure part (fields, checks, body).
+- The form makes the eight platform types it groups by goal. Referral and cashback get theirs with
+  their own phases; a promotion of a seller is never edited or copied by an admin.
+- `GET promotions/admin/form-options`: the Market's currency, zone and limits the form shows.
+- `POST promotions/admin/preview-quote` also takes `promotion` (an unsaved one) and `promotionId`
+  (the one being edited, which the draft then replaces, with what it already spent). The draft is
+  priced as if it were live, by the engine that prices real carts, and nothing is stored.
+  `draft.limitedByCommission` says when the commission limit made the discount smaller. The commission is
+  the Market's standard rate: no seller's own rate is read or shown.
+- Wording (plan R3): a platform promotion that leaves products or sellers out, or that only joined
+  sellers take part in, is refused when its name or code says "sitewide" or the like, in English,
+  Persian or Arabic (`promisesWholeSite`, code `whole-site-claim`). The check lives in the domain,
+  so it also holds for the API and for an edit. A code above `CODE_WARNING_BPS` (10%) only warns.
+- `PATCH promotions/admin/promotions/:id` takes `expectedUpdatedAt`; a promotion changed since then
+  answers `promotions.invalid-state`. A budget below what was spent answers `below-spent`.
+- The type, the code and who pays are fixed after creation. `specialCampaign` is not on the form; an
+  edit keeps it.
+- Codes tab: "Generate more" posts to `:id/batch-codes` and saves the CSV answer. The codes exist in
+  the clear only in that answer.
+- The form says that buyers see the discount in the cart only, until prices on the product page
+  follow promotions (PR 2.5). Take the line out there.
+- Before real use: try the list, Pause, Change budget and this form once against the real API.
 
 ## Customer groups at checkout (marketing phase 0, PR 0.2, 2026-12-24)
 

@@ -1,0 +1,774 @@
+'use client';
+
+import {
+  BackLink,
+  Banner,
+  Button,
+  Card,
+  DataList,
+  FormActionBar,
+  LinkButton,
+  PageHeader,
+  SearchSelect,
+  SegmentedControl,
+  Select,
+  SwitchRow,
+  TextField,
+  toast,
+} from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import { callApi } from '../../api/client.ts';
+import { useSelectLabels } from '../../attributes/select-labels.ts';
+import { localToInstant } from '../../content/slides/zone-time.ts';
+import type { CustomerGroup, CustomerGroupsAnswer } from '../../customers/groups-types.ts';
+import { bpsOf } from '../../promotions-settings/form.ts';
+import { formatInstantInZone } from '../../shared/format.ts';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
+import { useEditorLeave } from '../../shared/form-save-bar.tsx';
+import { numberFormat } from '../../shared/intl.ts';
+import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
+import { ServiceAreaPickerField } from '../../shared/picker/service-area-picker-field.tsx';
+import { StorePickerField } from '../../shared/picker/store-picker-field.tsx';
+import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
+import { MoneyField } from '../../wallet/money-field.tsx';
+import { exampleAmount, formatMinor } from '../../wallet/money.ts';
+import { problemOf, type PromotionProblem } from '../promotion-commands.ts';
+import { ruleRows, ruleSentences, type RuleWords } from '../promotion-rule.ts';
+import {
+  PROMOTIONS_HREF,
+  editPromotionHref,
+  promotionHref,
+  promotionPath,
+  type PromotionDetail,
+} from '../types.ts';
+import {
+  MAX_PRODUCTS,
+  MAX_SELLERS,
+  MAX_TIERS,
+  MAX_ZONES,
+  PROMOTIONS_WRITE_PATH,
+  SEGMENTS,
+  hasTiers,
+  hasZones,
+  isLargeCode,
+  needsFreshCode,
+  previewDetail,
+  problemsFromApi,
+  problemsOf,
+  requestOf,
+  zoneOf,
+  type FormField,
+  type FormOptions,
+  type FormProblems,
+  type PromotionForm,
+  type Segment,
+} from './promotion-form.ts';
+import { TryCart } from './try-cart.tsx';
+
+/** Which pickers the admin's own keys can read; without one the picks stay as they are. */
+export interface PromotionFormGates {
+  readonly products: boolean;
+  readonly sellers: boolean;
+  readonly customers: boolean;
+}
+
+type SaveProblem = PromotionProblem | 'fields' | 'code-taken';
+
+/**
+ * Create, edit and duplicate a platform promotion on one page (marketing plan PR 0.4): cards for
+ * what it does, who may use it, its limits, who pays and its dates; beside them the promotion in
+ * plain words and a cart to try it on before anything is saved. The type, the code and who pays
+ * are fixed once it is created.
+ */
+export function PromotionFormPage({
+  initial,
+  saved,
+  options,
+  gates,
+  csrfToken,
+}: {
+  readonly initial: PromotionForm;
+  /** The promotion that is edited; null for a new one (and for a copy). */
+  readonly saved: PromotionDetail | null;
+  readonly options: FormOptions;
+  readonly gates: PromotionFormGates;
+  readonly csrfToken: string;
+}) {
+  const t = useTranslations('promotions');
+  const tf = useTranslations('promotions.form');
+  const tr = useTranslations('promotions.rule');
+  const locale = useLocale();
+  const router = useRouter();
+  const guarded = useGuardedCall();
+  const [form, setForm] = useState(initial);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const [attempts, setAttempts] = useState(0);
+  // What the API found, kept until its field is edited.
+  const [refused, setRefused] = useState<FormProblems>({});
+  const [problem, setProblem] = useState<SaveProblem | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
+  const inFlight = useRef(false);
+  const body = useRef<HTMLDivElement>(null);
+  const removal = useConfirmRemove();
+
+  const { type, kind } = form;
+  const { currency } = options;
+  const zone = zoneOf(options, saved);
+  const editing = saved !== null;
+  const spent = saved?.usage.spentMinor ?? '0';
+  const problems = problemsOf(form, options, zone, spent);
+  const dirty = !done && JSON.stringify(form) !== JSON.stringify(initial);
+  const leave = useEditorLeave(dirty, form.name.trim() || tf('unnamed'));
+  const back = editing ? promotionHref(saved.id) : PROMOTIONS_HREF;
+  const title = editing ? tf('title-edit') : tf('title-new', { type: t(`type.${type}`) });
+
+  // After a Save that failed, the first wrong field takes the focus.
+  useEffect(() => {
+    if (attempts === 0) return;
+    body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [attempts]);
+
+  const money = (minor: string) => formatMinor(minor, currency, locale);
+  const percent = (bps: number) =>
+    numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
+
+  function change(patch: Partial<PromotionForm>, ...fields: FormField[]) {
+    setForm((current) => ({ ...current, ...patch }));
+    setProblem((current) => (current === 'fields' || current === 'code-taken' ? null : current));
+    setRefused((current) => {
+      const rest = { ...current };
+      for (const field of fields) delete rest[field];
+      return rest;
+    });
+  }
+  const touch = (field: FormField) => () =>
+    setTouched((current) => (current.has(field) ? current : new Set(current).add(field)));
+  const errorOf = (field: FormField): string | undefined => {
+    const found =
+      refused[field] ?? (attempts > 0 || touched.has(field) ? problems[field] : undefined);
+    return found === undefined
+      ? undefined
+      : tf(`error.${found}`, {
+          example: exampleAmount(currency),
+          spent: money(spent),
+          max: percent(options.sellerMaxDiscountBps),
+        });
+  };
+  /** The wiring of a text field: its value, its error, and when it may start to complain. */
+  const text = (
+    field: Exclude<
+      FormField,
+      'tiers' | `tiers.${string}` | 'productIds' | 'sellerIds' | 'zones' | 'combinable' | 'testMode'
+    >,
+  ) => ({
+    value: String(form[field]),
+    error: errorOf(field),
+    onBlur: touch(field),
+    onChange: (event: { target: { value: string } }) =>
+      change({ [field]: event.target.value }, field),
+  });
+  const optional = { optionalLabel: tf('optional') };
+
+  const showProblems = (found: FormProblems) => {
+    setRefused((current) => ({ ...current, ...found }));
+    setAttempts((count) => count + 1);
+  };
+
+  async function save() {
+    if (inFlight.current) return;
+    setProblem(null);
+    if (Object.keys(problems).length > 0) {
+      setProblem('fields');
+      setAttempts((count) => count + 1);
+      return;
+    }
+    inFlight.current = true;
+    setSaving(true);
+    const request = requestOf(form, options, saved);
+    const result = editing
+      ? await guarded<PromotionDetail>(
+          'PATCH',
+          promotionPath(saved.id),
+          { ...request, expectedUpdatedAt: saved.updatedAt },
+          csrfToken,
+        )
+      : await guarded<PromotionDetail>('POST', PROMOTIONS_WRITE_PATH, request, csrfToken);
+    inFlight.current = false;
+    setSaving(false);
+    if (result.ok) {
+      setDone(true);
+      toast.success(tf(editing ? 'saved' : 'created', { name: form.name.trim() }));
+      router.push(
+        `${promotionHref(result.body.id)}${!editing && type === 'BATCH_CODE' ? '?tab=codes' : ''}`,
+      );
+      return;
+    }
+    if (isStepUpCancelled(result)) return;
+    const { failure } = result;
+    if (failure.status === 401) {
+      window.location.assign('/session-ended');
+      return;
+    }
+    if (failure.code === 'promotions.code-taken') {
+      setProblem('code-taken');
+      showProblems({ code: 'code-taken' });
+      return;
+    }
+    if (failure.code === 'validation.failed') {
+      const { problems: found, unplaced } = problemsFromApi(failure.details?.fields ?? [], kind);
+      setProblem(unplaced || Object.keys(found).length === 0 ? 'generic' : 'fields');
+      showProblems(found);
+      return;
+    }
+    setProblem(problemOf(failure));
+  }
+
+  const tier = (index: number, part: 'threshold' | 'value') => ({
+    value: form.tiers[index]?.[part] ?? '',
+    error: errorOf(`tiers.${index}.${part}`),
+    onBlur: touch(`tiers.${index}.${part}`),
+    onChange: (event: { target: { value: string } }) =>
+      change(
+        {
+          tiers: form.tiers.map((row, at) =>
+            at === index ? { ...row, [part]: event.target.value } : row,
+          ),
+        },
+        `tiers.${index}.${part}`,
+        'tiers',
+      ),
+  });
+
+  const kindControl = (
+    <SegmentedControl
+      label={tf('kind.label')}
+      value={kind}
+      options={[
+        { value: 'PERCENT', label: t('reward-kind.PERCENT') },
+        { value: 'FIXED', label: t('reward-kind.FIXED') },
+      ]}
+      onChange={(next) =>
+        setForm((current) => ({ ...current, kind: next === 'FIXED' ? 'FIXED' : 'PERCENT' }))
+      }
+    />
+  );
+  const detail = previewDetail(form, options, zone);
+  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const when = (local: string) => {
+    const instant = localToInstant(local, zone);
+    return instant === null ? null : formatInstantInZone(instant, locale, zone);
+  };
+  const split = bpsOf(form.split);
+  const locked = tf('locked');
+  /** Picks that stay as they are because the admin's keys do not open their list. */
+  const closed = (field: 'products' | 'sellers' | 'zones', count: number) => (
+    <p className="text-sm text-fg-muted">{tf(`${field}.no-access`, { count })}</p>
+  );
+
+  return (
+    <div className="flex flex-col gap-4" ref={body}>
+      <BackLink href={back} label={tf(editing ? 'back-one' : 'back')} />
+      <PageHeader title={title} />
+      {options.testModeOnly ? <Banner tone="info">{tf('test-mode-only')}</Banner> : null}
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <form
+          id="promotion-form"
+          noValidate
+          className="flex min-w-0 flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <Card title={tf('basics')}>
+            <TextField
+              label={tf('name.label')}
+              help={tf(type === 'CO_FUNDED_CAMPAIGN' ? 'name.help-campaign' : 'name.help')}
+              maxLength={120}
+              autoComplete="off"
+              {...text('name')}
+            />
+            {editing ? <p className="text-sm text-fg-muted">{tf('locked-both')}</p> : null}
+            {editing ? (
+              <DataList
+                missing=""
+                rows={[
+                  { label: tf('type'), value: t(`type.${type}`) },
+                  ...(form.code === ''
+                    ? []
+                    : [{ label: tf('code.label'), value: <span dir="ltr">{form.code}</span> }]),
+                ]}
+              />
+            ) : type === 'CART_CODE' ? (
+              <TextField
+                label={tf('code.label')}
+                help={tf('code.help')}
+                maxLength={32}
+                dir="ltr"
+                autoComplete="off"
+                spellCheck={false}
+                {...text('code')}
+                onChange={(event) => change({ code: event.target.value.toUpperCase() }, 'code')}
+              />
+            ) : null}
+            {!editing && type === 'BATCH_CODE' ? (
+              <p className="text-sm text-fg-muted">{tf('batch')}</p>
+            ) : null}
+          </Card>
+
+          <Card title={tf('discount')}>
+            {kindControl}
+            {hasTiers(type) ? (
+              <div className="flex flex-col gap-4">
+                {form.tiers.map((_, index) => (
+                  <fieldset key={index} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                    <legend className="mb-1 p-0 text-sm font-semibold text-fg">
+                      {tf('tier.title', { number: index + 1 })}
+                    </legend>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <MoneyField
+                        label={tf('tier.threshold', { currency })}
+                        {...tier(index, 'threshold')}
+                      />
+                      <MoneyField
+                        label={tf(kind === 'PERCENT' ? 'percent' : 'amount', { currency })}
+                        {...tier(index, 'value')}
+                      />
+                    </div>
+                    {form.tiers.length === 1 ? null : (
+                      <div>
+                        <Button
+                          variant="link"
+                          size="sm"
+                          type="button"
+                          onClick={() =>
+                            removal.ask({
+                              what: { name: tf('tier.title', { number: index + 1 }) },
+                              effect: 'save',
+                              onConfirm: () => {
+                                setRefused({});
+                                change({ tiers: form.tiers.filter((__, at) => at !== index) });
+                              },
+                            })
+                          }
+                        >
+                          {tf('tier.remove', { number: index + 1 })}
+                        </Button>
+                      </div>
+                    )}
+                  </fieldset>
+                ))}
+                {errorOf('tiers') === undefined ? null : (
+                  <p className="text-sm text-critical-fg">{errorOf('tiers')}</p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    type="button"
+                    disabled={form.tiers.length >= MAX_TIERS}
+                    onClick={() =>
+                      change({ tiers: [...form.tiers, { threshold: '', value: '' }] }, 'tiers')
+                    }
+                  >
+                    {tf('tier.add')}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {kind === 'PERCENT' ? (
+                  <TextField
+                    label={tf('percent')}
+                    inputMode="decimal"
+                    dir="ltr"
+                    autoComplete="off"
+                    {...text('percent')}
+                  />
+                ) : (
+                  <MoneyField label={tf('amount', { currency })} {...text('amount')} />
+                )}
+              </div>
+            )}
+            {isLargeCode(form, options) ? (
+              <Banner tone="attention">
+                {tf('large-code', { percent: percent(options.codeWarningBps) })}
+              </Banner>
+            ) : null}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <MoneyField
+                label={tf('max-per-order', { currency })}
+                {...optional}
+                {...text('maxPerOrder')}
+              />
+              {kind === 'PERCENT' && initial.cap !== '' ? (
+                <MoneyField label={tf('cap', { currency })} {...optional} {...text('cap')} />
+              ) : null}
+            </div>
+          </Card>
+
+          <Card title={tf('who')}>
+            {type === 'CUSTOMER_GROUP' ? (
+              <>
+                <Select
+                  label={tf('segment.label')}
+                  value={form.segment}
+                  options={SEGMENTS.map((value) => ({
+                    value,
+                    label: tf(`segment.option.${value}`),
+                  }))}
+                  onChange={(event) =>
+                    change({ segment: event.target.value as Segment }, 'days', 'groupId', 'zones')
+                  }
+                />
+                {form.segment === 'RETURNING_CUSTOMER' ? (
+                  <TextField
+                    label={tf('segment.days')}
+                    help={tf('segment.days-help')}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    {...text('days')}
+                  />
+                ) : null}
+                {form.segment === 'MANUAL_GROUP' ? (
+                  <GroupField
+                    value={form.groupId}
+                    allowed={gates.customers}
+                    error={errorOf('groupId')}
+                    onChange={(groupId) => change({ groupId }, 'groupId')}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            {hasTiers(type) ? null : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <MoneyField
+                  label={tf('min-spend', { currency })}
+                  {...(type === 'FREE_SHIPPING' ? {} : optional)}
+                  {...text('minSpend')}
+                />
+              </div>
+            )}
+            {gates.products ? (
+              <ProductPickerField
+                label={tf('products.label')}
+                help={tf(type === 'FLASH_SALE' ? 'products.help-required' : 'products.help')}
+                error={errorOf('productIds')}
+                ids={form.productIds}
+                max={MAX_PRODUCTS}
+                ordered={false}
+                disabled={saving}
+                onChange={(productIds) => change({ productIds }, 'productIds', 'name', 'code')}
+              />
+            ) : (
+              closed('products', form.productIds.length)
+            )}
+            {gates.sellers ? (
+              <StorePickerField
+                csrfToken={csrfToken}
+                label={tf('sellers.label')}
+                help={tf(type === 'CO_FUNDED_CAMPAIGN' ? 'sellers.help-campaign' : 'sellers.help')}
+                error={errorOf('sellerIds')}
+                ids={form.sellerIds}
+                max={MAX_SELLERS}
+                ordered={false}
+                disabled={saving}
+                onChange={(sellerIds) => change({ sellerIds }, 'sellerIds', 'name', 'code')}
+              />
+            ) : (
+              closed('sellers', form.sellerIds.length)
+            )}
+            {!hasZones(form) ? null : gates.sellers ? (
+              <ServiceAreaPickerField
+                label={tf('zones.label')}
+                help={tf(type === 'CUSTOMER_GROUP' ? 'zones.help-required' : 'zones.help')}
+                error={errorOf('zones')}
+                ids={form.zones}
+                max={MAX_ZONES}
+                ordered={false}
+                disabled={saving}
+                onChange={(zones) => change({ zones }, 'zones')}
+              />
+            ) : (
+              closed('zones', form.zones.length)
+            )}
+          </Card>
+
+          <Card title={tf('limits')}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <MoneyField
+                label={tf('budget.label', { currency })}
+                help={
+                  editing && spent !== '0'
+                    ? tf('budget.help-spent', { spent: money(spent) })
+                    : tf('budget.help')
+                }
+                {...text('budget')}
+              />
+              {type === 'FLASH_SALE' ? (
+                <TextField
+                  label={tf('unit-limit.label')}
+                  help={tf('unit-limit.help')}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  {...text('unitLimit')}
+                />
+              ) : null}
+              <TextField
+                label={tf('total-uses')}
+                inputMode="numeric"
+                autoComplete="off"
+                {...optional}
+                {...text('totalUses')}
+              />
+              <TextField
+                label={tf('uses-per-customer')}
+                inputMode="numeric"
+                autoComplete="off"
+                {...optional}
+                {...text('usesPerCustomer')}
+              />
+            </div>
+            {needsFreshCode(form, options, saved) ? (
+              <Banner tone="info">
+                {tf('step-up', { amount: money(options.stepUpAboveMinor) })}
+              </Banner>
+            ) : null}
+            <SwitchRow
+              label={tf('combine.label')}
+              help={tf('combine.help')}
+              checked={form.combinable}
+              onCheckedChange={(combinable) => change({ combinable }, 'combinable')}
+            />
+          </Card>
+
+          <Card title={tf('pays.title')}>
+            {type === 'CO_FUNDED_CAMPAIGN' ? (
+              <>
+                {editing ? (
+                  <p>
+                    {tr('pays-shared', {
+                      platform: percent(split ?? 0),
+                      sellers: percent(10_000 - (split ?? 0)),
+                    })}
+                    {'. '}
+                    {locked}
+                  </p>
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField
+                      label={tf('pays.split')}
+                      help={
+                        split === null || split === 10_000
+                          ? tf('pays.split-help')
+                          : tf('pays.split-example', {
+                              ten: money(share(10_000, currency)),
+                              platform: money(share(split, currency)),
+                              sellers: money(share(10_000 - split, currency)),
+                            })
+                      }
+                      inputMode="decimal"
+                      dir="ltr"
+                      autoComplete="off"
+                      {...text('split')}
+                    />
+                  </div>
+                )}
+                <p className="text-sm text-fg-muted">{tf('pays.campaign')}</p>
+                {editing ? <Banner tone="attention">{tf('pays.rejoin')}</Banner> : null}
+              </>
+            ) : (
+              <p>{tf('pays.platform')}</p>
+            )}
+            <p className="text-sm text-fg-muted">
+              {tf(type === 'FREE_SHIPPING' ? 'pays.limit-delivery' : 'pays.limit')}
+            </p>
+            {options.testModeOnly ? null : (
+              <SwitchRow
+                label={tf('test-mode.label')}
+                help={tf('test-mode.help')}
+                checked={form.testMode}
+                onCheckedChange={(testMode) => change({ testMode }, 'testMode')}
+              />
+            )}
+          </Card>
+
+          <Card title={t('detail.schedule')}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                type="datetime-local"
+                label={t('detail.starts')}
+                help={tf('zone', { zone })}
+                {...text('startsAt')}
+              />
+              <TextField
+                type="datetime-local"
+                label={t('detail.ends')}
+                help={tf(type === 'FLASH_SALE' ? 'ends-required' : 'ends-help')}
+                {...(type === 'FLASH_SALE' ? {} : optional)}
+                {...text('endsAt')}
+              />
+            </div>
+          </Card>
+        </form>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <Card title={tf('summary.title')}>
+            {detail === null ? (
+              <p className="text-fg-muted">{tf('summary.empty')}</p>
+            ) : (
+              <>
+                <div className="flex flex-col gap-1">
+                  {ruleSentences(detail, words).map((sentence, index) => (
+                    <p key={index} className="font-medium wrap-anywhere">
+                      {sentence}
+                    </p>
+                  ))}
+                </div>
+                <DataList
+                  variant="stacked"
+                  missing={t('detail.no-end')}
+                  rows={[
+                    ...ruleRows(detail, words).map((row) => ({
+                      label: tr(`label.${row.key}`),
+                      value: <span className="wrap-anywhere">{row.value}</span>,
+                    })),
+                    {
+                      label: t('detail.budget'),
+                      value:
+                        detail.budgetMinor === null ? tf('not-set') : money(detail.budgetMinor),
+                    },
+                    { label: t('detail.starts'), value: when(form.startsAt) ?? tf('not-set') },
+                    { label: t('detail.ends'), value: when(form.endsAt) },
+                  ]}
+                />
+              </>
+            )}
+            <p className="text-sm text-fg-muted">{tf('summary.cart-only')}</p>
+          </Card>
+          <TryCart
+            form={form}
+            options={options}
+            csrfToken={csrfToken}
+            onProblems={showProblems}
+            request={() => {
+              // A name is not needed to try the cart.
+              const named = form.name.trim() === '' ? { ...form, name: tf('unnamed') } : form;
+              const failing = Object.keys(problemsOf(named, options, zone, spent));
+              if (failing.length > 0) {
+                setAttempts((count) => count + 1);
+                return null;
+              }
+              return {
+                promotion: requestOf(named, options, saved),
+                ...(editing ? { promotionId: saved.id } : {}),
+              };
+            }}
+          />
+        </div>
+      </div>
+      {problem === null ? null : (
+        <Banner tone="critical">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{tf(`problem.${problem}`)}</span>
+            {problem === 'changed' && editing ? (
+              <LinkButton variant="secondary" href={editPromotionHref(saved.id)}>
+                {t('dialog.reload')}
+              </LinkButton>
+            ) : null}
+          </div>
+        </Banner>
+      )}
+      <FormActionBar status={editing ? tf('new-orders') : null}>
+        <Button
+          variant="secondary"
+          type="button"
+          disabled={saving}
+          onClick={() => leave.confirm(() => router.push(back))}
+        >
+          {t('dialog.cancel')}
+        </Button>
+        <Button type="submit" form="promotion-form" loading={saving}>
+          {tf(editing ? 'save' : 'create')}
+        </Button>
+      </FormActionBar>
+      {leave.dialog}
+      {removal.dialog}
+    </div>
+  );
+}
+
+/** A share of a discount of ten (10.00, or 10 yen), in minor units, for the example under the campaign's split. */
+function share(bps: number, currency: string): string {
+  const decimals = exampleAmount(currency).split('.')[1]?.length ?? 0;
+  return ((10n * 10n ** BigInt(decimals) * BigInt(bps)) / 10_000n).toString();
+}
+
+/** One of the Market's manual customer groups, by name. */
+function GroupField({
+  value,
+  allowed,
+  error,
+  onChange,
+}: {
+  readonly value: string;
+  readonly allowed: boolean;
+  readonly error: string | undefined;
+  readonly onChange: (groupId: string) => void;
+}) {
+  const t = useTranslations('promotions.form.group');
+  const labels = useSelectLabels();
+  const [groups, setGroups] = useState<readonly CustomerGroup[] | 'loading' | 'failed'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!allowed) return;
+    let live = true;
+    void callApi<CustomerGroupsAnswer>('GET', 'customers/admin/groups').then((result) => {
+      if (live) setGroups(result.ok ? result.body.items : 'failed');
+    });
+    return () => {
+      live = false;
+    };
+  }, [allowed, attempt]);
+  if (!allowed) return <p className="text-sm text-fg-muted">{t('no-access')}</p>;
+  const rows = typeof groups === 'string' ? [] : groups;
+  const optionOf = (group: CustomerGroup) => ({
+    value: group.groupId,
+    label: group.name,
+    description: t('members', { count: group.memberCount }),
+    ...(group.archived ? { note: t('archived') } : {}),
+  });
+  const chosen = rows.find((group) => group.groupId === value);
+  return (
+    <SearchSelect
+      label={t('label')}
+      help={t('help')}
+      placeholder={t('choose')}
+      alwaysSearch
+      labels={labels}
+      loading={groups === 'loading'}
+      {...(groups === 'failed'
+        ? {
+            loadError: t('failed'),
+            onRetry: () => {
+              setGroups('loading');
+              setAttempt((count) => count + 1);
+            },
+          }
+        : {})}
+      {...(error === undefined ? {} : { error })}
+      options={rows.filter((group) => !group.archived).map(optionOf)}
+      value={
+        value === ''
+          ? null
+          : chosen === undefined
+            ? { value, label: t('unknown') }
+            : optionOf(chosen)
+      }
+      onChange={(option) => onChange(option?.value ?? '')}
+    />
+  );
+}

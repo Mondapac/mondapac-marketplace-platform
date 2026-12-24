@@ -9,6 +9,8 @@ import { parseQuoteRequest, parseSimulatedCustomer } from '../quote-input';
 import { quoteDraft, type PreviewResult } from '../draft-preview-flow';
 import { quote } from '../quote-flow';
 
+export type { PreviewResult };
+
 /**
  * `promotions.preview-quote`: an admin tries a hypothetical cart against the live promotions of
  * the Market, calculated on the server (nothing is reserved, saved or charged). Test mode is the

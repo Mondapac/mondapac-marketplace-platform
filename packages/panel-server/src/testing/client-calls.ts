@@ -569,6 +569,7 @@ export function clientCalls(app: string): {
           .map((value) => value.split(/[?&]/u)[0] ?? '')
           .filter((value) => value.startsWith('/api/'))
           .map((value) => value.slice('/api/'.length))
+          .map(withStandIns)
           .filter((value) => API_PATH.test(value));
         // One list's download. A helper shared by several lists would read each list's filters
         // into the others, so its keys are not read here (each list's own reads are).
@@ -594,14 +595,11 @@ export function clientCalls(app: string): {
         const found = pairs(argument, next, 0).flatMap((pair) => {
           const methods = resolve(pair.method, new Map(), 0) ?? declared;
           const queryKeys = queryKeysOf(pair.target);
-          return (
-            (resolve(pair.target, new Map(), 0) ?? [])
-              .map((value) => value.split(/[?&]/u)[0] ?? '')
-              // `${id ?? ''}`: the empty stand-in of a part that is there when the call is made.
-              .map((target) => target.replace(/\/(?=\/|$)/gu, `/${HOLE}`))
-              .filter((target) => API_PATH.test(target))
-              .map((target) => ({ methods, target, where: at(node), queryKeys }))
-          );
+          return (resolve(pair.target, new Map(), 0) ?? [])
+            .map((value) => value.split(/[?&]/u)[0] ?? '')
+            .map(withStandIns)
+            .filter((target) => API_PATH.test(target))
+            .map((target) => ({ methods, target, where: at(node), queryKeys }));
         });
         calls.push(...found);
         // A word that is not a path is the argument of a wrapper, followed where it is used.
@@ -614,6 +612,9 @@ export function clientCalls(app: string): {
   }
   return { calls, unresolved, unknownKeys: [...unknownKeys].sort() };
 }
+
+/** `${id ?? ''}`: the empty stand-in of a part that is there when the call is made. */
+const withStandIns = (target: string): string => target.replace(/\/(?=\/|$)/gu, `/${HOLE}`);
 
 /** Values for a run-time part of a path: an id, a page or slot key, a language, a number, a plan. */
 const SAMPLES = ['0190a000-0000-7000-8000-000000000001', 'main', 'home', 'fa', '1', 'starter'];

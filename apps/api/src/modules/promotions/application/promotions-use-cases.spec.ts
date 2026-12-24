@@ -1889,7 +1889,6 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         const extra = { promotionId: saved.value.id };
         expect(await discountOf(edit, extra)).toBe(1600n);
         promotions.usage.set(saved.value.id, {
-          promotionId: saved.value.id,
           usesCount: 1,
           spentMinor: 99900n,
           sellerShareMinor: 0n,
@@ -1993,7 +1992,6 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       const saved = await make(CreatePromotion).execute(admin(), platformCart());
       if (!saved.ok) throw new Error('not saved');
       promotions.usage.set(saved.value.id, {
-        promotionId: saved.value.id,
         usesCount: 3,
         spentMinor: 5000n,
         sellerShareMinor: 0n,

@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PROMOTIONS_SETTINGS_VIEW, SELLERS_VIEW } from '../../../src/promotions-settings/types.ts';
+import { NewPromotion } from '../../../src/promotions/form/new-promotion.tsx';
 import { PromotionsView } from '../../../src/promotions/promotions-view.tsx';
 import {
   PROMOTIONS_LIST_PATH,
@@ -31,9 +32,9 @@ export default async function PromotionsPage() {
   }
   const { permissionKeys, csrfToken, accountId, timezone, marketTimezone } = gate.session;
   const title = t('promotions.list.title');
-  const shell = (content: React.ReactNode) => (
+  const shell = (content: React.ReactNode, actions?: React.ReactNode) => (
     <AdminShell session={gate.session} activeId="promotions" title={title}>
-      <PageHeader title={title} className="mb-4" />
+      <PageHeader title={title} className="mb-4" actions={actions} />
       {content}
     </AdminShell>
   );
@@ -73,5 +74,6 @@ export default async function PromotionsPage() {
       marketId={panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? ''}
       zone={localZone(timezone, marketTimezone)}
     />,
+    permissionKeys.includes(PROMOTIONS_MANAGE) ? <NewPromotion /> : null,
   );
 }

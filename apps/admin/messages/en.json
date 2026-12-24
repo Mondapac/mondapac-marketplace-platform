@@ -29909,6 +29909,8 @@
         "about": "Every discount in this Market: the platform’s own and the ones sellers create.",
         "good": [
           "A promotion with a budget stops on its own when the budget is used up. From 80% it is marked “running low” and counted at the top.",
+          "New promotion opens a form with a test cart: try the discount there before you save it.",
+          "The codes of a single-use promotion can be downloaded only once, when they are made.",
           "Test marks a promotion the platform pays for: it stays in test mode until the GST ruling is in.",
           "A seller can pause its own promotion, but cannot resume one that Mondapac paused.",
           "Promotions are never deleted, because orders keep a record of the discount they got."
@@ -33994,7 +33996,7 @@
       },
       "quick": {
         "label": "Quick filters",
-        "budget": "Budget running low"
+        "budget": "Budget low or used up"
       },
       "sort": {
         "by": "Sort by",
@@ -34071,7 +34073,9 @@
         "pause": "Pause…",
         "resume": "Resume…",
         "budget": "Change budget…",
-        "seller": "Open seller"
+        "seller": "Open seller",
+        "edit": "Edit",
+        "duplicate": "Duplicate"
       },
       "bulk": {
         "button": "Bulk action",
@@ -34149,7 +34153,8 @@
       "more": "and {count} more",
       "result": "{done, plural, =0 {Nothing was paused.} one {# promotion was paused.} other {# promotions were paused.}} {failed, plural, =0 {} one {# could not be paused and stays as it was.} other {# could not be paused and stay as they were.}}",
       "cancel": "Cancel",
-      "close": "Close"
+      "close": "Close",
+      "other-pages": "{count, plural, one {# promotion ticked on another page is not included.} other {# promotions ticked on other pages are not included.}} Only the ticked rows of the page you see are paused."
     },
     "detail": {
       "back": "Promotions",
@@ -34184,7 +34189,9 @@
       "starts": "Starts",
       "ends": "Ends",
       "no-end": "No end",
-      "created": "Created"
+      "created": "Created",
+      "edit": "Edit",
+      "duplicate": "Duplicate"
     },
     "rule": {
       "off": "{amount} off",
@@ -34241,7 +34248,31 @@
       "made": "Made",
       "used": "Used",
       "left": "Left",
-      "most": "Most for one promotion"
+      "most": "Most for one promotion",
+      "generate": "Generate codes…",
+      "generate-more": "Generate more…",
+      "full": "This promotion holds as many codes as the market allows.",
+      "none": "No codes yet. Generate them and hand them out.",
+      "dialog": {
+        "title": "Generate single-use codes",
+        "body": "You get the new codes once, as a CSV file. They cannot be shown again, so keep the file safe.",
+        "label": "How many codes",
+        "help": "Up to {max, number} now.",
+        "action": "Generate and download",
+        "done": "{count, plural, one {# code was made and downloaded.} other {# codes were made and downloaded.}}",
+        "error": {
+          "count": "Enter a whole number from 1 to {max, number}.",
+          "too-many": "That is more codes than this promotion can hold. Enter a smaller number."
+        },
+        "problem": {
+          "network": "The connection failed. Check the number of codes made on this tab before you try again.",
+          "denied": "You do not have permission to do this, or you are signed in as a seller.",
+          "disabled": "Promotions were switched off in this market. No code was made.",
+          "changed": "This promotion changed while you were looking. Reload to see the latest.",
+          "unavailable": "Single-use codes are not set up in this market yet. No code was made.",
+          "generic": "Something went wrong. Check the number of codes made on this tab before you try again."
+        }
+      }
     },
     "credits": {
       "title": "Store credits",
@@ -34333,6 +34364,226 @@
         "rewardBps": "Percentage",
         "rewardAmount": "Amount",
         "budget": "Budget"
+      }
+    },
+    "new": {
+      "action": "New promotion",
+      "title": "New promotion",
+      "body": "Choose what the promotion does. The type cannot be changed later.",
+      "goal": {
+        "cart": "Get bigger or more orders",
+        "products": "Move chosen products",
+        "delivery": "Cheaper delivery",
+        "customers": "Reach some customers"
+      },
+      "help": {
+        "CART_CODE": "One code that buyers type in the cart, such as WELCOME10.",
+        "CART_DISCOUNT": "Money off the cart on its own, with no code.",
+        "TIERED_CART": "A bigger discount as the cart grows, up to 10 steps.",
+        "BATCH_CODE": "Many unique codes, each good for one order.",
+        "CO_FUNDED_CAMPAIGN": "Sellers who join share the cost with Mondapac.",
+        "FLASH_SALE": "A short sale of chosen products with a limited number of units.",
+        "FREE_SHIPPING": "Free or cheaper delivery from a minimum spend.",
+        "CUSTOMER_GROUP": "For customers who come back, live in chosen zones or are in a customer group."
+      }
+    },
+    "form": {
+      "title-new": "New promotion: {type}",
+      "title-edit": "Edit promotion",
+      "copy-name": "Copy of {name}",
+      "unnamed": "New promotion",
+      "back": "Promotions",
+      "back-one": "Back to the promotion",
+      "no-access": "You do not have access to create or change a promotion.",
+      "cannot-edit": "This promotion cannot be edited here.",
+      "cannot-duplicate": "This promotion cannot be duplicated here.",
+      "test-mode-only": "Platform-funded promotions run in test mode until the GST ruling is in: they are shown and counted, but no buyer gets money off.",
+      "optional": "optional",
+      "not-set": "Not set",
+      "locked": "Can’t be changed after creation.",
+      "locked-both": "The type, the code and who pays can’t be changed after creation.",
+      "basics": "Basics",
+      "type": "Type",
+      "name": {
+        "label": "Name",
+        "help": "Only admins see this name. Buyers see the discount, not the name.",
+        "help-campaign": "Admins and the sellers you invite see this name. Buyers do not."
+      },
+      "code": {
+        "label": "Code",
+        "help": "4 to 32 capital letters, digits or hyphens. Buyers type it in the cart."
+      },
+      "batch": "You generate the codes after you create the promotion, on its Codes tab.",
+      "discount": "Discount",
+      "kind": {
+        "label": "Kind of discount"
+      },
+      "percent": "Percentage off (%)",
+      "amount": "Amount off ({currency})",
+      "tier": {
+        "title": "Step {number}",
+        "threshold": "Cart from ({currency})",
+        "add": "Add a step",
+        "remove": "Remove step {number}"
+      },
+      "large-code": "This code gives more than {percent} off. Codes are shared quickly, so check the budget and the uses per customer.",
+      "max-per-order": "Most off one order ({currency})",
+      "cap": "Most the discount can be ({currency})",
+      "who": "Who can use it",
+      "segment": {
+        "label": "Customers",
+        "days": "Days without an order",
+        "days-help": "Customers whose last order is at least this many days ago.",
+        "option": {
+          "RETURNING_CUSTOMER": "Customers who come back",
+          "DELIVERY_ZONE": "Customers in chosen delivery zones",
+          "MANUAL_GROUP": "A customer group"
+        }
+      },
+      "group": {
+        "label": "Customer group",
+        "help": "You manage the groups under Customers.",
+        "choose": "Choose a group",
+        "failed": "The groups could not be loaded.",
+        "unknown": "The chosen group",
+        "archived": "Archived",
+        "members": "{count, plural, one {# customer} other {# customers}}",
+        "no-access": "You need access to customers to choose a group."
+      },
+      "min-spend": "Minimum spend ({currency})",
+      "products": {
+        "label": "Products",
+        "help": "Leave empty for all products.",
+        "help-required": "Choose at least one product for the flash sale.",
+        "no-access": "{count, plural, =0 {All products. You need access to products to choose some.} one {# chosen product. You need access to products to change it.} other {# chosen products. You need access to products to change them.}}"
+      },
+      "sellers": {
+        "label": "Sellers",
+        "help": "Leave empty for all sellers.",
+        "help-campaign": "Only these sellers may join. Leave empty to let every seller join.",
+        "no-access": "{count, plural, =0 {All sellers. You need access to sellers to choose some.} one {# chosen seller. You need access to sellers to change it.} other {# chosen sellers. You need access to sellers to change them.}}"
+      },
+      "zones": {
+        "label": "Delivery zones",
+        "help": "Leave empty for all zones.",
+        "help-required": "Choose at least one zone.",
+        "no-access": "{count, plural, =0 {All zones. You need access to sellers to choose some.} one {# chosen zone. You need access to sellers to change it.} other {# chosen zones. You need access to sellers to change them.}}"
+      },
+      "limits": "Limits",
+      "budget": {
+        "label": "Total budget ({currency})",
+        "help": "The promotion stops on its own when the budget is used up.",
+        "help-spent": "{spent} is already used. The promotion stops on its own when the budget is used up."
+      },
+      "unit-limit": {
+        "label": "Units on sale",
+        "help": "The sale stops when this many units are sold."
+      },
+      "total-uses": "Total uses",
+      "uses-per-customer": "Uses per customer",
+      "step-up": "A budget above {amount} of platform money asks for a fresh sign-in code when you save.",
+      "combine": {
+        "label": "Combine with other discounts",
+        "help": "Off: a cart gets either this promotion or the others, whichever is better for the buyer."
+      },
+      "pays": {
+        "title": "Who pays",
+        "platform": "Mondapac pays the whole discount. Sellers are paid as if there were no discount.",
+        "split": "Mondapac’s share (%)",
+        "split-help": "Less than 100%. The sellers who join pay the rest.",
+        "split-example": "Of a discount of {ten}, Mondapac pays {platform} and the seller {sellers}.",
+        "campaign": "A seller takes part only after joining the campaign in the seller panel.",
+        "rejoin": "If you change the terms, the sellers who joined leave the campaign and must join again.",
+        "limit": "What Mondapac pays on an item never goes above its own commission on that item, so a buyer can get less than the discount you set.",
+        "limit-delivery": "Mondapac pays the delivery discount in full. There is no commission limit on it, so set a budget with care."
+      },
+      "test-mode": {
+        "label": "Test mode",
+        "help": "On: the discount is shown and counted, but no buyer gets money off."
+      },
+      "zone": "Times are in {zone}.",
+      "ends-help": "Leave empty for no end.",
+      "ends-required": "A flash sale needs an end.",
+      "summary": {
+        "title": "Summary",
+        "empty": "Fill in the discount to see it in plain words.",
+        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+      },
+      "new-orders": "Changes apply to new orders only.",
+      "create": "Create promotion",
+      "save": "Save changes",
+      "created": "Created “{name}”.",
+      "saved": "Saved “{name}”.",
+      "error": {
+        "required": "Fill in this field.",
+        "too-long": "Use at most 120 characters.",
+        "code": "Use 4 to 32 capital letters, digits or hyphens, starting with a letter or digit.",
+        "code-taken": "This code is already used. Try another.",
+        "amount": "Enter an amount such as {example}.",
+        "percent": "Enter a percentage above 0 and up to 100, such as 10.",
+        "count": "Enter a whole number, 1 or more.",
+        "split": "Enter less than 100, or make a promotion that the platform pays.",
+        "products": "Choose at least one product.",
+        "zones": "Choose at least one zone.",
+        "group": "Choose a customer group.",
+        "date": "Enter a date and time.",
+        "before-start": "The end must be after the start.",
+        "whole-site-claim": "This promotion leaves some products or sellers out, so do not call it sitewide or storewide.",
+        "exceeds-seller-maximum": "The sellers’ part cannot be more than {max} of the price.",
+        "not-increasing": "Each step needs a bigger cart and a bigger discount than the step before.",
+        "exceeds-threshold": "The discount must be less than the cart it starts from.",
+        "below-spent": "The budget cannot be less than the {spent} already used.",
+        "too-many": "Choose fewer.",
+        "value": "Check this value."
+      },
+      "problem": {
+        "fields": "Check the marked fields. Nothing was saved.",
+        "code-taken": "This code is already used by another promotion. Nothing was saved.",
+        "network": "The connection failed. Look at the Promotions list before you try again.",
+        "denied": "You do not have permission to do this, or you are signed in as a seller. Nothing was saved.",
+        "disabled": "Promotions were switched off in this market. Nothing was saved.",
+        "changed": "This promotion changed while you were editing. Reload to see the latest; your changes here are lost.",
+        "too-many-active": "The market allows no more active promotions. Pause another one first.",
+        "not-editable": "This promotion cannot be changed any more.",
+        "below-spent": "The budget cannot be less than what is already used.",
+        "generic": "Something went wrong. Nothing was saved. Try again."
+      }
+    },
+    "try": {
+      "title": "Try a cart",
+      "body": "See what a buyer would pay with this promotion before you save it. Nothing is saved.",
+      "price": "Item price ({currency})",
+      "price-in": "Price of an item in the promotion ({currency})",
+      "quantity": "Quantity",
+      "other": "An item outside the promotion ({currency})",
+      "delivery": "Delivery fee ({currency})",
+      "zone": "Delivery address",
+      "zone-in": "In a chosen zone",
+      "zone-out": "Outside the chosen zones",
+      "in-group": "The customer belongs to the group",
+      "action": "Try this cart",
+      "old": "The promotion or the cart changed. Try it again.",
+      "none": "This cart gets nothing from this promotion.",
+      "commission": "The discount is limited to Mondapac’s commission, taken here as the market’s standard {rate}. Real carts use each seller’s own rate.",
+      "error": {
+        "amount": "Enter an amount such as {example}.",
+        "quantity": "Enter a whole number from 1 to 9999."
+      },
+      "problem": {
+        "form": "Fill in the marked fields of the promotion first.",
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "disabled": "Promotions were switched off in this market.",
+        "generic": "The cart could not be tried. Try again."
+      },
+      "row": {
+        "goods": "Goods",
+        "delivery": "Delivery",
+        "mine": "This promotion",
+        "others": "Other promotions",
+        "pays": "Buyer pays",
+        "platform": "Mondapac pays",
+        "sellers": "Sellers pay"
       }
     }
   }

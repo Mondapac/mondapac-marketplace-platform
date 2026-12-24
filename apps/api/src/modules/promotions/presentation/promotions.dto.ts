@@ -1,4 +1,4 @@
-import type { PreviewResult } from '../application/draft-preview-flow';
+import type { PreviewResult } from '../application/use-cases/preview-quote.use-case';
 import type { PromotionFormOptions } from '../application/use-cases/view-promotion-form-options.use-case';
 import type { FreeShippingModeView } from '../application/use-cases/view-free-shipping-mode.use-case';
 import type { UpcomingCashbackView } from '../application/use-cases/view-my-upcoming-cashback.use-case';
@@ -382,6 +382,8 @@ export class BatchCodeSummaryBody {
   @ApiProperty() used!: number;
   @ApiProperty({ description: 'The most codes the Market lets one promotion hold.' })
   maxPerPromotion!: number;
+  @ApiProperty({ description: 'The most codes one call makes; 0 where the Market makes none.' })
+  maxPerBatch!: number;
 }
 
 export class BudgetRequest {
