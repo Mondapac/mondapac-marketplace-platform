@@ -67,13 +67,17 @@ describe.each(TEST_MARKETS)(
     const fallback = (
       target: MarketContext,
       sellerOrderId: Id<'SellerOrder'>,
-      fields: { bookedPrice: number | null; overCap: boolean },
+      fields: {
+        bookedFleet?: 'zoom2u' | 'mondapac_drive';
+        bookedPrice: number | null;
+        overCap: boolean;
+      },
     ) =>
       inUnit(target, () =>
         ledger.recordFallback(target, {
           sellerOrderId,
           chargedFleet: 'uber_direct',
-          bookedFleet: 'zoom2u',
+          bookedFleet: fields.bookedFleet ?? 'zoom2u',
           chargedQuote: minor(1000),
           bookedPrice: fields.bookedPrice === null ? null : minor(fields.bookedPrice),
           difference: fields.bookedPrice === null ? null : minor(fields.bookedPrice - 1000),
