@@ -14,6 +14,11 @@ import {
 import { NET_REVENUE_READER, type NetRevenueReader } from '../application/ports/net-revenue.reader';
 import { PrismaNetRevenueReader } from './prisma-net-revenue.reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report.reader';
+import {
+  CAPTURED_PAYMENTS_READER,
+  type CapturedPaymentsReader,
+} from '../application/ports/captured-payments.reader';
+import { PrismaCapturedPaymentsReader } from './prisma-captured-payments.reader';
 import { PrismaReportingChangesReader } from './prisma-reporting-changes.reader';
 import { Logger, type FactoryProvider } from '@nestjs/common';
 import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
@@ -221,6 +226,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CourierDeliveryFactsReader =>
       new PrismaCourierDeliveryFactsReader(prisma),
+  },
+  {
+    provide: CAPTURED_PAYMENTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CapturedPaymentsReader =>
+      new PrismaCapturedPaymentsReader(prisma),
   },
   {
     provide: REPORTING_CHANGES_READER,

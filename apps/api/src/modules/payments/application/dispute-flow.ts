@@ -15,6 +15,7 @@ import {
 } from '../domain/dispute';
 import { DisputeChanged } from '../domain/events';
 import { StripeDisputeUnmatched } from '../../../platform/security-events/security-event-catalogue';
+import { recordDisputeFees } from './fee-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { DisputeRecord } from './ports/dispute-store';
 import type { EventOutcome, PendingEvent } from './ports/stripe-event-inbox';
@@ -39,7 +40,8 @@ const logger = new Logger('ApplyDisputeEvent');
  * A dispute event: the dispute is read again from Stripe with its PaymentIntent, which ordering
  * created with the order id and the Market in its metadata. A test-mode dispute of this Market's
  * order is stored once by its Stripe id, and each change of what payments keeps raises the
- * version and writes one `payments.dispute-changed.v1` in the same unit. An inquiry is stored the
+ * version and writes one `payments.dispute-changed.v1` in the same unit; so are the fees Stripe
+ * took once money was withdrawn (4.10). An inquiry is stored the
  * same way and moves no money; nothing here moves money at all (package 8b acts on the event).
  * A dispute that cannot be recorded (unreadable, no Market, malformed, or a later read that
  * changes what it is about) ends `rejected` and raises `payments.dispute.unmatched`, so an admin
@@ -143,6 +145,9 @@ async function applyDispute(
           return err({ code: 'conflict' });
         }
         await appendChanged(deps, context, record.id, orderId, 1, readAt);
+        if (record.fundsWithdrawn) {
+          await recordDisputeFees(deps, context, record, dispute.fees, readAt);
+        }
         return ok('dispute-recorded');
       }
       // What a dispute is about never changes: a different answer is refused, not stored.
@@ -153,6 +158,10 @@ async function applyDispute(
         row.currency !== currency
       ) {
         return ok(unmatched('changed'));
+      }
+      // A fee is a fact of its own balance transaction: stored whatever else this read changes.
+      if (row.fundsWithdrawn || dispute.fundsWithdrawn || dispute.fundsReinstated) {
+        await recordDisputeFees(deps, context, row, dispute.fees, readAt);
       }
       // A read older than the stored one changes nothing.
       if (row.lastReadAt.epochMilliseconds > readAt.epochMilliseconds) return ok('ignored');

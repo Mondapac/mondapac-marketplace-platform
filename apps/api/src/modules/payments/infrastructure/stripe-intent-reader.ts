@@ -1,10 +1,12 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import type {
+  PaymentFeeSnapshot,
   PaymentIntentSnapshot,
   ReadFailure,
   StripeIntentReader,
 } from '../application/ports/stripe-intent-reader';
+import { balanceTransactionFee } from './stripe-balance-transaction';
 
 /** How long one Stripe call may take before it counts as failed. */
 export const STRIPE_READ_TIMEOUT_MS = 10_000;
@@ -27,9 +29,16 @@ const minor = (value: unknown): bigint | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
 
 /**
+ * Statuses that say nothing about the object asked for: an outage, the rate limit, or our own key
+ * refused (401, 403). Those are tried again; the object is never given up for them.
+ */
+export const isNoAnswer = (status: number): boolean =>
+  status >= 500 || status === 429 || status === 401 || status === 403;
+
+/**
  * Reads a PaymentIntent, with its payment method expanded, over Stripe's REST API with `fetch`
- * (no SDK). One request, never retried here. Only the fields payments needs are kept; card
- * details are never read. The secret key and Stripe's answer bodies never reach a log or an
+ * (no SDK), or with its charge's balance transaction for the fee. One request, never retried here.
+ * Only the fields payments needs are kept; card details are never read. The secret key and Stripe's answer bodies never reach a log or an
  * error: a failure is a code only.
  */
 export class StripePaymentIntentReader implements StripeIntentReader {
@@ -47,6 +56,14 @@ export class StripePaymentIntentReader implements StripeIntentReader {
     return snapshot === null ? err(UNAVAILABLE) : ok(snapshot);
   }
 
+  async readPaymentFee(intentId: string) {
+    if (!INTENT_ID.test(intentId)) return err(REJECTED);
+    const body = await this.get(
+      `/v1/payment_intents/${intentId}?expand[]=latest_charge.balance_transaction`,
+    );
+    return body.ok ? toFeeSnapshot(body.value) : body;
+  }
+
   private async get(path: string): Promise<Result<unknown, ReadFailure>> {
     if (this.secretKey === null) return err(UNAVAILABLE);
     const timeout = new AbortController();
@@ -58,7 +75,7 @@ export class StripePaymentIntentReader implements StripeIntentReader {
         headers: { Authorization: `Bearer ${this.secretKey}` },
         signal: timeout.signal,
       });
-      if (response.status >= 500 || response.status === 429) return err(UNAVAILABLE);
+      if (isNoAnswer(response.status)) return err(UNAVAILABLE);
       if (response.status >= 400) return err(REJECTED);
       body = await response.json();
     } catch {
@@ -101,4 +118,36 @@ function toIntentSnapshot(body: unknown): PaymentIntentSnapshot | null {
     paymentMethodType: isObject(method) ? text(method.type) : null,
     cardBrand: isObject(method) && isObject(method.card) ? text(method.card.brand) : null,
   };
+}
+
+/** The fee of the PaymentIntent's charge; no fee yet while the charge or its transaction is not there. */
+function toFeeSnapshot(body: unknown): Result<PaymentFeeSnapshot, ReadFailure> {
+  if (
+    !isObject(body) ||
+    body.object !== 'payment_intent' ||
+    typeof body.id !== 'string' ||
+    typeof body.livemode !== 'boolean' ||
+    typeof body.status !== 'string'
+  ) {
+    return err(UNAVAILABLE);
+  }
+  const metadata = isObject(body.metadata) ? body.metadata : {};
+  const snapshot = {
+    id: body.id,
+    livemode: body.livemode,
+    metadataOrderId: text(metadata.order_id),
+    metadataMarketId: text(metadata.market_id),
+  };
+  const charge = body.latest_charge;
+  if (
+    body.status !== 'succeeded' ||
+    !isObject(charge) ||
+    charge.captured !== true ||
+    charge.balance_transaction === null ||
+    charge.balance_transaction === undefined
+  ) {
+    return ok({ ...snapshot, fee: null });
+  }
+  const fee = balanceTransactionFee(charge.balance_transaction);
+  return fee === null ? err(REJECTED) : ok({ ...snapshot, fee });
 }
