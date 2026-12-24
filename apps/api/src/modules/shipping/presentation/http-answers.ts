@@ -18,6 +18,8 @@ export const SHIPPING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'shipping.fleet-selection-conflict': 409,
   'shipping.delivery-settings-conflict': 409,
   'shipping.unavailable': 503,
+  'batch.too-large': 413,
+  'shipping.courier-invoice-not-found': 404,
   'shipping.courier-invoice-number-taken': 409,
   'shipping.courier-invoice-no-lines': 422,
   'shipping.courier-invoice-rows-invalid': 422,
@@ -116,6 +118,10 @@ export function refusal(
   // The refused rows of an invoice file: their numbers and codes, never a value.
   if (Array.isArray(error.rows)) {
     return fail(status, error.code, { rows: error.rows, rowCount: error.rowCount });
+  }
+  if (error.code === 'batch.too-large') {
+    const { max, total } = error;
+    return fail(status, error.code, { max, ...(total === undefined ? {} : { total }) });
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.currency === 'string')

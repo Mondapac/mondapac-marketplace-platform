@@ -7641,3 +7641,47 @@ describe('relay of the query keys the pages put on their paths', () => {
     expect(await asked(path, `revisionId=${ID}`)).toBe(`http://api.test/${path}?revisionId=${ID}`);
   });
 });
+
+describe('relay of the courier invoice lists', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000c1';
+  const LIST = 'shipping/admin/courier-invoices';
+  const get = async (path: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, { headers: sameOrigin }),
+      path.split('?')[0]!.split('/'),
+      upstream,
+    );
+    return { status: response.status, url: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    `${LIST}?view=not-finished&q=UD-2026&fleet=uber_direct&issuedFrom=2026-12-01&issuedTo=2026-12-23&difference=over&sort=total&direction=asc&page=2&pageSize=100&paging=pages`,
+    `${LIST}/export?format=xlsx&columns=issued%2Cto-decide&ids=${ID}&view=confirmed&sort=issued`,
+    `${LIST}/${ID}`,
+    `${LIST}/${ID}/lines?view=price-different&q=MP-7K3D&kind=delivery&decision=none&sort=billed&direction=desc&page=1&pageSize=25&paging=prev-next`,
+    `${LIST}/${ID}/lines/export?format=csv&columns=gst&view=problems&decision=disputed`,
+  ])('passes %s whole', async (path) => {
+    expect(await get(path)).toEqual({ status: 200, url: `http://api.test/${path}` });
+  });
+
+  it.each([`${LIST}/export`, `${LIST}/${ID}/lines/export`])(
+    '%s takes 200 ids and refuses a bad value instead of widening the file',
+    async (target) => {
+      const ids = (count: number) => Array.from({ length: count }, () => ID).join(',');
+      expect((await get(`${target}?ids=${ids(200)}`)).url).toContain(encodeURIComponent(ids(200)));
+      for (const query of [`ids=${ids(201)}`, 'ids=x', 'view=mine', 'format=pdf', 'sort=fee']) {
+        expect([query, await get(`${target}?${query}`)]).toEqual([
+          query,
+          { status: 400, url: undefined },
+        ]);
+      }
+    },
+  );
+
+  it('drops a value a list does not know, and has no other path', async () => {
+    expect((await get(`${LIST}?view=mine&pageSize=101&x=1`)).url).toBe(`http://api.test/${LIST}`);
+    expect((await get(`${LIST}/${ID}/file`)).status).toBe(404);
+  });
+});

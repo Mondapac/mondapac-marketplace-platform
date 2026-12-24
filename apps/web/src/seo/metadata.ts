@@ -144,6 +144,7 @@ type AccountPage =
   | 'reviews'
   | 'notifications'
   | 'credit'
+  | 'club'
   | 'food'
   | 'delete';
 

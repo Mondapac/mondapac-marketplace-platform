@@ -937,6 +937,19 @@ export async function loadUpcomingCashback(id: string): Promise<readonly Upcomin
   });
 }
 
+/**
+ * Whether the signed-in buyer has a level in a buyer club that is on, so that `/account/club` exists
+ * for them: false while the club is off (and in the sample store), null when nobody is signed in or
+ * it could not be read.
+ */
+export async function loadHasClub(): Promise<boolean | null> {
+  if (!storefrontIsLive()) return false;
+  if (!(await hasSessionCookie())) return null;
+  const read = await sessionGet('memberships/me/club');
+  if (read.kind === 'ok') return true;
+  return read.kind === 'failed' && read.status === 404 ? false : null;
+}
+
 async function orderLabels() {
   const t = await getTranslations('account.order');
   return { unnamedItem: t('unnamed-item'), unnamedSeller: t('unnamed-seller') };

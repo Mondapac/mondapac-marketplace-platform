@@ -69,6 +69,8 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.pricing.price-holds',
   'admin.languages.translations',
   'admin.settings.blocked-words',
+  'admin.shipping.courier-invoices',
+  'admin.shipping.courier-invoice-lines',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];
 

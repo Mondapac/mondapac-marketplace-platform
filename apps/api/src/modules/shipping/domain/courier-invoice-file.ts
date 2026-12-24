@@ -480,3 +480,13 @@ export function readInvoiceLines(
   if (lines.length === 0) return err({ code: 'shipping.courier-invoice-no-lines' });
   return ok({ lines, totalMinor, skipped });
 }
+
+/** A real calendar day written as `YYYY-MM-DD`. */
+export function isCalendarDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  try {
+    return Temporal.PlainDate.from(text, { overflow: 'reject' }).toString() === text;
+  } catch {
+    return false;
+  }
+}

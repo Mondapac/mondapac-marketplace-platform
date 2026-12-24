@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import { Controller, Get } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from '@nestjs/common';
@@ -13,6 +14,7 @@ import {
   BREAKER_OPEN_MS,
   RedisRateLimitCounters,
 } from '../src/platform/rate-limit/redis-rate-limit-counters';
+import { RATE_LIMIT_REDIS } from '../src/platform/rate-limit/rate-limit-store.module';
 import { createTestApp } from './support/test-app';
 import { testRedisKeyPrefix, testRedisUrl } from './support/test-redis';
 
@@ -62,6 +64,33 @@ function connectionOf(url: string, user?: { username: string; password: string }
   };
 }
 
+/**
+ * The product's time limits are wall clock (200 ms a command, 1 s for the first connection), and
+ * counting in memory after them is the designed answer, not an error. When a busy CI runner pauses
+ * the Jest worker for longer than that, Node fires the overdue timers before it reads the replies,
+ * so every request in flight falls back although Redis answered in time. A test about what Redis
+ * counts therefore connects first and waits longer for its replies. The real time limits stay
+ * under test in the CLIENT PAUSE test below, on a client this function returned to them.
+ */
+const PATIENT_MS = 20_000;
+
+async function connectPatiently(redis: RateLimitRedis): Promise<{ restoreTimeLimits: () => void }> {
+  // ioredis reads both options at each use, not only in its constructor.
+  const { options } = redis.client;
+  const { commandTimeout, connectTimeout } = options;
+  options.commandTimeout = PATIENT_MS;
+  options.connectTimeout = PATIENT_MS;
+  // The product's own first connection, which stops waiting after a second but goes on connecting.
+  await redis.firstConnection();
+  if (redis.client.status !== 'ready') await once(redis.client, 'ready');
+  return {
+    restoreTimeLimits: () => {
+      options.commandTimeout = commandTimeout;
+      options.connectTimeout = connectTimeout;
+    },
+  };
+}
+
 describe('rate-limit counters on Redis (ADR-0054)', () => {
   let admin: Redis;
   let prefix: string;
@@ -70,7 +99,7 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
   const counters = (clock = new FixedClock(Temporal.Instant.from('2026-11-26T10:00:00Z'))) => {
     const redis = new RateLimitRedis(connectionOf(testRedisUrl()));
     opened.push(redis);
-    return { counters: new RedisRateLimitCounters(redis, clock, prefix), clock };
+    return { counters: new RedisRateLimitCounters(redis, clock, prefix), clock, redis };
   };
 
   const keysUnder = async (match: string): Promise<string[]> => {
@@ -106,8 +135,9 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
   });
 
   it('counts 100 parallel requests of one origin on two instances exactly, without a rejection', async () => {
-    const first = counters().counters;
-    const second = counters().counters;
+    const { counters: first, redis: firstRedis } = counters();
+    const { counters: second, redis: secondRedis } = counters();
+    await Promise.all([connectPatiently(firstRedis), connectPatiently(secondRedis)]);
 
     const counted = await Promise.all(
       Array.from({ length: 100 }, (_, index) =>
@@ -115,6 +145,8 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
       ),
     );
 
+    // First, so that a fallback is reported as one and not as duplicate counts.
+    expect(first.stats().fallbackRequests + second.stats().fallbackRequests).toBe(0);
     expect(counted.map(({ count }) => count).sort((a, b) => a - b)).toEqual(
       Array.from({ length: 100 }, (_, index) => index + 1),
     );
@@ -122,7 +154,6 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
       expect(msBeforeNext).toBeGreaterThan(0);
       expect(msBeforeNext).toBeLessThanOrEqual(60_000);
     }
-    expect(first.stats().fallbackRequests + second.stats().fallbackRequests).toBe(0);
     // One key, expiring with the window: nothing to purge.
     expect(await keysUnder(`${prefix}:*`)).toEqual([`${prefix}:default:${KEY}`]);
     expect(await admin.pttl(`${prefix}:default:${KEY}`)).toBeGreaterThan(0);
@@ -142,6 +173,7 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
         // Listening, so the parallel requests share one server instead of opening one each.
         await app.listen(0, '127.0.0.1');
         apps.push(app);
+        await connectPatiently(app.get<RateLimitRedis>(RATE_LIMIT_REDIS, { strict: false }));
       }
       const statuses: number[] = [];
       // AU's default class allows 300 a minute: 310 requests, in parallel batches of 31.
@@ -170,8 +202,10 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
   });
 
   it('counts in memory while Redis does not answer in time, and goes back to Redis after the pause', async () => {
-    const { counters: paused, clock } = counters();
+    const { counters: paused, clock, redis } = counters();
+    const { restoreTimeLimits } = await connectPatiently(redis);
     await paused.consume('public-search', KEY);
+    restoreTimeLimits();
 
     await admin.call('CLIENT', 'PAUSE', '1500', 'ALL');
     try {
@@ -189,6 +223,7 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
     }
 
     clock.advance(Temporal.Duration.from({ milliseconds: BREAKER_OPEN_MS }));
+    redis.client.options.commandTimeout = PATIENT_MS;
     const back = await paused.consume('public-search', KEY);
 
     expect(paused.stats().state).toBe('redis');
@@ -203,6 +238,7 @@ describe('rate-limit counters on Redis (ADR-0054)', () => {
     try {
       const limited = new RateLimitRedis(connectionOf(testRedisUrl(), { username, password }));
       opened.push(limited);
+      await connectPatiently(limited);
       const clock = new FixedClock(Temporal.Instant.from('2026-11-26T10:00:00Z'));
       const counted = new RedisRateLimitCounters(limited, clock, prefix);
 
