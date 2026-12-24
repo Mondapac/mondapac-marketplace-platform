@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { BulkDecideBody } from './queue-bulk.dto';
 
 // Bodies and answers of the brand routes (catalog brand package). Ids, slugs and the text an
 // admin or a seller typed; never an account id of a seller or a permission.
@@ -264,8 +265,23 @@ export class BrandMergeRequest {
 
 export class BrandMergedSource {
   @ApiProperty({ format: 'uuid' }) brandId!: string;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'The merge record, which POST catalog/admin/brands/merges/{mergeId}/undo takes for 30 days; ' +
+      'null for a repeat of a merge made before merges were recorded (no Undo).',
+  })
+  mergeId!: string | null;
   @ApiProperty({ description: "Products of the request's Market that now point at the target." })
   productsMoved!: number;
+  @ApiProperty({
+    description:
+      'Published products without a brand that a seller proposal merge linked to the target ' +
+      '(their text is one of the proposal spellings); 0 for any other merge.',
+  })
+  productsLinked!: number;
 }
 
 export class BrandMergeBody {
@@ -273,6 +289,140 @@ export class BrandMergeBody {
   @ApiProperty({ type: [BrandMergedSource] }) merged!: BrandMergedSource[];
   @ApiProperty({ type: [String], description: 'The aliases that were new.' })
   aliasesAdded!: string[];
+}
+
+export class BrandBulkBody extends BulkDecideBody {
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description:
+      'merge only: the merge records it made, each for POST catalog/admin/brands/merges/{mergeId}/undo.',
+  })
+  mergeIds?: string[];
+}
+
+export class BrandMergeImpactBrandBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() slug!: string;
+  @ApiProperty({ enum: ['draft', 'active', 'archived'] }) status!: string;
+}
+
+export class BrandMergeRedirectBody {
+  @ApiProperty({ description: 'The slug whose public page would forward.' }) from!: string;
+  @ApiProperty({ description: "The target's slug." }) to!: string;
+}
+
+export class BrandMergeImpactSourceBody extends BrandMergeImpactBrandBody {
+  @ApiProperty({ description: "Products of the request's Market that point at the source." })
+  products!: number;
+  @ApiProperty({ description: 'Distinct sellers who own them.' }) sellers!: number;
+  @ApiProperty({
+    type: [String],
+    description: 'Spellings the target would answer to from now on (the name and own aliases).',
+  })
+  spellings!: string[];
+  @ApiProperty({ description: "The source's own open Duplicates rows that would be resolved." })
+  duplicatesClosed!: number;
+  @ApiProperty({ type: BrandMergeRedirectBody, nullable: true })
+  redirect!: BrandMergeRedirectBody | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Why the merge would refuse this source (brand.merge-into-itself, ' +
+      'brand.merge-source-archived); null when it may go ahead.',
+  })
+  refusal!: string | null;
+  @ApiProperty({
+    description: 'True when the source was already merged into this target (another Market).',
+  })
+  repeat!: boolean;
+}
+
+export class BrandMergeImpactTotalsBody {
+  @ApiProperty() products!: number;
+  @ApiProperty({ description: 'Distinct sellers over all sources.' }) sellers!: number;
+  @ApiProperty() spellings!: number;
+  @ApiProperty({
+    description: "The sources' Duplicates rows, and the target's own when it is left alone.",
+  })
+  duplicatesClosed!: number;
+  @ApiProperty() redirects!: number;
+}
+
+export class BrandMergeImpactBody {
+  @ApiProperty({ type: BrandMergeImpactBrandBody }) target!: BrandMergeImpactBrandBody;
+  @ApiProperty({ type: [BrandMergeImpactSourceBody] }) sources!: BrandMergeImpactSourceBody[];
+  @ApiProperty({ type: BrandMergeImpactTotalsBody }) totals!: BrandMergeImpactTotalsBody;
+  @ApiProperty({ description: 'How many days the merge can be undone (30).' }) undoDays!: number;
+}
+
+export class BrandMergeUndoBody {
+  @ApiProperty({ format: 'uuid' }) mergeId!: string;
+  @ApiProperty({ description: "Products of the request's Market that went back." })
+  productsBack!: number;
+  @ApiProperty({
+    description: 'Products left on the target: published again since with another text.',
+  })
+  productsKept!: number;
+  @ApiProperty({
+    description: 'Whether the source came back (the last Market that had not undone the merge).',
+  })
+  brandBack!: boolean;
+  @ApiProperty({ type: BrandBody }) source!: BrandBody;
+  @ApiProperty({ type: BrandBody }) target!: BrandBody;
+}
+
+export class BrandMergeActorBody {
+  @ApiProperty({ enum: ['member'] }) kind!: string;
+  @ApiProperty({ nullable: true, type: String }) displayName!: string | null;
+}
+
+export class BrandMergeReturnableBody {
+  @ApiProperty() back!: number;
+  @ApiProperty() total!: number;
+}
+
+export class BrandMergeHereBody {
+  @ApiProperty({ format: 'date-time' }) mergedAt!: string;
+  @ApiProperty({ format: 'date-time', description: 'The last moment Undo is allowed here.' })
+  undoUntil!: string;
+  @ApiProperty() productsMoved!: number;
+  @ApiProperty() productsLinked!: number;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) undoneAt!: string | null;
+  @ApiProperty({ nullable: true, type: Number }) productsBack!: number | null;
+  @ApiProperty({ nullable: true, type: Number }) productsKept!: number | null;
+  @ApiProperty({
+    type: BrandMergeReturnableBody,
+    nullable: true,
+    description: 'For an open run: moved products that would go back now, of how many.',
+  })
+  returnable!: BrandMergeReturnableBody | null;
+}
+
+export class BrandMergeBlockedBody {
+  @ApiProperty({ format: 'uuid' }) mergeId!: string;
+  @ApiProperty({ format: 'uuid', description: 'The brand the target was merged into.' })
+  brandId!: string;
+}
+
+export class BrandMergeItemBody {
+  @ApiProperty({ format: 'uuid' }) mergeId!: string;
+  @ApiProperty({ enum: ['source', 'target'] }) role!: string;
+  @ApiProperty({ type: BrandMergeImpactBrandBody }) source!: BrandMergeImpactBrandBody;
+  @ApiProperty({ type: BrandMergeImpactBrandBody }) target!: BrandMergeImpactBrandBody;
+  @ApiProperty({ format: 'date-time' }) mergedAt!: string;
+  @ApiProperty({ type: BrandMergeActorBody }) mergedBy!: BrandMergeActorBody;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) undoneAt!: string | null;
+  @ApiProperty({ type: BrandMergeHereBody, nullable: true }) here!: BrandMergeHereBody | null;
+  @ApiProperty({ description: 'Whether Undo is offered now in this Market.' }) canUndo!: boolean;
+  @ApiProperty({ type: BrandMergeBlockedBody, nullable: true })
+  undoBlockedBy!: BrandMergeBlockedBody | null;
+}
+
+export class BrandMergesBody {
+  @ApiProperty({ type: [BrandMergeItemBody] }) items!: BrandMergeItemBody[];
 }
 
 export class MergeQueueBrandBody extends BrandBody {

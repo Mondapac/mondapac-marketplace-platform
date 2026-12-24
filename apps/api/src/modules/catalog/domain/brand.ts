@@ -8,9 +8,12 @@ import type { Id, Result, Temporal } from '@mondapac/shared-kernel';
 //     |                                           ^
 //     +-------------------archive-----------------+      (a merge archives its source too)
 //
+// Undo of a merge (within 30 days, brands upgrade PR 2.1) takes a merged source back to the
+// status it had before the merge.
+//
 // A seller's proposal is born `draft` and invisible until an admin approves it; an admin creates
-// an `active` brand straight away. An archived brand is final: it keeps its row, its slug and its
-// aliases, so a link to it never points at another brand.
+// an `active` brand straight away. An archived brand keeps its row, its slug and its aliases, so a
+// link to it never points at another brand; only the Undo of its merge brings it back.
 
 export const BRAND_STATUSES = ['draft', 'active', 'archived'] as const;
 export type BrandStatus = (typeof BRAND_STATUSES)[number];
@@ -247,7 +250,8 @@ export type BrandRefusal =
   | { readonly code: 'brand.archive-reason-invalid' }
   | { readonly code: 'brand.merge-into-itself' }
   | { readonly code: 'brand.merge-target-not-active' }
-  | { readonly code: 'brand.merge-source-archived' };
+  | { readonly code: 'brand.merge-source-archived' }
+  | { readonly code: 'brand.merge-not-current' };
 
 /** Who created the brand. */
 export type BrandOrigin =
@@ -412,6 +416,31 @@ export class Brand {
         : err({ code: 'brand.merge-source-archived' });
     }
     return ok(this.#next({ status: 'archived', mergedIntoId: target.id, updatedAt: input.now }));
+  }
+
+  /**
+   * Undoes the merge into `targetId` (brands upgrade PR 2.1): the brand is archived with
+   * `mergedIntoId` the target, and goes back to the status it had before the merge (a seller's
+   * proposal to `draft`, a live brand to `active`). Any other state means the merge is no longer
+   * what this brand stands on: `brand.merge-not-current`.
+   */
+  undoMerge(input: {
+    readonly targetId: Id<'Brand'>;
+    readonly priorStatus: 'draft' | 'active';
+    readonly now: Temporal.Instant;
+  }): Result<Brand, BrandRefusal> {
+    const state = this.#state;
+    if (state.status !== 'archived' || state.mergedIntoId !== input.targetId) {
+      return err({ code: 'brand.merge-not-current' });
+    }
+    return ok(
+      this.#next({
+        status: input.priorStatus,
+        mergedIntoId: null,
+        archiveReason: null,
+        updatedAt: input.now,
+      }),
+    );
   }
 
   #next(changes: Partial<BrandState>): Brand {

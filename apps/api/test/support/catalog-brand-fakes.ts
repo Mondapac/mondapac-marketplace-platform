@@ -19,6 +19,12 @@ import type {
 } from '../../src/modules/catalog/application/ports/brand-image.store';
 import type { BrandRepository } from '../../src/modules/catalog/application/ports/brand.repository';
 import type {
+  BrandMergeRecord,
+  BrandMergeRun,
+  BrandMergeStore,
+  DueBrandMergeNotice,
+} from '../../src/modules/catalog/application/ports/brand-merge.store';
+import type {
   BrandPickCandidate,
   BrandPicker,
 } from '../../src/modules/catalog/application/ports/brand-picker';
@@ -224,7 +230,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     brandId: Id<'Brand'>,
     spellings: readonly string[],
     limit: number,
-  ): Promise<{ readonly linked: number; readonly more: boolean }> {
+  ): Promise<{ readonly linked: number; readonly more: boolean; readonly ids: readonly string[] }> {
     let linked = 0;
     let more = false;
     for (const spelling of spellings) {
@@ -238,7 +244,8 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
       const counted = `${market.marketId}:${brandId}`;
       this.productCounts.set(counted, (this.productCounts.get(counted) ?? 0) + take);
     }
-    return Promise.resolve({ linked, more });
+    const ids = Array.from({ length: linked }, (_, index) => `linked-${brandId}-${index}`);
+    return Promise.resolve({ linked, more, ids });
   }
 
   moveAliases(_market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {
@@ -264,6 +271,18 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
       if (row.status === 'open' && input.sources.includes(row.brandId as Id<'Brand'>)) {
         row.status = 'resolved';
       }
+    }
+    // As the database store: the target's own row settles when no one else in its group is open.
+    const own = this.candidates.find(
+      (row) => row.brandId === input.target && row.status === 'open',
+    );
+    if (
+      own !== undefined &&
+      !this.candidates.some(
+        (row) => row.groupKey === own.groupKey && row.status === 'open' && row !== own,
+      )
+    ) {
+      own.status = 'resolved';
     }
     return Promise.resolve();
   }
@@ -706,5 +725,303 @@ export class MemoryUnlinkedBrandNames implements UnlinkedBrandNamesStore {
       return [{ id: row.id, nameKey: key }];
     });
     return Promise.resolve(gone);
+  }
+}
+
+/**
+ * In-memory {@link BrandMergeStore} over a {@link MemoryBrands} (brands upgrade PR 2.1): merges are
+ * shared, runs and moves are kept per Market. Products are the brand store's per-Market counts,
+ * so a move is a count; `kept` (products published again since) is set by a test through
+ * `keepOnTarget`. The database rules it keeps: one open merge per source, the version checks.
+ */
+export class MemoryBrandMerges implements BrandMergeStore {
+  readonly merges = new Map<string, BrandMergeRecord>();
+  /** `${marketId}:${mergeId}` -> run. */
+  readonly runs = new Map<string, BrandMergeRun & { marketId: string }>();
+  /** run id -> { moved, linked }. */
+  readonly moves = new Map<string, { moved: number; linked: number }>();
+  /** run id -> how many moved products a later publish took away (they stay on the target). */
+  readonly keepOnTarget = new Map<string, number>();
+
+  constructor(private readonly brands: MemoryBrands) {}
+
+  openMergeOf(
+    _market: MarketContext,
+    sourceBrandId: Id<'Brand'>,
+  ): Promise<BrandMergeRecord | null> {
+    return Promise.resolve(
+      [...this.merges.values()].find(
+        (merge) => merge.sourceBrandId === sourceBrandId && merge.undoneAt === null,
+      ) ?? null,
+    );
+  }
+
+  byId(_market: MarketContext, mergeId: Id<'BrandMerge'>): Promise<BrandMergeRecord | null> {
+    return Promise.resolve(this.merges.get(mergeId) ?? null);
+  }
+
+  ofBrand(
+    _market: MarketContext,
+    brandId: Id<'Brand'>,
+    limit: number,
+  ): Promise<readonly BrandMergeRecord[]> {
+    return Promise.resolve(
+      [...this.merges.values()]
+        .filter((merge) => merge.sourceBrandId === brandId || merge.targetBrandId === brandId)
+        .sort((a, b) => b.mergedAt.epochMilliseconds - a.mergedAt.epochMilliseconds)
+        .slice(0, limit),
+    );
+  }
+
+  addMerge(_market: MarketContext, merge: BrandMergeRecord): Promise<void> {
+    if (
+      merge.undoneAt === null &&
+      [...this.merges.values()].some(
+        (other) => other.sourceBrandId === merge.sourceBrandId && other.undoneAt === null,
+      )
+    ) {
+      return Promise.reject(new Error('brand_merges_open_source_key'));
+    }
+    this.merges.set(merge.id, merge);
+    return Promise.resolve();
+  }
+
+  saveMerge(
+    _market: MarketContext,
+    merge: BrandMergeRecord,
+    expectedVersion: number,
+  ): Promise<void> {
+    const stored = this.merges.get(merge.id);
+    if (stored === undefined || stored.version !== expectedVersion) {
+      return Promise.reject(new StaleAggregateError('brand-merge', merge.id));
+    }
+    this.merges.set(merge.id, merge);
+    return Promise.resolve();
+  }
+
+  runOf(market: MarketContext, mergeId: Id<'BrandMerge'>): Promise<BrandMergeRun | null> {
+    return Promise.resolve(this.runs.get(`${market.marketId}:${mergeId}`) ?? null);
+  }
+
+  runsOf(
+    market: MarketContext,
+    mergeIds: readonly Id<'BrandMerge'>[],
+  ): Promise<readonly BrandMergeRun[]> {
+    return Promise.resolve(
+      mergeIds.flatMap((id) => {
+        const run = this.runs.get(`${market.marketId}:${id}`);
+        return run === undefined ? [] : [run];
+      }),
+    );
+  }
+
+  addRun(market: MarketContext, run: BrandMergeRun): Promise<void> {
+    const key = `${market.marketId}:${run.mergeId}`;
+    if (this.runs.has(key))
+      return Promise.reject(new Error('brand_merge_runs_market_id_merge_id_key'));
+    this.runs.set(key, { ...run, marketId: market.marketId });
+    return Promise.resolve();
+  }
+
+  saveRun(market: MarketContext, run: BrandMergeRun, expectedVersion: number): Promise<void> {
+    const key = `${market.marketId}:${run.mergeId}`;
+    const stored = this.runs.get(key);
+    if (stored === undefined || stored.version !== expectedVersion) {
+      return Promise.reject(new StaleAggregateError('brand-merge-run', run.id));
+    }
+    this.runs.set(key, { ...run, marketId: market.marketId });
+    return Promise.resolve();
+  }
+
+  async moveProducts(
+    market: MarketContext,
+    input: {
+      readonly runId: Id<'BrandMergeRun'>;
+      readonly from: Id<'Brand'>;
+      readonly to: Id<'Brand'>;
+    },
+  ): Promise<number> {
+    const moved = await this.brands.moveProducts(market, input.from, input.to);
+    const row = this.moves.get(input.runId) ?? { moved: 0, linked: 0 };
+    this.moves.set(input.runId, { ...row, moved: row.moved + moved });
+    return moved;
+  }
+
+  recordLinked(
+    _market: MarketContext,
+    runId: Id<'BrandMergeRun'>,
+    productIds: readonly string[],
+  ): Promise<void> {
+    const row = this.moves.get(runId) ?? { moved: 0, linked: 0 };
+    this.moves.set(runId, { ...row, linked: row.linked + productIds.length });
+    return Promise.resolve();
+  }
+
+  returnProducts(
+    market: MarketContext,
+    input: {
+      readonly runId: Id<'BrandMergeRun'>;
+      readonly source: Id<'Brand'>;
+      readonly target: Id<'Brand'>;
+    },
+  ): Promise<{ readonly back: number; readonly kept: number }> {
+    const row = this.moves.get(input.runId) ?? { moved: 0, linked: 0 };
+    const kept = Math.min(this.keepOnTarget.get(input.runId) ?? 0, row.moved);
+    const backMoved = row.moved - kept;
+    const counts = this.brands.productCounts;
+    const target = `${market.marketId}:${input.target}`;
+    const source = `${market.marketId}:${input.source}`;
+    counts.set(target, Math.max(0, (counts.get(target) ?? 0) - backMoved - row.linked));
+    counts.set(source, (counts.get(source) ?? 0) + backMoved);
+    this.moves.delete(input.runId);
+    return Promise.resolve({ back: backMoved + row.linked, kept });
+  }
+
+  returnable(
+    _market: MarketContext,
+    input: { readonly runId: Id<'BrandMergeRun'>; readonly target: Id<'Brand'> },
+  ): Promise<{ readonly back: number; readonly total: number }> {
+    const row = this.moves.get(input.runId) ?? { moved: 0, linked: 0 };
+    const total = row.moved + row.linked;
+    return Promise.resolve({
+      back: total - Math.min(this.keepOnTarget.get(input.runId) ?? 0, row.moved),
+      total,
+    });
+  }
+
+  reopenCandidates(_market: MarketContext, brandIds: readonly Id<'Brand'>[]): Promise<number> {
+    let count = 0;
+    for (const row of this.brands.candidates) {
+      if (row.status === 'resolved' && brandIds.includes(row.brandId as Id<'Brand'>)) {
+        row.status = 'open';
+        count += 1;
+      }
+    }
+    return Promise.resolve(count);
+  }
+
+  openCandidates(
+    _market: MarketContext,
+    brandIds: readonly Id<'Brand'>[],
+  ): Promise<readonly Id<'Brand'>[]> {
+    return Promise.resolve(
+      this.brands.candidates
+        .filter((row) => row.status === 'open' && brandIds.includes(row.brandId as Id<'Brand'>))
+        .map((row) => row.brandId as Id<'Brand'>),
+    );
+  }
+
+  openGroupOf(_market: MarketContext, brandId: Id<'Brand'>): Promise<readonly Id<'Brand'>[]> {
+    const own = this.brands.candidates.find(
+      (row) => row.brandId === brandId && row.status === 'open',
+    );
+    if (own === undefined) return Promise.resolve([]);
+    return Promise.resolve(
+      this.brands.candidates
+        .filter((row) => row.groupKey === own.groupKey && row.status === 'open')
+        .map((row) => row.brandId as Id<'Brand'>),
+    );
+  }
+
+  productStats(
+    market: MarketContext,
+    brandIds: readonly Id<'Brand'>[],
+  ): Promise<{
+    readonly byBrand: ReadonlyMap<string, { readonly products: number; readonly sellers: number }>;
+    readonly sellers: number;
+  }> {
+    const byBrand = new Map<string, { products: number; sellers: number }>();
+    let sellers = 0;
+    for (const id of brandIds) {
+      const products = this.brands.productCounts.get(`${market.marketId}:${id}`) ?? 0;
+      const count = this.brands.sellerCounts.get(`${market.marketId}:${id}`) ?? 0;
+      byBrand.set(id, { products, sellers: count });
+      sellers += count;
+    }
+    return Promise.resolve({ byBrand, sellers });
+  }
+
+  returnAliases(
+    _market: MarketContext,
+    input: {
+      readonly from: Id<'Brand'>;
+      readonly to: Id<'Brand'>;
+      readonly aliases: readonly string[];
+    },
+  ): Promise<number> {
+    let count = 0;
+    for (const alias of input.aliases) {
+      const key = alias.toLowerCase();
+      if (this.brands.aliases.get(key) === input.from && this.brands.spellings.get(key) === alias) {
+        this.brands.aliases.set(key, input.to);
+        count += 1;
+      }
+    }
+    return Promise.resolve(count);
+  }
+
+  dueNotices(
+    market: MarketContext,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly DueBrandMergeNotice[]> {
+    return Promise.resolve(
+      [...this.runs.values()]
+        .filter(
+          (run) =>
+            run.marketId === market.marketId &&
+            run.noticeState === 'pending' &&
+            run.noticeDueAt !== null &&
+            run.noticeDueAt.epochMilliseconds <= now.epochMilliseconds,
+        )
+        .slice(0, limit)
+        .map((run) => ({
+          runId: run.id,
+          runVersion: run.version,
+          sourceBrandId: this.merges.get(run.mergeId)!.sourceBrandId,
+        })),
+    );
+  }
+
+  markNoticeSent(
+    market: MarketContext,
+    runId: Id<'BrandMergeRun'>,
+    expectedVersion: number,
+  ): Promise<boolean> {
+    for (const [key, run] of this.runs) {
+      if (
+        run.id === runId &&
+        run.marketId === market.marketId &&
+        run.version === expectedVersion &&
+        run.noticeState === 'pending'
+      ) {
+        this.runs.set(key, { ...run, noticeState: 'sent', version: run.version + 1 });
+        return Promise.resolve(true);
+      }
+    }
+    return Promise.resolve(false);
+  }
+
+  purgeMoves(market: MarketContext, now: Temporal.Instant, runs: number): Promise<number> {
+    let cleared = 0;
+    for (const run of this.runs.values()) {
+      if (cleared >= runs) break;
+      if (
+        run.marketId === market.marketId &&
+        run.undoUntil.epochMilliseconds < now.epochMilliseconds &&
+        this.moves.has(run.id)
+      ) {
+        this.moves.delete(run.id);
+        cleared += 1;
+      }
+    }
+    return Promise.resolve(cleared);
+  }
+
+  reset(): void {
+    this.merges.clear();
+    this.runs.clear();
+    this.moves.clear();
+    this.keepOnTarget.clear();
   }
 }

@@ -12,6 +12,7 @@ import type { Id } from '@mondapac/shared-kernel';
 import {
   brandState,
   MemoryBrandImages,
+  MemoryBrandMerges,
   MemoryBrands,
 } from '../../../../../test/support/catalog-brand-fakes';
 import { RecordingOutbox } from '../../../../../test/support/catalog-tag-fakes';
@@ -97,7 +98,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
       edit: new BrandEdit(gate, base),
       approve: new BrandApprove(gate, base),
       archive: new BrandArchive(gate, base),
-      merge: new BrandMerge(gate, base),
+      merge: new BrandMerge(gate, { ...base, merges: new MemoryBrandMerges(brands), ids }),
       dismiss: new BrandMergeQueueDismiss(gate, base),
       propose: new OwnBrandPropose(gate, {
         ...base,
@@ -252,7 +253,7 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
     expect(audits).toHaveLength(0);
   });
 
-  it('records a merge on the target with counts only', async () => {
+  it('records a merge on the target with counts only, and the source its own row', async () => {
     brands.seed(brandState(id(4), 'Fuji Foods'));
     brands.seed(brandState(id(5), 'Fuji Food Co'));
     brands.productCounts.set(`${code}:${id(5)}`, 3);
@@ -263,15 +264,21 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
     });
     if (!answer.ok) throw new Error(answer.error.code);
 
-    expect(audits).toHaveLength(1);
+    expect(audits).toHaveLength(2);
     expect(audits[0]).toMatchObject({
+      action: 'catalog.brand.merged-into',
+      targetId: id(5),
+      before: { status: 'active' },
+      after: { status: 'archived', productsMoved: 3 },
+    });
+    expect(audits[1]).toMatchObject({
       action: 'catalog.brand.merged',
       targetId: id(4),
       after: { sourceCount: 1, aliasesAdded: answer.value.aliasesAdded.length },
     });
   });
 
-  it('publishes the decision of a seller proposal: approved, turned down or merged', async () => {
+  it('publishes the decision of a seller proposal: approved or turned down at once, merged held', async () => {
     brands.seed(brandState(id(10), 'Kiri Tea', { status: 'draft', proposedBySellerId: SELLER }));
     brands.seed(brandState(id(11), 'Kiri Leaf', { status: 'draft', proposedBySellerId: SELLER }));
     brands.seed(brandState(id(12), 'Kiri Co', { status: 'draft', proposedBySellerId: SELLER }));
@@ -295,12 +302,10 @@ describe.each(['AU', 'ZZ'] as const)('brand audit in market %s', (code) => {
         'catalog.brand-proposal-decided.v1',
         { brandId: id(11), sellerId: SELLER, outcome: 'turned-down' },
       ],
-      [
-        'catalog.brand-proposal-decided.v1',
-        { brandId: id(12), sellerId: SELLER, outcome: 'merged' },
-      ],
     ]);
-    expect(outbox.appended.map((event) => event.aggregateVersion)).toEqual([2, 2, 2]);
+    expect(outbox.appended.map((event) => event.aggregateVersion)).toEqual([2, 2]);
+    // The merged proposal's notice waits 15 minutes for a possible Undo (brands upgrade PR 2.1);
+    // catalog.send-brand-merge-notices publishes it (brand-merge-undo.use-cases.spec.ts).
   });
 
   it('publishes nothing for a brand no seller proposed, or one already live', async () => {

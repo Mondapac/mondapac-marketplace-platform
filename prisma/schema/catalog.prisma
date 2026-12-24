@@ -2165,6 +2165,8 @@ model CatalogBrand {
   version            Int
   mergedInto         CatalogBrand?                @relation("BrandMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   mergedFrom         CatalogBrand[]               @relation("BrandMerge")
+  mergesAsSource     CatalogBrandMerge[]          @relation("BrandMergeSource")
+  mergesAsTarget     CatalogBrandMerge[]          @relation("BrandMergeTarget")
   aliases            CatalogBrandAlias[]
   mergeCandidates    CatalogBrandMergeCandidate[]
   logoImage          CatalogBrandImage?           @relation("BrandLogo", fields: [logoImageId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -2257,6 +2259,103 @@ model CatalogBrandMergeCandidate {
 
   @@index([status, groupKey], map: "brand_merge_candidates_status_group_key_idx")
   @@map("brand_merge_candidates")
+  @@schema("catalog")
+}
+
+/// @market-scope none: a merge joins two brands, which are shared by every Market.
+/// One merge of a source brand into a target (brands upgrade PR 2.1): what the merge changed on the
+/// shared brands, so that Undo can put it back within 30 days. The products each Market moved are in
+/// `brand_merge_runs` and `brand_merge_moves`. At most one open (not undone) merge per source (a
+/// hand-written partial unique index). The CHECKs and the grants are hand-written in the migration.
+model CatalogBrandMerge {
+  id                 String       @id @db.Uuid
+  sourceBrandId      String       @map("source_brand_id") @db.Uuid
+  targetBrandId      String       @map("target_brand_id") @db.Uuid
+  /// draft | active: the status the source had before the merge archived it.
+  sourcePriorStatus  String       @map("source_prior_status")
+  /// Whether the source was a seller's proposal (a draft with a proposing seller).
+  proposal           Boolean
+  /// The source's own spellings that moved to the target, exactly as stored.
+  sourceAliases      String[]     @map("source_aliases")
+  /// The spelling the merge made of the source's name on the target; null when the target already
+  /// answered to it.
+  nameAlias          String?      @map("name_alias")
+  /// The brands whose open Duplicates rows the merge resolved as merged.
+  resolvedCandidates String[]     @map("resolved_candidates") @db.Uuid
+  mergedBy           String       @map("merged_by") @db.Uuid
+  mergedAt           DateTime     @map("merged_at") @db.Timestamptz(6)
+  /// The Markets whose run is not undone; the source comes back when the last one undoes.
+  openRuns           Int          @map("open_runs")
+  undoneAt           DateTime?    @map("undone_at") @db.Timestamptz(6)
+  undoneBy           String?      @map("undone_by") @db.Uuid
+  /// Optimistic version (P 10); 1 at insert.
+  version            Int
+  source             CatalogBrand @relation("BrandMergeSource", fields: [sourceBrandId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  target             CatalogBrand @relation("BrandMergeTarget", fields: [targetBrandId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The merges of a brand page (as source; newest first).
+  @@index([sourceBrandId, mergedAt], map: "brand_merges_source_brand_id_merged_at_idx")
+  /// The merges into a brand (as target; the chain check and the brand page).
+  @@index([targetBrandId, mergedAt], map: "brand_merges_target_brand_id_merged_at_idx")
+  @@map("brand_merges")
+  @@schema("catalog")
+}
+
+/// One Market's part of a brand merge (brands upgrade PR 2.1): who merged in this Market and when,
+/// the counts, the held seller notice, and whether this Market undid it. No foreign key to
+/// `brand_merges` (a Market-scoped row never relates to a shared one); the use case writes both in
+/// one unit. The CHECKs and the grants are hand-written in the migration.
+model CatalogBrandMergeRun {
+  id              String                    @id @db.Uuid
+  marketId        String                    @map("market_id") @db.VarChar(8)
+  tenantId        String                    @map("tenant_id")
+  mergeId         String                    @map("merge_id") @db.Uuid
+  mergedBy        String                    @map("merged_by") @db.Uuid
+  mergedAt        DateTime                  @map("merged_at") @db.Timestamptz(6)
+  /// The last moment Undo is allowed: merged_at plus 30 days.
+  undoUntil       DateTime                  @map("undo_until") @db.Timestamptz(6)
+  /// Products that pointed at the source and now point at the target.
+  productsMoved   Int                       @map("products_moved")
+  /// Products without a brand that a proposal merge linked to the target (linkUnbranded).
+  productsLinked  Int                       @map("products_linked")
+  /// none | pending | sent | cancelled: the seller's "joined with a listed brand" notice, held
+  /// until `notice_due_at` and cancelled by an Undo before then.
+  noticeState     String                    @map("notice_state")
+  noticeDueAt     DateTime?                 @map("notice_due_at") @db.Timestamptz(6)
+  undoneAt        DateTime?                 @map("undone_at") @db.Timestamptz(6)
+  undoneBy        String?                   @map("undone_by") @db.Uuid
+  /// At the Undo: products that went back, and products left on the target (published again since).
+  productsBack    Int?                      @map("products_back")
+  productsKept    Int?                      @map("products_kept")
+  /// Optimistic version (P 10); 1 at insert.
+  version         Int
+  moves           CatalogBrandMergeMove[]
+
+  @@unique([marketId, mergeId])
+  @@unique([marketId, id])
+  /// The purge job: a Market's runs whose Undo ended.
+  @@index([marketId, undoUntil], map: "brand_merge_runs_market_id_undo_until_idx")
+  @@map("brand_merge_runs")
+  @@schema("catalog")
+}
+
+/// A product one Market's merge run moved (brands upgrade PR 2.1), with the brand text key it had
+/// then: Undo moves a product back only while it still points at the target with the same key.
+/// Deleted 30 days after the merge, when Undo ends. No foreign key to the product (the rows are
+/// short-lived and the product is never deleted while a merge can be undone). Hand-written grants.
+model CatalogBrandMergeMove {
+  marketId     String               @map("market_id") @db.VarChar(8)
+  tenantId     String               @map("tenant_id")
+  runId        String               @map("run_id") @db.Uuid
+  productId    String               @map("product_id") @db.Uuid
+  /// `products.brand_text_key` when the merge moved it (null when the product had none).
+  brandTextKey String?              @map("brand_text_key")
+  /// True when the product had no brand and the proposal merge linked it; Undo clears it again.
+  linked       Boolean
+  run          CatalogBrandMergeRun @relation(fields: [marketId, runId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, runId, productId])
+  @@map("brand_merge_moves")
   @@schema("catalog")
 }
 
