@@ -162,9 +162,7 @@ export function requirementChanges(
       const was = before.get(requirement.key);
       if (was === undefined) return [{ key: requirement.key, change: 'added' }];
       const { rules, texts } = requirementsDiff([was], [requirement]);
-      return rules.length + texts.length > 0
-        ? [{ key: requirement.key, change: 'changed' }]
-        : [];
+      return rules.length + texts.length > 0 ? [{ key: requirement.key, change: 'changed' }] : [];
     }),
     ...seen
       .filter((requirement) => !kept.has(requirement.key))
