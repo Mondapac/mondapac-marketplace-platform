@@ -5,8 +5,13 @@ import type { SalesBackfillKind } from '../report-facts-sync';
 export const LEDGER_BACKFILL_KIND = 'ledger';
 /** The kind of the delivery cost backfill (delivery cost report, PR 1.3). */
 export const DELIVERY_COSTS_BACKFILL_KIND = 'delivery-costs';
+/** The kind of the discount use backfill (marketing plan PR 0.8). */
+export const DISCOUNT_USES_BACKFILL_KIND = 'discount-uses';
 /** The backfills that start when they are deployed, each with its own row and window end. */
-export type OwnBackfillKind = typeof LEDGER_BACKFILL_KIND | typeof DELIVERY_COSTS_BACKFILL_KIND;
+export type OwnBackfillKind =
+  | typeof LEDGER_BACKFILL_KIND
+  | typeof DELIVERY_COSTS_BACKFILL_KIND
+  | typeof DISCOUNT_USES_BACKFILL_KIND;
 export type BackfillKind = SalesBackfillKind | OwnBackfillKind;
 
 /** Where the history backfill of one kind of fact stands in one Market. */

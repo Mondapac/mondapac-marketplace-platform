@@ -22,6 +22,8 @@ import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketp
 import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
+import type { NewBuyersAnswer } from '../application/use-cases/view-marketplace-new-buyers.use-case';
+import type { RunningDiscountsAnswer } from '../application/use-cases/view-marketplace-running-discounts.use-case';
 import type { DeliveryCostsAnswer } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
 import type { AbandonedCartsAnswer } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { OrderStatusAnswer } from '../application/use-cases/view-marketplace-order-status.use-case';
@@ -99,6 +101,7 @@ export type { ZeroResultSearchesAnswer };
 export type { ZeroResultQuery, ZeroResultSearches } from '../domain/zero-result-searches';
 export type { FunnelStep, ShoppingFunnel } from '../domain/engagement';
 export type { DiscountCostAnswer };
+export type { NewBuyersAnswer, RunningDiscountsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
 export type {
@@ -112,6 +115,8 @@ export type {
 export { MIN_COUNT_BASE, rateDelta } from '../domain/admin-kpi';
 export type { Delta } from '../domain/period';
 export type { AbandonedCarts } from '../domain/abandoned-carts';
+export type { BoughtAgain, FirstOrderEffect, NewBuyers } from '../domain/new-buyers';
+export type { RunningFigures } from '../domain/running-discounts';
 export type { DiscountCost, DiscountKind, DiscountKindCost } from '../domain/discount-cost';
 export type { CalendarMonth, MonthEndForecast, MonthForecast } from '../domain/month-forecast';
 export { MIN_FORECAST_DAYS } from '../domain/month-forecast';
@@ -220,6 +225,26 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<DiscountCostAnswer, KpiFailure>>;
+
+  /**
+   * The buyers whose first order was paid in the period (marketing plan PR 0.8): first against
+   * repeat seller orders, how many of an earlier group bought again within 30 days, and what the
+   * Market's first-order discount did. The keys of {@link marketplaceDiscountCost}, platform admin
+   * only.
+   */
+  marketplaceNewBuyers(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<NewBuyersAnswer, KpiFailure>>;
+
+  /**
+   * How many discounts run now, and the five of them that sold the most in the period, with their
+   * budget and end (marketing plan PR 0.8). The same keys.
+   */
+  marketplaceRunningDiscounts(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<RunningDiscountsAnswer, KpiFailure>>;
 
   /**
    * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the

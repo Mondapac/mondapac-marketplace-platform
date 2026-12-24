@@ -13,8 +13,9 @@ export interface DiscountAmounts {
 }
 
 /**
- * The discount totals of one range of Market days as promotions sums them (the orders whose
- * payment was confirmed in it): what still stands, per kind, and what those orders gave back since.
+ * The discount totals of one range of Market days (the orders whose payment was confirmed in it):
+ * what still stands, per kind, and what those orders gave back since. Summed from
+ * `reporting.discount_uses`, or by promotions while that table's history is still being read.
  */
 export interface DiscountTotals {
   readonly kept: DiscountAmounts & { readonly orders: number };
@@ -23,6 +24,11 @@ export interface DiscountTotals {
     readonly uses: number;
   })[];
   readonly released: DiscountAmounts & { readonly orders: number };
+  /**
+   * What refunds gave back of the orders that stand, already taken off `kept` and `byKind`. Null
+   * where the totals come without it: a discount given back is then still in them.
+   */
+  readonly returned: { readonly orders: number; readonly amount: bigint } | null;
 }
 
 /** Below this many uses of a kind, or orders given back, the figures are held back (null). */
@@ -48,8 +54,9 @@ export interface DiscountKindCost {
 /**
  * The discount cost of the period (dashboards v2, phase 2): the discounts of the orders paid in
  * its Market days that still stand, who funded them (`platformShare` is Mondapac's cost,
- * `sellerShare` the sellers'), by kind, the change against the period before, and what those
- * orders gave back since (refunded or cancelled after payment; already left out of `amount`).
+ * `sellerShare` the sellers'), by kind, their share of GMV, the change against the period before,
+ * and what those orders gave back since, by cancelling (`released`) and by refunds (`returned`),
+ * both already left out of `amount`.
  * Below {@link MIN_COUNT_BASE} discounted orders the numbers are held back (`not-enough-data`);
  * a kind with 1 to 4 uses and a `released` of 1 to 4 orders are held back alone.
  * Amounts include GST, as the prices they were taken from.
@@ -65,6 +72,8 @@ export type DiscountCost =
       readonly sellerShare: bigint;
       /** platformShare ÷ amount, basis points; null when amount is 0. */
       readonly platformShareBp: number | null;
+      /** amount ÷ the GMV of the period, basis points; null when GMV is 0. */
+      readonly gmvShareBp: number | null;
       /** amount against the period before; `na` below 100.00 of the currency before. */
       readonly change: Delta;
       readonly previousAmount: bigint;
@@ -72,6 +81,13 @@ export type DiscountCost =
       readonly byKind: readonly DiscountKindCost[];
       /** Null when 1 to 4 orders gave a discount back (held back like a kind). */
       readonly released: { readonly orders: number; readonly amount: bigint } | null;
+      /**
+       * What refunds gave back; null when 1 to 4 orders did (held back like a kind), and while
+       * `refundsCounted` is false.
+       */
+      readonly returned: { readonly orders: number; readonly amount: bigint } | null;
+      /** False while the older uses are being read: a refunded discount is then still in `amount`. */
+      readonly refundsCounted: boolean;
     };
 
 /**
@@ -111,7 +127,9 @@ function checked(totals: DiscountTotals): DiscountTotals {
       throw new RangeError('discount shares do not add up');
     }
   }
-  if (totals.kept.orders < 0 || totals.released.orders < 0) {
+  const returned = totals.returned ?? { orders: 0, amount: 0n };
+  if (returned.amount < 0n) throw new RangeError('discount shares do not add up');
+  if (totals.kept.orders < 0 || totals.released.orders < 0 || returned.orders < 0) {
     throw new RangeError('negative order count');
   }
   const sum = totals.byKind.reduce((total, row) => total + row.amount, 0n);
@@ -119,8 +137,12 @@ function checked(totals: DiscountTotals): DiscountTotals {
   return totals;
 }
 
-/** The discount cost of a period from its totals and those of the period before. */
-export function discountCostOf(current: DiscountTotals, previous: DiscountTotals): DiscountCost {
+/** The discount cost of a period from its totals, those of the period before and its GMV. */
+export function discountCostOf(
+  current: DiscountTotals,
+  previous: DiscountTotals,
+  gmv: bigint,
+): DiscountCost {
   const now = checked(current);
   const before = checked(previous);
   const { orders, amount, platformShare, sellerShare } = now.kept;
@@ -148,6 +170,7 @@ export function discountCostOf(current: DiscountTotals, previous: DiscountTotals
     platformShare,
     sellerShare,
     platformShareBp: ratioBp(platformShare, amount),
+    gmvShareBp: ratioBp(amount, gmv),
     change: delta(amount, before.kept.amount, MIN_MONEY_BASE),
     previousAmount: before.kept.amount,
     byKind: rows.map((row, index) =>
@@ -158,5 +181,7 @@ export function discountCostOf(current: DiscountTotals, previous: DiscountTotals
     released: heldBack(now.released.orders)
       ? null
       : { orders: now.released.orders, amount: now.released.amount },
+    returned: now.returned === null || heldBack(now.returned.orders) ? null : now.returned,
+    refundsCounted: now.returned !== null,
   };
 }

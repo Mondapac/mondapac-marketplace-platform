@@ -22,6 +22,7 @@ notes: `docs/modules/reporting/notes.md`.
 | `delivery_costs` | `(market_id, seller_order_id)` | one per paid courier seller order (delivery cost report, PR 1.3) | about 100k less the pickups |
 | `order_net_revenue` | `(market_id, order_id)` | one per paid order (net revenue, PR 2.1) | about 80k (1.2 seller orders per order) |
 | `platform_credits` | `(market_id, source, credit_id)` | one per referral reward the platform funds and credit an admin gave (net revenue, PR 2.1) | a few thousand |
+| `discount_uses` | `(market_id, discount_key, part_id)` | one per discount and seller order it fell on (marketing plan PR 0.8) | about 50k (half of the seller orders with one discount) |
 | `seller_monthly_goals` | `(market_id, seller_id, month)` | one per seller and month a goal was set for (dashboards v2 phase 2) | at most 12 × sellers who set goals (100 sellers: 1.2k) |
 
 `seller_orders` also holds `delivery_method` and `delivery_state` (a region code of at most 3
@@ -39,6 +40,20 @@ validated in the same transaction, which holds the ADD COLUMN's exclusive lock t
 of all-null rows: no lock is avoided, none is needed): both or neither, only with `paid_at`, a first order is the first with its seller), not
 rollup keys and with no index until the new-and-returning card reads them. No customer or account id
 is stored anywhere in reporting.
+
+`discount_uses` (migration `20261225131000_reporting_discount_uses`, marketing plan PR 0.8): what each
+discount took off each seller order, who paid for it and what was given back. The rules are in the
+module notes; the CHECKs hold what must always be true:
+- `part_id` is the seller order, or the order when the seller orders are not known; then `seller_order_id`,
+  `seller_id` and `sales_amount` are all null, so unknown sales can never be read as 0.
+- `amount = seller_share + platform_share`; what was given back is at most its share, and is 0 for a
+  cancelled order (`released` gives all of it back) and for a delivery discount.
+- `discount_key` fits its `kind`: a promotion id, `first-order`, or `free-shipping:<zone>`.
+- `order_mark` and `use_mark` are 1 on one row of the order and of the use, so a sum counts each once.
+- Indexes: `(market_id, confirmed_day)` for every read of the cards, `(market_id, order_id)` for the
+  writer. The key-led index is the primary key.
+- Application role: SELECT, INSERT, and UPDATE of `released`, the two returned shares and `read_at` only.
+- Derived data: its backfill rebuilds it from promotions and ordering. No customer, no code.
 
 `delivery_costs` (migration `20261225060500_reporting_delivery_costs`, delivery cost report): what a
 courier delivery brought in and what it cost. The rule and the meaning of `cost_status` are in the

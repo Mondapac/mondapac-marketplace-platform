@@ -1024,7 +1024,9 @@ ranges do not apply because the window is fixed.
 is stored in reporting: it asks promotions' reporting facade (`PROMOTIONS_REPORTING_FACADE`,
 `promotions.sum-discount-cost`) for the instants of the period's Market days and of the period
 before (`windowOf`, the Market's zone, never UTC days), in the Market's currency, with the caller's
-own context, so promotions checks the same key again. Two grouped reads (at most 8 groups each)
+own context, so promotions checks the same key again. (Since marketing plan PR 0.8 the totals come
+from reporting's own `discount_uses` once its backfill is done, see the next heading; this read
+stays for the time before.) Two grouped reads (at most 8 groups each)
 over the partial index `promotions.redemptions_confirmed_idx`; a live read is cheap, so no nightly
 snapshot was added. `domain/discount-cost.ts` checks that the shares and kinds add up (a mismatch
 throws and the section answers `error`, never a guessed number), holds the amounts back below five
@@ -1046,6 +1048,58 @@ That is accepted, because the viewer is a platform admin who holds both the mone
 management and can already see each promotion's spend in promotions; the hiding guards against a
 glance, not against that viewer. The kinds' shares use the largest remainder (ties to the earlier
 kind), so the shares shown add up to 10000 basis points.
+
+## Analytics > Marketing (marketing plan PR 0.8, 2026-12-24)
+
+Three sections, each with both keys `commission-payouts.settlement.view` and
+`promotions.promotion.manage`, for a platform admin acting as themselves: `discount-cost` (above,
+extended), `new-buyers` and `running-discounts`.
+
+**The table.** `reporting.discount_uses` holds one row per discount and seller order it fell on
+(columns: `docs/design/data/reporting.md`). There is no event to follow: promotions confirms a use
+from the same `ordering.order-paid.v1` a worker here would get, so reporting could read too early.
+Jobs read overlapping windows instead: every five minutes the last 3 hours, nightly the last 7 days,
+both over orders paid or cancelled (promotions) and refunds that succeeded (ordering). A use is
+therefore up to about five minutes late. A row is written once; a later read changes only `released`
+and what refunds gave back, and never replaces a newer read (`read_at`).
+
+**The backfill** (`backfill_progress` kind `discount-uses`) reads every older order once. An order
+whose facts do not fit each other is logged by id, counted in `failed_facts` and passed over;
+deleting the progress row after a fix reads everything again. Until it is done, `discount-cost` falls
+back to promotions' totals and says `refundsCounted: false`, and the figures of the other two that
+need the table answer `preparing`.
+
+**Which seller order a discount was on** comes from promotions' record. For orders before that record
+only what is certain is filled: a seller's own promotion is on that seller's order, and an order of
+one seller has one place. Anything else is one row of the whole order without a seller: its cost
+counts, its sales do not, and the answer says so (`salesIncomplete`, or `sales: null`).
+
+**The refund rule** is Net revenue's: a discount stays a cost less the part on the units given back by
+refunds the seller bears. A refund the platform bears leaves it, and a refund of goods never gives a
+delivery discount back. It lowers the day of the payment, not of the refund. A cancelled order gives
+the whole discount back (`released`). Ordering keeps one discount per line, so between two
+discounts of the same payer on one seller order the split follows their size; the sum is exact.
+Each line is rounded down over all its returned units, so the total can differ from the ledger's
+refund rows by a cent per line.
+
+**New buyers.** Counted from `seller_orders.buyer_first_order`, each checkout once; the bar counts
+seller orders, with those before the flag as `unknown`. "Bought again in 30 days" is ordering's
+(`ordering.count-repeat-buyers`): two totals, so no customer enters reporting. Its group is as long as
+the period and ends 30 days before the last complete Market day; the dates are always answered, also
+when ordering cannot answer (`unavailable`) or the group is below five. The two figures of the
+first-order discount are null only when it is off and unused in the period; switched off since, its
+past cost still shows. The cost per new buyer leaves friend invite rewards out until marketing 3.3
+(FE-20261224-marketing-new-buyer-cost-invites).
+
+**Running discounts.** Promotions says what runs, reporting ranks by GMV of the period. A seller order
+with two discounts counts in both rows, so the rows do not add up. Used in 1 to 4 orders the figures
+are held back; `sales` is the goods with GST as paid, not lowered by refunds, like GMV.
+
+Reads: `(market_id, confirmed_day)`, grouped in the database. A single day range of a busy Market is
+the widest cost; revisit with a daily rollup if a 13-month range passes the section's 1.5 s
+(FE-20261224-marketing-discount-uses-rollup).
+
+Deploy: migrations first, then API and worker together. Nothing has to be started by hand.
 
 ## Abandoned carts (dashboards v2, phase 2, nightly snapshot)
 

@@ -92,7 +92,8 @@ export class ReportingFactConflict extends Error {
       | 'delivery-cost'
       | 'courier-invoice'
       | 'order-net-revenue'
-      | 'platform-credit',
+      | 'platform-credit'
+      | 'discount-use',
     readonly id: string,
   ) {
     super(`reporting: the ${kind} ${id} conflicts with the stored fact`);

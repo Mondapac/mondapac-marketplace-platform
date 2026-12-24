@@ -12,6 +12,11 @@ import {
   type DeliveryReportReader,
 } from '../application/ports/delivery-report.reader';
 import { NET_REVENUE_READER, type NetRevenueReader } from '../application/ports/net-revenue.reader';
+import {
+  ORDER_DISCOUNTS_READER,
+  type OrderDiscountsReader,
+} from '../application/ports/order-discounts.reader';
+import { PrismaOrderDiscountsReader } from './prisma-order-discounts.reader';
 import { PrismaNetRevenueReader } from './prisma-net-revenue.reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report.reader';
 import {
@@ -214,6 +219,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: NET_REVENUE_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): NetRevenueReader => new PrismaNetRevenueReader(prisma),
+  },
+  {
+    provide: ORDER_DISCOUNTS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OrderDiscountsReader =>
+      new PrismaOrderDiscountsReader(prisma),
   },
   {
     provide: DELIVERY_REPORT_READER,

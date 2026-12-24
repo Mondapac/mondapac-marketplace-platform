@@ -716,6 +716,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX redemptions_first_order_month_idx ON promotions.redemptions USING btree (market_id, budget_month, amount_minor) WHERE ((kind = 'FIRST_ORDER'::text) AND (status <> 'RELEASED'::text))",
   'promotions.redemptions_first_order_once_idx':
     "CREATE UNIQUE INDEX redemptions_first_order_once_idx ON promotions.redemptions USING btree (market_id, customer_account_id) WHERE ((kind = 'FIRST_ORDER'::text) AND (status <> 'RELEASED'::text))",
+  // Marketing plan PR 0.8: the paid orders cancelled in a window, for reporting's sync.
+  'promotions.redemptions_released_idx':
+    'CREATE INDEX redemptions_released_idx ON promotions.redemptions USING btree (market_id, released_at) WHERE ((released_at IS NOT NULL) AND (confirmed_at IS NOT NULL))',
   'promotions.redemptions_reserved_idx':
     "CREATE INDEX redemptions_reserved_idx ON promotions.redemptions USING btree (market_id, reserved_at, id) WHERE (status = 'RESERVED'::text)",
   'promotions.redemptions_units_live_idx':
