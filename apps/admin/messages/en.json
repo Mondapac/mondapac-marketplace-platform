@@ -323,6 +323,10 @@
         "categories": "Goods sold with GST, before refunds, grouped by category. The five biggest are named; the rest are one Other slice.",
         "categories-change": "Change is what a category sold less what the same category sold in the period before, wherever it ranked then.",
         "refunded": "Goods refunded in the period, with GST, counted on the day of the refund. The order can be from an earlier period.",
+        "take": "Mondapac net revenue as a share of GMV without GST. While a part of net revenue is not recorded, the rate is worked out only from the parts named under it, so it is not the full take rate.",
+        "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
+        "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
+        "breakdown": "Net revenue is commission plus delivery margin, less discounts and cashback Mondapac paid and fleet fees, all without GST. Commission is after what refunds gave back. A part that is not recorded yet has no amount, and net revenue has none until every part is recorded.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "health": "Counts right now, except sellers with orders and the dispute rate, which follow the period.",
@@ -354,7 +358,7 @@
         "scope-empty": "Without GST, from the commission ledger",
         "not-ready": "Shown after a week of matching ledger records.",
         "partial": "Not complete yet: {missing} not recorded.",
-        "failed": "Net revenue could not be loaded. GMV still shows."
+        "failed": "Net revenue could not be loaded."
       },
       "aov": {
         "label": "Average order (incl. GST)",
@@ -365,6 +369,43 @@
         "label": "Refunded",
         "scope": "{rate} of GMV",
         "scope-none": "Goods refunded, incl. GST"
+      },
+      "take": {
+        "label": "Take rate",
+        "scope": "Of GMV excl. GST",
+        "scope-partial": "From {basis} only, of GMV excl. GST",
+        "none": "No sales in this period yet."
+      },
+      "holds": {
+        "label": "Payouts on hold",
+        "scope": "Now, active payout holds",
+        "scope-no-amount": "Now, the amount held is not recorded"
+      },
+      "disputes": {
+        "label": "Dispute rate",
+        "scope": "Of paid seller orders",
+        "of": "{disputes} of {paid, plural, one {# paid seller order} other {# paid seller orders}}",
+        "none": "No paid seller orders in this period."
+      },
+      "breakdown": {
+        "title": "Net revenue breakdown",
+        "scope": "Excl. GST",
+        "col": {
+          "part": "Part",
+          "amount": "Amount"
+        },
+        "part": {
+          "commission": "Commission",
+          "deliveryMargin": "Delivery margin",
+          "platformFundedDiscounts": "Discounts Mondapac paid",
+          "platformFundedCashback": "Cashback Mondapac paid",
+          "fleetFees": "Fleet fees"
+        },
+        "commission-hint": "After refunded commission",
+        "not-recorded": "Not recorded yet",
+        "total": "Net revenue",
+        "total-hint": "Shown as an amount once every part above is recorded",
+        "not-complete": "Not complete"
       },
       "component": {
         "commission": "commission",
@@ -27851,6 +27892,51 @@
           {
             "label": "Refunds",
             "href": "/refunds"
+          }
+        ]
+      },
+      "analytics-marketing": {
+        "title": "Marketing analytics",
+        "about": "What discounts cost in a period, and who paid for them: Mondapac or the sellers.",
+        "good": [
+          "Discount cost counts the discounts of orders paid in the period that still stand, with GST.",
+          "Discounts given back by refunded or cancelled orders are shown on their own line and are not in the total.",
+          "A kind of discount with fewer than 5 uses shows no amount.",
+          "The page needs access to both sales figures and promotions management."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Promotions",
+            "href": "/promotions"
+          }
+        ]
+      },
+      "analytics-finance": {
+        "title": "Finance analytics",
+        "about": "What Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.",
+        "good": [
+          "Net revenue has no amount until every part of it is recorded. The breakdown says which parts are missing.",
+          "Until then the take rate comes only from the parts named under it.",
+          "Payouts on hold is the count right now. It does not follow the period you choose.",
+          "Dispute rate is the disputes opened in the period out of the seller orders paid in it.",
+          "Each card shows only what your role can open."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          },
+          {
+            "label": "Disputes",
+            "href": "/disputes"
           }
         ]
       },

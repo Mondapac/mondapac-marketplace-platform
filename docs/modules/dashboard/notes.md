@@ -557,7 +557,8 @@ without the keys. No new key: a tile shows with the key of its own figure.
 
 ## The Analytics section of the admin panel (analytics section, PR 2)
 
-`apps/admin/src/analytics/` holds the section; Sales is its first page.
+`apps/admin/src/analytics/` holds the section; Sales is its first page. Finance and Marketing (PR 5)
+are described below the list.
 
 - `pages.ts` is the one list of the eight pages: icon, what opens each card, and `ready`. The menu,
   the palette and the page's own server check (`maySeeAnalyticsPage`) read it. A page opens when any
@@ -573,6 +574,23 @@ without the keys. No new key: a tile shows with the key of its own figure.
   (more is worse) and Sales by category with a table (`sales.tsx`).
 - One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
 - Deploy the API before the panel. With an older API the table says the change is not available.
+
+### Finance and Marketing pages (analytics section, PR 5)
+
+- Finance (`finance.tsx`) asks for `finance`, `payouts-on-hold` and `dispute-rate`. Cards: the
+  dashboard's own `NetCard`, then Take rate, Payouts on hold, Dispute rate and the Net revenue
+  breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
+  the marketing plan adds its cards, each with its own section name in `MARKETING_SECTIONS`.
+- Net revenue is `partial` today (only the commission has a source, `netRevenueOf` in reporting). The
+  breakdown lists the five parts by name: one without an amount says "Not recorded yet", and the
+  last row says "Not complete". The panel never adds the parts up: the total is the API's
+  `total.amount`, shown only when `total.status` is `complete`. The API sends every part as a
+  positive amount; the table puts the minus on discounts, cashback and fleet fees (`PARTS`).
+- Take rate names the parts it comes from while it is `partial` ("From commission only"). Its change
+  is in points and has no good or bad colour.
+- Payouts on hold is a count right now, so it says "Now". `KpiAllowed.disputes` (the dispute and the
+  order key) opens the dispute rate. Finance draws no card, and no placeholder while loading, for a
+  figure whose key is missing.
 
 ## Drill-down (dashboards v2, phase 2)
 

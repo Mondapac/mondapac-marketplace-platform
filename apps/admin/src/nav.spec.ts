@@ -229,6 +229,8 @@ describe('admin nav: daily work only', () => {
       'price-holds',
       'system-requests',
       'analytics-sales',
+      'analytics-marketing',
+      'analytics-finance',
       'orders',
       'shipments',
       'pickups',
