@@ -45,6 +45,7 @@ for (const [scenario, dir] of [
   ['seller', 'rtl'],
   ['seller', 'ar'],
   ['buyer', 'ltr'],
+  ['buyer', 'rtl'],
   ['calculator', 'ltr'],
   ['calculator', 'rtl'],
 ]) {

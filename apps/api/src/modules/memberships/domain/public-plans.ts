@@ -134,7 +134,8 @@ function publicConditions(
   tree: ConditionTree | null | undefined,
   currency: string,
 ): PublicConditions | null | 'untold' {
-  if (!Array.isArray(tree?.items) || (tree.mode !== 'all' && tree.mode !== 'any')) return 'untold';
+  if (tree === null || tree === undefined || !Array.isArray(tree.items as unknown)) return 'untold';
+  if (tree.mode !== 'all' && tree.mode !== 'any') return 'untold';
   const items: (PublicCondition | PublicConditions)[] = [];
   for (const item of tree.items) {
     const told =

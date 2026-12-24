@@ -16554,6 +16554,17 @@ button.login {
   color: var(--sf-slate);
   font-size: calc(14px * var(--fs));
 }
+.plan-when p {
+  margin: 0;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+}
+.plan-when ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
+}
 .plan-benefits {
   display: grid;
   gap: 8px;

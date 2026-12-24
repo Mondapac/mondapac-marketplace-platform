@@ -154,14 +154,17 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   purpose: a page is prepared before its program opens. No price, value or date is in it. None
   of the three carries a member count. Off, retired, another Market or a fault: null.
 - `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
-  when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
-  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
-  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
-  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
-  `FE-20261224-plan-conditions-in-words`.
-- A benefit is public only when it works: today the two entitlement keys. When the library has states,
-  replace the key check with `state = available`. The daily AI spend cap of a seller is never
-  answered.
+  when it has no name in the asked or the Market's language (ADR-0057), or when one of its audience,
+  entry or stay conditions cannot be told: the library has it as `planned` or no longer reads its
+  value, or it names records of another module by id (a customer group).
+- A condition is answered as `{ key, value }` with its live numbers, in groups of `any` and `all`. The
+  site writes the sentence (`plans.condition.*` in `apps/web/messages/en.json`, one per key), so it is
+  translated with the rest of the site. **The PR that makes a condition `available` adds its sentence
+  and its case in `apps/web/src/storefront/plan-source.ts`**; without them the plan module says it did
+  not load, so a card never leaves a condition out.
+- A benefit is public only when the library has it as `available`, by the fields of its piece. The
+  daily AI spend cap of a seller is never answered. A new benefit with a field of our own must be
+  narrowed in `publicBenefit`, as the two of today are.
 - A plan without an offer is not the same as a free plan: the buyer site never writes "Free" from an
   empty `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as
   soon as the page is published.

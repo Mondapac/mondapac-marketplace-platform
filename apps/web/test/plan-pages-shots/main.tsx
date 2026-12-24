@@ -66,10 +66,22 @@ const seller = [
     ],
   }),
 ];
+const aud = (amount: string) => ({ amount, currency: 'AUD' });
+const level = (spend: string, count: number) => ({
+  mode: 'any',
+  items: [
+    { key: 'orders.spend', value: { amount: aud(spend), days: 90 } },
+    { key: 'orders.count', value: { count, days: 90, minOrder: aud('3000') } },
+  ],
+});
 const buyer = [
   plan('a', 'Bronze', 'bronze', { isDefault: true }),
-  plan('b', 'Silver', 'silver', {}),
-  plan('c', 'Gold', 'gold', { offers: [offer('pass', '9900', 12)] }),
+  plan('b', 'Silver', 'silver', { entry: level('25000', 5) }),
+  plan('c', 'Gold', 'gold', {
+    offers: [offer('pass', '9900', 12)],
+    entry: level('50000', 10),
+    stay: { mode: 'all', items: level('50000', 5).items.slice(1) },
+  }),
 ];
 const programs = planProgramsOf({
   page: {
