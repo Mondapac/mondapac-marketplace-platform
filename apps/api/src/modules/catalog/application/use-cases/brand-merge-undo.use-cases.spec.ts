@@ -340,8 +340,15 @@ describe.each(['AU', 'ZZ'] as const)('brand merge records and Undo in market %s'
     await use.notices.execute(testCallContext(market, 'system'), {});
     const undone = await use.undo.execute(context(), { mergeId: merged.value.merged[0]!.mergeId });
     expect(undone.ok).toBe(true);
+    const run = {
+      mergeId: merged.value.merged[0]!.mergeId,
+      sourceBrandId: P,
+      targetBrandId: B,
+    };
     expect(outbox.appended.map((event) => [event.type, event.payload])).toEqual([
+      ['catalog.brand-merged.v1', run],
       ['catalog.brand-proposal-decided.v1', { brandId: P, sellerId: SELLER, outcome: 'merged' }],
+      ['catalog.brand-merge-undone.v1', run],
       ['catalog.brand-proposal-reopened.v1', { brandId: P, sellerId: SELLER }],
     ]);
   });
