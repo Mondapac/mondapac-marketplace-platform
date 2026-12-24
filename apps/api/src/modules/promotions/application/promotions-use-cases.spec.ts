@@ -58,6 +58,7 @@ import { CheckWasPrice } from './use-cases/check-was-price.use-case';
 import { CreateOwnPromotion } from './use-cases/create-own-promotion.use-case';
 import { CreatePromotion } from './use-cases/create-promotion.use-case';
 import { DecidePromotionReview } from './use-cases/decide-promotion-review.use-case';
+import { DescribeCampaignOffers } from './use-cases/describe-campaign-offers.use-case';
 import { EditOwnPromotion } from './use-cases/edit-own-promotion.use-case';
 import { EditPromotion } from './use-cases/edit-promotion.use-case';
 import { ListSellerCampaigns } from './use-cases/list-seller-campaigns.use-case';
@@ -908,6 +909,53 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           kind: 'created',
           byDisplayName: null,
           byKind: 'member',
+        });
+      });
+    });
+
+    describe('the offers of a marketing campaign', () => {
+      const offersOf = (context: CallContext, promotionIds: readonly Id<'Promotion'>[]) =>
+        make(DescribeCampaignOffers).execute(context, { promotionIds });
+
+      it('are the named promotions with their state, spend and joined sellers', async () => {
+        const live = await seed();
+        const shared = clone(live, 9, { funding: 'CO_FUNDED', platformSplitBps: 4000 });
+        const held = clone(live, 10, { status: 'PAUSED', pausedBy: 'ADMIN' });
+        const own = clone(live, 11, { funding: 'SELLER', ownerSellerId: SELLER });
+        await optIns.optIn(market, shared.id, SELLER, T0);
+        await optIns.optIn(market, shared.id, SELLER_2, T0);
+        await optIns.withdraw(market, shared.id, SELLER, T0);
+        const unknown = id<'Promotion'>(0xdead);
+        const answer = await offersOf(admin(), [shared.id, held.id, own.id, unknown, held.id]);
+        if (!answer.ok) throw new Error(answer.error.code);
+        const byId = new Map(answer.value.map((one) => [one.id, one]));
+        expect(byId.size).toBe(3);
+        expect(byId.get(shared.id)).toMatchObject({
+          funding: 'CO_FUNDED',
+          platformOwned: true,
+          joinedSellers: 1,
+          currency,
+        });
+        expect(byId.get(held.id)).toMatchObject({ status: 'PAUSED', joinedSellers: 0 });
+        expect(byId.get(own.id)).toMatchObject({ platformOwned: false });
+      });
+
+      it('are refused to anyone but an admin as themselves, off, and outside 1 to 200 ids', async () => {
+        const live = await seed();
+        for (const context of [seller(), customer, anonymous, system, actingAs(admin())]) {
+          expect(await offersOf(context, [live])).toMatchObject({ ok: false });
+        }
+        const many = Array.from({ length: 201 }, (_, n) => id<'Promotion'>(0x9000 + n));
+        for (const ids of [[], many]) {
+          expect(await offersOf(admin(), ids)).toEqual({
+            ok: false,
+            error: { code: 'validation.failed' },
+          });
+        }
+        await make(SetPromotionsStatus).execute(admin(), { status: 'off' });
+        expect(await offersOf(admin(), [live])).toEqual({
+          ok: false,
+          error: { code: 'promotions.disabled' },
         });
       });
     });

@@ -1,0 +1,24 @@
+import type { AccessDenied } from '../../../platform/authz';
+import type { FieldIssue } from '../domain/campaign';
+
+/** Every refusal of a marketing use case; the HTTP status of each is in presentation. */
+export type MarketingFailure =
+  | AccessDenied
+  | { readonly code: 'validation.failed'; readonly fields: readonly FieldIssue[] }
+  | {
+      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
+      readonly actionKey: string;
+    }
+  /** The Market configures no marketing. */
+  | { readonly code: 'marketing.unavailable' }
+  | { readonly code: 'marketing.not-found' }
+  /** Someone else changed the campaign since the caller read it. */
+  | { readonly code: 'marketing.changed' }
+  /** The campaign's state does not allow this change. */
+  | { readonly code: 'marketing.invalid-state' }
+  /** A named promotion already belongs to another campaign. */
+  | { readonly code: 'marketing.promotion-taken' }
+  /** Promotions are off, or cannot be read now. */
+  | { readonly code: 'marketing.promotions-off' }
+  | { readonly code: 'marketing.promotions-unavailable' }
+  | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };

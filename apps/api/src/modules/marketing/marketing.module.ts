@@ -1,0 +1,113 @@
+import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
+import {
+  registerPermissions,
+  registerStepUpActions,
+  STEP_UP_CONSUMER,
+  USE_CASE_GATE,
+  type UseCaseGate,
+} from '../../platform/authz';
+import { CLOCK } from '../../platform/clock/clock.module';
+import { ID_GENERATOR } from '../../platform/ids/ids.module';
+import { SHEET_WRITER } from '../../platform/list-export';
+import { PersistenceModule } from '../../platform/persistence/persistence.module';
+import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { IdentityModule } from '../identity';
+import { ListsModule, registerLists } from '../lists';
+import { PromotionsModule } from '../promotions';
+import type { MarketingDependencies } from './application/marketing-dependencies';
+import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
+import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
+import { MARKETING_POLICY } from './application/ports/marketing-policy';
+import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
+import { MARKETING_LISTS } from './application/saved-filters/list-definitions';
+import { ConfirmOccasionDates } from './application/use-cases/confirm-occasion-dates.use-case';
+import { CountCampaigns } from './application/use-cases/count-campaigns.use-case';
+import { CreateCampaign } from './application/use-cases/create-campaign.use-case';
+import { DeleteCampaign } from './application/use-cases/delete-campaign.use-case';
+import { EditCampaign } from './application/use-cases/edit-campaign.use-case';
+import { ExportCampaigns } from './application/use-cases/export-campaigns.use-case';
+import { ListCampaigns } from './application/use-cases/list-campaigns.use-case';
+import { ScheduleCampaign } from './application/use-cases/schedule-campaign.use-case';
+import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
+import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
+import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
+import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
+import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
+import { MARKETING_PERMISSIONS } from './contracts/permissions';
+import { MARKETING_STEP_UP_ACTIONS } from './contracts/step-up';
+import { MARKETING_AUDIT_ACTIONS } from './domain/audit';
+import { marketingProviders } from './infrastructure/marketing-providers';
+import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
+import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
+import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
+
+type UseCaseClass<U> = new (gate: UseCaseGate, deps: MarketingDependencies) => U;
+
+const PORTS: readonly [keyof MarketingDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['campaigns', CAMPAIGN_REPOSITORY],
+  ['occasionDates', OCCASION_DATES_REPOSITORY],
+  ['offers', CAMPAIGN_OFFERS],
+  ['policy', MARKETING_POLICY],
+  ['stepUp', STEP_UP_CONSUMER],
+  ['audit', AUDIT_WRITER],
+  ['sheetWriter', SHEET_WRITER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
+/** Every marketing use case shares one dependency object, built from the same ports. */
+function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as MarketingDependencies,
+      ),
+  };
+}
+
+/**
+ * Marketing (marketing plan PR 4.1; docs/modules/marketing/notes.md): campaigns, one name, time,
+ * goal and budget over some of the platform's promotions, and the occasion calendar. It reads
+ * promotions through their campaign facade as the caller and never prices, starts or stops one. No
+ * buyer or seller sees anything of it.
+ */
+@Module({
+  imports: [IdentityModule, ListsModule, PromotionsModule],
+  controllers: [
+    AdminCampaignListController,
+    AdminCampaignsController,
+    AdminMarketingCalendarController,
+  ],
+  providers: [
+    PersistenceModule.auditWriterFor('marketing'),
+    registerAuditActions('marketing', MARKETING_AUDIT_ACTIONS),
+    registerPermissions('marketing', MARKETING_PERMISSIONS),
+    registerStepUpActions('marketing', MARKETING_STEP_UP_ACTIONS),
+    registerLists('marketing', MARKETING_LISTS),
+    ...marketingProviders,
+    ...[
+      ListCampaigns,
+      CountCampaigns,
+      ExportCampaigns,
+      ViewCampaign,
+      ViewCampaignFormOptions,
+      ViewMarketingCalendar,
+      ConfirmOccasionDates,
+      CreateCampaign,
+      EditCampaign,
+      ScheduleCampaign,
+      UnscheduleCampaign,
+      DeleteCampaign,
+      SetCampaignPromotions,
+    ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+  ],
+})
+export class MarketingModule {}

@@ -88,3 +88,10 @@ export {
   type PromotionsReportingFacade,
   type ReportedCreditKind,
 } from './promotions-reporting.facade';
+export {
+  MAX_CAMPAIGN_OFFERS,
+  PROMOTIONS_CAMPAIGN_FACADE,
+  type CampaignOffer,
+  type CampaignOffersFailure,
+  type PromotionsCampaignFacade,
+} from './promotions-campaign.facade';

@@ -1,0 +1,247 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type {
+  CampaignCriteria,
+  CampaignRepository,
+  CampaignRow,
+  CampaignWindow,
+} from '../application/ports/campaign.repository';
+import type {
+  CampaignGoal,
+  CampaignKind,
+  CampaignRecord,
+  CampaignState,
+  CampaignStatus,
+} from '../domain/campaign';
+import { fromDate, toDate } from './instants';
+
+type Row = Prisma.MarketingCampaignGetPayload<object>;
+type Where = Prisma.MarketingCampaignWhereInput;
+
+const toRecord = (row: Row): CampaignRecord => ({
+  id: row.id as Id<'Campaign'>,
+  name: row.name,
+  goal: row.goal as CampaignGoal,
+  kind: row.kind as CampaignKind,
+  occasion:
+    row.occasionKey === null || row.occasionYear === null
+      ? null
+      : { key: row.occasionKey, year: row.occasionYear },
+  startsAt: fromDate(row.startsAt),
+  endsAt: fromDate(row.endsAt),
+  budgetMinor: row.budgetMinor,
+  currency: row.currency,
+  zones: row.zones,
+  status: row.status as CampaignStatus,
+  version: row.version,
+  createdByAccountId: row.createdByAccountId as Id<'Account'>,
+  createdAt: fromDate(row.createdAt),
+  updatedAt: fromDate(row.updatedAt),
+});
+
+/** The columns a change may write. */
+const editable = (campaign: CampaignRecord) => ({
+  name: campaign.name,
+  goal: campaign.goal,
+  kind: campaign.kind,
+  occasionKey: campaign.occasion?.key ?? null,
+  occasionYear: campaign.occasion?.year ?? null,
+  startsAt: toDate(campaign.startsAt),
+  endsAt: toDate(campaign.endsAt),
+  budgetMinor: campaign.budgetMinor,
+  zones: [...campaign.zones],
+  status: campaign.status,
+  version: campaign.version,
+  updatedAt: toDate(campaign.updatedAt),
+});
+
+/** The rows in a state at `now`: the same rule as `campaignStateOf`. */
+function stateWhere(state: CampaignState, now: Date): Where {
+  switch (state) {
+    case 'DRAFT':
+      return { status: 'DRAFT' };
+    case 'SCHEDULED':
+      return { status: 'PLANNED', startsAt: { gt: now }, endsAt: { gt: now } };
+    case 'RUNNING':
+      return { status: 'PLANNED', startsAt: { lte: now }, endsAt: { gt: now } };
+    case 'ENDED':
+      return { status: 'PLANNED', endsAt: { lte: now } };
+  }
+}
+
+/** Everything a search asks for but the state. */
+function criteriaWhere(market: MarketContext, criteria: CampaignCriteria): Where {
+  return {
+    marketId: market.marketId,
+    ...(criteria.text === null
+      ? {}
+      : { name: { contains: criteria.text, mode: 'insensitive' as const } }),
+    ...(criteria.goals.length === 0 ? {} : { goal: { in: [...criteria.goals] } }),
+    ...(criteria.kinds.length === 0 ? {} : { kind: { in: [...criteria.kinds] } }),
+    ...(criteria.occasionKey === null ? {} : { occasionKey: criteria.occasionKey }),
+    ...(criteria.onlyIds === null ? {} : { id: { in: [...criteria.onlyIds] } }),
+  };
+}
+
+function orderOf(window: CampaignWindow): Prisma.MarketingCampaignOrderByWithRelationInput[] {
+  const direction = window.descending ? 'desc' : 'asc';
+  const primary: Readonly<
+    Record<CampaignWindow['sort'], Prisma.MarketingCampaignOrderByWithRelationInput>
+  > = {
+    starts: { startsAt: direction },
+    ends: { endsAt: direction },
+    name: { name: direction },
+    created: { createdAt: direction },
+    // "No total limit" is more than any amount.
+    budget: { budgetMinor: { sort: direction, nulls: window.descending ? 'first' : 'last' } },
+  };
+  // The id breaks ties, so a page boundary never repeats or skips a row.
+  return [primary[window.sort], { id: direction }];
+}
+
+/** {@link CampaignRepository} on `marketing.campaigns` and `marketing.campaign_promotions`. */
+export class PrismaCampaignRepository implements CampaignRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async insert(market: MarketContext, campaign: CampaignRecord): Promise<void> {
+    await this.prisma.tx(market).marketingCampaign.create({
+      data: {
+        ...editable(campaign),
+        id: campaign.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency: campaign.currency,
+        createdByAccountId: campaign.createdByAccountId,
+        createdAt: toDate(campaign.createdAt),
+      },
+    });
+  }
+
+  async find(market: MarketContext, id: Id<'Campaign'>): Promise<CampaignRecord | null> {
+    const row = await this.prisma
+      .tx(market)
+      .marketingCampaign.findFirst({ where: { marketId: market.marketId, id } });
+    return row === null ? null : toRecord(row);
+  }
+
+  async update(market: MarketContext, campaign: CampaignRecord): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).marketingCampaign.updateMany({
+      where: { marketId: market.marketId, id: campaign.id, version: campaign.version - 1 },
+      data: editable(campaign),
+    });
+    return count === 1;
+  }
+
+  async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).marketingCampaign.deleteMany({
+      where: { marketId: market.marketId, id, version, status: 'DRAFT' },
+    });
+    return count === 1;
+  }
+
+  async search(
+    market: MarketContext,
+    criteria: CampaignCriteria,
+    window: CampaignWindow,
+    now: Temporal.Instant,
+  ): Promise<{ readonly rows: readonly CampaignRow[]; readonly total: number }> {
+    const tx = this.prisma.tx(market);
+    const where: Where = {
+      ...criteriaWhere(market, criteria),
+      ...(criteria.state === null ? {} : stateWhere(criteria.state, toDate(now))),
+    };
+    const total = await tx.marketingCampaign.count({ where });
+    const rows = await tx.marketingCampaign.findMany({
+      where,
+      include: { _count: { select: { promotions: true } } },
+      orderBy: orderOf(window),
+      skip: window.offset,
+      take: window.limit,
+    });
+    return {
+      rows: rows.map((row) => ({
+        campaign: toRecord(row),
+        promotionCount: row._count.promotions,
+      })),
+      total,
+    };
+  }
+
+  async countByState(
+    market: MarketContext,
+    criteria: CampaignCriteria,
+    now: Temporal.Instant,
+  ): Promise<Readonly<Record<CampaignState | 'ALL', number>>> {
+    const tx = this.prisma.tx(market);
+    const base = criteriaWhere(market, criteria);
+    const count = (state: CampaignState) =>
+      tx.marketingCampaign.count({ where: { ...base, ...stateWhere(state, toDate(now)) } });
+    const DRAFT = await count('DRAFT');
+    const SCHEDULED = await count('SCHEDULED');
+    const RUNNING = await count('RUNNING');
+    const ENDED = await count('ENDED');
+    // Every campaign is in exactly one state.
+    return { ALL: DRAFT + SCHEDULED + RUNNING + ENDED, DRAFT, SCHEDULED, RUNNING, ENDED };
+  }
+
+  async overlapping(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    limit: number,
+  ): Promise<readonly CampaignRecord[]> {
+    const rows = await this.prisma.tx(market).marketingCampaign.findMany({
+      where: {
+        marketId: market.marketId,
+        startsAt: { lt: toDate(window.to) },
+        endsAt: { gt: toDate(window.from) },
+      },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(toRecord);
+  }
+
+  async promotionIdsOf(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+  ): Promise<readonly Id<'Promotion'>[]> {
+    const rows = await this.prisma.tx(market).marketingCampaignPromotion.findMany({
+      where: { marketId: market.marketId, campaignId: id },
+      orderBy: [{ addedAt: 'asc' }, { promotionId: 'asc' }],
+      select: { promotionId: true },
+    });
+    return rows.map((row) => row.promotionId as Id<'Promotion'>);
+  }
+
+  async changePromotions(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+    change: Parameters<CampaignRepository['changePromotions']>[2],
+  ): Promise<boolean> {
+    const links = this.prisma.tx(market).marketingCampaignPromotion;
+    if (change.removed.length > 0) {
+      await links.deleteMany({
+        where: {
+          marketId: market.marketId,
+          campaignId: id,
+          promotionId: { in: [...change.removed] },
+        },
+      });
+    }
+    if (change.added.length === 0) return true;
+    // ON CONFLICT DO NOTHING: a promotion of another campaign is counted, not an aborted unit.
+    const { count } = await links.createMany({
+      data: change.added.map((promotionId) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        promotionId,
+        campaignId: id,
+        addedAt: toDate(change.at),
+        addedByAccountId: change.by,
+      })),
+      skipDuplicates: true,
+    });
+    return count === change.added.length;
+  }
+}
