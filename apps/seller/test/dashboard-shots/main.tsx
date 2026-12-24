@@ -1,5 +1,6 @@
-import { NextIntlClientProvider } from 'next-intl';
-import { Toaster } from '@mondapac/ui';
+import { AppShell, NavBadgeProvider, Sidebar, Toaster, Topbar } from '@mondapac/ui';
+import { NextIntlClientProvider, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
@@ -8,6 +9,7 @@ import type { SellerKpiSources } from '../../src/dashboard/kpis/load.ts';
 import type { Selection } from '../../src/dashboard/kpis/range.ts';
 import type { SellerGoalFigures, SellerKpis } from '../../src/dashboard/kpis/types.ts';
 import type { SellerDashboardData } from '../../src/dashboard/types.ts';
+import { sellerNav, sellerNavItems } from '../../src/nav.ts';
 import type { WorkQueueAnswer } from '../../src/work-queue/queues.ts';
 
 const scenario = new URLSearchParams(window.location.search).get('s') ?? 'full';
@@ -315,28 +317,69 @@ if (scenario === 'denied') {
   window.fetch = () => Promise.resolve(new Response('{}', { status: 403 }));
 }
 
+// `&menu=1` draws the page inside the real panel shell: the open menu takes its width from the cards.
+const inShell = new URLSearchParams(window.location.search).get('menu') === '1';
+const keys = noFigures
+  ? ['catalog.own-product.view']
+  : [
+      'ordering.seller-order.view',
+      'commission-payouts.earnings.view',
+      'inventory.stock.view',
+      'catalog.own-product.view',
+      'reporting.seller-report.export',
+    ];
+
+function Shell({ children }: { readonly children: ReactNode }) {
+  const t = useTranslations();
+  const label = (key: string) => t(key as 'nav.home');
+  if (!inShell) {
+    return (
+      <>
+        <Toaster labels={{ region: t('toast.region'), close: t('toast.close') }} />
+        <main className="mx-auto max-w-[1200px] p-4 md:p-6">{children}</main>
+      </>
+    );
+  }
+  return (
+    <NavBadgeProvider>
+      <AppShell
+        labels={{
+          menu: t('nav.menu'),
+          close: t('nav.close'),
+          more: t('nav.more'),
+          main: t('nav.main'),
+          collapse: t('nav.collapse'),
+          expand: t('nav.expand'),
+          toasts: { region: t('toast.region'), close: t('toast.close') },
+        }}
+        sidebar={
+          <Sidebar
+            panelName={t('panel.name')}
+            items={sellerNavItems('approved', keys)}
+            groups={sellerNav.groups}
+            activeId="s_home"
+            label={label}
+          />
+        }
+        topbar={<Topbar pageTitle="Dashboard" hidePhoneTitle />}
+      >
+        {children}
+      </AppShell>
+    </NavBadgeProvider>
+  );
+}
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
-    <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
-    <main className="mx-auto max-w-[1200px] p-4 md:p-6">
+    <Shell>
       <SellerDashboard
         title="Dashboard"
         data={data}
-        permissionKeys={
-          noFigures
-            ? ['catalog.own-product.view']
-            : [
-                'ordering.seller-order.view',
-                'commission-payouts.earnings.view',
-                'inventory.stock.view',
-                'catalog.own-product.view',
-                'reporting.seller-report.export',
-              ]
-        }
+        permissionKeys={keys}
         kpis={pick}
         selection={selection}
         today="2026-11-23"
       />
-    </main>
+    </Shell>
   </NextIntlClientProvider>,
 );

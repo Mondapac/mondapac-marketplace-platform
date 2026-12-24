@@ -39,6 +39,9 @@ const views = [
   ['seller-dashboard-withheld', 'withheld', [1280]],
   // No task waits: one short row, the goal beside the chart, no hole.
   ['seller-needs-action-clear', 'na-clear', [1280, 768, 375]],
+  // Inside the panel shell: the open menu leaves 984 px at 1280 and 472 px at 768.
+  ['seller-dashboard-menu', 'full&menu=1', [1280, 768]],
+  ['seller-needs-action-clear-menu', 'na-clear&menu=1', [1280, 768]],
   // The health notice of a store at risk and an unhealthy one.
   ['seller-dashboard-at-risk', 'at-risk', [1280, 375]],
   ['seller-dashboard-unhealthy', 'unhealthy', [1280]],
@@ -84,7 +87,7 @@ for (const scheme of ['light', 'dark']) {
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
+      await page.getByRole('heading', { name: 'Dashboard' }).first().waitFor();
       await page.waitForTimeout(500);
       if (action === 'denied') {
         await page.getByRole('button', { name: 'Export' }).click();
