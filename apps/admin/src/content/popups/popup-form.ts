@@ -17,10 +17,12 @@ import {
   SCOPES_WITH_ID,
   currentVersion,
   namesOffer,
+  type PopupAlignment,
   type PopupDetail,
   type PopupDevices,
   type PopupFormat,
   type PopupOfferRef,
+  type PopupOfferView,
   type PopupPageScope,
   type PopupTrigger,
 } from './popup-types.ts';
@@ -48,9 +50,13 @@ export interface PopupFormState {
   readonly dismissLabel: string;
   readonly imageRef: string;
   readonly alt: string;
+  /** The picture phones show instead of `imageRef`; empty: the same one. */
+  readonly phoneRef: string;
   readonly decorative: boolean;
   /** The linked offer, sent on every save; null: none. */
   readonly offer: PopupOfferRef | null;
+  /** Where the text of a top bar stands; sent for a top bar only. */
+  readonly alignment: PopupAlignment;
   readonly devices: PopupDevices;
   /** Delivery area ids, one per line or separated by commas. */
   readonly areas: string;
@@ -64,6 +70,8 @@ export interface PopupFormState {
   readonly priority: string;
   readonly startsAt: string;
   readonly endsAt: string;
+  /** End with the linked offer; it counts only beside one that can end ({@link followsOffer}). */
+  readonly endsWithOffer: boolean;
 }
 
 let rowCounter = 0;
@@ -88,8 +96,10 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     dismissLabel: '',
     imageRef: '',
     alt: '',
+    phoneRef: '',
     decorative: false,
     offer: null,
+    alignment: 'center',
     devices: 'all',
     areas: '',
     pages: [newRow('home')],
@@ -101,6 +111,7 @@ export function emptyForm(now: Date, zone: string): PopupFormState {
     priority: String(DEFAULT_PRIORITY),
     startsAt: instantToLocal(now.toISOString(), zone),
     endsAt: instantToLocal(end.toISOString(), zone),
+    endsWithOffer: false,
   };
 }
 
@@ -120,8 +131,10 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     dismissLabel: content?.dismissLabel ?? '',
     imageRef: content?.image?.ref ?? '',
     alt: content?.image?.alt ?? '',
+    phoneRef: content?.image?.phone?.ref ?? '',
     decorative: content?.image?.decorative ?? false,
     offer: content?.offer ?? null,
+    alignment: content?.alignment ?? 'center',
     devices: targeting?.devices ?? 'all',
     areas: (targeting?.areas ?? []).join('\n'),
     pages:
@@ -140,14 +153,44 @@ export function formOf(popup: PopupDetail, zone: string): PopupFormState {
     priority: String(version?.priority ?? popup.priority),
     startsAt: instantToLocal(version?.startsAt ?? popup.startsAt, zone),
     endsAt: instantToLocal(version?.endsAt ?? popup.endsAt, zone),
+    endsWithOffer: version?.endsWithOffer ?? false,
   };
+}
+
+/** Whether the popup ends with its offer: asked for, and beside an offer that can end. */
+export const followsOffer = (form: Pick<PopupFormState, 'endsWithOffer' | 'offer'>): boolean =>
+  form.endsWithOffer &&
+  form.offer !== null &&
+  form.offer.kind !== 'first-order' &&
+  namesOffer(form.offer);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The form with the end approval would give it now: the offer's, at most 90 days after the start
+ * (what the API's `offerEndAt` does). The end as it stands while the offer could not be read, or
+ * when the popup has an end of its own.
+ */
+export function withOfferEnd(
+  form: PopupFormState,
+  offer: PopupOfferView | undefined,
+  zone: string,
+): PopupFormState {
+  const start = localToInstant(form.startsAt, zone);
+  if (!followsOffer(form) || offer?.status !== 'found' || start === null) return form;
+  const latest = Date.parse(start) + MAX_WINDOW_DAYS * DAY_MS;
+  const end = offer.endsAt === null ? latest : Math.min(Date.parse(offer.endsAt), latest);
+  return { ...form, endsAt: instantToLocal(new Date(end).toISOString(), zone) };
 }
 
 /** Whether two forms hold the same values (a row's key is not a value). */
 const valuesOf = (form: PopupFormState): string =>
   JSON.stringify({
     ...form,
-    pages: form.pages.map((row) => [row.scope, row.scopeId, row.includeSubcategories]),
+    // Their order means nothing: a page taken out and put back is no change.
+    pages: form.pages
+      .map((row) => [row.scope, row.scopeId, row.includeSubcategories].join('|'))
+      .sort(),
   });
 export const sameForm = (a: PopupFormState, b: PopupFormState): boolean =>
   valuesOf(a) === valuesOf(b);
@@ -164,10 +207,12 @@ export type FormField =
   | 'ctaPath'
   | 'dismissLabel'
   | 'imageRef'
+  | 'phoneRef'
   | 'alt'
   | 'offer'
   | 'areas'
   | 'pages'
+  | 'trigger'
   | 'delaySeconds'
   | 'restDays'
   | 'maxViews'
@@ -188,6 +233,7 @@ export type FieldCode =
   | 'before-start'
   | 'too-long'
   | 'not-allowed'
+  | 'gone'
   | 'invalid';
 
 export type FieldErrors = { readonly [K in FormField]?: FieldCode };
@@ -226,6 +272,15 @@ function textProblem(value: string, max: number, optional: boolean): FieldCode |
   return undefined;
 }
 
+/**
+ * Whether the popup may open on this trigger: "leaving" needs a mouse that leaves the window, so it
+ * is for popup windows on desktops (the API checks the same).
+ */
+export const triggerAllowed = (
+  trigger: PopupTrigger,
+  form: Pick<PopupFormState, 'format' | 'devices'>,
+): boolean => trigger !== 'exit-intent' || (form.format === 'modal' && form.devices !== 'mobile');
+
 export interface Checked {
   readonly fields: FieldErrors;
   readonly rows: RowErrors;
@@ -249,6 +304,8 @@ export function validate(form: PopupFormState, zone: string): Checked {
   // A kind was chosen, but not yet which platform offer or product.
   if (form.offer !== null && !namesOffer(form.offer)) fields.offer = 'required';
 
+  // Ids, as the API wants them now. Service areas are named by a code: PR 4.2 changes both sides
+  // when it turns the area picker on (`AREAS_SERVED`).
   const ids = areaIds(form.areas);
   if (ids.length > MAX_AREAS) fields.areas = 'count';
   else if (ids.some((id) => !UUID.test(id))) fields.areas = 'format';
@@ -259,12 +316,15 @@ export function validate(form: PopupFormState, zone: string): Checked {
   for (const row of form.pages) {
     const id = row.scopeId.trim().toLowerCase();
     const needsId = row.scope === 'seller' || row.scope === 'landing';
-    if (needsId && id === '') rows[row.key] = 'required';
+    // "Include subcategories" needs its category; without one the row means every category page.
+    const oneCategory = row.scope === 'category' && row.includeSubcategories;
+    if ((needsId || oneCategory) && id === '') rows[row.key] = 'required';
     else if (id !== '' && !UUID.test(id)) rows[row.key] = 'format';
     else if (seen.has(`${row.scope}|${id}`)) rows[row.key] = 'duplicate';
     seen.add(`${row.scope}|${id}`);
   }
 
+  if (!triggerAllowed(form.trigger, form)) fields.trigger = 'not-allowed';
   if (form.trigger === 'delay') {
     const delay = whole(form.delaySeconds);
     if (delay === null || delay > 60) fields.delaySeconds = 'range';
@@ -328,8 +388,10 @@ export function requestOf(
               ref: form.imageRef,
               alt: form.decorative ? '' : form.alt.trim(),
               decorative: form.decorative,
+              phone: form.phoneRef === '' ? null : { ref: form.phoneRef },
             },
       offer: form.offer,
+      ...(form.format === 'top-bar' ? { alignment: form.alignment } : {}),
     },
     targeting: {
       audience: 'everyone',
@@ -355,6 +417,7 @@ export function requestOf(
     priority: whole(form.priority) ?? DEFAULT_PRIORITY,
     startsAt,
     endsAt,
+    endsWithOffer: followsOffer(form),
   };
 }
 
@@ -370,18 +433,22 @@ const API_FIELDS: Readonly<Record<string, FormField>> = {
   'content.image.ref': 'imageRef',
   'content.image.alt': 'alt',
   'content.image.decorative': 'alt',
+  'content.image.phone': 'phoneRef',
+  'content.image.phone.ref': 'phoneRef',
   'content.offer': 'offer',
   'content.offer.kind': 'offer',
   'content.offer.id': 'offer',
   'content.offer.productId': 'offer',
   'targeting.areas': 'areas',
   'targeting.pages': 'pages',
+  'timing.trigger': 'trigger',
   'timing.delaySeconds': 'delaySeconds',
   'timing.restDays': 'restDays',
   'timing.maxViews': 'maxViews',
   priority: 'priority',
   startsAt: 'startsAt',
   endsAt: 'endsAt',
+  endsWithOffer: 'endsAt',
 };
 
 const API_CODES: Readonly<Record<string, FieldCode>> = {
@@ -397,6 +464,10 @@ const API_CODES: Readonly<Record<string, FieldCode>> = {
   'before-start': 'before-start',
   'too-long': 'too-long',
   'not-allowed': 'not-allowed',
+  'not-allowed-here': 'not-allowed',
+  'desktop-only': 'not-allowed',
+  // Only a picture is looked up by the API: one that is not in the library.
+  'not-found': 'gone',
 };
 
 export interface MappedProblems {

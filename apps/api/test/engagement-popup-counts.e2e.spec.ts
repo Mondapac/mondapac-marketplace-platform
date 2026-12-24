@@ -10,10 +10,12 @@ import {
   InMemoryPopupCounts,
 } from '../src/modules/engagement/application/testing/in-memory-popup-counts';
 import { ViewPopupStats } from '../src/modules/engagement/application/use-cases/view-popup-stats.use-case';
+import { MAX_POPUP_VERSION_NO } from '../src/modules/engagement/domain/popup-count';
 import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-roles.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { MAX_VERSIONS_PER_POPUP } from '../src/modules/storefront/domain/popups';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
@@ -52,6 +54,11 @@ const event = (overrides: Record<string, unknown> = {}) => ({
   device: 'phone',
   type: 'shown',
   ...overrides,
+});
+
+// Engagement may not import storefront's rule, so it holds a copy of the number.
+it('counts every version number a popup can have', () => {
+  expect(MAX_POPUP_VERSION_NO).toBe(MAX_VERSIONS_PER_POPUP);
 });
 
 describe('popup counts over HTTP', () => {

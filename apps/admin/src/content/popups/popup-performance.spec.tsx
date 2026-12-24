@@ -12,6 +12,7 @@ import { readPopupPerformance } from './popup-stats.ts';
 
 const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-000000000003';
+// 28 December has not finished, so the last day counted is the 27th.
 const NOW = new Date('2026-12-28T03:00:00Z');
 const day = (
   value: string,
@@ -33,12 +34,12 @@ const day = (
 const answer = (days: unknown[]) =>
   ({ ok: true, status: 200, body: { from: '', to: '', popups: [{ popupId: ID, days }] } }) as never;
 const DAYS = [
-  // The 14 days before: 1 to 14 December.
-  day('2026-12-01', [500, 20, 300], [300, 20, 212]),
-  day('2026-12-14', [100, 8, 60], [100, 11, 68]),
-  // The last 14 days: 15 to 28 December.
-  day('2026-12-15', [600, 40, 360], [400, 30, 240]),
-  day('2026-12-28', [61, 4, 36], [59, 2, 36]),
+  // The 14 days before: 30 November to 13 December.
+  day('2026-11-30', [500, 20, 300], [300, 20, 212]),
+  day('2026-12-13', [100, 8, 60], [100, 11, 68]),
+  // The last 14 days: 14 to 27 December.
+  day('2026-12-14', [600, 40, 360], [400, 30, 240]),
+  day('2026-12-27', [61, 4, 36], [59, 2, 36]),
 ];
 const mount = (everLive = true) =>
   render(
@@ -62,19 +63,19 @@ afterEach(() => {
 });
 
 describe('the numbers of a popup’s Performance card', () => {
-  it('asks once for 28 UTC days, and parts them into two periods with every day present', async () => {
+  it('asks once for 28 finished UTC days, and parts them into two periods with every day present', async () => {
     const numbers = await readPopupPerformance(ID, NOW);
     expect(call.mock.calls).toEqual([
-      ['GET', `engagement/admin/popup-stats?ids=${ID}&from=2026-12-01&to=2026-12-28`],
+      ['GET', `engagement/admin/popup-stats?ids=${ID}&from=2026-11-30&to=2026-12-27`],
     ]);
     expect(numbers?.current).toMatchObject({ shown: 1120, used: 76, closed: 672, onPhones: 661 });
     expect(numbers?.before).toMatchObject({ shown: 1000, used: 59, closed: 640, onPhones: 600 });
     expect(numbers?.current.days).toHaveLength(14);
     expect(numbers?.current.days.slice(0, 2)).toEqual([
-      { day: '2026-12-15', shown: 1000 },
-      { day: '2026-12-16', shown: 0 },
+      { day: '2026-12-14', shown: 1000 },
+      { day: '2026-12-15', shown: 0 },
     ]);
-    expect(numbers?.before.days.at(-1)).toEqual({ day: '2026-12-14', shown: 200 });
+    expect(numbers?.before.days.at(-1)).toEqual({ day: '2026-12-13', shown: 200 });
   });
 });
 

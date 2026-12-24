@@ -21,6 +21,7 @@ import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
 import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
 import { PROXY_READ_TIMEOUT_MS, apiGetWith } from './src/storefront/api.ts';
 import { categoryRedirect, type ResolveRead } from './src/storefront/category-redirect.ts';
+import { brandRedirect, type BrandRead } from './src/storefront/brand-redirect.ts';
 import { storefrontApiConfig } from './src/storefront/config.ts';
 import { MENU_PATH_HEADER, menuPathOf } from './src/storefront/mega-menu-path.ts';
 import { productIsMissing, storeIsMissing, type MissRead } from './src/storefront/miss.ts';
@@ -62,9 +63,43 @@ const resolverFor =
       `catalog/categories/resolve?slug=${encodeURIComponent(slug)}`,
     );
 
+/** The brand read for this request, shared with the page through the page-read cache. */
+const brandReadFor =
+  (request: NextRequest): BrandRead =>
+  (path, keep) =>
+    apiGetWith<unknown>(storefrontApiConfig(), request.headers, path, Date.now, {
+      share: keep,
+      timeoutMs: PROXY_READ_TIMEOUT_MS,
+    });
+
+/** Whether the request reads a page (a POST is a server action and goes on to the page). */
+const isPageRead = (request: NextRequest): boolean =>
+  request.method === 'GET' || request.method === 'HEAD';
+
+/**
+ * A redirect to a site path (built from a checked slug and the request's already-encoded query).
+ * Next.js refuses a relative Location from the proxy (`Invalid URL`, a 500), so it is written on
+ * the request's own URL; because the host is the request's, Next.js sends it site-relative, and the
+ * answer never depends on the host the server sees.
+ */
+async function movedResponse(
+  request: NextRequest,
+  moved: { readonly status: number; readonly location: string },
+): Promise<NextResponse> {
+  const response = new NextResponse(null, {
+    status: moved.status,
+    headers: { location: new URL(moved.location, request.nextUrl).toString() },
+  });
+  if (!indexingOnFor(await siteOf(request))) {
+    response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
+  }
+  return response;
+}
+
 /**
  * A `/c/...` path that moved answers its 301 or 302 here (categories C6), before any page: an old
- * two-level address, a retired or merged slug, or a hidden category. Everything else goes on.
+ * two-level address, a retired or merged slug, or a hidden category. So does the page of a merged
+ * brand, with 307 or 308 (brands upgrade PR 2.4). Everything else goes on.
  */
 export async function proxy(request?: NextRequest): Promise<NextResponse> {
   // Product photos are made at the right size and format by the API, so the framework's image
@@ -78,16 +113,18 @@ export async function proxy(request?: NextRequest): Promise<NextResponse> {
       request.nextUrl.search,
       resolverFor(request),
     );
+    if (moved !== null) return movedResponse(request, moved);
+  }
+  if (request && request.nextUrl.pathname.startsWith('/brands/') && isPageRead(request)) {
+    const moved = await brandRedirect(
+      request.nextUrl.pathname,
+      request.nextUrl.search,
+      brandReadFor(request),
+    );
     if (moved !== null) {
-      // A site-relative Location (built from a checked slug and the request's already-encoded
-      // query), so the answer never depends on the host the server sees.
-      const response = new NextResponse(null, {
-        status: moved.status,
-        headers: { location: moved.location },
-      });
-      if (!indexingOnFor(await siteOf(request))) {
-        response.headers.set(NOINDEX_HEADER.name, NOINDEX_HEADER.value);
-      }
+      const response = await movedResponse(request, moved);
+      // An Undo takes a 307 back, so nothing may keep it.
+      if (moved.status === 307) response.headers.set('Cache-Control', 'no-store');
       return response;
     }
   }

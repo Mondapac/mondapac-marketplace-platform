@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -20,8 +20,8 @@ import {
   type PopupVersion,
 } from './popup-types.ts';
 
-// The lock of popup upgrade 1.4 (Y5) in the editor: seller and landing pages and delivery areas
-// are offered disabled with the reason, and a live popup aimed there says buyers do not see it there.
+// The lock of popup upgrade 1.4 (Y5) in the editor: seller and landing pages and delivery areas are
+// not offered, and what an old draft holds can only be taken out, and a live popup aimed there says buyers do not see it there.
 
 const SELLER = '0190a000-0000-7000-8000-0000000000e1';
 
@@ -45,6 +45,7 @@ const version = (targeting: PopupTargeting): PopupVersion => ({
   priority: 50,
   startsAt: '2026-12-20T00:00:00.000Z',
   endsAt: '2026-12-31T00:00:00.000Z',
+  endsWithOffer: false,
   createdAt: '2026-12-19T00:00:00.000Z',
   approvedAt: '2026-12-19T01:00:00.000Z',
 });
@@ -65,6 +66,8 @@ const popup = (targeting: PopupTargeting, attention: string[]): PopupDetail => (
   blockedFields: [],
   offers: {},
   pending: false,
+  submittedBy: null,
+  ownDraft: false,
   versions: [],
 });
 
@@ -100,21 +103,16 @@ describe('popup editor: targets the buyer site does not show yet', () => {
     expect(
       screen.getByText(/does not show popups on seller stores or landing pages yet/u),
     ).toBeTruthy();
-    const seller = screen.getByRole<HTMLOptionElement>('option', {
-      name: 'A seller’s store (not on the site yet)',
-    });
-    expect(seller.disabled).toBe(true);
+    expect(screen.getByText('Seller store 000000E1')).toBeTruthy();
     expect(
-      screen.getByRole<HTMLOptionElement>('option', {
-        name: 'A landing page (not on the site yet)',
-      }).disabled,
-    ).toBe(true);
-    expect(screen.getByRole<HTMLOptionElement>('option', { name: 'Home page' }).disabled).toBe(
-      false,
-    );
+      screen.getByText(/^Buyers would not see this popup: popups on seller stores/u),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Seller store 000000E1' }));
+    expect(screen.queryByText('Seller store 000000E1')).toBeNull();
+    expect(screen.getByText(/^No page is chosen yet/u)).toBeTruthy();
   });
 
-  it('turns the delivery areas off with the reason, and keeps them open to clear old ones', () => {
+  it('turns the delivery areas off with the reason, and lets old ones be taken out', () => {
     mount(
       popup(
         {
@@ -127,8 +125,8 @@ describe('popup editor: targets the buyer site does not show yet', () => {
       ),
     );
     expect(screen.queryByText('Buyers do not see this popup everywhere it is aimed')).toBeNull();
-    const areas = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Delivery areas/u });
-    expect(areas.disabled).toBe(true);
+    const areas = () => within(screen.getByRole('group', { name: 'Delivery areas' }));
+    expect(areas().queryByRole('button')).toBeNull();
     expect(screen.getByText(/does not use delivery areas yet, so this is off/u)).toBeTruthy();
     cleanup();
     mount(
@@ -142,8 +140,10 @@ describe('popup editor: targets the buyer site does not show yet', () => {
         ['target-not-served'],
       ),
     );
-    const old = screen.getByRole<HTMLTextAreaElement>('textbox', { name: /Delivery areas/u });
-    expect(old.disabled).toBe(false);
-    expect(screen.getByText(/cannot be approved\. Clear this field/u)).toBeTruthy();
+    expect(screen.getByText(/cannot be approved\. Remove them/u)).toBeTruthy();
+    expect(screen.getByText(/^Buyers would not see this popup while it holds/u)).toBeTruthy();
+    fireEvent.click(areas().getByRole('button', { name: 'Remove Area 000000E1' }));
+    expect(screen.getByText(/so this is off/u)).toBeTruthy();
+    expect(screen.getByText(/^Shows on the home page, on phones and desktops/u)).toBeTruthy();
   });
 });

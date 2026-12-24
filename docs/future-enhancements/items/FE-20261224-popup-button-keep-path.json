@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-button-keep-path",
+  "area": "admin",
+  "title": "ماندن مسیر هر نوع مقصد دکمهٔ popup تا پایان ویرایش",
+  "desc": "عوض کردن نوع مقصد در «Button opens» مسیر قبلی را پاک می‌کند. مسیر هر نوع باید تا پایان ویرایش نگه داشته شود و با برگشتن به همان نوع برگردد، مانند رفتار «Chosen pages».",
+  "src": "docs/modules/storefront/storefront.md (Popup upgrade PR 3.2)",
+  "date": "2026-12-24",
+  "trig": "در نخستین تغییر بعدی بخش Content ویرایشگر popup",
+  "prio": "پایین",
+  "status": "موکول"
+}
