@@ -51,6 +51,14 @@ const MONEY = 'commission-payouts.settlement.view';
 const ORDERS = 'ordering.order.view';
 const OTHER = 'promotions.promotion.manage';
 
+/** What the Viewer role holds of these pages' keys (`platform-roles.seed.ts`): no promotion management. */
+const VIEWER = [
+  'commission-payouts.settlement.view',
+  'ordering.order.view',
+  'commission-payouts.dispute.view',
+  'promotions.promotion.view',
+];
+
 const session = (permissionKeys: string[]): AdminSession => ({
   accountId: 'a',
   roleId: 'r',
@@ -103,6 +111,12 @@ describe('the Analytics > Marketing page', () => {
       expect(mocks.get).not.toHaveBeenCalled();
     },
   );
+
+  it('is closed to the Viewer role, which may not see promotion spend', async () => {
+    await open(VIEWER);
+    expect(screen.getByText("You don't have access to these figures.")).toBeTruthy();
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
 
   it('offers no Export, even with the keys of the daily report', async () => {
     await open([MONEY, ORDERS, OTHER, 'reporting.marketplace-report.export']);

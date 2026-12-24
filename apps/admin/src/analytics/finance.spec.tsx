@@ -28,6 +28,8 @@ const MONEY = 'commission-payouts.settlement.view';
 const ORDERS = 'ordering.order.view';
 const DISPUTES = 'commission-payouts.dispute.view';
 const EVERY = [MONEY, ORDERS, DISPUTES];
+/** What the Viewer role holds of this page's keys (`platform-roles.seed.ts`): all of them. */
+const VIEWER = [MONEY, ORDERS, DISPUTES, 'promotions.promotion.view'];
 
 const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
 const has = (amountMinor: string) => ({ status: 'available' as const, amount: aud(amountMinor) });
@@ -335,6 +337,13 @@ describe('Analytics > Finance', () => {
       expect(screen.queryByRole('alert')).toBeNull();
       cleanup();
     }
+  });
+
+  it('shows the Viewer role every card', () => {
+    page(answerFor(VIEWER), VIEWER);
+    expect(cards()).toHaveLength(4);
+    expect(breakdown()).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('links to the orders only with their key, and to the disputes', () => {

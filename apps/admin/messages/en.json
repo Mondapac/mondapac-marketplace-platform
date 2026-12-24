@@ -358,7 +358,7 @@
         "scope-empty": "Without GST, from the commission ledger",
         "not-ready": "Shown after a week of matching ledger records.",
         "partial": "Not complete yet: {missing} not recorded.",
-        "failed": "Net revenue could not be loaded."
+        "failed": "Net revenue could not be loaded. Reload the page to try again."
       },
       "aov": {
         "label": "Average order (incl. GST)",
@@ -410,8 +410,8 @@
       "component": {
         "commission": "commission",
         "deliveryMargin": "delivery margin",
-        "platformFundedDiscounts": "platform-funded discounts",
-        "platformFundedCashback": "platform-funded cashback",
+        "platformFundedDiscounts": "discounts Mondapac paid",
+        "platformFundedCashback": "cashback Mondapac paid",
         "fleetFees": "fleet fees"
       },
       "chart": {
