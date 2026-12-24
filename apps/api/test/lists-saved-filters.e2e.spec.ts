@@ -181,6 +181,30 @@ const PHASE4_LISTS = [
     payload: { v: 1, filters: { status: 'restricted' }, sort: 'created', direction: 'desc' },
   },
   {
+    listKey: 'admin.shipping.courier-invoices',
+    viewKey: 'shipping.courier-invoice.view',
+    shareKey: 'shipping.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'not-finished',
+      filters: { difference: 'over' },
+      sort: 'issued',
+      direction: 'desc',
+    },
+  },
+  {
+    listKey: 'admin.shipping.courier-invoice-lines',
+    viewKey: 'shipping.courier-invoice.view',
+    shareKey: 'shipping.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'problems',
+      filters: { decision: 'none' },
+      sort: 'row',
+      direction: 'asc',
+    },
+  },
+  {
     listKey: 'admin.wallet.credit-requests',
     viewKey: 'wallet.credit.view',
     shareKey: 'wallet.saved-filter.share',

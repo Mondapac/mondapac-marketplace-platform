@@ -120,6 +120,8 @@ it('maps every refusal code of the shipping and seller order routes to its exact
     'file.unpacked-too-large': 413,
     'file.unreadable': 422,
     'file.unsupported-type': 415,
+    'batch.too-large': 413,
+    'shipping.courier-invoice-not-found': 404,
     'shipping.courier-invoice-number-taken': 409,
     'shipping.courier-invoice-no-lines': 422,
     'shipping.courier-invoice-rows-invalid': 422,
