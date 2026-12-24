@@ -787,7 +787,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       expect(out.applied.map((a) => a.promotionId)).not.toContain(publicCode.id);
       expect(out.code).toBe('APPLIED');
       // Once that code is used the public one does not take its place: one code per order.
-      batchCodes.markUsed(codeCrypto.hash('ABCDEFGH2345'), clock.now());
+      batchCodes.markUsed(codeCrypto.hash('ABCDEFGH2345'));
       const used = await quote(request([line(1, 5000n, 1)], { code: 'ABCDEFGH2345' }));
       expect(used.applied).toEqual([]);
       expect(used.code).toBe('NOT_APPLIED');
@@ -849,7 +849,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
     it('summarises the codes of a promotion by count, for an admin', async () => {
       const p = await adminCreate(batchPromotion());
       const out = await generate(p.id, 4);
-      batchCodes.markUsed(codeCrypto.hash(out.codes[0]!), clock.now());
+      batchCodes.markUsed(codeCrypto.hash(out.codes[0]!));
       const summary = await make(ViewBatchCodeSummary).execute(admin(), { promotionId: p.id });
       expect(summary).toEqual({
         ok: true,
@@ -881,7 +881,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       // The other code of the batch is a different order's.
       expect((await quote(cart(b!))).totals.goodsDiscount).toBe(500n);
       // Redeemed by an order (package T2 marks it): the code is known and gives nothing.
-      batchCodes.markUsed(codeCrypto.hash(a!), clock.now());
+      batchCodes.markUsed(codeCrypto.hash(a!));
       const used = await quote(cart(a!));
       expect(used.code).toBe('NOT_APPLIED');
       expect(used.totals.goodsDiscount).toBe(0n);

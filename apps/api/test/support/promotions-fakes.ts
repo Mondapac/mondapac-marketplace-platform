@@ -680,7 +680,7 @@ export class MemoryBatchCodes implements BatchCodeRepository {
     return Promise.resolve(count);
   }
   /** Every use of the code is taken, by orders of nobody in particular. */
-  markUsed(hash: string, _at?: Temporal.Instant) {
+  markUsed(hash: string) {
     const row = this.rows.get(hash);
     if (row === undefined) throw new Error('no such code');
     this.rows.set(hash, { ...row, uses: row.maxUses });

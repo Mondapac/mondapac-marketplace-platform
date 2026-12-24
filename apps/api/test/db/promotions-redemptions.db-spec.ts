@@ -286,7 +286,9 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     );
     return {
       uses: codeRow!.uses,
-      orders: Object.fromEntries(orders.map((row) => [row.order_id, row.status])),
+      orders: Object.fromEntries(
+        orders.map((row) => [row.order_id as string, row.status as string]),
+      ),
     };
   };
   const usage = async (promotionId: string) =>

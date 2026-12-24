@@ -4117,6 +4117,8 @@
     "after": {
       "batchId": "id",
       "count": "integer",
+      "maxUses": "integer",
+      "maxUsesPerAccount": "integer",
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)"
     }
