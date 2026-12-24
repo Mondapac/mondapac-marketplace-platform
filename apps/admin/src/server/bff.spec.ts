@@ -7413,10 +7413,13 @@ describe('relay of the Deliveries list and its file (delivery cost report)', () 
 
   it.each([
     [LIST, `page=2&pageSize=25&sort=result&direction=asc&${FILTER}`],
-    [LIST, `cursor=1763300000000.${ID}&limit=25&courier=not-recorded&state=not-recorded`],
+    [
+      LIST,
+      `cursor=1763300000000.${ID}&limit=25&courier=not-recorded&state=not-recorded&costStatus=confirmed`,
+    ],
     [
       `${LIST}/export`,
-      `format=xlsx&columns=reference,courierCost,result&ids=${Array(200).fill(ID).join()}&zone=Australia/Brisbane&${FILTER}`,
+      `format=xlsx&columns=reference,courierPrice,otherInvoiceCharges,courierCost,result&ids=${Array(200).fill(ID).join()}&zone=Australia/Brisbane&${FILTER}`,
     ],
   ])('relays %s whole', async (target, query) => {
     const { status, sent } = await ask(target, query);
@@ -7430,7 +7433,7 @@ describe('relay of the Deliveries list and its file (delivery cost report)', () 
 
   it.each([
     [LIST, 'tab=ready'],
-    [LIST, 'costStatus=confirmed'],
+    [LIST, 'costStatus=settled'],
     [LIST, 'from=yesterday'],
     [LIST, 'sort=total'],
     [`${LIST}/export`, 'courier=bike'],

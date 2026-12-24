@@ -98,6 +98,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
       booking: { fleet: 'uber_direct', progress: 'delivered' },
       fallback: null,
       fees: null,
+      invoiced: null,
       creditedByMistake: null,
       ...over,
     };
@@ -322,6 +323,50 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
       expect((await list({ ...RANGE, costStatus })).total).toBe(count);
       expect(count).toBe(1);
     }
+  });
+
+  it('lists a confirmed cost with the parts that make it, found by its own filter', async () => {
+    const day = `${year}-06-01`;
+    const billed = await put({
+      paidAt: at(day),
+      fees: minor(100n),
+      invoiced: {
+        price: minor(1300n),
+        cancelBilled: false,
+        other: minor(-50n),
+        disputed: { charges: 1, amount: minor(70n) },
+      },
+    });
+    const estimated = await put({ paidAt: at(day) });
+    const range = { from: day, to: day };
+    const confirmed = await list({ ...range, costStatus: 'confirmed' });
+    expect(confirmed.total).toBe(1);
+    expect(confirmed.rows[0]).toMatchObject({
+      sellerOrderId: billed.sellerOrderId,
+      costs: {
+        status: 'confirmed',
+        courierPrice: minor(1300n),
+        fees: minor(100n),
+        otherInvoiceCharges: minor(-50n),
+        courierCost: minor(1350n),
+        result: minor(-150n),
+      },
+    });
+    const estimates = await list({ ...range, costStatus: 'estimate' });
+    expect(estimates.rows.map((row) => row.sellerOrderId)).toEqual([estimated.sellerOrderId]);
+    expect((await list({ ...range, tab: 'loss' })).total).toBe(1);
+
+    const made = await file({
+      ...range,
+      costStatus: 'confirmed',
+      columns: 'courierPrice,otherInvoiceCharges,courierCost,costStatus',
+    });
+    if (!('lines' in made)) throw new Error(made.code);
+    const amounts = code === 'AU' ? ['13.00', '-0.5', '13.50'] : ['1300', '-50', '1350'];
+    expect(made.lines[0]).toContain('Courier price,Courier price currency,Other invoice charges');
+    expect(made.lines[1]).toBe(
+      `${billed.orderId},delivered,${amounts.map((amount) => `${amount},${currency}`).join()},confirmed`,
+    );
   });
 
   it.each<[DeliveryListInput, Name[]]>([

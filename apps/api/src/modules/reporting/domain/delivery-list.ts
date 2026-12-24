@@ -112,6 +112,9 @@ export interface DeliveryRecord {
   readonly fees: bigint;
   readonly creditedByMistake: bigint;
   readonly costStatus: DeliveryCostStatus;
+  /** Billed on a confirmed courier invoice, else the estimate; null without a cost. */
+  readonly courierPrice: bigint | null;
+  readonly invoiceOther: bigint;
   readonly cost: bigint | null;
   readonly result: bigint | null;
 }
@@ -129,7 +132,7 @@ export interface DeliveryTabCounts {
 
 /** What the platform paid for one delivery: `shipping.carrier-delivery.view` only. */
 export interface DeliveryRowCosts {
-  /** Only `estimate` has a cost and a result. */
+  /** Only `confirmed` and `estimate` have a cost and a result. */
   readonly status: DeliveryCostStatus;
   /** The courier that has, or last had, the delivery; else the quoted one. */
   readonly courier: string | null;
@@ -147,6 +150,11 @@ export interface DeliveryRowCosts {
   readonly fees: Money;
   /** Delivery money an old order credited to the store by mistake. */
   readonly creditedByMistake: Money;
+  /** The price that counts: billed on a confirmed courier invoice, else the estimate. */
+  readonly courierPrice: Money | null;
+  /** Adjustments and a replaced courier on confirmed invoices; negative is money back. */
+  readonly otherInvoiceCharges: Money;
+  /** `courierPrice` plus `fees` plus `otherInvoiceCharges`. */
   readonly courierCost: Money | null;
   readonly result: Money | null;
 }
@@ -171,6 +179,8 @@ export function rowCostsOf(record: DeliveryRecord): DeliveryRowCosts {
           },
     fees: money(record.fees),
     creditedByMistake: money(record.creditedByMistake),
+    courierPrice: orNull(record.courierPrice),
+    otherInvoiceCharges: money(record.invoiceOther),
     courierCost: orNull(record.cost),
     result: orNull(record.result),
   };

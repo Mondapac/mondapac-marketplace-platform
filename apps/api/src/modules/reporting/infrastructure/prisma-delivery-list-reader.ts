@@ -41,6 +41,8 @@ const SELECT = {
   feesAmount: true,
   creditedByMistakeAmount: true,
   costStatus: true,
+  courierPriceAmount: true,
+  invoiceOtherAmount: true,
   costAmount: true,
   resultAmount: true,
 } as const;
@@ -236,6 +238,8 @@ export class PrismaDeliveryListReader implements DeliveryListReader {
       fees: row.feesAmount,
       creditedByMistake: row.creditedByMistakeAmount,
       costStatus: costStatusOf(row.costStatus),
+      courierPrice: row.courierPriceAmount,
+      invoiceOther: row.invoiceOtherAmount,
       cost: row.costAmount,
       result: row.resultAmount,
     }));

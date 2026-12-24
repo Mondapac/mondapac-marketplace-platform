@@ -61,7 +61,18 @@ export class DeliveryItemCostsBody {
     description: 'Delivery money an old order credited to the store by mistake.',
   })
   creditedByMistake!: DeliveryMoneyBody;
-  @ApiProperty(optionalMoney("The booked courier's price and the fees. Null: not known, never 0."))
+  @ApiProperty(
+    optionalMoney('Billed on a confirmed courier invoice, else the estimate. Null: not known.'),
+  )
+  courierPrice!: DeliveryMoneyBody | null;
+  @ApiProperty({
+    type: DeliveryMoneyBody,
+    description: 'Adjustments and a replaced courier on confirmed invoices; negative: money back.',
+  })
+  otherInvoiceCharges!: DeliveryMoneyBody;
+  @ApiProperty(
+    optionalMoney('courierPrice plus fees plus otherInvoiceCharges. Null: not known, never 0.'),
+  )
   courierCost!: DeliveryMoneyBody | null;
   @ApiProperty(
     optionalMoney(
@@ -198,6 +209,8 @@ export function deliveriesPageBody({ rows, ...page }: DeliveryListPage): Deliver
                     },
               fees: money(costs.fees),
               creditedByMistake: money(costs.creditedByMistake),
+              courierPrice: orNull(costs.courierPrice),
+              otherInvoiceCharges: money(costs.otherInvoiceCharges),
               courierCost: orNull(costs.courierCost),
               result: orNull(costs.result),
             },

@@ -328,6 +328,8 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - **Void** returns each delivery to its estimate: the same read, with no charge left.
 - **Reconcile**: shipping's change list also names the deliveries of invoices confirmed, voided or
   settled in the seven days, and the invoices themselves are recorded again.
+- **Deliveries list**: the filter `costStatus=confirmed`, and each row and the file show how a cost is
+  made up: `courierPrice` + `fees` + `otherInvoiceCharges` = `courierCost`.
 - **Report tab**: the note at the top says how many costs are confirmed and how many are estimates,
   and the bridge card names the charges in dispute under the result ("Billed, not counted"). With no
   delivery in the result, the note names them.
@@ -402,7 +404,6 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - Follow-up (Hassan, PR 12 L3): `isFactRefusal` treats any `RangeError` or `TypeError` as a
   refusal; a reporting-owned refusal error class would keep a future programming error from being
   passed over (FE register, «خطای ردّ ویژهٔ reporting»).
-
 
 ## Delivery method and state (dashboards v2, phase 1, PR 3)
 
@@ -803,7 +804,6 @@ new/returning card, phase 2 cards PR):
   5,000 checkouts a day (FE-20261125-reporting-funnel-checkouts-paging), the tenant in the key and
   the reads (FE-20261125-reporting-funnel-tenant-scope), and the product owner's check that the
   privacy policy covers aggregate statistics (FE-20261125-legal-privacy-policy-aggregate-statistics).
-
 
 ### Reviews card (dashboards v2, phase 2)
 
