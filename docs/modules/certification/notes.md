@@ -264,15 +264,49 @@ An active type that needs a registry issuer and has no `active` one accepts no s
   issuer" (`readinessOf`, derived in the panel; the stored status stays `active`). The count and the
   type page link to `/certificates/issuers?type=<typeId>`, only for an admin who may view issuers.
   That page keeps the type through the state filter and paging, and New issuer opens with it chosen.
-- Seller: in "Add a certificate" a type without an issuer (`lacksIssuer`) is not a choice; it is
-  listed under "No issuer yet" with "Suggest an issuer". The button keeps the rule that a request
-  belongs to a draft: it creates the draft of the type, then opens its form with
-  `?suggest-issuer=1`, which opens "My issuer isn't listed" once and leaves the address.
+- Seller: a type without an issuer (`lacksIssuer`) offers no start: its requirements page (below) says
+  "No issuer yet" and has "Suggest an issuer". The button keeps the rule that a request belongs to a
+  draft: it creates the draft of the type, then opens its form with `?suggest-issuer=1`, which opens
+  "My issuer isn't listed" once and leaves the address.
 - `form.issuer.empty` no longer promises an email: nothing is sent when a type gets its first
   issuer. Only a seller who sent an issuer request is mailed (FE-20261224-first-issuer-seller-mail).
 - Not built here: the "Approved sellers" column of sample 1 (FE-20261224-type-approved-sellers-count);
   Purpose, Who can apply and Requirements arrive with phases 1 and 3.
 - Screenshots: `apps/admin/test/cert-type-new-shots`, `apps/seller/test/certificate-start-shots`.
+
+## Available to you and the requirements page (certificate structure PR 1.4)
+
+Seller panel only: no API change, route, permission or migration. Everything comes from
+`GET certification/seller/certificate-options`; an API without the conditions reads as a type
+without any.
+
+- **Settings › Certificates** has two sections. "Your certificates" is the list as before.
+  "Available to you" (`available-certificates.tsx`) lists the active types without an open
+  certificate, except those whose `eligibility` is `not-eligible`; types without an issuer come last
+  with "No issuer yet". The search shows from 8 types (`SEARCH_THRESHOLD` of `packages/ui`).
+- **"Add a certificate"** moves the focus to that section, and so does `?add=1`. The start dialog of
+  before is gone: its choice is the list, and its start is on the requirements page.
+- **`/settings/certificates/requirements/<type code>`** (`certificate-requirements.tsx`) reads like
+  the admin's "Preview as seller": guide, who can apply, what you need, accepted issuers.
+  `fixedRowsOf` is a copy of the admin's `fixedRows`; change both. The review checks are never sent
+  to a seller. "Start application" creates the draft and opens its form; only then is anything
+  written. A code that is not an active type shows "We couldn't find this".
+- **No start** when the seller has an open certificate of the type (the page links to it), when the
+  type is for other activities (with "Ask to change your business activity" for a member who may), or
+  without an issuer. `unknown` eligibility lets the seller start and says the submit checks it.
+- **Names of activities** (`readCertificateActivities`) are read only when a type is limited: the
+  names need `catalog.own-product.edit`, the seller's own set `sellers.business-identity.edit` (or,
+  before approval, the seller's file). Without them, or after 2 seconds, the page uses general words;
+  who can apply is always the API's answer.
+- **Submit refusals** of the limits have their own words with the number of the type
+  (`certification.error.limit-of-type.*`).
+- **Offer page:** the Badges card links each badge whose certificate the seller does not have to that
+  type's requirements.
+- Texts of the Market keep their language (`marketText` gives the locale for `lang`).
+- Not built: Covers (phase 4), business licences and the badge or licence filter (phase 3), "My
+  certificate isn't listed" (PR 2.1), the requirements inside the form (PR 1.5). Later:
+  FE-20261224-claim-word-refusal-requirements-link.
+- Screenshots: `apps/seller/test/certificate-start-shots`.
 
 ## Starting list of issuers (certificates build PR 0.3, 2026-12-24)
 

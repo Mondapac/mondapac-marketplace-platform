@@ -46,7 +46,7 @@ import {
   type SellerAccountState,
 } from './types.ts';
 
-/** The list with the start dialog open: "Add a certificate" after a decline or a revoke. */
+/** The list at "Available to you": "Add a certificate" after a decline or a revoke. */
 export const ADD_CERTIFICATE_PATH = `${CERTIFICATES_PATH}?add=1`;
 
 /** Statuses whose card shows the certificate in force beside the renewal (design 11, "View both"). */

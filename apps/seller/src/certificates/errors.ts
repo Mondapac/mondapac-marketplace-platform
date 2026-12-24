@@ -10,6 +10,8 @@ export interface CertificateProblem {
   readonly then?: 'reload' | 'list';
   /** Field path (`issuerId`, `certificateNumber`, ...) to a message key. */
   readonly fields: Readonly<Record<string, string>>;
+  /** The number the message names (a limit of the type). */
+  readonly values?: Readonly<Record<string, number>>;
 }
 
 const CODE_KEYS: Readonly<Record<string, string>> = {
@@ -81,7 +83,28 @@ function fieldsOf(failure: ApiFailure): Record<string, string> {
   return fields;
 }
 
+/** The limits of a type a submit is checked against, each with the number its message names. */
+function limitProblemOf(failure: ApiFailure): CertificateProblem | null {
+  const { max, min } = failure.details ?? {};
+  switch (failure.code) {
+    case 'certificate.validity-too-long':
+      return max === undefined
+        ? { key: 'certification.error.limit-of-type.validity-plain', fields: {} }
+        : { key: 'certification.error.limit-of-type.validity', fields: {}, values: { max } };
+    case 'certificate.too-few-days-left':
+      return min === undefined
+        ? { key: 'certification.error.limit-of-type.days-left-plain', fields: {} }
+        : { key: 'certification.error.limit-of-type.days-left', fields: {}, values: { min } };
+    case 'certificate.activity-not-eligible':
+      return { key: 'certification.error.limit-of-type.activity', fields: {} };
+    default:
+      return null;
+  }
+}
+
 export function certificateProblemOf(failure: ApiFailure): CertificateProblem {
+  const limit = limitProblemOf(failure);
+  if (limit !== null) return limit;
   if (failure.code === 'validation.failed' || failure.code === 'certificate.incomplete') {
     return { key: 'certification.error.validation', fields: fieldsOf(failure) };
   }

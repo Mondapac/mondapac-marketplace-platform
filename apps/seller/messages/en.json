@@ -2447,7 +2447,9 @@
         "denied": "You don't have permission to edit offers.",
         "csrf": "Your session expired. Reload the page and try again.",
         "unknown": "The change could not be saved. Try again."
-      }
+      },
+      "need-certificate-for": "You need an approved certificate for these badges. See what each one asks for:",
+      "requirements-named": "Requirements for the {name} certificate"
     },
     "offer-actions": {
       "submit": "Submit offer",
@@ -7336,7 +7338,17 @@
         "about": "The certificates you send to MondaPac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
         "good": [
           "You don't need a certificate to submit your seller application.",
+          "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
           "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
+        "related": []
+      },
+      "settings-certificates-requirements-typeCode": {
+        "title": "Certificate requirements",
+        "about": "What this certificate asks for, which issuers we accept and what happens after approval. Read it before you start.",
+        "good": [
+          "Starting creates a draft. Nothing is sent to MondaPac until you submit it.",
+          "If your issuer isn't listed, you can suggest it."
         ],
         "related": []
       },
@@ -7490,21 +7502,9 @@
       "edit": "Edit certificate"
     },
     "add": {
-      "title": "Add a certificate",
-      "choose": {
-        "help": "Choose the type of certificate you hold."
-      },
       "exists": "You already have a {type} certificate.",
       "none": "No certificate types are open for new certificates.",
-      "start": "Start",
       "open-it": "Open it",
-      "all-open": "You already have a certificate of every type that is open. Open it from the list.",
-      "no-issuer": {
-        "title": "No issuer yet",
-        "body": "{count, plural, one {We haven't approved an issuer for this certificate yet. Tell us who issued yours.} other {We haven't approved an issuer for these certificates yet. Tell us who issued yours.}}",
-        "suggest": "Suggest an issuer",
-        "suggest-for": "Suggest an issuer for {type}"
-      },
       "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}, {expiry, select, yes {issue and expiry dates} other {issue date}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
       "needs-self": "Your own statement, with an optional note."
     },
@@ -7649,7 +7649,14 @@
       "gone": "We couldn't find this. It may have been removed.",
       "stale": "This certificate has changed. We've loaded its latest state.",
       "validation": "Check the highlighted fields.",
-      "unavailable": "We couldn't reach MondaPac. Try again."
+      "unavailable": "We couldn't reach MondaPac. Try again.",
+      "limit-of-type": {
+        "validity": "This certificate runs longer than we accept. It can be valid for {max, plural, one {# month} other {# months}} at most. Check the issue and expiry dates.",
+        "validity-plain": "This certificate runs longer than we accept. Check the issue and expiry dates.",
+        "days-left": "This certificate expires too soon. It needs at least {min, plural, one {# day} other {# days}} left when you submit it.",
+        "days-left-plain": "This certificate expires too soon. Add one with more time left.",
+        "activity": "{type} certificates aren't open to your business activity."
+      }
     },
     "issuer-request": {
       "title": "My issuer isn't listed",
@@ -7825,6 +7832,68 @@
       "choose-issuer": "Choose the correct issuer, or upload the right document.",
       "contact-support": "If you have questions, contact MondaPac support.",
       "add-new-certificate": "Add a new certificate when you have one."
+    },
+    "available": {
+      "title": "Available to you",
+      "based-on": "Based on your business activity: {activities}",
+      "search": "Search certificates",
+      "no-match": "No certificate matches your search.",
+      "count": "{count, plural, one {# certificate} other {# certificates}}",
+      "nothing": "There are no other certificates for you right now.",
+      "nothing-activity": "There are no other certificates for your activity right now.",
+      "more": "{count, plural, one {Plus # more requirement.} other {Plus # more requirements.}}",
+      "no-issuer": "No issuer yet",
+      "see": "See requirements",
+      "see-named": "See requirements: {type}"
+    },
+    "yours": {
+      "title": "Your certificates"
+    },
+    "requirements": {
+      "guide": "Before you apply",
+      "who": "Who can apply",
+      "who-listed": "Stores with one of these business activities: {activities}.",
+      "who-some": "Only stores with certain business activities.",
+      "need": "What you need",
+      "required": "Required",
+      "optional": "Optional",
+      "always": {
+        "declaration": "Your own statement that you meet the requirements",
+        "issuer": "Issuer",
+        "document": "Certificate",
+        "number": "Certificate number",
+        "issue-date": "Issue date",
+        "expiry": "Expiry date"
+      },
+      "help": {
+        "issuer": "One of the accepted issuers below.",
+        "document": "Every page, in your business name. Add a PDF or photos.",
+        "min-days": "At least {days, plural, one {# day} other {# days}} away when you apply.",
+        "max-validity": "The certificate can be valid for {months, plural, one {# month} other {# months}} at most."
+      },
+      "issuers": "Accepted issuers",
+      "after": "After approval",
+      "after-body": "You choose which offers show the badge.",
+      "after-self": "You choose which offers show it. It will show as a seller's claim, not a certificate.",
+      "back": "Back",
+      "start": "Start application",
+      "not-listed": "My issuer isn't listed",
+      "exists": {
+        "title": "You already have a {type} certificate"
+      },
+      "no-issuer": {
+        "title": "No issuer yet",
+        "body": "We haven't approved an issuer for this certificate yet. Tell us who issued yours.",
+        "suggest": "Suggest an issuer"
+      },
+      "not-eligible": {
+        "title": "Not for your business activity",
+        "listed": "This certificate is for stores with one of these activities: {activities}.",
+        "some": "Only stores with certain business activities can apply for this certificate.",
+        "yours": "Your activity: {activities}.",
+        "ask": "Ask to change your business activity"
+      },
+      "unknown": "We couldn't check your business activity just now. You can start, and we'll check it when you submit."
     }
   },
   "store-settings": {

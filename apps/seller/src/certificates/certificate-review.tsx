@@ -18,7 +18,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { zonePlace } from './certificate-form.tsx';
 import { orderedDocuments } from './documents-card.tsx';
-import { certificateProblemOf } from './errors.ts';
+import { certificateProblemOf, type CertificateProblem } from './errors.ts';
 import { formatDay } from './format.ts';
 import { formPathOf, submitKeyOf } from './status.ts';
 import { mediaLabel } from './upload.ts';
@@ -89,7 +89,7 @@ export function CertificateReview({
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [serverMissing, setServerMissing] = useState<readonly string[]>([]);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<CertificateProblem | null>(null);
   const busy = useRef(false);
   const { certificate, draft } = detail;
   const id = certificate.certificateId;
@@ -248,7 +248,7 @@ export function CertificateReview({
       return;
     }
     const found = certificateProblemOf(result.failure);
-    setProblem(found.key);
+    setProblem(found);
     if (found.then === 'reload') router.refresh();
     if (found.then === 'list') router.push(CERTIFICATES_PATH);
   }
@@ -261,7 +261,7 @@ export function CertificateReview({
           <Banner tone="info">{t('certification.review.banner')}</Banner>
           {problem === null ? null : (
             <div aria-live="polite">
-              <Banner tone="critical">{t(problem, { type: name })}</Banner>
+              <Banner tone="critical">{t(problem.key, { ...problem.values, type: name })}</Banner>
             </div>
           )}
         </div>

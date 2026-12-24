@@ -118,7 +118,7 @@ export function CertificateForm({
   /** The Market's file limits (certificate options); absent from an older API. */
   readonly limits?: CertificateDocumentLimits | undefined;
   readonly csrfToken: string;
-  /** Open "My issuer isn't listed" at once ("Suggest an issuer" of the start dialog). */
+  /** Open "My issuer isn't listed" at once ("Suggest an issuer" of the requirements page). */
   readonly suggestIssuer?: boolean;
 }) {
   const t = useTranslations();

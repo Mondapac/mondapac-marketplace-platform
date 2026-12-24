@@ -657,6 +657,13 @@ No change of scope or rule: the panels show the existing rule (a certificate nam
 earlier. The admin types list counts active issuers and marks an active type without one; a seller
 sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
 
+### Change log: Available to you and the requirements page (certificate structure PR 1.4, 2026-12-24)
+
+No change of rule. The seller sees the certificates open to their business activity and reads what
+each one asks for before starting; the start dialog is replaced by that page. The API still decides
+who can apply and what a submit needs. Details: `notes.md`, "Available to you and the requirements
+page".
+
 ### Change log: starting list of issuers (2026-12-24)
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
