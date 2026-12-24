@@ -9,28 +9,33 @@ import {
   type SubjectLimitClass,
 } from '../../src/platform/rate-limit/rate-limit-counters';
 
+function freshLimiters(): Readonly<Record<CountedClass, RateLimiterMemory>> {
+  const limiters = {} as Record<CountedClass, RateLimiterMemory>;
+  const counted: readonly CountedClass[] = [
+    ...RATE_LIMIT_CLASSES,
+    ...(Object.keys(SUBJECT_LIMIT_WINDOWS) as SubjectLimitClass[]),
+  ];
+  for (const limitClass of counted) {
+    limiters[limitClass] = new RateLimiterMemory({
+      keyPrefix: limitClass,
+      points: Number.MAX_SAFE_INTEGER,
+      duration: windowSecondsOf(limitClass),
+    });
+  }
+  return Object.freeze(limiters);
+}
+
 /**
  * The counters of one process, in memory: what `createTestApp` puts in place of the PostgreSQL
  * store, so a suite without a database runs the real guard with the same fixed windows. A fresh
  * instance per application, so each test application starts with empty counters.
  */
 export class MemoryRateLimitCounters implements RateLimitCounters {
-  readonly #limiters: Readonly<Record<CountedClass, RateLimiterMemory>>;
+  #limiters = freshLimiters();
 
-  constructor() {
-    const limiters = {} as Record<CountedClass, RateLimiterMemory>;
-    const counted: readonly CountedClass[] = [
-      ...RATE_LIMIT_CLASSES,
-      ...(Object.keys(SUBJECT_LIMIT_WINDOWS) as SubjectLimitClass[]),
-    ];
-    for (const limitClass of counted) {
-      limiters[limitClass] = new RateLimiterMemory({
-        keyPrefix: limitClass,
-        points: Number.MAX_SAFE_INTEGER,
-        duration: windowSecondsOf(limitClass),
-      });
-    }
-    this.#limiters = Object.freeze(limiters);
+  /** Empty counters again, for an application that several tests share. */
+  reset(): void {
+    this.#limiters = freshLimiters();
   }
 
   async consume(limitClass: CountedClass, key: string): Promise<RateLimitCount> {

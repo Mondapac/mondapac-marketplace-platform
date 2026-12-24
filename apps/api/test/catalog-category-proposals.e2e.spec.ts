@@ -35,7 +35,7 @@ import {
 } from './support/catalog-category-editor-fakes';
 import { MemorySellerCategoryStore } from './support/catalog-seller-category-fakes';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller category proposal routes and the admin proposal and shelf routes over HTTP (categories
@@ -103,6 +103,7 @@ describe.each(TEST_MARKETS)(
   'category proposal routes over HTTP in market %s (integration)',
   (code) => {
     let app: NestExpressApplication;
+    const apps = new SharedTestApps();
     const clock = new FixedClock(START);
     const http = () => request(app.getHttpServer());
     const market = testMarketContext(code, PLATFORM_TENANT_ID);
@@ -125,7 +126,7 @@ describe.each(TEST_MARKETS)(
       mayPropose = true;
       eligible = true;
       reservedCount = 1;
-      ({ app } = await createTestApp({
+      ({ app } = await apps.get('stubbed', {
         env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
         panelOrigins: true,
         override: (builder) =>
@@ -276,9 +277,7 @@ describe.each(TEST_MARKETS)(
         }
       }
     });
-    afterEach(async () => {
-      await app?.close();
-    });
+    afterAll(() => apps.close());
 
     let sessionNo = 0;
     function sessionFor(
