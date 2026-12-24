@@ -1,5 +1,5 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, PendingEvent, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
 import { isAcceptedCard } from '../domain/card-payment';
 import { paidByAnother, SAME_CART_LOOKBACK } from '../domain/repeat-checkout';
 import { cancelOrder, confirmOrder, type OrderState, type PaymentState } from '../domain/order';

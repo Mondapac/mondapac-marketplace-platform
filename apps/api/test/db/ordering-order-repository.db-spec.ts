@@ -9,7 +9,6 @@ import type {
   FreeDeliveryReason,
   OrderState,
   SellerOrder,
-  SellerOrder,
 } from '../../src/modules/ordering/domain/order';
 import { FREE_DELIVERY_REASONS } from '../../src/modules/promotions/domain/calculation/types';
 import type {
