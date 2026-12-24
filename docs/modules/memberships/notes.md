@@ -144,8 +144,10 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   condition names (a customer group, an area) are not looked up: every such condition is still
   `planned`. The PR that makes one work must add the check.
 - **Members** keep the version they hold to the end of its period; the default plan and sellers always
-  have the live version. `applyNowToMembers` gives members of older versions the new one at once, only
-  when it is worse than none that is held (`applies_to_members`).
+  have the live version. `applyNowToMembers` moves members of older versions to the new one at once
+  (`applies_to_members`). It is refused when the new version is worse in anything than a version that
+  a member still holds. A rejected review does not take the better version from them before their
+  period ends.
 - **Notice.** A change that is worse for members of a program that is on starts at least 30 calendar
   days ahead in the program's zone, when the plan is the default or has members. An unknown change
   counts as worse and as better. Nothing tells the members yet (FE-20261224-membership-change-notices).
@@ -166,6 +168,10 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   reason.
 - Limits that must fall at once for everyone (the AI spend of a Market) are not in a version: they are
   the caps of Settings › AI, enforced by the AI gateway.
+
+- **Deploy** the API and the admin panel of PR 0.4 together: the API no longer has `POST
+  plans/:plan/entitlements/:key`, which the older Settings page calls. Until both are out, a save on
+  that page fails and changes nothing.
 
 ## Plan builder admin pages (build PR 0.3)
 

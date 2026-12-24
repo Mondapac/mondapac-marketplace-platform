@@ -129,12 +129,15 @@ function publicCondition({ key, value }: ConditionUse, currency: string): Public
   return shown === null ? null : { key: piece.key, value: shown };
 }
 
+/** Stored content is read as it is: a plain boolean, so that the items keep their type. */
+const isList = (value: unknown): boolean => Array.isArray(value);
+
 /** The tree for the public; null when it has no condition, `untold` when one cannot be told. */
 function publicConditions(
   tree: ConditionTree | null | undefined,
   currency: string,
 ): PublicConditions | null | 'untold' {
-  if (tree === null || tree === undefined || !Array.isArray(tree.items as unknown)) return 'untold';
+  if (tree === null || tree === undefined || !isList(tree.items)) return 'untold';
   if (tree.mode !== 'all' && tree.mode !== 'any') return 'untold';
   const items: (PublicCondition | PublicConditions)[] = [];
   for (const item of tree.items) {
