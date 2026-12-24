@@ -8,33 +8,17 @@ import {
   type AccessDenied,
   type UseCaseGate,
 } from '../../../../platform/authz';
-import {
-  COMMISSION_PAYOUTS_DISPUTE_VIEW,
-  COMMISSION_PAYOUTS_SETTLEMENT_VIEW,
-  type CommissionPayoutsWorkQueueFacade,
-} from '../../../commission-payouts';
-import {
-  CERTIFICATION_SELLER_CERTIFICATE_VIEW,
-  type CertificationWorkQueueFacade,
-} from '../../../certification';
+import type { CommissionPayoutsWorkQueueFacade } from '../../../commission-payouts';
+import type { CertificationWorkQueueFacade } from '../../../certification';
 import type { SearchSupplyFacade } from '../../../search';
 import { ORDERING_ORDER_VIEW, type OrderingWorkQueueFacade } from '../../../ordering';
-import { REVIEWS_SETTINGS_VIEW } from '../../../reviews';
-import { PROMOTIONS_PROMOTION_MANAGE } from '../../../promotions';
 import type { Id } from '@mondapac/shared-kernel';
-import {
-  CATALOG_PRODUCT_VIEW,
-  type CatalogIndexFacade,
-  type CatalogWorkQueueFacade,
-} from '../../../catalog';
+import type { CatalogIndexFacade, CatalogWorkQueueFacade } from '../../../catalog';
 import {
   readAdminStoreNames,
-  SELLERS_SELLER_VIEW,
   type SellersFacade,
   type SellersWorkQueueFacade,
 } from '../../../sellers';
-import { SETTINGS_MONTHLY_REVENUE_TARGET_VIEW } from '../../../settings';
-import { REPORTING_DELIVERY_REPORT_VIEW } from '../../../reporting';
 import type {
   DeliveryCostsAnswer,
   DiscountCostAnswer,
@@ -59,14 +43,25 @@ import type {
   WorkQueueCount,
   WorkQueueCountQuery,
 } from '../../../../platform/work-queue/work-queue-count';
+import {
+  ADMIN_KPI_SECTION_KEYS,
+  isHighlightSection,
+  type AdminKpiSectionName,
+} from '../admin-kpi-sections';
+import {
+  readAnalyticsHighlights,
+  readCategoryNames,
+  type AnalyticsHighlights,
+} from '../analytics-highlights';
+import { nameOf, rateBp, section, sectionWithSignal, type KpiSection } from '../kpi-section';
 import type { ViewerPermissions } from '../ports/viewer-permissions';
+
+export { ADMIN_KPI_SECTIONS, parseSectionsQuery } from '../admin-kpi-sections';
+export type { AnalyticsHighlights } from '../analytics-highlights';
+export { rateBp, type KpiSection } from '../kpi-section';
 
 /** How long one KPI read may take before its section answers `error` (design section 6). */
 export const KPI_TIMEOUT_MS = 1_500;
-
-/** One section of the KPI answer: its numbers, or `error` when it failed or took too long. */
-export type KpiSection<T> =
-  { readonly status: 'ok'; readonly value: T } | { readonly status: 'error' };
 
 /** One row of the top-sellers table, with the seller's public store name (null: not known). */
 export interface NamedTopSeller {
@@ -157,6 +152,16 @@ export interface MarketHealth {
   readonly disputeRate: DisputeRateHealth | null;
 }
 
+export interface AdminKpisInput {
+  readonly period: PeriodRequest;
+  /**
+   * Only these sections are read, the others answer null; absent or null: every section but the
+   * highlights, which are read only by name.
+   */
+  readonly sections?: ReadonlySet<AdminKpiSectionName> | null;
+}
+
+/** A section is null when the viewer lacks one of its keys, or when `sections` left it out. */
 export interface AdminKpisAnswer {
   readonly generatedAt: Temporal.Instant;
   /** The preset asked for, or `custom` for a range of the admin's choice. */
@@ -216,6 +221,8 @@ export interface AdminKpisAnswer {
   readonly topCategories: KpiSection<NamedTopCategories> | null;
   /** Null when the viewer holds none of the keys of its numbers ({@link MarketHealth}). */
   readonly health: MarketHealth | null;
+  /** Null unless a highlight was asked for by name and the viewer holds the keys of its figure. */
+  readonly highlights: AnalyticsHighlights | null;
 }
 
 export interface AdminKpisDependencies {
@@ -241,69 +248,17 @@ export interface AdminKpisDependencies {
 
 const logger = new Logger('AdminKpis');
 
-/** A ratio in basis points (1250 is 12.5%), rounded half up; null when the denominator is 0. */
-export function rateBp(numerator: number, denominator: number): number | null {
-  if (!(denominator > 0)) return null;
-  return Math.round((numerator * 10_000) / denominator);
-}
-
-/** The class name of a thrown value (never its message). */
-const nameOf = (error: unknown): string => {
-  const name = error instanceof Error ? error.constructor.name : typeof error;
-  return /^[A-Za-z0-9_]{1,64}$/.test(name) ? name : 'unknown';
-};
-
-/**
- * Runs one read with a time limit. A read the owner refuses (`access.denied`) is left out like a
- * key the viewer does not hold; one that fails, takes too long or throws is `error`, so one slow
- * section never fails the other.
- */
-async function section<T>(
-  name: string,
-  timeoutMs: number,
-  read: () => Promise<Result<T, KpiFailure>>,
-): Promise<KpiSection<T> | null> {
-  let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<'timed-out'>((resolve) => {
-    timer = setTimeout(() => resolve('timed-out'), timeoutMs);
-    timer.unref();
-  });
-  try {
-    const answer = await Promise.race([read(), limit]);
-    if (answer === 'timed-out') {
-      logger.warn({ msg: 'dashboard.admin-kpis.section', section: name, outcome: 'timeout' });
-      return { status: 'error' };
-    }
-    if (answer.ok) return { status: 'ok', value: answer.value };
-    if (answer.error.code === 'access.denied') return null;
-    logger.warn({ msg: 'dashboard.admin-kpis.section', section: name, outcome: answer.error.code });
-    return { status: 'error' };
-  } catch (error) {
-    logger.warn({
-      msg: 'dashboard.admin-kpis.section',
-      section: name,
-      outcome: 'threw',
-      error: nameOf(error),
-    });
-    return { status: 'error' };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
  * `GET dashboard/admin/kpis` (dashboards upgrade, phase 5; dashboards v2 PR 6): the admin KPI
  * strip and trend, orders by status, net revenue, the supply and health numbers and the month against the
  * Market's monthly revenue target (dashboards v2 phase 2). Rule
  * `own-resources` and a platform admin acting as themselves, like the work queue. Each section is
- * asked only when the viewer holds its key (operations and orders by status:
- * `ordering.order.view`, and the shopping funnel and abandoned carts too; zero-result searches:
- * `catalog.product.view`; money: `commission-payouts.settlement.view`, and the discount cost also
- * `promotions.promotion.manage`; delivery costs: `reporting.delivery-report.view`; each health number its
- * owner's key) and its owner checks the key again. Nothing is cached here.
+ * read only when it is asked for (`sections`, analytics section PR 1; every one but the highlights
+ * when left out) and
+ * the viewer holds its keys ({@link ADMIN_KPI_SECTION_KEYS}), and its owner checks the key again. Nothing is cached here.
  */
 export class ViewAdminKpis extends UseCase<
-  { readonly period: PeriodRequest },
+  AdminKpisInput,
   AdminKpisAnswer,
   AccessDenied | PeriodRefused
 > {
@@ -322,7 +277,7 @@ export class ViewAdminKpis extends UseCase<
 
   protected async handle(
     context: CallContext,
-    input: { readonly period: PeriodRequest },
+    { period, sections = null }: AdminKpisInput,
   ): Promise<Result<AdminKpisAnswer, AccessDenied | PeriodRefused>> {
     if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
     const viewer = await this.deps.viewer.describe(context);
@@ -330,18 +285,27 @@ export class ViewAdminKpis extends UseCase<
     if (viewer.value.population !== 'admin') return err({ code: 'access.denied' });
     // A custom range that ends after the Market's today is one 400, not a section error each. A
     // range checked now stays valid for the sections: today only moves forward.
-    const checked = this.deps.reporting.resolvePeriod(context, input.period);
+    const checked = this.deps.reporting.resolvePeriod(context, period);
     if (!checked.ok) return checked;
-    const held = new Set(viewer.value.permissionKeys);
+    const input = { period };
+    const held = new Set<string>(viewer.value.permissionKeys);
+    const may = (name: AdminKpiSectionName) =>
+      (sections === null ? !isHighlightSection(name) : sections.has(name)) &&
+      ADMIN_KPI_SECTION_KEYS[name].every((key) => held.has(key));
     const { reporting, timeoutMs } = this.deps;
-    // Asked once: the orders card shows it, and the dispute rate divides by its paid count.
-    const ordersByStatus: Promise<KpiSection<OrderStatusAnswer> | null> = held.has(
-      ORDERING_ORDER_VIEW.key,
-    )
-      ? section('orders-by-status', timeoutMs, () =>
-          reporting.marketplaceOrderStatus(context, input),
-        )
-      : Promise.resolve(null);
+    const ask = <T>(
+      name: AdminKpiSectionName,
+      read: () => Promise<Result<T, KpiFailure>>,
+    ): Promise<KpiSection<T> | null> =>
+      may(name) ? section(name, timeoutMs, read) : Promise.resolve(null);
+    // Read once: the orders card shows it, and the dispute rate divides by its paid count. Read for
+    // the rate alone, it stays out of the answer.
+    const statusRead: Promise<KpiSection<OrderStatusAnswer> | null> =
+      may('orders-by-status') || may('dispute-rate')
+        ? section('orders-by-status', timeoutMs, () =>
+            reporting.marketplaceOrderStatus(context, input),
+          )
+        : Promise.resolve(null);
     const [
       operations,
       finance,
@@ -358,67 +322,32 @@ export class ViewAdminKpis extends UseCase<
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,
+      highlights,
     ] = await Promise.all([
-      held.has(ORDERING_ORDER_VIEW.key)
-        ? section('operations', timeoutMs, () => reporting.marketplaceOperations(context, input))
-        : null,
-      held.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key)
-        ? section('finance', timeoutMs, () => reporting.marketplaceFinance(context, input))
-        : null,
-      held.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key)
-        ? section('top-sellers', timeoutMs, () => this.namedTopSellers(context, input))
-        : null,
-      held.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key)
-        ? section('top-categories', timeoutMs, () => this.namedTopCategories(context, input))
-        : null,
-      this.marketHealth(context, held, ordersByStatus),
-      ordersByStatus,
-      held.has(ORDERING_ORDER_VIEW.key)
-        ? section('orders-by-state', timeoutMs, () =>
-            reporting.marketplaceOrdersByState(context, input),
-          )
-        : null,
-      held.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key) &&
-      held.has(SETTINGS_MONTHLY_REVENUE_TARGET_VIEW.key)
-        ? section('market-target', timeoutMs, () => reporting.marketplaceMonthlyTarget(context))
-        : null,
-      held.has(ORDERING_ORDER_VIEW.key)
-        ? section('shopping-funnel', timeoutMs, () =>
-            reporting.marketplaceShoppingFunnel(context, input),
-          )
-        : null,
-      held.has(REVIEWS_SETTINGS_VIEW.key)
-        ? section('reviews', timeoutMs, () => reporting.marketplaceReviews(context))
-        : null,
-      held.has(CATALOG_PRODUCT_VIEW.key)
-        ? section('zero-result-searches', timeoutMs, () =>
-            reporting.marketplaceZeroResultSearches(context, input),
-          )
-        : null,
-      held.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key) && held.has(PROMOTIONS_PROMOTION_MANAGE.key)
-        ? section('discount-cost', timeoutMs, () =>
-            reporting.marketplaceDiscountCost(context, input),
-          )
-        : null,
-      held.has(ORDERING_ORDER_VIEW.key)
-        ? section('abandoned-carts', timeoutMs, () =>
-            reporting.marketplaceAbandonedCarts(context, input),
-          )
-        : null,
-      held.has(REPORTING_DELIVERY_REPORT_VIEW.key)
-        ? section('delivery-costs', timeoutMs, () =>
-            reporting.marketplaceDeliveryCosts(context, input),
-          )
-        : null,
-      held.has(REPORTING_DELIVERY_REPORT_VIEW.key) && held.has(ORDERING_ORDER_VIEW.key)
+      ask('operations', () => reporting.marketplaceOperations(context, input)),
+      ask('finance', () => reporting.marketplaceFinance(context, input)),
+      ask('top-sellers', () => this.namedTopSellers(context, input)),
+      ask('top-categories', () => this.namedTopCategories(context, input)),
+      this.marketHealth(context, may, statusRead),
+      may('orders-by-status') ? statusRead : null,
+      ask('orders-by-state', () => reporting.marketplaceOrdersByState(context, input)),
+      ask('market-target', () => reporting.marketplaceMonthlyTarget(context)),
+      ask('shopping-funnel', () => reporting.marketplaceShoppingFunnel(context, input)),
+      ask('reviews', () => reporting.marketplaceReviews(context)),
+      ask('zero-result-searches', () => reporting.marketplaceZeroResultSearches(context, input)),
+      ask('discount-cost', () => reporting.marketplaceDiscountCost(context, input)),
+      ask('abandoned-carts', () => reporting.marketplaceAbandonedCarts(context, input)),
+      ask('delivery-costs', () => reporting.marketplaceDeliveryCosts(context, input)),
+      may('delivery-costs') && held.has(ORDERING_ORDER_VIEW.key)
         ? this.healthCount('delivery-costs-to-check', (query) =>
             this.deps.queues.ordering.costOverCap(context, query),
           )
         : null,
+      readAnalyticsHighlights(this.deps, context, input, may),
     ]);
     return ok({
       generatedAt: this.deps.clock.now(),
-      period: typeof input.period === 'string' ? input.period : 'custom',
+      period: typeof period === 'string' ? period : 'custom',
       operations,
       finance,
       ordersByStatus: orders,
@@ -434,22 +363,32 @@ export class ViewAdminKpis extends UseCase<
       topSellers,
       topCategories,
       health,
+      highlights,
     });
   }
 
-  /** The health numbers the viewer may see; null when they may see none. */
+  /** The health numbers asked for that the viewer may see; null when there are none. */
   private async marketHealth(
     context: CallContext,
-    held: ReadonlySet<string>,
+    may: (name: AdminKpiSectionName) => boolean,
     ordersByStatus: Promise<KpiSection<OrderStatusAnswer> | null>,
   ): Promise<MarketHealth | null> {
-    const canListings = held.has(CATALOG_PRODUCT_VIEW.key);
-    const canSellers = held.has(SELLERS_SELLER_VIEW.key);
-    const canCertificates = held.has(CERTIFICATION_SELLER_CERTIFICATE_VIEW.key);
-    const canHolds = held.has(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key);
-    const canDisputes =
-      held.has(COMMISSION_PAYOUTS_DISPUTE_VIEW.key) && held.has(ORDERING_ORDER_VIEW.key);
-    if (!canListings && !canSellers && !canCertificates && !canHolds && !canDisputes) return null;
+    const canClaims = may('uncertified-listings');
+    const canSellers = may('sellers-at-risk');
+    const canListings = may('listings');
+    const canCertificates = may('certificates-expiring');
+    const canHolds = may('payouts-on-hold');
+    const canDisputes = may('dispute-rate');
+    if (
+      !canClaims &&
+      !canSellers &&
+      !canListings &&
+      !canCertificates &&
+      !canHolds &&
+      !canDisputes
+    ) {
+      return null;
+    }
     const { queues } = this.deps;
     const [
       uncertifiedListings,
@@ -459,7 +398,7 @@ export class ViewAdminKpis extends UseCase<
       payoutsOnHold,
       disputeRate,
     ] = await Promise.all([
-      canListings
+      canClaims
         ? this.healthCount('uncertified-listings', (query) =>
             queues.catalog.claimsWithoutCertificate(context, query),
           )
@@ -553,12 +492,10 @@ export class ViewAdminKpis extends UseCase<
     name: string,
     read: (signal: AbortSignal, now: Temporal.Instant) => Promise<Result<T, AccessDenied>>,
   ): Promise<HealthMetric<T>> {
-    const controller = new AbortController();
     const now = this.deps.clock.now();
-    const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs);
-    timer.unref();
-    const result = await section(name, this.deps.timeoutMs, () => read(controller.signal, now));
-    clearTimeout(timer);
+    const result = await sectionWithSignal(name, this.deps.timeoutMs, (signal) =>
+      read(signal, now),
+    );
     if (result === null || result.status === 'error') return { status: 'error' };
     return { status: 'ok', ...result.value };
   }
@@ -572,16 +509,12 @@ export class ViewAdminKpis extends UseCase<
     read: (query: WorkQueueCountQuery) => Promise<Result<WorkQueueCount, AccessDenied>>,
   ): Promise<HealthCount> {
     // The signal only stops an owner before it starts its next read; a query already running is
-    // not cancelled. `section()` below is what bounds the wait. `staleBefore` is `now` because
+    // not cancelled. `sectionWithSignal` is what bounds the wait. `staleBefore` is `now` because
     // only `count` is used here, never the overdue figure.
-    const controller = new AbortController();
     const now = this.deps.clock.now();
-    const timer = setTimeout(() => controller.abort(), this.deps.timeoutMs);
-    timer.unref();
-    const result = await section(name, this.deps.timeoutMs, () =>
-      read({ now, staleBefore: now, signal: controller.signal }),
+    const result = await sectionWithSignal(name, this.deps.timeoutMs, (signal) =>
+      read({ now, staleBefore: now, signal }),
     );
-    clearTimeout(timer);
     if (result === null || result.status === 'error') return { status: 'error' };
     return { status: 'ok', count: result.value.count };
   }
@@ -596,23 +529,10 @@ export class ViewAdminKpis extends UseCase<
   ): Promise<Result<NamedTopCategories, KpiFailure>> {
     const top = await this.deps.reporting.marketplaceTopCategories(context, input);
     if (!top.ok) return top;
-    const names = new Map<string, string>();
-    if (top.value.rows.length > 0) {
-      try {
-        const tree = await this.deps.catalog.categoryTree(context);
-        if (tree.ok) {
-          for (const category of tree.value) names.set(category.id, category.name);
-        } else {
-          logger.warn({ msg: 'dashboard.admin-kpis.category-names', outcome: tree.error.code });
-        }
-      } catch (error) {
-        logger.warn({
-          msg: 'dashboard.admin-kpis.category-names',
-          outcome: 'threw',
-          error: nameOf(error),
-        });
-      }
-    }
+    const names =
+      top.value.rows.length > 0
+        ? await readCategoryNames(this.deps.catalog, context)
+        : new Map<string, string>();
     return ok({
       period: top.value.period,
       currency: top.value.currency,

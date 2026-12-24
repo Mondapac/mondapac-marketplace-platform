@@ -15,12 +15,28 @@ import type { ViewMarketplaceOrderStatus } from '../application/use-cases/view-m
 import type { ViewMarketplaceOrdersByState } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
 import type { ViewMarketplaceReviews } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ViewMarketplaceMonthlyTarget } from '../application/use-cases/view-marketplace-monthly-target.use-case';
+import type { ViewMarketplaceOnTimeRate } from '../application/use-cases/view-marketplace-on-time-rate.use-case';
+import type { ViewMarketplaceActiveSellers } from '../application/use-cases/view-marketplace-active-sellers.use-case';
+import type { ViewMarketplaceViewersWhoPaid } from '../application/use-cases/view-marketplace-viewers-who-paid.use-case';
+import type { ViewMarketplaceTopCategory } from '../application/use-cases/view-marketplace-top-category.use-case';
+import type { ViewMarketplaceDeliveryResult } from '../application/use-cases/view-marketplace-delivery-result.use-case';
+import type { ViewMarketplacePaidOrders } from '../application/use-cases/view-marketplace-paid-orders.use-case';
 import type { ViewMarketplaceShoppingFunnel } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
 import type { ViewMarketplaceZeroResultSearches } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { ViewMarketplaceDiscountCost } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { ViewMarketplaceAbandonedCarts } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { ViewMarketplaceDeliveryCosts } from '../application/use-cases/view-marketplace-delivery-costs.use-case';
 import type { KpiPeriodInput, PeriodRequest, ReportingKpiFacade } from '../contracts';
+
+/** The one-figure reads of the "Analytics highlights" (analytics section, PR 1). */
+export interface HighlightReads {
+  readonly onTimeRate: ViewMarketplaceOnTimeRate;
+  readonly activeSellers: ViewMarketplaceActiveSellers;
+  readonly viewersWhoPaid: ViewMarketplaceViewersWhoPaid;
+  readonly topCategory: ViewMarketplaceTopCategory;
+  readonly deliveryResult: ViewMarketplaceDeliveryResult;
+  readonly paidOrders: ViewMarketplacePaidOrders;
+}
 
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
 export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
@@ -40,6 +56,7 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly discountCost: ViewMarketplaceDiscountCost,
     private readonly abandonedCarts: ViewMarketplaceAbandonedCarts,
     private readonly deliveryCosts: ViewMarketplaceDeliveryCosts,
+    private readonly highlights: HighlightReads,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
       readonly clock: Clock;
@@ -106,6 +123,30 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceTopCategories(context: CallContext, input: KpiPeriodInput) {
     return this.topCategories.execute(context, input);
+  }
+
+  marketplaceOnTimeRate(context: CallContext, input: KpiPeriodInput) {
+    return this.highlights.onTimeRate.execute(context, input);
+  }
+
+  marketplaceActiveSellers(context: CallContext, input: KpiPeriodInput) {
+    return this.highlights.activeSellers.execute(context, input);
+  }
+
+  marketplaceViewersWhoPaid(context: CallContext, input: KpiPeriodInput) {
+    return this.highlights.viewersWhoPaid.execute(context, input);
+  }
+
+  marketplaceTopCategory(context: CallContext, input: KpiPeriodInput) {
+    return this.highlights.topCategory.execute(context, input);
+  }
+
+  marketplaceDeliveryResult(context: CallContext, input: KpiPeriodInput) {
+    return this.highlights.deliveryResult.execute(context, input);
+  }
+
+  marketplacePaidOrders(context: CallContext, input: KpiPeriodInput) {
+    return this.highlights.paidOrders.execute(context, input);
   }
 
   marketplaceNetRevenue(context: CallContext, input: NetFiguresInput) {

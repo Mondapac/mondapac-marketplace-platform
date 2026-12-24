@@ -26,6 +26,12 @@ import type { DeliveryCostsAnswer } from '../application/use-cases/view-marketpl
 import type { AbandonedCartsAnswer } from '../application/use-cases/view-marketplace-abandoned-carts.use-case';
 import type { OrderStatusAnswer } from '../application/use-cases/view-marketplace-order-status.use-case';
 import type { MonthlyTargetAnswer } from '../application/use-cases/view-marketplace-monthly-target.use-case';
+import type { OnTimeRateAnswer } from '../application/use-cases/view-marketplace-on-time-rate.use-case';
+import type { ActiveSellersAnswer } from '../application/use-cases/view-marketplace-active-sellers.use-case';
+import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketplace-viewers-who-paid.use-case';
+import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
+import type { DeliveryResultAnswer } from '../application/use-cases/view-marketplace-delivery-result.use-case';
+import type { PaidOrdersAnswer } from '../application/use-cases/view-marketplace-paid-orders.use-case';
 import type { FinanceNet } from '../application/use-cases/view-marketplace-finance-kpis.use-case';
 
 export type {
@@ -94,6 +100,16 @@ export type { FunnelStep, ShoppingFunnel } from '../domain/engagement';
 export type { DiscountCostAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
+export type {
+  OnTimeRateAnswer,
+  ActiveSellersAnswer,
+  ViewersWhoPaidAnswer,
+  TopCategoryAnswer,
+  DeliveryResultAnswer,
+  PaidOrdersAnswer,
+};
+export { MIN_COUNT_BASE, rateDelta } from '../domain/admin-kpi';
+export type { Delta } from '../domain/period';
 export type { AbandonedCarts } from '../domain/abandoned-carts';
 export type { DiscountCost, DiscountKind, DiscountKindCost } from '../domain/discount-cost';
 export type { CalendarMonth, MonthEndForecast, MonthForecast } from '../domain/month-forecast';
@@ -237,6 +253,45 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<TopCategoriesAnswer, KpiFailure>>;
+
+  // The dashboard's "Analytics highlights" (analytics section, PR 1): one figure and the one
+  // before it, equal to its full card, platform admin only.
+
+  /** The on-time shipping rate alone, for the Orders highlight. Key `ordering.order.view`. */
+  marketplaceOnTimeRate(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<OnTimeRateAnswer, KpiFailure>>;
+
+  /** How many sellers had a paid order, now and before. Key `ordering.order.view`. */
+  marketplaceActiveSellers(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<ActiveSellersAnswer, KpiFailure>>;
+
+  /** The share of the viewers who paid, with the funnel's minimums. Key `ordering.order.view`. */
+  marketplaceViewersWhoPaid(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<ViewersWhoPaidAnswer, KpiFailure>>;
+
+  /** The best-selling category and its share of sales. Key `commission-payouts.settlement.view`. */
+  marketplaceTopCategory(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<TopCategoryAnswer, KpiFailure>>;
+
+  /** The delivery result alone. Key `reporting.delivery-report.view` (protected). */
+  marketplaceDeliveryResult(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<DeliveryResultAnswer, KpiFailure>>;
+
+  /** The paid seller orders, now and before, with their instants. Key `ordering.order.view`. */
+  marketplacePaidOrders(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<PaidOrdersAnswer, KpiFailure>>;
 
   /**
    * Mondapac's net revenue of a range of Market days, without GST, with the "matching ledger"

@@ -4,7 +4,12 @@ import type { AppConfig } from '../../../platform/config/app-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
 import { COMMISSION_PAYOUTS_FACADE, type CommissionPayoutsFacade } from '../../commission-payouts';
-import { CUSTOMERS_READ_FACADE, type CustomersReadFacade } from '../../customers';
+import {
+  CUSTOMERS_CHECKOUT_FACADE,
+  CUSTOMERS_READ_FACADE,
+  type CustomersCheckoutFacade,
+  type CustomersReadFacade,
+} from '../../customers';
 import { ENGAGEMENT_FACADE, type EngagementFacade } from '../../engagement';
 import { FacadeStoreFollows } from './facade-store-follows';
 import {
@@ -223,9 +228,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: EXCLUSIVE_CUSTOMERS,
-    inject: [CUSTOMERS_READ_FACADE],
-    useFactory: (customers: CustomersReadFacade): ExclusiveCustomers =>
-      new FacadeExclusiveCustomers(customers),
+    inject: [CUSTOMERS_READ_FACADE, CUSTOMERS_CHECKOUT_FACADE],
+    useFactory: (
+      customers: CustomersReadFacade,
+      checkout: CustomersCheckoutFacade,
+    ): ExclusiveCustomers => new FacadeExclusiveCustomers(customers, checkout),
   },
   {
     provide: STORE_FOLLOWS,

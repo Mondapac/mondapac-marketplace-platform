@@ -118,6 +118,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       ordersByState: null,
       marketTarget: null,
       reviews: null,
@@ -191,6 +192,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       marketTarget: null,
       reviews: null,
       finance: {
@@ -218,9 +220,19 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
         },
       },
     });
-    expect(calls).toEqual([{ period: '30d' }]);
+    expect(calls).toEqual([{ period: '30d', sections: null }]);
     await get('');
-    expect(calls[1]).toEqual({ period: '7d' });
+    expect(calls[1]).toEqual({ period: '7d', sections: null });
+  });
+
+  it('passes the named sections to the use case, and none as every section', async () => {
+    await boot();
+    next = err({ code: 'access.denied' });
+    await get('?period=30d&sections=finance,dispute-rate');
+    await get('?period=30d&sections=finance%2Cdispute-rate');
+    await get('?period=30d');
+    const named = { period: '30d', sections: new Set(['finance', 'dispute-rate']) };
+    expect(calls).toEqual([named, named, { period: '30d', sections: null }]);
   });
 
   it('answers an error section without numbers', async () => {
@@ -242,6 +254,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       finance: null,
     });
     const answer = await get('?period=7d');
@@ -282,6 +295,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       topSellers: null,
       topCategories: null,
       health: null,
+      highlights: null,
       finance: null,
       marketTarget: null,
     };
@@ -378,6 +392,18 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
   it.each([
     ['?period=year', [{ path: 'period', code: 'enum' }]],
     ['?period=7d&limit=5', [{ path: 'limit', code: 'unknown-field' }]],
+    ['?sections=', [{ path: 'sections', code: 'required' }]],
+    ['?sections=finance,profit', [{ path: 'sections', code: 'enum' }]],
+    ['?sections=finance,finance', [{ path: 'sections', code: 'duplicate' }]],
+    ['?sections=finance&sections=operations', [{ path: 'sections', code: 'format' }]],
+    [
+      '?period=year&sections=profit&limit=5',
+      [
+        { path: 'period', code: 'enum' },
+        { path: 'sections', code: 'enum' },
+        { path: 'limit', code: 'unknown-field' },
+      ],
+    ],
   ])('refuses %s as validation.failed before the use case', async (query, fields) => {
     await boot();
     next = ok({});

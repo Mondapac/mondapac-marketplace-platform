@@ -1,0 +1,478 @@
+import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
+import type { InvitationDependencies } from '../../src/modules/customers/application/seller-invitations-flow';
+import type { SellerOrderCustomers } from '../../src/modules/customers/application/use-cases/seller-order-customers.use-case';
+import type { ReadCustomerLastOrder } from '../../src/modules/customers/application/use-cases/read-customer-last-order.use-case';
+import type { ReadDeliveryAddress } from '../../src/modules/customers/application/use-cases/read-delivery-address.use-case';
+import type { ReadOwnLastOrder } from '../../src/modules/customers/application/use-cases/read-own-last-order.use-case';
+import { ReadCustomerGroupMembership } from '../../src/modules/customers/application/use-cases/read-customer-group-membership.use-case';
+import { ReadExclusiveSeller } from '../../src/modules/customers/application/use-cases/read-exclusive-seller.use-case';
+import { ReadOwnCustomerGroupMembership } from '../../src/modules/customers/application/use-cases/read-own-customer-group-membership.use-case';
+import { ReadOwnExclusiveSeller } from '../../src/modules/customers/application/use-cases/read-own-exclusive-seller.use-case';
+import { PrismaCustomerGroupRepository } from '../../src/modules/customers/infrastructure/prisma-customer-groups.repository';
+import { PrismaCustomerReadModelRepository } from '../../src/modules/customers/infrastructure/prisma-customer-read-models.repository';
+import {
+  PrismaInviteLinkRepository,
+  PrismaSellerAttributionRepository,
+} from '../../src/modules/customers/infrastructure/prisma-seller-invitations.repository';
+import { CustomersCheckoutFacadeImplementation } from '../../src/modules/customers/presentation/customers-checkout.facade';
+import { CustomersReadFacadeImplementation } from '../../src/modules/customers/presentation/customers-read.facade';
+import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
+import { CheckoutSummaryOf } from '../../src/modules/ordering/application/use-cases/checkout-summary.use-case';
+import { PayByCard } from '../../src/modules/ordering/application/use-cases/pay-by-card.use-case';
+import type { PromotionsDependencies } from '../../src/modules/promotions/application/promotions-dependencies';
+import type { PromotionsPolicy } from '../../src/modules/promotions/application/ports/promotions-policy';
+import { CheckWasPrice } from '../../src/modules/promotions/application/use-cases/check-was-price.use-case';
+import { CreateOwnPromotion } from '../../src/modules/promotions/application/use-cases/create-own-promotion.use-case';
+import { CreatePromotion } from '../../src/modules/promotions/application/use-cases/create-promotion.use-case';
+import { DescribeOffer } from '../../src/modules/promotions/application/use-cases/describe-offer.use-case';
+import { ListStaleRedemptions } from '../../src/modules/promotions/application/use-cases/list-stale-redemptions.use-case';
+import { QuoteDiscounts } from '../../src/modules/promotions/application/use-cases/quote-discounts.use-case';
+import { QuoteOwnDiscounts } from '../../src/modules/promotions/application/use-cases/quote-own-discounts.use-case';
+import { RedeemDiscounts } from '../../src/modules/promotions/application/use-cases/redeem-discounts.use-case';
+import { RedeemOwnDiscounts } from '../../src/modules/promotions/application/use-cases/redeem-own-discounts.use-case';
+import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
+import { SettleRedemptions } from '../../src/modules/promotions/application/use-cases/settle-redemptions.use-case';
+import { ViewFreeShippingThreshold } from '../../src/modules/promotions/application/use-cases/view-free-shipping-threshold.use-case';
+import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
+import { CryptoBatchCodeCrypto } from '../../src/modules/promotions/infrastructure/crypto-batch-code-crypto';
+import {
+  FacadeCustomerGroupMembership,
+  FacadeExclusiveCustomers,
+} from '../../src/modules/promotions/infrastructure/facade-customer-order-history';
+import { PrismaBatchCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-batch-code.repository';
+import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
+import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
+import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
+import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
+import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
+import { PrismaReferralRepository } from '../../src/modules/promotions/infrastructure/prisma-referral.repository';
+import { PrismaReviewQueueRepository } from '../../src/modules/promotions/infrastructure/prisma-review-queue.repository';
+import {
+  PrismaFirstOrderSettingsRepository,
+  PrismaFreeShippingModeRepository,
+  PrismaShippingThresholdRepository,
+} from '../../src/modules/promotions/infrastructure/prisma-settings.repository';
+import { RedemptionFlashSales } from '../../src/modules/promotions/infrastructure/redemption-flash-sales';
+import { PromotionsFacadeImplementation } from '../../src/modules/promotions/presentation/promotions.facade';
+import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
+import { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import {
+  AllowAllDeliveryMethods,
+  FakeAttemptLimits,
+  FakeCart,
+  FakeCommission,
+  FakeCustomers,
+  FakeGateway,
+  FakeInventory,
+  FakeLabels,
+  FakePickupVault,
+  FakeReferences,
+  FakeSellerZones,
+  FakeShipping,
+  FakeShipToCipher,
+  FakeTax,
+  FakeTaxCategories,
+  MemoryOrders,
+  MemoryPickupCodes,
+  NO_AUDIT,
+  NO_REFUNDS,
+  TEST_DELIVERY_ADDRESS,
+} from '../support/ordering-fakes';
+import { testOrderingPolicy } from '../support/ordering-policy';
+import { FakeOrderProducts } from '../support/ordering-promotions-fakes';
+import { FakeUnitOfWork } from '../support/pricing-fakes';
+import {
+  FakePriceHistory,
+  FakeSellerActivity,
+  FakeSellerCatalogue,
+  FakeSellerCommission,
+  FakeStepUp,
+  phase3Fakes,
+} from '../support/promotions-fakes';
+import {
+  TEST_CODE_PEPPER,
+  TEST_MARKET_CONFIG_DIRS,
+  TEST_MARKET_IDS,
+  TEST_MARKETS,
+} from '../support/test-config';
+import { createPersistence, marketOf, type Persistence } from './persistence-support';
+
+// Marketing phase 0, PR 0.2: a customer-group discount reaches the buyer who is in the group. The
+// real checkout (its summary and Pay) asks the real promotions facade under the BUYER's own
+// context, which asks customers' real facades on the real stores. Only the cart, the stock, the
+// card and the other modules around the price are fakes.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
+
+describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (db)', (code) => {
+  const market = marketOf(code);
+  const currency = markets.get(market.marketId).defaultCurrency;
+  const clock = new FixedClock(T0);
+  const ids = new UuidV7IdGenerator(clock);
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const adminId = ids.next<'Account'>();
+  const as = (
+    population: 'admin' | 'seller' | 'customer',
+    accountId: Id<'Account'>,
+    sellerId: Id<'Seller'> | null = null,
+  ): CallContext =>
+    testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population,
+        accountId,
+        sessionId: ids.next<'Session'>(),
+        sellerId,
+      }),
+      'group-checkout-0001',
+    );
+  const admin = as('admin', adminId);
+  // Group discounts are the platform's money: no Market pays them before its tax ruling. The tests
+  // take the ruling as confirmed (`confirmed`); without it the Market's own answer holds.
+  const own = new ConfigPromotionsPolicy(markets);
+  let confirmed = true;
+  const policy: PromotionsPolicy = {
+    settings: (m) => {
+      const settings = own.settings(m);
+      return settings === null || !confirmed
+        ? settings
+        : { ...settings, rules: { ...settings.rules, gstRulingConfirmed: true } };
+    },
+  };
+
+  let db: Persistence;
+  let directory: PrismaCustomerReadModelRepository;
+  let groups: PrismaCustomerGroupRepository;
+  let links: PrismaInviteLinkRepository;
+  let attributions: PrismaSellerAttributionRepository;
+  let deps: PromotionsDependencies;
+  let activity: FakeSellerActivity;
+  /** While true every read of a customer's groups fails, as when customers cannot answer. */
+  let groupsDown = false;
+
+  const make = <U>(type: new (g: typeof gate, d: PromotionsDependencies) => U): U =>
+    new type(gate, deps);
+  const inUnit = async <T>(work: () => Promise<T>): Promise<T> => {
+    const result = await db.unitOfWork.run(market, async () => ok(await work()));
+    if (!result.ok) throw new Error('unit failed');
+    return result.value;
+  };
+
+  beforeAll(async () => {
+    db = createPersistence();
+    directory = new PrismaCustomerReadModelRepository(db.service);
+    groups = new PrismaCustomerGroupRepository(db.service);
+    links = new PrismaInviteLinkRepository(db.service);
+    attributions = new PrismaSellerAttributionRepository(db.service);
+    const membership = {
+      unitOfWork: db.unitOfWork,
+      groups: new Proxy(groups, {
+        get: (target, key) =>
+          key === 'isMember' && groupsDown
+            ? () => Promise.reject(new Error('groups unreachable'))
+            : (Reflect.get(target, key) as unknown),
+      }),
+    };
+    const invitations = {
+      unitOfWork: db.unitOfWork,
+      attributions,
+      clock,
+    } as unknown as InvitationDependencies;
+    // The reads this file does not ask about are absent: a call to one fails its test.
+    const absent = undefined as unknown;
+    const read = new CustomersReadFacadeImplementation(
+      absent as ReadCustomerLastOrder,
+      absent as ReadOwnLastOrder,
+      new ReadCustomerGroupMembership(gate, membership),
+      new ReadExclusiveSeller(gate, invitations),
+      absent as SellerOrderCustomers,
+      new ReadOwnCustomerGroupMembership(gate, membership),
+    );
+    const checkout = new CustomersCheckoutFacadeImplementation(
+      absent as ReadDeliveryAddress,
+      new ReadOwnExclusiveSeller(gate, invitations),
+    );
+    const redemptions = new PrismaRedemptionRepository(db.service);
+    activity = new FakeSellerActivity();
+    deps = {
+      unitOfWork: db.unitOfWork,
+      promotions: new PrismaPromotionRepository(db.service),
+      optIns: new PrismaOptInRepository(db.service),
+      reviews: new PrismaReviewQueueRepository(db.service),
+      settings: new PrismaMarketSettingRepository(db.service),
+      firstOrder: new PrismaFirstOrderSettingsRepository(db.service),
+      thresholds: new PrismaShippingThresholdRepository(db.service),
+      freeShipping: new PrismaFreeShippingModeRepository(db.service),
+      policy,
+      batchCodes: new PrismaBatchCodeRepository(db.service),
+      codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
+      flashSales: new RedemptionFlashSales(db.unitOfWork, redemptions),
+      sellerActivity: activity,
+      priceHistory: new FakePriceHistory(),
+      sellerCommission: new FakeSellerCommission(),
+      sellerCatalogue: new FakeSellerCatalogue(),
+      ...phase3Fakes(),
+      groupMembership: new FacadeCustomerGroupMembership(read),
+      exclusiveCustomers: new FacadeExclusiveCustomers(read, checkout),
+      credits: new PrismaCreditRepository(db.service),
+      referrals: new PrismaReferralRepository(db.service),
+      redemptions,
+      stepUp: new FakeStepUp(() => clock.now()),
+      audit: { record: () => Promise.resolve() },
+      ids,
+      clock,
+    };
+    const on = await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+    expect(on.ok).toBe(true);
+  });
+  beforeEach(() => {
+    confirmed = true;
+    groupsDown = false;
+  });
+  afterAll(async () => {
+    await db.close();
+  });
+
+  const buyer = async (): Promise<Id<'Account'>> => {
+    const accountId = ids.next<'Account'>();
+    await inUnit(() =>
+      directory.upsertDirectory(
+        market,
+        {
+          accountId,
+          email: `${accountId}@example.test`,
+          displayName: 'Sam',
+          status: 'active',
+          emailVerified: true,
+          signedUpAt: T0,
+        },
+        T0,
+      ),
+    );
+    return accountId;
+  };
+  const groupOf = async (
+    members: readonly Id<'Account'>[],
+    archivedAt: Temporal.Instant | null = null,
+  ): Promise<string> => {
+    const id = ids.next<'CustomerGroup'>();
+    await inUnit(async () => {
+      await groups.insert(market, {
+        id,
+        name: `Butchers ${id}`,
+        description: null,
+        kind: 'manual',
+        archivedAt,
+        createdByAccountId: adminId,
+        createdAt: T0,
+        updatedAt: T0,
+        version: 1,
+      });
+      await groups.addMembers(market, id, members, adminId, T0);
+    });
+    return id;
+  };
+  /** The platform's 10% for one group, live now. */
+  const groupDiscount = async (groupId: string) => {
+    const made = await make(CreatePromotion).execute(admin, {
+      type: 'CUSTOMER_GROUP',
+      name: `Wholesale ${groupId}`,
+      funding: 'PLATFORM',
+      startsAt: T0.subtract({ hours: 24 }).toString(),
+      budgetMinor: '100000',
+      testMode: false,
+      segment: { kind: 'MANUAL_GROUP', groupId },
+      reward: { kind: 'PERCENT', bps: 1000 },
+    });
+    if (!made.ok) throw new Error(`create failed: ${JSON.stringify(made.error)}`);
+    return made.value.id;
+  };
+
+  /** The buyer's checkout of one 100.00 line of the shop, on ordering's own flow. */
+  const checkoutOf = (accountId: Id<'Account'>, sellerId = ids.next<'Seller'>()) => {
+    const addressId = ids.next<'CustomerAddress'>();
+    const cart = new FakeCart();
+    cart.lines = [
+      {
+        offerId: ids.next<'Offer'>(),
+        variantId: ids.next<'Variant'>(),
+        quantity: 1,
+        state: 'buyable',
+        sellerId,
+        unitPrice: money(10_000n, currency),
+        taxInclusive: true,
+        addedAt: T0.subtract({ hours: 1 }),
+      },
+    ];
+    const customers = new FakeCustomers();
+    customers.addresses.set(addressId, { accountId, address: TEST_DELIVERY_ADDRESS });
+    const shipping = new FakeShipping();
+    shipping.quotedTotals.set(sellerId, money(0n, currency));
+    const sellerZones = new FakeSellerZones();
+    sellerZones.zones.set(sellerId, 'UTC');
+    const orders = new MemoryOrders();
+    // A buyer who has ordered before: the Market's first-order discount stays out of the numbers.
+    orders.hasPaidOrder = () => Promise.resolve(true);
+    const ordering: OrderingDependencies = {
+      unitOfWork: new FakeUnitOfWork(),
+      orders,
+      refunds: NO_REFUNDS,
+      audit: NO_AUDIT,
+      gateway: new FakeGateway(),
+      policy: testOrderingPolicy(markets),
+      cart,
+      customers,
+      shipTo: new FakeShipToCipher(),
+      inventory: new FakeInventory(),
+      shipping,
+      commission: new FakeCommission(),
+      tax: new FakeTax(),
+      taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      products: new FakeOrderProducts(),
+      promotions: new PromotionsFacadeImplementation(
+        make(QuoteDiscounts),
+        make(RedeemDiscounts),
+        make(CheckWasPrice),
+        make(QuoteOwnDiscounts),
+        make(RedeemOwnDiscounts),
+        make(ListStaleRedemptions),
+        make(SettleRedemptions),
+        make(DescribeOffer),
+        make(ViewFreeShippingThreshold),
+      ),
+      outbox: { append: () => Promise.resolve() },
+      ids,
+      clock,
+      labels: new FakeLabels(),
+      deliveryMethods: new AllowAllDeliveryMethods(),
+      pickupCodes: new MemoryPickupCodes(),
+      pickupVault: new FakePickupVault(),
+      sellerZones,
+      references: new FakeReferences(),
+      attempts: new FakeAttemptLimits(),
+    };
+    const context = as('customer', accountId);
+    return {
+      orders,
+      summary: async () => {
+        const read = await new CheckoutSummaryOf(gate, ordering).execute(context, { addressId });
+        if (!read.ok) throw new Error(`summary failed: ${JSON.stringify(read.error)}`);
+        return read.value;
+      },
+      pay: () =>
+        new PayByCard(gate, ordering).execute(context, {
+          confirmationToken: 'ctoken_test_1',
+          addressId,
+        }),
+    };
+  };
+  const discountOf = async (accountId: Id<'Account'>, sellerId?: Id<'Seller'>) =>
+    (await checkoutOf(accountId, sellerId).summary()).itemDiscount.amount;
+
+  it('gives a member the discount in the summary and in the order they pay', async () => {
+    const member = await buyer();
+    const promotionId = await groupDiscount(await groupOf([member]));
+    const checkout = checkoutOf(member);
+    expect((await checkout.summary()).itemDiscount.amount).toBe(1000n);
+
+    const paid = await checkout.pay();
+    if (!paid.ok) throw new Error(`pay failed: ${JSON.stringify(paid.error)}`);
+    expect(checkout.orders.rows.get(paid.value.orderId)!.lines[0]!.discountAmount).toBe(1000n);
+    // The redemption asked again under its own locks and held the same discount.
+    const held = await inUnit(() => deps.redemptions.forOrder(market, paid.value.orderId));
+    expect(held.map((row) => row.promotionId)).toContain(promotionId);
+  });
+
+  it('gives nothing to a buyer outside the group, or once the group is archived', async () => {
+    const member = await buyer();
+    const outsider = await buyer();
+    await groupDiscount(await groupOf([member]));
+    expect(await discountOf(outsider)).toBe(0n);
+    const former = await buyer();
+    await groupDiscount(await groupOf([former], T0));
+    expect(await discountOf(former)).toBe(0n);
+  });
+
+  it('gives nothing while the membership cannot be read, and the checkout still answers', async () => {
+    const member = await buyer();
+    await groupDiscount(await groupOf([member]));
+    groupsDown = true;
+    expect(await discountOf(member)).toBe(0n);
+    groupsDown = false;
+    expect(await discountOf(member)).toBe(1000n);
+  });
+
+  it('never names the group or its promotion to the buyer', async () => {
+    const member = await buyer();
+    const groupId = await groupOf([member]);
+    const promotionId = await groupDiscount(groupId);
+    const checkout = checkoutOf(member);
+    const summary = await checkout.summary();
+    expect(summary.itemDiscount.amount).toBe(1000n);
+    const shown = JSON.stringify([summary, await checkout.pay()], (_key, v) =>
+      typeof v === 'bigint' ? v.toString() : (v as unknown),
+    );
+    for (const secret of [groupId, promotionId, 'Butchers', 'Wholesale', 'GROUP']) {
+      expect(shown).not.toContain(secret);
+    }
+  });
+
+  it('spends no platform money before the Market’s tax ruling', async () => {
+    const member = await buyer();
+    await groupDiscount(await groupOf([member]));
+    expect(await discountOf(member)).toBe(1000n);
+    confirmed = false;
+    const ruling = own.settings(market)!.rules.gstRulingConfirmed;
+    expect(await discountOf(member)).toBe(ruling ? 1000n : 0n);
+  });
+
+  it('gives a seller’s exclusive customer that seller’s discount, and nobody else', async () => {
+    const sellerId = ids.next<'Seller'>();
+    activity.since.set(sellerId, T0.subtract({ hours: 24 * 400 }));
+    const made = await make(CreateOwnPromotion).execute(as('seller', adminId, sellerId), {
+      type: 'CUSTOMER_GROUP',
+      name: 'My invited customers',
+      funding: 'SELLER',
+      startsAt: T0.subtract({ hours: 24 }).toString(),
+      segment: { kind: 'SELLER_EXCLUSIVE' },
+      reward: { kind: 'PERCENT', bps: 500 },
+    });
+    if (!made.ok) throw new Error(`create failed: ${JSON.stringify(made.error)}`);
+    const [invited, other] = [await buyer(), await buyer()];
+    await inUnit(async () => {
+      const link = {
+        id: ids.next<'SellerInviteLink'>(),
+        sellerId,
+        token: 'G'.padEnd(26, '0'),
+        createdByAccountId: adminId,
+        createdAt: T0,
+        revokedAt: null,
+      };
+      expect(await links.replace(market, link, T0)).toBe('ok');
+      await attributions.insert(market, {
+        accountId: invited,
+        sellerId,
+        linkId: link.id,
+        attributedAt: T0,
+        status: 'active',
+        rejectReason: null,
+        flags: [],
+        decidedByAccountId: null,
+        decidedAt: null,
+        version: 1,
+      });
+    });
+    confirmed = false; // The seller pays: the platform's tax ruling does not matter.
+    expect(await discountOf(invited, sellerId)).toBe(500n);
+    expect(await discountOf(other, sellerId)).toBe(0n);
+  });
+});
