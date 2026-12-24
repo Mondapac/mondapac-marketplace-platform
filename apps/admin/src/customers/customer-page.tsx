@@ -232,7 +232,7 @@ export function CustomerPage({
       setWallet(
         result.ok
           ? { available: result.body.available, currency: result.body.currency }
-          : // The Market's wallet is switched off: there is no balance to show, and no error.
+          : // The Market's wallet is switched off: the tile says so; it is no error and no zero.
             result.failure.code === 'wallet.disabled'
             ? 'off'
             : 'failed',
@@ -323,7 +323,7 @@ export function CustomerPage({
     keys.has(WALLET_VIEW) && wallet !== null && wallet !== 'failed' && wallet !== 'off'
       ? wallet
       : null;
-  const walletTile = keys.has(WALLET_VIEW) && wallet !== 'off';
+  const walletTile = keys.has(WALLET_VIEW);
 
   const canEdit = keys.has(CUSTOMER_EDIT);
   const pendingEmail = customer.pendingEmailChange ?? null;
@@ -511,11 +511,13 @@ export function CustomerPage({
                   value={
                     wallet === 'failed'
                       ? t('overview.wallet-failed')
-                      : walletShown === null
-                        ? '—'
-                        : formatMinor(walletShown.available, walletShown.currency, locale)
+                      : wallet === 'off'
+                        ? t('overview.wallet-off')
+                        : walletShown === null
+                          ? '—'
+                          : formatMinor(walletShown.available, walletShown.currency, locale)
                   }
-                  muted={wallet === 'failed'}
+                  muted={wallet === 'failed' || wallet === 'off'}
                 />
               ) : null}
               <Tile
@@ -536,13 +538,6 @@ export function CustomerPage({
                 wide={!walletTile}
               />
             </ul>
-            <CustomerGroupsCard
-              accountId={accountId}
-              groups={customer.groups ?? []}
-              keys={keys}
-              csrfToken={csrfToken}
-              onChanged={() => void refresh()}
-            />
             {keys.has(MEMBER_VIEW_PERMISSION) ? (
               <ClubCard
                 accountId={accountId}
@@ -551,6 +546,13 @@ export function CustomerPage({
                 csrfToken={csrfToken}
               />
             ) : null}
+            <CustomerGroupsCard
+              accountId={accountId}
+              groups={customer.groups ?? []}
+              keys={keys}
+              csrfToken={csrfToken}
+              onChanged={() => void refresh()}
+            />
             <CustomerNotes
               accountId={accountId}
               keys={keys}

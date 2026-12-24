@@ -1,4 +1,4 @@
-import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AssistantSellerEntitlement, PhotoStudioEntitlement } from '../domain/entitlements';
 import type { GroupResult } from '../domain/evaluation/conditions';
 import type { SourceKind } from '../domain/evaluation/decide-membership';
@@ -124,6 +124,48 @@ export interface MembershipsFacade {
    * cannot be read.
    */
   programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null>;
+  /**
+   * The buyer programs, and the plan each of these customers (at most 500) is on, as last evaluated.
+   * Rule `permissions [memberships.member.view]`, admins only, with the caller's own context. A
+   * customer without an entry has never been evaluated: say so, do not name a plan.
+   */
+  adminBuyerPlans(
+    context: CallContext,
+    accountIds: readonly Id<'Account'>[],
+  ): Promise<Result<BuyerPlans, { readonly code: string }>>;
+  /**
+   * The accounts of the buyers on a plan, at most `limit`; none for an unknown plan. The same rule
+   * as {@link adminBuyerPlans}.
+   */
+  adminBuyersOnPlan(
+    context: CallContext,
+    planId: Id<'MembershipPlan'>,
+    limit: number,
+  ): Promise<Result<BuyersOnPlan, { readonly code: string }>>;
+}
+
+/** The buyer programs of a Market with the stored plans of the customers asked for. */
+export interface BuyerPlans {
+  readonly programs: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly status: ProgramStatus;
+    /** Every plan of the program, in rank order. */
+    readonly plans: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly members: readonly {
+    readonly accountId: Id<'Account'>;
+    readonly programId: string;
+    /** Null: on no plan of the program. */
+    readonly planId: string | null;
+    readonly paused: boolean;
+  }[];
+}
+
+export interface BuyersOnPlan {
+  readonly accountIds: readonly Id<'Account'>[];
+  /** There are more than the limit asked for. */
+  readonly more: boolean;
 }
 
 /** Who a membership question is about. */

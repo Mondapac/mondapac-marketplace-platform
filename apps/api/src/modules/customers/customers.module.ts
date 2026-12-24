@@ -152,6 +152,7 @@ import {
   CUSTOMER_MANAGEMENT_PEERS,
   type CustomerManagementPeers,
 } from './application/ports/customer-management-peers';
+import { CUSTOMER_STANDING_PEERS } from './application/ports/customer-standing-peers';
 import {
   CUSTOMER_NOTE_CIPHER,
   CUSTOMER_NOTE_REPOSITORY,
@@ -418,6 +419,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
       CLOCK,
       ADMIN_DAY_ZONE,
       CUSTOMER_MANAGEMENT_PEERS,
+      CUSTOMER_STANDING_PEERS,
     ],
     useFactory: (
       gate: UseCaseGate,
@@ -426,7 +428,16 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
       clock: CustomerListDependencies['clock'],
       dayZone: CustomerListDependencies['dayZone'],
       peers: CustomerManagementPeers,
-    ) => new type(gate, { unitOfWork, listReader, clock, dayZone, orders: peers.ordering }),
+      standing: CustomerListDependencies['standing'],
+    ) =>
+      new type(gate, {
+        unitOfWork,
+        listReader,
+        clock,
+        dayZone,
+        orders: peers.ordering,
+        standing,
+      }),
   };
 }
 
@@ -569,6 +580,7 @@ const MANAGEMENT_PORTS: readonly [
   ['consentEventsCheck', CustomerConsentEventsCheck],
   ['adminLimits', ADMIN_ACTION_LIMITS],
   ['securityEvents', SECURITY_EVENTS],
+  ['standing', CUSTOMER_STANDING_PEERS],
 ];
 
 /** The admin's management of customers (phase 2): its ports, plus identity bound at start. */
@@ -885,6 +897,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         STEP_UP_CONSUMER,
         CLOCK,
         ADMIN_DAY_ZONE,
+        CUSTOMER_STANDING_PEERS,
       ],
       useFactory: (
         gate: UseCaseGate,
@@ -895,6 +908,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         stepUp: AdminCustomersExportDependencies['stepUp'],
         clock: AdminCustomersExportDependencies['clock'],
         dayZone: AdminCustomersExportDependencies['dayZone'],
+        standing: AdminCustomersExportDependencies['standing'],
       ) =>
         new AdminCustomersExport(gate, {
           unitOfWork,
@@ -904,6 +918,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           stepUp,
           clock,
           dayZone,
+          standing,
         }),
     },
     {
@@ -985,6 +1000,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SyncCustomerReadModel,
     ReconcileCustomerReadModels,
     CUSTOMER_MANAGEMENT_PEERS,
+    CUSTOMER_STANDING_PEERS,
     INVITATION_PEERS,
     RecordCustomerTimeline,
     CancelEmailChangeOnDeletion,

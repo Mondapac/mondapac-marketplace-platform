@@ -15,10 +15,13 @@ import { CustomersExported } from '../../domain/audit';
 import { CUSTOMER_EXPORT_MAX_ROWS } from '../../domain/customer-list';
 import {
   CUSTOMER_EXPORT_COLUMNS,
+  CUSTOMER_EXPORT_DEFAULT_COLUMNS,
   CUSTOMER_EXPORT_HEADERS,
   exportCell,
+  exportHeader,
   type CustomerExportColumn,
 } from '../customer-export';
+import { resolveStandingFilters, standingOf, type Standing } from '../customer-standing';
 import {
   adminAccountOf,
   invalidField,
@@ -27,6 +30,7 @@ import {
   type ListValidationFailure,
 } from '../customer-list-flow';
 import type { AdminDayZone } from '../ports/admin-day-zone';
+import type { CustomerStandingPeers } from '../ports/customer-standing-peers';
 import type { CustomerListReader } from '../ports/customer-list.reader';
 import { XLSX_CONTENT_TYPE, type SheetWriter } from '../ports/sheet-writer';
 
@@ -44,6 +48,8 @@ export interface AdminCustomersExportDependencies {
   readonly clock: Clock;
   /** The zone the day filters are read in (the admin's, else the Market's). */
   readonly dayZone: AdminDayZone;
+  /** The club plan and the store credit, from their owners. */
+  readonly standing: CustomerStandingPeers;
 }
 
 export interface AdminCustomersExportOutput {
@@ -69,7 +75,9 @@ const OWN_KEYS = new Set(['format', 'columns', 'ids', 'view', 'q', 'filters']);
  * of `customers.customers.export`, spent in the unit that picks the customers and writes the audit
  * row (a refusal commits nothing). The customers are the named `ids` (at most 1000) or what the
  * list's `view`, `q` and `filters` match, at most 10,000 (more is refused whole). `columns` picks
- * the optional columns in the order given; email is always first. The audit row holds the format,
+ * the optional columns in the order given; email is always first. The club level and the store credit
+ * are left out unless asked for: their owners check their own keys, and one that refuses or does not
+ * answer refuses the file before the proof is spent. The audit row holds the format,
  * the count and how the customers were picked, never the search text or a filter value. The answer
  * is a stream of chunks that each read their own page (a read-only unit). CSV: a text cell that a
  * spreadsheet would run as a formula gets a leading quote. XLSX: every cell is a string value.
@@ -119,8 +127,15 @@ export class AdminCustomersExport extends UseCase<
 
     const { deps } = this;
     const { market } = context;
+    const resolved =
+      requestedIds !== null
+        ? selector
+        : await resolveStandingFilters(deps.standing, context, selector.value);
+    if (!resolved.ok) return resolved;
+    const answered = await this.#standingAnswers(context, columns.value);
+    if (!answered.ok) return answered;
     const now = deps.clock.now();
-    const query = { selector: selector.value, now, zone: await deps.dayZone.zoneOf(context) };
+    const query = { selector: resolved.value, now, zone: await deps.dayZone.zoneOf(context) };
 
     const picked = await deps.unitOfWork.run<
       { readonly ids: readonly Id<'Account'>[] },
@@ -169,7 +184,7 @@ export class AdminCustomersExport extends UseCase<
     if (!picked.ok) return picked;
 
     const day = now.toString().slice(0, 10);
-    const rows = this.#rows(context, picked.value.ids, columns.value);
+    const rows = this.#rows(context, picked.value.ids, columns.value, answered.value);
     if (format === 'xlsx') {
       return ok({
         filename: `customers-${day}.xlsx`,
@@ -184,15 +199,26 @@ export class AdminCustomersExport extends UseCase<
     });
   }
 
+  /** What the owners of the asked columns answer this admin; null when none was asked for. */
+  async #standingAnswers(
+    context: CallContext,
+    columns: readonly CustomerExportColumn[],
+  ): Promise<Result<Standing | null, AdminCustomersExportFailure>> {
+    if (!needsStanding(columns)) return ok(null);
+    const standing = await standingOf(this.deps.standing, context, []);
+    return standingProblem(standing, columns) ?? ok(standing);
+  }
+
   /** The rows of the file, a group per page of customers: the header group first. */
   async *#rows(
     context: CallContext,
     ids: readonly Id<'Account'>[],
     columns: readonly CustomerExportColumn[],
+    answered: Standing | null,
   ): AsyncGenerator<readonly (readonly string[])[]> {
     const { deps } = this;
     yield [
-      [CUSTOMER_EXPORT_HEADERS.email, ...columns.map((column) => CUSTOMER_EXPORT_HEADERS[column])],
+      [CUSTOMER_EXPORT_HEADERS.email, ...columns.map((column) => exportHeader(column, answered))],
     ];
     for (let start = 0; start < ids.length; start += CHUNK) {
       const chunk = ids.slice(start, start + CHUNK);
@@ -202,12 +228,37 @@ export class AdminCustomersExport extends UseCase<
         { readOnly: true },
       );
       if (!read.ok) throw new Error('customers.admin-customers-export: the read failed');
+      let standing: Standing | null = null;
+      if (needsStanding(columns)) {
+        standing = await standingOf(deps.standing, context, chunk);
+        // An owner that stopped answering breaks the file off: an empty cell would read as none.
+        if (standingProblem(standing, columns) !== null) {
+          throw new Error('customers.admin-customers-export: the club or the credit read failed');
+        }
+      }
       yield read.value.map((row) => [
         row.email,
-        ...columns.map((column) => exportCell(column, row)),
+        ...columns.map((column) => exportCell(column, row, standing)),
       ]);
     }
   }
+}
+
+const needsStanding = (columns: readonly CustomerExportColumn[]): boolean =>
+  columns.includes('club') || columns.includes('credit');
+
+/** Why an asked column cannot be filled; null when its owner answered. */
+function standingProblem(
+  { club, credit }: Standing,
+  columns: readonly CustomerExportColumn[],
+): Result<never, AdminCustomersExportFailure> | null {
+  const states = [
+    ...(columns.includes('club') ? [club.state] : []),
+    ...(columns.includes('credit') ? [credit.state] : []),
+  ];
+  if (states.includes('hidden')) return err({ code: 'access.denied' });
+  if (states.includes('unavailable')) return err({ code: 'access.unavailable' });
+  return states.includes('off') || states.includes('none') ? invalidField('columns', 'off') : null;
 }
 
 async function* flat(
@@ -228,7 +279,7 @@ async function* csvChunks(
 }
 
 function columnsOf(value: unknown): Result<readonly CustomerExportColumn[], ListValidationFailure> {
-  if (value === undefined) return ok(CUSTOMER_EXPORT_COLUMNS);
+  if (value === undefined) return ok(CUSTOMER_EXPORT_DEFAULT_COLUMNS);
   if (!Array.isArray(value) || value.length > CUSTOMER_EXPORT_COLUMNS.length) {
     return invalidField('columns', 'type');
   }

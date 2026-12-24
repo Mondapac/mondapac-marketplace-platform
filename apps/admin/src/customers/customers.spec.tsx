@@ -285,6 +285,133 @@ describe('CustomersList', () => {
   });
 });
 
+const MEMBERS = 'memberships.member.view';
+const CREDIT = 'wallet.credit.view';
+const GOLD = '0190a000-0000-7000-8000-0000000000c1';
+const CLUB = '0190a000-0000-7000-8000-0000000000c0';
+const programOf = (status: 'on' | 'off' = 'on', id = CLUB, name = 'Mondapac Club') => ({
+  id,
+  name,
+  status,
+  plans: [{ id: GOLD, name: 'Gold' }],
+});
+const goldRow = (over: Partial<CustomerRow> = {}) =>
+  row({
+    clubs: [{ programId: CLUB, plan: { id: GOLD, name: 'Gold' }, paused: false }],
+    creditMinor: '1250',
+    ...over,
+  });
+const standing = (over: Partial<CustomersPage> = {}, rows = [goldRow()]) =>
+  ok({
+    ...page(rows),
+    club: { state: 'shown' as const, programs: [programOf()] },
+    credit: { state: 'shown' as const, currency: 'AUD' },
+    ...over,
+  });
+
+describe('the club level and the wallet balance on the list', () => {
+  const both = [VIEW, MEMBERS, CREDIT];
+  const show = async (answer: ApiResult<unknown>, keys: readonly string[] = both) => {
+    route(answer);
+    render(wrap(<CustomersList {...listProps} permissionKeys={keys} />));
+    await screen.findByRole('link', { name: 'Sara Ahmadi' });
+  };
+
+  it('are two columns, each only for an admin with its own key', async () => {
+    await show(standing());
+    expect(screen.getByRole('columnheader', { name: 'Club level' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Wallet' })).toBeTruthy();
+    expect(screen.getByText('Gold')).toBeTruthy();
+    expect(screen.getByText('$12.50')).toBeTruthy();
+    cleanup();
+    await show(standing(), [VIEW, CREDIT]);
+    expect(screen.queryByRole('columnheader', { name: 'Club level' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Wallet' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Columns/ }));
+    await screen.findByRole('checkbox', { name: 'Wallet' });
+    expect(screen.queryByRole('checkbox', { name: 'Club level' })).toBeNull();
+  });
+
+  it('shows the balance in the currency of the Market', async () => {
+    await show(standing({ credit: { state: 'shown', currency: 'NZD' } }));
+    expect(screen.getByText(/^NZ\D+12\.50$/)).toBeTruthy();
+  });
+
+  it.each([
+    ['wallet off', { credit: { state: 'off', currency: null } }, 'Wallet off'],
+    ['wallet not read', { credit: { state: 'unavailable', currency: null } }, 'Could not be read'],
+  ] as const)('names a balance it does not have, never zero: %s', async (_name, over, text) => {
+    await show(standing(over, [goldRow({ creditMinor: null })]));
+    expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText('$0.00')).toBeNull();
+  });
+
+  it.each([
+    ['none', [], null, 'No club in this market'],
+    ['unavailable', [], null, 'Could not be read'],
+    ['shown', [programOf()], [], 'Not in the club'],
+    ['shown', [programOf('off')], [], 'Club off'],
+    [
+      'shown',
+      [programOf()],
+      [{ programId: CLUB, plan: { id: GOLD, name: 'Gold' }, paused: true }],
+      'Paused',
+    ],
+    ['shown', [programOf()], [{ programId: CLUB, plan: null, paused: false }], 'No level'],
+    [
+      'shown',
+      [programOf(), programOf('on', ID, 'Trade')],
+      [{ programId: CLUB, plan: { id: GOLD, name: 'Gold' }, paused: false }],
+      'Mondapac Club: Gold',
+    ],
+  ] as const)('names the club standing (%s): %#', async (state, programs, clubs, text) => {
+    await show(standing({ club: { state, programs } }, [goldRow({ clubs })]));
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  it('filters by level and by credit, names both on their chips, and removes one', async () => {
+    await show(standing());
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    fireEvent.change(await screen.findByLabelText('Club level'), { target: { value: GOLD } });
+    fireEvent.change(screen.getByLabelText('Wallet balance'), { target: { value: 'yes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() =>
+      expect(listBodies().at(-1)).toMatchObject({ filters: { club: GOLD, credit: true } }),
+    );
+    expect(await screen.findByText('Club level: Gold')).toBeTruthy();
+    expect(screen.getByText('Wallet balance: Has credit')).toBeTruthy();
+    // The chips are drawn while the list is filtered: any filter once broke the page here.
+    fireEvent.click(screen.getByRole('button', { name: /Remove.*Club level: Gold/ }));
+    await waitFor(() => expect(listBodies().at(-1)).toMatchObject({ filters: { credit: true } }));
+    expect(listBodies().at(-1)).not.toMatchObject({ filters: { club: GOLD } });
+  });
+
+  it.each([
+    [refused(403, 'access.denied'), "You don't have access to one of these filters."],
+    [
+      refused(400, 'validation.failed', { fields: [{ path: 'filters.club', code: 'too-broad' }] }),
+      'Too many customers match the club or wallet filter.',
+    ],
+  ])('says what is wrong with a filter the API refuses: %#', async (answer, text) => {
+    await show(standing());
+    fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+    fireEvent.change(await screen.findByLabelText('Club level'), { target: { value: GOLD } });
+    route(answer);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText(new RegExp(text))).toBeTruthy();
+  });
+
+  it('keeps both filters in a saved filter, and drops an unknown value', () => {
+    const query = { ...DEFAULT_QUERY, filters: { club: GOLD, credit: 'no' as const } };
+    const payload = payloadOf(query);
+    expect(payload.filters).toEqual({ club: GOLD, credit: false });
+    expect(queryOfPayload(payload, 25).filters).toEqual(query.filters);
+    expect(
+      queryOfPayload({ v: 1, view: 'all', filters: { club: 'gold', credit: 'x' } }, 25).filters,
+    ).toEqual({});
+  });
+});
+
 const overview = (over: Partial<CustomerOverview> = {}): CustomerOverview => ({
   ...row(),
   firstOrderAt: '2026-10-05T02:30:00.000Z',
@@ -842,7 +969,7 @@ describe('a customer with an open deletion request', () => {
 });
 
 describe('the wallet tile', () => {
-  it('is left out when the Market wallet is switched off', async () => {
+  it('says that the Market wallet is switched off, with no zero and no error', async () => {
     routePage();
     const base = call.getMockImplementation()!;
     call.mockImplementation((method, path, ...rest) =>
@@ -853,7 +980,9 @@ describe('the wallet tile', () => {
     render(wrap(<CustomerPage {...pageProps} permissionKeys={[VIEW, 'wallet.credit.view']} />));
     await screen.findByRole('heading', { name: 'Sara Ahmadi' });
     await act(async () => Promise.resolve());
-    expect(screen.queryByText('Wallet balance')).toBeNull();
+    expect(await screen.findByText('Wallet off')).toBeTruthy();
+    expect(screen.getByText('Wallet balance')).toBeTruthy();
+    expect(screen.queryByText('$0.00')).toBeNull();
     expect(screen.queryByText('Could not be read')).toBeNull();
   });
 });

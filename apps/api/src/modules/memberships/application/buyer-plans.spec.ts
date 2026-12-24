@@ -1,0 +1,107 @@
+import type { Id } from '@mondapac/shared-kernel';
+import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
+import { MembersHarness, testId } from '../../../../test/support/members-harness';
+import { MEMBERSHIPS_MEMBER_VIEW } from '../contracts/permissions';
+import { GrantMember } from './use-cases/grant-member.use-case';
+import { PauseMember } from './use-cases/pause-member.use-case';
+import { ReadBuyerPlans } from './use-cases/read-buyer-plans.use-case';
+import { ReadBuyersOnPlan } from './use-cases/read-buyers-on-plan.use-case';
+
+// What the admin Customers list reads about a page of customers: their stored plans, under the
+// Members key, and the accounts on a plan for its filter.
+
+describe.each([['AU'], ['ZZ']] as const)('the plans of customers in market %s', (code) => {
+  let h: MembersHarness;
+  let plain: Id<'Account'>;
+  let given: Id<'Account'>;
+  let paused: Id<'Account'>;
+
+  beforeEach(async () => {
+    h = new MembersHarness(code);
+    await h.open();
+    plain = await h.member(1);
+    given = await h.member(2);
+    await new GrantMember(h.gate, h.deps).execute(h.admin(), {
+      memberId: given,
+      planId: h.planId('gold'),
+      until: '2026-12-31',
+      reason: 'Goodwill',
+    });
+    paused = await h.member(3);
+    await new PauseMember(h.gate, h.deps).execute(h.admin(), {
+      memberId: paused,
+      programId: h.programId(),
+      paused: true,
+      reason: 'Abuse',
+    });
+  });
+
+  const plansOf = (accountIds: readonly Id<'Account'>[], context = h.admin()) =>
+    new ReadBuyerPlans(h.gate, h.deps).execute(context, { accountIds });
+  const onPlan = (planId: Id<'MembershipPlan'>, limit = 10, context = h.admin()) =>
+    new ReadBuyersOnPlan(h.gate, h.deps).execute(context, { planId, limit });
+
+  it('needs the key of the Members list', () => {
+    for (const useCase of [ReadBuyerPlans, ReadBuyersOnPlan]) {
+      expect(useCase.access.rule).toEqual({
+        kind: 'permissions',
+        allOf: [MEMBERSHIPS_MEMBER_VIEW.key],
+      });
+    }
+  });
+
+  it('answers the plan of each customer asked for, and nothing for one never evaluated', async () => {
+    const stranger = h.customer(9);
+    const read = await plansOf([plain, given, paused, stranger]);
+    if (!read.ok) throw new Error(read.error.code);
+    const programId = h.programId();
+    expect(read.value.members).toHaveLength(3);
+    expect(read.value.members).toEqual(
+      expect.arrayContaining([
+        { accountId: plain, programId, planId: h.planId('bronze'), paused: false },
+        { accountId: given, programId, planId: h.planId('gold'), paused: false },
+        { accountId: paused, programId, planId: null, paused: true },
+      ]),
+    );
+    // Only the buyers' program: the sellers' plans are not a customer's.
+    expect(read.value.programs.map(({ id }) => id)).toEqual([programId]);
+    expect(read.value.programs[0]!.plans.map(({ id }) => id)).toContain(h.planId('gold'));
+    expect(JSON.stringify(read.value)).not.toMatch(/Goodwill|Abuse|x\.test/);
+  });
+
+  it('answers the programs alone for no customers, and refuses more than 500', async () => {
+    expect(await plansOf([])).toMatchObject({ ok: true, value: { members: [] } });
+    const many = Array.from({ length: 501 }, (_, n) => testId<'Account'>(0x5000 + n));
+    expect(await plansOf(many)).toMatchObject({ error: { code: 'batch.too-large', max: 500 } });
+  });
+
+  it('names the accounts on a plan, and says when there are more', async () => {
+    expect(await onPlan(h.planId('gold'))).toMatchObject({
+      value: { accountIds: [given], more: false },
+    });
+    expect(await onPlan(testId<'MembershipPlan'>(0x77))).toMatchObject({
+      value: { accountIds: [], more: false },
+    });
+    const other = await h.member(4);
+    const first = await onPlan(h.planId('bronze'), 1);
+    expect(first).toMatchObject({ value: { more: true } });
+    expect(first.ok && [plain, other]).toContain(first.ok && first.value.accountIds[0]);
+  });
+
+  it('refuses anyone but an admin acting as themselves', async () => {
+    const buyer = testCallContext(
+      h.market,
+      testAuthenticatedActor(h.market, {
+        population: 'customer',
+        accountId: plain,
+        sellerId: null,
+        sessionId: testId<'Session'>(0x61),
+      }),
+      'buyer-plans-abcd',
+    );
+    expect(await plansOf([plain], buyer)).toMatchObject({ error: { code: 'access.denied' } });
+    expect(await onPlan(h.planId('gold'), 10, buyer)).toMatchObject({
+      error: { code: 'access.denied' },
+    });
+  });
+});

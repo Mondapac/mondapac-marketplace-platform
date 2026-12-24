@@ -3,6 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CUSTOMERS_CUSTOMER_VIEW } from '../../contracts/permissions';
 import { CUSTOMER_EXPORT_MAX_ROWS } from '../../domain/customer-list';
+import { resolveStandingFilters } from '../customer-standing';
 import {
   adminAccountOf,
   invalidField,
@@ -58,8 +59,10 @@ export class AdminCustomersIds extends UseCase<
     const selector = selectorOfRequest(input);
     if (!selector.ok) return selector;
     const { deps } = this;
+    const resolved = await resolveStandingFilters(deps.standing, context, selector.value);
+    if (!resolved.ok) return resolved;
     const query = {
-      selector: selector.value,
+      selector: resolved.value,
       now: deps.clock.now(),
       zone: await deps.dayZone.zoneOf(context),
     };

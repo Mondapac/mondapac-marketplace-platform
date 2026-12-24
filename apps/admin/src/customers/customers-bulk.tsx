@@ -44,6 +44,8 @@ const EXPORT_COLUMN: Readonly<Record<OptionalColumn, readonly string[]>> = {
   verified: ['verified'],
   refunds: ['refunds'],
   groups: ['groups'],
+  club: ['club'],
+  credit: ['credit'],
 };
 
 export interface CustomersSelection {

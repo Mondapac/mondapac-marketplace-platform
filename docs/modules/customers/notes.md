@@ -1053,3 +1053,24 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
   `FE-20261219-food-allergy-substitution-guard` (order substitution guard, after DA2 dietFacts),
   `FE-20261219-address-save-seal-under-lock` (the address book still seals before its lock).
   The storefront account page is DA5 PR 2.
+
+## Club level and wallet balance on the admin list (24 Dec 2026)
+
+- `POST customers/admin/list` answers, for each customer on the page, `clubs` (the level in every
+  buyer program, from `memberships`) and `creditMinor` (what the wallet can spend, from `wallet`).
+  Nothing is copied into this module: the owners are asked once per page, through the late-bound
+  peers of `application/ports/customer-standing-peers.ts`.
+- **Unknown is never zero.** `club.state` is shown, hidden (no `memberships.member.view`), none (the
+  Market has no buyer program) or unavailable; `credit.state` is shown, hidden (no
+  `wallet.credit.view`), off (the Market's wallet is off) or unavailable. Only shown carries values.
+  An owner that does not answer never fails the list.
+- **Filters** `club` (a level's id) and `credit` (true or false) fail closed: no key is
+  `access.denied`, wallet off is `validation.failed` with `off`, an owner that fails is
+  `access.unavailable`. The owner names the accounts, the list narrows by their ids. More than 10,000
+  is `too-broad`. The same rule holds for select-all, the export and the bulk change of groups.
+- **Export** columns `club` and `credit` only when the caller asks for them, under the same keys. An
+  owner that stops answering half-way breaks the file off instead of writing an empty value.
+- The admin page leaves the column, the filter and the export column out for an admin without the
+  key. The customer's page has the wallet tile ("Wallet off" when it is) and the Club card.
+- The points balance (Mondapoint, marketing PR 6.6) joins as a third peer, column, filter and tile.
+- Not built (register): `FE-20261224-customers-sort-by-club-and-credit`.

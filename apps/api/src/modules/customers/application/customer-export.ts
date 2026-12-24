@@ -1,4 +1,5 @@
 import type { CustomerListRow } from '../domain/customer-list';
+import type { Standing } from './customer-standing';
 
 // The file of the Customers export: pure text functions, no I/O.
 
@@ -14,7 +15,15 @@ export const CUSTOMER_EXPORT_COLUMNS = [
   'currency',
   'refunds',
   'groups',
+  'club',
+  'credit',
 ] as const;
+/** Owned by memberships and wallet: in the file only when asked for, and under their keys. */
+export const CUSTOMER_EXPORT_STANDING_COLUMNS = ['club', 'credit'] as const;
+/** The file of a request that names no columns. */
+export const CUSTOMER_EXPORT_DEFAULT_COLUMNS = CUSTOMER_EXPORT_COLUMNS.filter(
+  (column) => !(CUSTOMER_EXPORT_STANDING_COLUMNS as readonly string[]).includes(column),
+);
 export type CustomerExportColumn = (typeof CUSTOMER_EXPORT_COLUMNS)[number];
 
 export const CUSTOMER_EXPORT_HEADERS: Readonly<Record<CustomerExportColumn | 'email', string>> =
@@ -30,9 +39,32 @@ export const CUSTOMER_EXPORT_HEADERS: Readonly<Record<CustomerExportColumn | 'em
     currency: 'Currency',
     refunds: 'Refunds',
     groups: 'Groups',
+    club: 'Club level',
+    credit: 'Wallet balance (minor units)',
   });
 
-export function exportCell(column: CustomerExportColumn, row: CustomerListRow): string {
+/** The plans by name; a paused customer and one in no plan are said to be so. */
+function clubCell(standing: Standing, accountId: string): string {
+  const { clubs } = standing.of(accountId);
+  if (clubs === null) return '';
+  if (clubs.length === 0) return 'Not in the club';
+  return clubs
+    .map(({ plan, paused }) => (paused ? 'Paused' : (plan?.name ?? 'No level')))
+    .join('; ');
+}
+
+/** The header of a column; the wallet's names its currency, which a row without orders does not. */
+export const exportHeader = (column: CustomerExportColumn, standing: Standing | null): string =>
+  column === 'credit' && standing?.credit.currency != null
+    ? `Wallet balance (${standing.credit.currency}, minor units)`
+    : CUSTOMER_EXPORT_HEADERS[column];
+
+/** `standing` is there when a club or credit column was asked for. */
+export function exportCell(
+  column: CustomerExportColumn,
+  row: CustomerListRow,
+  standing: Standing | null,
+): string {
   switch (column) {
     case 'name':
       return row.displayName ?? '';
@@ -54,5 +86,9 @@ export function exportCell(column: CustomerExportColumn, row: CustomerListRow): 
       return String(row.refundCount);
     case 'groups':
       return row.groups.map((group) => group.name).join('; ');
+    case 'club':
+      return standing === null ? '' : clubCell(standing, row.accountId);
+    case 'credit':
+      return standing?.of(row.accountId).creditMinor ?? '';
   }
 }

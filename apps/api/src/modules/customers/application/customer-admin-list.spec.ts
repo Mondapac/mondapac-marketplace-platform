@@ -19,6 +19,7 @@ import type { CustomerListRow } from '../domain/customer-list';
 import type { CustomerListDependencies } from './customer-list-flow';
 import type { SheetWriter } from './ports/sheet-writer';
 import { ActorOrMarketDayZone } from '../infrastructure/actor-or-market-day-zone';
+import { FakeStandingPeers } from './testing/fake-standing-peers';
 import { InMemoryCustomerList } from './testing/in-memory-customer-list';
 import { MemoryAccountDeletionRequests } from './testing/in-memory-account-deletion';
 import { InMemoryCustomerTimeline } from './testing/in-memory-customer-management';
@@ -151,7 +152,15 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
         );
       },
     };
-    const listDeps: CustomerListDependencies = { unitOfWork, listReader, clock, dayZone, orders };
+    const standing = new FakeStandingPeers();
+    const listDeps: CustomerListDependencies = {
+      unitOfWork,
+      listReader,
+      clock,
+      dayZone,
+      orders,
+      standing,
+    };
     const timeline = new InMemoryCustomerTimeline(listReader);
     // Completed deletions (the erasure ran), by Market and account: the tombstone's source.
     const erased = new Map<string, Temporal.Instant>();
@@ -211,7 +220,9 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
         stepUp: consumer,
         clock,
         dayZone,
+        standing,
       }),
+      standing,
       ownZone,
       erased,
       pendingEmail,
@@ -230,6 +241,13 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
     };
   }
 
+  const textOf = async (chunks: AsyncIterable<string | Uint8Array>): Promise<string> => {
+    let text = '';
+    for await (const chunk of chunks) {
+      text += typeof chunk === 'string' ? chunk : new TextDecoder().decode(chunk);
+    }
+    return text;
+  };
   const failure = (result: Result<unknown, { code: string }>) =>
     result.ok ? 'ok' : result.error.code;
   const emails = (result: Result<{ items: readonly { email: string }[] }, unknown>) =>
@@ -777,6 +795,206 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
         expect(result.error.fields[0]?.path).toBe(path);
       }
       expect(t.spent).toEqual([]);
+    });
+  });
+
+  describe('the club level and the wallet balance', () => {
+    const GOLD = '01990000-0000-7000-8000-00000000901d';
+    const CLUB = '01990000-0000-7000-8000-0000000c10b0';
+    const both = [VIEW, EXPORT];
+
+    /** Bilal is on Gold with 12.50, Carim is paused with nothing; the others are unknown to both. */
+    function standingSeeded() {
+      const t = seeded();
+      const of = (name: string) =>
+        t.listReader.rowsOf.get(market.marketId)!.find((entry) => entry.email.startsWith(name))!
+          .accountId;
+      t.standing.programs = [
+        { id: CLUB, name: 'Club', status: 'on', plans: [{ id: GOLD, name: 'Gold' }] },
+      ];
+      const key = (name: string) => `${market.marketId}:${of(name)}`;
+      t.standing.plans.set(key('bilal'), { programId: CLUB, planId: GOLD, paused: false });
+      t.standing.plans.set(key('carim'), { programId: CLUB, planId: null, paused: true });
+      t.standing.credits.set(key('bilal'), 1250n);
+      t.standing.credits.set(key('carim'), 0n);
+      // Another Market's member with credit never shows here.
+      const foreign = t.listReader.rowsOf.get(otherMarket.marketId)![0]!.accountId;
+      t.standing.plans.set(`${otherMarket.marketId}:${foreign}`, {
+        programId: CLUB,
+        planId: GOLD,
+        paused: false,
+      });
+      t.standing.credits.set(`${otherMarket.marketId}:${foreign}`, 99n);
+      return t;
+    }
+    const page = async (t: ReturnType<typeof seeded>, input: object = {}) => {
+      const result = await t.list.execute(t.as(person([VIEW])), { page: 1, ...input });
+      if (!result.ok) throw new Error(result.error.code);
+      return result.value;
+    };
+    const standingOfRow = (view: Awaited<ReturnType<typeof page>>, name: string) => {
+      const { clubs, creditMinor } = view.items.find((item) => item.email.startsWith(name))!;
+      return { clubs, creditMinor };
+    };
+
+    it('names the level and the balance of each row, asked for once a page', async () => {
+      const t = standingSeeded();
+      const view = await page(t);
+      expect(view.club).toEqual({ state: 'shown', programs: t.standing.programs });
+      expect(view.credit).toEqual({ state: 'shown', currency: 'AUD' });
+      expect(standingOfRow(view, 'bilal')).toEqual({
+        clubs: [{ programId: CLUB, plan: { id: GOLD, name: 'Gold' }, paused: false }],
+        creditMinor: '1250',
+      });
+      expect(standingOfRow(view, 'carim')).toEqual({
+        clubs: [{ programId: CLUB, plan: null, paused: true }],
+        creditMinor: '0',
+      });
+      expect(standingOfRow(view, 'amina')).toEqual({ clubs: [], creditMinor: '0' });
+      expect(t.standing.asked).toEqual([4]);
+    });
+
+    it.each([
+      ['access.denied', 'access.denied', 'hidden', 'hidden'],
+      ['memberships.unavailable', 'wallet.disabled', 'unavailable', 'off'],
+      ['access.unavailable', 'wallet.unavailable', 'unavailable', 'unavailable'],
+    ])('keeps the list when the owners answer %s and %s, never as a zero', async (...given) => {
+      const [club, credit, clubState, creditState] = given;
+      const t = standingSeeded();
+      t.standing.refuse.club = club;
+      t.standing.refuse.credit = credit;
+      const view = await page(t);
+      expect(view.items).toHaveLength(4);
+      expect(view.club).toEqual({ state: clubState, programs: [] });
+      expect(view.credit).toEqual({ state: creditState, currency: null });
+      expect(standingOfRow(view, 'bilal')).toEqual({ clubs: null, creditMinor: null });
+    });
+
+    it('keeps the list when an owner throws, and says when the Market has no club', async () => {
+      const t = standingSeeded();
+      t.standing.broken = true;
+      expect(await page(t)).toMatchObject({
+        club: { state: 'unavailable' },
+        credit: { state: 'unavailable' },
+      });
+      t.standing.broken = false;
+      t.standing.programs = [];
+      const view = await page(t);
+      expect(view.club.state).toBe('none');
+      expect(standingOfRow(view, 'bilal').clubs).toBeNull();
+    });
+
+    it('filters by level and by balance, alone, together and with an order number', async () => {
+      const t = standingSeeded();
+      const names = async (input: object) =>
+        (await page(t, input)).items.map((item) => item.email.split('@')[0]);
+      expect(await names({ filters: { club: GOLD } })).toEqual(['bilal']);
+      expect(await names({ filters: { club: CLUB } })).toEqual([]);
+      expect(await names({ filters: { credit: true } })).toEqual(['bilal']);
+      expect(await names({ filters: { credit: false } })).toEqual(['amina', '=cmd', 'carim']);
+      expect(await names({ filters: { club: GOLD, credit: false } })).toEqual([]);
+      expect(await names({ filters: { club: GOLD, credit: true } })).toEqual(['bilal']);
+      const amina = t.listReader.rowsOf.get(market.marketId)![0]!.accountId;
+      t.placed.set(`${market.marketId}:order-1`, amina);
+      expect(await names({ filters: { credit: true }, orderNumber: 'order-1' })).toEqual([]);
+      expect(await names({ filters: { credit: false }, orderNumber: 'order-1' })).toEqual([
+        'amina',
+      ]);
+    });
+
+    it('applies both filters to select all matching and to the export', async () => {
+      const t = standingSeeded();
+      const bilal = t.listReader.rowsOf.get(market.marketId)![1]!.accountId;
+      const found = await t.idsOf.execute(t.as(person([VIEW])), {
+        filters: { club: GOLD, credit: true },
+      });
+      expect(found.ok && found.value).toEqual({ ids: [bilal], total: 1 });
+      const file = await t.export.execute(t.as(person(both)), {
+        columns: ['name'],
+        filters: { credit: true },
+      });
+      if (!file.ok) throw new Error(file.error.code);
+      expect(await textOf(file.value.chunks)).toBe(
+        '\uFEFFEmail,Name\r\nbilal@example.test,Bilal Khan\r\n',
+      );
+    });
+
+    it('refuses a filter the admin may not use, that is off, broken or too broad', async () => {
+      const t = standingSeeded();
+      const reads = (filters: object) => [
+        t.list.execute(t.as(person([VIEW])), { page: 1, filters }),
+        t.idsOf.execute(t.as(person([VIEW])), { filters }),
+        t.export.execute(t.as(person(both)), { filters }),
+      ];
+      const errors = async (filters: object) =>
+        (await Promise.all(reads(filters))).map((result) => (result.ok ? 'ok' : result.error));
+      const three = (error: object) => [error, error, error];
+      const problem = (path: string, code: string) =>
+        three({ code: 'validation.failed', fields: [{ path, code }] });
+      t.standing.more = true;
+      expect(await errors({ club: GOLD })).toEqual(problem('filters.club', 'too-broad'));
+      expect(await errors({ credit: false })).toEqual(problem('filters.credit', 'too-broad'));
+      t.standing.refuse.club = 'access.denied';
+      t.standing.refuse.credit = 'wallet.disabled';
+      expect(await errors({ club: GOLD })).toEqual(three({ code: 'access.denied' }));
+      expect(await errors({ credit: true })).toEqual(problem('filters.credit', 'off'));
+      t.standing.refuse.club = 'memberships.unavailable';
+      expect(await errors({ club: GOLD })).toEqual(three({ code: 'access.unavailable' }));
+      expect(await errors({ club: 'gold' })).toEqual(problem('filters.club', 'format'));
+      expect(await errors({ credit: 'some' })).toEqual(problem('filters.credit', 'value'));
+      expect(t.spent).toEqual([]);
+    });
+
+    it('exports the two columns when asked for, and leaves them out otherwise', async () => {
+      const t = standingSeeded();
+      const file = await t.export.execute(t.as(person(both)), { columns: ['club', 'credit'] });
+      if (!file.ok) throw new Error(file.error.code);
+      expect((await textOf(file.value.chunks)).split('\r\n').slice(0, 5)).toEqual([
+        '\uFEFFEmail,Club level,"Wallet balance (AUD, minor units)"',
+        'amina@example.test,Not in the club,0',
+        'bilal@example.test,Gold,1250',
+        'carim@example.test,Paused,0',
+        "'=cmd@example.test,Not in the club,0",
+      ]);
+      const plain = await t.export.execute(t.as(person(both)), {});
+      if (!plain.ok) throw new Error(plain.error.code);
+      const [header] = (await textOf(plain.value.chunks)).split('\r\n');
+      expect(header).toMatch(/,Groups$/);
+    });
+
+    it.each([
+      [{ columns: ['club'] }, { club: 'access.denied' }, 'access.denied'],
+      [{ columns: ['credit'] }, { credit: 'access.denied' }, 'access.denied'],
+      [{ columns: ['credit'] }, { credit: 'wallet.disabled' }, 'validation.failed'],
+      [{ columns: ['club'] }, { club: 'memberships.unavailable' }, 'access.unavailable'],
+    ])('refuses the export of %j before the proof when the owner says %j', async (...given) => {
+      const [input, refusal, code_] = given;
+      const t = standingSeeded();
+      Object.assign(t.standing.refuse, refusal);
+      expect(failure(await t.export.execute(t.as(person(both)), input))).toBe(code_);
+      expect(t.spent).toEqual([]);
+      expect(t.audits).toEqual([]);
+    });
+
+    it('breaks the file off when the owner stops answering, instead of leaving cells empty', async () => {
+      const t = standingSeeded();
+      const file = await t.export.execute(t.as(person(both)), { columns: ['credit'] });
+      if (!file.ok) throw new Error(file.error.code);
+      t.standing.refuse.credit = 'access.denied';
+      await expect(textOf(file.value.chunks)).rejects.toThrow('read failed');
+    });
+
+    it('keeps both in a saved filter', async () => {
+      const t = standingSeeded();
+      const made = await t.filters.create.execute(t.as(person([VIEW])), {
+        listKey: LIST,
+        name: 'Gold with credit',
+        visibility: 'me',
+        payload: { v: 1, view: 'all', filters: { club: GOLD, credit: true } },
+      });
+      expect(made.ok && made.value).toMatchObject({
+        payload: { filters: { club: GOLD, credit: true } },
+      });
     });
   });
 

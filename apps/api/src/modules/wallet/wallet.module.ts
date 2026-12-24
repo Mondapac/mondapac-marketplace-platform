@@ -27,6 +27,8 @@ import { WALLET_POLICY } from './application/ports/wallet-policy';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
 import { ApproveAdminCredit } from './application/use-cases/approve-admin-credit.use-case';
 import { AdminBalanceOf } from './application/use-cases/admin-balance-of.use-case';
+import { AdminCustomerCreditsOf } from './application/use-cases/admin-customer-credits-of.use-case';
+import { AdminCustomersWithCreditOf } from './application/use-cases/admin-customers-with-credit-of.use-case';
 import { BalanceOf } from './application/use-cases/balance-of.use-case';
 import { CaptureHold } from './application/use-cases/capture-hold.use-case';
 import { CreditApproveProbe } from './application/use-cases/credit-approve-probe.use-case';
@@ -178,6 +180,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       BalanceOf,
       OwnBalanceOf,
       AdminBalanceOf,
+      AdminCustomerCreditsOf,
+      AdminCustomersWithCreditOf,
       ExpireWalletCredit,
       ViewMyWallet,
       ViewMyHistory,
@@ -210,6 +214,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         OwnBalanceOf,
         AdminBalanceOf,
         ClawBackCredit,
+        AdminCustomerCreditsOf,
+        AdminCustomersWithCreditOf,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -220,6 +226,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         ownBalance: OwnBalanceOf,
         adminBalance: AdminBalanceOf,
         clawBack: ClawBackCredit,
+        customerCredits: AdminCustomerCreditsOf,
+        withCredit: AdminCustomersWithCreditOf,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -230,6 +238,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           ownBalance,
           adminBalance,
           clawBack,
+          customerCredits,
+          withCredit,
         ),
     },
     registerJobsFrom(

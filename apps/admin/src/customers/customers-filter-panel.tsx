@@ -38,6 +38,8 @@ const draftOf = (filters: Filters, currency: string | null): Draft => ({
     filters.spentMax === undefined || currency === null ? '' : majorOf(filters.spentMax, currency),
   group: filters.group ?? '',
   follows: filters.follows ?? '',
+  club: filters.club ?? '',
+  credit: filters.credit ?? '',
 });
 
 /**
@@ -51,6 +53,8 @@ export function CustomersFilterPanel({
   filters,
   currency,
   groups = null,
+  levels = null,
+  credit = false,
   orderNumber,
   onApplyOrderNumber,
   seller,
@@ -79,6 +83,10 @@ export function CustomersFilterPanel({
    * read, or a group page, whose group is fixed). A group already set is kept.
    */
   readonly groups?: readonly GroupRef[] | null;
+  /** The club levels to choose from; null leaves the filter out (no access, or not read). */
+  readonly levels?: readonly { readonly id: string; readonly name: string }[] | null;
+  /** The Wallet balance filter shows: the admin may see balances and the wallet is on. */
+  readonly credit?: boolean;
   readonly onApply: (filters: Filters) => void;
   readonly close: () => void;
 }) {
@@ -107,6 +115,11 @@ export function CustomersFilterPanel({
     if (groups === null) {
       if (filters.group !== undefined) next['group'] = filters.group;
     } else if (draft.group !== '') next['group'] = draft.group;
+    // A filter whose field is not shown (a saved filter set it) is kept as it is.
+    const level = levels === null ? filters.club : draft.club;
+    if (level !== undefined && level !== '') next['club'] = level;
+    const balance = credit ? draft.credit : filters.credit;
+    if (balance !== undefined && balance !== '') next['credit'] = balance;
     for (const key of ['joinedFrom', 'joinedTo', 'lastOrderFrom', 'lastOrderTo'] as const) {
       const value = draft[key].trim();
       if (value === '') continue;
@@ -228,6 +241,27 @@ export function CustomersFilterPanel({
             onChange={(event) => set('group', event.target.value)}
           />
         )}
+        {levels === null || levels.length === 0 ? null : (
+          <Select
+            label={t('name.club')}
+            value={draft.club}
+            placeholder={t('any')}
+            options={levels.map((level) => ({ value: level.id, label: level.name }))}
+            onChange={(event) => set('club', event.target.value)}
+          />
+        )}
+        {credit ? (
+          <Select
+            label={t('name.credit')}
+            value={draft.credit}
+            placeholder={t('any')}
+            options={[
+              { value: 'yes', label: t('credit.yes') },
+              { value: 'no', label: t('credit.no') },
+            ]}
+            onChange={(event) => set('credit', event.target.value)}
+          />
+        ) : null}
       </div>
       {seller === undefined ? null : (
         <SellerPicker
