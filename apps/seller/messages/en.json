@@ -7413,7 +7413,7 @@
         "about": "Your discounts: which run now, which wait for approval, how often they were used and what is left of their budget.",
         "good": [
           "You pay for these discounts: they come out of what you receive.",
-          "Buyers see a discount in the cart only.",
+          "A sale on your products shows on product cards and product pages. A code, an offer for several items, a discount on the cart and a sale with a limit per customer or a maximum discount show in the cart.",
           "Mondapac paused a discount? Only Mondapac can resume it."
         ],
         "related": [
@@ -8619,8 +8619,7 @@
       "summary": {
         "title": "Summary",
         "empty": "Fill in the discount to see it in plain words.",
-        "pays": "You pay for this discount: it comes out of what you receive.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "pays": "You pay for this discount: it comes out of what you receive."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create discount",

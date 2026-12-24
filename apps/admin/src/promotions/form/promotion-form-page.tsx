@@ -657,7 +657,6 @@ export function PromotionFormPage({
                 />
               </>
             )}
-            <p className="text-sm text-fg-muted">{tf('summary.cart-only')}</p>
           </Card>
           <TryCart
             form={form}
