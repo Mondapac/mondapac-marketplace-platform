@@ -171,7 +171,7 @@ describe('one choice', () => {
 
   it('is a labelled dropdown when the admin chose one', () => {
     show(PACKS, [{ ...SIZE, displayStyle: 'dropdown' }]);
-    const select = box().getByRole('combobox', { name: 'Size' }) as HTMLSelectElement;
+    const select = box().getByRole<HTMLSelectElement>('combobox', { name: 'Size' });
     expect([...select.options].map((o) => [o.text, o.disabled])).toEqual([
       ['Small', false],
       ['Medium (Out of stock)', true],
