@@ -114,7 +114,9 @@ export async function quoteDraft(
   const { cart, usage } = read.value;
 
   const found: BatchCodeRecord | null =
-    record.type === 'BATCH_CODE' ? { promotionId: record.id, usedAt: null } : null;
+    record.type === 'BATCH_CODE'
+      ? { promotionId: record.id, maxUses: 1, maxUsesPerAccount: 1, uses: 0 }
+      : null;
   const records = [
     // The saved version of the draft, and a live promotion with the same code, make way for it.
     ...cart.records.filter(
