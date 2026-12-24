@@ -251,7 +251,16 @@ export function PromotionFormPage({
         { value: 'FIXED', label: t('reward-kind.FIXED') },
       ]}
       onChange={(next) =>
-        setForm((current) => ({ ...current, kind: next === 'FIXED' ? 'FIXED' : 'PERCENT' }))
+        // The steps keep their carts, not their discounts: 10% must not turn into 10 dollars.
+        setForm((current) =>
+          current.kind === next
+            ? current
+            : {
+                ...current,
+                kind: next === 'FIXED' ? 'FIXED' : 'PERCENT',
+                tiers: current.tiers.map((row) => ({ ...row, value: '' })),
+              },
+        )
       }
     />
   );
@@ -470,6 +479,7 @@ export function PromotionFormPage({
               <StorePickerField
                 csrfToken={csrfToken}
                 label={tf('sellers.label')}
+                addLabel={tf('sellers.add')}
                 help={tf(type === 'CO_FUNDED_CAMPAIGN' ? 'sellers.help-campaign' : 'sellers.help')}
                 error={errorOf('sellerIds')}
                 ids={form.sellerIds}

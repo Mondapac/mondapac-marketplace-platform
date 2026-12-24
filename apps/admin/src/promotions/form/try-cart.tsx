@@ -100,7 +100,11 @@ export function TryCart({
     price: amountError(price, true),
     quantity: /^[1-9][0-9]{0,3}$/u.test(quantity.trim()) ? undefined : t('error.quantity'),
     other: limited ? amountError(other, false) : undefined,
-    delivery: amountError(delivery, false),
+    // Without a fee there is no delivery to make cheaper.
+    delivery:
+      form.type === 'FREE_SHIPPING' && !minor(delivery).ok
+        ? t('error.delivery', { example: exampleAmount(currency) })
+        : amountError(delivery, false),
   };
 
   async function run() {
@@ -133,14 +137,15 @@ export function TryCart({
           line('goods', price, Number(quantity), true),
           ...(limited && other.trim() !== '' ? [line('other', other, 1, false)] : []),
         ],
-        ...(fee.ok
+        // The zone of the address travels with the delivery, so a promotion with zones always gets one.
+        ...(fee.ok || zones.length > 0
           ? {
               shipping: [
                 {
                   id: 'delivery',
                   sellerId: form.sellerIds[0] ?? OTHER_STORE,
                   zoneCode: (inZone === 'yes' ? zones[0] : undefined) ?? OTHER_ZONE,
-                  amountMinor: fee.minor,
+                  amountMinor: fee.ok ? fee.minor : '0',
                 },
               ],
             }

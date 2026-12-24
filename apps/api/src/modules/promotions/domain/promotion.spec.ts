@@ -1038,10 +1038,14 @@ describe('a claim on the whole marketplace', () => {
     'All products',
     'The whole shop',
     'تخفیف همه محصولات',
+    'همه\u200cی محصولات',
+    'همه\u0654 محصولات',
+    'هم\u06c0 محصولات',
+    'تخفیف کل سایت',
     'خصم على كل المنتجات',
   ])('is read in "%s"', (text) => expect(promisesWholeSite(text)).toBe(true));
 
-  it.each(['Small items', 'Ramadan week', 'HALLSTORE', 'Cinder shops', 'Spring sale'])(
+  it.each(['Small items', 'Ramadan week', 'HALLSTORE', 'Cinder shops', 'Spring sale', 'شکل سایت'])(
     'is not read in "%s"',
     (text) => expect(promisesWholeSite(text)).toBe(false),
   );

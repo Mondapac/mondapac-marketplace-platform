@@ -18,7 +18,13 @@ import { GenerateCodesDialog } from '../generate-codes.tsx';
 import type { PromotionDetail } from '../types.ts';
 import { NewPromotion } from './new-promotion.tsx';
 import { PromotionFormPage } from './promotion-form-page.tsx';
-import { emptyForm, formOf, type FormOptions, type FormType } from './promotion-form.ts';
+import {
+  emptyForm,
+  formOf,
+  type FormOptions,
+  type FormType,
+  type PromotionForm,
+} from './promotion-form.ts';
 
 const call = vi.mocked(callApi);
 const NOW = '2026-11-02T00:00:00Z';
@@ -207,6 +213,22 @@ describe('the form', () => {
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/promotions/${ID}?tab=codes`));
   });
 
+  it('empties the discounts of the steps when the kind changes', () => {
+    page('TIERED_CART');
+    const first = () => within(screen.getByRole('group', { name: 'Step 1' }));
+    const type = (name: string, value: string) =>
+      fireEvent.change(first().getByRole('textbox', { name }), { target: { value } });
+    type('Cart from (AUD)', '50');
+    type('Percentage off (%)', '10');
+    fireEvent.click(screen.getByText('Fixed amount'));
+    expect(first().getByRole<HTMLInputElement>('textbox', { name: 'Amount off (AUD)' }).value).toBe(
+      '',
+    );
+    expect(first().getByRole<HTMLInputElement>('textbox', { name: 'Cart from (AUD)' }).value).toBe(
+      '50',
+    );
+  });
+
   it('asks before a step of a tiered cart is removed', async () => {
     page('TIERED_CART');
     press('Add a step');
@@ -277,6 +299,43 @@ describe('the test cart', () => {
     fill('Percentage off (%)', '20');
     expect(screen.queryByText('$16.00')).toBeNull();
     expect(screen.getByText('The promotion or the cart changed. Try it again.')).toBeTruthy();
+  });
+
+  const zoned = (patch: Partial<PromotionForm>, type: FormType) =>
+    wrap(
+      <PromotionFormPage
+        initial={{ ...emptyForm(type, OPTIONS, NOW), percent: '15', budget: '500', ...patch }}
+        saved={null}
+        options={OPTIONS}
+        gates={{ products: false, sellers: false, customers: false }}
+        csrfToken="csrf-1"
+      />,
+    );
+
+  it('sends the zone of the address also with no delivery fee', async () => {
+    answer(ok(quote));
+    zoned({ segment: 'DELIVERY_ZONE', zones: ['BNE-1'] }, 'CUSTOMER_GROUP');
+    press('Try this cart');
+    expect(await screen.findByText('$16.00')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Delivery address' }), {
+      target: { value: 'no' },
+    });
+    press('Try this cart');
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[0]?.[2]).toMatchObject({ shipping: [{ zoneCode: 'BNE-1', amountMinor: '0' }] });
+    expect(sent()[1]?.[2]).toMatchObject({ shipping: [{ zoneCode: 'other-zone' }] });
+  });
+
+  it('asks for a delivery fee before free delivery is tried', async () => {
+    answer(ok(quote));
+    zoned({ minSpend: '50' }, 'FREE_SHIPPING');
+    press('Try this cart');
+    expect(screen.getByText(/Enter a delivery fee to try this promotion/)).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fill('Delivery fee (AUD)', '9.50');
+    press('Try this cart');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({ shipping: [{ amountMinor: '950' }] });
   });
 
   it('asks for the promotion’s own fields first', () => {

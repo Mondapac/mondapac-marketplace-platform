@@ -194,7 +194,8 @@ const WHOLE_SITE_WORDS: readonly RegExp[] = [
   /(?:entire|whole)[\s_-]*(?:site|store|shop|marketplace)/u,
   /(?<![a-z])(?:all|every)[\s_-]*(?:products?|items?|things?|stores?|shops?|sellers?)/u,
   /everything/u,
-  /(?:همه|تمام)\s*(?:ی\s*)?(?:محصولات|کالاها|فروشگاه|سایت)/u,
+  // Escaped: the space in "همه ی" is often a zero-width non-joiner (200C), the ezafe a hamza (0654).
+  /(?<!\p{L})(?:هم[هۀ]|تمام|[کك]ل)\u0654?[\s\u200c]*(?:[یي][\s\u200c]*)?(?:محصولات|[کك]الاها|فروشگاه|سا[یي]ت)/u,
   /(?:جميع|كل)\s*(?:المنتجات|المتجر|الموقع)/u,
 ];
 

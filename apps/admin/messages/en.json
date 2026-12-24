@@ -34503,6 +34503,7 @@
       "sellers": {
         "label": "Sellers",
         "help": "Leave empty for all sellers.",
+        "add": "Add sellers…",
         "help-campaign": "Only these sellers may join. Leave empty to let every seller join.",
         "no-access": "{count, plural, =0 {All sellers. You need access to sellers to choose some.} one {# chosen seller. You need access to sellers to change it.} other {# chosen sellers. You need access to sellers to change them.}}"
       },
@@ -34610,6 +34611,7 @@
       "commission": "The discount is limited to Mondapac’s commission, taken here as the market’s standard {rate}. Real carts use each seller’s own rate.",
       "error": {
         "amount": "Enter an amount such as {example}.",
+        "delivery": "Enter a delivery fee to try this promotion, such as {example}.",
         "quantity": "Enter a whole number from 1 to 9999."
       },
       "problem": {
