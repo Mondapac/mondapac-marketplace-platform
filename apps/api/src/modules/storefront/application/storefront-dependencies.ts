@@ -30,6 +30,7 @@ import type { PopupOffers } from './ports/popup-offers';
 import type { SiteOfferSource } from './ports/site-offers';
 import type { PopupTerms } from './ports/popup-terms';
 import type { PopupRepository } from './ports/popup.repository';
+import type { PopupSettingsStore } from './ports/popup-settings.store';
 import type { ShowcaseClaimTerms } from './ports/showcase-claim-terms';
 import type { ShowcaseRepository } from './ports/showcase.repository';
 import type { SiteBlockedWords } from './ports/site-blocked-words';
@@ -261,6 +262,19 @@ export type SliderUpkeepDependencies = Pick<
   | 'slideImages'
   | 'zones'
 >;
+
+/** What the popup settings use cases need (popup upgrade PR 2.4). */
+export interface PopupSettingsDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock'
+> {
+  readonly popupSettings: PopupSettingsStore;
+}
+
+/** What the buyer's read of the popups needs: the popups, and the Market's popup settings. */
+export interface PublishedPopupDependencies extends StorefrontDependencies {
+  readonly popupSettings: PopupSettingsStore;
+}
 
 /** What the site search settings use cases need (Settings › Storefront › Site search). */
 export interface SearchSettingsDependencies extends Pick<

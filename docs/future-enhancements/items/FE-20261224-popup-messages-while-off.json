@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-messages-while-off",
+  "area": "storefront",
+  "title": "Popup messages while popups are turned off",
+  "desc": "The approve, resume and bulk dialogs and their done messages say buyers see the popup within a minute. While popups are off in Popups > Settings that is not true: say 'after popups are turned on', and show the same warning in the editor as above the list.",
+  "src": "Popup upgrade PR 2.4, 24 Dec 2026; docs/modules/storefront/storefront.md",
+  "date": "2026-12-24",
+  "trig": "With the next popup upgrade PR that touches the editor dialogs (phase 3)",
+  "prio": "پایین",
+  "status": "موکول"
+}

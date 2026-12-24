@@ -13,7 +13,12 @@ import { MemoryObjectStore } from '../../../../platform/storage/disk-object-stor
 import type { SlideImageProcessor } from '../ports/slide-image-processor';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 import { MemorySlideImageStore } from './memory-slide-image-store';
-import { readSlideImage, uploadSlideImage } from './slide-image-flow';
+import {
+  listSlideImages,
+  readSlideImage,
+  SLIDE_IMAGES_PER_PAGE,
+  uploadSlideImage,
+} from './slide-image-flow';
 
 // The slide image library flow (F9) on both Market fixtures, with a fake picture processor.
 
@@ -243,6 +248,42 @@ describe.each([
     expect(
       await readSlideImage(deps, anonymous, { imageId: result.value.imageId, size: 'mobile' }),
     ).toEqual(notFound);
+  });
+
+  it('lists the pictures of this Market, newest first, a page at a time', async () => {
+    const ids: string[] = [];
+    for (let n = 0; n < SLIDE_IMAGES_PER_PAGE + 1; n += 1) {
+      const sent = await upload({ desktop: b64('wide') });
+      if (!sent.ok) throw new Error('refused');
+      ids.unshift(sent.value.imageId);
+    }
+    await upload({ desktop: b64('wide') }, contextIn(other));
+    const first = await listSlideImages(deps, contextIn(market), { query: {} });
+    if (!first.ok) throw new Error('refused');
+    expect(first.value.items.map(({ imageId }) => imageId)).toEqual(ids.slice(0, -1));
+    expect(first.value.items[0]).toMatchObject({ hasMobile: false, width: 1920, createdAt: T0 });
+    expect(first.value.nextBefore).toBe(ids.at(-2));
+    const rest = await listSlideImages(deps, contextIn(market), {
+      query: { before: first.value.nextBefore },
+    });
+    if (!rest.ok) throw new Error('refused');
+    expect(rest.value.items.map(({ imageId }) => imageId)).toEqual(ids.slice(-1));
+    expect(rest.value.nextBefore).toBeNull();
+  });
+
+  it('refuses a bad cursor, an unknown key and a caller who is not an admin', async () => {
+    for (const [query, path, code] of [
+      [{ before: 'x' }, 'before', 'format'],
+      [{ before: ['a', 'b'] }, 'before', 'format'],
+      [{ page: '2' }, 'page', 'unknown'],
+    ] as const) {
+      expect(await listSlideImages(deps, contextIn(market), { query })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path, code }] }),
+      );
+    }
+    expect(await listSlideImages(deps, contextIn(market, 'seller'), { query: {} })).toEqual(
+      err({ code: 'access.denied' }),
+    );
   });
 
   it('refuses bytes that no longer match their hash', async () => {

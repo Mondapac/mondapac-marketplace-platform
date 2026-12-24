@@ -62,6 +62,7 @@ const version = (format: 'modal' | 'top-bar', content: Partial<PopupContent>): P
   priority: 50,
   startsAt: '2026-12-05T00:00:00Z',
   endsAt: '2026-12-20T00:00:00Z',
+  endsWithOffer: false,
   createdAt: '2026-12-03T00:00:00Z',
   approvedAt: null,
 });
@@ -83,7 +84,18 @@ function edit(format: 'modal' | 'top-bar' = 'modal', content: Partial<PopupConte
     blockedFields: [],
     pending: false,
     offers: {},
-    versions: [{ id: 'v1', versionNo: 1, createdAt: draft.createdAt, approvedAt: null }],
+    submittedBy: null,
+    ownDraft: false,
+    versions: [
+      {
+        endsAt: '2026-12-31T00:00:00Z',
+        createdBy: { displayName: 'Sara' },
+        id: 'v1',
+        versionNo: 1,
+        createdAt: draft.createdAt,
+        approvedAt: null,
+      },
+    ],
   };
   return wrap(<PopupEditor popup={popup} gates={GATES} csrfToken="c" zone={ZONE} />);
 }

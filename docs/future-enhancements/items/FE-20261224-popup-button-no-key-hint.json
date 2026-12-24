@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-button-no-key-hint",
+  "area": "admin",
+  "title": "راهنمای زبانهٔ Page برای ادمین بدون کلید مگامنو",
+  "desc": "در «Button opens»، ادمینی که کلید storefront.mega-menu.edit ندارد در زبانهٔ Page فقط خطای جستجو و دکمهٔ تکرار می‌بیند. متن باید بگوید «Other address» را انتخاب کند. با مسیر مستقل popup (FE-20261223-popup-button-pages-key) دیگر لازم نیست.",
+  "src": "docs/modules/storefront/storefront.md (Popup upgrade PR 3.2)",
+  "date": "2026-12-24",
+  "trig": "در نخستین تغییر بعدی بخش Content ویرایشگر popup",
+  "prio": "پایین",
+  "status": "موکول"
+}
