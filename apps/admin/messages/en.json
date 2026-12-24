@@ -17684,7 +17684,7 @@
       "translations": {
         "help": "Languages come from Settings › Languages. A new language shows here as Missing.",
         "languages-failed": "Languages could not be loaded",
-        "languages-failed-help": "The saved translations are shown to read only. The other sections work.",
+        "languages-failed-help": "You can read the saved translations here, by language code, but not change them. The source text and the other sections can still be edited.",
         "languages-loading": "Loading…",
         "search": "Search languages",
         "filters": "Show only",

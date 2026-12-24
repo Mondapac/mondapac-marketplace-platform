@@ -103,6 +103,20 @@ for (const width of [1280, 375]) {
     },
     false,
   );
+  // The source text is not saved yet: «Still correct» waits, and a line says why.
+  await shot(
+    'source-unsaved',
+    tab,
+    width,
+    'light',
+    async (page) => {
+      await edit('English')(page);
+      await page.getByRole('textbox', { name: /in English/ }).fill('Family-run maker of dates.');
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
+      await edit('Arabic')(page);
+    },
+    false,
+  );
   await shot('languages-failed', `${tab}&lang=none`, width, 'light');
   await shot(
     'filter',

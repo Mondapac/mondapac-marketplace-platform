@@ -91,30 +91,21 @@ export function BrandTextEditor({
       onClose={onClose}
       footer={
         <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {editable && stale && !sourceUnsaved ? (
-              <Button
-                variant="secondary"
-                className="me-auto max-sm:flex-1"
-                onClick={() => {
-                  onConfirm();
-                  setConfirmed(row.code);
-                  // The button goes away: the focus stays in the panel, on the text.
-                  field.current?.querySelector('textarea')?.focus();
-                }}
-              >
-                {t('still-correct')}
-              </Button>
-            ) : null}
+          <div className="flex items-center justify-end gap-2">
             <Button
-              variant={editable && hasNextMissing ? 'secondary' : 'primary'}
-              className="max-sm:flex-1"
+              variant={editable && (hasNextMissing || dirty) ? 'secondary' : 'primary'}
+              className="whitespace-nowrap max-sm:flex-auto"
               onClick={onClose}
             >
               {editable ? t('done') : t('close')}
             </Button>
             {editable && hasNextMissing ? (
-              <Button className="max-sm:basis-full" onClick={onNextMissing}>
+              <Button
+                // With unsaved changes the one main button is Save (here on a phone, else the page's).
+                variant={dirty ? 'secondary' : 'primary'}
+                className="whitespace-nowrap max-sm:flex-auto"
+                onClick={onNextMissing}
+              >
                 {t('done-next')}
               </Button>
             ) : null}
@@ -171,6 +162,20 @@ export function BrandTextEditor({
                     })
                   : null}
             </p>
+            {editable && stale && !sourceUnsaved ? (
+              <Button
+                variant="secondary"
+                className="mt-2"
+                onClick={() => {
+                  onConfirm();
+                  setConfirmed(row.code);
+                  // The button goes away: the focus stays in the panel, on the text.
+                  field.current?.querySelector('textarea')?.focus();
+                }}
+              >
+                {t('still-correct')}
+              </Button>
+            ) : null}
           </section>
         )}
         <TextAreaField
