@@ -22,6 +22,7 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -159,6 +160,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       pickupCodes: new MemoryPickupCodes(),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts,
     };

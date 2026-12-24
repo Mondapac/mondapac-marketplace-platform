@@ -78,6 +78,7 @@ import {
   TEST_DELIVERY_ADDRESS,
   FakeAdminNoteCipher,
   FakeSellerZones,
+  FakeStoreSchedules,
   MemoryAdminNotes,
   OrderingAuditWriter,
 } from './support/ordering-fakes';
@@ -254,6 +255,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     marketSettings: new MemoryMarketSetting(),
     // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.
     sellerZones: new FakeSellerZones('UTC'),
+    storeSchedules: new FakeStoreSchedules(),
   });
   let ports: ReturnType<typeof freshPorts>;
   const clock = new FixedClock(START);

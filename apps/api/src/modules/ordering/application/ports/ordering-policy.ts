@@ -41,6 +41,11 @@ export interface OrderingPolicy {
    * Read by the system actor (the confirmation and the jobs).
    */
   acceptanceRules(context: CallContext): Promise<AcceptanceRules | null>;
+  /**
+   * Within how many local days a closed store must open to take a pickup order (ADR-0064 decision
+   * 4; the Market's `sellers.storeHours`). Null when the Market has no such section.
+   */
+  pickupDaysAhead(market: MarketContext): number | null;
 }
 
 export const ORDERING_POLICY = Symbol('ORDERING_POLICY');

@@ -111,6 +111,7 @@ import {
   FakeAttemptLimits,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeReferences,
   testReference,
 } from '../support/ordering-fakes';
@@ -301,6 +302,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };

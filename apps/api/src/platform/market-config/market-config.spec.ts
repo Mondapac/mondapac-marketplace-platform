@@ -1568,6 +1568,7 @@ describe('loadMarketConfigs', () => {
         pauseMaxMinutes: 4320,
         busyStepsMinutes: [15, 30, 45],
         closedDaysMax: 30,
+        pickupDaysAheadMax: 7,
       },
       address: {
         fields: [
@@ -1951,6 +1952,11 @@ describe('loadMarketConfigs', () => {
         'a closing limit too close to the schedule walk',
         (c: typeof SELLERS) => void (c.storeHours.closedDaysMax = 47),
         /closedDaysMax/,
+      ],
+      [
+        'pickup orders a store may take too far ahead',
+        (c: typeof SELLERS) => void (c.storeHours.pickupDaysAheadMax = 31),
+        /pickupDaysAheadMax/,
       ],
       [
         'busy steps that do not rise',

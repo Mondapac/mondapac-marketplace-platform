@@ -443,7 +443,8 @@
       "daysAheadMax": 400,
       "pauseMaxMinutes": 4320,
       "busyStepsMinutes": [15, 30, 45],
-      "closedDaysMax": 30
+      "closedDaysMax": 30,
+      "pickupDaysAheadMax": 7
     },
     "approvalRequired": true,
     "businessIdentifier": {

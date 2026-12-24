@@ -147,6 +147,8 @@ import { PrismaWaitingOrdersReader } from './prisma-waiting-orders.reader';
 import { PrismaWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import { FacadeSellerZones } from './facade-seller-zones';
 import { SELLER_ZONES, type SellerZones } from '../application/ports/seller-zones';
+import { FacadeStoreSchedules } from './facade-store-schedules';
+import { STORE_SCHEDULES, type StoreSchedules } from '../application/ports/store-schedules';
 import {
   WORK_QUEUE_COUNT_READER,
   type WorkQueueCountReader,
@@ -297,6 +299,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [SELLERS_FACADE, MARKET_ZONES],
     useFactory: (sellers: SellersFacade, zones: MarketZones): SellerZones =>
       new FacadeSellerZones(sellers, zones),
+  },
+  /** The stores' own opening hours at checkout (ADR-0064), behind the Market's switch. */
+  {
+    provide: STORE_SCHEDULES,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): StoreSchedules => new FacadeStoreSchedules(sellers),
   },
   /** The XLSX writer of the Sales list exports (the shared list-export kit). */
   {

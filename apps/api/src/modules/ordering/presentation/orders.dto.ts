@@ -1324,6 +1324,11 @@ export class DeliveryMethodOptionBody {
   price!: DeliveryPriceBody | null;
 }
 
+export class OpenTimeBody {
+  @ApiProperty({ format: 'date-time' }) start!: string;
+  @ApiProperty({ format: 'date-time' }) end!: string;
+}
+
 export class SellerDeliveryOptionsBody {
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ description: "The seller's IANA zone: same-day and scheduled use its clock." })
@@ -1349,6 +1354,23 @@ export class SellerDeliveryOptionsBody {
       'acceptance time before the window opens; null: no limit (acceptance is Automatic).',
   })
   earliestWindowStart!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: [OpenTimeBody],
+    description:
+      'The stretches of time a scheduled window must lie whole inside, from now to the last day on ' +
+      "offer (the store's opening hours, without its pauses and closed days); null: no limit.",
+  })
+  scheduledOpenTimes!: OpenTimeBody[] | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'From when a pickup order placed now can be collected, by the opening hours, the preparation ' +
+      'time and the status of the store: an estimate, not a promise; null: nothing to say.',
+  })
+  collectFrom!: string | null;
   @ApiProperty({ type: [DeliveryMethodOptionBody] }) methods!: DeliveryMethodOptionBody[];
 }
 
@@ -1380,8 +1402,12 @@ export const deliveryQuotesBody = (
     scheduledWindowMinutes: seller.availability.scheduledWindowMinutes,
     pickupPostcode: seller.pickupPostcode,
     earliestWindowStart: seller.earliestWindowStart,
+    scheduledOpenTimes:
+      seller.scheduledOpenTimes?.map(({ start, end }) => ({ start, end })) ?? null,
+    collectFrom: seller.collectFrom,
     // A method the Market switched off, or a fast method outside the seller's business hours while
-    // acceptance is Manual (owner decision of 30 Nov 2026), is not part of the answer.
+    // acceptance is Manual (owner decision of 30 Nov 2026), is not part of the answer; neither is
+    // what the store's own hours or status close (ADR-0064).
     methods: seller.availability.methods
       .filter(
         (entry) => entry.reason !== 'platform-off' && entry.reason !== 'outside-business-hours',

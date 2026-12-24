@@ -250,6 +250,7 @@ import { DeliveryRowLabelsQuery } from './application/use-cases/delivery-row-lab
 import { SellerOrderReferencesQuery } from './application/use-cases/seller-order-references.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
+import { STORE_SCHEDULES } from './application/ports/store-schedules';
 import {
   WORK_QUEUE_COUNT_READER,
   type WorkQueueCountReader,
@@ -379,6 +380,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['pickupVault', PICKUP_CODE_VAULT],
   ['attempts', PAYMENT_ATTEMPT_LIMITS],
   ['sellerZones', SELLER_ZONES],
+  ['storeSchedules', STORE_SCHEDULES],
 ];
 
 /** What the Sales list exports need beside their list's reader. */

@@ -154,7 +154,8 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   `periodsPerDayMax` periods a day, `specialDaysMax` special days up to `daysAheadMax` days ahead, the
   longest busy time or pause `pauseMaxMinutes` (AU 4320, three days), the extra minutes a busy store
   chooses from `busyStepsMinutes`, and the longest closing `closedDaysMax` in days (at most 46: 14 under
-  the 60 days a schedule is walked). Starting values: the admin settings of these limits come with the
+  the 60 days a schedule is walked), and `pickupDaysAheadMax` (AU 7): a closed store still takes a
+  pickup order when it opens within that many local days. Starting values: the admin settings of these limits come with the
   seller panel upgrade, PR 1.7.
 - `approvalRequired` (required; sellers slice 1): `true` makes a self-registered seller start
   `pending` until an admin approves it, `false` makes it start `approved`; true for AU

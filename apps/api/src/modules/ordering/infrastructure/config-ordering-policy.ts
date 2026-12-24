@@ -67,4 +67,8 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
   acceptanceRules(context: CallContext): Promise<AcceptanceRules | null> {
     return this.acceptance.read(context);
   }
+
+  pickupDaysAhead(market: MarketContext): number | null {
+    return this.markets.get(market.marketId).sellers?.storeHours.pickupDaysAheadMax ?? null;
+  }
 }
