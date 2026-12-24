@@ -81,7 +81,7 @@ the action declares `subjectBound: true`. No action does yet; the first comes wi
   subject, so they answer `access.unavailable` for a bound action. List it under
   `ENFORCED_INSIDE_THE_FLOW` in the enforcement contract test.
 - **Storage.** `identity.step_up_proofs.subject`, null for an action that binds none (migration
-  `20261225140000_identity_step_up_subject`). The key stays Market, session and action, so a session
+  `20261225130050_identity_step_up_subject`). The key stays Market, session and action, so a session
   holds one proof per action and a code for a second subject replaces the first. `down.sql` deletes
   the proofs that have a subject: without the column they would open the whole action.
 - **Audit.** `identity.admin-step-up.verified` still names the session and the action, not the
