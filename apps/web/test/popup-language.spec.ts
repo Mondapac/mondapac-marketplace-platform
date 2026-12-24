@@ -147,6 +147,31 @@ describe('the popup of a page', () => {
   });
 });
 
+describe('a picture-only popup', () => {
+  it('has its description and the terms of its offer in the language of the page', () => {
+    const key = '0190a000-0000-7000-8000-0000000000b1';
+    const raw = {
+      ...popup,
+      layout: 'picture',
+      headline: null,
+      ctaLabel: null,
+      picture: {
+        key,
+        popupUrl: `/storefront/slide-images/AU/${key}/popup`,
+        popupSmallUrl: `/storefront/slide-images/AU/${key}/popup-small`,
+        width: 1200,
+        height: 900,
+        // Longer than the English may be (250), within what a translation may take.
+        description: 'ا'.repeat(400),
+      },
+    };
+    const read = popupAnswerOf({ popups: [raw] }, 'https://m.example', wordOfferIn(FA, words(FA)));
+    expect(read.popups).toHaveLength(1);
+    expect(read.popups[0]?.design?.alt).toHaveLength(400);
+    expect(plain(read.popups[0]!.terms!)).toContain('حداقل خرید A$35');
+  });
+});
+
 describe('the words of an offer in another language', () => {
   it('has the API text of an English page, condition for condition', () => {
     // The same wording in English, by the language that has no translation yet.

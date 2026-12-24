@@ -1936,7 +1936,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
   'storefront/admin/popups/calendar': ['from', 'to'],
   'storefront/admin/popups/offers': ['q', 'offer'],
-  'storefront/admin/slide-images': ['before'],
+  'storefront/admin/slide-images': ['before', 'shape'],
   'storefront/admin/popups/export': [
     'format',
     'columns',
@@ -4833,14 +4833,22 @@ function pageRouteOf(method: string, path: readonly string[]): string | undefine
   });
 }
 
-/** A picture of the slide library, small, as buyers get it: only of the Market of this host. */
+/** The sizes the editors show, and the whole picture of a popup, which its approver reads. */
+const LIBRARY_PICTURE_SIZES: ReadonlySet<string> = new Set([
+  'desktop-small',
+  'mobile-small',
+  'popup-small',
+  'popup',
+]);
+
+/** A picture of the slide library as buyers get it: only of the Market of this host. */
 const isLibraryPicture = (path: readonly string[], marketId: string): boolean =>
   path.length === 5 &&
   path[0] === 'storefront' &&
   path[1] === 'slide-images' &&
   path[2] === marketId &&
   UUID.test(path[3] ?? '') &&
-  path[4] === 'desktop-small';
+  LIBRARY_PICTURE_SIZES.has(path[4] ?? '');
 
 function isAllowed(method: string, path: readonly string[], marketId: string): boolean {
   if (ALLOWED[method]?.has(path.join('/')) === true) return true;

@@ -4,6 +4,7 @@ import { HEADLINE_MAX, type PopupContent } from './popups';
 const ID = '0190a000-0000-7000-8000-0000000000a1';
 const P = popupTextPrefix(ID);
 const content = (over: Partial<PopupContent> = {}): PopupContent => ({
+  layout: 'card',
   eyebrow: 'New',
   headline: "It's here",
   body: null,
@@ -11,6 +12,7 @@ const content = (over: Partial<PopupContent> = {}): PopupContent => ({
   ctaPath: '/offers',
   dismissLabel: 'Not now',
   image: { ref: 'fruits', alt: 'A bowl of fruit', decorative: false, phone: null },
+  picture: null,
   offer: null,
   alignment: 'center',
   ...over,
@@ -47,6 +49,35 @@ describe('the words of a popup in another language (popup upgrade PR 4.3)', () =
       }),
     );
     expect(popupWordsIn(ID, content(), null)).toEqual(content());
+  });
+
+  it('translates the description and "Not now" of a picture-only popup', () => {
+    const picture = {
+      desktop: { ref: '0190a000-0000-7000-8000-0000000000b1' },
+      phone: null,
+      description: 'Eid sale: 20% off lamb',
+      linkPath: '/offers',
+    };
+    const poster = content({
+      layout: 'picture',
+      eyebrow: null,
+      headline: null,
+      ctaLabel: null,
+      ctaPath: null,
+      image: null,
+      picture,
+    });
+    expect(popupTextsOf(ID, poster)).toEqual([
+      { key: `${P}dismiss`, english: 'Not now' },
+      { key: `${P}description`, english: 'Eid sale: 20% off lamb' },
+    ]);
+    expect(
+      popupWordsIn(ID, poster, {
+        [`${P}description`]: 'حراج عید: ۲۰٪ تخفیف بره',
+        // A word of a card is never added to a picture.
+        [`${P}headline`]: 'متن',
+      }),
+    ).toEqual({ ...poster, picture: { ...picture, description: 'حراج عید: ۲۰٪ تخفیف بره' } });
   });
 
   it('keeps the English for a translation that is too long or not plain', () => {

@@ -8,7 +8,15 @@ import { OwnTextTranslationsLine, type OwnTexts } from '../../translations/own-t
 // saved draft, an approved one from its live version (new words wait for their approval).
 
 /** The texts a popup can have (apps/api `POPUP_TEXT_PARTS`), in the order the window shows them. */
-const TEXT_KINDS = ['eyebrow', 'headline', 'body', 'button', 'dismiss', 'alt'] as const;
+const TEXT_KINDS = [
+  'eyebrow',
+  'headline',
+  'body',
+  'button',
+  'dismiss',
+  'alt',
+  'description',
+] as const;
 
 const textsOfPopup = (popupId: string): OwnTexts => ({
   prefix: `page.p-${popupId}.`,

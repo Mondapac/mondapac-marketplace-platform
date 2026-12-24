@@ -77,6 +77,31 @@ export function tallSet(
   };
 }
 
+const POPUP_SUFFIX = '/popup';
+/** `popup-small` is at most this wide; `popup` is as wide as its upload, up to 1200. */
+const POPUP_SMALL_WIDTH = 600;
+
+/**
+ * The set of the designed picture of a picture-only popup, from the checked API path of its `popup`
+ * size and the width it is stored at: both sizes in each format. It is wider than high, or square.
+ */
+export function popupSet(
+  mediaOrigin: string,
+  popupPath: string,
+  width: number,
+  sizes: string,
+): PictureSet | undefined {
+  if (!popupPath.endsWith(POPUP_SUFFIX)) return undefined;
+  const base = `${mediaOrigin}${popupPath}`;
+  const srcSetOf = (suffix: '' | '.avif' | '.webp') =>
+    `${base}-small${suffix} ${Math.min(POPUP_SMALL_WIDTH, width)}w, ${base}${suffix} ${width}w`;
+  return {
+    srcSet: srcSetOf(''),
+    sizes,
+    sources: FORMATS.map(([format, type]) => ({ type, srcSet: srcSetOf(`.${format}`) })),
+  };
+}
+
 /** The newer formats of a store picture the buyer site serves at `src` (`/s/<slug>/images/<id>/<size>`). */
 export function storeSources(src: string): readonly PictureSource[] {
   return FORMATS.map(([format, type]) => ({ type, srcSet: `${src}.${format}` }));

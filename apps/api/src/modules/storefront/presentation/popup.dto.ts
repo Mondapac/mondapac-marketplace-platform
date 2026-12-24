@@ -188,7 +188,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }',
+      '{ layout: "card" | "picture", eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative, phone: { ref } | null } | null, picture: { desktop: { ref }, phone: { ref } | null, description, linkPath } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }. A card has a headline, ctaLabel and ctaPath and no picture; a picture-only popup (modal only) has a picture and none of them, nor an eyebrow, body or image.',
   })
   content!: object | null;
   @ApiProperty({
@@ -272,7 +272,7 @@ export class PopupRequest {
   @ApiProperty({
     type: Object,
     description:
-      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out.',
+      'As in PopupVersionBody. On a draft change `content.offer` is required (null: no offer), so a save never drops the linked offer; on create it may be left out. `content.layout` left out is card. The desktop picture of a picture-only popup must be a library image with `hasPopup`, its phone picture one with `hasMobile` (`shape`); a draft change names `picture.phone` and `picture.linkPath` (null: none).',
   })
   content!: object;
   @ApiProperty({ type: Object }) targeting!: object;
@@ -492,6 +492,27 @@ export class PublishedPopupImageBody extends PublishedPictureBody {
   phone?: PublishedPictureBody;
 }
 
+export class PublishedPopupPhonePictureBody {
+  @ApiProperty({ description: 'The id of a library picture.' }) key!: string;
+  @ApiProperty() mobileUrl!: string;
+  @ApiProperty() mobileSmallUrl!: string;
+}
+
+export class PublishedPopupPictureBody {
+  @ApiProperty({ description: 'The id of a library picture.' }) key!: string;
+  @ApiProperty({ description: 'The whole picture, at most 1200 pixels a side.' }) popupUrl!: string;
+  @ApiProperty({ description: 'The same, at most 600 pixels a side.' }) popupSmallUrl!: string;
+  @ApiProperty({ description: 'Pixels of `popupUrl`.' }) width!: number;
+  @ApiProperty() height!: number;
+  @ApiPropertyOptional({
+    type: PublishedPopupPhonePictureBody,
+    description: 'The tall picture phones show instead; absent: the same one.',
+  })
+  phone?: PublishedPopupPhonePictureBody;
+  @ApiProperty({ description: 'The words on the picture: the name of the dialog and its alt.' })
+  description!: string;
+}
+
 export class PublishedPopupBody {
   @ApiProperty({
     format: 'uuid',
@@ -500,11 +521,23 @@ export class PublishedPopupBody {
   id!: string;
   @ApiProperty() versionNo!: number;
   @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty({
+    enum: ['card', 'picture'],
+    description: 'picture: one picture is the whole popup, and its link when `href` is set.',
+  })
+  layout!: string;
   @ApiProperty({ nullable: true, type: String }) eyebrow!: string | null;
-  @ApiProperty() headline!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null only for a picture.' })
+  headline!: string | null;
   @ApiProperty({ nullable: true, type: String }) body!: string | null;
-  @ApiProperty() ctaLabel!: string;
-  @ApiProperty({ description: 'A site path, never a URL.' }) href!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null only for a picture.' })
+  ctaLabel!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'A site path, never a URL; null: a picture that is no link.',
+  })
+  href!: string | null;
   @ApiProperty({ nullable: true, type: String }) dismissLabel!: string | null;
   @ApiProperty({
     enum: ['center', 'start'],
@@ -513,6 +546,8 @@ export class PublishedPopupBody {
   alignment!: string;
   @ApiProperty({ nullable: true, type: PublishedPopupImageBody })
   image!: PublishedPopupImageBody | null;
+  @ApiProperty({ nullable: true, type: PublishedPopupPictureBody })
+  picture!: PublishedPopupPictureBody | null;
   @ApiProperty({ enum: ['delay', 'scroll', 'second-page', 'exit-intent'] }) trigger!: string;
   @ApiProperty({ description: 'Seconds after the page is ready; 0 unless the trigger is delay.' })
   delaySeconds!: number;

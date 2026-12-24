@@ -2553,6 +2553,7 @@
     },
     "closed": "You closed the popup.",
     "leads-to": "The button takes buyers to {path}.",
+    "picture-leads-to": "The picture takes buyers to {path}.",
     "show-again": "Show again",
     "ended-title": "This preview has ended",
     "ended-body": "A preview link works once and for 10 minutes. Choose Preview again in the popup editor.",

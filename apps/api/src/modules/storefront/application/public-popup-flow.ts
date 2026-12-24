@@ -13,6 +13,7 @@ import {
   type PopupAlignment,
   type PopupContent,
   type PopupFormat,
+  type PopupLayout,
   type PopupTargeting,
   type PopupTiming,
   type PopupTrigger,
@@ -23,6 +24,7 @@ import type { PopupOfferFacts } from './ports/popup-offers';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
+import type { SlideImageFacts } from './ports/slide-image.store';
 import { DEFAULT_POPUP_SETTINGS, type PopupSettings } from '../domain/popup-settings';
 import type { PublishedPopupDependencies, StorefrontDependencies } from './storefront-dependencies';
 import type { Temporal } from '@mondapac/shared-kernel';
@@ -57,16 +59,38 @@ export interface PublishedPicture {
   readonly mobileSmallUrl?: string;
 }
 
+/** The picture of a picture-only popup: uncropped, in two sizes, with its own size in pixels. */
+export interface PublishedPopupPicture {
+  readonly key: string;
+  readonly popupUrl: string;
+  readonly popupSmallUrl: string;
+  /** The size of the larger one, so the site keeps its room while it loads. */
+  readonly width: number;
+  readonly height: number;
+  /** The tall 4:5 picture phones show instead; absent: the same one, smaller. */
+  readonly phone?: {
+    readonly key: string;
+    readonly mobileUrl: string;
+    readonly mobileSmallUrl: string;
+  };
+  readonly description: string;
+}
+
+/**
+ * A `card` always has its `headline`, `ctaLabel` and `href`; a `picture` has its `picture` and, when
+ * it is a link, its `href`.
+ */
 export interface PublishedPopup {
   readonly id: string;
   readonly versionNo: number;
   readonly format: PopupFormat;
+  readonly layout: PopupLayout;
   readonly eyebrow: string | null;
-  readonly headline: string;
+  readonly headline: string | null;
   readonly body: string | null;
-  readonly ctaLabel: string;
+  readonly ctaLabel: string | null;
   /** A site path from the allow-list in code. */
-  readonly href: string;
+  readonly href: string | null;
   readonly dismissLabel: string | null;
   /** Where the text of a top bar stands; always `center` for a modal. */
   readonly alignment: PopupAlignment;
@@ -78,6 +102,7 @@ export interface PublishedPopup {
         readonly phone?: PublishedPicture;
       })
     | null;
+  readonly picture: PublishedPopupPicture | null;
   readonly trigger: PopupTrigger;
   readonly delaySeconds: number;
   readonly restDays: number | null;
@@ -134,7 +159,7 @@ interface Candidate {
   readonly timing: PopupTiming;
 }
 
-type Library = ReadonlyMap<string, { readonly hasMobile: boolean }>;
+type Library = ReadonlyMap<string, SlideImageFacts>;
 
 /** The ids of the library pictures a content names (a ready-made one has none). */
 export const libraryIdsOf = (content: PopupContent): string[] => [
@@ -155,6 +180,33 @@ function publishedImage(
     alt: image.alt,
     decorative: image.decorative,
     ...(phone === null ? {} : { phone }),
+  };
+}
+
+/** The picture of a picture-only popup; null when its library row is gone (never expected). */
+function publishedWhole(
+  marketId: string,
+  picture: NonNullable<PopupContent['picture']>,
+  library: Library,
+): PublishedPopupPicture | null {
+  const { desktop, phone, description } = picture;
+  const size = library.get(desktop.ref)?.popup ?? null;
+  if (size === null) return null;
+  return {
+    key: desktop.ref,
+    popupUrl: slideImagePath(marketId, desktop.ref, 'popup'),
+    popupSmallUrl: slideImagePath(marketId, desktop.ref, 'popup-small'),
+    ...size,
+    ...(phone !== null && library.get(phone.ref)?.hasMobile === true
+      ? {
+          phone: {
+            key: phone.ref,
+            mobileUrl: slideImagePath(marketId, phone.ref, 'mobile'),
+            mobileSmallUrl: slideImagePath(marketId, phone.ref, 'mobile-small'),
+          },
+        }
+      : {}),
+    description,
   };
 }
 
@@ -204,17 +256,22 @@ export function publishedPopupOf(
     id: popup.id,
     versionNo: popup.versionNo,
     format: popup.format,
+    layout: content.layout,
     eyebrow: content.eyebrow,
     headline: content.headline,
     body: content.body,
     ctaLabel: content.ctaLabel,
-    href: content.ctaPath,
+    href: content.picture === null ? content.ctaPath : content.picture.linkPath,
     dismissLabel: content.dismissLabel,
     alignment: content.alignment,
     image:
       content.image === null
         ? null
         : publishedImage(context.market.marketId, content.image, popup.library),
+    picture:
+      content.picture === null
+        ? null
+        : publishedWhole(context.market.marketId, content.picture, popup.library),
     trigger: timing.trigger,
     delaySeconds: timing.delaySeconds,
     restDays: timing.restDays,
@@ -336,7 +393,7 @@ async function readPublishedPopup(
   const imageIds = chosen.flatMap(({ candidate }) => libraryIdsOf(candidate.content));
   const library =
     imageIds.length === 0
-      ? new Map<string, { readonly hasMobile: boolean }>()
+      ? new Map<string, SlideImageFacts>()
       : await deps.unitOfWork
           .run(
             context.market,
@@ -355,7 +412,7 @@ async function readPublishedPopup(
           ask.language,
           chosen.map(({ candidate }) => popupTextPrefix(candidate.record.id)),
         );
-  const popups = chosen.map(({ candidate, offer }) =>
+  const drawn = chosen.map(({ candidate, offer }) =>
     publishedPopupOf(deps, context, {
       id: candidate.record.id,
       versionNo: candidate.versionNo,
@@ -366,6 +423,8 @@ async function readPublishedPopup(
       library,
     }),
   );
+  // A picture-only popup without its picture is nothing to show.
+  const popups = drawn.filter(({ layout, picture }) => layout === 'card' || picture !== null);
   const withOffer = chosen.some(({ offer }) => offer !== null);
 
   const untilChange =

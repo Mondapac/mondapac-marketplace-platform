@@ -279,6 +279,19 @@ const pictures = (): PopupDetail => {
   };
   return { ...base, draft: { ...draft, content: { ...draft.content!, image } } };
 };
+/** One designed picture that is the whole popup, with an offer; waiting for approval with a phone one. */
+const design = (waiting: boolean): PopupDetail => {
+  const base = withOffer(detail(waiting ? 'pending' : 'draft'), PLATFORM[0]!);
+  const picture = {
+    desktop: { ref: uuid(201) },
+    phone: waiting ? { ref: uuid(203) } : null,
+    description: 'Eid Mubarak. Fresh lamb, dates and sweets.',
+    linkPath: '/offers',
+  };
+  const none = { eyebrow: null, headline: null, body: null, ctaLabel: null, ctaPath: null };
+  const content = { ...base.draft!.content!, ...none, layout: 'picture' as const, picture };
+  return { ...base, draft: { ...base.draft!, content } };
+};
 /** The first page of the slide library, for the library window. */
 const library = () => ({
   items: Array.from({ length: 9 }, (_, n) => ({
@@ -628,33 +641,35 @@ createRoot(document.getElementById('root')!).render(
                   ? where()
                   : view === 'pictures' || view === 'pictures-ready-only'
                     ? pictures()
-                    : view === 'unserved'
-                      ? unserved()
-                      : view === 'top-bar'
-                        ? topBar()
-                        : view === 'extended'
-                          ? extended()
-                          : view === 'performance'
-                            ? live()
-                            : view === 'translated'
-                              ? { ...live(), attention: ['no-translation'] }
-                              : view === 'blocked'
-                                ? {
-                                    ...detail('draft'),
-                                    blockedFields: ['content.headline', 'content.ctaLabel'],
-                                  }
-                                : LINKED[view] !== undefined
-                                  ? withOffer(
-                                      detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                                      LINKED[view],
-                                    )
-                                  : detail(
-                                      view === 'draft' ||
-                                        view.startsWith('order') ||
-                                        view === 'offer-off'
-                                        ? 'draft'
-                                        : 'pending',
-                                    )
+                    : view === 'design' || view === 'design-review'
+                      ? design(view === 'design-review')
+                      : view === 'unserved'
+                        ? unserved()
+                        : view === 'top-bar'
+                          ? topBar()
+                          : view === 'extended'
+                            ? extended()
+                            : view === 'performance'
+                              ? live()
+                              : view === 'translated'
+                                ? { ...live(), attention: ['no-translation'] }
+                                : view === 'blocked'
+                                  ? {
+                                      ...detail('draft'),
+                                      blockedFields: ['content.headline', 'content.ctaLabel'],
+                                    }
+                                  : LINKED[view] !== undefined
+                                    ? withOffer(
+                                        detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                                        LINKED[view],
+                                      )
+                                    : detail(
+                                        view === 'draft' ||
+                                          view.startsWith('order') ||
+                                          view === 'offer-off'
+                                          ? 'draft'
+                                          : 'pending',
+                                      )
             }
             gates={gates}
             csrfToken="tok"
@@ -665,7 +680,7 @@ createRoot(document.getElementById('root')!).render(
               browse: view !== 'pictures-ready-only',
               upload: view !== 'pictures-ready-only',
             }}
-            startReview={view === 'review' || view === 'own' || view === 'offer-approve'}
+            startReview={['review', 'own', 'offer-approve', 'design-review'].includes(view)}
           />
         )}
       </main>

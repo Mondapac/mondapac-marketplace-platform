@@ -1,5 +1,12 @@
 import { icuLiteral, wordsOf, type PageText } from './page-texts';
-import { BODY_MAX, CTA_MAX, EYEBROW_MAX, HEADLINE_MAX, type PopupContent } from './popups';
+import {
+  BODY_MAX,
+  CTA_MAX,
+  DESCRIPTION_MAX,
+  EYEBROW_MAX,
+  HEADLINE_MAX,
+  type PopupContent,
+} from './popups';
 
 // The translation of a popup's words (popup upgrade design v3, PR 4.3), like a slider's. The admin
 // writes a popup in English; each of its words becomes a translatable text of the languages module,
@@ -17,6 +24,8 @@ export const POPUP_TEXT_PARTS = [
   'button',
   'dismiss',
   'alt',
+  /** Of a picture-only popup, whose only other word is `dismiss`. */
+  'description',
 ] as const;
 type PopupTextPart = (typeof POPUP_TEXT_PARTS)[number];
 
@@ -30,6 +39,7 @@ const LIMITS: Readonly<Record<PopupTextPart, number>> = {
   button: CTA_MAX,
   dismiss: CTA_MAX,
   alt: ALT_MAX,
+  description: DESCRIPTION_MAX,
 };
 
 const keyOf = (popupId: string, part: PopupTextPart): string =>
@@ -42,6 +52,7 @@ const englishOf = (content: PopupContent): Readonly<Record<PopupTextPart, string
   button: content.ctaLabel,
   dismiss: content.dismissLabel,
   alt: content.image === null || content.image.decorative ? null : content.image.alt,
+  description: content.picture?.description ?? null,
 });
 
 /** Every word of a popup's version as translatable texts (ICU literals). */
@@ -65,17 +76,21 @@ export function popupWordsIn(
   translated: Readonly<Record<string, string>> | null,
 ): PopupContent {
   if (translated === null) return content;
-  const say = (part: PopupTextPart, text: string): string =>
-    wordsOf(translated, keyOf(popupId, part), text, LIMITS[part]);
-  const { eyebrow, body, dismissLabel, image } = content;
+  const say = <T extends string | null>(part: PopupTextPart, text: T): T | string =>
+    text === null ? text : wordsOf(translated, keyOf(popupId, part), text, LIMITS[part]);
+  const { image, picture } = content;
   return {
     ...content,
-    eyebrow: eyebrow === null ? null : say('eyebrow', eyebrow),
+    eyebrow: say('eyebrow', content.eyebrow),
     headline: say('headline', content.headline),
-    body: body === null ? null : say('body', body),
+    body: say('body', content.body),
     ctaLabel: say('button', content.ctaLabel),
-    dismissLabel: dismissLabel === null ? null : say('dismiss', dismissLabel),
+    dismissLabel: say('dismiss', content.dismissLabel),
     image: image === null || image.decorative ? image : { ...image, alt: say('alt', image.alt) },
+    picture:
+      picture === null
+        ? null
+        : { ...picture, description: say('description', picture.description) },
   };
 }
 

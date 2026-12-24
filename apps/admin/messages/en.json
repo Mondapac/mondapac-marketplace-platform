@@ -3819,7 +3819,8 @@
         "body": "Text",
         "ctaLabel": "Button text",
         "dismissLabel": "Dismiss text",
-        "image-alt": "Image description"
+        "image-alt": "Image description",
+        "picture-description": "What the picture says"
       }
     },
     "slides": {
@@ -4577,6 +4578,7 @@
           "title-phone": "Choose the part for phones",
           "help": "The frame has the shape the site shows. Drag it, or move it with the arrow keys, to the part to keep.",
           "help-phone": "The frame has the shape of a phone picture. Drag it, or move it with the arrow keys, to the part to keep.",
+          "help-popup": "The frame is the whole popup. Drag it, or move it with the arrow keys, to the part to keep.",
           "frame": "Part to keep, starting {x}% across and {y}% down. Use the arrow keys to move it.",
           "size": "Frame size",
           "result": "The picture will be {width} × {height} px.",
@@ -6099,6 +6101,10 @@
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
           "confirm-needed": "Tick the box to confirm you have reviewed it.",
           "preview": "Preview",
+          "picture-desktop": "On desktops",
+          "picture-phone": "On phones",
+          "picture-both": "On desktops, and smaller on phones",
+          "picture-words": "Check that the words, dates and prices on the picture match its description and the offer.",
           "own": "You saved or sent this draft yourself, so a second platform admin must approve it."
         },
         "problem": {
@@ -6164,6 +6170,10 @@
           "image": "Picture",
           "alt": "Picture description",
           "phoneImage": "Phone picture",
+          "picture": "Designed picture",
+          "picturePhone": "Phone picture",
+          "description": "What the picture says",
+          "link": "Picture opens",
           "alignment": "Alignment",
           "offer": "Offer",
           "devices": "Devices",
@@ -6277,6 +6287,7 @@
         },
         "format": "Format",
         "format-fixed": "Format: {format} · chosen when the popup was created",
+        "format-picture": "Popup window, picture only",
         "format-help": {
           "modal": "A window in the middle of the page on a desktop, a bottom sheet on a phone.",
           "top-bar": "One line at the top of the page. For small messages."
@@ -6300,6 +6311,13 @@
         "decorative-help": "Screen readers skip it. The words say everything.",
         "alt": "Picture description",
         "alt-help": "What the picture shows, for people who cannot see it.",
+        "description": "What the picture says",
+        "description-help": "Type the words on the picture. People who cannot see it hear this, and it is the name of the popup and of its link.",
+        "linked": "The picture opens a page",
+        "linked-help": "The whole picture is the link. Turned off, the popup is only an announcement.",
+        "link-path": "Picture opens",
+        "not-now": "“Not now” text",
+        "not-now-help": "Small words under the picture that close the popup. Leave empty to show only the ✕.",
         "devices": "Devices",
         "devices-help": "Which devices see this popup.",
         "device": {
@@ -6390,7 +6408,11 @@
           "areas-format": "One of these areas is not valid. Remove it.",
           "pages-count": "Choose at least one page, and at most {max} in all.",
           "pages-row": "One of these cannot be used. Remove it and choose again.",
-          "gone": "This picture is no longer in the library. Choose another one."
+          "gone": "This picture is no longer in the library. Choose another one.",
+          "shape": "This picture does not have the shape needed here. Upload it here, or choose another one.",
+          "picture-required": "Choose or upload the picture.",
+          "description-required": "Type what the picture says. Without it, some buyers cannot know what the popup is about.",
+          "link-path": "Choose what the picture opens: a page of this site, such as /offers. Or turn the link off."
         },
         "preview": "Preview",
         "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
@@ -6550,6 +6572,23 @@
             "upload": "Upload a phone picture",
             "remove": "Remove phone picture",
             "help": "Shown on phones instead of the main picture. Phones show a wide strip of it, about 3.5 times as wide as high, so keep what matters in the middle. The description above serves both, so both must show the same thing."
+          },
+          "design": {
+            "title": "Designed picture",
+            "choose": "Choose a designed picture",
+            "choose-title": "Choose a designed picture",
+            "upload": "Upload a designed picture",
+            "remove": "Remove designed picture",
+            "help": "The whole popup, up to 480 px wide on the site. JPEG, PNG or WebP, at least 800 px wide, from square to 4:3; you choose the part to use before it is sent. Don’t write dates or prices that the offer doesn’t match."
+          },
+          "design-phone": {
+            "title": "Phone picture",
+            "choose": "Choose a phone picture",
+            "choose-title": "Choose a phone picture",
+            "upload": "Upload a phone picture",
+            "remove": "Remove phone picture",
+            "help": "Shown on phones instead. Tall (4:5), at least 640 px wide, with the same words on it.",
+            "missing": "Without a phone picture, phones show the designed picture smaller. Text may be too small on phones."
           }
         }
       },
@@ -6741,6 +6780,7 @@
           "category": "Category sale",
           "delivery": "Delivery notice",
           "announcement": "Announcement",
+          "picture": "Picture only",
           "blank": "Blank"
         },
         "template-help": {
@@ -6749,8 +6789,10 @@
           "category": "For one category and its subcategories, when the buyer scrolls.",
           "delivery": "No offer. Its button opens the delivery help page.",
           "announcement": "No offer: holiday hours, a new area or a new seller, on every page.",
+          "picture": "One designed picture, the whole picture is the link.",
           "blank": "An empty form."
         },
+        "not-top-bar": "Not for a top bar.",
         "words": {
           "welcome": {
             "eyebrow": "New here?",
@@ -6800,7 +6842,8 @@
           "body": "Text",
           "button": "Button label",
           "dismiss": "“No thanks” text",
-          "alt": "Picture description"
+          "alt": "Picture description",
+          "description": "What the picture says"
         },
         "english": "English:",
         "add": "Add a translation",
@@ -7609,7 +7652,7 @@
             "type": "Use a JPEG, PNG or WebP picture.",
             "too-large": "This picture is too large. Use one under 25 MB.",
             "too-small": "This picture is too small. Use one at least 960 px wide.",
-            "too-small-width": "This picture is {width} px wide. Use one at least 960 px wide.",
+            "too-small-width": "This picture is {width} px wide. Use one at least {min} px wide.",
             "too-many-pixels": "This picture has too many pixels. Use a smaller one.",
             "unreadable": "This file could not be read as a picture.",
             "need-main": "Choose the main picture first.",
@@ -8795,11 +8838,13 @@
       "uploaded": "Uploaded pictures",
       "ready": "Ready-made pictures",
       "empty": "No picture has been uploaded yet.",
+      "empty-shape": "No picture of this shape has been uploaded yet.",
       "loading": "Loading pictures…",
       "failed": "The uploaded pictures could not be loaded.",
       "retry": "Try again",
       "more": "Show more",
       "no-browse": "You can choose a ready-made picture. Seeing the uploaded ones needs permission to view slides.",
+      "no-browse-shape": "Seeing the uploaded pictures needs permission to view slides.",
       "cancel": "Cancel",
       "use": "Use this picture"
     }

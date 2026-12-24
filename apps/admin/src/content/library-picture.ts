@@ -60,17 +60,48 @@ export async function uploadLibraryPicture(
   if (wide.kind === 'refused') return { kind: 'refused', reason: wide.reason, width: null };
   const tall = phone === null ? null : phone === 'same' ? wide : await prepareImage(phone);
   if (tall?.kind === 'refused') return { kind: 'refused', reason: tall.reason, width: null };
+  return sendPicture(
+    tall === null ? { desktop: wide.data } : { desktop: wide.data, mobile: tall.data },
+    wide.data,
+    csrfToken,
+    // Only the main picture's width is told: a refusal of a phone picture has another minimum.
+    () => (phone instanceof File ? Promise.resolve(null) : sentWidth(file, crop)),
+  );
+}
+
+/**
+ * Sends one picture of a picture-only popup by itself: `popup`, the whole popup, or `mobile`, its
+ * tall one for phones.
+ */
+export async function uploadPopupPicture(
+  file: File,
+  as: 'popup' | 'mobile',
+  csrfToken: string,
+  crop: ImageCrop,
+): Promise<LibraryPicture> {
+  const made = await prepareImage(file, crop);
+  if (made.kind === 'refused') return { kind: 'refused', reason: made.reason, width: null };
+  return sendPicture({ [as]: made.data }, made.data, csrfToken, () => sentWidth(file, crop));
+}
+
+async function sendPicture(
+  body: Readonly<Record<string, string>>,
+  shown: string,
+  csrfToken: string,
+  /** The width to tell when it was too small; null: it is not told. */
+  smallWidth: () => Promise<number | null>,
+): Promise<LibraryPicture> {
   const answer = await callApi<{ readonly imageId: string }>(
     'POST',
     'storefront/admin/slide-images',
-    tall === null ? { desktop: wide.data } : { desktop: wide.data, mobile: tall.data },
+    body,
     csrfToken,
   );
   if (answer.ok) {
     return {
       kind: 'ready',
       imageId: answer.body.imageId,
-      preview: `data:image/jpeg;base64,${wide.data}`,
+      preview: `data:image/jpeg;base64,${shown}`,
     };
   }
   const { status, code } = answer.failure;
@@ -78,8 +109,6 @@ export async function uploadLibraryPicture(
   return {
     kind: 'refused',
     reason: status === 403 ? 'denied' : (REASONS[code] ?? 'other'),
-    // Only the main picture's width is told: a refusal of a phone picture has another minimum.
-    width:
-      code === 'file.too-small' && !(phone instanceof File) ? await sentWidth(file, crop) : null,
+    width: code === 'file.too-small' ? await smallWidth() : null,
   };
 }
