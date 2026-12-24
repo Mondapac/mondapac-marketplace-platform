@@ -331,6 +331,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/reviews/list/export',
     // What the form of a promotion says before a save: the Market's limits (marketing plan PR 0.4).
     'promotions/admin/form-options',
+    // The Campaigns super list, its tab counts and its file, what the form of a campaign needs and
+    // the marketing year (marketing, marketing plan PR 4.1; platform and protected keys).
+    'marketing/admin/campaign-list',
+    'marketing/admin/campaign-list/counts',
+    'marketing/admin/campaign-list/export',
+    'marketing/admin/campaigns/form-options',
+    'marketing/admin/calendar',
     // The editable Market settings (settings; List paging), read again after a conflict.
     'settings/admin/market-settings',
     // The Market's monthly revenue target (settings; dashboards v2, phase 2): its version and
@@ -658,6 +665,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A budget above the Market limit asks a fresh two-step code.
     'promotions/admin/promotions',
     'promotions/admin/preview-quote',
+    // A new marketing campaign, always a draft (marketing plan PR 4.1).
+    'marketing/admin/campaigns',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
     // `catalog.photo-cutout.manage`, and a press that queues photos asks a fresh two-step code.
     'catalog/admin/photo-studio/reprocess',
@@ -912,6 +921,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A promotion taken off carts, and put back (promotions, marketing plan PR 0.3).
     'promotions/admin/promotions/:id/pause',
     'promotions/admin/promotions/:id/resume',
+    // A campaign planned (a large budget asks a fresh two-step code), taken back to a draft or
+    // ended now, each with the version seen (marketing, marketing plan PR 4.1).
+    'marketing/admin/campaigns/:id/schedule',
+    'marketing/admin/campaigns/:id/unschedule',
+    'marketing/admin/campaigns/:id/end',
     // Categories opened for one seller outside its business activities, with a reason and an
     // optional end date (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions',
@@ -1302,6 +1316,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/free-shipping-mode/sellers/:id',
     // The total budget of a platform promotion; a large one asks a fresh two-step code.
     'promotions/admin/promotions/:id/budget',
+    // The promotions of a campaign as a set, with the version seen (marketing plan PR 4.1).
+    'marketing/admin/campaigns/:id/promotions',
     // An admin approves or rejects a seller's promotion (marketing plan PR 0.5).
     'promotions/admin/reviews/:id',
     // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).
@@ -1415,10 +1431,14 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   // The details of one platform category (catalog, categories C3), with the version seen.
   PATCH: [
     'catalog/admin/categories/:id',
+    // The terms of a campaign with the version seen (marketing plan PR 4.1).
+    'marketing/admin/campaigns/:id',
     // A platform promotion, its whole definition with the version seen (marketing plan PR 0.4).
     'promotions/admin/promotions/:id',
   ],
   DELETE: [
+    // A draft campaign; the version seen is in the query (marketing plan PR 4.1).
+    'marketing/admin/campaigns/:id',
     // One seller's extra category removed (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions/:id',
     // A business activity no seller carries (catalog; two-step code).
@@ -1638,6 +1658,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // shared campaign, the single-use codes as counts, the wallet credits and who changed what.
     'promotions/admin/promotions/:id',
     'promotions/admin/promotions/:id/sellers',
+    // The page of one campaign (marketing plan PR 4.1).
+    'marketing/admin/campaigns/:id',
     'promotions/admin/promotions/:id/batch-codes',
     'promotions/admin/promotions/:id/credits',
     'promotions/admin/promotions/:id/activity',
@@ -2261,6 +2283,34 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'pageSize',
     'paging',
   ],
+  // The view, search, filters, sort and page of the Campaigns super list, its counts and file,
+  // and the days of the marketing year.
+  'marketing/admin/campaign-list': [
+    'view',
+    'q',
+    'goal',
+    'kind',
+    'occasion',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'marketing/admin/campaign-list/counts': ['q', 'goal', 'kind', 'occasion'],
+  'marketing/admin/campaign-list/export': [
+    'view',
+    'q',
+    'goal',
+    'kind',
+    'occasion',
+    'sort',
+    'direction',
+    'format',
+    'columns',
+    'ids',
+  ],
+  'marketing/admin/calendar': ['from', 'to'],
   'promotions/admin/list/counts': ['q', 'type', 'owner', 'funding', 'status', 'budget'],
   'promotions/admin/list/export': [
     'view',
@@ -3254,6 +3304,22 @@ const PROMOTION_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   direction: /^(asc|desc)$/,
 };
 
+const CAMPAIGN_GOAL = '(NEW_BUYERS|REPEAT_ORDERS|BIGGER_BASKET|NEW_SELLERS|CATEGORY_SALES)';
+const CAMPAIGN_KIND = '(PLATFORM|CO_FUNDED|LOCAL)';
+/** The search and filters of the Campaigns super list (list, counts and file). */
+const CAMPAIGN_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  goal: new RegExp(`^${CAMPAIGN_GOAL}(,${CAMPAIGN_GOAL}){0,4}$`),
+  kind: new RegExp(`^${CAMPAIGN_KIND}(,${CAMPAIGN_KIND}){0,2}$`),
+  occasion: /^[a-z][a-z0-9-]{0,39}$/,
+};
+const CAMPAIGN_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...CAMPAIGN_FILTER_SHAPES,
+  view: /^(all|draft|scheduled|running|ended)$/,
+  sort: /^(starts|ends|name|created|budget)$/,
+  direction: /^(asc|desc)$/,
+};
+
 const REVIEW_REASON = '(NEW_SELLER|HIGH_DISCOUNT|POST_REVIEW)';
 const PROMOTION_REVIEW_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   q: QUEUE_SEARCH_TEXT,
@@ -3298,6 +3364,33 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     paging: /^(pages|prev-next)$/,
   },
   'promotions/admin/list/counts': PROMOTION_FILTER_SHAPES,
+  'marketing/admin/campaign-list': {
+    ...CAMPAIGN_LIST_SHAPES,
+    page: /^([1-9][0-9]?|100)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'marketing/admin/campaign-list/counts': CAMPAIGN_FILTER_SHAPES,
+  'marketing/admin/campaign-list/export': {
+    ...CAMPAIGN_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns([
+      'goal',
+      'kind',
+      'occasion',
+      'status',
+      'runs',
+      'budget',
+      'spent',
+      'offers',
+      'created',
+    ]),
+    ids: EXPORT_IDS,
+  },
+  'marketing/admin/calendar': {
+    from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+    to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
   'promotions/admin/list/export': {
     ...PROMOTION_LIST_SHAPES,
     format: /^(csv|xlsx)$/,
@@ -4987,6 +5080,7 @@ const NOTE_SHAPE = /^[\s\S]{1,500}$/;
 /** DELETE templates whose query crosses: the version seen and the closed reason code. */
 const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   'lists/admin/saved-filters/:id': { listKey: GENERIC_LIST_KEY },
+  'marketing/admin/campaigns/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'ordering/admin/refund-limits/sellers/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   // The note for the reviewers (System requests), 1 to 500 characters; the API checks it too.
   'commission-payouts/admin/sellers/:id/commission-rate': { note: NOTE_SHAPE },
@@ -5026,6 +5120,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
   'promotions/admin/list/export:ids': 7400,
+  'marketing/admin/campaign-list/export:ids': 7400,
   'promotions/admin/reviews/list/export:ids': 7400,
   'blog/admin/taxonomy/tags/export:ids': 7400,
   'customers/admin/deletion-requests/export:ids': 7400,
@@ -5117,6 +5212,11 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/list',
   'promotions/admin/list/counts',
   'promotions/admin/list/export',
+  // The Campaigns list, its counts, its file and the marketing year: the same.
+  'marketing/admin/campaign-list',
+  'marketing/admin/campaign-list/counts',
+  'marketing/admin/campaign-list/export',
+  'marketing/admin/calendar',
   'promotions/admin/reviews/list',
   'promotions/admin/reviews/list/counts',
   'promotions/admin/reviews/list/export',
@@ -5292,6 +5392,9 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':language': (value) => /^[a-z]{2,3}$/.test(value),
   // One lawyer sign-off of a language (languages, phase 10).
   ':signOff': (value) => UUID.test(value),
+  // An occasion template of the Market and one of its years (marketing plan PR 4.1).
+  ':occasion': (value) => /^[a-z][a-z0-9-]{0,39}$/.test(value),
+  ':year': (value) => /^2[01][0-9]{2}$/.test(value),
   // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
   ':area': (value) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(value),
 };
@@ -5326,6 +5429,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/service-areas/:area/switch',
     // One service area saved: name, region and postcodes (ADR-0060 phase 3; step-up).
     'sellers/admin/service-areas/:area',
+    // The days of an occasion in one year, as an admin confirmed them (marketing plan PR 4.1).
+    'marketing/admin/occasions/:occasion/:year',
   ],
   POST: [
     // A module added to a slot.
