@@ -107,11 +107,11 @@ function ReportSkeleton() {
 }
 
 /**
- * The Report tab of /delivery-costs: what delivery earned or cost the platform in a period, and
- * why. The report is one read, so it shows or fails as a whole; the title row, the tabs and the
- * period stay either way.
+ * The report of Analytics > Delivery costs: what delivery earned or cost the platform in a period,
+ * and why. It is one read, so it shows or fails as a whole; the title row, the period and what sits
+ * above the report stay either way.
  */
-export function ReportTab({
+export function ReportView({
   title,
   source,
   selection,
@@ -120,7 +120,7 @@ export function ReportTab({
   canExport,
   canOpenOrders,
   canOpenRows,
-  tabs,
+  above,
 }: {
   readonly title: string;
   readonly source: ReportSource;
@@ -131,16 +131,17 @@ export function ReportTab({
   readonly canExport: boolean;
   readonly canOpenOrders: boolean;
   readonly canOpenRows: boolean;
-  readonly tabs: ReactNode;
+  /** Between the title row and the report. */
+  readonly above?: ReactNode;
 }) {
-  const t = useTranslations('delivery-costs');
+  const t = useTranslations();
   const range = useTranslations('dashboard.kpis.range');
   const fields =
     source !== null && !(source instanceof Promise) && source.kind === 'invalid'
       ? source.fields
       : [];
   return (
-    <DashboardLoading label={t('report.loading')} className="flex flex-col gap-4">
+    <DashboardLoading label={t('delivery-costs.report.loading')} className="flex flex-col gap-4">
       <ReportFrame
         title={title}
         selection={selection}
@@ -148,11 +149,11 @@ export function ReportTab({
         zone={zone}
         fields={fields}
         canExport={canExport}
-        tabs={tabs}
+        above={above}
       >
         <DashboardSlot source={source} fallback={<ReportSkeleton />}>
           {(result) => {
-            if (result === null) return <p className="text-fg-muted">{t('no-access')}</p>;
+            if (result === null) return <p className="text-fg-muted">{t('analytics.no-access')}</p>;
             if (result.kind === 'error') return <RetryError height={240} />;
             if (result.kind === 'invalid') {
               return (

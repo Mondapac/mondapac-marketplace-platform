@@ -69,6 +69,15 @@ const views = [
   ['analytics-sales-money-only', 'money-only', [1440], 'page:sales'],
   ['analytics-sales-orders-only', 'orders-only', [1440], 'page:sales'],
   ['analytics-sales-range-refused', 'custom-bad', [390], 'page:sales'],
+  // Analytics > Delivery costs: the report with the costs to check above it.
+  ['analytics-delivery', 'full', [1440, 1280, 1024, 768, 390], 'page:delivery-costs'],
+  ['analytics-delivery-none', 'dc-none', [1440, 390], 'page:delivery-costs'],
+  ['analytics-delivery-check-failed', 'dc-check-failed', [1440, 390], 'page:delivery-costs'],
+  ['analytics-delivery-report-only', 'dc-report-only', [1440], 'page:delivery-costs'],
+  ['analytics-delivery-loading', 'loading', [1440], 'page:delivery-costs'],
+  ['analytics-delivery-failed', 'failed', [1440], 'page:delivery-costs'],
+  ['analytics-delivery-empty', 'empty', [1440], 'page:delivery-costs'],
+  ['analytics-delivery-range-refused', 'custom-bad', [390], 'page:delivery-costs'],
   // Analytics > Finance and Marketing.
   ['analytics-finance', 'full', [1440, 1280, 1024, 768, 390], 'page:finance'],
   ['analytics-finance-complete', 'net-complete', [1440, 390], 'page:finance'],

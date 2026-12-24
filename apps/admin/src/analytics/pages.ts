@@ -72,7 +72,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       report: KPI_DELIVERY_COSTS_PERMISSION,
       'costs-to-check': { allOf: [KPI_DELIVERY_COSTS_PERMISSION, orders] },
     },
-    ready: false,
+    ready: true,
   },
   {
     id: 'sellers',
@@ -145,6 +145,19 @@ export const maySeeAnalyticsPage = (
 ): boolean => {
   const { anyOf, allOf } = analyticsAccess(analyticsPage(id));
   return permits(anyOf, new Set(permissionKeys), allOf);
+};
+
+/** Whether the session sees this card of the page: the rule the API checks again. */
+export const maySeeCard = (
+  id: AnalyticsPageId,
+  card: string,
+  permissionKeys: readonly string[],
+): boolean => {
+  const rule = analyticsPage(id).cards[card];
+  if (rule === undefined) throw new Error(`No card ${card} on Analytics page ${id}`);
+  return (typeof rule === 'string' ? [rule] : rule.allOf).every((key) =>
+    permissionKeys.includes(key),
+  );
 };
 
 /** The address of a page, on a period or range when one is given. */

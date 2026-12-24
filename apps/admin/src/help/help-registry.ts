@@ -5,6 +5,7 @@ export const HELP_REGISTRY: HelpRegistry = {
   pages: [
     { route: '/', slug: 'home' },
     { route: '/analytics/sales', slug: 'analytics-sales' },
+    { route: '/analytics/delivery-costs', slug: 'analytics-delivery-costs' },
     { route: '/analytics/marketing', slug: 'analytics-marketing' },
     { route: '/analytics/finance', slug: 'analytics-finance' },
     { route: '/work-queue', slug: 'work-queue' },
@@ -235,7 +236,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     {
       slug: 't-delivery-costs',
       routes: ['/delivery-costs'],
-      tabs: [{ label: 'Report' }, { label: 'Deliveries' }, { label: 'Invoices' }],
+      tabs: [{ label: 'Deliveries' }, { label: 'Invoices' }],
     },
     {
       slug: 't-invoices',

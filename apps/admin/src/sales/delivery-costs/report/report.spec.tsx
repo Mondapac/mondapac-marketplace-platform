@@ -7,14 +7,14 @@ import messages from '../../../../messages/en.json';
 const { replace, refresh } = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, refresh }),
-  usePathname: () => '/delivery-costs',
+  usePathname: () => '/analytics/delivery-costs',
 }));
 
 import type { KpiSelection } from '../../../dashboard/kpi-range.ts';
 import { axisMajor, rangeLabel, signedMinor } from './report-format.ts';
 import { deliveriesHref, reportHref, viewOf } from './report-href.ts';
 import { EMPTY_REPORT, FIRST_REPORT, INVOICED_REPORT, REPORT } from './report.fixture.ts';
-import { ReportTab } from './report-tab.tsx';
+import { ReportView } from './report-view.tsx';
 import type { DeliveryReport, ReportSource } from './report-types.ts';
 
 afterEach(() => {
@@ -34,7 +34,7 @@ const show = (
 ) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <ReportTab
+      <ReportView
         title="Delivery costs"
         source={source}
         selection={extra.selection ?? { id: '30d' }}
@@ -43,7 +43,7 @@ const show = (
         canExport={extra.canExport ?? true}
         canOpenOrders={extra.canOpenOrders ?? true}
         canOpenRows={extra.canOpenRows ?? extra.canOpenOrders ?? true}
-        tabs={<p>the tabs</p>}
+        above={<p>above the report</p>}
       />
     </NextIntlClientProvider>,
   );
@@ -56,11 +56,13 @@ describe('viewOf', () => {
   const both = { report: true, list: true, invoices: false };
   const SELLER = '0190a000-0000-7000-8000-000000000301';
 
-  it('opens the report by default and on its own link', () => {
-    expect(viewOf({}, both)).toEqual({ kind: 'report' });
+  const LINK = { kind: 'deliveries', link: { query: {} } };
+
+  it('sends an address of the report to its own page, and only that one', () => {
     expect(viewOf({ tab: 'report', period: '7d' }, both)).toEqual({ kind: 'report' });
-    expect(viewOf({ tab: 'nonsense' }, both)).toEqual({ kind: 'report' });
-    expect(viewOf({ period: 'month' }, both)).toEqual({ kind: 'report' });
+    expect(viewOf({}, both)).toEqual(LINK);
+    expect(viewOf({ tab: 'nonsense' }, both)).toEqual(LINK);
+    expect(viewOf({ period: 'month' }, both)).toEqual(LINK);
   });
 
   it('opens the list for every link made before the report', () => {
@@ -72,34 +74,46 @@ describe('viewOf', () => {
       kind: 'deliveries',
       link: { query: { sellerId: SELLER } },
     });
-    expect(viewOf({ tab: 'deliveries' }, both)).toEqual({
-      kind: 'deliveries',
-      link: { query: {} },
-    });
+    expect(viewOf({ tab: 'deliveries' }, both)).toEqual(LINK);
   });
 
-  it('keeps to what the session may see', () => {
-    expect(viewOf({ tab: 'report' }, { ...both, report: false })?.kind).toBe('deliveries');
-    expect(viewOf({}, { ...both, report: false })?.kind).toBe('deliveries');
-    expect(viewOf({ tab: 'deliveries' }, { ...both, list: false })).toEqual({
-      kind: 'report',
-    });
-    expect(viewOf({}, { report: false, list: false, invoices: false })).toBeNull();
+  it.each([
+    // held keys, address, what opens
+    ['report', undefined, 'report'],
+    ['report', 'deliveries', 'report'],
+    ['report', 'invoices', 'report'],
+    ['list', undefined, 'deliveries'],
+    ['list', 'report', 'deliveries'],
+    ['list', 'invoices', 'deliveries'],
+    ['invoices', undefined, 'invoices'],
+    ['invoices', 'report', 'invoices'],
+    ['invoices', 'deliveries', 'invoices'],
+    ['report list', 'invoices', 'deliveries'],
+    ['report invoices', undefined, 'invoices'],
+    ['report invoices', 'deliveries', 'invoices'],
+    ['report invoices', 'report', 'report'],
+    ['list invoices', undefined, 'deliveries'],
+    ['list invoices', 'invoices', 'invoices'],
+    ['report list invoices', undefined, 'deliveries'],
+    ['report list invoices', 'invoices', 'invoices'],
+    ['report list invoices', 'report', 'report'],
+  ])('with the keys "%s", ?tab=%s opens %s', (held, tab, kind) => {
+    const may = {
+      report: held.includes('report'),
+      list: held.includes('list'),
+      invoices: held.includes('invoices'),
+    };
+    expect(viewOf({ tab }, may)?.kind).toBe(kind);
   });
 
-  it('opens the invoices on their own link, or when they are all the session may see', () => {
-    const all = { ...both, invoices: true };
-    expect(viewOf({ tab: 'invoices' }, all)).toEqual({ kind: 'invoices' });
-    expect(viewOf({}, all)).toEqual({ kind: 'report' });
-    expect(viewOf({ tab: 'invoices' }, both)).toEqual({ kind: 'report' });
-    const only = { report: false, list: false, invoices: true };
-    expect(viewOf({ tab: 'report' }, only)).toEqual({ kind: 'invoices' });
+  it('opens nothing without a key', () => {
+    expect(viewOf({ tab: 'report' }, { report: false, list: false, invoices: false })).toBeNull();
   });
 
   it('writes addresses it reads back, the period with them', () => {
     const custom = { id: 'custom', from: '2026-11-01', to: '2026-11-30' } as const;
     expect(reportHref(custom)).toBe(
-      '/delivery-costs?tab=report&period=custom&from=2026-11-01&to=2026-11-30',
+      '/analytics/delivery-costs?period=custom&from=2026-11-01&to=2026-11-30',
     );
     expect(deliveriesHref({ id: '7d' })).toBe('/delivery-costs?tab=deliveries&period=7d');
   });
@@ -139,7 +153,7 @@ describe('Delivery cost report', () => {
     expect(cards[3]).toContain('137 of 412 deliveries, paid by Mondapac');
     // Up or down is neither good nor bad here.
     expect(cards.slice(1).every((text) => text.includes('no judgement'))).toBe(true);
-    expect(screen.getByText('the tabs')).toBeTruthy();
+    expect(screen.getByText('above the report')).toBeTruthy();
   });
 
   it('counts what is not in the result and says the costs are estimates', () => {
@@ -336,7 +350,7 @@ describe('Delivery cost report states', () => {
       screen.getByRole('heading', { name: 'No courier deliveries in this period' }),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Show 30 days' }).getAttribute('href')).toBe(
-      '/delivery-costs?tab=report&period=30d',
+      '/analytics/delivery-costs?period=30d',
     );
     expect(container.querySelector('[data-kpi-card]')).toBeNull();
     cleanup();
@@ -370,9 +384,9 @@ describe('Delivery cost report states', () => {
     expect(screen.queryByText('Older deliveries are still being added')).toBeNull();
   });
 
-  it('keeps the tabs and the period when the read failed, and tries again', () => {
+  it('keeps the title row and the period when the read failed, and tries again', () => {
     show({ kind: 'error' });
-    expect(screen.getByText('the tabs')).toBeTruthy();
+    expect(screen.getByText('above the report')).toBeTruthy();
     expect(screen.getByRole('radio', { name: '30 days' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(refresh).toHaveBeenCalledOnce();
@@ -385,7 +399,7 @@ describe('Delivery cost report states', () => {
     );
     expect(screen.getByText('The start day is after the end day.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'go back to 30 days' }).getAttribute('href')).toBe(
-      '/delivery-costs?tab=report&period=30d',
+      '/analytics/delivery-costs?period=30d',
     );
   });
 
@@ -411,7 +425,7 @@ describe('Delivery cost report states', () => {
 
   it('shows no figures to a session that was refused after all', () => {
     show(null);
-    expect(screen.getByText("You don't have access to delivery costs.")).toBeTruthy();
+    expect(screen.getByText("You don't have access to these figures.")).toBeTruthy();
   });
 });
 
@@ -419,7 +433,7 @@ describe('Delivery cost report period and file', () => {
   it('puts another period in the address of the report', () => {
     show(ok(REPORT));
     fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
-    expect(replace).toHaveBeenCalledWith('/delivery-costs?tab=report&period=7d', {
+    expect(replace).toHaveBeenCalledWith('/analytics/delivery-costs?period=7d', {
       scroll: false,
     });
   });
