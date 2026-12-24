@@ -75,6 +75,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/catalog/attribute-sets/[code]', slug: 'catalog-feature-sets' },
     { route: '/customers', slug: 'customers' },
     { route: '/promotions', slug: 'promotions' },
+    { route: '/promotions/new', slug: 'promotions-form' },
+    { route: '/promotions/[promotionId]/edit', slug: 'promotions-form' },
     { route: '/customers/groups', slug: 'customers-groups' },
     { route: '/customers/groups/[groupId]', slug: 'customers-groups-groupId' },
     { route: '/customers/attributions', slug: 'customers-attributions' },

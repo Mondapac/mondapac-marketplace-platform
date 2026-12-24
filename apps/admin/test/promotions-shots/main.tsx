@@ -3,6 +3,14 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { NewPromotion } from '../../src/promotions/form/new-promotion.tsx';
+import { PromotionFormPage } from '../../src/promotions/form/promotion-form-page.tsx';
+import {
+  emptyForm,
+  formOf,
+  type FormOptions,
+  type FormType,
+} from '../../src/promotions/form/promotion-form.ts';
 import { PromotionPage } from '../../src/promotions/promotion-page.tsx';
 import { PromotionsView } from '../../src/promotions/promotions-view.tsx';
 import type { PromotionDetail, PromotionRow } from '../../src/promotions/types.ts';
@@ -118,6 +126,7 @@ const base: PromotionDetail = {
   displayStatus: 'ACTIVE',
   pausedBy: null,
   testMode: true,
+  specialCampaign: false,
   funding: 'PLATFORM',
   platformSplitBps: null,
   seller: null,
@@ -125,6 +134,7 @@ const base: PromotionDetail = {
   startsAt: '2026-10-31T14:00:00Z',
   endsAt: '2026-11-30T13:59:00Z',
   createdAt: '2026-10-28T02:00:00Z',
+  updatedAt: '2026-10-28T02:00:00Z',
   currency: 'AUD',
   reward: { kind: 'PERCENT', bps: 1500, amountMinor: null },
   minSpendMinor: '6000',
@@ -183,6 +193,7 @@ const PAGES: Readonly<Record<string, { promotion: PromotionDetail; tab?: string 
       },
     },
   },
+  codes: { promotion: { ...base, type: 'BATCH_CODE', code: null }, tab: 'codes' },
   campaign: {
     promotion: {
       ...base,
@@ -195,6 +206,19 @@ const PAGES: Readonly<Record<string, { promotion: PromotionDetail; tab?: string 
     tab: 'sellers',
   },
 };
+
+const OPTIONS: FormOptions = {
+  currency: 'AUD',
+  timeZone: 'Australia/Brisbane',
+  testModeOnly: true,
+  stepUpAboveMinor: '100000',
+  sellerMaxDiscountBps: 7000,
+  codeWarningBps: 1000,
+  returningDays: 60,
+  batchCodes: { maxPerBatch: 1000, maxPerPromotion: 10000 },
+};
+/** `?s=form&type=CART_CODE`, or `?s=edit` for the saved promotion. */
+const formType = new URLSearchParams(window.location.search).get('type') as FormType | null;
 
 const ANSWERS: Readonly<Record<string, unknown>> = {
   'promotions/admin/list': {
@@ -215,6 +239,26 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     testMode: true,
   },
   'lists/admin/saved-filters': { items: [] },
+  [`promotions/admin/promotions/${id(1)}/batch-codes`]: {
+    promotionId: id(1),
+    total: 500,
+    used: 120,
+    maxPerPromotion: 10000,
+    maxPerBatch: 1000,
+  },
+  'promotions/admin/preview-quote': {
+    currency: 'AUD',
+    applied: [
+      {
+        promotionId: id(1),
+        amountMinor: '750',
+        sellerShareMinor: '0',
+        platformShareMinor: '750',
+      },
+    ],
+    totals: { goodsGrossMinor: '5000', shippingGrossMinor: '0', payableMinor: '4250' },
+    draft: { promotionId: id(1), limitedByCommission: true, commissionRateBps: 1500 },
+  },
   'sellers/admin/list': {
     items: [kuraby, sunnybank].map((seller) => ({ ...seller, sellerId: seller.id })),
     next: null,
@@ -286,9 +330,25 @@ const page = PAGES[scenario];
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
     <main className="mx-auto max-w-7xl p-4">
-      {page === undefined ? (
+      {scenario === 'form' || scenario === 'edit' ? (
+        <PromotionFormPage
+          initial={
+            scenario === 'edit'
+              ? formOf(base, OPTIONS)
+              : emptyForm(formType ?? 'CART_CODE', OPTIONS, '2026-11-02T00:00:00Z')
+          }
+          saved={scenario === 'edit' ? base : null}
+          options={OPTIONS}
+          gates={{ products: true, sellers: true, customers: true }}
+          csrfToken="tok"
+        />
+      ) : page === undefined ? (
         <>
-          <PageHeader title="Promotions" className="mb-4" />
+          <PageHeader
+            title="Promotions"
+            className="mb-4"
+            actions={viewer ? null : <NewPromotion />}
+          />
           <PromotionsView
             manager={!viewer}
             canOpenSellers={!viewer}

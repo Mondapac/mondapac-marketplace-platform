@@ -810,9 +810,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       const out = await generate(p.id, 4);
       batchCodes.markUsed(codeCrypto.hash(out.codes[0]!), clock.now());
       const summary = await make(ViewBatchCodeSummary).execute(admin(), { promotionId: p.id });
+      const batchLimits = {
+        maxPerPromotion: batch.maxPerPromotion,
+        maxPerBatch: batch.maxPerBatch,
+      };
       expect(summary).toEqual({
         ok: true,
-        value: { promotionId: p.id, total: 4, used: 1, maxPerPromotion: batch.maxPerPromotion },
+        value: { promotionId: p.id, total: 4, used: 1, ...batchLimits },
       });
       expect(
         await make(ViewBatchCodeSummary).execute(seller(), { promotionId: p.id }),

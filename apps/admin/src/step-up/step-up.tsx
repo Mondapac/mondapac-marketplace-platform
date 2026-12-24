@@ -14,7 +14,7 @@ import { callApi, type ApiFailure, type ApiResult } from '../api/client.ts';
 
 /** `callApi`, with the two-step code asked for and the request repeated when a rule needs one. */
 export type GuardedCall = <T>(
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
   csrfToken?: string,

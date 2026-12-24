@@ -182,6 +182,29 @@ export interface PromotionDraft {
   readonly refereeRewardMinor: bigint | null;
 }
 
+/**
+ * A public code at or above this share of the goods is worth a second look (codes spread to coupon
+ * sites). The admin form warns; nothing is refused.
+ */
+export const CODE_WARNING_BPS = 1000;
+
+/** Words that promise a discount on everything the marketplace sells, in the launch languages. */
+const WHOLE_SITE_WORDS: readonly RegExp[] = [
+  /(?<![a-z])(?:site|store|shop|market(?:place)?|platform)[\s_-]*wide/u,
+  /(?:entire|whole)[\s_-]*(?:site|store|shop|marketplace)/u,
+  /(?<![a-z])(?:all|every)[\s_-]*(?:products?|items?|things?|stores?|shops?|sellers?)/u,
+  /everything/u,
+  // Escaped: the space in "همه ی" is often a zero-width non-joiner (200C), the ezafe a hamza (0654).
+  /(?<!\p{L})(?:هم[هۀ]|تمام|[کك]ل)\u0654?[\s\u200c]*(?:[یي][\s\u200c]*)?(?:محصولات|[کك]الاها|فروشگاه|سا[یي]ت)/u,
+  /(?:جميع|كل)\s*(?:المنتجات|المتجر|الموقع)/u,
+];
+
+/** Whether a name or a code says that the discount is on the whole marketplace. */
+export function promisesWholeSite(text: string): boolean {
+  const plain = text.normalize('NFKC').toLowerCase();
+  return WHOLE_SITE_WORDS.some((word) => word.test(plain));
+}
+
 /** A stored promotion. */
 export interface PromotionRecord extends PromotionDraft {
   readonly id: Id<'Promotion'>;
@@ -329,7 +352,8 @@ function optionalCount(raw: unknown, path: string, issues: FieldIssue[]): number
   return raw;
 }
 
-function instantOf(raw: unknown): Temporal.Instant | null {
+/** An ISO instant from an untrusted body, or null. */
+export function instantOf(raw: unknown): Temporal.Instant | null {
   if (typeof raw !== 'string') return null;
   try {
     return Temporal.Instant.from(raw);
@@ -978,6 +1002,15 @@ export function checkDraft(
       bad('funding', 'platform-money-only');
     }
     if (draft.budgetMinor === null) bad('budgetMinor', 'required');
+    // A platform promotion that leaves something out may not say it is on everything (R3).
+    const leavesOut =
+      draft.productIds.length > 0 ||
+      draft.sellerIds.length > 0 ||
+      draft.type === 'CO_FUNDED_CAMPAIGN';
+    if (leavesOut) {
+      if (promisesWholeSite(draft.name)) bad('name', 'whole-site-claim');
+      if (draft.code !== null && promisesWholeSite(draft.code)) bad('code', 'whole-site-claim');
+    }
   }
   if (NEEDS_PRODUCTS.includes(draft.type) && draft.productIds.length === 0) {
     bad('productIds', 'required');

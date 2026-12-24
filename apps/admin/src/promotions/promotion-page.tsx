@@ -18,6 +18,7 @@ import { callApi } from '../api/client.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
+import { canDuplicate, canEdit } from './form/promotion-form.ts';
 import { PromotionActivity } from './promotion-activity.tsx';
 import { PromotionBudgetDialog, PromotionConfirmDialog } from './promotion-dialogs.tsx';
 import { BudgetBar, PromotionStatusBadges, useOwnerName } from './promotion-labels.tsx';
@@ -28,6 +29,8 @@ import {
   canChangeBudget,
   canPause,
   canResume,
+  duplicatePromotionHref,
+  editPromotionHref,
   promotionPath,
   type PromotionDetail,
 } from './types.ts';
@@ -58,9 +61,8 @@ export interface PromotionPageGates {
 /**
  * One promotion for a manager (marketing plan PR 0.3): what it does in plain words, how often it
  * was used and who paid, its budget with the warning near its end, its dates, and tabs for its
- * codes, credits, sellers and history. Pause, Resume and Change budget… are here; Edit and
- * Duplicate join the title row with the form (PR 0.4), Approve and Reject with the review queue
- * (PR 0.5).
+ * codes, credits, sellers and history. Edit, Duplicate, Pause, Resume and Change budget… are here;
+ * Approve and Reject join with the review queue (PR 0.5).
  */
 export function PromotionPage({
   initial,
@@ -223,6 +225,16 @@ export function PromotionPage({
                 {td('open-seller')}
               </LinkButton>
             ) : null}
+            {canDuplicate(promotion) ? (
+              <LinkButton variant="secondary" href={duplicatePromotionHref(promotion.id)}>
+                {td('duplicate')}
+              </LinkButton>
+            ) : null}
+            {canEdit({ ...promotion, status: displayStatus }) ? (
+              <LinkButton variant="secondary" href={editPromotionHref(promotion.id)}>
+                {td('edit')}
+              </LinkButton>
+            ) : null}
             {canPause(displayStatus) ? (
               <Button variant="secondary" onClick={() => setDialog('pause')}>
                 {td('pause')}
@@ -265,7 +277,15 @@ export function PromotionPage({
         className="focus-visible:outline-2 focus-visible:outline-focus"
       >
         {tab === 'overview' ? overview : null}
-        {tab === 'codes' ? <PromotionCodes id={promotion.id} version={version} /> : null}
+        {tab === 'codes' ? (
+          <PromotionCodes
+            id={promotion.id}
+            version={version}
+            closed={displayStatus === 'REJECTED' || displayStatus === 'ENDED'}
+            csrfToken={csrfToken}
+            onMade={() => setVersion((value) => value + 1)}
+          />
+        ) : null}
         {tab === 'credits' ? (
           <PromotionCredits
             id={promotion.id}

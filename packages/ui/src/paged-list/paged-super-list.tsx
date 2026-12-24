@@ -498,7 +498,7 @@ export function PagedSuperList<Row>({
             label: action.label,
             disabled:
               tickedHere.length === 0 || failure !== null || action.disabled?.(tickedHere) === true,
-            onSelect: () => action.run(tickedHere),
+            onSelect: () => action.run(tickedHere, selection.selected.size - tickedHere.length),
           }
         : {
             id: action.id,
@@ -593,7 +593,10 @@ export function PagedSuperList<Row>({
                   },
                 },
               })}
-          {...(config.readOnly === true
+          {...(config.readOnly === true ||
+          (config.hideEmptyActions === true &&
+            shown.length > 0 &&
+            shown.every((row) => config.rowActions(row).length === 0))
             ? {}
             : {
                 actions: {

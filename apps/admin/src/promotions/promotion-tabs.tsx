@@ -19,6 +19,7 @@ import { useSellerNames } from '../customers/seller-names.tsx';
 import { shortInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
+import { GenerateCodesDialog } from './generate-codes.tsx';
 import { promotionPath } from './types.ts';
 import { usePages } from './use-pages.ts';
 
@@ -42,24 +43,41 @@ interface CodeSummary {
   readonly total: number;
   readonly used: number;
   readonly maxPerPromotion: number;
+  readonly maxPerBatch: number;
 }
 
 /**
  * Single-use codes: how many were made, used and left. The codes themselves are shown only once,
- * when they are made; "Generate more" joins here with the form (PR 0.4).
+ * when they are made (`GenerateCodesDialog`).
  */
-export function PromotionCodes({ id, version }: { readonly id: string; readonly version: number }) {
+export function PromotionCodes({
+  id,
+  version,
+  closed,
+  csrfToken,
+  onMade,
+}: {
+  readonly id: string;
+  readonly version: number;
+  /** The promotion has ended or was rejected: more codes would be of no use. */
+  readonly closed: boolean;
+  readonly csrfToken: string;
+  readonly onMade: () => void;
+}) {
   const t = useTranslations('promotions');
   const tc = useTranslations('promotions.codes');
   const locale = useLocale();
   const { body, retry } = useBody<CodeSummary>(`${promotionPath(id)}/batch-codes`, version);
+  const [asking, setAsking] = useState(false);
   if (body === 'loading') return <SkeletonRows label={tc('loading')} rows={3} />;
   if (body === 'failed') {
     return <LoadError message={tc('failed')} retryLabel={t('retry')} onRetry={retry} />;
   }
   const number = (value: number) => numberFormat(locale, {}).format(value);
+  const most = Math.min(body.maxPerBatch, Math.max(0, body.maxPerPromotion - body.total));
   return (
     <Card title={tc('title')}>
+      {body.total === 0 && !closed ? <p className="text-fg-muted">{tc('none')}</p> : null}
       <DataList
         missing=""
         rows={[
@@ -69,6 +87,27 @@ export function PromotionCodes({ id, version }: { readonly id: string; readonly 
           { label: tc('most'), value: number(body.maxPerPromotion) },
         ]}
       />
+      {closed || body.maxPerBatch === 0 ? null : most === 0 ? (
+        <p className="text-sm text-fg-muted">{tc('full')}</p>
+      ) : (
+        <div>
+          <Button variant="secondary" onClick={() => setAsking(true)}>
+            {tc(body.total === 0 ? 'generate' : 'generate-more')}
+          </Button>
+        </div>
+      )}
+      {asking ? (
+        <GenerateCodesDialog
+          id={id}
+          most={most}
+          csrfToken={csrfToken}
+          onClose={() => setAsking(false)}
+          onMade={() => {
+            setAsking(false);
+            onMade();
+          }}
+        />
+      ) : null}
     </Card>
   );
 }

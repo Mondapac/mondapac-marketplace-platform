@@ -14,6 +14,7 @@ import type {
   PagedListConfig,
 } from '../shared/paged-list/types.ts';
 import { formatMinor } from '../wallet/money.ts';
+import { canDuplicate, canEdit } from './form/promotion-form.ts';
 import { BudgetBar, PromotionStatusBadges, useOwnerName } from './promotion-labels.tsx';
 import {
   FUNDINGS,
@@ -24,6 +25,8 @@ import {
   canChangeBudget,
   canPause,
   canResume,
+  duplicatePromotionHref,
+  editPromotionHref,
   promotionHref,
   targetOfRow,
   type BudgetTarget,
@@ -35,7 +38,12 @@ import {
 export type PromotionDialog =
   | { readonly kind: 'pause' | 'resume'; readonly promotion: PromotionTarget }
   | { readonly kind: 'budget'; readonly promotion: BudgetTarget }
-  | { readonly kind: 'bulk-pause'; readonly promotions: readonly PromotionTarget[] };
+  | {
+      readonly kind: 'bulk-pause';
+      readonly promotions: readonly PromotionTarget[];
+      /** Ticked on other pages of the list, so not in `promotions`. */
+      readonly elsewhere: number;
+    };
 
 /** A cell with nothing to say. */
 const NONE = '—';
@@ -43,10 +51,11 @@ const VIEWS = ['all', 'active', 'scheduled', 'paused', 'needs-review', 'ended'];
 /** What only a manager sees: the money and the review queue (the API refuses them to a viewer). */
 const MANAGER_COLUMNS: ReadonlySet<string> = new Set(['funding', 'budget']);
 const COLUMNS = [
+  // Right after the name: a phone card then shows it under its title, not between two rows.
+  'status',
   'type',
   'created-by',
   'funding',
-  'status',
   'runs',
   'uses',
   'budget',
@@ -59,8 +68,8 @@ const HIDDEN_AT_FIRST: ReadonlySet<string> = new Set(['created']);
  * count, search by name or code, filters with chips, sort, column picker, saved personal and
  * shared filters, row selection with the bulk Pause, export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone layout. A viewer
- * sees no money, no review tab and no commands. Edit and Duplicate join the row menu with the form
- * (PR 0.4), Review with the review queue (PR 0.5).
+ * sees no money, no review tab and no commands. Review joins the row menu with the review queue
+ * (PR 0.5).
  */
 export function PromotionsList({
   paging,
@@ -106,6 +115,20 @@ export function PromotionsList({
           label: tl('actions.view'),
           onSelect: () => router.push(promotionHref(row.id)),
         });
+        if (canEdit(row)) {
+          items.push({
+            id: 'edit',
+            label: tl('actions.edit'),
+            onSelect: () => router.push(editPromotionHref(row.id)),
+          });
+        }
+        if (canDuplicate(row)) {
+          items.push({
+            id: 'duplicate',
+            label: tl('actions.duplicate'),
+            onSelect: () => router.push(duplicatePromotionHref(row.id)),
+          });
+        }
         if (canPause(row.status)) {
           items.push({
             id: 'pause',
@@ -301,6 +324,7 @@ export function PromotionsList({
       defaultColumns: columns.filter((id) => !HIDDEN_AT_FIRST.has(id)),
       columnDefs,
       rowActions,
+      hideEmptyActions: true,
       ...(manager
         ? {
             rowLink: { href: (row: PromotionRow) => promotionHref(row.id), primaryHasLink: true },
@@ -309,8 +333,8 @@ export function PromotionsList({
               {
                 id: 'pause',
                 label: tl('bulk.pause'),
-                run: (rows: readonly PromotionRow[]) =>
-                  onOpen({ kind: 'bulk-pause', promotions: rows.map(targetOfRow) }),
+                run: (rows: readonly PromotionRow[], elsewhere: number) =>
+                  onOpen({ kind: 'bulk-pause', promotions: rows.map(targetOfRow), elsewhere }),
               },
             ],
           }

@@ -187,7 +187,7 @@ describe('the Promotions list', () => {
       await screen.findByText('2 promotions have used at least 80% of their budget'),
     ).toBeTruthy();
     expect(screen.getByText(/test mode for platform-funded offers/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Budget running low' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Budget low or used up' }));
     await waitFor(() => {
       expect(reads('list?').at(-1)?.[1]).toContain('budget=warning');
       expect(reads('/counts').at(-1)?.[1]).toBe('promotions/admin/list/counts?budget=warning');
@@ -215,19 +215,29 @@ describe('the Promotions list', () => {
     expect(headers()).not.toContain('Budget used');
     expect(screen.queryByRole('link', { name: 'Spring 15% off' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Needs review/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Budget running low' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Budget low or used up' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+    // No row has an action, so there is no empty column for them.
+    expect(headers()).not.toContain('Actions');
     expect(screen.queryByText(/\$/)).toBeNull();
   });
 
   it('offers per row only what its state and owner allow', async () => {
     answers(ROWS);
     list();
-    expect(await openMenu('Spring 15% off')).toEqual(['View', 'Pause…', 'Change budget…']);
+    expect(await openMenu('Spring 15% off')).toEqual([
+      'View',
+      'Edit',
+      'Duplicate',
+      'Pause…',
+      'Change budget…',
+    ]);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     expect(await openMenu('Honey sale')).toEqual(['View', 'Resume…', 'Open seller']);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(await openMenu('Old cart')).toEqual(['View']);
+    expect(await openMenu('Old cart')).toEqual(['View', 'Edit', 'Duplicate']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    expect(router.push).toHaveBeenCalledWith(`/promotions/new?from=${id('a3')}`);
   });
 
   it('pauses only after the dialog that names the promotion, and reads the list again', async () => {
@@ -298,6 +308,7 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   displayStatus: 'ACTIVE',
   pausedBy: null,
   testMode: false,
+  specialCampaign: false,
   funding: 'PLATFORM',
   platformSplitBps: null,
   seller: null,
@@ -305,6 +316,7 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   startsAt: '2026-11-01T00:00:00Z',
   endsAt: null,
   createdAt: '2026-10-28T00:00:00Z',
+  updatedAt: '2026-10-28T00:00:00Z',
   currency: 'AUD',
   reward: { kind: 'PERCENT', bps: 1500, amountMinor: null },
   minSpendMinor: '6000',
@@ -468,7 +480,9 @@ describe('the page of one promotion', () => {
   });
 
   it('counts single-use codes, and pages the credits of a referral', async () => {
-    call.mockResolvedValue(ok({ total: 500, used: 120, maxPerPromotion: 10000 }));
+    call.mockResolvedValue(
+      ok({ total: 500, used: 120, maxPerPromotion: 10000, maxPerBatch: 1000 }),
+    );
     page(detail({ type: 'BATCH_CODE' }), 'codes');
     expect(await screen.findByText('380')).toBeTruthy();
     cleanup();
@@ -500,6 +514,20 @@ describe('the page of one promotion', () => {
     expect(await screen.findByText('The order was refunded.')).toBeTruthy();
     expect(screen.getByText('Paid')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show older credits' })).toBeNull();
+  });
+
+  it('opens Edit and Duplicate for the platform’s own promotions, not for a seller’s', () => {
+    page(detail());
+    expect(screen.getByRole('link', { name: 'Edit' }).getAttribute('href')).toBe(
+      `/promotions/${id('a1')}/edit`,
+    );
+    expect(screen.getByRole('link', { name: 'Duplicate' }).getAttribute('href')).toBe(
+      `/promotions/new?from=${id('a1')}`,
+    );
+    cleanup();
+    page(detail({ type: 'SELLER_SALE', code: null, funding: 'SELLER', seller: SELLER }));
+    expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();
   });
 
   it('gives a type only the tabs it has', () => {

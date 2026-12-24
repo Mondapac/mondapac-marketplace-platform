@@ -7,6 +7,7 @@ import {
   parseDraft,
   platformExposure,
   platformShareBps,
+  promisesWholeSite,
   withMarketDefaults,
   type PromotionDraft,
   type PromotionRules,
@@ -1027,4 +1028,25 @@ describe.each([
     expect(layerOf('CUSTOMER_GROUP', platform)).toBe('PLATFORM_CART');
     expect(layerOf('STORE_FOLLOWER', seller)).toBe('SELLER_CART');
   });
+});
+
+describe('a claim on the whole marketplace', () => {
+  it.each([
+    'Sitewide sale',
+    'site-wide 10%',
+    'STOREWIDE10',
+    'All products',
+    'The whole shop',
+    'تخفیف همه محصولات',
+    'همه\u200cی محصولات',
+    'همه\u0654 محصولات',
+    'هم\u06c0 محصولات',
+    'تخفیف کل سایت',
+    'خصم على كل المنتجات',
+  ])('is read in "%s"', (text) => expect(promisesWholeSite(text)).toBe(true));
+
+  it.each(['Small items', 'Ramadan week', 'HALLSTORE', 'Cinder shops', 'Spring sale', 'شکل سایت'])(
+    'is not read in "%s"',
+    (text) => expect(promisesWholeSite(text)).toBe(false),
+  );
 });

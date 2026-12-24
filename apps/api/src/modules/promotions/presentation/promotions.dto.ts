@@ -1,3 +1,5 @@
+import type { PreviewResult } from '../application/use-cases/preview-quote.use-case';
+import type { PromotionFormOptions } from '../application/use-cases/view-promotion-form-options.use-case';
 import type { FreeShippingModeView } from '../application/use-cases/view-free-shipping-mode.use-case';
 import type { UpcomingCashbackView } from '../application/use-cases/view-my-upcoming-cashback.use-case';
 import { ApiProperty } from '@nestjs/swagger';
@@ -361,6 +363,14 @@ export class PromotionRequest {
   @ApiProperty({ required: false, type: [String] }) zones?: string[];
 }
 
+export class PromotionEditRequest extends PromotionRequest {
+  @ApiProperty({
+    required: false,
+    description: 'The `updatedAt` the form was filled from; a promotion changed since is refused.',
+  })
+  expectedUpdatedAt?: string;
+}
+
 export class GenerateBatchCodesRequest {
   @ApiProperty({ description: "How many codes to make; at most the Market's `maxPerBatch`." })
   count!: number;
@@ -372,6 +382,8 @@ export class BatchCodeSummaryBody {
   @ApiProperty() used!: number;
   @ApiProperty({ description: 'The most codes the Market lets one promotion hold.' })
   maxPerPromotion!: number;
+  @ApiProperty({ description: 'The most codes one call makes; 0 where the Market makes none.' })
+  maxPerBatch!: number;
 }
 
 export class BudgetRequest {
@@ -615,6 +627,33 @@ export class QuoteRequestBody {
       'promotions that need it do not apply.',
   })
   customer?: object;
+  @ApiProperty({
+    required: false,
+    type: PromotionRequest,
+    description:
+      'An unsaved promotion (the fields of a create or an edit): the cart is priced as if it ' +
+      'were live now, whatever its dates. Its code counts as entered, a co-funded campaign as ' +
+      "joined by the cart's stores. The commission is the Market's standard one, so `code` and " +
+      '`orderCommissionMinor` are not read. Problems are reported under `promotion.`.',
+  })
+  promotion?: PromotionRequest;
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description: 'With `promotion`: the saved promotion it replaces (what it spent still counts).',
+  })
+  promotionId?: string;
+}
+
+export class DraftPreviewBody {
+  @ApiProperty({ format: 'uuid', description: 'The id of the draft in `applied`.' })
+  promotionId!: string;
+  @ApiProperty({
+    description: 'The discount would be larger if it were not held to the commission of the order.',
+  })
+  limitedByCommission!: boolean;
+  @ApiProperty({ type: Number, description: 'The standard commission used, basis points.' })
+  commissionRateBps!: number;
 }
 
 export class QuoteBody {
@@ -625,6 +664,27 @@ export class QuoteBody {
   @ApiProperty({ type: [Object] }) shipping!: object[];
   @ApiProperty({ type: [Object] }) applied!: object[];
   @ApiProperty({ type: Object }) totals!: object;
+  @ApiProperty({ type: DraftPreviewBody, nullable: true }) draft!: DraftPreviewBody | null;
+}
+
+export class FormBatchCodesBody {
+  @ApiProperty() maxPerBatch!: number;
+  @ApiProperty() maxPerPromotion!: number;
+}
+
+export class PromotionFormOptionsBody {
+  @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
+  @ApiProperty({ description: 'IANA zone in which the form reads its dates.' }) timeZone!: string;
+  @ApiProperty({
+    description: 'Platform money must stay in test mode until the Market confirms its tax ruling.',
+  })
+  testModeOnly!: boolean;
+  @ApiProperty({ type: String, description: 'Platform money above it needs a fresh code.' })
+  stepUpAboveMinor!: string;
+  @ApiProperty() sellerMaxDiscountBps!: number;
+  @ApiProperty({ description: 'A public code above it gets a warning.' }) codeWarningBps!: number;
+  @ApiProperty({ type: Number, nullable: true }) returningDays!: number | null;
+  @ApiProperty({ type: FormBatchCodesBody, nullable: true }) batchCodes!: FormBatchCodesBody | null;
 }
 
 const rewardBody = (reward: PromotionUsageView['reward']): RewardBody =>
@@ -823,7 +883,18 @@ const allocationBody = (a: CalculationOutput['lines'][number]['allocations'][num
   platformShareMinor: minor(a.platformShare),
 });
 
-export const quoteBody = (result: CalculationOutput & { enabled: boolean }): QuoteBody => ({
+export const formOptionsBody = (view: PromotionFormOptions): PromotionFormOptionsBody => ({
+  currency: view.currency,
+  timeZone: view.timeZone,
+  testModeOnly: view.testModeOnly,
+  stepUpAboveMinor: minor(view.stepUpAbove),
+  sellerMaxDiscountBps: view.sellerMaxDiscountBps,
+  codeWarningBps: view.codeWarningBps,
+  returningDays: view.returningDays,
+  batchCodes: view.batchCodes,
+});
+
+export const quoteBody = (result: PreviewResult): QuoteBody => ({
   enabled: result.enabled,
   currency: result.currency,
   code: result.code,
@@ -859,6 +930,7 @@ export const quoteBody = (result: CalculationOutput & { enabled: boolean }): Quo
     shippingNetMinor: minor(result.totals.shippingNet),
     payableMinor: minor(result.totals.payable),
   },
+  draft: result.draft,
 });
 
 export class MyReferralBody {
