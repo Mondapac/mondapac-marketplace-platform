@@ -73,6 +73,7 @@ exactly today's rules: the fast methods and the acceptance clock follow the Mark
 windows are not limited to them, and the grace of decision 6 is calendar time. Only time that a
 special day or status of the seller covers follows this ADR: a window that touches it is checked, and
 a grace that touches it is extended. So one short pause does not change a store's rules for good.
+Busy covers no time: it changes no hours, so it never extends a grace or an acceptance deadline.
 
 ### 6. Deadlines are fixed once
 A deadline is worked out and **stored** when its clock starts. Later changes of hours, status or
@@ -85,10 +86,11 @@ Market settings do not move it. Otherwise closing the store would be a way out o
 | Collect (automatic cancel) | the ready mark | the LATER of today's rule (ready plus the Market grace) and the end of the next working day |
 
 - The next working day is the first local date after the date of the promise or the ready mark on
-  which the store opens. Its end is the end of the last period that starts on it.
+  which the store opens. Its end is the end of the last period that starts on it. If the walk
+  (decision 7) finds none, today's rule alone is worked out and stored.
 - Today the last two are worked out at each read. They become two nullable columns of `ordering`'s
-  seller order, so build PR 1.3 has a migration. A row without a value (an older order, or one made
-  while the switch is off) keeps today's calculation.
+  seller order, so build PR 1.3 has a migration. An empty column means only an older order, or one
+  whose clock started while the switch was off; it keeps today's calculation.
 - The preparation promise itself stays as today. Counting it in open minutes belongs to SEL-29.
 - The repeating sound is not a deadline: it asks at each poll whether the store is open now.
 
@@ -101,8 +103,15 @@ Market settings do not move it. Otherwise closing the store would be a way out o
 - Very short weeks can also fail: 120 open minutes at 30 minutes a week take four weeks. A save after
   which the Market's acceptance minutes cannot be reached inside the walk is refused, and checkout
   does not offer Scheduled or Pickup when the deadline cannot be worked out.
-- If the answer is still "none" at payment, it is treated like unreadable hours (decision 8). Money is
-  captured only after the deadline is known, so no paid order exists without one.
+- Payment confirmation works the acceptance deadline out **before** it commits stock or captures
+  money, and uses that same schedule until the order is written. If the schedule gives none at the
+  later payment instant, the deadline found by the first check is stored.
+- "None" is a real answer, not a failed read, and repeating it for ever would keep the buyer's money
+  held. After a limited number of tries the hold is released and the order is cancelled, the way
+  `stock-unavailable` is handled today. No order is captured without a deadline.
+- A repeat after the capture (the capture passed, the write of the order failed) never cancels for
+  this reason: the money is taken, so "none" then uses the Market's week. PR 1.3 must recognise this
+  case and test it.
 
 ### 8. Reader contract
 - `sellers` publishes one batch read: up to 100 seller ids in, one schedule per distinct id out (zone,
@@ -111,20 +120,25 @@ Market settings do not move it. Otherwise closing the store would be a way out o
 - The questions "open at", "next opening" and "add open minutes" are pure functions published with
   the contract, written once, taking the instant as an argument. `ordering`'s domain may not import
   another module, so its own port hands it the answers. No module copies the rules.
-- The read either answers for every id or fails. An id with no approved seller is marked so; it is
-  never silently absent and never "always open". The Market's hours being unreadable fails the read.
+- Every id gets an entry: a schedule, `unreadable`, or `no-approved-seller`. None is silently absent or
+  "always open". One bad schedule does not fail the others; the Market's hours being unreadable, or
+  the read itself failing, fails the whole call. A reader treats `unreadable` as a failure for that
+  seller, and an order with one such seller as a failure of the order.
+- `no-approved-seller`: an order already placed goes on (payment, acceptance, ready mark) with the
+  Market's week and zone, as today. New orders are refused and buyer pages show no hours.
 - On a failure nobody guesses:
 
 | Reader | On failure |
 |---|---|
-| Payment confirmation | stops before stock and capture, retries |
+| Payment confirmation | stops before stock and capture, retries (a failed read passes; "none" is decision 7) |
 | Accept by hand, ready mark | nothing is written, the seller tries again |
 | Delivery options, checkout | "check unavailable", as today |
 | Deadline jobs | use the stored deadline; a row that needs a read waits for the next run |
 | Buyer pages, "Open now" filter | hours are hidden; never shown as open |
 
-- An "open" answer is never stored or indexed alone. It carries the instant of its next change, and no
-  cache keeps it longer than that.
+- An "open" answer is never stored or indexed alone. It carries the instant of its next planned
+  change. A cache keeps it until then or for 60 seconds, whichever is shorter, because a pause by
+  hand is not planned. Checkout and payment always read fresh.
 - The pause reason is for Mondapac only and is not in the contract. The closing message is public.
 
 ### 9. Accepted orders when the store closes
@@ -139,8 +153,10 @@ The confirmation cancels nothing and moves no deadline.
 - Keys: `sellers.store-hours.view`, `sellers.store-hours.manage`, `sellers.store-status.manage`. A
   change needs no admin approval, takes effect at once, and is audited with the member.
 - One Market switch, off by default, covers decisions 4 to 7 in `ordering`. Off means exactly today's
-  behaviour; turning it off again keeps deadlines already stored. No panel or buyer page shows hours
-  while it is off.
+  behaviour; turning it off again keeps deadlines already stored. It is turned on only when every API
+  and worker node runs the version of PR 1.3: an older one does not see the stored deadlines and would
+  cancel too early. For the same reason it is turned off, and the stored deadlines have passed, before
+  a rollback to an older version. No panel or buyer page shows hours while it is off.
 
 ## Consequences
 - Pausing has no direct effect on seller health. The admin sees the total pause of the last 30 days,
