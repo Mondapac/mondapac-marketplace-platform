@@ -4,6 +4,7 @@ import { Button, FileButton, SettingRow, SettingsSection } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useLayoutEffect, useRef } from 'react';
 import { storeImageUrl, type ImageKind, type StoreImageRef } from './types.ts';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 
 /** The picture a row shows now: the saved one, the file chosen but not saved yet, or none. */
 export type PictureView =
@@ -42,6 +43,7 @@ function PictureRow({
   readonly busy: boolean;
 }) {
   const t = useTranslations();
+  const removal = useConfirmRemove();
   const input = useRef<HTMLInputElement>(null);
   const focusPicker = useRef(false);
   const { view } = picture;
@@ -72,6 +74,7 @@ function PictureRow({
       disabled={!canEdit}
       group
     >
+      {removal.dialog}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {src === null ? (
@@ -110,10 +113,16 @@ function PictureRow({
                 <Button
                   variant="link"
                   disabled={working}
-                  onClick={() => {
-                    focusPicker.current = true;
-                    picture.onRemove();
-                  }}
+                  onClick={() =>
+                    removal.ask({
+                      what: { thing: kind },
+                      effect: 'save',
+                      onConfirm: () => {
+                        focusPicker.current = true;
+                        picture.onRemove();
+                      },
+                    })
+                  }
                 >
                   {t('store-profile.image.remove')}
                 </Button>

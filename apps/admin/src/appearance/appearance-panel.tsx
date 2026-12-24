@@ -19,6 +19,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
@@ -120,6 +121,7 @@ export function AppearancePanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations();
+  const removal = useConfirmRemove();
   const chrome = useSettingsChrome();
   const [problem, setProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState<LogoSlot | null>(null);
@@ -450,7 +452,16 @@ export function AppearancePanel({
                     : t(`${P}.replace`)}
               </FileButton>
               {picture === null ? null : (
-                <Button variant="secondary" onClick={() => setDraft({ [slot]: null })}>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    removal.ask({
+                      what: { thing: 'picture' },
+                      effect: 'save',
+                      onConfirm: () => setDraft({ [slot]: null }),
+                    })
+                  }
+                >
                   {t(`${P}.remove`)}
                 </Button>
               )}
@@ -463,6 +474,7 @@ export function AppearancePanel({
 
   return (
     <>
+      {removal.dialog}
       <SettingsPage
         title={t(`${P}.title`)}
         banner={

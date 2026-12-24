@@ -40,6 +40,7 @@ import type {
   Program,
   PublishCheck,
 } from './types.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const GOLD = BUYER_CLUB.plans.find((each) => each.name === 'Gold')!;
@@ -355,6 +356,7 @@ describe('the plan page', () => {
       { key: 'moon.phase', value: { full: true } },
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Remove moon.phase' }));
+    await agree();
     expect(screen.queryByRole('group', { name: 'moon.phase' })).toBeNull();
   });
 

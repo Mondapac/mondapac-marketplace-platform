@@ -1,8 +1,9 @@
 'use client';
 
-import { Badge, Banner, Button, Card, PhotoStudioControl } from '@mondapac/ui';
+import { Badge, Banner, Button, Card, PhotoStudioControl, useConfirm } from '@mondapac/ui';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { photoProblemOf } from './photo-errors.ts';
 import { cameraSupported } from './camera.ts';
@@ -87,6 +88,8 @@ export function PhotosSection({
   readonly onImageIds: (ids: string[]) => void;
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
+  const removal = useConfirmRemove();
   const format = useFormatter();
   const [quota, setQuota] = useState<PhotoQuota | null>(initialQuota);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -94,7 +97,6 @@ export function PhotosSection({
   const [photos, setPhotos] = useState<readonly ProductPhoto[]>(library ?? []);
   const [uploading, setUploading] = useState(0);
   const [problems, setProblems] = useState<string[]>([]);
-  const [confirming, setConfirming] = useState<string | null>(null);
   // The photos just picked, shown one at a time in the edit dialog (photo studio 4a).
   const [picked, setPicked] = useState<readonly File[]>([]);
   const [pickedTotal, setPickedTotal] = useState(0);
@@ -251,7 +253,6 @@ export function PhotosSection({
   }
 
   async function remove(imageId: string) {
-    setConfirming(null);
     setProblems([]);
     const result = await callApi<{ deleted: true }>(
       'DELETE',
@@ -287,6 +288,8 @@ export function PhotosSection({
 
   return (
     <Card title={t('catalog.edit.photos.title')}>
+      {confirm.dialog}
+      {removal.dialog}
       <p className="text-sm text-fg-muted">
         {t('catalog.edit.photos.help', { count: photos.length, max: MAX_PHOTOS })}
       </p>
@@ -461,7 +464,14 @@ export function PhotosSection({
                   {position >= 0 ? (
                     <Button
                       variant="secondary"
-                      onClick={() => onImageIds(imageIds.filter((id) => id !== photo.imageId))}
+                      onClick={() =>
+                        removal.ask({
+                          what: { thing: 'photo' },
+                          effect: 'save',
+                          onConfirm: () =>
+                            onImageIds(imageIds.filter((id) => id !== photo.imageId)),
+                        })
+                      }
                     >
                       {t('catalog.edit.photos.take-off')}
                     </Button>
@@ -474,20 +484,20 @@ export function PhotosSection({
                       {t('catalog.edit.photos.add-back')}
                     </Button>
                   )}
-                  {confirming === photo.imageId ? (
-                    <>
-                      <Button variant="destructive" onClick={() => void remove(photo.imageId)}>
-                        {t('catalog.edit.photos.delete-yes')}
-                      </Button>
-                      <Button variant="link" onClick={() => setConfirming(null)}>
-                        {t('catalog.edit.photos.cancel')}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button variant="destructive" onClick={() => setConfirming(photo.imageId)}>
-                      {t('catalog.edit.photos.delete')}
-                    </Button>
-                  )}
+                  <Button
+                    variant="destructive"
+                    onClick={() =>
+                      confirm.ask({
+                        title: t('catalog.edit.photos.delete-title'),
+                        body: t('catalog.edit.photos.delete-body'),
+                        confirmLabel: t('catalog.edit.photos.delete-yes'),
+                        cancelLabel: t('catalog.edit.photos.cancel'),
+                        onConfirm: () => void remove(photo.imageId),
+                      })
+                    }
+                  >
+                    {t('catalog.edit.photos.delete')}
+                  </Button>
                 </div>
               </li>
             );

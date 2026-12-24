@@ -19,6 +19,7 @@ import { addSizesProblemOf, canAddSizes, publishedAxesOf, secondAxisChoices } fr
 import { EditForm } from './edit-form.tsx';
 import type { FormField, ProductView } from './types.ts';
 import { expectToast } from '../../test/toast-spy.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const field = (over: Partial<FormField> & Pick<FormField, 'code'>): FormField => ({
@@ -510,12 +511,13 @@ describe('Add a second type', () => {
     expect(screen.getByRole('button', { name: 'Add a second type' })).toBeTruthy();
   });
 
-  it('can be taken back before it is saved', () => {
+  it('can be taken back before it is saved', async () => {
     mount(oneType());
     fireEvent.click(screen.getByRole('button', { name: 'Add a second type' }));
     fireEvent.change(screen.getByLabelText('New type'), { target: { value: 'colour' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add this type' }));
     fireEvent.click(screen.getByRole('button', { name: "Don't add a second type" }));
+    await agree();
     expect(screen.getByRole('button', { name: 'Add a second type' })).toBeTruthy();
     expect(screen.queryByLabelText(/^Colour of /)).toBeNull();
   });

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
 import { ModulePanel } from './module-panel.tsx';
 import type { PageProblem } from './use-page-command.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const onSave = vi.fn();
 const onClose = vi.fn();
@@ -123,13 +124,14 @@ describe('the module panel', () => {
     expect(opened()).toEqual(['Question 2?']);
   });
 
-  it('opens a new item and keeps the open one with its row when it moves', () => {
+  it('opens a new item and keeps the open one with its row when it moves', async () => {
     render(view('faq', faq(3)));
     press('Add item');
     expect(opened()).toEqual(['Item 4']);
     press('Move Item 4 up');
     expect(opened()).toEqual(['Item 3']);
     press('Remove Item 1');
+    await agree();
     expect(opened()).toEqual(['Item 2']);
   });
 

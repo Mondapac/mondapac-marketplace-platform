@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { pickLabel, variantTitle, type VariantRow } from './draft-content.ts';
 import type { FormField } from './types.ts';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 
 /**
  * "Add a second type" (variants V9d, catalog design 4.2a): a published product that varies on one
@@ -37,6 +38,7 @@ export function SecondAxisStep({
   readonly onRemove: () => void;
 }) {
   const t = useTranslations('catalog.edit.second');
+  const removal = useConfirmRemove();
   const [picked, setPicked] = useState('');
   const [open, setOpen] = useState(false);
   const nameOf = (field: FormField) => pickLabel(field.names, defaultLocale, field.code);
@@ -95,6 +97,7 @@ export function SecondAxisStep({
 
   return (
     <section className="flex flex-col gap-3 border-t border-line pt-3">
+      {removal.dialog}
       <h3 className="font-medium">{t('values-title', { type: nameOf(second) })}</h3>
       <Banner tone="info">{t(review ? 'review' : 'no-review')}</Banner>
       <p className="text-sm text-fg-muted">
@@ -124,7 +127,12 @@ export function SecondAxisStep({
         />
       ))}
       <div>
-        <Button variant="secondary" onClick={onRemove}>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            removal.ask({ what: { name: nameOf(second) }, effect: 'save', onConfirm: onRemove })
+          }
+        >
           {t('remove')}
         </Button>
       </div>

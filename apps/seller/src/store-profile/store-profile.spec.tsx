@@ -16,6 +16,7 @@ import { StoreProfile } from './store-profile.tsx';
 import type { StoreSettingsView } from './minimum-order.ts';
 import type { StoreProfileView } from './types.ts';
 import { expectToast } from '../../test/toast-spy.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const prepare = vi.mocked(preparePhoto);
@@ -396,6 +397,7 @@ describe('StoreProfile pictures', () => {
     mount(view({ logo: SAVED }));
     await pick('Banner');
     fireEvent.click(within(row('Logo')).getByRole('button', { name: 'Remove' }));
+    await agree();
     fireEvent.change(box(), { target: { value: 'New text' } });
     call.mockResolvedValueOnce(
       done(view({ version: 3, about: { 'en-AU': 'New text' }, banner: WIDE })),
@@ -435,9 +437,10 @@ describe('StoreProfile pictures', () => {
     );
   });
 
-  it('puts the saved picture back on Discard', () => {
+  it('puts the saved picture back on Discard', async () => {
     mount(view({ logo: SAVED }));
     fireEvent.click(within(row('Logo')).getByRole('button', { name: 'Remove' }));
+    await agree();
     expect(within(row('Logo')).getByText('No logo')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
 
@@ -450,6 +453,7 @@ describe('StoreProfile pictures', () => {
     mount();
     await pick('Logo');
     fireEvent.click(within(row('Logo')).getByRole('button', { name: 'Remove' }));
+    await agree();
 
     expect(within(row('Logo')).getByText('No logo')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Unsaved changes' })).toBeNull();
@@ -458,6 +462,7 @@ describe('StoreProfile pictures', () => {
   it('lists a picture change in the comparison after a stale save', async () => {
     mount(view({ logo: SAVED }));
     fireEvent.click(within(row('Logo')).getByRole('button', { name: 'Remove' }));
+    await agree();
     call
       .mockResolvedValueOnce(failure({ status: 409, code: 'conflict.stale' }))
       .mockResolvedValueOnce(done(view({ version: 5, logo: SAVED })));
@@ -468,9 +473,10 @@ describe('StoreProfile pictures', () => {
     expect(compared('Logo')).toMatchObject({ saved: 'Current picture', yours: 'Removed' });
   });
 
-  it('moves focus to the picker after Remove', () => {
+  it('moves focus to the picker after Remove', async () => {
     mount(view({ logo: SAVED }));
     fireEvent.click(within(row('Logo')).getByRole('button', { name: 'Remove' }));
+    await agree();
     expect(document.activeElement).toBe(chooseIn('Logo'));
   });
 

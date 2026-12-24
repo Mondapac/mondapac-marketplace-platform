@@ -24,6 +24,7 @@ import {
 } from './price-list-logic.ts';
 import type { ChangeSetViewBody } from './suggestions-logic.ts';
 import { PriceListPage } from './price-list-page.tsx';
+import { agree } from '../../test/confirm-question.ts';
 
 const row = (line: number, patch: Partial<ResultRow> = {}): ResultRow => ({
   line,
@@ -262,6 +263,7 @@ describe('the price list page', () => {
     await readList();
     await screen.findByLabelText('New price for line 2');
     fireEvent.click(await screen.findByRole('button', { name: 'Discard them' }));
+    await agree('Discard');
     await screen.findByText('The suggestions were discarded.');
     expect(callsOf('DELETE', '/change-sets/')).toEqual([
       ['DELETE', `assistant/own/seller-assistant/change-sets/${SET_ID}`, undefined, 'csrf-1'],
@@ -627,6 +629,7 @@ describe('reading a picture or PDF (seller assistant phase 4)', () => {
 
     fireEvent.change(screen.getByLabelText('Row 2, column 2'), { target: { value: '19' } });
     fireEvent.click(screen.getByRole('button', { name: 'Remove row 3' }));
+    await agree();
     fireEvent.click(screen.getByRole('button', { name: 'Match these rows' }));
     await screen.findByRole('heading', { name: 'Price list result' });
     const [, , sent] = callsOf('POST', 'price-lists')[0] as [

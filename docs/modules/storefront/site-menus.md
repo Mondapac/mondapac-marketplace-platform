@@ -152,7 +152,7 @@ who holds `storefront.mega-menu.read`.
 
 The left menu editor: the items in one column between the fixed rows Browse products and My account, with the Show
 more line as a row that is dragged among them (a toggle switches it on and off); the open item's form beside it (Links
-to with Change link, Label, Icon, Show to buyers as a toggle, Move up, Move down, Remove with Undo); a preview of the
+to with Change link, Label, Icon, Show to buyers as a toggle, Move up, Move down, Remove, which asks first and then offers Undo); a preview of the
 unsaved draft on a computer and a phone (in a dialog below 900px), leaving out what buyers do not get. Save draft,
 Publish (with what changes by name, and a warning when no link would be live), Version history with Restore, and in
 More actions: Add the usual links and Reset to default. The link dialogs are the mega menus' own, with the page list
@@ -168,7 +168,7 @@ so and links to Mega menus for who may open it.
 
 - **Shortcuts** (at most 8): the buttons at the top of the Browse products panel, links of all four types through the
   mega menus' Add items dialog, each opened in the left menu's link form (Links to, Label, Icon, Show to buyers,
-  Move up and down, Remove with Undo). The site draws them since 3.3.
+  Move up and down, Remove, which asks first and then offers Undo). The site draws them since 3.3.
 - **Categories**: the toggle "All top categories, kept up to date". On, the site shows every top category and the
   chosen ones wait in the draft unused (the card says how many). Off with nothing chosen, the list starts with the
   top categories buyers see now, so the admin does not start from nothing. **Add categories** opens a search of the
@@ -176,7 +176,8 @@ so and links to Mega menus for who may open it.
   buyers miss it, several ticked at once, any level, one already in the list not offered, at most 30. Added ones
   go to the end and are dragged or moved; subcategories come with their category and are not added on their own.
   An opened category has its own form: the category and its path, how many subcategories come with it, Label
-  (empty: its own name and translation), Show to buyers, Move up and down, Remove with Undo.
+  (empty: its own name and translation), Show to buyers, Move up and down, Remove, which asks
+  first and then offers Undo.
 - **Preview** (beside the form from 1400px, in a dialog below): the panel as buyers get it from the unsaved draft,
   leaving out shortcuts and categories that are switched off or not live, and drawing the top categories when none
   of the chosen ones is (as `site-menu-public.ts` does).

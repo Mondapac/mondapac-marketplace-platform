@@ -15,6 +15,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { useFocusFirstInvalid } from '../auth/use-focus-first-invalid.ts';
 import {
   HELP_MAX,
@@ -74,6 +75,7 @@ export function AttributeEditForm({
 }) {
   const t = useTranslations('attributes.editor');
   const tr = useTranslations();
+  const removal = useConfirmRemove();
   const selectLabels = useSelectLabels();
   const { locales, dataType } = detail;
   const [form, setForm] = useState<EditorForm>(() => formOf(detail));
@@ -287,6 +289,7 @@ export function AttributeEditForm({
       onSubmit={(event) => void submit(event)}
       noValidate
     >
+      {removal.dialog}
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
@@ -422,7 +425,16 @@ export function AttributeEditForm({
                       <Button
                         variant="secondary"
                         aria-label={t('values.remove-one', { number: index + 1 })}
-                        onClick={() => remove(index)}
+                        onClick={() =>
+                          removal.ask({
+                            what:
+                              (row.labels[locales.default] ?? '').trim() === ''
+                                ? { thing: 'value' }
+                                : { name: (row.labels[locales.default] ?? '').trim() },
+                            effect: 'save',
+                            onConfirm: () => remove(index),
+                          })
+                        }
                       >
                         {t('values.remove')}
                       </Button>

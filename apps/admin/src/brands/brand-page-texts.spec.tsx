@@ -19,6 +19,7 @@ import {
 import { expectToast } from '../../test/toast-spy.ts';
 import { BrandPage } from './brand-page.tsx';
 import type { BrandDetail, BrandLanguage, BrandText } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 // The brand page's texts, search texts and focus point (brands upgrade PR 3.2).
 
@@ -439,9 +440,10 @@ describe('the point of the header picture', () => {
     expect(sent()[0]).toEqual({ version: 3, headerFocus: { x: 100, y: 0 } });
   });
 
-  it('starts from the centre again when the picture goes', () => {
+  it('starts from the centre again when the picture goes', async () => {
     mount(detail({ headerFocus: { x: 10, y: 20 } }), { tab: 'logo' });
     press('Remove');
+    await agree();
     expect(frame('phone')).toBeNull();
     press('Discard');
     expect(screen.getByLabelText<HTMLInputElement>('From the left (%)').value).toBe('10');

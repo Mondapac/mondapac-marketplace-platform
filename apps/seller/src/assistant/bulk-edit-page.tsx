@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, LinkButton, PageHeader } from '@mondapac/ui';
+import { Banner, Button, LinkButton, PageHeader, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -38,6 +38,7 @@ export function BulkEditPage({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('bulk-edit');
+  const confirm = useConfirm();
   const [discarded, setDiscarded] = useState(false);
   const [discardFailed, setDiscardFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
@@ -50,7 +51,7 @@ export function BulkEditPage({
     changeSetId: discarded ? null : changeSetId,
     currency: '',
     csrfToken,
-    onDiscard: () => void discard(),
+    onDiscard: () => askDiscard(),
     sizeLabel: (item) => sizes[`${item.offerId}:${item.variantId}`] ?? null,
   });
   const { items, texts, currency, ready, previewLinesOf } = staged;
@@ -162,6 +163,14 @@ export function BulkEditPage({
       staged.clear();
     } else setDiscardFailed(true);
   }
+  const askDiscard = () =>
+    confirm.ask({
+      title: t('discard-title'),
+      body: t('discard-body'),
+      confirmLabel: t('discard-yes'),
+      cancelLabel: t('discard-cancel'),
+      onConfirm: () => void discard(),
+    });
 
   const allSaved = staged.savedCount > 0 && staged.staged === 0;
   const nameOf = (offerId: string): string => {
@@ -171,6 +180,7 @@ export function BulkEditPage({
 
   return (
     <div className="flex flex-col gap-6">
+      {confirm.dialog}
       <PageHeader
         title={t('title')}
         actions={
@@ -194,7 +204,7 @@ export function BulkEditPage({
       {!discarded && ready && !staged.expired && !allSaved && (
         <Banner tone="info" title={t('intro-title', { offers: groups.length })}>
           {t('intro')}{' '}
-          <button type="button" className="underline" onClick={() => void discard()}>
+          <button type="button" className="underline" onClick={askDiscard}>
             {t('discard')}
           </button>
           {discardFailed && <span role="alert"> {t('discard-failed')}</span>}

@@ -11,6 +11,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import { BlockEditor } from './block-editor.tsx';
 import type { EditBlock, NewBlockType } from './editor-model.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 let latest: readonly EditBlock[] = [];
@@ -163,9 +164,10 @@ describe('blog block editor (blocks v2)', () => {
     expect(latest[0]).toMatchObject({ key: 'a', type: 'tip', text: 'Rest the lamb' });
   });
 
-  it('deletes a block, moves the focus to the one before, and Undo brings it back', () => {
+  it('deletes a block, moves the focus to the one before, and Undo brings it back', async () => {
     show([para('a', 'One'), para('b', 'Two'), para('c', 'Three')]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete block 2' }));
+    await agree();
     expect(texts()).toEqual(['One', 'Three']);
     expect(document.activeElement).toBe(screen.getByDisplayValue('One'));
     const note = screen.getByRole('region', { name: 'Action notifications' });
@@ -177,9 +179,10 @@ describe('blog block editor (blocks v2)', () => {
     expect(document.activeElement).toBe(screen.getByDisplayValue('Two'));
   });
 
-  it('moves the focus to Add block when the last block is deleted', () => {
+  it('moves the focus to Add block when the last block is deleted', async () => {
     show([para('a', 'One')]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete block 1' }));
+    await agree();
     expect(latest).toEqual([]);
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Add block at the end' }),

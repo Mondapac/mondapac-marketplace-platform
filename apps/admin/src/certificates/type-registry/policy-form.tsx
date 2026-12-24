@@ -10,6 +10,7 @@ import {
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { shortId } from '../../shared/short-id.ts';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -134,6 +135,7 @@ export function PolicyForm({
   const t = useTranslations('certificates.types.policy');
   const tb = useTranslations('certificates.types.basis');
   const tr = useTranslations();
+  const removal = useConfirmRemove();
   const call = useTypeCall(csrfToken);
   const next = useRef(published.length);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -239,6 +241,7 @@ export function PolicyForm({
 
   return (
     <form onSubmit={review} className="flex flex-col gap-4" noValidate>
+      {removal.dialog}
       {rows.length === 0 ? <p className="text-fg-muted">{t('form.no-rows')}</p> : null}
       <ul className="flex flex-col gap-3">
         {rows.map((row, index) => {
@@ -291,7 +294,14 @@ export function PolicyForm({
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => setRows((current) => current.filter((x) => x.id !== row.id))}
+                    onClick={() =>
+                      removal.ask({
+                        what: { thing: 'row' },
+                        effect: 'save',
+                        onConfirm: () =>
+                          setRows((current) => current.filter((x) => x.id !== row.id)),
+                      })
+                    }
                   >
                     {t('form.remove')}
                   </Button>

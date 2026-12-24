@@ -260,6 +260,7 @@ export function SiteSearchPanel({
             ordered={canManage}
             disabled={!canManage || form.saving}
             emptyFocus={adders}
+            confirmRemoval="save"
             onChange={(keys) => form.setDraft(keys.flatMap((key) => byKey.get(key) ?? []))}
           />
           {canManage ? (

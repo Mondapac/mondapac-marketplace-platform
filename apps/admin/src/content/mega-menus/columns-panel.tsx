@@ -3,6 +3,7 @@
 import { Button, Menu, RadioGroup, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
 import { SiteCategoryPickerField } from '../../shared/picker/site-category-picker-field.tsx';
 import { BannerDialog } from './banner-dialog.tsx';
@@ -47,6 +48,7 @@ export function ColumnsPanelFields({
   const t = useTranslations('content.mega-menus');
   const box = useRef<HTMLDivElement>(null);
   const [bannerOpen, setBannerOpen] = useState(false);
+  const removal = useConfirmRemove();
   const { facts, limits, disabled } = tools;
   const { columns } = panel;
   const setColumns = (next: readonly MenuColumn[]) => onChange({ ...panel, columns: next });
@@ -81,6 +83,7 @@ export function ColumnsPanelFields({
           layout="cards"
           compact
           ordered
+          confirmRemoval="publish"
           disabled={disabled}
           emptyFocus={box}
           current={open}
@@ -152,9 +155,16 @@ export function ColumnsPanelFields({
           banner={panel.banner}
           tools={tools}
           onEdit={() => setBannerOpen(true)}
-          onRemove={() => onChange({ ...panel, banner: null })}
+          onRemove={() =>
+            removal.ask({
+              what: { thing: 'banner' },
+              effect: 'publish',
+              onConfirm: () => onChange({ ...panel, banner: null }),
+            })
+          }
         />
       ) : null}
+      {removal.dialog}
       {bannerOpen && panel.kind === 'columns-banner' ? (
         <BannerDialog
           banner={panel.banner}

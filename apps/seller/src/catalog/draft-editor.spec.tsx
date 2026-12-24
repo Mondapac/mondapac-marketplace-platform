@@ -27,6 +27,7 @@ import {
 import { EditForm } from './edit-form.tsx';
 import type { FormField, ProductPhoto, ProductView } from './types.ts';
 import { expectToast } from '../../test/toast-spy.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const OILS_CHOICE = {
@@ -653,6 +654,7 @@ describe('EditForm variant details', () => {
     mount(withRow({ imageIds: ['i1'] }, ['i1']), [photo('i1')]);
     expect(screen.getByText('1 photo picked. The first one is the main photo.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Take off/ }));
+    await agree();
     expect(await screen.findByText(/Add photos to the product first/)).toBeTruthy();
   });
 

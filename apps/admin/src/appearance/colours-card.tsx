@@ -9,6 +9,7 @@ import {
   type PaletteColors,
   type PaletteRow,
 } from './look-types.ts';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 
 const P = 'appearance-settings.colours';
 
@@ -58,6 +59,7 @@ export function ColoursCard({
   readonly onEdit: (palette: CustomDraft, isNew: boolean) => void;
 }) {
   const t = useTranslations(P);
+  const removal = useConfirmRemove();
   const rows = palettesOf(saved, draft);
   const free = nextCustomCode(draft.custom);
 
@@ -105,6 +107,7 @@ export function ColoursCard({
 
   return (
     <SettingsSection title={t('title')} description={t('intro')}>
+      {removal.dialog}
       <div className="flex flex-col gap-3 px-5 py-4">
         <ul aria-label={t('table')} className="flex flex-col">
           {rows.map((row) => {
@@ -190,7 +193,13 @@ export function ColoursCard({
                             disabled={isDefault}
                             title={isDefault ? t('archive-default') : undefined}
                             onClick={() =>
-                              savedCodes.has(row.code) ? archive(row) : remove(row.code)
+                              savedCodes.has(row.code)
+                                ? archive(row)
+                                : removal.ask({
+                                    what: { name: row.name },
+                                    effect: 'save',
+                                    onConfirm: () => remove(row.code),
+                                  })
                             }
                             aria-label={
                               savedCodes.has(row.code)

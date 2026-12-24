@@ -492,7 +492,9 @@ export function PayoutTermsCard({
             <Button variant="secondary" onClick={() => setDialog(null)}>
               {t('cancel')}
             </Button>
-            <Button onClick={() => void remove()}>{t('remove-yes')}</Button>
+            <Button variant="destructive-solid" onClick={() => void remove()}>
+              {t('remove-yes')}
+            </Button>
           </>
         }
       >

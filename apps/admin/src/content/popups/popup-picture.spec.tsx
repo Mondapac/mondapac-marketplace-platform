@@ -18,6 +18,7 @@ import { uploadLibraryPicture } from '../library-picture.ts';
 import { PopupEditor } from './popup-editor.tsx';
 import { emptyForm, type PopupFormState } from './popup-form.ts';
 import { POPUP_EDIT_PERMISSION, gatesOf, pictureAccessOf } from './popup-types.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 // The pictures of a popup window (popup upgrade PR 3.3): chosen from the slide library or the
 // ready-made ones, uploaded with the slide key only, and one for phones beside the main one.
@@ -179,9 +180,10 @@ describe('popup pictures', () => {
     );
   });
 
-  it('takes the phone picture away with the main one', () => {
+  it('takes the phone picture away with the main one', async () => {
     mount({ imageRef: 'meat', alt: 'Lamb', phoneRef: 'apple' });
     press('Remove picture');
+    await agree();
     expect(screen.queryByRole('group', { name: /^Phone picture/ })).toBeNull();
     press('Choose a picture');
     fireEvent.click(screen.getByLabelText('Meat'));

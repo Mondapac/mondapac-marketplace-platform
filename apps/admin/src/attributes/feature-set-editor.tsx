@@ -18,6 +18,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { SellerFormPreview } from './seller-form-preview.tsx';
 import { loadActiveAttributes } from './load-active-attributes.ts';
@@ -155,6 +156,7 @@ export function FeatureSetEditor({
   const t = useTranslations('attributes.feature-sets.editor');
   const ta = useTranslations('attributes');
   const tr = useTranslations();
+  const removal = useConfirmRemove();
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const { locales } = detail;
@@ -454,7 +456,15 @@ export function FeatureSetEditor({
         id: 'remove',
         label: t('remove-from-set'),
         tone: 'critical' as const,
-        onSelect: () => remove(g, e),
+        onSelect: () => {
+          const entry = state.groups[g]?.entries[e];
+          if (entry !== undefined)
+            removal.ask({
+              what: { name: nameOf(entry.code, entry.names) },
+              effect: 'save',
+              onConfirm: () => remove(g, e),
+            });
+        },
       },
     ];
   }
@@ -465,7 +475,15 @@ export function FeatureSetEditor({
         id: 'remove',
         label: t('group-remove-label'),
         tone: 'critical',
-        onSelect: () => setState(removeGroup(state, g)),
+        onSelect: () => {
+          const group = state.groups[g];
+          if (group !== undefined)
+            removal.ask({
+              what: { name: nameOf(group.groupCode, group.names) },
+              effect: 'save',
+              onConfirm: () => setState(removeGroup(state, g)),
+            });
+        },
       },
     ];
   }
@@ -502,6 +520,7 @@ export function FeatureSetEditor({
 
   return (
     <div ref={root} className="flex min-w-0 flex-col gap-4">
+      {removal.dialog}
       <div className="flex items-start gap-2">
         <a
           href={FEATURE_SETS_PATH}

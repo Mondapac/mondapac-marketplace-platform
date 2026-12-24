@@ -11,6 +11,7 @@ import { callApi } from '../api/client.ts';
 import { badgeChoicesOf, badgeErrorOf } from './offer-badges-logic.ts';
 import { OfferBadges } from './offer-badges.tsx';
 import type { OfferTag } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const NAMES = { halal: 'Halal', kosher: 'Kosher' };
@@ -119,6 +120,7 @@ describe('OfferBadges', () => {
     call.mockResolvedValue({ ok: true, status: 204, body: null });
     mount({ tags: [tag('active'), tag('suspended', 'kosher')], choices: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Remove the Halal badge' }));
+    await agree('Remove badge');
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         'DELETE',

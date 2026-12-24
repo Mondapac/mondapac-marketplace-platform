@@ -1,6 +1,15 @@
 'use client';
 
-import { Button, Dialog, EmptyState, Select, TextAreaField, TextField, toast } from '@mondapac/ui';
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  Select,
+  TextAreaField,
+  TextField,
+  toast,
+  useConfirm,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -67,6 +76,7 @@ type Editing = { readonly id: string | null; readonly name: string; readonly bod
 export function SavedRepliesButton({ csrfToken }: { readonly csrfToken: string }) {
   const t = useTranslations('reviews.saved');
   const tr = useTranslations('reviews');
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [reload, setReload] = useState(0);
   const answer = useReplyTemplates(open, reload);
@@ -188,6 +198,7 @@ export function SavedRepliesButton({ csrfToken }: { readonly csrfToken: string }
           )
         }
       >
+        {confirm.dialog}
         {editing === null ? (
           <div className="flex flex-col gap-3">
             <p className="text-sm text-fg-muted">{t('intro')}</p>
@@ -224,7 +235,16 @@ export function SavedRepliesButton({ csrfToken }: { readonly csrfToken: string }
                         <Button
                           variant="secondary"
                           disabled={running}
-                          onClick={() => void remove(item)}
+                          aria-label={t('delete-named', { name: item.name })}
+                          onClick={() =>
+                            confirm.ask({
+                              title: t('delete-title', { name: item.name }),
+                              body: t('delete-body'),
+                              confirmLabel: t('delete'),
+                              cancelLabel: tr('cancel'),
+                              onConfirm: () => void remove(item),
+                            })
+                          }
                         >
                           {t('delete')}
                         </Button>

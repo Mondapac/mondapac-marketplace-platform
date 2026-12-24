@@ -7,6 +7,7 @@ import { axisCandidates, secondAxisChoices } from './add-sizes.ts';
 import { pickLabel, variantTitle, type VariantRow } from './draft-content.ts';
 import type { DraftSaved, FormField } from './types.ts';
 import { VariantGridSection as VariantGrid } from './variant-grid-section.tsx';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 
 /**
  * The variants of a platform product. A one-size product has one fixed variant and nothing to
@@ -56,6 +57,7 @@ export function VariantsSection({
   readonly onAddSizes: () => void;
 }) {
   const t = useTranslations('catalog.productForm');
+  const removal = useConfirmRemove();
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState('');
   // The second type being added sits outside the grid, which keeps the published type only.
@@ -105,6 +107,7 @@ export function VariantsSection({
 
   return (
     <Card title={t('variants')}>
+      {removal.dialog}
       <p className="font-medium">{t(configurable ? 'model.configurable' : 'model.single')}</p>
       <p className="text-sm text-fg-muted">
         {t(configurable ? 'model.configurable-help' : 'model.single-help')}
@@ -202,7 +205,16 @@ export function VariantsSection({
             </div>
           ))}
           <div>
-            <Button variant="secondary" onClick={dropSecond}>
+            <Button
+              variant="secondary"
+              onClick={() =>
+                removal.ask({
+                  what: { name: nameOf(second) },
+                  effect: 'save',
+                  onConfirm: () => dropSecond(),
+                })
+              }
+            >
               {t('second.remove')}
             </Button>
           </div>

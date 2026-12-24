@@ -1,6 +1,14 @@
 'use client';
 
-import { Banner, Button, IconButton, TextAreaField, TextField, toast } from '@mondapac/ui';
+import {
+  Banner,
+  Button,
+  IconButton,
+  TextAreaField,
+  TextField,
+  toast,
+  useConfirm,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -47,6 +55,7 @@ export function BlockedWords({
   readonly onChanged?: () => void;
 }) {
   const t = useTranslations(P);
+  const confirm = useConfirm();
   const guarded = useGuardedCall();
   const [words, setWords] = useState<readonly BlockedWord[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -130,6 +139,7 @@ export function BlockedWords({
 
   return (
     <div className="flex flex-col gap-4 px-5 py-4">
+      {confirm.dialog}
       <p className="text-sm">
         <a className="font-medium text-link underline" href="/settings/blocked-words">
           {t('full-list')}
@@ -164,7 +174,15 @@ export function BlockedWords({
                           label={t('remove', { word: word.word })}
                           loading={busy === word.id}
                           disabled={busy !== null}
-                          onClick={() => void remove(word)}
+                          onClick={() =>
+                            confirm.ask({
+                              title: t('remove-title', { word: word.word }),
+                              body: t('remove-body'),
+                              confirmLabel: t('remove-yes'),
+                              cancelLabel: t('cancel'),
+                              onConfirm: () => void remove(word),
+                            })
+                          }
                         />
                       ) : null}
                     </li>

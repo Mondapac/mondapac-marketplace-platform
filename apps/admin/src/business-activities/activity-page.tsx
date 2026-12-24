@@ -19,6 +19,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../shared/form-save-bar.tsx';
 import { sellersOf } from './activities-list.tsx';
@@ -125,6 +126,7 @@ export function ActivityPage({
   const t = useTranslations('business-activities.page');
   const tf = useTranslations('business-activities.form');
   const tr = useTranslations();
+  const removal = useConfirmRemove();
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [form, setForm] = useState<ActivityFormState | null>(null);
@@ -381,6 +383,7 @@ export function ActivityPage({
 
   return (
     <>
+      {removal.dialog}
       <PageHeader
         title={title}
         badges={
@@ -460,14 +463,21 @@ export function ActivityPage({
                       variant="secondary"
                       aria-label={tf('remove-language', { language: languageName(row.locale) })}
                       onClick={() =>
-                        setForm((current) =>
-                          current === null
-                            ? current
-                            : {
-                                ...current,
-                                names: current.names.filter((other) => other.locale !== row.locale),
-                              },
-                        )
+                        removal.ask({
+                          what: { name: languageName(row.locale) },
+                          effect: 'save',
+                          onConfirm: () =>
+                            setForm((current) =>
+                              current === null
+                                ? current
+                                : {
+                                    ...current,
+                                    names: current.names.filter(
+                                      (other) => other.locale !== row.locale,
+                                    ),
+                                  },
+                            ),
+                        })
                       }
                     >
                       {tf('remove')}

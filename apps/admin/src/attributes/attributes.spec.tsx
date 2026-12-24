@@ -24,6 +24,7 @@ import type {
   OpenRelaxation,
   Tab,
 } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 /** Opens a row's Actions menu and picks an item. */
 async function pickAction(menuName: string, item: string) {
@@ -1557,11 +1558,13 @@ describe.each(MARKETS)('admin attributes ($name)', ({ locales }) => {
       target: { value: 'Last' },
     });
     fireEvent.click(within(form).getByRole('button', { name: 'Remove value 3' }));
+    await agree();
     await waitFor(() =>
       expect((document.activeElement as HTMLInputElement | null)?.value).toBe('Last'),
     );
     expect(within(form).getByText('Value removed.')).toBeTruthy();
     fireEvent.click(within(form).getByRole('button', { name: 'Remove value 3' }));
+    await agree();
     await waitFor(() =>
       expect(document.activeElement).toBe(within(form).getByRole('button', { name: 'Add value' })),
     );

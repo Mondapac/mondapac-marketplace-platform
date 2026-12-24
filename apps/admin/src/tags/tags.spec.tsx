@@ -15,6 +15,7 @@ import { tagProblemOf } from './tag-errors.ts';
 import { bodyOf, checkForm, emptyForm, fieldsOf, formOf, suggestSlug } from './tag-form.ts';
 import { TagsView } from './tags-view.tsx';
 import type { Locales, TopicRow } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -347,10 +348,12 @@ describe.each(MARKETS)('the tag form in market $market', ({ locales }) => {
     fireEvent.click(add);
     const lang = languageOf(locales.default);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove synonym 2' }));
+    await agree();
     await waitFor(() =>
       expect(document.activeElement).toBe(within(dialog).getByLabelText(`Synonym 1 (${lang})`)),
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove synonym 1' }));
+    await agree();
     await waitFor(() => expect(document.activeElement).toBe(add));
   });
 

@@ -3,6 +3,7 @@
 import { Badge, Button, Card, IconChoiceGrid, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { ColumnsPanelFields } from './columns-panel.tsx';
 import { EditLinkDialog } from './edit-link-dialog.tsx';
 import { LinkList } from './link-list.tsx';
@@ -35,6 +36,7 @@ export function ItemForm({
   const t = useTranslations('content.mega-menus');
   const { facts, limits, disabled } = tools;
   const [linking, setLinking] = useState(false);
+  const removal = useConfirmRemove();
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const earlier = useRef<Partial<Record<MenuPanelKind, MenuPanel>>>({});
   const known = item.target === null ? null : facts.of(item.target);
@@ -110,7 +112,13 @@ export function ItemForm({
                 <Button
                   variant="link"
                   size="sm"
-                  onClick={() => onChange({ ...item, target: null })}
+                  onClick={() =>
+                    removal.ask({
+                      what: { thing: 'link' },
+                      effect: 'publish',
+                      onConfirm: () => onChange({ ...item, target: null }),
+                    })
+                  }
                 >
                   {t('item.remove-link')}
                 </Button>
@@ -173,11 +181,21 @@ export function ItemForm({
       ) : null}
       {disabled ? null : (
         <div className="border-t border-line pt-4">
-          <Button variant="destructive" onClick={onRemove}>
+          <Button
+            variant="destructive"
+            onClick={() =>
+              removal.ask({
+                what: { name: nameOf(item, facts, t('item.unnamed')) },
+                effect: 'publish',
+                onConfirm: onRemove,
+              })
+            }
+          >
             {t('item.remove')}
           </Button>
         </div>
       )}
+      {removal.dialog}
       {linking ? (
         <EditLinkDialog
           title={t(panel === null ? 'item.links-to' : 'item.see-all')}

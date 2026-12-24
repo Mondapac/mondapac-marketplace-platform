@@ -3,6 +3,7 @@
 import { Button, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
+import { useConfirmRemove, type RemovedThing } from '../../shared/confirm-remove.tsx';
 import { PictureLibraryDialog, type LibraryShape } from '../picture-library-dialog.tsx';
 import { isReadyPicture } from '../sliders/ready-pictures.ts';
 import { UploadButton, useUpload } from '../sliders/slide-picture.tsx';
@@ -166,6 +167,14 @@ const SLOTS = {
 >;
 type SlotName = keyof typeof SLOTS;
 
+/** What the confirm dialog calls each picture. */
+const REMOVED = {
+  image: 'picture',
+  phone: 'phone-picture',
+  design: 'designed-picture',
+  'design-phone': 'phone-picture',
+} as const satisfies Record<SlotName, RemovedThing>;
+
 /** One upload at a time for the pictures of a popup, and how it stands. */
 function usePictures(tools: PopupPictureTools, disabled: boolean) {
   // The pictures sent from this page, shown from here instead of read again.
@@ -227,6 +236,7 @@ function PictureSlot({
   const id = useId();
   const { library, box } = SLOTS[name];
   const [choosing, setChoosing] = useState(false);
+  const removal = useConfirmRemove();
   return (
     <fieldset
       className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
@@ -235,6 +245,7 @@ function PictureSlot({
       aria-invalid={error === undefined ? undefined : true}
       aria-describedby={error === undefined ? `${id}-help` : `${id}-help ${id}-error`}
     >
+      {removal.dialog}
       <legend className="mb-1 p-0 text-sm font-medium text-fg">
         {t(`${name}.title`)}
         {name === 'design' ? null : (
@@ -271,7 +282,13 @@ function PictureSlot({
             type="button"
             variant="secondary"
             disabled={disabled}
-            onClick={() => onChange('')}
+            onClick={() =>
+              removal.ask({
+                what: { thing: REMOVED[name] },
+                effect: 'publish',
+                onConfirm: () => onChange(''),
+              })
+            }
           >
             {t(`${name}.remove`)}
           </Button>

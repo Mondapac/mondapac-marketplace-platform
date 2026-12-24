@@ -604,6 +604,7 @@ export {
   type ConfirmActionProps,
   type ConfirmLevel,
 } from './overlay/confirm-action.tsx';
+export { useConfirm, type ConfirmQuestion } from './overlay/use-confirm.tsx';
 export { BottomSheet, type BottomSheetProps } from './overlay/bottom-sheet.tsx';
 export {
   PreviewModal,

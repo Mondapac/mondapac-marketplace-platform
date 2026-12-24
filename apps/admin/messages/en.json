@@ -516,6 +516,8 @@
           "field-help": "Applies to every calendar month of the Market until changed, in {currency}. It changes nothing else.",
           "cancel": "Cancel",
           "clear": "Remove target",
+          "clear-title": "Remove the monthly target?",
+          "clear-body": "The dashboard stops showing progress against it. You can set a new target at any time.",
           "save": "Save target",
           "saved": "Monthly target saved.",
           "reload": "Reload",
@@ -4615,6 +4617,7 @@
         "phone-help": "Optional: a tall picture for phones, best 960 × 1200 px or larger. Without one, phones show the main picture cut around its important point. After changing the main picture, check this one still matches.",
         "phone-add": "Add phone picture",
         "phone-replace": "Replace phone picture",
+        "of-language": "the {language} picture",
         "phone-remove": "Remove phone picture",
         "phone-focus": "Important point on phones",
         "crop": {
@@ -8687,6 +8690,7 @@
         "seller-help": "Search by the start of the store name.",
         "room": "There is room for {max, plural, =0 {no more pages} one {# more page} other {# more pages}}.",
         "remove-missing": "{count, plural, one {Remove # missing page} other {Remove # missing pages}}",
+        "missing-pages": "{count, plural, one {# missing page} other {# missing pages}}",
         "includeSubcategories": "Subcategories",
         "includeProducts": "Products in this category",
         "kind": {
@@ -19764,6 +19768,8 @@
       "zone-note": "Read on the Market clock ({zone}), not on this browser's clock.",
       "schedule": "Schedule",
       "unschedule": "Remove schedule",
+      "unschedule-title": "Remove the schedule?",
+      "unschedule-body": "The post will not go live on its own. You can set a new time later.",
       "pause-reason": "Reason for taking it off the site",
       "pause-help": "The editors read this. The address then answers that the post is gone.",
       "pause": "Take off the site",
@@ -20226,6 +20232,9 @@
         "restore-banner": "This browser holds newer text for this post than the one saved on the server.",
         "restore-banner-changed": "This browser holds text that was not saved. The post has changed since.",
         "restore": "Restore",
+        "discard-title": "Discard the unsaved copy?",
+        "discard-body": "The copy kept in this browser is deleted. It cannot be brought back.",
+        "discard-cancel": "Cancel",
         "discard": "Discard",
         "restore-title": "Restore unsaved text?",
         "manual": "Autosave is off for this post: save with the button below."
@@ -31952,6 +31961,10 @@
       "added": "{added, plural, one {# word added} other {# words added}}{listed, plural, =0 {} other {, # already listed}}.",
       "removed": "\"{word}\" removed.",
       "remove": "Remove {word}",
+      "remove-title": "Remove “{word}” from the blocked words?",
+      "remove-body": "It is saved at once: reviews, the catalogue, shop texts and the blog accept this word again. You can add it again later.",
+      "remove-yes": "Remove word",
+      "cancel": "Cancel",
       "problem": {
         "invalid": "One of these words isn't allowed.",
         "denied": "You don't have permission to change the blocked words.",
@@ -33618,6 +33631,30 @@
       "unavailable": "The decision could not be saved. Try again in a moment.",
       "unknown": "The decision could not be saved.",
       "reload": "Reload the review"
+    }
+  },
+  "confirm-remove": {
+    "title": "Remove {name}?",
+    "confirm": "Remove",
+    "cancel": "Cancel",
+    "undo": "You can undo it right after.",
+    "effect": {
+      "publish": "It leaves this draft. The live version stays as it is until you publish.",
+      "save": "Nothing changes until you save."
+    },
+    "thing": {
+      "picture": "the picture",
+      "phone-picture": "the phone picture",
+      "designed-picture": "the designed picture",
+      "banner": "the banner",
+      "link": "the link",
+      "logo": "the logo",
+      "header": "the header picture",
+      "icon": "the site icon",
+      "item": "this item",
+      "row": "this row",
+      "synonym": "this synonym",
+      "value": "this value"
     }
   },
   "picker": {
