@@ -264,6 +264,7 @@ describe('admin nav: daily work only', () => {
       'customer-attributions',
       'review-moderation',
       'promotions',
+      'campaigns',
       'payouts',
       'payout-accounts',
       'disputes',
@@ -485,7 +486,7 @@ describe('admin nav: Tags', () => {
 });
 
 describe('admin nav: Marketing', () => {
-  it('is a group between Customers and Accounting with the tag icon and holds Promotions', () => {
+  it('is a group between Customers and Accounting with the tag icon and holds Promotions and Campaigns', () => {
     const order = (adminNav.groups ?? []).map((group) => group.id);
     expect(order.indexOf('marketing')).toBe(order.indexOf('customers') + 1);
     expect(order.indexOf('accounting')).toBe(order.indexOf('marketing') + 1);
@@ -503,12 +504,24 @@ describe('admin nav: Marketing', () => {
         group: 'marketing',
         anyOf: ['promotions.promotion.view'],
       },
+      {
+        id: 'campaigns',
+        icon: 'tag',
+        labelKey: 'nav.campaigns',
+        href: '/campaigns',
+        group: 'marketing',
+        anyOf: ['marketing.campaign.view'],
+      },
     ]);
   });
 
   it('shows Promotions for promotions.promotion.view, and to nobody else', () => {
     expect(ids(['promotions.promotion.view'])).toEqual(['home', 'promotions']);
     expect(ids([])).not.toContain('promotions');
+  });
+
+  it('shows Campaigns for marketing.campaign.view alone', () => {
+    expect(ids(['marketing.campaign.view'])).toEqual(['home', 'campaigns']);
   });
 });
 
