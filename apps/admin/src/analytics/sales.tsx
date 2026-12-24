@@ -152,53 +152,57 @@ function CategoryTable({
   const head = 'px-2 py-2 font-medium sm:px-3';
   const cell = 'px-2 py-2 sm:px-3';
   return (
-    <table className="w-full text-sm">
-      <caption className="sr-only">{caption}</caption>
-      <thead className="bg-muted text-fg-secondary">
-        <tr>
-          <th scope="col" className={`${head} text-start`}>
-            {t('col.name')}
-          </th>
-          <th scope="col" className={`${head} text-end`}>
-            {t('col.sales')}
-          </th>
-          {/* A phone has no room for four columns; the donut's centre still says each share. */}
-          <th scope="col" className={`${head} text-end max-sm:hidden`}>
-            {t('col.share')}
-          </th>
-          <th scope="col" className={`${head} text-end`}>
-            {t('col.change')}
-            <span className="sr-only"> {comparedWith}</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((line) => (
-          <tr key={line.id} className="border-t border-line-row">
-            <th scope="row" className={`${cell} text-start font-normal text-fg`}>
-              <span className="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  className={`size-3 shrink-0 rounded-full ${colorClasses(line.colorKey).bg}`}
-                />
-                <span className="min-w-0 break-words">{line.name}</span>
-              </span>
+    <div className="min-w-0 overflow-x-auto">
+      <table className="w-full text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="bg-muted text-fg-secondary">
+          <tr>
+            <th scope="col" className={`${head} text-start`}>
+              {t('col.name')}
             </th>
-            <td className={`${cell} text-end text-fg tabular-nums`}>
-              {kpiMoney(line.now, locale)}
-            </td>
-            <td className={`${cell} text-end text-fg-muted tabular-nums max-sm:hidden`}>
-              {total === 0n
-                ? '-'
-                : share.format(Number((BigInt(line.now.amountMinor) * 100_000n) / total) / 100_000)}
-            </td>
-            <td className={`${cell} text-end tabular-nums`}>
-              <Change now={line.now} before={line.before} />
-            </td>
+            <th scope="col" className={`${head} text-end`}>
+              {t('col.sales')}
+            </th>
+            {/* A phone has no room for four columns; the donut's centre still says each share. */}
+            <th scope="col" className={`${head} text-end max-sm:hidden`}>
+              {t('col.share')}
+            </th>
+            <th scope="col" className={`${head} text-end`}>
+              {t('col.change')}
+              <span className="sr-only"> {comparedWith}</span>
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {lines.map((line) => (
+            <tr key={line.id} className="border-t border-line-row">
+              <th scope="row" className={`${cell} text-start font-normal text-fg`}>
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`size-3 shrink-0 rounded-full ${colorClasses(line.colorKey).bg}`}
+                  />
+                  <span className="min-w-0 break-words">{line.name}</span>
+                </span>
+              </th>
+              <td className={`${cell} text-end text-fg tabular-nums`}>
+                {kpiMoney(line.now, locale)}
+              </td>
+              <td className={`${cell} text-end text-fg-muted tabular-nums max-sm:hidden`}>
+                {total === 0n
+                  ? '-'
+                  : share.format(
+                      Number((BigInt(line.now.amountMinor) * 100_000n) / total) / 100_000,
+                    )}
+              </td>
+              <td className={`${cell} text-end tabular-nums`}>
+                <Change now={line.now} before={line.before} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
