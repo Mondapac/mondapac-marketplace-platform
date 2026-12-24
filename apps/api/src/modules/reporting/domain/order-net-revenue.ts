@@ -269,7 +269,8 @@ export function feesOf(fees: OrderFees, currency: string): Part {
  * What the banks took for good: withdrawn, less given back, less what the sellers repaid and still
  * bear. While nobody decided the sellers' share, the whole amount is the platform's.
  *
- * - An inquiry, or a dispute that withdrew nothing, costs nothing.
+ * - An inquiry, or a dispute that withdrew nothing, costs nothing; while a seller repays one all the
+ *   same, the order is `disputed`.
  * - Money withdrawn without an outcome, or won and not back yet, leaves the order `disputed`; so
  *   does a loss below zero (a bank gave the money back and a seller still repays it): an admin
  *   settles that one.
@@ -288,8 +289,13 @@ export function lostDisputesOf(
   const states: OpenState[] = ledger.some((row) => !ids.has(row.disputeId)) ? ['waiting'] : [];
   let lost = 0n;
   for (const dispute of disputes) {
+    const repaid = sum(
+      ledger
+        .filter((row) => row.disputeId === dispute.disputeId)
+        .map((row) => (row.kind === 'repaid' ? row.amount : -row.amount)),
+    );
     if (!dispute.fundsWithdrawn) {
-      if (dispute.outcome === 'lost') states.push('disputed');
+      if (dispute.outcome === 'lost' || repaid !== 0n) states.push('disputed');
       continue;
     }
     if (!dispute.ofOrderPayment) {
@@ -300,11 +306,6 @@ export function lostDisputesOf(
       states.push('unknown');
       continue;
     }
-    const repaid = sum(
-      ledger
-        .filter((row) => row.disputeId === dispute.disputeId)
-        .map((row) => (row.kind === 'repaid' ? row.amount : -row.amount)),
-    );
     const loss = (dispute.fundsReinstated ? 0n : dispute.amount) - repaid;
     const settled =
       dispute.outcome === 'lost' || (dispute.outcome === 'won' && dispute.fundsReinstated);

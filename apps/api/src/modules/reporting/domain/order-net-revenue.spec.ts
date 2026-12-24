@@ -153,16 +153,20 @@ class Shop {
     return this;
   }
 
-  /** Gives units of a line back: ordering rounds the total so far down, the ledger to the nearest. */
+  /**
+   * Gives units of a line back. Ordering spreads what the buyer paid, on the price as set, rounding
+   * the total so far down (its `netGoodsOf`); a tax on top is then worked out on that part. The
+   * ledger rounds the total so far to the nearest (its `reversedAmount`).
+   */
   refund(lossBearer: 'seller' | 'platform', units: bigint, index = 0): this {
     const line = this.lines[index] as Shop['lines'][number];
     const refundId = `refund-${String(this.refunds.length + 1)}` as Id<'Refund'>;
     const before = line.returned;
     line.returned += units;
-    const total = {
-      amount: floorShare(line.goods.amount, line.returned, line.quantity),
-      tax: floorShare(line.goods.tax, line.returned, line.quantity),
-    };
+    const onTop = (tax: bigint) => (this.taxInclusive ? 0n : tax);
+    const tax = nearestShare(line.goods.tax, line.returned, line.quantity);
+    const net = line.goods.amount - onTop(line.goods.tax);
+    const total = { amount: floorShare(net, line.returned, line.quantity) + onTop(tax), tax };
     const goods = { amount: total.amount - line.given.amount, tax: total.tax - line.given.tax };
     line.given = total;
     this.cash.refunds += goods.amount;
@@ -543,6 +547,11 @@ describe('the lost disputes', () => {
     ['money is withdrawn without an outcome', { outcome: null }, []],
     ['it is won and the money is not back', { outcome: 'won' }, []],
     ['it is lost and the withdrawal was not seen', { fundsWithdrawn: false }, []],
+    [
+      'a seller repays one that withdrew nothing',
+      { fundsWithdrawn: false, outcome: null },
+      [row('repaid', 1n)],
+    ],
     ['it is back and the seller still repays it', { fundsReinstated: true }, [row('repaid', 1n)]],
   ])('leave the order disputed while %s', (_name, over, ledger) => {
     expect(lost(over, ledger)).toEqual(open('disputed'));

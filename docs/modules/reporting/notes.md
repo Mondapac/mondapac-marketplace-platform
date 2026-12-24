@@ -435,8 +435,8 @@ delivery and the ledger worker and waits for its other owners.
   many courier deliveries the order has; fewer rows than that wait. A delivery closed before a courier
   was booked is 0, unless delivery money stayed with someone: then `unknown`.
 - **Disputes.** Lost: the amount less what sellers repaid (the whole amount while nobody decided).
-  Withdrawn without an outcome, won and not back yet, or back while a seller still repays it:
-  `disputed`. About another payment than the order's, or in another currency: `unknown`.
+  Withdrawn without an outcome, won and not back yet, or repaid by a seller although no money is
+  away: `disputed`. About another payment than the order's, or in another currency: `unknown`.
 - **Tax.** No GST is worked out on Mondapac's fees or costs. A dispute counts its whole amount and a
   delivery its whole price, tax included, also in a Market with tax on top. A line placed before its
   tax was recorded has a tax of 0: that changes the GMV only where the price includes the tax.
@@ -449,7 +449,12 @@ delivery and the ledger worker and waits for its other owners.
 - **An older read never replaces a newer one**, owner by owner.
 - **For PR 2.2:** the ledger writer finds the order through `reporting.seller_orders`; a ledger row
   that arrives before that fact refreshes nothing. The row then still waits, and the next read of the
-  order settles it.
+  order settles it. `recordOrderNetRevenue` stops at one order that is refused (`RangeError`,
+  `ReportingFactConflict`) with the 25 of its unit: before the nightly check and the backfill use it,
+  it must write that unit again order by order and log the refused ids, as `recordPage` of
+  `delivery-costs-sync.ts` does (required for 2.2 by the review of PR 2.1). The ledger backfill
+  now holds up to 200 order rows in one unit, and a lock timeout (55P03) is not retried by the unit
+  of work: check that a delivery event that meets it is delivered again.
 - **Credits.** `recordPlatformCredits` takes referral rewards (promotions) and admin credits (wallet).
   A cashback and a reward that a seller funds are left out; a failed credit is kept with 0.
 
