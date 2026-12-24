@@ -8,6 +8,7 @@ const LISTS: Record<string, { readonly href: string; readonly key: string }> = {
   s_products: { href: '/products', key: 'catalog.products.back' },
   s_categories: { href: '/category-proposals', key: 'categories.proposals.back' },
   s_suggestions: { href: '/value-suggestions', key: 'catalog.suggestions.back' },
+  s_campaigns: { href: '/campaigns', key: 'campaigns.title' },
   s_discounts: { href: '/discounts', key: 'discounts.detail.back' },
   s_tag_suggestions: { href: '/tag-suggestions', key: 'catalog.tagSuggestions.back' },
 };

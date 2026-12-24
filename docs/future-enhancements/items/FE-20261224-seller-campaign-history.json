@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-campaign-history",
+  "area": "seller",
+  "title": "Past campaigns and what they cost the store",
+  "desc": "The seller's Campaigns page shows only open shared campaigns. One that ended or was paused disappears, and the page shows no sales or cost of a joined campaign. Add a Past group and, per joined campaign, orders, the store's part of the discount and Mondapac's part.",
+  "src": "Marketing plan PR 0.7",
+  "date": "2026-12-24",
+  "trig": "When the first shared campaign with real stores has ended",
+  "prio": "متوسط",
+  "status": "موکول"
+}
