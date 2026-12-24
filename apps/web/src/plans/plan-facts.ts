@@ -2,7 +2,13 @@ import type { useTranslations } from 'next-intl';
 import { ltr } from '../i18n/bidi.ts';
 import { intlLocale } from '../i18n/locale.ts';
 import { formatMoney } from '../format/money.ts';
-import type { PlanBenefit, PlanOffer, PlanView } from '../storefront/types.ts';
+import type {
+  PlanBenefit,
+  PlanCondition,
+  PlanConditions,
+  PlanOffer,
+  PlanView,
+} from '../storefront/types.ts';
 
 // The words of a plan's offers and benefits, for the cards and the comparison table. Numbers come
 // from the plan; a benefit in force with a count of zero is not offered as one.
@@ -65,6 +71,54 @@ export function benefitLines(
   });
 }
 
+/** Conditions as one phrase: "$250 spent in 90 days or 5 orders in 90 days". */
+export function conditionPhrase(
+  item: PlanCondition | PlanConditions,
+  t: PlanWords,
+  locale: string,
+): string {
+  if ('items' in item) {
+    return new Intl.ListFormat(intlLocale(locale), {
+      type: item.mode === 'any' ? 'disjunction' : 'conjunction',
+    }).format(item.items.map((each) => conditionPhrase(each, t, locale)));
+  }
+  const { days } = item;
+  if (item.key === 'orders.spend') {
+    return t('condition.spend', {
+      amount: formatMoney(item.amount, locale, { whole: true }),
+      days,
+    });
+  }
+  return item.minOrder.amount === 0
+    ? t('condition.orders', { count: item.count, days })
+    : t('condition.orders-from', {
+        count: item.count,
+        days,
+        amount: formatMoney(item.minOrder, locale, { whole: true }),
+      });
+}
+
+/** The conditions of a card: what they are for, and one line for each. */
+export function conditionBlocks(
+  plan: PlanView,
+  t: PlanWords,
+  locale: string,
+): readonly { readonly lead: string; readonly lines: readonly string[] }[] {
+  // A plan that is also sold: its conditions are the other way to get it.
+  const entry = plan.offers.length === 0 ? 'entry' : 'entry-or';
+  return (['audience', 'entry', 'stay'] as const).flatMap((part) => {
+    const tree = plan[part];
+    if (tree === undefined) return [];
+    const count = tree.items.length === 1 ? 'one' : tree.mode;
+    return [
+      {
+        lead: t(`when.${part === 'entry' ? entry : part}.${count}`),
+        lines: tree.items.map((item) => conditionPhrase(item, t, locale)),
+      },
+    ];
+  });
+}
+
 /** A row of the comparison: one fact of every plan, `null` where the plan does not have it. */
 export interface ComparisonRow {
   readonly id: string;
@@ -77,8 +131,8 @@ const FEATURES = ['price-list', 'bulk-edit', 'today', 'photo-pdf'] as const;
 type BenefitOf<K extends PlanBenefit['key']> = Extract<PlanBenefit, { key: K }>;
 
 /**
- * The rows of a comparison: how a plan is paid for, then every benefit. `keys` keeps the benefits
- * an admin chose, in that order; the price row always stays.
+ * The rows of a comparison: how a plan is paid for, its conditions, then every benefit. `keys` keeps
+ * the benefits an admin chose, in that order; the price and the conditions always stay.
  */
 export function comparisonRows(
   plans: readonly PlanView[],
@@ -141,10 +195,24 @@ export function comparisonRows(
         return words.price === undefined ? words.per : `${words.price} ${words.per}`;
       });
       if (lines.length > 0) return either.format(lines);
-      return plan.isDefault ? t('starts-short') : t('no-price');
+      if (plan.isDefault) return t('starts-short');
+      return t(plan.entry === undefined ? 'no-price' : 'no-payment');
     }),
   };
-  return [price, ...keys.flatMap((key) => groups[key])].filter(
+  const conditions = (['audience', 'entry', 'stay'] as const)
+    .filter((part) => plans.some((plan) => plan[part] ?? (part === 'stay' && plan.entry)))
+    .map((part): ComparisonRow => ({
+      id: part,
+      label: t(`row.${part}`),
+      values: plans.map(({ [part]: tree, entry, isDefault }) => {
+        if (tree !== undefined) return conditionPhrase(tree, t, locale);
+        if (part === 'audience') return t('for-everyone');
+        if (part === 'entry') return isDefault ? t('starts-short') : null;
+        // No condition to stay: the ones to enter are checked again.
+        return entry === undefined ? null : t('stay-same');
+      }),
+    }));
+  return [price, ...conditions, ...keys.flatMap((key) => groups[key])].filter(
     ({ values }) =>
       values.some((value) => value !== null) &&
       (!options.onlyDifferences || new Set(values).size > 1),
