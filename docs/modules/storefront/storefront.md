@@ -817,6 +817,8 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - **Admin**: Delivery areas are picked by name in Where; the summary counts them and the Review dialog
   names them. The names come from `GET sellers/admin/service-areas`, which asks `sellers.seller.view`:
   without that key they do not load (`FE-20261223-popup-button-pages-key`).
+- Deferred: an area archived after the approval gives no `target-gone` attention
+  (`FE-20261224-popup-archived-area-attention`).
 - No migration, no new permission key.
 - Rollback: older code refuses to save or approve codes, never sends an area, and so does not show a popup
   aimed at an area; it lists such a popup in Needs attention.
