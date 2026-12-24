@@ -327,6 +327,14 @@ export const IssuerCreatedAudit = defineAuditAction({
   after: { typeId: auditField.id(), accreditationNumberGiven: auditField.boolean() },
 });
 
+/** The seed job added an issuer of the Market's starting list, `proposed` (design 5.2). */
+export const IssuerSeededAudit = defineAuditAction({
+  action: 'certification.issuer.seeded',
+  targetType: ISSUER_TARGET,
+  actors: ['system'],
+  after: { typeId: auditField.id() },
+});
+
 /** `proposed` → `active` with an expert approval reference (design 3.5; AC 19). */
 export const IssuerActivatedAudit = defineAuditAction({
   action: 'certification.issuer.activated',
@@ -649,6 +657,7 @@ export const CERTIFICATION_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Obj
   TypeProposalRevisedAudit,
   TypeCreatedAudit,
   IssuerCreatedAudit,
+  IssuerSeededAudit,
   IssuerActivatedAudit,
   IssuerClosedToNewAudit,
   IssuerDerecognisedAudit,
