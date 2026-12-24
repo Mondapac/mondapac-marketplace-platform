@@ -124,6 +124,13 @@ function mount(
 
 describe('admin product list', () => {
   beforeEach(() => {
+    // jsdom has no matchMedia: the brand picker asks it whether this is a phone. It is not.
+    window.matchMedia = ((query: string) => ({
+      matches: !query.includes('max-width'),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
     vi.clearAllMocks();
     window.localStorage.clear();
   });
@@ -315,9 +322,17 @@ describe('admin product list', () => {
     expect(lastList()).toContain('view=all');
     expect(lastList()).toContain(`brandId=${brandId}`);
     expect(screen.getByText('Brand is Saffron & Co')).toBeTruthy();
-    // The brand is not a panel condition: applying another filter keeps it.
+    // A session without the brands key sees the brand in the panel too; applying keeps it.
     fireEvent.click(screen.getByRole('button', { name: 'Filter (1)' }));
     const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    const value = within(panel).getByLabelText<HTMLSelectElement>('Value');
+    expect([...value.options].map((option) => option.text)).toEqual([
+      'Value',
+      'Saffron & Co',
+      'No brand typed',
+      'Typed, not linked',
+    ]);
+    expect(value.value).toBe(brandId);
     fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
     await waitFor(() => expect(lastList()).toContain(`brandId=${brandId}`));
     fireEvent.click(screen.getByRole('button', { name: 'Remove filter Brand is Saffron & Co' }));
@@ -325,7 +340,96 @@ describe('admin product list', () => {
     expect(filtersFromLink({ brandId: 'nope' })).toEqual({});
   });
 
+  // Brands upgrade 4.3: «View products» in Unlinked names links here with the key and the name.
+  it('opens on all products of an unlinked name, and the panel keeps or replaces it', async () => {
+    serve(() => page([row()]));
+    mount(
+      [...ALL_KEYS, 'catalog.brand.read'],
+      undefined,
+      filtersFromLink({ brandTextKey: 'nestleco' }),
+      'nestle co',
+    );
+    await screen.findByText('Lamb cutlets 500 g');
+    expect(lastList()).toContain('view=all');
+    expect(lastList()).toContain('brandTextKey=nestleco');
+    expect(screen.getByText('Brand is “nestle co”, not linked')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter (1)' }));
+    let panel = await screen.findByRole('dialog', { name: 'Filter' });
+    const field = within(panel).getByRole('combobox', { name: 'Value' });
+    expect(field.textContent).toContain('“nestle co”, not linked');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastList()).toContain('brandTextKey=nestleco'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter (1)' }));
+    panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.click(within(panel).getByRole('combobox', { name: 'Value' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'No brand typed' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastList()).toContain('brandState=none'));
+    expect(lastList()).not.toContain('brandTextKey');
+    expect(screen.getByText('Brand is not typed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove filter Brand is not typed' }));
+    await waitFor(() => expect(lastList()).not.toContain('brandState'));
+  });
+
+  it('picks a brand by name in the panel, with the brandless choices always under it', async () => {
+    const brandId = '0190a000-0000-7000-8000-0000000000b1';
+    const alNoor = {
+      id: brandId,
+      name: 'Al Noor Foods',
+      status: 'active',
+      logoImageId: null,
+      productCount: 148,
+    };
+    serve((url) => {
+      if (!url.startsWith('catalog/admin/brands')) return page([row()]);
+      const found = url.includes('q=zzz') ? [] : [alNoor];
+      return { items: found, total: found.length, hasNext: false } as never;
+    });
+    const lastProducts = () =>
+      listCalls()
+        .filter((path) => path.startsWith('catalog/admin/products?'))
+        .at(-1)!;
+    mount([...ALL_KEYS, 'catalog.brand.read']);
+    await screen.findByText('Lamb cutlets 500 g');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const panel = await screen.findByRole('dialog', { name: 'Filter' });
+    fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'brand' } });
+    fireEvent.click(within(panel).getByRole('combobox', { name: 'Value' }));
+    expect(await screen.findByRole('option', { name: /Al Noor Foods/ })).toBeTruthy();
+
+    // A text no brand has: the two fixed choices stay, under their own heading.
+    const search = screen.getByRole('combobox', { name: 'Search brands by name' });
+    fireEvent.change(search, { target: { value: 'zzz' } });
+    expect(await screen.findByText('No brands found.')).toBeTruthy();
+    const group = screen.getByRole('group', { name: 'Without a brand' });
+    expect(
+      within(group)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['No brand typed', 'Typed, not linked']);
+
+    fireEvent.change(search, { target: { value: '' } });
+    const option = await screen.findByRole('option', { name: /Al Noor Foods/ });
+    expect(option.textContent).toContain('148 published');
+    // A press in the list is inside the panel: the panel stays open.
+    fireEvent.mouseDown(option);
+    fireEvent.click(option);
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(lastProducts()).toContain(`brandId=${brandId}`));
+    expect(screen.getByText('Brand is Al Noor Foods')).toBeTruthy();
+    // The pick named the brand: no lookup for the chip.
+    expect(listCalls().some((path) => path.includes('brands?ids='))).toBe(false);
+  });
+
   it('takes from a link only the filters and values the list knows', () => {
+    // One brand condition at most, and only a key the API could have made.
+    expect(filtersFromLink({ brandState: 'unlinked' })).toEqual({ brandState: 'unlinked' });
+    expect(filtersFromLink({ brandTextKey: 'نستله', brandState: 'none' })).toEqual({
+      brandTextKey: 'نستله',
+    });
+    expect(filtersFromLink({ brandTextKey: 'nestle co', brandState: 'some' })).toEqual({});
     expect(
       filtersFromLink({ photo: 'needs-attention', status: 'paused', scope: 'SELLER' }),
     ).toEqual({ photo: 'needs-attention', status: 'paused', scope: 'SELLER' });
@@ -1025,6 +1129,46 @@ describe('admin product bulk action', () => {
 
     expect(await screen.findByText('26 products activated.')).toBeTruthy();
     expect(posted[0]?.body).toEqual({ action: 'resume', selector: { view: 'active' } });
+  });
+
+  // A filter missing from the selector would act on products the list does not show.
+  it.each([
+    { brandId: '0190a000-0000-7000-8000-0000000000b1' },
+    { brandState: 'unlinked' },
+    { brandTextKey: 'nestleco' },
+  ])('acts on, and exports, only the products of the brand filter %o', async (filter) => {
+    serveBulk(() => answer({ done: 26, skipped: 0, failed: 0 }));
+    const fetched: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        fetched.push(url);
+        return Promise.resolve(new Response('', { status: 503 }));
+      }),
+    );
+    try {
+      mount(ALL_KEYS, undefined, filtersFromLink(filter));
+      await screen.findByText('Beef mince');
+      fireEvent.click(rowBox('Beef mince'));
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /^Select all 26/ }));
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: /^Export/ }));
+      const dialog = await screen.findByRole('dialog', { name: /^Export/ });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
+      await waitFor(() => expect(fetched).toHaveLength(1));
+      const sent = new URL(fetched[0]!, 'http://x').searchParams;
+      const [[key, value]] = Object.entries(filter) as [[string, string]];
+      expect(sent.get(key)).toBe(value);
+      expect(sent.has('ids')).toBe(false);
+      await waitFor(() => expect(menuButton().hasAttribute('disabled')).toBe(false));
+      fireEvent.click(within(await openMenu()).getByRole('menuitem', { name: 'Activate' }));
+      await waitFor(() => expect(posted).toHaveLength(1));
+      expect(posted[0]?.body).toEqual({
+        action: 'resume',
+        selector: { view: filter.brandState === undefined ? 'all' : 'active', ...filter },
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('unticking one row leaves "all in this filter" and keeps the other rows of the page', async () => {

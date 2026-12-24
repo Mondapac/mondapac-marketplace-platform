@@ -17,6 +17,12 @@ export const brandPath = (id: string): string => `/catalog/brands/${id}`;
 /** The admin Products list with only this brand's products (phase 1 link). */
 export const productsHref = (brand: { readonly id: string; readonly name: string }): string =>
   `/catalog/products?brandId=${brand.id}&brandName=${encodeURIComponent(brand.name.slice(0, 120))}`;
+/** The same for one unlinked name: the products without a brand that typed it, in any spelling. */
+export const typedProductsHref = (row: {
+  readonly nameKey: string;
+  readonly name: string;
+}): string =>
+  `/catalog/products?brandTextKey=${encodeURIComponent(row.nameKey)}&brandName=${encodeURIComponent(row.name.slice(0, 120))}`;
 export const PAGE_SIZE = 25;
 export const SOURCE_PAGE_SIZE = 50;
 export const NAME_MAX = 120;

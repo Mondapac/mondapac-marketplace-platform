@@ -287,6 +287,24 @@ Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgr
   `FE-20261223-brands-not-found-status` (an unknown brand's page is a 404 page sent with status
   200, for the same `loading.tsx` reason; as before this PR).
 
+## Brands upgrade: products without a brand in the admin (PR 4.3, Dec 2026)
+
+- The Products filter panel has a Brand field: the shared brand picker (live brands by name, with
+  their logo and published products) and, always under the results, the fixed choices «No brand
+  typed» (`brandState=none`) and «Typed, not linked» (`brandState=unlinked`). One brand condition
+  holds at a time, as the API asks. A session without `catalog.brand.read` gets the fixed choices
+  only.
+- Unlinked names has View products in the row menu: `/catalog/products?brandTextKey=<nameKey>&
+  brandName=<name>`, opened on the All tab. Its total can be higher than the row's Products count,
+  which counts published products only. A saved filter keeps the key, not the name, so its chip
+  shows the key (`FE-20261224-products-saved-unlinked-name-label`); a saved brand's name is looked up.
+- The bulk selector and the export now carry every filter of the list (`definedFilters`). Before,
+  they left out `brandId`: «Select all N products in this filter» on a brand's products acted on
+  the whole tab.
+- Kit: `SearchSelect` has `fixed` choices (never filtered, never picked by Enter unless the arrows
+  went there), `ListFilterField` a `control` of its own, and a `Popover` hosts the lists of the
+  search selects in it, so a press in one no longer closes the panel.
+
 ## Saved filters of the phase 2 lists
 
 Eleven admin lists and two seller lists register with `lists` (super list B0-1b), so they have
