@@ -6,6 +6,27 @@ export interface DetailVariant {
   readonly label: string | null;
   /** The photos the seller picked for this Variant from the product's photos, main photo first. */
   readonly imageIds: readonly Id<'ProductImage'>[];
+  /** The option it takes on each variant type. */
+  readonly axes: readonly DetailAxis[];
+}
+
+/** One axis of a Variant: which option of which variant type. */
+export interface DetailAxis {
+  readonly typeCode: string;
+  readonly optionCode: string;
+}
+
+/** A variant type with its display settings (catalog's, copied); options in display order. */
+export interface DetailVariantType {
+  readonly code: string;
+  readonly name: string;
+  readonly displayStyle: 'buttons' | 'swatches' | 'dropdown';
+  readonly options: readonly {
+    readonly code: string;
+    readonly label: string;
+    /** `#RRGGBB`, or null. */
+    readonly swatch: string | null;
+  }[];
 }
 
 /** One value of a specification row (catalog's, copied): typed so the page formats it. */
@@ -34,6 +55,8 @@ export interface DetailProduct {
   readonly description: string | null;
   readonly categoryIds: readonly Id<'Category'>[];
   readonly variants: readonly DetailVariant[];
+  /** The axes the Variants differ on, in catalog's order; empty when there is nothing to choose. */
+  readonly variantTypes: readonly DetailVariantType[];
   /** The product's active brand (page slug and name), or null. */
   readonly brand: { readonly slug: string; readonly name: string } | null;
   /** The attribute values the product page lists, grouped; empty when none are shown. */

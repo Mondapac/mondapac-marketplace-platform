@@ -1430,3 +1430,10 @@ page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of
 Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges made before the events),
 FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
 FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
+
+## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
+
+- `product/variant-picker.tsx` draws one choice per variant type of the API (`variantTypes`), in the API's order: `buttons` and `swatches` are radio groups, `dropdown` is a labelled select. A swatch always has its name beside the dot; an option without a colour shows its name only. A colour is checked again (`#RRGGBB`) before it reaches a style. The site never sorts options.
+- An option that is out of stock with the other choice, or does not exist with it, is struck through and says "Out of stock" or "Not available". With ONE type it cannot be chosen. With TWO it can, because the other choice may have to change first (red comes in S only, blue in M only). The page never changes the other choice itself: for a pair nobody sells it says so, shows no price, seller, certificate or other seller, turns the buy button off and leaves `?v=` as it was.
+- No `variantTypes` (an older API, one Variant, or options that do not tell the Variants apart) keeps the single list of Variant labels.
+- The names are in the Market's default language, like the rest of the product read (FE-20261224-variant-type-display-language). FE-20261224-variant-structured-data-axes: the page's structured data still says every product varies by size.
