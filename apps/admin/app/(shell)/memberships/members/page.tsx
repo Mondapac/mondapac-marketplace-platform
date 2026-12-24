@@ -25,7 +25,7 @@ export default async function MembersPage() {
   const { session } = gate;
   const title = t('memberships.members.title');
   const shell = (body: React.ReactNode) => (
-    <AdminShell session={session} activeId="membership-members" title={title}>
+    <AdminShell session={session} activeId="membership-members" title={t('nav.membership-members')}>
       {body}
     </AdminShell>
   );
