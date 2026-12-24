@@ -142,11 +142,11 @@ export const PAGE_SCOPES = ['all', 'home', 'category', 'product', 'seller', 'lan
 export type PopupPageScope = (typeof PAGE_SCOPES)[number];
 
 /**
- * The page scopes the buyer site cannot show a popup on yet (popup upgrade Y5): it does not know a
- * seller store or a CMS page when it asks for a popup. A draft may still name them; approving and
- * resuming refuse them. Popup upgrade PR 4.1 takes them out of this list when the site shows them.
+ * The page scopes the buyer site cannot show a popup on yet (popup upgrade Y5): a draft may name
+ * them; approving and resuming refuse them. None since popup upgrade PR 4.1: the site asks for the
+ * popups of every scope. A new scope starts here until the site asks for it.
  */
-export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landing'];
+export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = [];
 /**
  * Whether the buyer site sends the buyer's delivery area when it asks for a popup. Not yet (Y5): a
  * popup aimed at areas is never shown, so it cannot be approved. Popup upgrade PR 4.2 turns it on.

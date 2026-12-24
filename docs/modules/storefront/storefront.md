@@ -425,8 +425,8 @@ delivery area (`apps/web/src/popup/popup-page.ts`), so a popup aimed at a seller
 - Editor: the Seller store and Landing page choices are disabled with "(not on the site yet)" and a
   note under a row that still holds one; the Delivery areas field is off with the reason, and stays
   open only to clear areas an old draft holds.
-- Future items already registered: `FE-20261204-popup-seller-landing-pages`,
-  `FE-20261204-popup-area-targeting-web` (lifted by PRs 4.1 and 4.2).
+- PR 4.1 took seller stores and landing pages out of the lock (section "Popup upgrade PR 4.1"); only
+  delivery areas are left (`FE-20261204-popup-area-targeting-web`, PR 4.2).
 
 ### Pages super list (page editor PR 3.2, 22 Dec 2026)
 
@@ -451,7 +451,8 @@ server read) and `apps/web/app/api/popup/route.ts`. The browser asks `GET /api/p
 and never the API; the route turns a category slug into its id, asks `storefront/popup` and
 returns `{ popup }` (always 200, `no-store`; any failure is no popup).
 
-- Pages: home, category (`/c/<slug>`) and product (`/p/<slug>-<id>`). Cart, checkout, sign-in,
+- Pages: home, category (`/c/<slug>`), product (`/p/<slug>-<id>`) and, since popup upgrade PR 4.1,
+  store (`/s/<slug>`) and landing page (`/l/<slug>`). Cart, checkout, sign-in,
   account, legal and every other page never get a popup (the API has no kind for them).
 - Timing: `delay` (0 to 60 s), `scroll` (half the page), `second-page`, `exit-intent` (desktop only).
   One popup per visit (`sessionStorage` `mp-popup-visit`). Never while the cookie bar or a panel
@@ -466,7 +467,7 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
   the page is inert while a modal is open; reduced motion removes the animation; the assistant
   bubble hides while a popup is open.
-- Not here (registered in `docs/future-enhancements`): popups on seller and CMS pages, delivery-area
+- Not here (registered in `docs/future-enhancements`): delivery-area
   targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
 
 ## Popup upgrade PR 1.2: offer, terms and ranked popups (23 Dec 2026)
@@ -586,8 +587,7 @@ Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API cha
   (`targeting.pages`, 1 to 10); `popup-pages.ts` reads and changes them, and their order is no change.
 - A wider choice (every page, every category page) takes the single ones it covers out; undoing it
   before the page is left gives them back.
-- Stores and landing pages are not offered (Y5); what an old draft holds is listed and can only be
-  removed. PR 4.1 adds their pickers (`StorePickerField`, `PagePickerField`).
+- Stores and landing pages got their pickers in PR 4.1 (below).
 - **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
   `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
   and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
@@ -598,6 +598,25 @@ Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API cha
   kept (`/c/<slug>`, `/p/<id>`; the site adds the product's name), and the kind is read back from it.
   Pages come from `GET storefront/admin/link-pages`, which asks `storefront.mega-menu.edit`: a popup
   editor without that key types the address (`FE-20261223-popup-button-pages-key`).
+
+## Popup upgrade PR 4.1: popups on store and landing pages (24 Dec 2026)
+
+- **Site**: `popupPageOf` knows `/s/<slug>` (`seller`) and `/l/<slug>` (`landing`). The server turns the
+  slug into the id from the read the page itself makes (`GET sellers/stores/:slug` `sellerId`,
+  `GET storefront/landing/:slug` `page.id`), so it mostly comes from the short page-read cache. A store
+  that takes no orders, an old landing address and any failed read have no popup.
+- **What changes for popups that are live now**: "Every page" (`all`) covers store and landing pages
+  too, so such a popup starts to show there; one approved for a store or a landing page before the
+  lock starts to show as it was aimed. Neither needs a new approval.
+- **Lock**: `UNSERVED_PAGE_SCOPES` is empty, so approve, resume and `target-not-served` only look at
+  delivery areas (PR 4.2). Approval still checks that the store sells now and the page is not archived.
+- **Admin**: Stores and Landing pages are picked by name in Where, one by one: there is no "every
+  store" choice (the API asks for an id); Every page covers them. The summary sentence names them.
+- The store picker needs the Sellers list's key and the landing picker `storefront.mega-menu.edit`;
+  without them the names and the search do not load (`FE-20261223-popup-button-pages-key`).
+- The preview still draws the home page behind a popup aimed only at a store or a landing page
+  (`FE-20261223-popup-preview-store-landing`). No migration, no new key, no new API field.
+- Rollback: older code does not show such a popup on those pages and lists it in Needs attention.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

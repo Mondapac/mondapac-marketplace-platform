@@ -20,8 +20,8 @@ import {
   type PopupVersion,
 } from './popup-types.ts';
 
-// The lock of popup upgrade 1.4 (Y5) in the editor: seller and landing pages and delivery areas are
-// not offered, and what an old draft holds can only be taken out, and a live popup aimed there says buyers do not see it there.
+// The lock of popup upgrade 1.4 (Y5) in the editor: delivery areas are not offered, what an old
+// draft holds can only be taken out, and a live popup aimed there says buyers do not see it.
 
 const SELLER = '0190a000-0000-7000-8000-0000000000e1';
 
@@ -84,31 +84,6 @@ function mount(detail: PopupDetail) {
 afterEach(cleanup);
 
 describe('popup editor: targets the buyer site does not show yet', () => {
-  it('says a live popup aimed at a seller store is not seen there, and marks the row', () => {
-    mount(
-      popup(
-        {
-          audience: 'everyone',
-          devices: 'all',
-          areas: [],
-          pages: [{ scope: 'seller', scopeId: SELLER, includeSubcategories: false }],
-        },
-        ['target-not-served'],
-      ),
-    );
-    expect(screen.getByText('Buyers do not see this popup everywhere it is aimed')).toBeTruthy();
-    expect(
-      screen.getByText(/does not show popups on seller stores or landing pages yet/u),
-    ).toBeTruthy();
-    expect(screen.getByText('Seller store 000000E1')).toBeTruthy();
-    expect(
-      screen.getByText(/^Buyers would not see this popup: popups on seller stores/u),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Seller store 000000E1' }));
-    expect(screen.queryByText('Seller store 000000E1')).toBeNull();
-    expect(screen.getByText(/^No page is chosen yet/u)).toBeTruthy();
-  });
-
   it('turns the delivery areas off with the reason, and lets old ones be taken out', () => {
     mount(
       popup(
@@ -137,6 +112,7 @@ describe('popup editor: targets the buyer site does not show yet', () => {
         ['target-not-served'],
       ),
     );
+    expect(screen.getByText('Buyers do not see this popup everywhere it is aimed')).toBeTruthy();
     expect(screen.getByText(/cannot be approved\. Remove them/u)).toBeTruthy();
     expect(screen.getByText(/^Buyers would not see this popup while it holds/u)).toBeTruthy();
     fireEvent.click(areas().getByRole('button', { name: 'Remove Area 000000E1' }));

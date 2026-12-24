@@ -357,8 +357,8 @@ export class AdminPopupController {
     description:
       'Needs storefront.popup.approve (protected). The body names the version the admin reviewed. ' +
       'Never the admin who saved the draft or sent it for approval. The page scopes must still be ' +
-      'live in this Market, and the buyer site must show them: seller and landing pages and ' +
-      'delivery areas are refused with storefront.popup-target-not-served (details.fields). Audited.',
+      'live in this Market, and the buyer site must show them: delivery areas are refused with ' +
+      'storefront.popup-target-not-served (details.fields). Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(POPUP)
