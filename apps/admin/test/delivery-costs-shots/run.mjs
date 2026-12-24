@@ -39,7 +39,7 @@ const steps = [
   ['costs-denied', '?tab=loss&costs=off', async () => {}],
   [
     'from-report',
-    '?tab=all&courier=zoom2u&costStatus=estimate&paidFrom=2026-11-24&paidTo=2026-12-23&adding',
+    '?tab=all&courier=zoom2u&costStatus=known&paidFrom=2026-11-24&paidTo=2026-12-23&adding',
     async () => {},
   ],
   [
