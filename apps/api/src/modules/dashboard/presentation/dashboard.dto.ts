@@ -2,6 +2,12 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
 import { AnalyticsHighlightsBody, analyticsHighlightsBody } from './analytics-highlights.dto';
 import { DeliveryCostsHistoryBody, DeltaBody, MoneyBody, money } from './kpi-values.dto';
+import {
+  CommissionSectionBody,
+  NetRevenueSectionBody,
+  commissionSection,
+  netRevenueSection,
+} from './net-revenue.dto';
 import type { WorkQueueAnswer } from '../application/use-cases/view-admin-work-queue.use-case';
 import type { AdminKpisAnswer } from '../application/use-cases/view-admin-kpis.use-case';
 import type {
@@ -1019,6 +1025,22 @@ export class AdminKpisBody {
   })
   deliveryCosts!: DeliveryCostsSectionBody | null;
   @ApiProperty({
+    type: NetRevenueSectionBody,
+    nullable: true,
+    description:
+      'Null unless `sections` names `net-revenue`, and without all three of ' +
+      '`commission-payouts.settlement.view`, `reporting.delivery-report.view` and ' +
+      '`promotions.promotion.manage`: ask for `commission` instead.',
+  })
+  netRevenue!: NetRevenueSectionBody | null;
+  @ApiProperty({
+    type: CommissionSectionBody,
+    nullable: true,
+    description:
+      'Null unless `sections` names `commission`, and without `commission-payouts.settlement.view`.',
+  })
+  commission!: CommissionSectionBody | null;
+  @ApiProperty({
     type: AbandonedCartsSectionBody,
     nullable: true,
     description: 'Null without `ordering.order.view`: leave the card out.',
@@ -1487,6 +1509,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.zeroResultSearches,
     answer.discountCost,
     answer.deliveryCosts,
+    answer.netRevenue,
+    answer.commission,
     answer.abandonedCarts,
     answer.topSellers,
     answer.topCategories,
@@ -1515,6 +1539,8 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     zeroResultSearches: zeroResultSearchesSection(answer.zeroResultSearches),
     discountCost: discountCostSection(answer.discountCost),
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
+    netRevenue: netRevenueSection(answer.netRevenue),
+    commission: commissionSection(answer.commission),
     abandonedCarts: abandonedCartsSection(answer.abandonedCarts),
     reviews: reviewsSection(answer.reviews),
     topSellers: topSellersSection(answer.topSellers),

@@ -23,7 +23,9 @@ import type {
   OperationsAnswer,
   OrderStatusAnswer,
   MarketplaceReviewsAnswer,
+  MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
+  NetRevenueBreakdownAnswer,
   OrdersByStateAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
@@ -299,6 +301,54 @@ const abandonedCarts = {
 } as unknown as AbandonedCartsAnswer;
 
 const NO_CHANGE = { value: 0, direction: 'flat', state: 'na' } as const;
+const NET_DELTA = { value: 120, direction: 'up', state: 'ok' } as const;
+const netRevenue = {
+  period: finance.period,
+  currency: 'AUD',
+  generatedAt: NOW,
+  refreshedAt: NOW,
+  readiness: { ready: true, reason: 'ready' },
+  current: {
+    figure: {
+      status: 'complete',
+      total: 142_000n,
+      parts: {
+        commission: 190_000n,
+        deliveryResult: -4_000n,
+        platformDiscounts: 11_000n,
+        cashbackAndCredits: 9_000n,
+        platformRefunds: 1_000n,
+        fees: 21_500n,
+        lostDisputes: 1_500n,
+      },
+      creditsWithoutOrder: 6_000n,
+      gmv: 1_494_736n,
+      takeRateBp: 950,
+    },
+    coverage: {
+      orders: 1512,
+      counted: 1496,
+      leftOut: { waiting: 11, disputed: 2, unknown: 3, notRecorded: 0 },
+    },
+  },
+  previous: {
+    figure: { status: 'withheld', reason: 'too-few-orders', missing: [] },
+    coverage: {
+      orders: 40,
+      counted: 3,
+      leftOut: { waiting: 37, disputed: 0, unknown: 0, notRecorded: 0 },
+    },
+  },
+  deltas: { total: { ...NET_DELTA, state: 'na' }, takeRateBp: NET_DELTA },
+  estimatedDeliveries: 212,
+} as unknown as NetRevenueBreakdownAnswer;
+const commission = {
+  period: finance.period,
+  currency: 'AUD',
+  current: { figure: { status: 'complete', amount: 191_000n }, orders: 1512, known: 1500 },
+  previous: { figure: { status: 'withheld', reason: 'too-few-orders' }, orders: 40, known: 3 },
+  change: { ...NET_DELTA, state: 'na' },
+} as unknown as MarketplaceCommissionAnswer;
 const deliveryCosts = {
   period: finance.period,
   generatedAt: NOW,
@@ -532,6 +582,14 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('delivery-costs');
         return Promise.resolve(ok(deliveryCosts));
       },
+      marketplaceNetRevenueBreakdown: () => {
+        asked.push('net-revenue');
+        return Promise.resolve(ok(netRevenue));
+      },
+      marketplaceCommission: () => {
+        asked.push('commission');
+        return Promise.resolve(ok(commission));
+      },
       marketplaceDiscountCost: () => {
         asked.push('discount-cost');
         return Promise.resolve(ok(discountCost));
@@ -616,6 +674,8 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'zero-result-searches': { at: (a) => a.zeroResultSearches, reads: ['zero-result-searches'] },
       'discount-cost': { at: (a) => a.discountCost, reads: ['discount-cost'] },
       'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
+      'net-revenue': { at: (a) => a.netRevenue, reads: ['net-revenue'] },
+      commission: { at: (a) => a.commission, reads: ['commission'] },
       'abandoned-carts': { at: (a) => a.abandonedCarts, reads: ['abandoned-carts'] },
       reviews: { at: (a) => a.reviews, reads: ['reviews'] },
       'top-sellers': { at: (a) => a.topSellers, reads: ['top-sellers'] },
@@ -674,15 +734,20 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       return out.value;
     };
 
-    it('reads every section but the highlights when none is named', async () => {
+    it('reads every section but the highlights and the net revenue when none is named', async () => {
       const answer = await read(EVERY_KEY, null);
-      const usual = NAMES.filter((name) => !HIGHLIGHTS.includes(name));
+      const byName = [...HIGHLIGHTS, 'net-revenue', 'commission'];
+      const usual = NAMES.filter((name) => !byName.includes(name));
       expect([...asked].sort()).toEqual(
         [...new Set(usual.flatMap((n) => SECTIONS[n].reads))].sort(),
       );
       for (const name of usual) expect(SECTIONS[name].at(answer)).toMatchObject({ status: 'ok' });
-      expect(answer.highlights).toBeNull();
-      expect(adminKpisBody({ ...answer, operations: null }).highlights).toBeNull();
+      expect([answer.highlights, answer.netRevenue, answer.commission]).toEqual([null, null, null]);
+      expect(adminKpisBody({ ...answer, operations: null })).toMatchObject({
+        highlights: null,
+        netRevenue: null,
+        commission: null,
+      });
     });
 
     it.each(NAMES)('reads and answers only %s when it is the one asked for', async (name) => {
@@ -860,6 +925,77 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         marketing: { status: 'ok' },
         finance: { status: 'error' },
       });
+    });
+
+    it('maps the net revenue: amounts only of a complete range, and its coverage always', async () => {
+      const body = adminKpisBody(await read(EVERY_KEY, ['net-revenue']));
+      const money = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
+      expect(body.period).toMatchObject({ id: '7d' });
+      expect(body.commission).toBeNull();
+      expect(body.netRevenue).toEqual({
+        status: 'ok',
+        kpis: {
+          readiness: 'ready',
+          current: {
+            status: 'complete',
+            total: money('142000'),
+            parts: {
+              commission: money('190000'),
+              deliveryResult: money('-4000'),
+              platformDiscounts: money('11000'),
+              cashbackAndCredits: money('9000'),
+              platformRefunds: money('1000'),
+              fees: money('21500'),
+              lostDisputes: money('1500'),
+            },
+            creditsWithoutOrder: money('6000'),
+            takeRateBp: 950,
+            coverage: {
+              orders: 1512,
+              counted: 1496,
+              leftOut: { waiting: 11, disputed: 2, unknown: 3, notRecorded: 0 },
+            },
+          },
+          previous: {
+            status: 'withheld',
+            reason: 'too-few-orders',
+            missing: [],
+            coverage: {
+              orders: 40,
+              counted: 3,
+              leftOut: { waiting: 37, disputed: 0, unknown: 0, notRecorded: 0 },
+            },
+          },
+          deltas: { total: { ...NET_DELTA, state: 'na' }, takeRateBp: NET_DELTA },
+          estimatedDeliveries: 212,
+        },
+      });
+    });
+
+    it('answers the commission alone to a viewer with only the money key', async () => {
+      const body = adminKpisBody(await read([MONEY], ['net-revenue', 'commission']));
+      expect(asked).toEqual(['commission']);
+      expect(body.netRevenue).toBeNull();
+      expect(body.commission).toEqual({
+        status: 'ok',
+        kpis: {
+          current: {
+            status: 'complete',
+            amount: { amountMinor: '191000', currency: 'AUD' },
+            orders: 1512,
+            known: 1500,
+          },
+          previous: { status: 'withheld', reason: 'too-few-orders', orders: 40, known: 3 },
+          change: { ...NET_DELTA, state: 'na' },
+        },
+      });
+    });
+
+    it('fails the net revenue alone', async () => {
+      facade.marketplaceNetRevenueBreakdown = () => Promise.reject(new TypeError('boom'));
+      const body = adminKpisBody(await read(EVERY_KEY, ['net-revenue', 'commission']));
+      expect(body.netRevenue).toEqual({ status: 'error' });
+      expect(body.commission?.status).toBe('ok');
     });
 
     it('starts no chargeback count once the time is up', async () => {

@@ -138,6 +138,13 @@ import { LEDGER_SOURCES, type LedgerSources } from './application/ports/ledger-s
 import { BackfillLedger } from './application/use-cases/backfill-ledger.use-case';
 import { RecordLedgerFacts } from './application/use-cases/record-ledger-facts.use-case';
 import { ViewMarketplaceNetRevenue } from './application/use-cases/view-marketplace-net-revenue.use-case';
+import { ViewMarketplaceNetRevenueBreakdown } from './application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import { ViewMarketplaceCommission } from './application/use-cases/view-marketplace-commission.use-case';
+import type { NetRevenueKpiDependencies } from './application/net-revenue-kpi-flow';
+import {
+  NET_REVENUE_KPI_READER,
+  type NetRevenueKpiReader,
+} from './application/ports/net-revenue-kpi-reader';
 import { ViewSellerNetEarnings } from './application/use-cases/view-seller-net-earnings.use-case';
 import { FacadeLedgerSources } from './infrastructure/facade-ledger-sources';
 import { backfillLedgerJob } from './presentation/jobs/backfill-ledger.job';
@@ -233,6 +240,7 @@ const COURIER_INVOICES_DEPENDENCIES = Symbol('COURIER_INVOICES_DEPENDENCIES');
 const DELIVERY_REPORT_DEPENDENCIES = Symbol('DELIVERY_REPORT_DEPENDENCIES');
 const ORDER_NET_REVENUE_DEPENDENCIES = Symbol('ORDER_NET_REVENUE_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
+const NET_REVENUE_KPI_DEPENDENCIES = Symbol('NET_REVENUE_KPI_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
 
 /**
@@ -737,6 +745,23 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       inject: [USE_CASE_GATE, LEDGER_KPI_DEPENDENCIES],
       useFactory: (gate: UseCaseGate, deps: LedgerKpiDependencies) => new type(gate, deps),
     })),
+    // The net revenue figure (net revenue, PR 3.1).
+    {
+      provide: NET_REVENUE_KPI_DEPENDENCIES,
+      inject: [UNIT_OF_WORK, NET_REVENUE_KPI_READER, LEDGER_KPI_READER, MARKET_ZONE, CLOCK],
+      useFactory: (
+        unitOfWork: UnitOfWork,
+        reader: NetRevenueKpiReader,
+        ledger: LedgerKpiReader,
+        zone: MarketZone,
+        clock: Clock,
+      ): NetRevenueKpiDependencies => ({ unitOfWork, reader, ledger, zone, clock }),
+    },
+    ...[ViewMarketplaceNetRevenueBreakdown, ViewMarketplaceCommission].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, NET_REVENUE_KPI_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: NetRevenueKpiDependencies) => new type(gate, deps),
+    })),
     // The shopping funnel (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: ENGAGEMENT_SOURCES,
@@ -891,6 +916,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceTopCategory,
         ViewMarketplaceDeliveryResult,
         ViewMarketplacePaidOrders,
+        ViewMarketplaceNetRevenueBreakdown,
+        ViewMarketplaceCommission,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -916,6 +943,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         topCategory: ViewMarketplaceTopCategory,
         deliveryResult: ViewMarketplaceDeliveryResult,
         paidOrders: ViewMarketplacePaidOrders,
+        netRevenueBreakdown: ViewMarketplaceNetRevenueBreakdown,
+        commission: ViewMarketplaceCommission,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -936,6 +965,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           abandonedCarts,
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
+          { breakdown: netRevenueBreakdown, commission },
           { zone, clock },
         ),
     },

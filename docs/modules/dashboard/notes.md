@@ -525,14 +525,14 @@ under speed mode (FE-20261125-dashboards-phase2-cards-figma-backport). Screensho
 ## KPI sections by name (analytics section, PR 1a)
 
 `GET dashboard/admin/kpis?sections=finance,dispute-rate` reads only the named sections; the other
-fields of the answer are null. Without `sections` nothing changes: every section but the highlights
-(next heading). The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
+fields of the answer are null. Without `sections` nothing changes: every section but `net-revenue`,
+`commission` and the highlights (next headings). The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
 (`application/admin-kpi-sections.ts`); the panel's copy of the names is `KpiSectionName`
 (`apps/admin/src/dashboard/kpi-types.ts`), passed to `startAdminKpis`.
 
 - Names: `operations`, `finance`, `orders-by-status`, `orders-by-state`, `market-target`,
   `shopping-funnel`, `zero-result-searches`, `discount-cost`, `delivery-costs`, `abandoned-carts`,
-  `reviews`, `top-sellers`, `top-categories`, and the numbers of `health` one by one:
+  `net-revenue`, `commission`, `reviews`, `top-sellers`, `top-categories`, and the numbers of `health` one by one:
   `uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`,
   `payouts-on-hold`, `dispute-rate`.
 - An unknown (`enum`), repeated (`duplicate`) or empty (`required`) name, or the parameter given
@@ -544,6 +544,22 @@ fields of the answer are null. Without `sections` nothing changes: every section
 - A new section (the marketing plan's cards) adds its name and keys to the table, and to the panel's
   union: `admin-kpi-sections.spec.ts` compares the two.
 - A page passes `startAdminKpis` only the names of cards its viewer may see.
+
+## Net revenue and commission (net revenue, PR 3.1)
+
+Two sections read **only when named**; rules, keys and reasons are in `docs/modules/reporting/notes.md`,
+"Net revenue: the figure".
+
+- `sections=net-revenue` fills `netRevenue` for a viewer with all three keys. Without one it is null and
+  unread: ask for `commission` then, which needs only the money key. Never ask for both.
+- `netRevenue.kpis`: `readiness` (the reason code), `current` and `previous`, `deltas` (`total`,
+  `takeRateBp`) and `estimatedDeliveries`. A range is `complete` (`total`, `parts`,
+  `creditsWithoutOrder`, `takeRateBp`) or `withheld` (`reason`, `missing`); `coverage` (`orders`,
+  `counted`, `leftOut` by reason) is there in both.
+- `parts`: `commission`, `deliveryResult`, `platformDiscounts`, `cashbackAndCredits`,
+  `platformRefunds`, `fees`, `lostDisputes`. The last five are costs sent as positive amounts: the
+  panel puts the minus, and never adds up.
+- `commission.kpis`: `current` and `previous` (`amount` or `reason`, `orders`, `known`) and `change`.
 
 ## Analytics highlights: the light reads (analytics section, PR 1b)
 

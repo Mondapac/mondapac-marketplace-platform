@@ -229,7 +229,7 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   300,000 rows in 13 months: at most 85 ms a statement, the losses from their partial index.
 - Deferred: a breakdown by area (FE-20261224-delivery-report-area-breakdown), an alert on the month's
   loss (FE-20261224-delivery-report-loss-alert), amounts without GST
-  (FE-20261224-delivery-report-without-gst), the result in the dashboard's net revenue
+  (FE-20261224-delivery-report-without-gst). Done since: the result in the net revenue figure
   (FE-20261224-delivery-report-net-revenue).
 
 ### Delivery cost report: the Deliveries list (PR 2.3)
@@ -401,7 +401,7 @@ not tell reporting that an order stopped waiting:
 ### Net revenue: the table, the rule and the writers (net revenue, PR 2.1)
 
 `reporting.order_net_revenue` holds one row per paid order with Mondapac's net revenue of it, and
-`reporting.platform_credits` the credit given outside an order. Nothing shows them yet: PR 3.1 brings
+`reporting.platform_credits` the credit given outside an order. PR 3.1 (below) reads
 the figure. The events, the nightly check and the backfills are in the next section.
 
 - **The rule** is `orderNetRevenueOf` (`domain/order-net-revenue.ts`), the only place that adds the
@@ -491,7 +491,7 @@ in `reporting.backfill_progress`: `referral-credits`, `admin-credits` and `net-r
 start only when `seller-orders`, `ledger` and `delivery-costs` have ended. A run after the end reads
 only the progress rows.
 
-- **For PR 3.1:** show no total until all three rows of the Market have `finished_at`.
+- No amount shows until all three rows of the Market have `finished_at` (next heading).
 - A refused order or credit is logged by id (`reporting.fact-write-failed`), counted in `failed_facts`
   and passed over; the rest of its batch is written. Fix the cause and delete the kind's progress row to
   read the history again. A fact that failed for a passing reason stops that kind before its cursor
@@ -502,6 +502,44 @@ subscribers and dead-letter it (`unknown-subscriber`). The backfill reads every 
 started and the nightly check the days after, so nothing has to be done by hand. After a rollback the
 rows stop moving; the nightly check of the next release repairs the last 7 days, the checkpoints and
 all that wait.
+
+### Net revenue: the figure (net revenue, PR 3.1)
+
+Two reads of the facade, both of the orders **paid** in a period and of the period before, a platform
+admin only. The dashboard asks for them by name (`net-revenue`, `commission`;
+`docs/modules/dashboard/notes.md`). The rule is `domain/net-revenue-figure.ts`.
+
+| Read | Keys | Answers |
+|---|---|---|
+| `marketplaceNetRevenueBreakdown` | `commission-payouts.settlement.view`, `reporting.delivery-report.view` and `promotions.promotion.manage`, all three | the seven parts, the total, the take rate, the coverage with its reasons, the credits given without an order, the deliveries with an estimated cost |
+| `marketplaceCommission` | `commission-payouts.settlement.view` | the commission and of how many orders it is known; no other part, reason or name of a missing part |
+
+- They are two use cases, not one answer with fields taken out, so the gate itself keeps the rest from
+  a viewer without the three keys (the Viewer role, for one).
+- **Total** = commission + delivery result - discounts - cashback and credits - refunds - fees - lost
+  disputes, over the `counted` orders. The five costs are sent as positive amounts. Before GST on
+  Mondapac's own fees and costs. An order that does not count is left out whole, with its GMV.
+- `cashbackAndCredits` holds the orders' cashback and the credits **given** in the period without an
+  order, less what was taken back. The credits are also answered apart (`creditsWithoutOrder`), and
+  are a cost of a period with no orders too.
+- **Take rate** = total ÷ GMV without GST of the counted orders; null with no sales.
+- **No amount** (`withheld`), in this order of reasons:
+  1. `history-not-loaded`: `net-revenue` has not ended (all seven parts are in `missing`), or
+     `referral-credits` or `admin-credits` has not, or refused a credit (`cashbackAndCredits`). A
+     refused credit is in no count, so nothing else would show it; see the backfill above for the
+     repair. A refused order is `waiting` and shows in the coverage.
+  2. `ledger-not-ready`: the week of matching ledger (FE-066), as for `finance.kpis.net`.
+  3. `too-few-orders`: under 80% (`MIN_COVERAGE_BP`) of the period's orders, or of their GMV, counts.
+     The GMV is the larger of the orders' own and the sales facts', which know an order before it is
+     read here.
+- The coverage is answered in every state. The change against the period before needs both whole.
+- The commission read takes every order whose commission is known, also one that waits for a fee, so it
+  can differ a little from the breakdown's row. The panel never shows the two side by side.
+- `estimatedDeliveries` is every estimate of the period's days less those of the orders left out. Read
+  only when an amount shows, so at most a fifth of the orders' ids are fetched.
+- Today's five-part `finance.kpis.net` and `marketplaceNetRevenue` stay as they are until PR 3.2 draws
+  the new figure; then they go.
+- No highlight tile and no export carries net revenue. One that does takes the three keys.
 
 ## Event worker and nightly reconcile (PR 10b)
 

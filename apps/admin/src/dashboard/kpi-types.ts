@@ -13,7 +13,7 @@ export const isKpiPeriod = (value: unknown): value is KpiPeriod =>
 /**
  * The sections `GET dashboard/admin/kpis?sections=` takes (the API's closed set, ADMIN_KPI_SECTIONS;
  * any other name is a 400). A section not asked for is null, like one without its key. The
- * `highlight-` names are read only when named.
+ * `highlight-` names, `net-revenue` and `commission` are read only when named.
  */
 export type KpiSectionName =
   | 'operations'
@@ -25,6 +25,8 @@ export type KpiSectionName =
   | 'zero-result-searches'
   | 'discount-cost'
   | 'delivery-costs'
+  | 'net-revenue'
+  | 'commission'
   | 'abandoned-carts'
   | 'reviews'
   | 'top-sellers'

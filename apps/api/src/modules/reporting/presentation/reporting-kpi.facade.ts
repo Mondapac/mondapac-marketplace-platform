@@ -10,6 +10,8 @@ import type {
   NetFiguresInput,
   ViewMarketplaceNetRevenue,
 } from '../application/use-cases/view-marketplace-net-revenue.use-case';
+import type { ViewMarketplaceNetRevenueBreakdown } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import type { ViewMarketplaceCommission } from '../application/use-cases/view-marketplace-commission.use-case';
 import type { ViewSellerNetEarnings } from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { ViewMarketplaceOrderStatus } from '../application/use-cases/view-marketplace-order-status.use-case';
 import type { ViewMarketplaceOrdersByState } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
@@ -38,6 +40,12 @@ export interface HighlightReads {
   readonly paidOrders: ViewMarketplacePaidOrders;
 }
 
+/** The two reads of the net revenue figure (net revenue, PR 3.1). */
+export interface NetRevenueReads {
+  readonly breakdown: ViewMarketplaceNetRevenueBreakdown;
+  readonly commission: ViewMarketplaceCommission;
+}
+
 /** Passes the caller's `CallContext` unchanged to the use case, so the gate runs. */
 export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
   constructor(
@@ -57,6 +65,7 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly abandonedCarts: ViewMarketplaceAbandonedCarts,
     private readonly deliveryCosts: ViewMarketplaceDeliveryCosts,
     private readonly highlights: HighlightReads,
+    private readonly netRevenueReads: NetRevenueReads,
     private readonly days: {
       readonly zone: { zoneOf(market: MarketContext): string };
       readonly clock: Clock;
@@ -147,6 +156,14 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplacePaidOrders(context: CallContext, input: KpiPeriodInput) {
     return this.highlights.paidOrders.execute(context, input);
+  }
+
+  marketplaceNetRevenueBreakdown(context: CallContext, input: KpiPeriodInput) {
+    return this.netRevenueReads.breakdown.execute(context, input);
+  }
+
+  marketplaceCommission(context: CallContext, input: KpiPeriodInput) {
+    return this.netRevenueReads.commission.execute(context, input);
   }
 
   marketplaceNetRevenue(context: CallContext, input: NetFiguresInput) {

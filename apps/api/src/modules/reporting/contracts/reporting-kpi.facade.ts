@@ -16,6 +16,8 @@ import type {
   NetFiguresInput,
 } from '../application/use-cases/view-marketplace-net-revenue.use-case';
 import type { NetRevenueAnswer } from '../application/use-cases/view-marketplace-net-revenue.use-case';
+import type { NetRevenueBreakdownAnswer } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import type { MarketplaceCommissionAnswer } from '../application/use-cases/view-marketplace-commission.use-case';
 import type { SellerNetEarningsAnswer } from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { OrdersByStateAnswer } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
 import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
@@ -98,6 +100,10 @@ export type { MarketReviews } from '../domain/reviews';
 export type { ZeroResultSearchesAnswer };
 export type { ZeroResultQuery, ZeroResultSearches } from '../domain/zero-result-searches';
 export type { FunnelStep, ShoppingFunnel } from '../domain/engagement';
+export type { NetRevenueBreakdownAnswer, MarketplaceCommissionAnswer };
+export type { RangeNetRevenue } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+export type { NetRevenuePart, RangeCommission } from '../domain/net-revenue-figure';
+export { NET_REVENUE_PARTS } from '../domain/net-revenue-figure';
 export type { DiscountCostAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
@@ -296,6 +302,32 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<PaidOrdersAnswer, KpiFailure>>;
+
+  /**
+   * Mondapac's net revenue of the orders paid in the period and of the period before (net revenue,
+   * PR 3.1), before GST on Mondapac's own fees and costs: the seven parts, their total, the take rate
+   * over the GMV of the counted orders, how many orders count and why the others do not, the credits
+   * given without an order, and how many delivery costs are estimates. `withheld`, with its reason
+   * and no amount, until the Market's three histories are loaded and its ledger is ready, and while
+   * under 80% of the orders or of their GMV counts. Keys `commission-payouts.settlement.view`,
+   * `reporting.delivery-report.view` and `promotions.promotion.manage`, all three: without one
+   * nothing is answered. Platform admin only.
+   */
+  marketplaceNetRevenueBreakdown(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<NetRevenueBreakdownAnswer, KpiFailure>>;
+
+  /**
+   * The commission alone of the same periods, after what refunds gave back, withheld for the same
+   * reasons; what a viewer without all three keys above may see. Of every order whose commission is
+   * known, so it can differ from the breakdown's row. Key `commission-payouts.settlement.view`,
+   * platform admin only.
+   */
+  marketplaceCommission(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<MarketplaceCommissionAnswer, KpiFailure>>;
 
   /**
    * Mondapac's net revenue of a range of Market days, without GST, with the "matching ledger"
