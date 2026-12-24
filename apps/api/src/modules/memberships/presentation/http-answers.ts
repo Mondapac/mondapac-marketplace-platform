@@ -9,9 +9,13 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 export const MEMBERSHIPS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'memberships.not-found': 404,
+  'memberships.club-closed': 404,
   'memberships.conflict': 409,
   'memberships.override-open': 409,
   'memberships.override-ended': 409,
+  'memberships.grant-limit': 409,
+  'memberships.move-undone': 409,
+  'batch.too-large': 413,
   'memberships.plan-conflicts': 409,
   'memberships.schedule-open': 409,
   'memberships.unavailable': 503,
@@ -83,5 +87,6 @@ export function refusal(
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
   }
-  return fail(status, error.code);
+  const numbers = Object.entries(error).filter(([, value]) => typeof value === 'number');
+  return fail(status, error.code, numbers.length > 0 ? Object.fromEntries(numbers) : undefined);
 }

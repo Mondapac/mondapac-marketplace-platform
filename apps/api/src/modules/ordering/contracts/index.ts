@@ -21,6 +21,7 @@ export {
   RefundSucceeded,
   SellerOrderAcceptanceDueSoon,
   SellerOrderAccepted,
+  SellerOrderCancelled,
   SellerOrderDelivered,
   SellerOrderReady,
   SellerRefundLimitReached,
@@ -93,6 +94,13 @@ export {
   ORDERING_WORK_QUEUE_FACADE,
   type OrderingWorkQueueFacade,
 } from './ordering-work-queue.facade';
+export {
+  MAX_COURIER_FACTS,
+  ORDERING_COURIER_INVOICE_FACADE,
+  type CourierDeliveryFacts,
+  type CourierDeliveryFactsAnswer,
+  type OrderingCourierInvoiceFacade,
+} from './ordering-courier-invoice.facade';
 export {
   MAX_REPORT_CHANGES,
   MAX_REPORT_CHECKOUTS,

@@ -35,6 +35,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.commission-payouts.seller-holds',
   'admin.payments.connected-accounts',
   'admin.wallet.credit-requests',
+  'admin.memberships.members',
   'admin.customers.deletion-requests',
   'admin.blog.posts',
   'admin.blog.tags',
@@ -68,6 +69,8 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.pricing.price-holds',
   'admin.languages.translations',
   'admin.settings.blocked-words',
+  'admin.shipping.courier-invoices',
+  'admin.shipping.courier-invoice-lines',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];
 

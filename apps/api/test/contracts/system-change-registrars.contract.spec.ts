@@ -108,6 +108,13 @@ const REGISTERED_KINDS: readonly (readonly [string, string, string, string, stri
     'approval',
     ['identity.platform-role.delete'],
   ],
+  [
+    'memberships.member-move',
+    'memberships',
+    'money',
+    'approval',
+    ['memberships.member.view', 'memberships.member.grant'],
+  ],
   ['memberships.plan-publish', 'memberships', 'money', 'review', null],
   ['memberships.program-status', 'memberships', 'money', 'review', null],
   ['settings.market-setting', 'settings', 'marketplace', 'review', null],

@@ -1304,6 +1304,49 @@ describe('relay allowlist for seller decisions', () => {
     expect(fetcher.mock.calls.length).toBe(calls);
   });
 
+  it('relays the Members list and what an admin does to a member, and nothing next to it', async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
+    const base = 'memberships/admin/members';
+    const send = (method: string, path: string, query = '') =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${base}${path}${query}`, {
+          method,
+          headers: sameOrigin,
+        }),
+        `${base}${path}`.split('/'),
+        fetcher,
+      );
+    for (const [method, path] of [
+      ['GET', ''],
+      ['GET', `/${ID}`],
+      ['GET', '/bulk-moves'],
+      ['POST', '/export'],
+      ['POST', '/bulk-move/preview'],
+      ['POST', '/bulk-move'],
+      ['POST', `/${ID}/grant`],
+      ['POST', `/${ID}/pause`],
+      ['POST', `/bulk-moves/${ID}/undo`],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(200);
+    }
+    await send('GET', '', '?view=given&planId=not-an-id&minSpend=2500&sort=name&other=1');
+    await send('GET', `/${ID}`, '?audience=buyer&view=all');
+    const queries = fetcher.mock.calls.slice(-2).map(([url]) => new URL(url as string).search);
+    expect(queries).toEqual(['?view=given&minSpend=2500', '?audience=buyer']);
+    const calls = fetcher.mock.calls.length;
+    for (const [method, path] of [
+      ['GET', '/not-a-uuid'],
+      ['DELETE', `/${ID}`],
+      ['POST', ''],
+      ['GET', '/export'],
+      ['POST', '/bulk-moves/not-a-uuid/undo'],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(404);
+    }
+    expect(fetcher.mock.calls).toHaveLength(calls);
+  });
+
   it('relays the plan builder and its publishing on their exact methods', async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
     const send = (method: string, path: string) =>
@@ -7377,29 +7420,32 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
   });
 });
 
-describe('relay of a courier invoice file', () => {
-  const target = 'shipping/admin/courier-invoices/file-columns';
-  const file = (bytes: number) => JSON.stringify({ fleet: 'uber_direct', data: 'A'.repeat(bytes) });
+describe.each(['shipping/admin/courier-invoices', 'shipping/admin/courier-invoices/file-columns'])(
+  'relay of a courier invoice file to %s',
+  (target) => {
+    const file = (bytes: number) =>
+      JSON.stringify({ fleet: 'uber_direct', data: 'A'.repeat(bytes) });
 
-  it('carries a 5 MiB file as base64 and nothing larger', async () => {
-    const upstream = upstreamOk();
-    const send = (body: string) =>
-      relay(config, post(target, sameOrigin, body), target.split('/'), upstream);
-    expect((await send(file(7 * 1024 * 1024))).status).toBe(200);
-    expect((await send(file(7_300 * 1024))).status).toBe(413);
-    expect(upstream).toHaveBeenCalledTimes(1);
-    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${target}`);
-  });
+    it('carries a 5 MiB file as base64 and nothing larger', async () => {
+      const upstream = upstreamOk();
+      const send = (body: string) =>
+        relay(config, post(target, sameOrigin, body), target.split('/'), upstream);
+      expect((await send(file(7 * 1024 * 1024))).status).toBe(200);
+      expect((await send(file(7_300 * 1024))).status).toBe(413);
+      expect(upstream).toHaveBeenCalledTimes(1);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${target}`);
+    });
 
-  it('is a same-origin POST of that one path', async () => {
-    const upstream = upstreamOk();
-    const other = 'shipping/admin/courier-invoices/file-columns/extra';
-    expect((await relay(config, post(other), other.split('/'), upstream)).status).toBe(404);
-    const foreign = post(target, { host: 'admin.localhost:3002' });
-    expect((await relay(config, foreign, target.split('/'), upstream)).status).toBe(403);
-    expect(upstream).not.toHaveBeenCalled();
-  });
-});
+    it('is a same-origin POST of that one path', async () => {
+      const upstream = upstreamOk();
+      const other = `${target}/extra`;
+      expect((await relay(config, post(other), other.split('/'), upstream)).status).toBe(404);
+      const foreign = post(target, { host: 'admin.localhost:3002' });
+      expect((await relay(config, foreign, target.split('/'), upstream)).status).toBe(403);
+      expect(upstream).not.toHaveBeenCalled();
+    });
+  },
+);
 
 describe('relay of the product revision history', () => {
   const PRODUCT = '0190a000-0000-7000-8000-0000000000b1';
@@ -7555,5 +7601,49 @@ describe('relay of the query keys the pages put on their paths', () => {
   it('forwards the revision of the seller review checklist', async () => {
     const path = `sellers/admin/${ID}/review/checklist`;
     expect(await asked(path, `revisionId=${ID}`)).toBe(`http://api.test/${path}?revisionId=${ID}`);
+  });
+});
+
+describe('relay of the courier invoice lists', () => {
+  const ID = '0190a000-0000-7000-8000-0000000000c1';
+  const LIST = 'shipping/admin/courier-invoices';
+  const get = async (path: string) => {
+    const upstream = upstreamOk();
+    const response = await relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, { headers: sameOrigin }),
+      path.split('?')[0]!.split('/'),
+      upstream,
+    );
+    return { status: response.status, url: upstream.mock.calls[0]?.[0] };
+  };
+
+  it.each([
+    `${LIST}?view=not-finished&q=UD-2026&fleet=uber_direct&issuedFrom=2026-12-01&issuedTo=2026-12-23&difference=over&sort=total&direction=asc&page=2&pageSize=100&paging=pages`,
+    `${LIST}/export?format=xlsx&columns=issued%2Cto-decide&ids=${ID}&view=confirmed&sort=issued`,
+    `${LIST}/${ID}`,
+    `${LIST}/${ID}/lines?view=price-different&q=MP-7K3D&kind=delivery&decision=none&sort=billed&direction=desc&page=1&pageSize=25&paging=prev-next`,
+    `${LIST}/${ID}/lines/export?format=csv&columns=gst&view=problems&decision=disputed`,
+  ])('passes %s whole', async (path) => {
+    expect(await get(path)).toEqual({ status: 200, url: `http://api.test/${path}` });
+  });
+
+  it.each([`${LIST}/export`, `${LIST}/${ID}/lines/export`])(
+    '%s takes 200 ids and refuses a bad value instead of widening the file',
+    async (target) => {
+      const ids = (count: number) => Array.from({ length: count }, () => ID).join(',');
+      expect((await get(`${target}?ids=${ids(200)}`)).url).toContain(encodeURIComponent(ids(200)));
+      for (const query of [`ids=${ids(201)}`, 'ids=x', 'view=mine', 'format=pdf', 'sort=fee']) {
+        expect([query, await get(`${target}?${query}`)]).toEqual([
+          query,
+          { status: 400, url: undefined },
+        ]);
+      }
+    },
+  );
+
+  it('drops a value a list does not know, and has no other path', async () => {
+    expect((await get(`${LIST}?view=mine&pageSize=101&x=1`)).url).toBe(`http://api.test/${LIST}`);
+    expect((await get(`${LIST}/${ID}/file`)).status).toBe(404);
   });
 });

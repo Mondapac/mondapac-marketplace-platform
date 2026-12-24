@@ -1,6 +1,6 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -8,6 +8,9 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { useAccountCurrent, useAccountNav, useLogOut } from './account-nav.ts';
+import { useClub } from './club/club-api.ts';
+import { ClubBadge } from './club/club-card.tsx';
+import { planName } from './club/use-club-words.ts';
 import { UnreadCount, useUnreadNotices } from './notices.tsx';
 import { useDialog } from './use-dialog.ts';
 import { from } from '../shell/breakpoints.ts';
@@ -24,6 +27,8 @@ export function AccountDrawer() {
   const open = accountOpen && customer !== null;
   const current = useAccountCurrent();
   const nav = useAccountNav();
+  const locale = useLocale();
+  const { state: club } = useClub();
   const unread = useUnreadNotices();
   const logOut = useLogOut();
   const [mounted, setMounted] = useState(false);
@@ -68,6 +73,12 @@ export function AccountDrawer() {
           <div className="adn">
             <h2 id="account-drawer-title">{t('my-account')}</h2>
             {customer ? <small>{t('signed-in-as', { name: customer.fullName })}</small> : null}
+            {club.kind === 'ok' ? (
+              <ClubBadge tone={club.club.plan.tone}>
+                <span className="sr-only">{t('club.your-level')} </span>
+                {planName(club.club.plan, locale)}
+              </ClubBadge>
+            ) : null}
           </div>
           <button className="iconbtn" type="button" aria-label={t('close-menu')} onClick={close}>
             <Icon name="close" />

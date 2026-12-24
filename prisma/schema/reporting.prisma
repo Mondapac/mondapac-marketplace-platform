@@ -204,7 +204,8 @@ model ReportingInbox {
 model ReportingBackfillProgress {
   marketId    String    @map("market_id") @db.VarChar(8)
   tenantId    String    @map("tenant_id")
-  /// "seller-orders", "refunds" or "ledger" (the ledger backfill, its own window end).
+  /// The kind of fact (CHECK). "ledger" and "delivery-costs" are backfills with a window end of
+  /// their own.
   kind        String    @db.VarChar(16)
   until       DateTime  @db.Timestamptz(6)
   after       String?   @db.Uuid
@@ -217,6 +218,71 @@ model ReportingBackfillProgress {
 
   @@id([marketId, kind])
   @@map("backfill_progress")
+  @@schema("reporting")
+}
+
+/// One courier delivery and what it cost the platform (delivery cost report): a row per paid courier
+/// seller order (a pickup has none), written again from the reporting facades of ordering, shipping
+/// and commission-payouts on every event that can change it, by the nightly reconcile and by the
+/// backfill. A write never replaces a later read (`read_at`). Everything belongs to the day the order
+/// was paid, so a later refund or courier change alters that day. Money is minor units of `currency`,
+/// tax included. No customer, address, postcode, order reference or carrier reference.
+model ReportingDeliveryCost {
+  marketId                String   @map("market_id") @db.VarChar(8)
+  tenantId                String   @map("tenant_id")
+  sellerOrderId           String   @map("seller_order_id") @db.Uuid
+  orderId                 String   @map("order_id") @db.Uuid
+  sellerId                String   @map("seller_id") @db.Uuid
+  currency                String   @db.Char(3)
+  paidAt                  DateTime @map("paid_at") @db.Timestamptz(6)
+  paidDay                 DateTime @map("paid_day") @db.Date
+  /// instant | same_day | scheduled (CHECK).
+  deliveryMethod          String   @map("delivery_method") @db.VarChar(16)
+  /// The region code of the drop-off (as `seller_orders.delivery_state`); null when unknown. Kept
+  /// once known: shipping removes a quote, and with it the postcode, after a day.
+  deliveryState           String?  @map("delivery_state") @db.VarChar(3)
+  /// Where the seller order stands (ordering's shipment stage, CHECK).
+  stage                   String   @db.VarChar(24)
+  /// The fleet quoted at placement, and the one that has or last had the delivery (null: none known).
+  quotedFleet             String?  @map("quoted_fleet") @db.VarChar(32)
+  bookedFleet             String?  @map("booked_fleet") @db.VarChar(32)
+  /// The delivery price before its discount; the discount (free delivery) and why it was given (null
+  /// without one, or on an order older than the reason); the delivery part of succeeded refunds.
+  priceAmount             BigInt   @map("price_amount")
+  discountAmount          BigInt   @map("discount_amount")
+  freeDeliveryReason      String?  @map("free_delivery_reason") @db.VarChar(16)
+  refundedAmount          BigInt   @map("refunded_amount")
+  /// price - discount - refunded (CHECK).
+  buyerPaidAmount         BigInt   @map("buyer_paid_amount")
+  /// The fleet's quote and the platform's margin at placement; both null (with `quoted_fleet`) when
+  /// the order is older than quotes.
+  quoteAmount             BigInt?  @map("quote_amount")
+  marginAmount            BigInt?  @map("margin_amount")
+  /// The booked price of a fallback fleet; null without a fallback, or when it could not be read.
+  bookedPriceAmount       BigInt?  @map("booked_price_amount")
+  /// The courier's price that counts: the booked price, else the quote, 0 when the courier was
+  /// cancelled. Null unless the cost is told.
+  courierPriceAmount      BigInt?  @map("courier_price_amount")
+  /// The fees fleets reported.
+  feesAmount              BigInt   @map("fees_amount")
+  /// Delivery money the seller ledger credited to the store by mistake and still holds.
+  creditedByMistakeAmount BigInt   @map("credited_by_mistake_amount")
+  /// estimate | unknown | waiting | not-counted | not-recorded (CHECK). Only an estimate has a
+  /// courier price, a cost and a result.
+  costStatus              String   @map("cost_status") @db.VarChar(16)
+  /// courier price + fees (CHECK).
+  costAmount              BigInt?  @map("cost_amount")
+  /// buyer paid - cost - credited by mistake (CHECK): negative when the platform lost money.
+  resultAmount            BigInt?  @map("result_amount")
+  /// When the read behind the row began; a write with an earlier one is left out.
+  readAt                  DateTime @map("read_at") @db.Timestamptz(6)
+  recordedAt              DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, sellerOrderId])
+  @@index([marketId, paidDay])
+  @@index([marketId, sellerId, paidDay])
+  @@index([marketId, orderId])
+  @@map("delivery_costs")
   @@schema("reporting")
 }
 

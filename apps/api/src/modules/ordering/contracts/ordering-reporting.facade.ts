@@ -2,7 +2,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import type { AccessDenied } from '../../../platform/authz';
 import type { DeliveryAttention } from '../domain/delivery-method';
 import type { ShipmentStage } from '../domain/fulfilment-stage';
-import type { Fulfilment } from '../domain/order';
+import type { FreeDeliveryReason, Fulfilment } from '../domain/order';
 
 /** The most seller orders or refunds one facts call answers; more is refused. */
 export const MAX_REPORT_FACTS = 100;
@@ -117,7 +117,7 @@ export interface DeliveryReportFacts {
   readonly sellerId: Id<'Seller'>;
   readonly currency: string;
   readonly paidAt: Temporal.Instant;
-  /** The buyer's courier method; a pickup has no quote, so it is never here. */
+  /** The buyer's courier method; a pickup is never here. */
   readonly deliveryMethod: 'instant' | 'same_day' | 'scheduled';
   /** Where the seller order stands now, the shared rule of the admin lists. */
   readonly stage: ShipmentStage;
@@ -129,18 +129,33 @@ export interface DeliveryReportFacts {
    */
   readonly attention: DeliveryAttention | null;
   readonly cancelledAt: Temporal.Instant | null;
-  /** When shipping first confirmed a courier booking to ordering; null while there was none. */
+  /** Everything of it was refunded (a pending refund counts), whatever its stage. */
+  readonly refundedInFull: boolean;
+  /**
+   * When shipping first confirmed a courier booking to ordering; null while there was none, or when
+   * noting it failed (shipping's own booking is the proof).
+   */
   readonly courierBookedAt: Temporal.Instant | null;
-  /** Shipping's id of the quote (a plain id) and the fleet that gave it, frozen at placement. */
-  readonly quoteId: string;
-  readonly quotedFleet: string;
-  /** The fleet's price in the quote, and the platform's margin on top of it. */
-  readonly quote: bigint;
-  readonly margin: bigint;
-  /** The delivery price before its discount. */
+  /**
+   * The courier quote frozen at placement: shipping's id of it (a plain id), the fleet that gave it,
+   * the fleet's price and the platform's margin on top. Null for an order placed before quotes were
+   * kept: what its delivery was expected to cost was never recorded.
+   */
+  readonly quote: {
+    readonly quoteId: string;
+    readonly fleet: string;
+    readonly amount: bigint;
+    readonly margin: bigint;
+  } | null;
+  /**
+   * What the buyer paid for delivery plus `discount`. Where tax comes on top of the price, its tax
+   * is the one after the discount, so only `price - discount` is exact.
+   */
   readonly price: bigint;
   /** What promotions took off the delivery price (free delivery), always platform funded. */
   readonly discount: bigint;
+  /** Why it was taken off; null without a discount, or when the order is older than the reason. */
+  readonly freeDeliveryReason: FreeDeliveryReason | null;
   /** The delivery part of the refunds that SUCCEEDED; 0 when none. */
   readonly refunded: bigint;
 }
@@ -193,8 +208,8 @@ export interface OrderingReportingFacade {
 
   /**
    * The delivery facts of each requested seller order (at most {@link MAX_REPORT_FACTS}), by seller
-   * order id. One that is unknown, unpaid, of another Market, a pickup or placed before quotes were
-   * kept is absent.
+   * order id. One that is unknown, unpaid, of another Market or a pickup is absent; one placed
+   * before quotes were kept is here with a null `quote`.
    */
   deliveryReportFacts(
     context: CallContext,
@@ -202,8 +217,9 @@ export interface OrderingReportingFacade {
   ): Promise<Result<readonly DeliveryReportFacts[], ReportingReadFailure>>;
 
   /**
-   * The seller orders whose payment, cancellation, ready, shipment or delivery falls in the
-   * window, by seller order id after `after`, at most `limit` (1 to {@link MAX_REPORT_CHANGES}).
+   * The seller orders whose payment, acceptance, own or whole-order cancellation, ready, courier
+   * booking, shipment, delivery or failed refund falls in the window, by seller order id after
+   * `after`, at most `limit` (1 to {@link MAX_REPORT_CHANGES}).
    */
   sellerOrdersChanged(
     context: CallContext,

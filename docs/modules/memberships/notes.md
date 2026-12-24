@@ -173,6 +173,46 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   plans/:plan/entitlements/:key`, which the older Settings page calls. Until both are out, a save on
   that page fails and changes nothing.
 
+## Members and what an admin does to them (membership plan v5.2 section 14, build PR 1.2)
+
+- **The list** (`GET memberships/admin/members`, key `memberships.member.view`) is a super list over
+  `memberships.members`, buyers and sellers: tabs, search, filters, sorting, columns, saved filters
+  (`admin.memberships.members`), choosing rows, export, pages by the Market's setting. A row is one
+  member of one program (`<programId>:<memberId>`). A seller on the default plan has no row and is not
+  listed.
+- **Names are never copied here.** Buyers come from identity (`BuyerDirectory`, bound late by
+  `MembershipsOrderEventsModule`) by the admin's own right to see customers, stores from sellers. A
+  search asks them first; when one cannot answer the list is refused, never shown wrong. So the list
+  cannot be sorted by name.
+- **Spend and orders** are what the last evaluation read (`spend_minor`, `spend_orders`,
+  `spend_days`, up to a day old), over the longest period a live plan asks about. They are null until
+  the program is on. They are for the page only: no rule reads them.
+- **Giving a plan** (`memberships.member.grant`, a fresh code, buyers only): until a day, at most 366
+  days ahead, the day included, in the program's zone. It takes the place of what an admin gave before;
+  a level by orders or a pass goes on beside it and the higher plan applies. One that would add
+  nothing is refused. A seller's plan is changed on the seller's own route: its entitlements rest on
+  `seller_plans`.
+- **20 members a day per admin** (`GRANTS_PER_DAY`, the Market's day), one by one or in bulk, counted
+  in `grant_days` by one conditional update, so requests at once cannot pass it. Over it nothing is
+  given: the whole move becomes a System request of area `money`, high risk
+  (`memberships.member-move`). Where the area is not reviewed it is refused
+  (`memberships.grant-limit`), never done. The approval works the move out again and counts for nobody.
+- **A bulk move** takes up to 100 buyers, all or none; who is paused or has as much is skipped and not
+  counted. `member_moves` and its items let it be undone at once: its grants end as `undone`, one it
+  replaced comes back until its own end, and who changed since is left alone. Undoing gives no part of
+  the day back.
+- **A pause** stops one program for one buyer: `members.paused_*` is set and the plan is empty, so
+  every reader answers "no plan". Levels and grants run on. Pausing needs no code, resuming does.
+- **The export** spends a code of `memberships.member.export` and is audited with the row count.
+  When identity or sellers cannot give the names it is refused before the code is spent; when that
+  happens halfway the download breaks off.
+  Reasons are on the rows, never in the audit log.
+- **The page** (Memberships › Members, `apps/admin/src/memberships/members`): a tile per level and way
+  in filters the list; a bulk change shows its preview before it is sent, and Bulk changes lists the
+  newest ones with their Undo. The Club card on the customer page (Overview) reads the same member.
+  "Until" is the last day a plan holds, on the program's clock: the API answers the first instant
+  after it. The file always adds the email, the pause and the member id to the columns shown.
+
 ## Plan builder admin pages (build PR 0.3)
 
 - Memberships › Programs, Plans and Library (`apps/admin/src/memberships/builder`), read key
@@ -258,12 +298,40 @@ Counts from the first real order, whether or not the club is on. The condition e
   the buyer's rows. An event or a walk that runs meanwhile looks at the account before and after its
   write, so it cannot bring them back.
 
+## The buyer's own club card (membership plan v5.2 section 9, build PR 1.3)
+
+`GET memberships/me/club` (use case `memberships.view-own-club`, rule `own-resources`) answers the
+signed-in buyer's own card. The account comes only from the session: the route takes no id.
+
+- 200 `{ state: 'known', club }`: the level, its last day, what is missing for the next level and to
+  keep this one, the benefits, and the higher level the buyer was on in the last 30 days.
+- 200 `{ state: 'unknown', club: null }`: a club is on but the level could not be worked out. It is
+  never a level, and never Bronze.
+- 404 `memberships.club-closed`: no club is on for this buyer, or it is paused for them. All look
+  the same.
+- 503 `memberships.unavailable`: not even that could be read.
+
+The card and its progress come from one read of the member, so its parts always agree. Only spend and
+orders are answered with numbers; any other condition is `other`, with nothing of what it asks. A next
+level that is by invitation is left out. Amounts are minor-unit strings.
+
+On the buyer site (`apps/web/src/account/club`):
+
+- `useClub()` reads the card once a minute at most for the menu, the account home and the page.
+- `ClubCard` draws a `Club` and needs no account page around it, so the plan pages can use it.
+- The menu entry, the shortcut, the badge in the account panel and the card on the account home are
+  there only for `ok` and `unknown`. A failed read shows nothing on the home.
+- `/account/club` answers a real HTTP 404 while the club is off. The route is outside
+  `app/account/(member)`: that layout draws nothing on the server before the session is read, so a
+  `notFound()` below it answers 200.
+- The words name no level in code: the name, colour and numbers come from the plan's live version. A
+  condition or benefit without words is left out. There is no countdown and no invented number.
+
 ## Deferred
 
 - FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
 - FE-20261224-memberships-plan-rank-and-retire: rank, default and retire.
 - FE-20261224-memberships-pass-refund-window: a refund window for a pass.
-- FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
 - FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
   built: design v5.2, phase 0).
 - FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and `seller_plans` and stop
@@ -279,3 +347,13 @@ Counts from the first real order, whether or not the club is on. The condition e
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.
 - FE-20261224-club-counting-batch-account-check: one read for the accounts of a page, and a warning for
   orders without a recorded amount (today only a count in the job's log).
+- FE-20261224-club-page-counted-orders: which orders were counted, on the club page.
+- FE-20261224-club-page-savings: what the club saved the buyer this year.
+- FE-20261224-club-page-pass-and-coupons: the pass and its coupons on the club page (phase 3).
+- FE-20261224-club-card-free-deliveries-left: free deliveries left this month (phase 2).
+- FE-20261224-club-card-home-space: the card moves the account home when it loads.
+- FE-20261224-membership-pause-buyer-notice: tell a buyer that the club was paused or resumed.
+- FE-20261224-membership-members-sort-by-name-and-level: sort the Members list by name and level.
+- FE-20261224-membership-members-select-all-matching: move every member a filter matches, past 100.
+- FE-20261224-membership-pass-refund-from-members: refund a pass from the member's row.
+- FE-20261224-membership-delivery-paid-by-us: free deliveries on the Members list (phase 2).

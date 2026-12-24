@@ -1149,6 +1149,32 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Dashboards v2, phase 1, PR 4: ledger facts are insert-only; the rollup is delete and insert.
     'reporting.ledger_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'reporting.daily_ledger': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Delivery cost report, PR 1.3: a delivery's identity, payment and method are written once; what
+    // its owners may report differently later is written again.
+    'reporting.delivery_costs': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'booked_fleet',
+        'booked_price_amount',
+        'buyer_paid_amount',
+        'cost_amount',
+        'cost_status',
+        'courier_price_amount',
+        'credited_by_mistake_amount',
+        'delivery_state',
+        'discount_amount',
+        'fees_amount',
+        'free_delivery_reason',
+        'margin_amount',
+        'price_amount',
+        'quote_amount',
+        'quoted_fleet',
+        'read_at',
+        'refunded_amount',
+        'result_amount',
+        'stage',
+      ],
+    },
     // Dashboards v2, phase 2: a seller's own monthly goal, changed in place, never deleted.
     'reporting.seller_monthly_goals': {
       table: ['INSERT', 'SELECT'],
@@ -1655,14 +1681,28 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [
         'evaluated_at',
+        'pause_reason',
+        'paused_at',
+        'paused_by_account_id',
         'plan_id',
         'plan_since',
         'review_at',
         'source_kind',
+        'spend_days',
+        'spend_minor',
+        'spend_orders',
         'until',
         'version',
       ],
     },
+    // The Members list (build PR 1.2): an admin's day only counts up, of a bulk move only its undo is
+    // written, and an item goes with the buyer's account.
+    'memberships.grant_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['members'] },
+    'memberships.member_moves': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['undone_at', 'undone_by_account_id'],
+    },
+    'memberships.member_move_items': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'memberships.member_changes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Buyer club order counting: only the refunded amounts of a counted order change, and its rows
     // are deleted with the buyer's account; the place of the daily compare is overwritten.

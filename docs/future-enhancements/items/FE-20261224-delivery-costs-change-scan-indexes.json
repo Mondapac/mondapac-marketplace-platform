@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-costs-change-scan-indexes",
+  "area": "orders",
+  "title": "Delivery costs: indexes for the nightly change scans",
+  "desc": "The nightly reconcile finds changed deliveries with scans that no index serves: shipping's carrier_bookings.updated_at, delivery_fallbacks.recorded_at and fleet_fees.recorded_at, and three more instants of ordering.seller_orders (accepted, courier booked, cancelled). Add (market_id, updated_at) and (market_id, recorded_at) indexes in shipping; ordering's part is already in the plan for its change scan.",
+  "src": "Delivery cost report PR 1.3 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "shipping.carrier_bookings passes about 200,000 rows in a Market, or the nightly run takes more than 2 seconds per page",
+  "prio": "پایین",
+  "status": "موکول"
+}

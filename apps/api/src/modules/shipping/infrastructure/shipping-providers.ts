@@ -1,3 +1,4 @@
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import type { FactoryProvider } from '@nestjs/common';
 import type { ImportFileParser } from '@mondapac/platform-import';
 import type { Clock } from '@mondapac/shared-kernel';
@@ -41,6 +42,10 @@ import {
   type DeliveryQuoteRepository,
 } from '../application/ports/delivery-quote.repository';
 import {
+  DELIVERY_CHANGES_READER,
+  type DeliveryChangesReader,
+} from '../application/ports/delivery-changes.reader';
+import {
   FLEET_LEDGER_REPOSITORY,
   type FleetLedgerRepository,
 } from '../application/ports/fleet-ledger.repository';
@@ -49,10 +54,20 @@ import {
   COURIER_INVOICE_LAYOUT_REPOSITORY,
   type CourierInvoiceLayoutRepository,
 } from '../application/ports/courier-invoice-layout.repository';
+import {
+  COURIER_INVOICE_REPOSITORY,
+  type CourierInvoiceRepository,
+} from '../application/ports/courier-invoice.repository';
+import {
+  COURIER_INVOICE_LIST_READER,
+  type CourierInvoiceListReader,
+} from '../application/ports/courier-invoice-list.reader';
+import { INVOICE_ORDER_FACTS } from '../application/ports/invoice-order-facts';
 import { PICKUP_DIRECTORY, type PickupDirectory } from '../application/ports/pickup-directory';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { SHIPPING_POLICY, type ShippingPolicy } from '../application/ports/shipping-policy';
 import { CircuitBreaker } from './circuit-breaker';
+import { PrismaDeliveryChangesReader } from './prisma-delivery-changes.reader';
 import { ConfigCarrierPolicy } from './config-carrier-policy';
 import { ConfigShippingPolicy } from './config-shipping-policy';
 import { ConfigUberDirectPolicy } from './config-uber-direct-policy';
@@ -69,6 +84,9 @@ import { UberWebhookSignature } from './uber-webhook-signature';
 import { DriveWebhookSignature } from './drive-webhook-signature';
 import { MondapacDriveCarrier } from './mondapac-drive-carrier';
 import { PrismaCarrierBookingRepository } from './prisma-carrier-booking.repository';
+import { LateBoundInvoiceOrderFacts } from './late-bound-invoice-order-facts';
+import { PrismaCourierInvoiceListReader } from './prisma-courier-invoice-list.reader';
+import { PrismaCourierInvoiceRepository } from './prisma-courier-invoice.repository';
 import { PrismaCourierInvoiceLayoutRepository } from './prisma-courier-invoice-layout.repository';
 import { PrismaDeliverySettingsRepository } from './prisma-delivery-settings.repository';
 import { PrismaFleetSelectionRepository } from './prisma-fleet-selection.repository';
@@ -92,6 +110,12 @@ export const shippingProviders: readonly FactoryProvider[] = [
       new PrismaDeliveryQuoteRepository(prisma),
   },
   {
+    provide: DELIVERY_CHANGES_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DeliveryChangesReader =>
+      new PrismaDeliveryChangesReader(prisma),
+  },
+  {
     provide: FLEET_LEDGER_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): FleetLedgerRepository =>
@@ -102,6 +126,27 @@ export const shippingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CourierInvoiceLayoutRepository =>
       new PrismaCourierInvoiceLayoutRepository(prisma),
+  },
+  {
+    provide: COURIER_INVOICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CourierInvoiceRepository =>
+      new PrismaCourierInvoiceRepository(prisma),
+  },
+  {
+    // The list exports (CSV and XLSX): every cell a string value, never a formula.
+    provide: SHEET_WRITER,
+    useFactory: (): SheetWriter => new ExceljsSheetWriter(),
+  },
+  {
+    provide: COURIER_INVOICE_LIST_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CourierInvoiceListReader =>
+      new PrismaCourierInvoiceListReader(prisma),
+  },
+  {
+    provide: INVOICE_ORDER_FACTS,
+    useFactory: (): LateBoundInvoiceOrderFacts => new LateBoundInvoiceOrderFacts(),
   },
   {
     // The shared isolated XLSX reader: size, zip bomb, macro, formula and time limits.

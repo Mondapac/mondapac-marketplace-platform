@@ -16,7 +16,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
 import {
   createSystemChangeRegistrar,
@@ -45,6 +45,10 @@ import { FLEET_SELECTION_REPOSITORY } from './application/ports/fleet-selection.
 import { CARRIER_POLICY } from './application/ports/carrier-policy';
 import { CARRIER_WEBHOOK_SIGNATURE } from './application/ports/carrier-webhook-signature';
 import { DELIVERY_QUOTE_REPOSITORY } from './application/ports/delivery-quote.repository';
+import {
+  DELIVERY_CHANGES_READER,
+  type DeliveryChangesReader,
+} from './application/ports/delivery-changes.reader';
 import { FLEET_LEDGER_REPOSITORY } from './application/ports/fleet-ledger.repository';
 import {
   FAKE_TEST_WEBHOOK_SIGNATURE,
@@ -54,6 +58,8 @@ import {
   COURIER_INVOICE_FILE_PARSER,
   COURIER_INVOICE_LAYOUT_REPOSITORY,
 } from './application/ports/courier-invoice-layout.repository';
+import { COURIER_INVOICE_REPOSITORY } from './application/ports/courier-invoice.repository';
+import { INVOICE_ORDER_FACTS } from './application/ports/invoice-order-facts';
 import { PICKUP_DIRECTORY } from './application/ports/pickup-directory';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { SHIPPING_POLICY } from './application/ports/shipping-policy';
@@ -79,6 +85,17 @@ import { ViewSellerDeliveryMethods } from './application/use-cases/view-seller-d
 import { CreateFleetSelectionModel } from './application/use-cases/create-fleet-selection-model.use-case';
 import { SetFleetSelection } from './application/use-cases/set-fleet-selection.use-case';
 import { UpdateFleetSelectionModel } from './application/use-cases/update-fleet-selection-model.use-case';
+import { ListCourierInvoices } from './application/use-cases/list-courier-invoices.use-case';
+import { ViewCourierInvoice } from './application/use-cases/view-courier-invoice.use-case';
+import { ListCourierInvoiceLines } from './application/use-cases/list-courier-invoice-lines.use-case';
+import { ExportCourierInvoices } from './application/use-cases/export-courier-invoices.use-case';
+import { ExportCourierInvoiceLines } from './application/use-cases/export-courier-invoice-lines.use-case';
+import { SHEET_WRITER } from '../../platform/list-export';
+import { ListsModule, registerLists } from '../lists';
+import { SHIPPING_LISTS } from './application/saved-filters/list-definitions';
+import { COURIER_INVOICE_LIST_READER } from './application/ports/courier-invoice-list.reader';
+import { CourierInvoiceListsController } from './presentation/courier-invoice-lists.controller';
+import { AddCourierInvoice } from './application/use-cases/add-courier-invoice.use-case';
 import { ReadCourierInvoiceFile } from './application/use-cases/read-courier-invoice-file.use-case';
 import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-case';
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
@@ -90,6 +107,7 @@ import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
 import { DeliveryCostsOf } from './application/use-cases/delivery-costs-of.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
+import { DeliveriesChangedQuery } from './application/use-cases/deliveries-changed.use-case';
 import { DeliveryReportCostsQuery } from './application/use-cases/delivery-report-costs.use-case';
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
 import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
@@ -152,6 +170,11 @@ const INVOICE_PORTS: readonly [
 ][] = [
   ['invoiceLayouts', COURIER_INVOICE_LAYOUT_REPOSITORY],
   ['invoiceFileParser', COURIER_INVOICE_FILE_PARSER],
+  ['invoices', COURIER_INVOICE_REPOSITORY],
+  ['invoiceLists', COURIER_INVOICE_LIST_READER],
+  ['sheetWriter', SHEET_WRITER],
+  // CourierInvoiceOrdersModule binds ordering's reader to it at start.
+  ['orderFacts', INVOICE_ORDER_FACTS],
 ];
 
 const dependenciesOf = (values: readonly unknown[]): ShippingDependencies =>
@@ -235,7 +258,7 @@ function invoiceUseCaseProvider<U>(
  * (`CourierInvoicesController`, docs/modules/shipping/courier-invoices.md). The sellers module is asked only for a seller's operating zone and pickup address.
  */
 @Module({
-  imports: [SellersModule, IdentityModule],
+  imports: [SellersModule, IdentityModule, ListsModule],
   controllers: [
     DeliveryAreaController,
     DeliveryAreaMapController,
@@ -245,6 +268,7 @@ function invoiceUseCaseProvider<U>(
     FleetSelectionController,
     FleetBoardController,
     CourierInvoicesController,
+    CourierInvoiceListsController,
     DeliverySettingsController,
   ],
   providers: [
@@ -332,6 +356,13 @@ function invoiceUseCaseProvider<U>(
       DeliveryReportCostsQuery,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     invoiceUseCaseProvider(ReadCourierInvoiceFile),
+    invoiceUseCaseProvider(AddCourierInvoice),
+    invoiceUseCaseProvider(ListCourierInvoices),
+    invoiceUseCaseProvider(ViewCourierInvoice),
+    invoiceUseCaseProvider(ListCourierInvoiceLines),
+    invoiceUseCaseProvider(ExportCourierInvoices),
+    invoiceUseCaseProvider(ExportCourierInvoiceLines),
+    registerLists('shipping', SHIPPING_LISTS),
     {
       provide: SHIPPING_FACADE,
       inject: [
@@ -390,14 +421,28 @@ function invoiceUseCaseProvider<U>(
           fee,
         }),
     },
+    {
+      provide: DeliveriesChangedQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_CHANGES_READER],
+      useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, changes: DeliveryChangesReader) =>
+        new DeliveriesChangedQuery(gate, { unitOfWork, changes }),
+    },
     // What reporting reads: region codes and what fleets cost, never a postcode or a reference.
     {
       provide: SHIPPING_REPORTING_FACADE,
-      inject: [DeliveryRegionsQuery, DeliveryReportCostsQuery],
-      useFactory: (regions: DeliveryRegionsQuery, costs: DeliveryReportCostsQuery) =>
-        new ShippingReportingFacadeImplementation(regions, costs),
+      inject: [DeliveryRegionsQuery, DeliveryReportCostsQuery, DeliveriesChangedQuery],
+      useFactory: (
+        regions: DeliveryRegionsQuery,
+        costs: DeliveryReportCostsQuery,
+        changes: DeliveriesChangedQuery,
+      ) => new ShippingReportingFacadeImplementation(regions, costs, changes),
     },
   ],
-  exports: [SHIPPING_FACADE, SHIPPING_REPORTING_FACADE],
+  exports: [
+    SHIPPING_FACADE,
+    SHIPPING_REPORTING_FACADE,
+    // For CourierInvoiceOrdersModule alone, which binds the real reader; not in the entry point.
+    INVOICE_ORDER_FACTS,
+  ],
 })
 export class ShippingModule {}

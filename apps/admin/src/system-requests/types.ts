@@ -476,6 +476,8 @@ export function subjectHref(kind: string, ref: string): string | null {
     case 'commission-payouts.commission-rate':
     case 'commission-payouts.payout-terms':
       return /^[0-9a-f-]{36}$/i.test(ref) ? `/sellers/${ref}` : null;
+    case 'memberships.member-move':
+      return '/memberships/members';
     case 'wallet.market-status':
       return '/settings/wallet';
     case 'system-requests.policy-area':

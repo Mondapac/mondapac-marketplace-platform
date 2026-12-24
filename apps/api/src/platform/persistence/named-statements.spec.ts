@@ -413,6 +413,36 @@ describe.each(['AU', 'ZZ'] as const)('reviews.lock-account in market %s', (code)
   });
 });
 
+describe.each(['AU', 'ZZ'] as const)('shipping.lock-courier-invoices in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+
+  it('takes the exclusive lock of one fleet keyed on the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ locked: true }]);
+    const rows = await runNamedStatement(runner, market, 'shipping.lock-courier-invoices', {
+      fleet: 'uber_direct',
+    });
+    expect(rows).toEqual([{ locked: true }]);
+    expect(seen[0]!.sql).toContain('pg_advisory_xact_lock(');
+    expect(seen[0]!.sql).toContain('1713::int4');
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId, 'uber_direct']);
+    const request = { operation: '$queryRaw', args: seen[0] };
+    expect(isApprovedStatement(request, market)).toBe(true);
+    expect(isApprovedStatement(request, other)).toBe(false);
+    const forged = { sql: seen[0]!.sql, values: [market.marketId, market.tenantId, "x' OR '1"] };
+    expect(isApprovedStatement({ operation: '$queryRaw', args: forged }, market)).toBe(false);
+  });
+
+  it('refuses a malformed fleet and a missing row', async () => {
+    const { runner } = runnerAnswering([]);
+    for (const fleet of ["x' OR '1", 'uber_direct']) {
+      await expect(
+        runNamedStatement(runner, market, 'shipping.lock-courier-invoices', { fleet }),
+      ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    }
+  });
+});
+
 describe.each(['AU', 'ZZ'] as const)('settings.lock-page in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');

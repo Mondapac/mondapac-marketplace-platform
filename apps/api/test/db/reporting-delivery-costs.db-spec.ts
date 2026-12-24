@@ -1,0 +1,629 @@
+import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
+import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
+import type { DeliveryCredit } from '../../src/modules/commission-payouts';
+import type { DeliveryReportFacts, OrderingReportingFacade } from '../../src/modules/ordering';
+import { DeliveryCostRecorder } from '../../src/modules/reporting/application/delivery-cost-recorder';
+import {
+  backfillDeliveryCosts,
+  type DeliveryBackfillDependencies,
+  type DeliveryCostsRequest,
+} from '../../src/modules/reporting/application/delivery-costs-sync';
+import { ReportingFactConflict } from '../../src/modules/reporting/application/ports/fact-store';
+import { BackfillDeliveryCosts } from '../../src/modules/reporting/application/use-cases/backfill-delivery-costs.use-case';
+import { ReconcileDeliveryCosts } from '../../src/modules/reporting/application/use-cases/reconcile-delivery-costs.use-case';
+import { RecordDeliveryCosts } from '../../src/modules/reporting/application/use-cases/record-delivery-costs.use-case';
+import { FacadeDeliveryCostSources } from '../../src/modules/reporting/infrastructure/facade-delivery-cost-sources';
+import { PrismaBackfillProgressStore } from '../../src/modules/reporting/infrastructure/prisma-backfill-progress-store';
+import { PrismaDeliveryCostStore } from '../../src/modules/reporting/infrastructure/prisma-delivery-cost-store';
+import type { DeliveryReportCosts, ShippingReportingFacade } from '../../src/modules/shipping';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
+import { expectSystemOnly, openGate } from '../support/system-only-denial';
+import { TEST_MARKETS } from '../support/test-config';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
+
+// Reporting's delivery cost facts on PostgreSQL (delivery cost report, PR 1.3), for both Market
+// fixtures, as the application role: what the owners' reporting facades answer becomes one row per
+// courier seller order through the event worker, the nightly reconcile and the backfill. The rule
+// itself is in src/modules/reporting/domain/delivery-cost.spec.ts, the owners' own reads in
+// ordering-reporting-reads, shipping-delivery-costs and reporting-ledger db-specs; here the owners
+// are in memory, so a test can change what one of them says between two events.
+
+const ZONES: Record<string, string> = { AU: 'Australia/Brisbane', ZZ: 'Asia/Tokyo' };
+const CURRENCIES: Record<string, string> = { AU: 'AUD', ZZ: 'JPY' };
+const NOW = Temporal.Instant.from('2032-05-10T02:00:00Z');
+/** 1 May 2032 in both zones, still 30 April in UTC. */
+const PAID = Temporal.Instant.from('2032-04-30T15:30:00Z');
+const PRICE = 1200n;
+const QUOTE = 1000n;
+
+describe.each(TEST_MARKETS)('reporting delivery costs in market %s (database)', (code) => {
+  const market = marketOf(code);
+  const other = marketOf(otherMarketOf(code));
+  const currency = CURRENCIES[code] as string;
+  const minor = (amount: bigint) => money(amount, currency);
+  const system = (target: MarketContext = market): CallContext => testCallContext(target, 'system');
+  const clock = new FixedClock(NOW);
+  const ids = new UuidV7IdGenerator(new FixedClock(NOW));
+  const zone = {
+    zoneOf: (target: MarketContext) => ZONES[target.marketId] as string,
+    currencyOf: (target: MarketContext) => CURRENCIES[target.marketId] as string,
+  };
+  let db: Persistence;
+  let deps: DeliveryBackfillDependencies;
+
+  // What each owner holds, by seller order id: the owners' side of the facades.
+  const facts = new Map<string, DeliveryReportFacts>();
+  const costs = new Map<string, DeliveryReportCosts>();
+  const credits = new Map<string, DeliveryCredit>();
+  const regions = new Map<string, string>();
+  const changed = { orders: [] as string[], couriers: [] as string[], refunds: [] as string[] };
+  let history: string[] = [];
+  const asked = { credits: [] as string[], windows: [] as { from: unknown; to: unknown }[] };
+  let failing: 'ordering' | 'shipping' | null = null;
+  /** Runs once, after ordering was read and before shipping is. */
+  let betweenReads: (() => Promise<void>) | null = null;
+
+  /** Ids in order after the cursor, as the owners page them. */
+  const page = (all: readonly string[], after: string | null, limit: number) => {
+    const rest = [...all].sort().filter((id) => after === null || id > after);
+    const items = rest.slice(0, limit);
+    return { items, next: rest.length > limit ? (items[items.length - 1] ?? null) : null };
+  };
+  const ordering = {
+    deliveryReportFacts: (context: CallContext, request: { sellerOrderIds: readonly string[] }) =>
+      Promise.resolve(
+        failing === 'ordering'
+          ? err({ code: 'access.denied' })
+          : ok(
+              context.market.marketId === market.marketId
+                ? request.sellerOrderIds.flatMap((id) => facts.get(id) ?? [])
+                : [],
+            ),
+      ),
+    sellerOrdersChanged: (
+      _context: CallContext,
+      request: { window: { from: unknown; to: unknown }; after: string | null; limit: number },
+    ) => {
+      asked.windows.push(request.window);
+      const all = request.window.from === null ? history : changed.orders;
+      const read = page(all, request.after, request.limit);
+      return Promise.resolve(
+        ok({
+          items: read.items.map((sellerOrderId) => ({ sellerOrderId })),
+          next: read.next,
+        }),
+      );
+    },
+    refundsSucceeded: (_context: CallContext, request: { after: string | null; limit: number }) =>
+      Promise.resolve(ok(page(changed.refunds, request.after, request.limit))),
+    // In these tests a refund has the id of its seller order.
+    refundReportFacts: (_context: CallContext, request: { refundIds: readonly string[] }) =>
+      Promise.resolve(ok(request.refundIds.map((sellerOrderId) => ({ sellerOrderId })))),
+  } as unknown as OrderingReportingFacade;
+  const shipping = {
+    deliveryReportCosts: async (
+      _context: CallContext,
+      request: { sellerOrderIds: readonly string[] },
+    ) => {
+      const pause = betweenReads;
+      betweenReads = null;
+      await pause?.();
+      if (failing === 'shipping') return err({ code: 'shipping.unavailable' });
+      return ok(
+        new Map(
+          request.sellerOrderIds.flatMap((id) => {
+            const found = costs.get(id);
+            return found === undefined ? [] : [[id, found] as const];
+          }),
+        ),
+      );
+    },
+    deliveryRegions: (_context: CallContext, request: { quoteIds: readonly string[] }) =>
+      Promise.resolve(
+        ok({
+          quotes: new Map(
+            request.quoteIds.flatMap((id) => {
+              const found = regions.get(id);
+              return found === undefined ? [] : [[id, found] as const];
+            }),
+          ),
+          pickups: new Map(),
+        }),
+      ),
+    deliveriesChanged: (_context: CallContext, request: { after: string | null; limit: number }) =>
+      Promise.resolve(ok(page(changed.couriers, request.after, request.limit))),
+  } as unknown as ShippingReportingFacade;
+  const ledger = {
+    deliveryCredits: (_context: CallContext, request: { sellerOrderIds: readonly string[] }) => {
+      // As the real facade: an empty list is refused.
+      if (request.sellerOrderIds.length === 0) {
+        return Promise.resolve(err({ code: 'validation.failed' as const }));
+      }
+      asked.credits.push(...request.sellerOrderIds);
+      return Promise.resolve(ok(request.sellerOrderIds.flatMap((id) => credits.get(id) ?? [])));
+    },
+  };
+
+  beforeAll(() => {
+    db = createPersistence();
+    const now = () => clock.now();
+    const store = new PrismaDeliveryCostStore(db.service, now);
+    deps = {
+      unitOfWork: db.unitOfWork,
+      sources: new FacadeDeliveryCostSources(ordering, shipping, ledger),
+      store,
+      recorder: new DeliveryCostRecorder({ store, zone }),
+      clock,
+      progress: new PrismaBackfillProgressStore(db.service, now),
+    };
+  });
+  afterAll(() => db.close());
+  beforeEach(() => {
+    for (const map of [facts, costs, credits, regions]) map.clear();
+    Object.assign(changed, { orders: [], couriers: [], refunds: [] });
+    history = [];
+    asked.credits = [];
+    asked.windows = [];
+    failing = null;
+    betweenReads = null;
+  });
+
+  /** A paid order the owners know: accepted and quoted, no courier yet. */
+  const placed = (over: Partial<DeliveryReportFacts> = {}) => {
+    const fact: DeliveryReportFacts = {
+      orderId: ids.next<'Order'>(),
+      sellerOrderId: ids.next<'SellerOrder'>(),
+      sellerId: ids.next<'Seller'>(),
+      currency,
+      paidAt: PAID,
+      deliveryMethod: 'instant',
+      stage: 'to-prepare',
+      fulfilment: 'to-ship',
+      attention: null,
+      cancelledAt: null,
+      refundedInFull: false,
+      courierBookedAt: null,
+      quote: {
+        quoteId: ids.next<'DeliveryQuote'>(),
+        fleet: 'uber_direct',
+        amount: QUOTE,
+        margin: PRICE - QUOTE,
+      },
+      price: PRICE,
+      discount: 0n,
+      freeDeliveryReason: null,
+      refunded: 0n,
+      ...over,
+    };
+    facts.set(fact.sellerOrderId, fact);
+    return fact;
+  };
+  const change = (id: string, over: Partial<DeliveryReportFacts>) =>
+    facts.set(id, { ...(facts.get(id) as DeliveryReportFacts), ...over });
+  const booked = (id: string, over: Partial<DeliveryReportCosts> = {}) =>
+    costs.set(id, {
+      booking: { fleet: 'uber_direct', progress: 'booked' },
+      fallback: null,
+      fees: null,
+      ...over,
+    });
+
+  const deliver = (
+    request: DeliveryCostsRequest,
+    target: MarketContext = market,
+    eventId = ids.next<'event'>(),
+  ) =>
+    new RecordDeliveryCosts(openGate(), deps).execute(system(target), {
+      delivery: issueDelivery(
+        { eventId, subscriber: 'reporting.delivery-cost-paid', attempt: 1 },
+        target,
+        () => clock.now(),
+      ),
+      request,
+    });
+  const record = async (id: string) => {
+    const done = await deliver({ sellerOrderIds: [id] });
+    if (!done.ok) throw new Error(done.error.code);
+  };
+  const reconcile = () => new ReconcileDeliveryCosts(openGate(), deps).execute(system(), {});
+  const rowOf = async (id: string, target: MarketContext = market) => {
+    const read = await db.unitOfWork.run(
+      target,
+      async () =>
+        ok(
+          await db.service.tx(target).reportingDeliveryCost.findFirst({
+            where: { marketId: target.marketId, sellerOrderId: id },
+          }),
+        ),
+      { readOnly: true },
+    );
+    if (!read.ok) throw new Error('unit failed');
+    return read.value;
+  };
+
+  it('records a paid order on its Market day, then its courier, its refund and its fee', async () => {
+    const o = placed({ discount: 300n, freeDeliveryReason: 'offer' });
+    regions.set(o.quote!.quoteId, 'QLD');
+    expect(await deliver({ sellerOrderIds: [o.sellerOrderId] })).toEqual(
+      ok({ handled: true, deliveries: 1 }),
+    );
+    const at = new Date(NOW.epochMilliseconds);
+    expect(await rowOf(o.sellerOrderId)).toEqual({
+      marketId: market.marketId,
+      tenantId: market.tenantId,
+      sellerOrderId: o.sellerOrderId,
+      orderId: o.orderId,
+      sellerId: o.sellerId,
+      currency,
+      paidAt: new Date(PAID.epochMilliseconds),
+      paidDay: new Date('2032-05-01T00:00:00Z'),
+      deliveryMethod: 'instant',
+      deliveryState: 'QLD',
+      stage: 'to-prepare',
+      quotedFleet: 'uber_direct',
+      bookedFleet: null,
+      priceAmount: 1200n,
+      discountAmount: 300n,
+      freeDeliveryReason: 'offer',
+      refundedAmount: 0n,
+      buyerPaidAmount: 900n,
+      quoteAmount: 1000n,
+      marginAmount: 200n,
+      bookedPriceAmount: null,
+      courierPriceAmount: null,
+      feesAmount: 0n,
+      creditedByMistakeAmount: 0n,
+      costStatus: 'waiting',
+      costAmount: null,
+      resultAmount: null,
+      readAt: at,
+      recordedAt: at,
+    });
+
+    // Shipping removed the quote after a day: the region stays.
+    regions.clear();
+    clock.advance(Temporal.Duration.from({ minutes: 5 }));
+    booked(o.sellerOrderId, { fallback: { fleet: 'zoom2u', price: minor(1100n) } });
+    credits.set(o.sellerOrderId, {
+      sellerOrderId: o.sellerOrderId,
+      credited: 1200n,
+      returned: 200n,
+      currency,
+    });
+    await record(o.sellerOrderId);
+    expect(await rowOf(o.sellerOrderId)).toMatchObject({
+      deliveryState: 'QLD',
+      bookedFleet: 'zoom2u',
+      bookedPriceAmount: 1100n,
+      creditedByMistakeAmount: 1000n,
+      costStatus: 'estimate',
+      costAmount: 1100n,
+      resultAmount: -1200n,
+      recordedAt: at,
+    });
+
+    change(o.sellerOrderId, { refunded: 400n, stage: 'delivered', fulfilment: 'delivered' });
+    booked(o.sellerOrderId, { fees: minor(50n) });
+    await record(o.sellerOrderId);
+    expect(await rowOf(o.sellerOrderId)).toMatchObject({
+      paidDay: new Date('2032-05-01T00:00:00Z'),
+      stage: 'delivered',
+      buyerPaidAmount: 500n,
+      bookedPriceAmount: null,
+      courierPriceAmount: 1000n,
+      feesAmount: 50n,
+      resultAmount: -1550n,
+    });
+  });
+
+  it('leaves out what is no courier delivery, and records an order older than quotes without a cost', async () => {
+    const old = placed({ quote: null });
+    credits.set(old.sellerOrderId, {
+      sellerOrderId: old.sellerOrderId,
+      credited: 1200n,
+      returned: 0n,
+      currency,
+    });
+    const pickup = ids.next<'SellerOrder'>();
+    expect(await deliver({ sellerOrderIds: [old.sellerOrderId, pickup] })).toEqual(
+      ok({ handled: true, deliveries: 1 }),
+    );
+    expect(await rowOf(pickup)).toBeNull();
+    expect(await rowOf(old.sellerOrderId)).toMatchObject({
+      costStatus: 'not-recorded',
+      quotedFleet: null,
+      quoteAmount: null,
+      marginAmount: null,
+      buyerPaidAmount: 1200n,
+      // Its store delivered it: the money the ledger credited was no mistake.
+      creditedByMistakeAmount: 0n,
+      resultAmount: null,
+    });
+    expect(asked.credits).toEqual([]);
+  });
+
+  it("takes the region from reporting's own seller order once the quote is gone", async () => {
+    const o = placed();
+    const at = new Date(PAID.epochMilliseconds);
+    await db.unitOfWork.run(market, async () => {
+      await db.service.tx(market).reportingSellerOrder.createMany({
+        data: [
+          {
+            marketId: market.marketId,
+            tenantId: market.tenantId,
+            sellerOrderId: o.sellerOrderId,
+            orderId: o.orderId,
+            sellerId: o.sellerId,
+            currency,
+            goodsAmount: 1n,
+            goodsTaxAmount: 0n,
+            units: 1,
+            shippingAmount: 0n,
+            shippingTaxAmount: 0n,
+            deliveryMethod: 'instant',
+            deliveryState: 'NSW',
+            recordedAt: at,
+            updatedAt: at,
+          },
+        ],
+      });
+      return ok(undefined);
+    });
+    await record(o.sellerOrderId);
+    expect(await rowOf(o.sellerOrderId)).toMatchObject({ deliveryState: 'NSW' });
+  });
+
+  it('records an event once, and again after a read that failed', async () => {
+    const o = placed();
+    const eventId = ids.next<'event'>();
+    const request = { sellerOrderIds: [o.sellerOrderId] };
+    failing = 'shipping';
+    const failed = await deliver(request, market, eventId);
+    expect(!failed.ok && failed.error.code).toBe('reporting.source-unavailable');
+    expect(await rowOf(o.sellerOrderId)).toBeNull();
+    failing = null;
+    expect(await deliver(request, market, eventId)).toEqual(ok({ handled: true, deliveries: 1 }));
+    expect(await deliver(request, market, eventId)).toEqual(ok({ handled: false, deliveries: 0 }));
+  });
+
+  it('never puts back figures that were read before the stored ones', async () => {
+    for (const known of [true, false]) {
+      const o = placed();
+      if (known) await record(o.sellerOrderId);
+      // A slow worker reads ordering, then the refund and the booking happen and are recorded.
+      betweenReads = async () => {
+        clock.advance(Temporal.Duration.from({ seconds: 1 }));
+        change(o.sellerOrderId, { refunded: 1200n });
+        booked(o.sellerOrderId);
+        await record(o.sellerOrderId);
+      };
+      await record(o.sellerOrderId);
+      expect(await rowOf(o.sellerOrderId)).toMatchObject({
+        refundedAmount: 1200n,
+        costStatus: 'estimate',
+        resultAmount: -1000n,
+      });
+    }
+  });
+
+  it('lets the later read win when two workers write one new delivery together', async () => {
+    const o = placed();
+    const earlier = { sellerOrderIds: [o.sellerOrderId] };
+    const slow = deps.sources.deliveries(system(), earlier.sellerOrderIds);
+    const read = await slow;
+    if (!read.ok) throw new Error(read.error.code);
+    const readAt = clock.now();
+    const source = read.value[0]!;
+    const later = { source: { ...source, refunded: 700n }, readAt: readAt.add({ seconds: 1 }) };
+    const write = (one: { source: typeof source; readAt: Temporal.Instant }) =>
+      db.unitOfWork.run(market, async () => ok(await deps.recorder.record(market, [one])));
+    await Promise.all([write({ source, readAt }), write(later), write({ source, readAt })]);
+    expect(await rowOf(o.sellerOrderId)).toMatchObject({ refundedAmount: 700n });
+  });
+
+  it('reads the recorded parts of a cancelled order again, and nothing for an unknown order', async () => {
+    const orderId = ids.next<'Order'>();
+    const parts = [placed({ orderId }), placed({ orderId })];
+    await deliver({ sellerOrderIds: parts.map((part) => part.sellerOrderId) });
+    booked(parts[1]!.sellerOrderId, {
+      booking: { fleet: 'uber_direct', progress: 'cancelled' },
+      fees: minor(300n),
+    });
+    for (const part of parts) {
+      change(part.sellerOrderId, {
+        stage: 'cancelled',
+        cancelledAt: clock.now(),
+        refundedInFull: true,
+        refunded: 1200n,
+      });
+    }
+    expect(await deliver({ orderId })).toEqual(ok({ handled: true, deliveries: 2 }));
+    expect(await rowOf(parts[0]!.sellerOrderId)).toMatchObject({
+      costStatus: 'not-counted',
+      resultAmount: null,
+    });
+    expect(await rowOf(parts[1]!.sellerOrderId)).toMatchObject({
+      costStatus: 'estimate',
+      courierPriceAmount: 0n,
+      resultAmount: -300n,
+    });
+    expect(await deliver({ orderId: ids.next<'Order'>() })).toEqual(
+      ok({ handled: true, deliveries: 0 }),
+    );
+  });
+
+  it('refuses a changed identity, another currency and a malformed request', async () => {
+    const o = placed();
+    await record(o.sellerOrderId);
+    for (const over of [
+      { orderId: ids.next<'Order'>() },
+      { sellerId: ids.next<'Seller'>() },
+      { paidAt: PAID.add({ hours: 1 }) },
+    ]) {
+      facts.set(o.sellerOrderId, { ...o, ...over });
+      await expect(record(o.sellerOrderId)).rejects.toThrow(ReportingFactConflict);
+    }
+    facts.set(o.sellerOrderId, { ...o, currency: CURRENCIES[other.marketId] as string });
+    await expect(record(o.sellerOrderId)).rejects.toThrow(RangeError);
+    for (const request of [
+      { sellerOrderIds: ['nope'] },
+      { sellerOrderIds: null },
+      { orderId: 'nope' },
+    ]) {
+      const refused = await deliver(request as never);
+      expect(!refused.ok && refused.error.code).toBe('validation.failed');
+    }
+  });
+
+  it('keeps the Markets apart and admits only the system actor', async () => {
+    const o = placed();
+    await record(o.sellerOrderId);
+    expect(await rowOf(o.sellerOrderId, other)).toBeNull();
+    expect(await deliver({ orderId: o.orderId }, other)).toEqual(
+      ok({ handled: true, deliveries: 0 }),
+    );
+    await expectSystemOnly(code, (context) =>
+      new ReconcileDeliveryCosts(openGate(), deps).execute(context, {}),
+    );
+    await expectSystemOnly(code, (context) =>
+      new BackfillDeliveryCosts(openGate(), deps).execute(context, {}),
+    );
+    await expectSystemOnly(code, (context) =>
+      new RecordDeliveryCosts(openGate(), deps).execute(context, {
+        delivery: issueDelivery(
+          { eventId: ids.next<'event'>(), subscriber: 'reporting.delivery-cost-paid', attempt: 1 },
+          market,
+          () => clock.now(),
+        ),
+        request: { sellerOrderIds: [] },
+      }),
+    );
+  });
+
+  describe('the nightly reconcile', () => {
+    it('reads the changes of seven days on each side, and every open cost whatever its age', async () => {
+      const [order, courier, refund, open, settled] = [
+        placed(),
+        placed(),
+        placed(),
+        placed(),
+        placed(),
+      ] as const;
+      booked(settled.sellerOrderId);
+      booked(courier.sellerOrderId);
+      const all = [order, courier, refund, open, settled].map((o) => o.sellerOrderId);
+      await deliver({ sellerOrderIds: all });
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      // No event tells reporting any of this.
+      change(order.sellerOrderId, { stage: 'cancelled', cancelledAt: clock.now() });
+      booked(courier.sellerOrderId, { fees: minor(250n) });
+      change(refund.sellerOrderId, { refunded: 100n });
+      booked(open.sellerOrderId);
+      booked(settled.sellerOrderId, { fees: minor(999n) });
+      changed.orders = [order.sellerOrderId];
+      changed.couriers = [courier.sellerOrderId];
+      changed.refunds = [refund.sellerOrderId];
+
+      const done = await reconcile();
+      expect(done.ok && done.value.failedFacts).toBe(0);
+      expect(asked.windows).toEqual([
+        { from: clock.now().subtract({ hours: 24 * 7 }), to: clock.now() },
+      ]);
+      expect((await rowOf(order.sellerOrderId))?.costStatus).toBe('not-counted');
+      expect((await rowOf(courier.sellerOrderId))?.resultAmount).toBe(-50n);
+      expect((await rowOf(refund.sellerOrderId))?.refundedAmount).toBe(100n);
+      expect((await rowOf(open.sellerOrderId))?.costStatus).toBe('estimate');
+      // Nothing named it and its cost was told: left alone.
+      expect((await rowOf(settled.sellerOrderId))?.feesAmount).toBe(0n);
+    });
+
+    it('writes the good deliveries of a batch when one is refused, and reports it', async () => {
+      const [good, bad, alsoGood] = [placed(), placed(), placed()] as const;
+      changed.orders = [good, bad, alsoGood].map((o) => o.sellerOrderId);
+      booked(bad.sellerOrderId, { fees: money(1n, CURRENCIES[other.marketId] as string) });
+      const done = await reconcile();
+      expect(done.ok && done.value.failedFacts).toBe(1);
+      expect(await rowOf(good.sellerOrderId)).not.toBeNull();
+      expect(await rowOf(bad.sellerOrderId)).toBeNull();
+      expect(await rowOf(alsoGood.sellerOrderId)).not.toBeNull();
+    });
+
+    it('stops when an owner cannot be read', async () => {
+      changed.orders = [placed().sellerOrderId];
+      failing = 'ordering';
+      const failed = await reconcile();
+      expect(!failed.ok && failed.error.code).toBe('reporting.source-unavailable');
+    });
+  });
+
+  describe('the backfill', () => {
+    const limits = { maxPages: 1, budgetMs: 60_000 };
+    const run = () => backfillDeliveryCosts(deps, system(), limits);
+
+    it('goes on from the last page saved, keeps its window end and then stops', async () => {
+      const orders = Array.from({ length: 101 }, () => placed());
+      const bad = orders[3]!;
+      facts.set(bad.sellerOrderId, { ...bad, refunded: -1n });
+      history = orders.map((o) => o.sellerOrderId).sort();
+      const startedAt = clock.now();
+
+      failing = 'ordering';
+      expect((await run()).ok).toBe(false);
+      failing = null;
+      clock.advance(Temporal.Duration.from({ minutes: 5 }));
+      // The refused delivery is counted and passed over.
+      expect(await run()).toEqual(
+        ok({ deliveries: 99, failedFacts: 1, pages: 1, finished: false }),
+      );
+      expect(await rowOf(history[100]!)).toBeNull();
+      expect(await run()).toEqual(ok({ deliveries: 1, failedFacts: 0, pages: 1, finished: true }));
+      expect(await rowOf(history[100]!)).toMatchObject({ costStatus: 'waiting' });
+      expect(await rowOf(bad.sellerOrderId)).toBeNull();
+      const reads = asked.windows.length;
+      expect(await run()).toEqual(ok({ deliveries: 0, failedFacts: 0, pages: 0, finished: true }));
+      expect(asked.windows).toHaveLength(reads);
+      // Every read had the end fixed by the first run, also after the clock moved on.
+      expect(new Set(asked.windows.map((window) => String(window.to)))).toEqual(
+        new Set([startedAt.toString()]),
+      );
+    });
+  });
+
+  it('refuses in the database figures that do not add up', async () => {
+    const o = placed();
+    booked(o.sellerOrderId);
+    await record(o.sellerOrderId);
+    const good = await rowOf(o.sellerOrderId);
+    const write = (data: object) =>
+      db.unitOfWork.run(market, async () => {
+        await db.service.tx(market).reportingDeliveryCost.updateMany({
+          where: { marketId: market.marketId, sellerOrderId: o.sellerOrderId },
+          data,
+        });
+        return ok(undefined);
+      });
+    for (const data of [
+      { resultAmount: 1n },
+      { buyerPaidAmount: 1n },
+      { costStatus: 'unknown' },
+      { costStatus: 'waiting', costAmount: null, resultAmount: null },
+      { resultAmount: null },
+      { quoteAmount: null },
+      { freeDeliveryReason: 'offer' },
+      { quotedFleet: 'Uber Direct' },
+      { deliveryState: '4000' },
+      // The identity has no UPDATE grant.
+      { orderId: ids.next<'Order'>() },
+    ]) {
+      await expect(write(data)).rejects.toThrow();
+    }
+    expect(await rowOf(o.sellerOrderId)).toEqual(good);
+  });
+});

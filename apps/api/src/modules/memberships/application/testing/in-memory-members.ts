@@ -35,6 +35,32 @@ export class InMemoryMembers implements MembersRepository {
   /** Whether a program is on, for `due`. */
   isOn: (programId: Id<'MembershipProgram'>) => boolean = () => true;
 
+  async states(
+    market: MarketContext,
+    programId: Id<'MembershipProgram'>,
+    memberIds: readonly MemberId[],
+  ) {
+    const states: MemberState[] = [];
+    for (const memberId of memberIds)
+      states.push(await this.state(market, { programId, memberId }));
+    return states;
+  }
+
+  sourcesById(market: MarketContext, ids: readonly Id<'MembershipSource'>[]) {
+    return Promise.resolve(
+      this.sources.filter((row) => row.marketId === market.marketId && ids.includes(row.id)),
+    );
+  }
+
+  changesOf(market: MarketContext, memberId: MemberId, limit: number) {
+    return Promise.resolve(
+      this.changes
+        .filter((row) => row.marketId === market.marketId && row.memberId === memberId)
+        .reverse()
+        .slice(0, limit),
+    );
+  }
+
   state(market: MarketContext, key: MemberKey): Promise<MemberState> {
     if (this.broken) return Promise.reject(new Error('store down'));
     return Promise.resolve({
@@ -82,6 +108,10 @@ export class InMemoryMembers implements MembersRepository {
   addChange(market: MarketContext, record: PlanChangeRecord): Promise<void> {
     this.changes.push({ ...record, marketId: market.marketId });
     return Promise.resolve();
+  }
+
+  lastChange(market: MarketContext, key: MemberKey): Promise<PlanChangeRecord | null> {
+    return Promise.resolve(this.changes.filter(is(market, key)).at(-1) ?? null);
   }
 
   due(

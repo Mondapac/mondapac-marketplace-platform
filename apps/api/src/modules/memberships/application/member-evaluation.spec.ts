@@ -28,6 +28,7 @@ import { MoveSellerPlans } from './use-cases/move-seller-plans.use-case';
 import { ReviewMembers } from './use-cases/review-members.use-case';
 import { SeedBuyerClub } from './use-cases/seed-buyer-club.use-case';
 import { SeedSellerPlans } from './use-cases/seed-seller-plans.use-case';
+import { ViewOwnClub } from './use-cases/view-own-club.use-case';
 
 // The evaluator over its ports (build PR 0.2): what one evaluation writes, two at once, ports that
 // fail, the hourly review, the buyer's own answer, the seed of the buyer club and the copy of the
@@ -339,6 +340,171 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       expect(await facade.memberBenefits(system(), { kind: 'buyer', accountId: BUYER })).toEqual({
         state: 'unknown',
       });
+    });
+  });
+
+  describe("the buyer's own card of the club", () => {
+    const card = (context = as('customer', BUYER)) =>
+      new ViewOwnClub(gate, deps).execute(context, {});
+    const known = async () => {
+      const read = await card();
+      if (!read.ok || read.value.state !== 'known') throw new Error('no card');
+      return read.value.club;
+    };
+    const grant = (key: string, days: number) => {
+      const plan = builder.plans.find((entry) => entry.key === key)!;
+      return members.addSource(market, {
+        id: id<'MembershipSource'>(0x92),
+        memberId: BUYER,
+        programId: plan.programId,
+        planId: plan.id,
+        planVersionId: null,
+        kind: 'admin',
+        startsAt: clock.now(),
+        endsAt: clock.now().add({ hours: 24 * days }),
+        reason: 'Sorry',
+        createdAt: clock.now(),
+        createdBy: ADMIN,
+      });
+    };
+
+    it('says nothing while the club is off, whatever was bought', async () => {
+      expect(await card()).toEqual(err({ code: 'memberships.club-closed' }));
+      await new SeedBuyerClub(gate, deps).execute(system(), {});
+      ledger.buy(hourAgo(), 900 * unit);
+      expect(await card()).toEqual(err({ code: 'memberships.club-closed' }));
+    });
+
+    it('starts a new buyer on the default plan with the way to the next one', async () => {
+      await openClub();
+      const none = { verdict: 'not-met', have: 0n, days: 90 };
+      expect(await known()).toEqual({
+        currency,
+        plan: { key: 'bronze', names: { en: 'Bronze', fa: 'برنزی', ar: 'برونزي' }, tone: 'bronze' },
+        source: 'default',
+        lastDay: null,
+        endsSoon: false,
+        movedDownFrom: null,
+        next: {
+          plan: {
+            key: 'silver',
+            names: { en: 'Silver', fa: 'نقره‌ای', ar: 'فضي' },
+            tone: 'silver',
+          },
+          conditions: {
+            mode: 'any',
+            verdict: 'not-met',
+            items: [
+              { ...none, kind: 'spend', need: BigInt(250 * unit), minOrderMinor: null },
+              { ...none, kind: 'orders', need: 5n, minOrderMinor: 30 * unit },
+            ],
+          },
+        },
+        keep: null,
+        planSpendMinor: null,
+        benefits: [],
+      });
+    });
+
+    it('says a level ends soon from the first reminder of its plan on', async () => {
+      await openClub();
+      ledger.buy(hourAgo(), 260 * unit);
+      await evaluate();
+      const { lastDay, ...reached } = await known();
+      expect(reached).toMatchObject({
+        plan: { key: 'silver' },
+        source: 'orders',
+        endsSoon: false,
+        next: { plan: { key: 'gold' } },
+        planSpendMinor: 250 * unit,
+      });
+      const { timezone } = markets.get(market.marketId);
+      // Ninety whole days after the day it was reached; the reminder is due 14 days before the end.
+      expect(lastDay).toEqual(T0.toZonedDateTimeISO(timezone).toPlainDate().add({ days: 90 }));
+      const reminder = lastDay!.subtract({ days: 13 }).toZonedDateTime(timezone).toInstant();
+      clock.set(reminder.subtract({ seconds: 1 }));
+      expect((await known()).endsSoon).toBe(false);
+      clock.set(reminder);
+      expect(await known()).toMatchObject({
+        endsSoon: true,
+        keep: { verdict: 'not-met', items: [{ need: BigInt(250 * unit) }, { need: 5n }] },
+      });
+    });
+
+    it('has nothing above the highest level, and what keeps it', async () => {
+      await openClub();
+      ledger.buy(hourAgo(), 600 * unit);
+      await evaluate();
+      expect(await known()).toMatchObject({
+        plan: { key: 'gold' },
+        next: null,
+        keep: { mode: 'any' },
+      });
+    });
+
+    it('tells of a level that went down: before it is written, and for 30 days after', async () => {
+      await openClub();
+      await grant('gold', 5);
+      await evaluate();
+      expect(await known()).toMatchObject({ plan: { key: 'gold' }, movedDownFrom: null });
+      clock.advance(Temporal.Duration.from({ hours: 24 * 5 }));
+      const down = { plan: { key: 'bronze' }, movedDownFrom: { key: 'gold' } };
+      expect(await known()).toMatchObject(down);
+      await review();
+      expect(members.changes).toHaveLength(2);
+      expect(await known()).toMatchObject(down);
+      clock.advance(Temporal.Duration.from({ hours: 24 * 30 }));
+      expect(await known()).toMatchObject({ plan: { key: 'bronze' }, movedDownFrom: null });
+    });
+
+    it('does not speak of a next plan that is by invitation', async () => {
+      await openClub();
+      const index = builder.versions.findIndex((v) => v.planId === planId('silver'));
+      const version = builder.versions[index]!;
+      const { content } = version;
+      builder.versions[index] = {
+        ...version,
+        content: { ...content, presentation: { ...content.presentation, visibility: 'invite' } },
+      };
+      expect((await known()).next).toBeNull();
+    });
+
+    it('says nothing of a club that an admin paused for this buyer', async () => {
+      const program = await openClub();
+      const pause = { at: clock.now(), by: ADMIN, reason: 'Misuse' };
+      const record = {
+        memberId: BUYER,
+        programId: program.id,
+        plan: null,
+        pause,
+        activity: null,
+        reviewAt: null,
+        evaluatedAt: clock.now(),
+        version: 1,
+      };
+      await members.save(market, record, null);
+      expect(await card()).toEqual(err({ code: 'memberships.club-closed' }));
+    });
+
+    it('is unknown, never the default plan, when the purchases cannot be read', async () => {
+      await openClub();
+      ledger.failure = 'throws';
+      expect(await card()).toEqual(ok({ state: 'unknown' }));
+    });
+
+    it('is unavailable when the store cannot be read: that says nothing of the club', async () => {
+      await openClub();
+      members.broken = true;
+      expect(await card()).toEqual(err({ code: 'memberships.unavailable' }));
+    });
+
+    it('answers a signed-in buyer and nobody else', async () => {
+      await openClub();
+      for (const context of [as('seller', BUYER, SELLER), as('admin', BUYER), system()]) {
+        expect(await card(context)).toMatchObject({ ok: false, error: { code: 'access.denied' } });
+      }
+      ledger.buy(hourAgo(), 600 * unit);
+      expect((await known()).plan.key).toBe('gold');
     });
   });
 
