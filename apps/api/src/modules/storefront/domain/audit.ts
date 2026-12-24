@@ -768,6 +768,29 @@ export const StorefrontSlidesMoved = defineAuditAction({
   },
 });
 
+/** The audit target type of a brand merge run whose references storefront moved. */
+export const BRAND_REFERENCES_TARGET = 'storefront.brand-references';
+
+/**
+ * Catalog merged a brand, or undid a merge, and the site's sliders, showcases and brand page menus
+ * that named it follow (brands upgrade PR 2.2), by the worker. The target is the merge run.
+ * `skippedCount`: sliders and showcases that had no version left to write.
+ */
+export const StorefrontBrandReferencesMoved = defineAuditAction({
+  action: 'storefront.brand-references.moved',
+  targetType: BRAND_REFERENCES_TARGET,
+  actors: ['system'],
+  after: {
+    cause: auditField.enumOf(['merged', 'merge-undone'] as const),
+    sourceBrandId: auditField.id(),
+    targetBrandId: auditField.id(),
+    sliderCount: auditField.integer(),
+    showcaseCount: auditField.integer(),
+    menuPageCount: auditField.integer(),
+    skippedCount: auditField.integer(),
+  },
+});
+
 /** An editor archived a slider; `published` says buyers could see it before it was paused. */
 export const StorefrontSliderArchived = defineAuditAction({
   action: 'storefront.slider.archived',
@@ -873,6 +896,7 @@ export const StorefrontPagePreviewStarted = defineAuditAction({
 });
 
 export const STOREFRONT_AUDIT_ACTIONS = [
+  StorefrontBrandReferencesMoved,
   StorefrontPagePreviewStarted,
   StorefrontLayoutConverted,
   StorefrontFooterDraftSaved,

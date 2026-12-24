@@ -589,6 +589,13 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     });
   }
 
+  mergedBySlug(_market: MarketContext, slug: string): Promise<BrandState | null> {
+    const brand = [...this.brands.values()].find((row) => row.slug === slug);
+    return Promise.resolve(
+      brand?.status === 'archived' && brand.mergedIntoId !== null ? brand : null,
+    );
+  }
+
   liveProductIds(
     market: MarketContext,
     slug: string,

@@ -1430,6 +1430,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'storefront.slider_images': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slider_placements': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'storefront.slider_moves': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Brands upgrade PR 2.2: the merges the content follows, and the places it changed.
+    'storefront.brand_reference_merges': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['undone_at'],
+    },
+    'storefront.brand_reference_places': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'storefront.slider_health': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['alert_count', 'checked_at', 'rung_keys'],

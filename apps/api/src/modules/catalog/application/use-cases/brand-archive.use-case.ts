@@ -43,7 +43,7 @@ export interface BrandArchiveInput {
 
 export interface BrandArchiveOutput {
   readonly brand: BrandView;
-  /** Products of the request's Market left without a brand. */
+  /** Products of the request's Market left without a brand by this unit (at most 20,000). */
   readonly productsUnlinked: number;
   /** Other spellings of the brand that are free for other brands now. */
   readonly spellingsFreed: number;
@@ -73,6 +73,11 @@ export interface BrandArchiveDependencies {
 }
 
 const ARCHIVE_TIMEOUT_MS = 30_000;
+/**
+ * The most products one archive unlinks itself, so a very large brand cannot run into the timeout.
+ * The rest are released by the job `catalog.release-archived-brand-products` within the hour.
+ */
+export const ARCHIVE_UNLINK_MAX = 20_000;
 
 /**
  * `brand.archive` (catalog brand package; brands upgrade PR 2.3): an admin archives a draft or
@@ -157,7 +162,11 @@ export class BrandArchive extends UseCase<
             }
           }
           await brands.save(market, next.value);
-          const productsUnlinked = await brands.unlinkProducts(market, id.value);
+          const productsUnlinked = await brands.unlinkProducts(
+            market,
+            id.value,
+            ARCHIVE_UNLINK_MAX,
+          );
           const spellingsFreed = await brands.setAliasesAside(
             market,
             id.value,

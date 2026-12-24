@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiRead } from '../src/storefront/api.ts';
 
 // The proxy's side of the category redirects (categories C6): the exact 301 or 302 with a
-// site-relative Location, the query carried, the noindex header on the redirect, one resolve read
+// Location on this site, the query carried, the noindex header on the redirect, one resolve read
 // per one-segment request, and the page left to answer when the resolver does not.
 
 const answers = new Map<string, ApiRead<unknown>>();
@@ -23,6 +23,18 @@ const { proxy } = await import('../proxy.ts');
 const request = (path: string) => new NextRequest(`http://shop.example${path}`);
 const ok = (body: unknown): ApiRead<unknown> => ({ kind: 'ok', body });
 
+/**
+ * Where the proxy sends the browser. Next.js refuses a relative Location from the proxy (a 500), and
+ * sends one on the request's own host site-relative: so it must be absolute, on that host.
+ */
+const locationOf = (response: Response): string | null => {
+  const location = response.headers.get('location');
+  if (location === null) return null;
+  const url = new URL(location);
+  expect(url.origin).toBe('http://shop.example');
+  return url.pathname + url.search;
+};
+
 beforeEach(() => {
   answers.clear();
   asked.length = 0;
@@ -36,7 +48,7 @@ describe('category redirects in the proxy', () => {
     const response = await proxy(request('/c/old-lamb?page=2&sort=price'));
 
     expect(response.status).toBe(301);
-    expect(response.headers.get('location')).toBe('/c/lamb?page=2&sort=price');
+    expect(locationOf(response)).toBe('/c/lamb?page=2&sort=price');
     expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
     expect(asked).toEqual(['catalog/categories/resolve?slug=old-lamb']);
   });
@@ -47,7 +59,7 @@ describe('category redirects in the proxy', () => {
     const response = await proxy(request('/c/lamb-chops'));
 
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/c/lamb');
+    expect(locationOf(response)).toBe('/c/lamb');
   });
 
   it('answers the old two-level address with 301 to the subcategory, query kept', async () => {
@@ -56,7 +68,7 @@ describe('category redirects in the proxy', () => {
     const response = await proxy(request('/c/meat/lamb?page=3'));
 
     expect(response.status).toBe(301);
-    expect(response.headers.get('location')).toBe('/c/lamb?page=3');
+    expect(locationOf(response)).toBe('/c/lamb?page=3');
     expect(asked).toEqual(['catalog/categories/resolve?slug=lamb']);
   });
 
@@ -68,9 +80,9 @@ describe('category redirects in the proxy', () => {
     const first = await proxy(request('/c/a-cat'));
     const second = await proxy(request('/c/b-cat'));
 
-    expect(first.headers.get('location')).toBe('/c/b-cat');
+    expect(locationOf(first)).toBe('/c/b-cat');
     expect(second.status).not.toBe(301);
-    expect(second.headers.get('location')).toBeNull();
+    expect(locationOf(second)).toBeNull();
     expect(asked).toHaveLength(2);
   });
 
@@ -80,7 +92,7 @@ describe('category redirects in the proxy', () => {
 
     for (const path of ['/c/meat', '/c/lamb', '/c/%2F%2Fevil.com', '/c/%5Cevil.com']) {
       const response = await proxy(request(path));
-      expect(response.headers.get('location')).toBeNull();
+      expect(locationOf(response)).toBeNull();
       expect([301, 302, 307, 308]).not.toContain(response.status);
     }
     expect(asked).toEqual([

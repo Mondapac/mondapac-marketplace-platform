@@ -315,6 +315,13 @@ export const FIELD_TABLES: Readonly<Record<string, Readonly<Record<string, Field
 export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   Record<string, { readonly table: string } | { readonly noCustomerText: string }>
 > = {
+  BrandContentItem: {
+    noCustomerText:
+      'the id of a slider or showcase and the internal name admins gave it; read for the merge impact box of the admin panel, never stored by catalog or shown to a customer',
+  },
+  BrandContentUse: { noCustomerText: 'lists of BrandContentItem and a flag' },
+  BrandContentUses: { noCustomerText: 'a port (one read function); no data' },
+  BrandContentUsesRegistry: { noCustomerText: 'the binding of the port BrandContentUses; no data' },
   SellUnitState: {
     noCustomerText:
       'a variant id, a printable-ASCII SKU (1 to 64, no space) and a flag; no free text',

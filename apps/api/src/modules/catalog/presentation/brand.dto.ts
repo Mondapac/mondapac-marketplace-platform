@@ -560,6 +560,28 @@ export class BrandMergeRedirectBody {
   @ApiProperty({ description: "The target's slug." }) to!: string;
 }
 
+export class BrandContentItemBody {
+  @ApiProperty() id!: string;
+  @ApiProperty({ description: 'The name admins gave it.' }) name!: string;
+}
+
+export class BrandMergeImpactContentBody {
+  @ApiProperty({ description: 'How many sliders name the source.' }) sliderCount!: number;
+  @ApiProperty({
+    type: [BrandContentItemBody],
+    description: 'Them by name; empty without storefront.slide.read.',
+  })
+  sliders!: BrandContentItemBody[];
+  @ApiProperty({ description: 'How many showcases name the source.' }) showcaseCount!: number;
+  @ApiProperty({
+    type: [BrandContentItemBody],
+    description: 'Them by name; empty without storefront.showcase.read.',
+  })
+  showcases!: BrandContentItemBody[];
+  @ApiProperty({ description: "Whether the brand page's own mega menu goes to the target's page." })
+  menuPage!: boolean;
+}
+
 export class BrandMergeImpactSourceBody extends BrandMergeImpactBrandBody {
   @ApiProperty({ description: "Products of the request's Market that point at the source." })
   products!: number;
@@ -585,6 +607,20 @@ export class BrandMergeImpactSourceBody extends BrandMergeImpactBrandBody {
     description: 'True when the source was already merged into this target (another Market).',
   })
   repeat!: boolean;
+  @ApiProperty({
+    type: BrandMergeImpactContentBody,
+    nullable: true,
+    description:
+      "The site's sliders and showcases that name the source, in what buyers see or in a draft, " +
+      'and would name the target. Null when they cannot be read now.',
+  })
+  content!: BrandMergeImpactContentBody | null;
+}
+
+export class BrandMergeImpactContentTotalsBody {
+  @ApiProperty() sliders!: number;
+  @ApiProperty() showcases!: number;
+  @ApiProperty() menuPages!: number;
 }
 
 export class BrandMergeImpactTotalsBody {
@@ -596,6 +632,12 @@ export class BrandMergeImpactTotalsBody {
   })
   duplicatesClosed!: number;
   @ApiProperty() redirects!: number;
+  @ApiProperty({
+    type: BrandMergeImpactContentTotalsBody,
+    nullable: true,
+    description: 'Each slider and showcase counted once. Null when they cannot be read now.',
+  })
+  content!: BrandMergeImpactContentTotalsBody | null;
 }
 
 export class BrandMergeImpactBody {
@@ -734,6 +776,16 @@ export class PublicBrandBody {
       "Live products of the brand in the request's Market: published, with an Offer on sale.",
   })
   productCount!: number;
+}
+
+export class PublicBrandRedirectBody {
+  @ApiProperty({ description: 'The slug of the active brand this one was merged into.' })
+  redirectTo!: string;
+  @ApiProperty({
+    description:
+      'False while the merge can still be undone (30 days): answer 307, never 308, which browsers keep.',
+  })
+  permanent!: boolean;
 }
 
 export class PublicBrandAzEntryBody {

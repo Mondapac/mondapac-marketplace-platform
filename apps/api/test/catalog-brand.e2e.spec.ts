@@ -6,6 +6,13 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { BRAND_PICKER } from '../src/modules/catalog/application/ports/brand-picker';
 import { BRAND_IMAGE_STORE } from '../src/modules/catalog/application/ports/brand-image.store';
+import { MemoryMegaMenuSettingsStore } from '../src/modules/storefront/application/mega-menu/memory-mega-menu-settings-store';
+import { MEGA_MENU_SETTINGS_STORE } from '../src/modules/storefront/application/ports/mega-menu-settings.store';
+import { SHOWCASE_REPOSITORY } from '../src/modules/storefront/application/ports/showcase.repository';
+import { SLIDER_STORE } from '../src/modules/storefront/application/ports/slider.store';
+import { MemorySliderStore } from '../src/modules/storefront/application/slider/memory-slider-store';
+import { InMemoryShowcases } from '../src/modules/storefront/application/testing/in-memory-showcases';
+import { EMPTY_SLIDER } from '../src/modules/storefront/domain/sliders';
 import { BRAND_MERGE_STORE } from '../src/modules/catalog/application/ports/brand-merge.store';
 import { BRAND_READER } from '../src/modules/catalog/application/ports/brand.reader';
 import { BRAND_REPOSITORY } from '../src/modules/catalog/application/ports/brand.repository';
@@ -91,6 +98,7 @@ describe('brand routes over HTTP (integration)', () => {
   let languagesReadable = true;
   const brands = new MemoryBrands();
   const merges = new MemoryBrandMerges(brands);
+  const sliders = new MemorySliderStore();
   const brandImages = new MemoryBrandImages();
   let unlinked = new MemoryUnlinkedBrandNames();
   const objects = new MemoryObjectStore();
@@ -113,6 +121,12 @@ describe('brand routes over HTTP (integration)', () => {
           .useValue(brands)
           .overrideProvider(BRAND_MERGE_STORE)
           .useValue(merges)
+          .overrideProvider(SLIDER_STORE)
+          .useValue(sliders)
+          .overrideProvider(SHOWCASE_REPOSITORY)
+          .useValue(new InMemoryShowcases())
+          .overrideProvider(MEGA_MENU_SETTINGS_STORE)
+          .useValue(new MemoryMegaMenuSettingsStore())
           .overrideProvider(BRAND_IMAGE_STORE)
           .useValue(brandImages)
           .overrideProvider(CONTENT_LANGUAGES)
@@ -148,7 +162,7 @@ describe('brand routes over HTTP (integration)', () => {
       seedVersion: null,
       sellerId: null,
       name: 'Brand editor',
-      permissionKeys: ['catalog.brand.read', 'catalog.brand.edit'],
+      permissionKeys: ['catalog.brand.read', 'catalog.brand.edit', 'storefront.slide.read'],
       version: 1,
       createdAt: START,
     });
@@ -343,6 +357,18 @@ describe('brand routes over HTTP (integration)', () => {
     }
     expect(document.paths['/catalog/brands']).toHaveProperty('get');
     expect(document.paths['/catalog/brands/{slug}']).toHaveProperty('get');
+    expect(document.paths['/catalog/brands/{slug}']?.get?.responses['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: {
+            oneOf: [
+              { $ref: '#/components/schemas/PublicBrandBody' },
+              { $ref: '#/components/schemas/PublicBrandRedirectBody' },
+            ],
+          },
+        },
+      },
+    });
     const create = document.paths[ADMIN]?.post?.responses;
     for (const status of ['201', '400', '403', '409']) expect(create).toHaveProperty(status);
     const schemas = (
@@ -983,16 +1009,60 @@ describe('brand routes over HTTP (integration)', () => {
         const editor = adminSession(code, EDITOR, 8);
         const viewer = adminSession(code, VIEWER, 9);
 
+        // PR 2.2: storefront answers through catalog's registry which content names the source.
+        const sliderId = id<'StorefrontSlider'>(code === 'AU' ? 0xc8a1 : 0xc8a2);
+        await sliders.create(
+          marketOf(code),
+          { id: sliderId, name: 'Home top' },
+          {
+            version: 1,
+            kind: 'draft',
+            restoredFrom: null,
+            changedAt: START,
+            changedBy: EDITOR,
+            document: {
+              ...EMPTY_SLIDER,
+              display: { ...EMPTY_SLIDER.display, seeAll: { kind: 'brand', id: BRAND_B } },
+            },
+          },
+        );
         const impact = await http()
           .get(`${ADMIN}/${BRAND_A}/merge-impact`)
           .query({ sourceBrandIds: BRAND_B })
-          .set(viewer)
+          .set(editor)
           .expect(200);
         expect(impact.headers['cache-control']).toContain('no-store');
         expect(impact.body).toMatchObject({
           undoDays: 30,
-          sources: [{ id: BRAND_B, products: 3, refusal: null, repeat: false }],
+          sources: [
+            {
+              id: BRAND_B,
+              products: 3,
+              refusal: null,
+              repeat: false,
+              content: {
+                sliderCount: 1,
+                sliders: [{ id: sliderId, name: 'Home top' }],
+                showcaseCount: 0,
+                showcases: [],
+                menuPage: false,
+              },
+            },
+          ],
+          totals: { content: { sliders: 1, showcases: 0, menuPages: 0 } },
         });
+        // An admin with catalog.brand.read but not storefront.slide.read gets the count alone.
+        const counted = await http()
+          .get(`${ADMIN}/${BRAND_A}/merge-impact`)
+          .query({ sourceBrandIds: BRAND_B })
+          .set(viewer)
+          .expect(200);
+        expect(counted.body).toMatchObject({
+          sources: [{ content: { sliderCount: 1, sliders: [] } }],
+          totals: { content: { sliders: 1 } },
+        });
+        expect(JSON.stringify(counted.body)).not.toContain('Home top');
+        expect(JSON.stringify(counted.body)).not.toContain(sliderId);
         await http()
           .get(`${ADMIN}/${BRAND_A}/merge-impact`)
           .query({ sourceBrandIds: 'not-an-id' })
@@ -1006,6 +1076,14 @@ describe('brand routes over HTTP (integration)', () => {
           .expect(200);
         const { mergeId } = (merged.body as { merged: { mergeId: string }[] }).merged[0]!;
         expect(brands.productCounts.get(`${code}:${BRAND_A}`)).toBe(3);
+
+        // The public page of the merged brand says where it went, and nothing else.
+        const moved = await http()
+          .get('/catalog/brands/fuji-foods')
+          .set({ 'x-market-id': code })
+          .expect(200);
+        expect(moved.headers['cache-control']).toContain('no-store');
+        expect(moved.body).toEqual({ redirectTo: 'acme-tea', permanent: false });
 
         const list = await http().get(`${ADMIN}/${BRAND_A}/merges`).set(viewer).expect(200);
         expect(list.body).toMatchObject({
