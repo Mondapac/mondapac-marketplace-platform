@@ -80,6 +80,25 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
   status, retiring a plan and changing its rank need their own column grants and audit actions.
 
+## Plan builder admin pages (build PR 0.3)
+
+- Memberships › Programs, Plans and Library (`apps/admin/src/memberships/builder`), read key
+  `memberships.plan.view`; the edit controls show only with `memberships.plan.draft`. There is no
+  publish, no program switch and no member count yet. Settings › Membership plans stays until 0.4.
+- A plan's page has the tabs Details, Audience, Ways in, Benefits, Life cycle and Review and saves
+  the whole draft at the version seen. A stale save keeps what was typed and offers Load the latest.
+- Every condition and benefit is drawn from the library answer. A new piece needs no code here; a
+  sentence under `memberships.builder.piece.<key>` in `en.json` only makes its summary read better.
+  A field type the panel does not know is shown and kept as it was; a piece that left the library
+  can only be removed.
+- A `planned` piece cannot be picked in the Add menus. One that is in a draft already keeps its
+  numbers editable, with the badge Not available yet, so the buyer club can be tuned before launch.
+- A program's page shows its levels side by side and what is sold for them. Its drawers edit the
+  same drafts through the same hook (`use-plan-draft.ts`) as the plan's page.
+- Names for customer groups, areas and business activities come from the modules that own them, with
+  their own keys; without the key the ids show and cannot be changed.
+- Library reads every program to say where a piece is used (at most 50, a handful in practice).
+
 ## Plans on the pages of the store (build PR 1.4)
 
 - The facade gives storefront three reads (`application/page-programs-flow.ts`): `publicProgram`
@@ -140,6 +159,9 @@ condition evaluator is the first reader.
 
 ## Deferred
 
+- FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
+- FE-20261224-memberships-plan-rank-and-retire: rank, default and retire.
+- FE-20261224-memberships-pass-refund-window: a refund window for a pass.
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
 - FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
   built: design v5.2, phase 0).

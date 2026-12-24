@@ -10,7 +10,7 @@ import type {
   DeliveryCostTab,
   DeliveryCostTabCounts,
 } from '../domain/admin-delivery-cost-list';
-import type { DeliveryMethod } from '../domain/delivery-method';
+import type { DeliveryAttention, DeliveryMethod } from '../domain/delivery-method';
 import type { Fulfilment } from '../domain/order';
 import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
 import { costOverCapWhere, stageWhere } from './fulfilment-stage-where';
@@ -38,11 +38,16 @@ const SELECT = {
   fallbackOverCapAt: true,
   refundedInFull: true,
   shippingAmount: true,
+  shippingDiscountAmount: true,
   shippingTaxAmount: true,
   shippingTaxInclusive: true,
   totalAmount: true,
   refundedAmount: true,
   position: true,
+  courierBookedAt: true,
+  deliveryAttention: true,
+  // Only money that went back: a pending refund may still fail.
+  refunds: { where: { state: 'succeeded' }, select: { shippingGrossAmount: true } },
   order: { select: { accountId: true, currency: true, reference: true } },
 } as const;
 
@@ -118,8 +123,6 @@ function where(market: MarketContext, filter: DeliveryCostFilter) {
 function orderBy(sort: DeliveryCostSort) {
   const tie = { id: sort.direction };
   switch (sort.key) {
-    case 'buyer-paid':
-      return [{ shippingAmount: sort.direction }, tie];
     case 'fleet-price':
       return [{ deliveryQuoteAmount: sort.direction }, tie];
     case 'margin':
@@ -129,18 +132,28 @@ function orderBy(sort: DeliveryCostSort) {
   }
 }
 
-/** What the buyer paid for delivery, tax included (as the Shipments list reads it). */
-function shippingGross(row: {
+/**
+ * What the buyer paid for delivery, tax included: the delivery price less the free delivery (always
+ * the platform's money) and the delivery part of the refunds that succeeded.
+ */
+function buyerPaidOf(row: {
   shippingAmount: bigint;
   shippingTaxAmount: bigint | null;
   shippingTaxInclusive: boolean | null;
+  shippingDiscountAmount: bigint;
+  refunds: readonly { shippingGrossAmount: bigint }[];
 }): bigint {
-  return row.shippingTaxInclusive === false && row.shippingTaxAmount !== null
-    ? row.shippingAmount + row.shippingTaxAmount
-    : row.shippingAmount;
+  const price =
+    row.shippingTaxInclusive === false && row.shippingTaxAmount !== null
+      ? row.shippingAmount + row.shippingTaxAmount
+      : row.shippingAmount;
+  return row.refunds.reduce(
+    (paid, refund) => paid - refund.shippingGrossAmount,
+    price - row.shippingDiscountAmount,
+  );
 }
 
-/** The admin Delivery costs list over `ordering.seller_orders` and their orders. */
+/** The admin Delivery costs list over `ordering.seller_orders`, their orders and their refunds. */
 export class PrismaAdminDeliveryCostListReader implements AdminDeliveryCostListReader {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -205,9 +218,11 @@ export class PrismaAdminDeliveryCostListReader implements AdminDeliveryCostListR
         fleet: row.deliveryQuoteFleet,
         fleetPrice: { amount: row.deliveryQuoteAmount, currency },
         margin: { amount: row.deliveryMarginAmount, currency },
-        buyerPaid: { amount: shippingGross(row), currency },
+        buyerPaid: { amount: buyerPaidOf(row), currency },
         total: { amount: row.totalAmount, currency },
         refunded: { amount: row.refundedAmount, currency },
+        courierBooked: row.courierBookedAt !== null,
+        deliveryAttention: row.deliveryAttention as DeliveryAttention | null,
         costOverCap:
           row.fallbackOverCapAt !== null &&
           row.fulfilment !== 'delivered' &&

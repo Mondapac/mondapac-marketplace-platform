@@ -6,14 +6,17 @@ order placed before quotes were kept and an unpaid order have none). A super lis
 tabs, search, filters, sorts, paging by the Market's List paging setting, CSV/XLSX export and saved
 filters (list key `admin.ordering.delivery-costs`, shareable, generic lists routes).
 
-- **Ordering's side** (`ordering.seller_orders` only, over the paid-at partial index): the fleet
+- **Ordering's side** (`ordering.seller_orders` over the paid-at partial index, and the page's rows of
+  `ordering.refunds`): the fleet
   quoted, the fleet's price (`delivery_quote_amount`), the platform's margin
-  (`delivery_margin_amount`), what the buyer paid for delivery tax included, the stage and the open
+  (`delivery_margin_amount`), what the buyer paid for delivery (below), the stage and the open
   "Cost over cap" flag. Tabs: `all`, `cost-over-cap`, `in-progress` (not delivered, cancelled or
   refunded in full), `delivered`, `cancelled` (cancelled or refunded in full before shipping). Filters:
   `q` (seller order id, order id or the order reference), `search` (store or customer name),
   `deliveryMethod` (instant, same_day, scheduled), `fleet`, `sellerId`, `paidFrom`, `paidTo`. Sorts:
-  `paid`, `buyer-paid`, `fleet-price`, `margin`, ties by id.
+  `paid`, `fleet-price`, `margin`, ties by id. The sort by buyer paid was removed on 2026-12-24: the
+  amount is no longer one column. It comes back when the list reads from `reporting` (delivery cost
+  report, PR 2.3). A filter saved with it still opens, newest payment first.
 - **Shipping's side** (advisory, like the Shipments carrier progress): `shipping.deliveryCostsOf`
   (rule `shipping.carrier-delivery.view`, at most 100 ids, two reads in one read-only unit over
   `shipping.delivery_fallbacks` and `shipping.fleet_fees`) answers the fallback fleet, its price, what the
@@ -23,9 +26,22 @@ filters (list key `admin.ordering.delivery-costs`, shareable, generic lists rout
   still answers (owner decision 4 Dec, after the security review: the platform's margin needs the
   shipping key too). A sort by `fleet-price` or `margin` without the key falls back to newest
   payment first, so the order never shows hidden figures. No filter uses the shipping side.
-- **Net** = margin less absorbed less fleet fees, in the Market currency; negative means the
-  platform lost money on the delivery. Null while the shipping side is not available, and null when a fallback happened but what it
-  absorbed is unknown (a net there would look better than it may be).
+- **Buyer paid** = delivery price (`shipping_amount`, plus its tax when the tax is outside it) less free
+  delivery (`shipping_discount_amount`, always the platform's money) less the delivery part of the
+  refunds that **succeeded** (`refunds.shipping_gross_amount`). A pending refund is not taken off yet.
+- **Net** = buyer paid less the courier's cost, in the Market currency; negative means the platform lost
+  money on the delivery. Tax is included, so it is a gross margin before tax, not a profit. The
+  courier's cost is the booked price of the fallback fleet when there was one (even when it is cheaper
+  than the quote: the stored `difference` stops at zero, so it is not used), else the quote, plus the
+  fleet fees. A courier cancelled after it was booked costs its fees only. Later refunds and courier
+  changes change the net. `netStatus` says why a row has no net (never shown as zero):
+  - `waiting`: no courier booked yet, or the fleet cancelled and no other one has it;
+  - `not-counted`: cancelled or refunded in full before a courier was booked;
+  - `unknown`: the fallback's price could not be read, or the fleet never answered a booking or a cancel.
+  Both are null while the shipping side is not available. A courier counts as booked when
+  `courier_booked_at` is set, the parcel was picked up, or shipping holds a fallback booking.
+- **Not in Net yet:** delivery money credited to stores by mistake on courier orders before the seller
+  ledger fix. The delivery cost report takes it off the result (its PRs 1.2 and 1.3).
 - **Export:** `delivery-costs-<day>.csv|xlsx`, at most 10,000 rows, the selected rows (`ids`, at most
   200) or the list's own filter; fixed columns Order and Stage. A negative net is a CSV text cell that
   starts with a minus, so the export's formula guard writes it with a leading quote.

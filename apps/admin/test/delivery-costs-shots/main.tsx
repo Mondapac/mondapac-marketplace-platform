@@ -35,7 +35,8 @@ const delivery = (n: number, over: Record<string, unknown>) => ({
     overCap: false,
     feesPaid: null,
   },
-  net: money('150'),
+  net: money('255'),
+  netStatus: 'known',
   actions: ['view-order'],
   ...over,
 });
@@ -52,14 +53,15 @@ const over = (n: number, booked: string, absorbed: string, fees: string | null, 
       feesPaid: fees === null ? null : money(fees),
     },
     net: money(net),
+    netStatus: 'known',
   });
 const BY_TAB: Record<string, Record<string, unknown>[]> = {
-  'cost-over-cap': [over(1, '1700', '800', null, '-650'), over(2, '1500', '600', '200', '-650')],
+  'cost-over-cap': [over(1, '1700', '800', null, '-545'), over(2, '1500', '600', '200', '-545')],
   'in-progress': [
-    over(1, '1700', '800', null, '-650'),
-    over(2, '1500', '600', '200', '-650'),
+    over(1, '1700', '800', null, '-545'),
+    over(2, '1500', '600', '200', '-545'),
     delivery(3, { stage: 'ready' }),
-    delivery(4, { stage: 'to-prepare' }),
+    delivery(4, { stage: 'to-prepare', net: null, netStatus: 'waiting' }),
     delivery(5, { stage: 'shipped' }),
   ],
   delivered: [6, 7, 8].map((n) =>
@@ -73,10 +75,19 @@ const BY_TAB: Record<string, Record<string, unknown>[]> = {
         overCap: false,
         feesPaid: null,
       },
-      net: n === 7 ? money('0') : money('150'),
+      // The last one had free delivery.
+      buyerPaid: n === 8 ? money('0') : money('1155'),
+      net: n === 7 ? money('105') : n === 8 ? money('-900') : money('255'),
     }),
   ),
-  cancelled: [delivery(9, { stage: 'cancelled', margin: money('150') })],
+  cancelled: [
+    delivery(9, {
+      stage: 'cancelled',
+      buyerPaid: money('0'),
+      net: null,
+      netStatus: 'not-counted',
+    }),
+  ],
 };
 BY_TAB['all'] = Object.values(BY_TAB)
   .flat()
@@ -95,7 +106,9 @@ window.fetch = ((input: string) => {
     return Promise.resolve(new Response('{}', { status: 404 }));
   }
   const rows = (BY_TAB[url.searchParams.get('tab') ?? 'all'] ?? []).map((row) =>
-    unavailable ? { ...row, extra: null, net: null, fleetPrice: null, margin: null } : row,
+    unavailable
+      ? { ...row, extra: null, net: null, netStatus: null, fleetPrice: null, margin: null }
+      : row,
   );
   const body = {
     deliveryCosts: rows,

@@ -656,6 +656,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'memberships/admin/plans/pro/entitlements/catalog.photo-studio',
     'memberships/admin/plans/business/entitlements/catalog.photo-studio',
     'memberships/admin/overrides',
+    // A new membership program, off and without members (memberships, plan builder; protected key
+    // memberships.plan.draft).
+    'memberships/admin/programs',
     // A restore of an earlier AI Gateway setting (settings; protected key
     // settings.ai-gateway.manage; every restore asks a fresh two-step code).
     'settings/admin/ai-gateway/revert',
@@ -882,6 +885,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // access away) (memberships, M1; protected key memberships.plan.manage).
     'memberships/admin/sellers/:id/plan',
     'memberships/admin/overrides/:id/end',
+    // A plan added to a program, as a draft (memberships, plan builder; protected key
+    // memberships.plan.draft).
+    'memberships/admin/programs/:id/plans',
     // Acknowledge or resolve a security alert (security); the body carries the version seen.
     'security/admin/alerts/:id/acknowledge',
     'security/admin/alerts/:id/resolve',
@@ -1216,6 +1222,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // A plan's draft saved as a whole at the version seen; it reaches no member (memberships, plan
+    // builder; protected key memberships.plan.draft).
+    'memberships/admin/plans/:id/draft',
     // A slider's draft saved as a whole, and its name for admins (storefront).
     'storefront/admin/sliders/:id/draft',
     'storefront/admin/sliders/:id/name',
@@ -1390,6 +1399,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One seller's membership: plan, what it gets now and its open overrides (memberships, M1),
     // read again by the seller page card after a change.
     'memberships/admin/sellers/:id',
+    // One membership program with its plans and drafts, read again after a stale save
+    // (memberships, plan builder).
+    'memberships/admin/programs/:id',
     // One AI evaluation run of the Market, with its capabilities and samples (settings).
     'settings/admin/ai-models/evaluations/:id',
     // One held edit of a live Offer with its live values, a seller's review standing and flags
@@ -3127,7 +3139,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     shippedTo: ISO_INSTANT,
   },
   'ordering/admin/delivery-costs': {
-    sort: /^(paid|buyer-paid|fleet-price|margin)$/,
+    sort: /^(paid|fleet-price|margin)$/,
     direction: /^(asc|desc)$/,
     tab: /^(all|cost-over-cap|in-progress|delivered|cancelled)$/,
     deliveryMethod: /^(instant|same_day|scheduled)$/,

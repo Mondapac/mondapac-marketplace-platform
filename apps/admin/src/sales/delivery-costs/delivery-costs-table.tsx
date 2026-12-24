@@ -16,7 +16,13 @@ import { FallbackId } from '../../orders/fallback-id.tsx';
 import { EmptyWord, MoneyCell, OrderLink, StoreCell, TimeCell } from '../cells.tsx';
 import { CustomerCell } from '../customer-cell.tsx';
 import { MONEY_COLUMNS, type OptionalColumn } from './delivery-costs-columns.ts';
-import { DELIVERY_METHODS, FLEETS, STAGES, type DeliveryCostRow } from './delivery-costs-types.ts';
+import {
+  DELIVERY_METHODS,
+  FLEETS,
+  NO_NET_STATUSES,
+  STAGES,
+  type DeliveryCostRow,
+} from './delivery-costs-types.ts';
 
 const STAGE_TONE: Record<string, BadgeTone> = {
   'awaiting-acceptance': 'attention',
@@ -63,6 +69,16 @@ function NetCell({
 }) {
   const t = useTranslations('delivery-costs');
   const locale = useLocale();
+  const reason = NO_NET_STATUSES.find((value) => value === row.netStatus);
+  if (available && row.net === null && reason !== undefined) {
+    return (
+      <EmptyWord>
+        <span className="whitespace-nowrap" title={t(`no-net-title.${reason}`)}>
+          {t(`no-net.${reason}`)}
+        </span>
+      </EmptyWord>
+    );
+  }
   if (!available || row.net === null) {
     return (
       <EmptyWord>
