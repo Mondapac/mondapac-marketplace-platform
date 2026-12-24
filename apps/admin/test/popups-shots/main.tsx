@@ -83,6 +83,7 @@ const LIST = (): PopupRow[] => [
   listRow(1, 'First order welcome', 'live', -22, 40, {
     offer: listOffer('$10 off', null),
     views: { shown: 4210, used: 286 },
+    attention: ['no-translation'],
   }),
   listRow(2, 'Free delivery weekend', 'scheduled', 4, 7, {
     format: 'top-bar',
@@ -278,6 +279,19 @@ const pictures = (): PopupDetail => {
   };
   return { ...base, draft: { ...draft, content: { ...draft.content!, image } } };
 };
+/** One designed picture that is the whole popup, with an offer; waiting for approval with a phone one. */
+const design = (waiting: boolean): PopupDetail => {
+  const base = withOffer(detail(waiting ? 'pending' : 'draft'), PLATFORM[0]!);
+  const picture = {
+    desktop: { ref: uuid(201) },
+    phone: waiting ? { ref: uuid(203) } : null,
+    description: 'Eid Mubarak. Fresh lamb, dates and sweets.',
+    linkPath: '/offers',
+  };
+  const none = { eyebrow: null, headline: null, body: null, ctaLabel: null, ctaPath: null };
+  const content = { ...base.draft!.content!, ...none, layout: 'picture' as const, picture };
+  return { ...base, draft: { ...base.draft!, content } };
+};
 /** The first page of the slide library, for the library window. */
 const library = () => ({
   items: Array.from({ length: 9 }, (_, n) => ({
@@ -461,10 +475,44 @@ const extended = (): PopupDetail => {
   };
 };
 
+// The Translations window (`#translated`): Persian half done, Arabic not started.
+const LANGUAGES = [
+  {
+    code: 'ar',
+    englishName: 'Arabic',
+    nativeName: 'العربية',
+    direction: 'rtl',
+    state: 'published',
+  },
+  { code: 'fa', englishName: 'Persian', nativeName: 'فارسی', direction: 'rtl', state: 'published' },
+];
+const PERSIAN: Readonly<Record<string, string>> = {
+  eyebrow: 'عید مبارک',
+  headline: 'ویژه‌های عید رسید',
+};
+const translated = (language: string) =>
+  [
+    ['eyebrow', 'Eid Mubarak'],
+    ['headline', 'Eid specials are here'],
+    ['body', 'Fresh lamb, dates and sweets, delivered to your door.'],
+    ['button', 'Shop offers'],
+    ['dismiss', 'Not now'],
+  ].map(([part, english]) => {
+    const text = language === 'fa' ? (PERSIAN[part!] ?? null) : null;
+    return {
+      key: `page.p-${row(3, '', 'live').id}.${part}`,
+      english,
+      status: text === null ? 'missing' : 'reviewed',
+      text,
+      version: text === null ? 0 : 1,
+      sensitive: false,
+    };
+  });
+
 const view = window.location.hash.slice(1);
 const REVIEWED = ['review', 'own', 'versions'];
 let links = 0;
-window.fetch = ((input: string) => {
+window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
   if (path.startsWith('lists/')) {
     return Promise.resolve(
@@ -489,8 +537,24 @@ window.fetch = ((input: string) => {
   }
   if (path === 'storefront/admin/popups/preview') {
     const url = `${window.location.origin}/popup-preview?token=t${(links += 1)}`;
-    const link = { url, expiresAt: '2026-12-24T10:10:00Z', offer: 'hidden' };
+    const { language } = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as {
+      language?: string;
+    };
+    const link = {
+      url: language === undefined ? url : `${url}&language=${language}`,
+      expiresAt: '2026-12-24T10:10:00Z',
+      offer: view === 'translated' ? 'live' : 'hidden',
+      languages: ['ar', 'fa'],
+      translation: language === undefined ? null : language === 'fa' ? 'some' : 'none',
+    };
     return Promise.resolve(new Response(JSON.stringify(link), { status: 201 }));
+  }
+  if (path === 'languages/admin/translation-list/languages') {
+    return Promise.resolve(new Response(JSON.stringify({ languages: LANGUAGES }), { status: 200 }));
+  }
+  if (path === 'languages/admin/translations') {
+    const rows = translated(new URLSearchParams(input.split('?')[1]).get('language') ?? '');
+    return Promise.resolve(new Response(JSON.stringify({ rows }), { status: 200 }));
   }
   if (path.endsWith('/popups/calendar')) {
     return Promise.resolve(new Response(JSON.stringify(CALENDAR()), { status: 200 }));
@@ -577,41 +641,46 @@ createRoot(document.getElementById('root')!).render(
                   ? where()
                   : view === 'pictures' || view === 'pictures-ready-only'
                     ? pictures()
-                    : view === 'unserved'
-                      ? unserved()
-                      : view === 'top-bar'
-                        ? topBar()
-                        : view === 'extended'
-                          ? extended()
-                          : view === 'performance'
-                            ? live()
-                            : view === 'blocked'
-                              ? {
-                                  ...detail('draft'),
-                                  blockedFields: ['content.headline', 'content.ctaLabel'],
-                                }
-                              : LINKED[view] !== undefined
-                                ? withOffer(
-                                    detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                                    LINKED[view],
-                                  )
-                                : detail(
-                                    view === 'draft' ||
-                                      view.startsWith('order') ||
-                                      view === 'offer-off'
-                                      ? 'draft'
-                                      : 'pending',
-                                  )
+                    : view === 'design' || view === 'design-review'
+                      ? design(view === 'design-review')
+                      : view === 'unserved'
+                        ? unserved()
+                        : view === 'top-bar'
+                          ? topBar()
+                          : view === 'extended'
+                            ? extended()
+                            : view === 'performance'
+                              ? live()
+                              : view === 'translated'
+                                ? { ...live(), attention: ['no-translation'] }
+                                : view === 'blocked'
+                                  ? {
+                                      ...detail('draft'),
+                                      blockedFields: ['content.headline', 'content.ctaLabel'],
+                                    }
+                                  : LINKED[view] !== undefined
+                                    ? withOffer(
+                                        detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                                        LINKED[view],
+                                      )
+                                    : detail(
+                                        view === 'draft' ||
+                                          view.startsWith('order') ||
+                                          view === 'offer-off'
+                                          ? 'draft'
+                                          : 'pending',
+                                      )
             }
             gates={gates}
             csrfToken="tok"
             zone="Australia/Brisbane"
+            canTranslate
             pictures={{
               marketId: 'AU',
               browse: view !== 'pictures-ready-only',
               upload: view !== 'pictures-ready-only',
             }}
-            startReview={view === 'review' || view === 'own' || view === 'offer-approve'}
+            startReview={['review', 'own', 'offer-approve', 'design-review'].includes(view)}
           />
         )}
       </main>

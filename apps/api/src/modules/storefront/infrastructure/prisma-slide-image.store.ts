@@ -5,6 +5,8 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type {
   ListedSlideImage,
   NewSlideImage,
+  SlideImageFacts,
+  SlideImageShape,
   SlideImageStore,
   StoredSlideRendition,
 } from '../application/ports/slide-image.store';
@@ -32,6 +34,8 @@ export class PrismaSlideImageStore implements SlideImageStore {
         hasMobile: image.hasMobile,
         pixelWidth: image.width,
         pixelHeight: image.height,
+        popupWidth: image.popup?.width ?? null,
+        popupHeight: image.popup?.height ?? null,
         byteSize: image.uploadedBytes,
         createdAt: toDate(image.createdAt),
       },
@@ -55,29 +59,61 @@ export class PrismaSlideImageStore implements SlideImageStore {
   async existing(
     market: MarketContext,
     ids: readonly string[],
-  ): Promise<ReadonlyMap<string, { readonly hasMobile: boolean }>> {
+  ): Promise<ReadonlyMap<string, SlideImageFacts>> {
     if (ids.length === 0) return new Map();
     const rows = await this.prisma.tx(market).storefrontSlideImage.findMany({
       where: { marketId: market.marketId, id: { in: [...ids] } },
-      select: { id: true, hasMobile: true },
+      select: { id: true, hasMobile: true, popupWidth: true, popupHeight: true },
     });
-    return new Map(rows.map((row) => [row.id, { hasMobile: row.hasMobile }]));
+    return new Map(
+      rows.map(({ id, hasMobile, popupWidth, popupHeight }) => [
+        id,
+        {
+          hasMobile,
+          popup:
+            popupWidth === null || popupHeight === null
+              ? null
+              : { width: popupWidth, height: popupHeight },
+        },
+      ]),
+    );
   }
 
   /** Ids are UUID v7, so their order is the order of upload and the primary key serves the read. */
   async list(
     market: MarketContext,
-    { before, limit }: { readonly before: Id<'SlideImage'> | null; readonly limit: number },
+    {
+      before,
+      limit,
+      shape,
+    }: {
+      readonly before: Id<'SlideImage'> | null;
+      readonly limit: number;
+      readonly shape: SlideImageShape | null;
+    },
   ): Promise<readonly ListedSlideImage[]> {
     const rows = await this.prisma.tx(market).storefrontSlideImage.findMany({
-      where: { marketId: market.marketId, ...(before === null ? {} : { id: { lt: before } }) },
+      where: {
+        marketId: market.marketId,
+        ...(before === null ? {} : { id: { lt: before } }),
+        ...(shape === 'mobile' ? { hasMobile: true } : {}),
+        ...(shape === 'popup' ? { popupWidth: { not: null } } : {}),
+      },
       orderBy: { id: 'desc' },
       take: limit,
-      select: { id: true, hasMobile: true, pixelWidth: true, pixelHeight: true, createdAt: true },
+      select: {
+        id: true,
+        hasMobile: true,
+        popupWidth: true,
+        pixelWidth: true,
+        pixelHeight: true,
+        createdAt: true,
+      },
     });
     return rows.map((row) => ({
       id: row.id as Id<'SlideImage'>,
       hasMobile: row.hasMobile,
+      hasPopup: row.popupWidth !== null,
       width: row.pixelWidth,
       height: row.pixelHeight,
       createdAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),

@@ -4,6 +4,7 @@ import {
   UNSERVED_PAGE_SCOPES,
   readContent,
   readTargeting,
+  type PopupContent,
   type PopupDevices,
   type PopupOfferRef,
   type PopupPage,
@@ -28,6 +29,7 @@ import {
   type LiveOffer,
   type PopupOfferAnswers,
 } from './popup-offer-flow';
+import { untranslatedPopups } from './popup-translation-flow';
 import type { PopupRecord, PopupVersionRecord } from './ports/popup.repository';
 import type { PopupSpanCounts } from './ports/popup-stats';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -87,6 +89,8 @@ interface Stored {
   readonly offer: PopupOfferRef | null;
   /** The live version with its offer, for the `offer-*` reasons; null: no offer, or not {@link active}. */
   readonly liveOffer: LiveOffer | null;
+  /** The words buyers read, for `no-translation`; null: not {@link active}. */
+  readonly liveContent: PopupContent | null;
   /** The shown version is the live one of a popup not archived and not over. */
   readonly active: boolean;
 }
@@ -285,7 +289,8 @@ export async function readPopupRows(
       return ok(
         popups.map((popup) => {
           const shown = versions.get(popup.liveVersionId ?? popup.draftVersionId ?? '') ?? null;
-          const offer = shown === null ? null : (readContent(shown.content)?.offer ?? null);
+          const content = shown === null ? null : readContent(shown.content);
+          const offer = content?.offer ?? null;
           const active = shown !== null && isActive(popup);
           return {
             popup,
@@ -294,6 +299,7 @@ export async function readPopupRows(
             targeting: shown === null ? null : readTargeting(shown.targeting),
             offer,
             liveOffer: active && offer !== null ? { ...shown, offer } : null,
+            liveContent: active ? content : null,
             active,
           };
         }),
@@ -309,7 +315,7 @@ export async function readPopupRows(
       ? []
       : [row.popup.id as string],
   );
-  const [targets, offers, counts] = await Promise.all([
+  const [targets, offers, counts, untranslated] = await Promise.all([
     readTargets(deps, context, stored),
     popupOfferAnswers(
       deps,
@@ -326,6 +332,13 @@ export async function readPopupRows(
             today,
           ),
         ),
+    untranslatedPopups(
+      deps,
+      context,
+      stored.flatMap(({ popup, liveContent }) =>
+        liveContent === null ? [] : [{ id: popup.id, content: liveContent }],
+      ),
+    ),
   ]);
   const whereOf = (page: PopupPage) => whereIn(targets, page);
   const rows = stored.map((row): PopupRow => {
@@ -341,6 +354,7 @@ export async function readPopupRows(
       ? [
           ...summary.attention,
           ...listReasons(row, summary.attention, where ?? [], offers, views, now),
+          ...(untranslated.has(row.popup.id) ? (['no-translation'] as const) : []),
         ]
       : [];
     return {

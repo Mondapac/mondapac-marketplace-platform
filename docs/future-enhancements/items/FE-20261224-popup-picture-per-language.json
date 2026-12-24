@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-picture-per-language",
+  "area": "storefront",
+  "title": "A popup picture for each language",
+  "desc": "Popup words are translated but the picture is one for every language, so words drawn inside it stay in the language it was made in. Let a version hold a picture per Published language, with its own description, and fall back to the main one.",
+  "src": "Popup upgrade PR 4.3",
+  "date": "2026-12-24",
+  "trig": "When popups use pictures with words in them",
+  "prio": "پایین",
+  "status": "موکول"
+}

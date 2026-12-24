@@ -2983,11 +2983,11 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
       ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
+      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1&shape=popup'],
       [
         'storefront/admin/popups/calendar',
         'from=2026-12-19T14%3A00%3A00.000Z&to=2027-01-02T14%3A00%3A00.000Z',
       ],
-      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(
@@ -3154,8 +3154,8 @@ describe('relay of the storefront mega menus', () => {
     expect((await read({ menuId: 'main' })).status).toBe(400);
   });
 
-  it('shows a library picture of this Market only, in the two small sizes the editors ask', async () => {
-    for (const size of ['desktop-small', 'mobile-small'] as const) {
+  it('shows a library picture of this Market only, in the sizes the editors ask', async () => {
+    for (const size of ['desktop-small', 'mobile-small', 'popup-small', 'popup'] as const) {
       // The address the slider editor builds after a reload, when nothing is just uploaded.
       const picture = pictureUrlOf(id, new Map(), 'AU', size).replace(/^\/api\//u, '');
       expect(await send('GET', picture)).toEqual({

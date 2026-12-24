@@ -350,6 +350,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-info-page-texts',
       // Mega menu PR 1.3: a published menu's texts go to translation.
       'storefront.sync-mega-menu-texts',
+      // Popup upgrade PR 4.3: a popup's words go to translation.
+      'storefront.sync-popup-texts',
       // Showcases phase 2: a showcase's own titles go to translation.
       'storefront.sync-showcase-texts',
       // Menus PR 2.2: the labels of the left and Browse menus go to translation.

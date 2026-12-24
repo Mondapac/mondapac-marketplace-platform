@@ -3,6 +3,8 @@ import type { ImageFormat } from '../../../../platform/images/image-pipeline';
 import type {
   ListedSlideImage,
   NewSlideImage,
+  SlideImageFacts,
+  SlideImageShape,
   SlideImageStore,
   StoredSlideRendition,
 } from '../ports/slide-image.store';
@@ -24,22 +26,33 @@ export class MemorySlideImageStore implements SlideImageStore {
   existing(
     market: MarketContext,
     ids: readonly string[],
-  ): Promise<ReadonlyMap<string, { readonly hasMobile: boolean }>> {
-    const found = new Map<string, { readonly hasMobile: boolean }>();
+  ): Promise<ReadonlyMap<string, SlideImageFacts>> {
+    const found = new Map<string, SlideImageFacts>();
     for (const id of ids) {
       const image = this.images.get(this.key(market, id));
-      if (image !== undefined) found.set(id, { hasMobile: image.hasMobile });
+      if (image !== undefined) {
+        found.set(id, { hasMobile: image.hasMobile, popup: image.popup ?? null });
+      }
     }
     return Promise.resolve(found);
   }
 
   list(
     market: MarketContext,
-    { before, limit }: { readonly before: Id<'SlideImage'> | null; readonly limit: number },
+    {
+      before,
+      limit,
+      shape,
+    }: {
+      readonly before: Id<'SlideImage'> | null;
+      readonly limit: number;
+      readonly shape: SlideImageShape | null;
+    },
   ): Promise<readonly ListedSlideImage[]> {
     const own = [...this.images.entries()]
       .filter(([key, { id }]) => key === this.key(market, id) && (before === null || id < before))
-      .map(([, image]) => image)
+      .map(([, image]) => ({ ...image, hasPopup: (image.popup ?? null) !== null }))
+      .filter((image) => shape === null || (shape === 'popup' ? image.hasPopup : image.hasMobile))
       .sort((a, b) => (a.id < b.id ? 1 : -1));
     return Promise.resolve(own.slice(0, limit));
   }

@@ -8,6 +8,7 @@ import {
   parseDraft,
   parseNewPopup,
   parsePopupAsk,
+  picturesOf,
   prioritiesBeside,
   readContent,
   servedOrder,
@@ -191,6 +192,91 @@ describe('popup draft', () => {
     }
   });
 
+  describe('the picture-only layout', () => {
+    const PHONE = '00000000-0000-4000-8000-0000000000f2';
+    const picture = {
+      desktop: { ref: CATEGORY },
+      phone: { ref: PHONE },
+      description: 'Summer fruit week. 20% off fresh fruit.',
+      linkPath: '/c/fruit',
+    };
+    const only = (value: unknown, extra = {}) =>
+      draft({ content: { layout: 'picture', offer: null, picture: value, ...extra } });
+
+    it('keeps the picture, its words and its link, and has no card texts', () => {
+      const parsed = parseDraft(only(picture, { dismissLabel: 'Not now' }), 'modal');
+      if (!parsed.ok) throw new Error('refused');
+      const { content } = parsed.value;
+      expect(content).toMatchObject({
+        layout: 'picture',
+        headline: null,
+        ctaLabel: null,
+        ctaPath: null,
+        dismissLabel: 'Not now',
+        image: null,
+        picture,
+      });
+      expect(storedContent(content)).toEqual({
+        layout: 'picture',
+        dismissLabel: 'Not now',
+        picture,
+      });
+      expect(readContent(storedContent(content))).toEqual(content);
+      expect(picturesOf(content)).toEqual([
+        { path: 'content.picture.desktop.ref', ref: CATEGORY, shape: 'popup' },
+        { path: 'content.picture.phone.ref', ref: PHONE, shape: 'mobile' },
+      ]);
+    });
+
+    it('needs only the picture and its description', () => {
+      const parsed = parseNewPopup(
+        only({ desktop: { ref: CATEGORY }, description: 'x'.repeat(250) }),
+      );
+      if (!parsed.ok) throw new Error('refused');
+      expect(parsed.value.content.picture).toMatchObject({ phone: null, linkPath: null });
+      const stored = storedContent(parsed.value.content);
+      expect(Object.keys(stored.picture as object)).toEqual(['desktop', 'description']);
+      expect(readContent(stored)).toEqual(parsed.value.content);
+    });
+
+    it.each([
+      [undefined, {}, 'content.picture:required'],
+      [{ ...picture, desktop: undefined }, {}, 'content.picture.desktop:required'],
+      [{ ...picture, desktop: {} }, {}, 'content.picture.desktop.ref:required'],
+      [{ ...picture, description: ' ' }, {}, 'content.picture.description:required'],
+      [{ ...picture, description: 'x'.repeat(251) }, {}, 'content.picture.description:length'],
+      [{ ...picture, linkPath: '/cart' }, {}, 'content.picture.linkPath:path'],
+      [{ ...picture, colour: 'red' }, {}, 'content.picture.colour:unknown-field'],
+      [picture, { headline: 'Hi' }, 'content.headline:not-allowed-here'],
+      [picture, { ctaPath: '/' }, 'content.ctaPath:not-allowed-here'],
+      [picture, { layout: 'poster' }, 'content.layout:enum'],
+      [
+        picture,
+        { layout: 'card', headline: 'Hi', ctaLabel: 'Go', ctaPath: '/' },
+        'content.picture:not-allowed-here',
+      ],
+    ])('refuses %j with %j', (value, extra, expected) => {
+      expect(problemsOf(only(value, extra))).toEqual([expected]);
+    });
+
+    it('is a popup window only, and a change names what it goes without', () => {
+      expect(problemsOf({ ...only(picture), format: 'top-bar' })).toEqual([
+        'content.layout:not-allowed-here',
+      ]);
+      expect(problemsOf(only({ desktop: picture.desktop, description: 'Fruit' }), 'modal')).toEqual(
+        ['content.picture.phone:required', 'content.picture.linkPath:required'],
+      );
+      expect(problemsOf(only({ ...picture, phone: null, linkPath: null }), 'modal')).toEqual([]);
+    });
+
+    it('reads a popup stored before the layouts as a card and stores a card as before', () => {
+      const stored = { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/' };
+      const content = readContent(stored);
+      expect(content).toMatchObject({ layout: 'card', picture: null });
+      expect(content === null ? null : storedContent(content)).toEqual(stored);
+    });
+  });
+
   it('aligns the text of a top bar, and only of a top bar', () => {
     const bar = (alignment?: unknown) =>
       draft({ format: 'top-bar', content: { ...draft().content, offer: null, alignment } });
@@ -324,6 +410,18 @@ describe('popup ask', () => {
     expect(parsePopupAsk({ page: 'home', device: 'tablet' }).ok).toBe(false);
     expect(parsePopupAsk({ page: 'home', device: 'mobile', other: '1' }).ok).toBe(false);
   });
+
+  it('reads the language the buyer reads the site in', () => {
+    const languageOf = (language?: unknown) => {
+      const parsed = parsePopupAsk({ page: 'home', device: 'mobile', language });
+      return parsed.ok ? parsed.value.language : parsed.problems;
+    };
+    expect(languageOf()).toBeNull();
+    expect(languageOf('fa')).toBe('fa');
+    for (const bad of ['', 'FA', 'fa-IR', 'fa,ar', 7, ['fa']]) {
+      expect(languageOf(bad)).toEqual([{ path: 'language', code: 'format' }]);
+    }
+  });
 });
 
 describe('popup targeting', () => {
@@ -338,6 +436,7 @@ describe('popup targeting', () => {
     page: { kind: 'home', id: null },
     device: 'desktop',
     area: null,
+    language: null,
     ...overrides,
   });
 
