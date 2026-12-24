@@ -215,6 +215,18 @@ describe('the Translations tab', () => {
     ]);
   });
 
+  it('saves the page from inside the panel, which covers the Save bar on a phone', async () => {
+    serve({ [`PUT ${PAGE}`]: savedPage() });
+    mount(detail());
+    press('Edit Persian');
+    const dialog = screen.getByRole('dialog', { name: /Persian/ });
+    expect(within(dialog).queryByRole('button', { name: 'Save changes' })).toBeNull();
+    type(field('Persian'), 'خرما');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toMatchObject({ texts: [{ locale: 'fa', summary: 'خرما' }] });
+  });
+
   it('goes on to the next missing language, round to the first', () => {
     mount(detail({ texts: [text('ar', 'صانع التمور')] }));
     press('Add Turkish');
