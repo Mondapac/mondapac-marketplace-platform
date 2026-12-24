@@ -93,14 +93,17 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
     hours: StoreHours,
     refuse = false,
   ): Promise<boolean> {
-    const result = await persistence.unitOfWork.run(market, async () => {
-      const claimed = await store.claim(market, sellerId, { expectedVersion, by, at: AT });
-      if (!claimed) return { ok: false as const, error: { code: 'stale' as const } };
-      await store.replace(market, sellerId, hours);
-      return refuse
-        ? { ok: false as const, error: { code: 'refused' as const } }
-        : { ok: true as const, value: null };
-    });
+    const result = await persistence.unitOfWork.run<null, { readonly code: string }>(
+      market,
+      async () => {
+        const claimed = await store.claim(market, sellerId, { expectedVersion, by, at: AT });
+        if (!claimed) return { ok: false as const, error: { code: 'stale' as const } };
+        await store.replace(market, sellerId, hours);
+        return refuse
+          ? { ok: false as const, error: { code: 'refused' as const } }
+          : { ok: true as const, value: null };
+      },
+    );
     return result.ok;
   }
 
