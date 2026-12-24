@@ -146,5 +146,10 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
 - FE-20261224-marketing-slide-offer-state: a slide that follows an offer is judged without the offer.
 - FE-20261224-marketing-campaign-dates-in-editors: the popup, slider and showcase editors do not say
-  yet that a campaign decides. Do it before `marketing.campaignDisplay` is switched on.
+  yet that a campaign decides, and the page of an ended campaign still shows Live beside content that
+  buyers no longer see. Do it before `marketing.campaignDisplay` is switched on.
+- When the campaigns' times cannot be read (only with the switch on), every popup, slide and showcase
+  of that answer is hidden, also those in no campaign and the fallback slide, so the top of the home
+  page is empty until the next read. Before the switch goes on, connect an alert to the log line
+  `storefront.campaign-display.unavailable`.
 - The "running campaigns" line of the Analytics marketing cards comes with the cards themselves.

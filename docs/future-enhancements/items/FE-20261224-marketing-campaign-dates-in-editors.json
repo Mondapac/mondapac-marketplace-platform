@@ -2,7 +2,7 @@
   "id": "FE-20261224-marketing-campaign-dates-in-editors",
   "area": "admin",
   "title": "Say in the popup, slider and showcase editors that a campaign decides when it shows",
-  "desc": "With the Market switch marketing.campaignDisplay on, a popup, slide or showcase of a planned campaign is hidden outside the campaign's time, but its own list and editor still say Live. Name the campaign and its dates there, and say when it is hidden.",
+  "desc": "With the Market switch marketing.campaignDisplay on, a popup, slide or showcase of a planned campaign is hidden outside the campaign's time, but its own list and editor still say Live. Name the campaign and its dates there, and say when it is hidden. Say the same on the page of an ended campaign, whose content rows still show Ready and Live. Also connect an alert to the log line storefront.campaign-display.unavailable.",
   "src": "Marketing PR 4.2 part 2; docs/modules/marketing/notes.md",
   "date": "2026-12-24",
   "trig": "Before marketing.campaignDisplay is switched on in a Market",
