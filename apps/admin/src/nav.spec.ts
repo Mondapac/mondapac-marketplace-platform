@@ -95,10 +95,11 @@ describe('admin nav: Inbox', () => {
   });
 
   it('opens Seller requests on the review tab of the sellers list, for sellers.seller.view', () => {
-    expect(ids(['sellers.seller.view']).slice(0, 4)).toEqual([
+    expect(ids(['sellers.seller.view']).slice(0, 5)).toEqual([
       'home',
       'work-queue',
       'seller-requests',
+      'analytics-sellers',
       'sellers',
     ]);
     expect(adminNav.items.find((item) => item.id === 'seller-requests')).toMatchObject({
@@ -230,7 +231,9 @@ describe('admin nav: daily work only', () => {
       'price-holds',
       'system-requests',
       'analytics-sales',
+      'analytics-orders',
       'analytics-delivery-costs',
+      'analytics-sellers',
       'analytics-catalogue',
       'analytics-customers',
       'analytics-marketing',
