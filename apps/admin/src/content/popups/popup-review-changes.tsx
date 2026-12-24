@@ -114,7 +114,7 @@ export function PopupReviewChanges({
     withOffer: t('ends-with-offer'),
   };
   // A picture-only popup's form calls the text that closes it by another name.
-  const nameOf = (field: ChangeField): string =>
+  const labelOf = (field: ChangeField): string =>
     field === 'dismissLabel' && draft.content?.layout === 'picture'
       ? te('not-now')
       : t(`field.${field}`);
@@ -132,7 +132,7 @@ export function PopupReviewChanges({
         <dl className="m-0 divide-y divide-line rounded-md border border-line text-sm">
           {changes.map(({ field, before, after }) => (
             <div key={field} className="flex min-w-0 flex-col gap-1 px-3 py-2">
-              <dt className="font-medium text-fg">{nameOf(field)}</dt>
+              <dt className="font-medium text-fg">{labelOf(field)}</dt>
               {live === null ? (
                 <Side value={after} empty={t('empty')} />
               ) : (

@@ -4833,8 +4833,13 @@ function pageRouteOf(method: string, path: readonly string[]): string | undefine
   });
 }
 
-/** The small sizes the editors show, and the whole picture of a popup, which its approver reads. */
-const LIBRARY_SIZES: readonly string[] = ['desktop-small', 'mobile-small', 'popup-small', 'popup'];
+/** The sizes the editors show, and the whole picture of a popup, which its approver reads. */
+const LIBRARY_PICTURE_SIZES: ReadonlySet<string> = new Set([
+  'desktop-small',
+  'mobile-small',
+  'popup-small',
+  'popup',
+]);
 
 /** A picture of the slide library as buyers get it: only of the Market of this host. */
 const isLibraryPicture = (path: readonly string[], marketId: string): boolean =>
@@ -4843,7 +4848,7 @@ const isLibraryPicture = (path: readonly string[], marketId: string): boolean =>
   path[1] === 'slide-images' &&
   path[2] === marketId &&
   UUID.test(path[3] ?? '') &&
-  LIBRARY_SIZES.includes(path[4] ?? '');
+  LIBRARY_PICTURE_SIZES.has(path[4] ?? '');
 
 function isAllowed(method: string, path: readonly string[], marketId: string): boolean {
   if (ALLOWED[method]?.has(path.join('/')) === true) return true;

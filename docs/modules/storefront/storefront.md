@@ -664,6 +664,10 @@ Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API cha
   kept (`/c/<slug>`, `/p/<id>`; the site adds the product's name), and the kind is read back from it.
   Pages come from `GET storefront/admin/link-pages`, which asks `storefront.mega-menu.edit`: a popup
   editor without that key types the address (`FE-20261223-popup-button-pages-key`).
+- Deferred from the design review: a hint to choose "Other address" for an editor without that key
+  (`FE-20261224-popup-button-no-key-hint`), keeping each button kind's path while editing
+  (`FE-20261224-popup-button-keep-path`), and one counter shared by the page pickers
+  (`FE-20261224-popup-pages-shared-counter`).
 
 ## Popup upgrade PR 3.4: the Order card and an end that follows the offer (24 Dec 2026)
 
