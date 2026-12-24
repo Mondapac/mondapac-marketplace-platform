@@ -387,7 +387,7 @@ describe('Delivery costs list', () => {
     const panel = await screen.findByRole('dialog', { name: 'Filter' });
     const fields = within(within(panel).getByLabelText('Field')).getAllByRole('option');
     expect(fields.map((option) => option.textContent)).toEqual(
-      expect.not.arrayContaining(['Courier', 'Courier cost']),
+      expect.not.arrayContaining(['Cost status']),
     );
     fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
@@ -508,6 +508,11 @@ describe('Delivery costs list', () => {
     ]);
     fireEvent.change(within(panel).getByLabelText('Field'), { target: { value: 'paid' } });
     fireEvent.change(within(panel).getByLabelText('Value'), { target: { value: '..' } });
+    const asked = urls().length;
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply' }));
+    // A range with no day is not applied, and the panel stays open for it.
+    expect(within(panel).getByLabelText<HTMLInputElement>('First day').validity.valid).toBe(false);
+    expect(urls()).toHaveLength(asked);
     fireEvent.change(within(panel).getByLabelText('First day'), {
       target: { value: '2025-10-05' },
     });

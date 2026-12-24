@@ -26364,7 +26364,7 @@
     "costs-denied": "These deliveries are chosen by their cost, and that needs access to delivery costs.",
     "costs-denied-action": "Show without cost filters",
     "history-from": "The list is complete from {day}. Deliveries paid before that are still missing.",
-    "history-not-started": "Some deliveries are missing until this is done.",
+    "history-not-started": "Some deliveries are not in the list yet. They are being added now.",
     "sorted": "Sorted by {field}: {order}",
     "sorted-newest": "Newest first",
     "match": "{count, plural, one {# delivery matches} other {# deliveries match}}",
@@ -26383,7 +26383,7 @@
         "fleet": "Fleet quoted",
         "state": "State",
         "freeDelivery": "Free delivery",
-        "costStatus": "Courier cost",
+        "costStatus": "Cost status",
         "paid": "Paid"
       },
       "custom-range": "Custom range",

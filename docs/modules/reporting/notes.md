@@ -295,7 +295,7 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - **`states`** was added to the body: the region codes of the Market's address settings, for the state
   filter, so the panel names no country's states.
 - **Without the costs key** (`canSeeCosts`): the cost columns, the tab Loss, the filters Courier and
-  Courier cost, and the cost sorts are not offered. A link or a shared saved filter that needs them
+  Cost status, and the cost sorts are not offered. A link or a shared saved filter that needs them
   makes no request (the API would answer 403): the list says so and offers itself without them.
 - **Paid** is in Market days, as in the report, so a link and its figure agree. The times in the rows
   stay in the viewer's zone. A custom range works on the list and in a link, not in a saved filter

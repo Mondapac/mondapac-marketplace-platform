@@ -28,7 +28,7 @@ Since 2026-12-24 this list is the **Deliveries** tab of `/delivery-costs`; the o
   "Unknown" or "Not recorded". Zero free delivery, refund or fee reads "None". A result below zero has
   the badge Loss; an estimated cost says so.
 - **Filters**: delivery method, courier (booked, else quoted), fleet quoted, state, free delivery
-  reason, courier cost status and paid (a preset or a custom range). **Sorts**: paid, result, courier
+  reason, cost status and paid (a preset or a custom range). **Sorts**: paid, result, courier
   cost, buyer paid, fleet price, margin.
 - **Export** holds the order reference, then the columns on the page; with Courier cost it adds the cost
   status, which says why a cost is empty.

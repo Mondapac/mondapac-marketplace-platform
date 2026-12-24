@@ -57,6 +57,8 @@ export function PaidDaysControl({
                 value={day}
                 min={min}
                 max={max}
+                // One day is enough; with none the range would be dropped without a word.
+                required={key === 'from' && to === ''}
                 onChange={(event) =>
                   onChange(
                     key === 'from'
