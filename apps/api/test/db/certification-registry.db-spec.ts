@@ -614,6 +614,15 @@ describe.each(TEST_MARKETS)('certification registry in market %s (database)', (c
       ),
     ).toEqual([expect.objectContaining({ id: first })]);
     expect(await read(() => registry.issuer(other, first), other)).toBeNull();
+    // Only active issuers count, per type and Market; a type without one is not in the map.
+    const { typeId: empty } = await type();
+    expect(await read(() => registry.activeIssuerCounts(market, [typeId, empty]))).toEqual(
+      new Map([[typeId, 1]]),
+    );
+    expect(await read(() => registry.activeIssuerCounts(market, []))).toEqual(new Map());
+    expect(await read(() => registry.activeIssuerCounts(other, [typeId]), other)).toEqual(
+      new Map(),
+    );
   });
 
   it('counts approved certificates per issuer and lists their sellers by page', async () => {

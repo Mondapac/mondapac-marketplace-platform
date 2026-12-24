@@ -651,6 +651,12 @@ the reminder days of the revision it was approved under. The review checks are n
 seller. This PR is the API only: the admin screens are PR 1.2, the seller's pages PR 1.4, the
 checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".
 
+### Change log: issuer readiness (certificate structure upgrade PR 0.4, 2026-12-24)
+
+No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
+earlier. The admin types list counts active issuers and marks an active type without one; a seller
+sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
+
 ### Change log: starting list of issuers (2026-12-24)
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones

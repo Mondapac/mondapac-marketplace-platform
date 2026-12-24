@@ -19,7 +19,7 @@ import {
 } from '@mondapac/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { DocumentsCard, WITHDRAW_QUERY } from './documents-card.tsx';
 import { formatDay } from './format.ts';
@@ -108,6 +108,7 @@ export function CertificateForm({
   zone,
   limits,
   csrfToken,
+  suggestIssuer = false,
 }: {
   readonly detail: CertificateDetail;
   /** The type's form settings; absent when the type is no longer open (the form is read-only). */
@@ -117,6 +118,8 @@ export function CertificateForm({
   /** The Market's file limits (certificate options); absent from an older API. */
   readonly limits?: CertificateDocumentLimits | undefined;
   readonly csrfToken: string;
+  /** Open "My issuer isn't listed" at once ("Suggest an issuer" of the start dialog). */
+  readonly suggestIssuer?: boolean;
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -133,7 +136,15 @@ export function CertificateForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(
+    suggestIssuer &&
+      type?.requiresIssuerRegistry === true &&
+      detail.certificate.status !== 'draft-issuer-not-listed',
+  );
+  // Asked for once: a reload, a save or a return to this page does not open the dialog again.
+  useEffect(() => {
+    if (suggestIssuer) window.history.replaceState(null, '', window.location.pathname);
+  }, [suggestIssuer]);
   /** The answer to "Save and withdraw your submission?", while it is asked. */
   const [withdrawAsk, setWithdrawAsk] = useState<((yes: boolean) => void) | null>(null);
   const busy = useRef(false);

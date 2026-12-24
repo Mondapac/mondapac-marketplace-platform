@@ -1,9 +1,15 @@
 import { createHash } from 'node:crypto';
 import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
+import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { PrismaCertificationRegistryRepository } from '../../src/modules/certification/infrastructure/prisma-certification-registry.repository';
 import { PrismaOrphanDocumentFilesRepository } from '../../src/modules/certification/infrastructure/prisma-orphan-document-files.repository';
 import { PrismaSellerCertificateRepository } from '../../src/modules/certification/infrastructure/prisma-seller-certificate.repository';
+import { SubjectKeyRegistryCipher } from '../../src/modules/certification/infrastructure/subject-key-registry-cipher';
+import { PrismaSubjectKeyStore } from '../../src/platform/persistence/prisma-subject-key-store';
+import { LocalKeyWrapper } from '../../src/platform/subject-keys/local-key-wrapper';
+import { NodeSubjectKeyService } from '../../src/platform/subject-keys/node-subject-key-service';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -33,6 +39,7 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
   let sql: Client;
   let sellerSide: PrismaSellerCertificateRepository;
   let files: PrismaOrphanDocumentFilesRepository;
+  let cipher: SubjectKeyRegistryCipher;
 
   beforeAll(async () => {
     persistence = createPersistence();
@@ -40,6 +47,18 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
     await sql.connect();
     sellerSide = new PrismaSellerCertificateRepository(persistence.service);
     files = new PrismaOrphanDocumentFilesRepository(persistence.service);
+    const clock = new FixedClock(Temporal.Instant.from('2019-01-01T00:00:00Z'));
+    cipher = new SubjectKeyRegistryCipher(
+      new NodeSubjectKeyService(
+        new PrismaSubjectKeyStore(persistence.service, persistence.unitOfWork),
+        new LocalKeyWrapper({ nodeEnv: 'test', nodeEnvExplicit: true }),
+        clock,
+      ),
+      persistence.unitOfWork,
+      new PrismaCertificationRegistryRepository(persistence.service),
+      { next: <B extends string>() => uuid7() as Id<B> },
+      clock,
+    );
   });
   afterAll(async () => {
     await sql.end();
@@ -136,19 +155,11 @@ describe.each(TEST_MARKETS)('orphan certificate file query in market %s (databas
     return { sellerId, documentKey: keyOf(sellerId, documentId) };
   }
 
-  /** The Market's platform subject, created when no other spec has. */
-  async function platformSubject(m = market): Promise<string> {
-    await sql.query(
-      `INSERT INTO certification.platform_subjects (market_id, tenant_id, subject_id, created_at)
-       VALUES ($1, $2, $3, now()) ON CONFLICT (market_id) DO NOTHING`,
-      [m.marketId, m.tenantId, uuid7()],
-    );
-    const row = await sql.query<{ subject_id: string }>(
-      `SELECT subject_id FROM certification.platform_subjects WHERE market_id = $1`,
-      [m.marketId],
-    );
-    return row.rows[0]?.subject_id ?? '';
-  }
+  /**
+   * The Market's platform subject, through the code that makes it with its data key: the row is
+   * shared by every spec of the run, and a row without a key breaks the specs that seal under it.
+   */
+  const platformSubject = (m = market): Promise<Id> => cipher.platformSubject(m);
 
   const ask = (keys: readonly string[]) =>
     persistence.unitOfWork

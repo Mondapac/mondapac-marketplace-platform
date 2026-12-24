@@ -48,6 +48,7 @@ const detail = (over: Partial<TypeDetail['published']['content']> = {}): TypeDet
   },
   pendingRevision: null,
   pendingReactivation: null,
+  activeIssuers: 1,
 });
 const form = (type = detail()) => wrap(<TypeRevisionForm type={type} csrfToken="c" />);
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));

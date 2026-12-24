@@ -22,6 +22,21 @@ export const STATUS_TONE: Readonly<
   rejected: 'critical',
   withdrawn: 'neutral',
 };
+/**
+ * The status an admin reads: an active type that needs an issuer and has none is on, but no seller
+ * can send a certificate of it, so it says so instead of a plain "Active".
+ */
+export type ReadinessStatus = TypeStatus | 'active-no-issuer';
+export const readinessOf = (type: {
+  readonly status: TypeStatus;
+  readonly activeIssuers: number | null;
+}): ReadinessStatus =>
+  type.status === 'active' && type.activeIssuers === 0 ? 'active-no-issuer' : type.status;
+export const READINESS_TONE = { ...STATUS_TONE, 'active-no-issuer': 'attention' } as const;
+
+/** The issuers page, showing the issuers of one type only. */
+export const typeIssuersPath = (typeId: string): string => `/certificates/issuers?type=${typeId}`;
+
 export const API_ISSUERS = 'certification/admin/issuers';
 export const API_IMPACT_COUNT = 'catalog/admin/claim-terms/impact-count';
 export const API_NEW_OPTIONS = `${API_TYPES}/new-options`;
@@ -39,6 +54,8 @@ export interface TypeRow {
   readonly names: Readonly<Record<string, string>>;
   /** Which kinds of proposal wait for a second admin. */
   readonly pending: readonly string[];
+  /** The issuers a seller may choose now; null when the type needs no issuer. */
+  readonly activeIssuers: number | null;
 }
 
 export interface TypeList {
@@ -105,6 +122,8 @@ export interface TypeDetail {
   readonly pendingReactivation: TypeProposal | null;
   /** A proposed new type waiting for a second admin (FE-091). */
   readonly pendingCreation?: TypeProposal | null;
+  /** The issuers a seller may choose now; null when the type needs no issuer. */
+  readonly activeIssuers: number | null;
 }
 
 /** Answer of GET certification/admin/types/new-options. */

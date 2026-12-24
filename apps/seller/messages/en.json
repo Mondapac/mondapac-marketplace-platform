@@ -7334,7 +7334,10 @@
       "settings-certificates": {
         "title": "Certificates",
         "about": "The certificates you send to MondaPac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
-        "good": ["You don't need a certificate to submit your seller application."],
+        "good": [
+          "You don't need a certificate to submit your seller application.",
+          "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
         "related": []
       },
       "settings-certificates-certificateId": {
@@ -7496,6 +7499,12 @@
       "start": "Start",
       "open-it": "Open it",
       "all-open": "You already have a certificate of every type that is open. Open it from the list.",
+      "no-issuer": {
+        "title": "No issuer yet",
+        "body": "{count, plural, one {We haven't approved an issuer for this certificate yet. Tell us who issued yours.} other {We haven't approved an issuer for these certificates yet. Tell us who issued yours.}}",
+        "suggest": "Suggest an issuer",
+        "suggest-for": "Suggest an issuer for {type}"
+      },
       "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}, {expiry, select, yes {issue and expiry dates} other {issue date}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
       "needs-self": "Your own statement, with an optional note."
     },
@@ -7507,7 +7516,7 @@
       "issuer": {
         "label": "Issuer",
         "help": "Choose the body named on your certificate.",
-        "empty": "No issuers are available yet. We'll email you when you can add this certificate.",
+        "empty": "We haven't approved an issuer for this certificate yet.",
         "placeholder": "Choose an issuer"
       },
       "number": {
