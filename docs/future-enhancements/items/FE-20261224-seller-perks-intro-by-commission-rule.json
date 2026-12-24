@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-perks-intro-by-commission-rule",
+  "area": "seller",
+  "title": "Exclusive perks intro waits for the commission rule",
+  "desc": "The intro speaks of a lower commission before the API has said that the Market has such a rule. Where the rule is null, a member with only the earnings key reads the sentence for a moment and then 'nothing', and a member with the promotions key keeps reading it with no commission card on the page; so does a member without the earnings key. Name the commission only when its card is shown.",
+  "src": "PR 2312 (Reza)",
+  "date": "2026-12-24",
+  "trig": "Next PR that changes the Exclusive perks page, or before a Market without a commission rule opens",
+  "prio": "پایین",
+  "status": "موکول"
+}

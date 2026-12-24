@@ -850,3 +850,4 @@ only an admin starts them again). Nothing else here changes a promotion.
   commission only.
 - A star (pin) on the old Settings entry of one of the two pages is dropped, because the pin follows
   the menu entry and is kept in the browser. The member pins the page again.
+- Deferred: FE-20261224-seller-perks-intro-by-commission-rule, FE-20261224-seller-marketing-menu-icons.
