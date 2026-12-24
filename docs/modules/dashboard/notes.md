@@ -401,7 +401,7 @@ reporting's `marketplaceDeliveryCosts`, the totals of the delivery cost report f
 `freeDelivery` and `freeDeliveries`, `averageCost`, `notInResult` and `history` (not finished: older
 deliveries are still being added). `costsToCheck` is the row "Higher courier costs to check": the open
 deliveries whose replacement courier costs more than the cap, from ordering's `costOverCap` (the Cost
-over cap tab of the Delivery costs list), as they stand now whatever the period; null without
+over cap tab of the Deliveries list), as they stand now whatever the period; null without
 `ordering.order.view`, and `error` on its own when only it fails.
 
 The card (PR 2.2, `apps/admin/src/dashboard/delivery-costs-card.tsx`) sits beside Reviews and follows
@@ -567,10 +567,13 @@ without the keys. No new key: a tile shows with the key of its own figure.
   rule `permits`. `NavItem.paletteLabelKey`: the name in the palette ("Sales analytics").
 - `renderAnalyticsPage` (server) checks the session, reads the period of the address (`?period=`,
   `from`, `to`, as the dashboard) and starts the KPI read with only the page's `sections`;
-  `AnalyticsFrame` draws the title row, the period and Export (Sales only: the daily report, its three
+  `AnalyticsFrame` draws the title row, the period and Export (the daily report, Sales only: its three
   keys). The top bar and the browser tab say "Analytics / Sales".
 - The cards are the dashboard's own, exported from `kpis.tsx` and `kpi-phase2.tsx`. New here: Refunded
   (more is worse) and Sales by category with a table (`sales.tsx`).
+- Delivery costs (PR 6) is the delivery cost report, with its own read and its own Export, so it uses
+  `renderAnalyticsShell` (session, page rule, place in the shell, period) without the KPI frame.
+  `maySeeCard` asks the rule of one card. More: docs/modules/reporting/notes.md, "the report page".
 - One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
 - Deploy the API before the panel. With an older API the table says the change is not available.
 
@@ -592,7 +595,7 @@ the list's constants), drops any other value and a backwards range, and encodes 
 | Revenue chart, GMV and Orders measures: a day (pointer column, Enter on the focused chart, table row) | `/orders?from=<day>&to=<day>` |
 | Revenue chart action "View orders" | `/orders?from=&to=` |
 | Work queue: Failed customer payments | `/orders?status=cancelled` |
-| Delivery costs: "View report" | `/delivery-costs?tab=report&period=<preset>`, or `period=custom&from=&to=` (the Report tab, PR 2.1; `deliveryReportHref` in `kpi-range.ts`) |
+| Delivery costs: "View report" | `/analytics/delivery-costs?period=<preset>`, or `period=custom&from=&to=` (`analyticsHref`) |
 | Delivery costs: Higher courier costs to check (above 0) | `/delivery-costs?tab=cost-over-cap` |
 
 How it is built: `ShareBar` (packages/ui) takes `href` and `linkLabel` per part; a linked legend
