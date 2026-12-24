@@ -90,6 +90,9 @@ export function IssuerDetailView({
       {issuer.state === 'derecognised' ? (
         <Banner tone="attention">{t('derecognised-note')}</Banner>
       ) : null}
+      {issuer.state === 'proposed' && issuer.stateChangedByKind === 'seed' ? (
+        <Banner tone="attention">{t('seed-note')}</Banner>
+      ) : null}
       {issuer.state === 'proposed' ? <Banner tone="info">{t('name-note')}</Banner> : null}
       {issuer.pendingReactivation === null ? null : canEdit ? (
         <ProposalCard
