@@ -1,4 +1,4 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { marketDayOf } from '../domain/facts';
 import {
   cashbackOf,
@@ -22,6 +22,17 @@ import type {
 export interface OrderNetRevenueRecorderDependencies {
   readonly store: OrderNetRevenueStore;
   readonly zone: MarketZone;
+}
+
+/** What one write did to its orders' figures. */
+export interface OrdersRecorded {
+  readonly orders: number;
+  /** Orders that counted and now have another figure, or no longer count. */
+  readonly corrected: readonly Id<'Order'>[];
+  /** Orders that did not count and now do. */
+  readonly settled: number;
+  /** Orders that do not count after the write. */
+  readonly open: number;
 }
 
 /** The later of two reads of one owner: a slow worker never puts old figures back. */
@@ -51,7 +62,10 @@ export class OrderNetRevenueRecorder {
    * Records what the owners reported of the orders. Refuses, before writing, an order in another
    * currency than the Market's and figures that cannot be right (`RangeError`).
    */
-  async record(market: MarketContext, reads: readonly OrderNetRevenueRead[]): Promise<number> {
+  async record(
+    market: MarketContext,
+    reads: readonly OrderNetRevenueRead[],
+  ): Promise<OrdersRecorded> {
     const zone = this.deps.zone.zoneOf(market);
     const expected = this.deps.zone.currencyOf(market);
     const byOrder = new Map<string, OrderReads>();
@@ -80,8 +94,7 @@ export class OrderNetRevenueRecorder {
       });
       return { orderId, currency, paidAt, paidDay: marketDayOf(paidAt, zone) };
     });
-    await this.rebuild(market, orders, byOrder);
-    return orders.length;
+    return this.rebuild(market, orders, byOrder);
   }
 
   /** Adds the orders up again after a delivery cost of theirs was written in this unit. */
@@ -113,14 +126,15 @@ export class OrderNetRevenueRecorder {
     market: MarketContext,
     orders: readonly PaidOrder[],
     reads: ReadonlyMap<string, OrderReads> = new Map(),
-  ): Promise<void> {
-    if (orders.length === 0) return;
+  ): Promise<OrdersRecorded> {
+    if (orders.length === 0) return { orders: 0, corrected: [], settled: 0, open: 0 };
     const { store } = this.deps;
     const locked = await store.lock(market, orders);
-    const current = locked.map(({ order, reads: stored }) => {
+    const current = locked.map(({ order, reads: stored, figure: before }) => {
       const read = reads.get(order.orderId) ?? NO_READS;
       return {
         order,
+        before,
         reads: {
           goods: newer(stored.goods, read.goods),
           cashback: newer(stored.cashback, read.cashback),
@@ -135,25 +149,28 @@ export class OrderNetRevenueRecorder {
       current.map((row) => row.order.orderId),
     );
     const commissions = await store.commissions(market, sellerOrderIds);
-    for (const { order, reads: held } of current) {
+    const corrected: Id<'Order'>[] = [];
+    let settled = 0;
+    let open = 0;
+    for (const { order, before, reads: held } of current) {
       const recordedCommission = (held.goods?.value.sellerOrderIds ?? []).reduce(
         (total, id) => total + (commissions.get(id) ?? 0n),
         0n,
       );
-      await store.save(
-        market,
-        order.orderId,
-        held,
-        orderNetRevenueOf({
-          goods: held.goods?.value ?? null,
-          cashback: held.cashback?.value ?? null,
-          fees: held.fees?.value ?? null,
-          lostDisputes: held.lostDisputes?.value ?? null,
-          deliveries: deliveries.get(order.orderId) ?? [],
-          recordedCommission,
-        }),
-      );
+      const figure = orderNetRevenueOf({
+        goods: held.goods?.value ?? null,
+        cashback: held.cashback?.value ?? null,
+        fees: held.fees?.value ?? null,
+        lostDisputes: held.lostDisputes?.value ?? null,
+        deliveries: deliveries.get(order.orderId) ?? [],
+        recordedCommission,
+      });
+      await store.save(market, order.orderId, held, figure);
+      if (figure.status !== 'counted') open += 1;
+      else if (before.status !== 'counted') settled += 1;
+      if (before.status === 'counted' && figure.net !== before.net) corrected.push(order.orderId);
     }
+    return { orders: current.length, corrected, settled, open };
   }
 }
 
