@@ -15241,6 +15241,10 @@
         }
       },
       "memberships": {
+        "member": {
+          "export": "export the club members",
+          "grant": "give customers a plan"
+        },
         "plan": {
           "change": "change a membership plan, a seller's plan or a seller's override"
         }
