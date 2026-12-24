@@ -123,13 +123,18 @@ only: no buyer, address, order reference, carrier reference, tracking link or ra
 - `ORDERING_REPORTING_FACADE.deliveryReportFacts`: paid seller orders with a stored courier quote
   only (a pickup, an unpaid order and one from before quotes are absent). Price before its discount,
   discount (free delivery), delivery part of the SUCCEEDED refunds, quote, margin, quoted fleet,
-  stage, cancelled and first courier booked times. Buyer paid = price - discount - refunded.
+  stage, fulfilment, delivery attention, cancelled and first courier booked times. Buyer paid =
+  price - discount - refunded. Fulfilment and attention are there for the net: the report must use
+  the rule of the Delivery costs list (`deliveryNet`), or the two would differ on a delivery whose
+  courier cost is unknown, or that closed before pickup.
 - `SHIPPING_REPORTING_FACADE.deliveryReportCosts`: the live booking (fleet and progress), the
   fallback fleet with its booked price, the summed fleet fees. A fallback with a null price is an
   UNKNOWN cost, never zero and never the quote. The booked price is answered instead of the stored
   `difference`, which is never below zero and so hides a cheaper replacement.
 - `COMMISSION_PAYOUTS_REPORTING_FACADE.deliveryCredits`: the `shipping` and `refund-shipping` rows
   summed per seller order. Ask only for courier orders: the ledger cannot tell them from others.
+  Like the facade's other reads it takes 1 to 100 ids: an empty list is refused, not answered empty
+  as ordering and shipping do, so skip the call when a batch has no courier order.
 - For the worker (PR 1.3): `sellerOrdersChanged` does not see a seller order's own cancellation
   (`seller_orders.cancelled_at`; it reads the order's), nor `courier_booked_at`, a rebook or a fleet
   fee. The delivery reconcile needs its own change window or those events.

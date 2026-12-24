@@ -436,6 +436,8 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
         paidAt: facts[0]?.paidAt,
         deliveryMethod: 'instant',
         stage: facts[0]?.stage,
+        fulfilment: 'to-ship',
+        attention: null,
         cancelledAt: null,
         courierBookedAt: null,
         quoteId: quote.quoteId,
@@ -457,6 +459,17 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     });
     const [booked] = await factsOf([quoted.sellerOrderId]);
     expect(booked?.courierBookedAt?.epochMilliseconds).toBe(bookedAt.epochMilliseconds);
+
+    // A fleet that never answered: the report must be able to say that the cost is unknown.
+    await db.unitOfWork.run(market, async () => {
+      const order = await deps.orders.findById(market, quoted.orderId);
+      const part = order?.sellerOrders[0];
+      if (part === undefined) throw new Error('the seller order is not there');
+      const flagged = { ...part, deliveryAttention: 'carrier-unknown' as const };
+      return ok(await deps.orders.saveAttention(market, flagged));
+    });
+    const [quiet] = await factsOf([quoted.sellerOrderId]);
+    expect(quiet).toMatchObject({ attention: 'carrier-unknown', fulfilment: 'to-ship' });
 
     // Another Market's system actor never sees it.
     expect(await factsOf(asked, otherSystem())).toEqual([]);

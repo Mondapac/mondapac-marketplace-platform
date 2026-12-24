@@ -1,6 +1,8 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { DeliveryAttention } from '../domain/delivery-method';
 import type { ShipmentStage } from '../domain/fulfilment-stage';
+import type { Fulfilment } from '../domain/order';
 
 /** The most seller orders or refunds one facts call answers; more is refused. */
 export const MAX_REPORT_FACTS = 100;
@@ -119,6 +121,13 @@ export interface DeliveryReportFacts {
   readonly deliveryMethod: 'instant' | 'same_day' | 'scheduled';
   /** Where the seller order stands now, the shared rule of the admin lists. */
   readonly stage: ShipmentStage;
+  /** How far the parcel got; the stage of a cancelled or refunded one no longer says it. */
+  readonly fulfilment: Fulfilment;
+  /**
+   * Why an admin must look at the delivery; null when nothing is wrong. With `carrier-unknown` or
+   * `cancel-unknown` before pickup nobody can tell whether a courier is due, so the cost is UNKNOWN.
+   */
+  readonly attention: DeliveryAttention | null;
   readonly cancelledAt: Temporal.Instant | null;
   /** When shipping first confirmed a courier booking to ordering; null while there was none. */
   readonly courierBookedAt: Temporal.Instant | null;
