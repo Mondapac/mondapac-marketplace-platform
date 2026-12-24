@@ -2,6 +2,8 @@
 // docs/modules/storefront/slider.md). The document holds ids and the admin's own words only: names
 // and whether a link opens now are read beside it (use-slide-facts.ts).
 
+import { PAGE_READ_PERMISSION } from '../pages/page-types.ts';
+
 export const SLIDERS_PATH = '/content/sliders';
 export const SLIDERS_API_PATH = 'storefront/admin/sliders';
 /** The super list (PR 3.1): one view and page, the tab counts, the file and the saved filters. */
@@ -331,6 +333,8 @@ export interface SliderGates {
   readonly canPickStores: boolean;
   readonly canPickBrands: boolean;
   readonly canPickPromotions: boolean;
+  /** Preview page: it shows a page, so it needs the pages' read key too. */
+  readonly canPreviewPage: boolean;
 }
 export const sliderGatesOf = (keys: readonly string[]): SliderGates => ({
   canEdit: keys.includes(EDIT_PERMISSION),
@@ -339,4 +343,5 @@ export const sliderGatesOf = (keys: readonly string[]): SliderGates => ({
   canPickStores: keys.includes(SELLERS_PERMISSION),
   canPickBrands: keys.includes(BRANDS_PERMISSION),
   canPickPromotions: keys.includes(PROMOTIONS_PERMISSION),
+  canPreviewPage: keys.includes(PAGE_READ_PERMISSION),
 });

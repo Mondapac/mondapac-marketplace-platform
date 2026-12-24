@@ -16,6 +16,7 @@ const gates = {
   canPickStores: true,
   canPickBrands: true,
   canPickPromotions: true,
+  canPreviewPage: true,
 };
 /** The first slide follows the first order discount, held by the tax ruling (PR 1.5). */
 const OFFER_DOCUMENT = {

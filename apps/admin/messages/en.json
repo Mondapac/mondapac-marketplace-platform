@@ -4754,8 +4754,37 @@
         "desktop": "On a phone buyers swipe. A good choice for most sliders.",
         "everywhere": "Also on phones."
       },
+      "page-preview": {
+        "open": "Preview page",
+        "title": "Page preview of {name}",
+        "state-published": "{page}, as published, with version {n} of this slider",
+        "state-draft": "{page}, its draft, with version {n} of this slider",
+        "device": "Preview size",
+        "desktop": "Desktop",
+        "tablet": "Tablet",
+        "phone": "Phone",
+        "close": "Close",
+        "page": "Page",
+        "new-tab": "Open in new tab",
+        "new-tab-failed": "The new tab could not be opened. Allow pop-ups for this site, or try again.",
+        "one-use": "The real buyer site with your saved draft of this slider. Each preview link works once and for 15 minutes.",
+        "unsaved": "Changes you have not saved are not shown here. Save the draft, then open Preview page again. Preview slider shows them now.",
+        "loading": "Loading the preview",
+        "frame": "Preview of {page}, {size}",
+        "no-pages": "This slider is not on any page yet, so there is no page to preview. Open a page, choose Add module, then Slider.",
+        "none-open": "No page that holds this slider can be previewed.",
+        "to-pages": "Go to Pages",
+        "blocked": "No preview:",
+        "blocked-module-off": "{page}: the slider is switched off on this page.",
+        "blocked-page-kind": "{page}: this kind of page has no preview yet. Use Preview slider.",
+        "failed-unavailable": "The buyer site address is not set for this Market, so there is nothing to preview. Ask a developer to set it.",
+        "failed-not-available": "This page no longer shows the slider. Try again to read its pages again.",
+        "failed-other": "The preview could not be loaded. Try again in a moment.",
+        "retry": "Try again",
+        "no-frame": "This panel cannot show this Market's buyer site here. Use Open in new tab."
+      },
       "preview": {
-        "open": "Preview",
+        "open": "Preview slider",
         "title": "Preview of {name}",
         "close": "Close",
         "device": "Preview size",
@@ -28905,7 +28934,8 @@
           "The switch On site now of a slide acts at once, without Publish.",
           "A slide whose link buyers cannot open is hidden and its switch is locked. Use Fix link.",
           "A picture-only slide needs a description of every word in the picture.",
-          "Preview shows your draft on a computer, tablet or phone, with changes you have not saved. Show as on tells you what buyers get on another day."
+          "Preview slider shows your draft on a computer, tablet or phone, with changes you have not saved. Show as on tells you what buyers get on another day.",
+          "Preview page shows the buyer-site page that holds the slider, with your saved draft on it, before you publish."
         ],
         "related": [
           {

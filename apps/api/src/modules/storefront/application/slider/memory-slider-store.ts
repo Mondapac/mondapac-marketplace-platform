@@ -64,6 +64,18 @@ export class MemorySliderStore implements SliderStore {
       ),
     );
   }
+  placementsOf(market: MarketContext, id: SliderId, limit: number) {
+    const rows = [...this.placements].flatMap(([key, placed]) => {
+      const [marketId, pageId] = key.split('|');
+      return marketId !== market.marketId
+        ? []
+        : placed
+            .filter((row) => row.sliderId === id)
+            .map((row) => ({ ...row, pageId: pageId as Id<'StorefrontPage'> }));
+    });
+    const rank = (row: SliderPlacementRow) => (row.versionState === 'published' ? 0 : 1);
+    return Promise.resolve(rows.sort((a, b) => rank(a) - rank(b)).slice(0, limit));
+  }
   shownOnPages(market: MarketContext, ids: readonly SliderId[]) {
     const wanted = new Set<string>(ids);
     const shown = new Set<string>();

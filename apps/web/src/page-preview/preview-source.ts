@@ -14,7 +14,7 @@ import { isObject } from '../storefront/home-source.ts';
 const TOKEN = /^mpp1_[A-Za-z0-9_-]{43}$/u;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const NOTE_STATUSES = ['draft', 'scheduled', 'ended', 'paused', 'archived'] as const;
-const SLIDER_NOTE_STATUSES = ['draft', 'paused', 'empty'] as const;
+const SLIDER_NOTE_STATUSES = ['draft', 'paused', 'empty', 'changes', 'nothing'] as const;
 const PAGE_KINDS = new Set(['system', 'dynamic']);
 
 /** A well-formed preview token, or null. */
@@ -28,7 +28,11 @@ export interface PreviewNote {
   readonly shown: boolean;
 }
 
-/** A slider of the page buyers do not see now: never published, paused, or with no slide to show. */
+/**
+ * A slider of the page buyers do not see now: never published, paused, or with no slide to show.
+ * Of the slider whose editor opened the preview also: drawn with `changes` that are not published,
+ * drawn though `paused`, or `nothing` to show in the version it was opened for.
+ */
 export interface PreviewSliderNote {
   readonly id: string;
   readonly name: string;

@@ -3450,6 +3450,36 @@ describe('relay of the storefront sliders', () => {
   });
 });
 
+describe('relay of the slider editor, Preview page', () => {
+  const id = '01990000-0000-7000-8000-0000000000f1';
+  const ask = (method: string, path: string) =>
+    relay(
+      config,
+      new Request(`http://admin.localhost:3002/api/${path}`, {
+        method,
+        headers: {
+          ...sameOrigin,
+          host: 'admin.localhost:3002',
+          'content-type': 'application/json',
+          'x-csrf-token': 'c1',
+        },
+        ...(method === 'POST' ? { body: '{}' } : {}),
+      }),
+      path.split('/'),
+      upstreamOk(),
+    ).then((response) => response.status);
+
+  it('reads the pages of a slider and asks for a link, each by its own method and id only', async () => {
+    const base = `storefront/admin/sliders/${id}`;
+    expect(await ask('GET', `${base}/pages`)).toBe(200);
+    expect(await ask('POST', `${base}/page-preview`)).toBe(200);
+    expect(await ask('POST', `${base}/pages`)).toBe(404);
+    expect(await ask('GET', `${base}/page-preview`)).toBe(404);
+    expect(await ask('GET', 'storefront/admin/sliders/not-an-id/pages')).toBe(404);
+    expect(await ask('POST', 'storefront/admin/sliders/not-an-id/page-preview')).toBe(404);
+  });
+});
+
 describe('relay of the sliders super list (slider PR 3.1)', () => {
   const request = (path: string) =>
     new Request(`http://admin.localhost:3002/api/${path}`, {

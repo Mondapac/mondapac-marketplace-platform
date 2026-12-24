@@ -48,7 +48,7 @@ import { StaleAggregateError } from '../src/platform/unit-of-work/errors';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { FakeUnitOfWork } from './support/pricing-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The review of seller product revisions over HTTP (catalog design 4.2, 8.2, 8.3a): the real
@@ -106,6 +106,7 @@ it('maps every refusal code of the product review use cases to its exact status'
 
 describe('admin product revision review over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let products: Map<string, ProductState>;
   let revisions: Map<string, StoredRevision>;
@@ -148,14 +149,14 @@ describe('admin product revision review over HTTP (integration)', () => {
   });
 
   async function boot() {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       env: { LOG_LEVEL: 'info' },
       panelOrigins: true,
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(new FakeUnitOfWork())
           .overrideProvider(OUTBOX_WRITER)
@@ -549,17 +550,17 @@ describe('admin product revision review over HTTP (integration)', () => {
     offerFilters = [];
     history = [];
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('documents the three routes and their error codes in OpenAPI', async () => {
-    await boot();
-    await app.close();
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('docs', {
       env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
       panelOrigins: true,
-      override: (builder) => fakes.override(builder).overrideProvider(CLOCK).useValue(clock),
+      override: (builder) =>
+        fakes
+          .override(builder)
+          .overrideProvider(CLOCK)
+          .useValue(current(() => clock)),
     }));
     const document = (await http().get('/docs-json').expect(200)).body as {
       paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;

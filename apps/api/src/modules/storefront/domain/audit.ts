@@ -941,7 +941,24 @@ export const StorefrontPagePreviewStarted = defineAuditAction({
   },
 });
 
+/**
+ * An admin made a one-time link that shows a page with one saved version of a slider (Preview page
+ * in the slider's editor). No token and no text.
+ */
+export const StorefrontSliderPagePreviewStarted = defineAuditAction({
+  action: 'storefront.slider.page-preview',
+  targetType: SLIDER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    pageId: auditField.id(),
+    pageVersionNo: auditField.integer(),
+    version: auditField.integer(),
+    lifetimeSeconds: auditField.integer(),
+  },
+});
+
 export const STOREFRONT_AUDIT_ACTIONS = [
+  StorefrontSliderPagePreviewStarted,
   StorefrontBrandReferencesMoved,
   StorefrontPagePreviewStarted,
   StorefrontLayoutConverted,

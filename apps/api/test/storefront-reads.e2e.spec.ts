@@ -7,7 +7,7 @@ import { PublicCategoryTreeQuery } from '../src/modules/catalog/application/use-
 import { ListBestsellers } from '../src/modules/search/application/use-cases/list-bestsellers.use-case';
 import { ViewProductDetail } from '../src/modules/search/application/use-cases/view-product-detail.use-case';
 import { ListSpecials } from '../src/modules/search/application/use-cases/list-specials.use-case';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { TEST_MARKETS } from './support/test-config';
 
 // The storefront read routes over HTTP (storefront reads package): GET /catalog/categories and
@@ -88,6 +88,7 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
     ...FACTS,
   };
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let calls: Call[];
   const next: Record<string, unknown> = {};
   const get = (path: string, headers: Record<string, string> = {}) =>
@@ -185,7 +186,7 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
         },
       ],
     });
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get('stubbed', {
       override: (builder) =>
         builder
           .overrideProvider(PublicCategoryTreeQuery)
@@ -200,9 +201,7 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
           .useValue(stub('detail')),
     }));
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('answers the category tree to a visitor with no session, not cacheable', async () => {
     const response = await get('/catalog/categories', {
