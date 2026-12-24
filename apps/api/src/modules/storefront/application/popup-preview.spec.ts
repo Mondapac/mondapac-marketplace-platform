@@ -506,6 +506,41 @@ describe.each([
       expect((await follow(fresh)).headline).toBe('Welcome to Mondapac');
     });
 
+    it('shows the description of a picture-only popup in it', async () => {
+      const popup = { width: 1200, height: 900 };
+      await slideImages.insert(market, { id: PICTURE, hasMobile: false, popup } as never);
+      const picture = {
+        desktop: { ref: PICTURE },
+        phone: null,
+        description: 'Summer fruit week',
+        linkPath: null,
+      };
+      const content = { layout: 'picture', picture };
+      const made = await new CreateStorefrontPopup(gate, deps).execute(editor, {
+        ...draft(),
+        content,
+      });
+      if (!made.ok) throw new Error('not saved');
+      const ids = { popupId: made.value.id, versionId: made.value.draft!.id };
+      await new SyncPopupTexts(gate, deps).execute(testCallContext(market, 'system'), {
+        popupId: ids.popupId,
+      });
+      review(ids.popupId, 'description');
+      const started = await version(reader, { ...ids, language: 'fa' });
+      expect(started).toMatchObject({ ok: true, value: { translation: 'all' } });
+      expect((await follow(started)).picture?.description).toBe('fa description');
+      // Changed in the unsaved form: its translation is of the old one.
+      const changed = await form(editor, {
+        draft: draft(
+          {},
+          { content: { layout: 'picture', picture: { ...picture, description: 'New' } } },
+        ),
+        popupId: ids.popupId,
+        language: 'fa',
+      });
+      expect((await follow(changed)).picture?.description).toBe('New');
+    });
+
     it('refuses a language or a popup that is not one, and never spends less for it', async () => {
       for (const [over, path] of [
         [{ language: 'fa-IR' }, 'language'],

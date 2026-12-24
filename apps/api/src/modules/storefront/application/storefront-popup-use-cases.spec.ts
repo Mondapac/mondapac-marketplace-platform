@@ -2554,6 +2554,85 @@ describe.each([
       });
     });
 
+    it('carries the price facts of a special, with the price before and the tax', async () => {
+      const PRODUCT = id<'Product'>(0x9c).toString();
+      targets.add(market.marketId, 'product', PRODUCT);
+      offers.offers.set(PRODUCT, {
+        kind: 'price',
+        productName: 'Lamb shoulder',
+        price: money(1250n, 'AUD'),
+        was: money(1500n, 'AUD'),
+        from: true,
+        taxInclusive: false,
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+        live: true,
+      });
+      await live({
+        content: { ...body().content, offer: { kind: 'product-special', productId: PRODUCT } },
+      });
+      expect((await read('fa')).popup?.offer).toEqual({
+        kind: 'price',
+        price: { amount: '1250', currency: 'AUD' },
+        was: { amount: '1500', currency: 'AUD' },
+        from: true,
+        taxInclusive: false,
+        productName: 'Lamb shoulder',
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+      });
+    });
+
+    it('translates the description and "Not now" of a picture-only popup, to the buyer', async () => {
+      const whole = id<'SlideImage'>(0x92).toString();
+      const size = { width: 1200, height: 900 };
+      await slideImages.insert(market, { id: whole, hasMobile: false, popup: size } as never);
+      const popup = await live({
+        content: {
+          layout: 'picture',
+          picture: {
+            desktop: { ref: whole },
+            phone: null,
+            description: 'Summer fruit week',
+            linkPath: '/offers',
+          },
+          dismissLabel: 'Not now',
+        },
+      });
+      await value(sync(popup.id));
+      const key = (part: string) => `page.p-${popup.id}.${part}`;
+      expect(translations.english()).toEqual({
+        [key('description')]: 'Summer fruit week',
+        [key('dismiss')]: 'Not now',
+      });
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      translations.review('fa', key('description'), 'هفتهٔ میوهٔ تابستان');
+      expect((await read('fa')).popup).toMatchObject({
+        picture: { key: whole, description: 'هفتهٔ میوهٔ تابستان' },
+        dismissLabel: 'Not now',
+      });
+      expect((await read()).popup?.picture?.description).toBe('Summer fruit week');
+      // One of the two words is still English.
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      translations.review('fa', key('dismiss'), 'اکنون نه');
+      expect(await attentionOf(popup.id)).toEqual([]);
+    });
+
+    it('translates the description of a card picture, to the buyer', async () => {
+      const popup = await live({
+        content: {
+          ...body().content,
+          image: { ref: 'fruits', alt: 'A bowl of fruit', decorative: false, phone: null },
+        },
+      });
+      await value(sync(popup.id));
+      reviewAll(popup.id);
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      translations.review('fa', `page.p-${popup.id}.alt`, 'ظرف میوه');
+      expect(await attentionOf(popup.id)).toEqual([]);
+      expect((await read('fa')).popup?.image).toMatchObject({ alt: 'ظرف میوه' });
+    });
+
     it('warns while a live word is not translated in a Published language, and only then', async () => {
       const popup = await live();
       await value(sync(popup.id));
