@@ -659,6 +659,10 @@ The slowest highlight alone is `highlight-sales` (184 ms at 13 months). `categor
 indexes, with no sequential scan: 150 ms for 592,500 rows and 133 ms for 493,750 rows, read cold; 9 and
 11 ms for 30 days. All far below the 1.5 s limit of a section, so no index was added.
 
+Left for later: the header of the revenue chart is cramped in a narrow card, such as at 768 px beside
+the open menu (FE-20261224-dashboard-chart-header-narrow-card); a highlights card with one tile is
+almost empty (FE-20261224-dashboard-highlights-single-tile).
+
 ## Drill-down (dashboards v2, phase 2)
 
 A click on an admin dashboard figure opens the Orders list on the matching filter (the URL
