@@ -2842,6 +2842,9 @@
     "starts": "Everyone starts on this plan.",
     "starts-short": "Everyone starts here",
     "no-price": "No price published yet",
+    "no-payment": "Earned, not bought",
+    "for-everyone": "Everyone",
+    "stay-same": "The same again",
     "start": {
       "buyer": "Create account",
       "seller": "Start selling"
@@ -2852,6 +2855,33 @@
       "pass": "for {months, plural, one {# month} other {# months}}",
       "fee": "{months, plural, one {a month} other {every # months}}",
       "trial": "First {days, plural, one {# day} other {# days}} free"
+    },
+    "when": {
+      "audience": {
+        "one": "Only for you if you have",
+        "any": "Only for you if you have any one of these",
+        "all": "Only for you if you have all of these"
+      },
+      "entry": {
+        "one": "Reach it with",
+        "any": "Reach it with any one of these",
+        "all": "Reach it with all of these"
+      },
+      "entry-or": {
+        "one": "Or reach it without paying, with",
+        "any": "Or reach it without paying, with any one of these",
+        "all": "Or reach it without paying, with all of these"
+      },
+      "stay": {
+        "one": "Keep it with",
+        "any": "Keep it with any one of these",
+        "all": "Keep it with all of these"
+      }
+    },
+    "condition": {
+      "spend": "{amount} spent in {days, plural, one {# day} other {# days}}",
+      "orders": "{count, plural, one {# order} other {# orders}} in {days, plural, one {# day} other {# days}}",
+      "orders-from": "{count, plural, one {# order} other {# orders}} in {days, plural, one {# day} other {# days}}, each {amount} or more"
     },
     "line": {
       "commission": "{rate} commission",
@@ -2874,6 +2904,9 @@
     "not-included": "Not included",
     "row": {
       "price": "Price",
+      "audience": "Who it is for",
+      "entry": "How to reach it",
+      "stay": "How to keep it",
       "commission": "Commission",
       "messages": "Assistant messages a month",
       "files": "Files a month for the assistant",

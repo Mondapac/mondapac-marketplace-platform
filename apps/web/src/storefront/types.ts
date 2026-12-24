@@ -330,6 +330,23 @@ export type PlanBenefit =
     }
   | { readonly key: 'commission.rate'; readonly rateBps: number };
 
+/** A condition of a plan with its live numbers, by its key in the condition library. */
+export type PlanCondition =
+  | { readonly key: 'orders.spend'; readonly amount: Money; readonly days: number }
+  | {
+      readonly key: 'orders.count';
+      readonly count: number;
+      readonly days: number;
+      /** Only orders of this amount or more count; zero: every order. */
+      readonly minOrder: Money;
+    };
+
+/** Conditions of which any one, or all, must hold. Never empty. */
+export interface PlanConditions {
+  readonly mode: 'all' | 'any';
+  readonly items: readonly (PlanCondition | PlanConditions)[];
+}
+
 /** A plan as anyone may read it, checked in ./plan-source.ts. */
 export interface PlanView {
   readonly id: string;
@@ -340,6 +357,12 @@ export interface PlanView {
   readonly isDefault: boolean;
   readonly offers: readonly PlanOffer[];
   readonly benefits: readonly PlanBenefit[];
+  /** Who it is for; absent: everyone. */
+  readonly audience?: PlanConditions;
+  /** What gives it without paying; absent: nothing does. */
+  readonly entry?: PlanConditions;
+  /** What keeps it; absent: the entry conditions again, when it has any. */
+  readonly stay?: PlanConditions;
 }
 
 /** The plan modules of a page (./plan-source.ts). */

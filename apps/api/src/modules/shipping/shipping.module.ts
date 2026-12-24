@@ -6,6 +6,8 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import {
   AUTHORISATION_CHECK,
   registerPermissions,
+  registerStepUpActions,
+  STEP_UP_CONSUMER,
   USE_CASE_GATE,
   type AccessDeclaration,
   type UseCaseGate,
@@ -96,6 +98,11 @@ import { SHIPPING_LISTS } from './application/saved-filters/list-definitions';
 import { COURIER_INVOICE_LIST_READER } from './application/ports/courier-invoice-list.reader';
 import { CourierInvoiceListsController } from './presentation/courier-invoice-lists.controller';
 import { AddCourierInvoice } from './application/use-cases/add-courier-invoice.use-case';
+import { ConfirmCourierInvoice } from './application/use-cases/confirm-courier-invoice.use-case';
+import { DecideCourierInvoiceLines } from './application/use-cases/decide-courier-invoice-lines.use-case';
+import { VoidCourierInvoice } from './application/use-cases/void-courier-invoice.use-case';
+import { SHIPPING_STEP_UP_ACTIONS } from './contracts/step-up';
+import { CourierInvoiceDecisionsController } from './presentation/courier-invoice-decisions.controller';
 import { ReadCourierInvoiceFile } from './application/use-cases/read-courier-invoice-file.use-case';
 import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-case';
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
@@ -175,6 +182,7 @@ const INVOICE_PORTS: readonly [
   ['sheetWriter', SHEET_WRITER],
   // CourierInvoiceOrdersModule binds ordering's reader to it at start.
   ['orderFacts', INVOICE_ORDER_FACTS],
+  ['stepUp', STEP_UP_CONSUMER],
 ];
 
 const dependenciesOf = (values: readonly unknown[]): ShippingDependencies =>
@@ -269,6 +277,7 @@ function invoiceUseCaseProvider<U>(
     FleetBoardController,
     CourierInvoicesController,
     CourierInvoiceListsController,
+    CourierInvoiceDecisionsController,
     DeliverySettingsController,
   ],
   providers: [
@@ -279,6 +288,7 @@ function invoiceUseCaseProvider<U>(
     registerAuditActions('shipping', SHIPPING_AUDIT_ACTIONS),
     registerPermissions('shipping', SHIPPING_PERMISSIONS),
     registerEvents('shipping', SHIPPING_EVENTS),
+    registerStepUpActions('shipping', SHIPPING_STEP_UP_ACTIONS),
     PersistenceModule.outboxWriterFor('shipping'),
     ...shippingProviders,
     ...REVERTERS.flatMap(([kind, Reverter]) => {
@@ -357,6 +367,9 @@ function invoiceUseCaseProvider<U>(
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     invoiceUseCaseProvider(ReadCourierInvoiceFile),
     invoiceUseCaseProvider(AddCourierInvoice),
+    invoiceUseCaseProvider(DecideCourierInvoiceLines),
+    invoiceUseCaseProvider(ConfirmCourierInvoice),
+    invoiceUseCaseProvider(VoidCourierInvoice),
     invoiceUseCaseProvider(ListCourierInvoices),
     invoiceUseCaseProvider(ViewCourierInvoice),
     invoiceUseCaseProvider(ListCourierInvoiceLines),

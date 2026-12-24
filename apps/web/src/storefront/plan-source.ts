@@ -1,5 +1,13 @@
 import { isObject, textOf } from './checks.ts';
-import type { Money, PlanBenefit, PlanOffer, PlanSection, PlanView } from './types.ts';
+import type {
+  Money,
+  PlanBenefit,
+  PlanCondition,
+  PlanConditions,
+  PlanOffer,
+  PlanSection,
+  PlanView,
+} from './types.ts';
 
 // The plan modules of a page (`plan-cards`, `plan-comparison`, `plan-calculator`, `my-membership`;
 // membership build PR 1.5). The page answer carries the programs its modules name beside the slots, as memberships
@@ -76,6 +84,45 @@ function benefitOf(value: unknown): PlanBenefit | null {
   }
 }
 
+function conditionOf(value: Readonly<Record<string, unknown>>): PlanCondition | null {
+  if (!isObject(value.value)) return null;
+  const facts = value.value;
+  const days = count(facts.days);
+  if (days === null || days === 0) return null;
+  switch (value.key) {
+    case 'orders.spend': {
+      const amount = moneyOf(facts.amount);
+      return amount === null ? null : { key: value.key, amount, days };
+    }
+    case 'orders.count': {
+      const orders = count(facts.count);
+      const minOrder = moneyOf(facts.minOrder);
+      if (orders === null || orders === 0 || minOrder === null) return null;
+      return { key: value.key, count: orders, days, minOrder };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * Conditions of a plan: undefined when it has none, null when one of them has no words here. The API
+ * sends groups at most two deep.
+ */
+function conditionsOf(value: unknown, depth = 0): PlanConditions | null | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (!isObject(value) || !Array.isArray(value.items) || depth > 2) return null;
+  if (value.mode !== 'all' && value.mode !== 'any') return null;
+  const items = (value.items as unknown[]).map((item) => {
+    if (!isObject(item)) return null;
+    return 'items' in item ? (conditionsOf(item, depth + 1) ?? null) : conditionOf(item);
+  });
+  const known = items.filter((item) => item !== null);
+  return known.length === 0 || known.length < items.length
+    ? null
+    : { mode: value.mode, items: known };
+}
+
 /** A plan, or null when a part of it cannot be read: it is shown whole or not at all. */
 function planOf(value: unknown): PlanView | null {
   if (!isObject(value) || typeof value.id !== 'string') return null;
@@ -85,6 +132,10 @@ function planOf(value: unknown): PlanView | null {
   }
   const offers = (value.offers as unknown[]).map(offerOf);
   if (offers.includes(null)) return null;
+  const audience = conditionsOf(value.audience);
+  const entry = conditionsOf(value.entry);
+  const stay = conditionsOf(value.stay);
+  if (audience === null || entry === null || stay === null) return null;
   const description = textOf(value.description, 300);
   return {
     id: value.id,
@@ -94,6 +145,9 @@ function planOf(value: unknown): PlanView | null {
     isDefault: value.isDefault === true,
     offers: offers.filter((offer) => offer !== null),
     benefits: (value.benefits as unknown[]).flatMap((benefit) => benefitOf(benefit) ?? []),
+    ...(audience === undefined ? {} : { audience }),
+    ...(entry === undefined ? {} : { entry }),
+    ...(stay === undefined ? {} : { stay }),
   };
 }
 

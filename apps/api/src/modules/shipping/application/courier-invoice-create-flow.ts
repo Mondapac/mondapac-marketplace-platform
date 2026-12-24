@@ -229,6 +229,11 @@ export async function addCourierInvoice(
         createdBy: actor.accountId,
         updatedAt: now,
         updatedBy: actor.accountId,
+        confirmedAt: null,
+        confirmedBy: null,
+        voidedAt: null,
+        voidedBy: null,
+        voidReason: null,
       };
       await deps.invoices.insert(
         market,
@@ -239,6 +244,9 @@ export async function addCourierInvoice(
           bookingId: booking?.id ?? null,
           sellerOrderId: booking?.sellerOrderId ?? null,
           decision: null,
+          decidedAt: null,
+          decidedBy: null,
+          fileKind: null,
         })),
       );
 

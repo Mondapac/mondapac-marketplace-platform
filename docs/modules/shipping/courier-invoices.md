@@ -26,24 +26,53 @@ Owner: the shipping module (delivery cost report, phase 3). A fleet sends the pl
 `POST /shipping/admin/courier-invoices` sends the file again with its mapping, the number, the day and the total of the invoice. The answer is the id and the counts; the invoice is `open`. A repeated number of the same fleet is `shipping.courier-invoice-number-taken` (free again once that invoice is voided).
 
 - The fleet's own reference finds the booking first, then the order reference: an order or part reference (`MP-XXXX-XXXX`, `-1`) or the seller order id. Only bookings of this fleet count. An order reference that may mean two deliveries of the fleet means none.
-- `not-found`: no such delivery of this fleet. `already-billed`: the same kind of charge for the same booking stands on an earlier line or on another invoice that is not voided (a disputed line does not hold it). `extra-charge`: any kind but `delivery`, and any charge for a booking an admin replaced or that was cancelled. `matched`: the delivery price equals the estimate exactly. `price-different`: it does not, or there is no estimate.
+- `not-found`: no such delivery of this fleet. `already-billed`: the same kind of charge for the same booking stands on an earlier line or on another invoice that is not voided (a disputed, closed or already billed line does not hold it). `extra-charge`: any kind but `delivery`, and any charge for a booking an admin replaced or that was cancelled. `matched`: the delivery price equals the estimate exactly. `price-different`: it does not, or there is no estimate.
 - The estimate is the price the fleet gave when it took the delivery over (`delivery_fallbacks`), else the quote frozen at checkout, when that quote is this fleet's. It is never another fleet's price. Unknown is null and counted (`unknown_estimate_count`), never zero.
 - Every line but the matched ones waits for a decision (`undecided_count`).
 - Quotes and order references come from ordering (`OrderingCourierInvoiceFacade`, guarded by `shipping.courier-invoice.view`), read before the write unit. If ordering cannot answer, nothing is stored (`shipping.unavailable`). `CourierInvoiceOrdersModule` binds it, because ordering imports shipping.
-- The write unit holds an advisory lock per Market, tenant and fleet (`shipping.lock-courier-invoices`), so two invoices never both take one charge. A second invoice of the same fleet waits only as long as the role's `lock_timeout`; after that it is refused and the admin sends it again. Confirm and Void must take the same lock (PR 3.2).
+- The write unit holds an advisory lock per Market, tenant and fleet (`shipping.lock-courier-invoices`), so two invoices never both take one charge. A second invoice of the same fleet waits only as long as the role's `lock_timeout`; after that it is refused and the admin sends it again. Decisions, Confirm and Void take the same lock.
 - Audit: `shipping.courier-invoice.added` with the fleet and counts only.
+
+## Decisions, Confirm and Void
+
+All need `shipping.courier-invoice.manage`, CSRF, and an admin who acts as themselves; answers are `no-store` and hold `id`, `status`, `undecidedCount` and `version`.
+
+`POST /shipping/admin/courier-invoices/:id/lines/decisions` takes one `action` for up to 200 `ids`, or for every line of a `filter` (`view` required, `q`, `kind`, `decision`, as the list reads them). Never both, never neither, and an unknown filter key is refused: a missing choice must not mean every line.
+
+| Action | On | Does |
+|---|---|---|
+| `accept` | price different, extra charge | the charge counts from Confirm on |
+| `dispute` | any problem line | the estimate stays; the line stays open after Confirm |
+| `set-kind` + `kind` | already billed | another kind of charge (not `delivery`); the line becomes an extra charge that still needs a decision. `fileKind` keeps the kind of the file |
+| `undo` | a decided line, or one whose kind was set | one step back: first the decision, then the kind |
+| `accept`, `close` | a disputed line of a confirmed invoice | accepted: it counts from now on; closed: settled without paying |
+
+- A line the action does not fit is left alone and counted in `skipped` by reason: `matched`, `already-decided`, `not-decided`, `not-acceptable` (not found and already billed can only be disputed), `not-already-billed`, `charge-taken`. A bulk choice never overwrites a decision.
+- `charge-taken`: a dispute gives its charge up, so another line may hold it when the dispute is undone or accepted later.
+- Decisions ask for no two-step code; they are audited with counts and at most 50 line ids.
+
+`POST .../:id/confirm` takes the `version` the admin saw and a fresh two-step code (`shipping.courier-invoice.confirm`). It refuses while a line is undecided (`-undecided`, with the count), when the lines do not sum to the typed total (`-total-mismatch`: void it and add it again), and when another confirmed invoice counts one of its charges (`-charge-taken`, with the first 20 rows). Then `counts` is set on the matched and accepted lines.
+
+`POST .../:id/void` takes the `version` and a `reason` (up to 500 characters, kept on the invoice only). A confirmed invoice asks for a two-step code (`shipping.courier-invoice.void`); an open one does not. Every row stays, `counts` is cleared, and the number and the charges are free again. A void cannot be undone.
+
+- A code is spent last, in the unit of the change, so a refusal costs none.
+- Codes, all prefixed `shipping.courier-invoice`: `-not-found`, `-line-not-found` (404); `-confirmed`, `-not-confirmed`, `-voided`, `-conflict` (the version moved), `-undecided`, `-total-mismatch`, `-charge-taken` (409).
+- Audit: `shipping.courier-invoice.lines-decided`, `.confirmed`, `.voided`; ids and counts, never a line's content or the reason.
+- Events, each `{ invoiceId }` only: `shipping.courier-invoice-confirmed.v1`, `shipping.courier-invoice-voided.v1` (only when it had been confirmed) and `shipping.courier-invoice-dispute-settled.v1` (a dispute accepted or closed after Confirm). No consumer yet: reporting takes all three in PR 3.3 and reads the lines through a facade it adds here.
+
+Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute).
 
 ## The lists
 
 All behind `shipping.courier-invoice.view`, super lists with the shared query (`sort`, `direction`, `page`, `pageSize`, `paging`), saved filters (`admin.shipping.courier-invoices`, `admin.shipping.courier-invoice-lines`; shared with `shipping.saved-filter.share`) and a CSV or XLSX export of the chosen ids or the filter.
 
 - `GET /shipping/admin/courier-invoices` (and `/export`): the Invoices tab. Tabs `all`, `not-finished`, `confirmed`, `voided`; search by number or courier name; filters courier, invoice day, difference (`over`, `under`, `none`).
-- `GET /shipping/admin/courier-invoices/:id`: the header of the check page. `fileTotalMinor` equals `totalMinor` when the total matches the file. `notOnInvoiceCount` counts the live bookings of the fleet made in the invoice's days (whole days of the Market) that no invoice bills; a booking another invoice bills is not missing. Null without days and on a voided invoice.
-- `GET /shipping/admin/courier-invoices/:id/lines` (and `/export`): tabs `problems` (default: everything but matched, decided or not), one per result, and `all`; search by any reference; filters kind and decision.
+- `GET /shipping/admin/courier-invoices/:id`: the header of the check page. `fileTotalMinor` equals `totalMinor` when the total matches the file. `notOnInvoiceCount` counts the live bookings of the fleet made in the invoice's days (whole days of the Market) that no invoice bills; a booking another invoice bills is not missing. Null without days and on a voided invoice. `disputedCount` counts the disputes still open.
+- `GET /shipping/admin/courier-invoices/:id/lines` (and `/export`): tabs `problems` (default: everything but matched, decided or not), one per result, and `all`; search by any reference; filters kind and decision (`none`, `accepted`, `disputed`, `closed`).
 - An unknown estimate is null in the API, empty in a file, and last in a sort. A difference with it is empty too.
 - Every XLSX cell is text. In a CSV a cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, a negative amount too, as in the platform's other exports.
 - `notOnInvoiceCount` has no index of its own while `carrier_bookings` is small (register: `FE-20261224-courier-invoice-unbilled-index`).
 
 ## Tables
 
-`courier_invoices` (a number once per fleet while not voided), `courier_invoice_lines` (`counts`: at most one per booking and kind, except `adjustment` and `other`), `courier_invoice_layouts`. Invoices and lines are insert-only for the application until the decisions, Confirm and Void arrive (PR 3.2). Migration: `20261225042000_shipping_courier_invoices` (with `down.sql`).
+`courier_invoices` (a number once per fleet while not voided), `courier_invoice_lines` (`counts`: at most one per booking and kind, except `adjustment` and `other`), `courier_invoice_layouts`. An amount, a number and the booking of a line never change after the insert, and nothing is deleted. The result of a line changes only between already billed and extra charge, with `set-kind` and its undo: the application may update only the state columns of an invoice and the decision columns of a line (`kind` and `result` for `set-kind`). CHECKs hold the rules again: a confirmed invoice has no undecided line and its typed total, only a matched or accepted line with a booking counts. Migrations: `20261225042000_shipping_courier_invoices`, `20261225070000_shipping_courier_invoice_decisions` (each with `down.sql`).

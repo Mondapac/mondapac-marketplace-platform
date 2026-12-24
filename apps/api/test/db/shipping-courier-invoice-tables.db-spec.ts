@@ -161,6 +161,11 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
     await value(target, () => bookings.insert(target, booking));
     return booking;
   };
+  const decided = (decision: string) => ({
+    decision,
+    decided_at: T0.toString(),
+    decided_by: ids.next<string>(),
+  });
   let row = 1;
   const line = (invoiceId: string, overrides: Readonly<Record<string, unknown>> = {}) => ({
     id: ids.next<string>(),
@@ -178,7 +183,13 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
 
   it('takes a number once per fleet, whatever its case, until the invoice is voided', async () => {
     const number = `INV-${ids.next<string>()}`;
-    expect(await insert('courier_invoices', invoice({ number, status: 'voided' }))).toBe('allowed');
+    const voided = {
+      status: 'voided',
+      voided_at: T0.toString(),
+      voided_by: ids.next<string>(),
+      void_reason: 'Sent twice',
+    };
+    expect(await insert('courier_invoices', invoice({ number, ...voided }))).toBe('allowed');
     expect(await insert('courier_invoices', invoice({ number }))).toBe('allowed');
     const again = invoice({ number: number.toLowerCase() });
     expect(await insert('courier_invoices', again)).toBe(UNIQUE);
@@ -200,6 +211,7 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
           result: 'extra-charge',
           booking_id: booking.id,
           seller_order_id: booking.sellerOrderId,
+          ...decided('accepted'),
           counts: true,
         }),
       );
@@ -211,6 +223,13 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
   });
 
   it('refuses an invoice and a line that cannot be right', async () => {
+    const confirmed = {
+      status: 'confirmed',
+      undecided_count: 0,
+      confirmed_at: T0.toString(),
+      confirmed_by: ids.next<string>(),
+    };
+    expect(await insert('courier_invoices', invoice(confirmed))).toBe('allowed');
     for (const wrong of [
       { fleet: 'other-courier' },
       { number: ' INV-1' },
@@ -219,6 +238,13 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
       { undecided_count: 2 },
       { unknown_estimate_count: 1 },
       { status: 'confirmed' },
+      { status: 'confirmed', undecided_count: 0 },
+      { ...confirmed, undecided_count: 1 },
+      { ...confirmed, file_total_minor: 1339 },
+      { ...confirmed, status: 'open' },
+      { ...confirmed, confirmed_by: null },
+      { status: 'voided' },
+      { void_reason: 'Sent twice' },
       { period_from: '2026-12-01' },
       { period_from: '2026-12-02', period_to: '2026-12-01' },
     ]) {
@@ -235,9 +261,16 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
       { result: 'matched', estimate_minor: 1300, ...booked },
       { result: 'extra-charge' },
       { ...booked },
-      { decision: 'maybe' },
+      decided('maybe'),
+      { decision: 'disputed' },
+      decided('accepted'),
+      { result: 'already-billed', ...booked, ...decided('accepted') },
+      { result: 'matched', estimate_minor: 1340, ...booked, ...decided('disputed') },
+      { file_kind: 'tip' },
       { counts: true },
-      { result: 'extra-charge', ...booked, decision: 'disputed', counts: true },
+      { result: 'extra-charge', ...booked, counts: true },
+      { result: 'extra-charge', ...booked, ...decided('disputed'), counts: true },
+      { result: 'extra-charge', ...booked, ...decided('closed'), counts: true },
     ]) {
       const refused = await insert('courier_invoice_lines', line(parent.id, wrong));
       expect([wrong, refused]).toEqual([wrong, CHECK]);
@@ -264,9 +297,15 @@ describe.each(TEST_MARKETS)('courier invoice tables in market %s (database)', (c
     expect(await insert('courier_invoice_lines', moved)).toBe(FOREIGN_KEY);
   });
 
-  it('gives the application no update or delete of an invoice or a line', async () => {
-    expect(await attempt(`UPDATE shipping.courier_invoices SET status = 'voided'`)).toBe(DENIED);
-    expect(await attempt(`UPDATE shipping.courier_invoice_lines SET counts = true`)).toBe(DENIED);
+  it('lets the application change no amount or match, and delete nothing', async () => {
+    for (const text of [
+      'courier_invoices SET total_minor = 0',
+      `courier_invoices SET number = 'x'`,
+      'courier_invoice_lines SET billed_minor = 0',
+      'courier_invoice_lines SET booking_id = NULL',
+    ]) {
+      expect([text, await attempt(`UPDATE shipping.${text}`)]).toEqual([text, DENIED]);
+    }
     expect(await attempt(`DELETE FROM shipping.courier_invoices`)).toBe(DENIED);
     expect(await attempt(`DELETE FROM shipping.courier_invoice_lines`)).toBe(DENIED);
     expect(await attempt(`DELETE FROM shipping.courier_invoice_layouts`)).toBe(DENIED);

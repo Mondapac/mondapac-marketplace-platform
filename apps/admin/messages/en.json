@@ -15241,6 +15241,12 @@
           "publish": "publish a buyer language"
         }
       },
+      "shipping": {
+        "courier-invoice": {
+          "confirm": "confirm a courier invoice",
+          "void": "void a confirmed courier invoice"
+        }
+      },
       "memberships": {
         "member": {
           "export": "export the club members",

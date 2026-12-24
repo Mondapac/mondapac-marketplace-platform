@@ -34,8 +34,39 @@ export const DeliveryFallbackOverCap = defineEvent({
   },
 });
 
+/**
+ * An admin confirmed a courier's invoice: its matched and accepted charges are the confirmed cost of
+ * their deliveries (delivery cost report, phase 3). The id only; a reader asks shipping for the rest,
+ * so a late or repeated delivery always acts on the current state.
+ */
+export const CourierInvoiceConfirmed = defineEvent({
+  type: 'shipping.courier-invoice-confirmed.v1',
+  aggregateType: 'courier-invoice',
+  payload: { invoiceId: eventField.id() },
+});
+
+/** A confirmed courier invoice was voided: its deliveries go back to the estimate. */
+export const CourierInvoiceVoided = defineEvent({
+  type: 'shipping.courier-invoice-voided.v1',
+  aggregateType: 'courier-invoice',
+  payload: { invoiceId: eventField.id() },
+});
+
+/**
+ * Disputed charges of a confirmed courier invoice were accepted (they count from now on) or closed
+ * without being paid: its confirmed cost or its open disputes changed.
+ */
+export const CourierInvoiceDisputeSettled = defineEvent({
+  type: 'shipping.courier-invoice-dispute-settled.v1',
+  aggregateType: 'courier-invoice',
+  payload: { invoiceId: eventField.id() },
+});
+
 /** Every event type shipping publishes, registered with the event catalogue at boot. */
 export const SHIPPING_EVENTS: readonly EventDefinition[] = [
   CarrierDeliveryProgressed,
   DeliveryFallbackOverCap,
+  CourierInvoiceConfirmed,
+  CourierInvoiceVoided,
+  CourierInvoiceDisputeSettled,
 ];

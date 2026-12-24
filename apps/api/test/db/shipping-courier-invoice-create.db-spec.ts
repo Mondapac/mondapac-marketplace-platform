@@ -446,9 +446,11 @@ describe.each(TEST_MARKETS)('adding a courier invoice in market %s (database)', 
     const rows: Row[] = [[booking.carrierReference, '', 'Trip', 1340, '03/12/2026']];
     const first = await added(rows);
     expect(await resultsOf((await added(rows)).id)).toEqual(['already-billed']);
-    // Voiding comes with the decisions (PR 3.2): the owner's connection stands in for it here.
+    // The use case that voids has its own spec: the owner's connection stands in for it here.
     await owner.query(
-      `UPDATE shipping.courier_invoices SET status = 'voided' WHERE id = ANY(
+      `UPDATE shipping.courier_invoices
+          SET status = 'voided', voided_at = now(), voided_by = created_by, void_reason = 'test'
+        WHERE id = ANY(
          SELECT invoice_id FROM shipping.courier_invoice_lines WHERE booking_id = $1)`,
       [booking.id],
     );

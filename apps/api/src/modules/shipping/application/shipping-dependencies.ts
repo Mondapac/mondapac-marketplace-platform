@@ -1,7 +1,7 @@
 import type { ImportFileParser } from '@mondapac/platform-import';
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
-import type { AuthorisationCheck } from '../../../platform/authz';
+import type { AuthorisationCheck, StepUpProofConsumer } from '../../../platform/authz';
 import type { SystemActionProposer, SystemRequestRecorder } from '../../system-requests';
 import type { ChangeTrail } from '../../../platform/audit/change-trail';
 import type { SecurityEvents } from '../../../platform/security-events/security-events';
@@ -67,6 +67,8 @@ export interface CourierInvoiceDependencies extends ShippingDependencies {
   readonly orderFacts: InvoiceOrderFacts;
   /** The shared isolated XLSX reader, for a fleet's invoice file. */
   readonly invoiceFileParser: ImportFileParser;
+  /** Spends the admin's fresh two-step proof in the unit of Confirm and of a confirmed one's Void. */
+  readonly stepUp: StepUpProofConsumer;
 }
 
 /** What the create of a fleet-selection model needs on top: it may wait for approval. */

@@ -460,6 +460,99 @@ describe.each([
   });
 });
 
+describe('the conditions of a plan', () => {
+  const aud = (amount: string) => ({ amount, currency: 'AUD' });
+  const spend = { key: 'orders.spend', value: { amount: aud('25000'), days: 90 } };
+  const orders = (count: number, minOrder: string) => ({
+    key: 'orders.count',
+    value: { count, days: 90, minOrder: aud(minOrder) },
+  });
+  const BRONZE = { ...STARTER, name: 'Bronze', benefits: [], audience: null, entry: null };
+  const SILVER = {
+    ...BRONZE,
+    id: 'p2',
+    name: 'Silver',
+    isDefault: false,
+    entry: { mode: 'any', items: [spend, orders(5, '3000')] },
+    stay: { mode: 'all', items: [orders(1, '0')] },
+  };
+  const GOLD = {
+    ...SILVER,
+    id: 'p3',
+    name: 'Gold',
+    offers: [{ kind: 'pass', price: aud('9900'), months: 12, trialDays: 0 }],
+    audience: { mode: 'all', items: [spend] },
+    entry: { mode: 'all', items: [spend, { mode: 'any', items: [orders(2, '0'), spend] }] },
+    stay: null,
+  };
+  const section = (name: string, plans: readonly object[]) =>
+    planSectionOf(
+      name,
+      { programId: PROGRAM },
+      planProgramsOf(body([module(name)], { plans, audience: 'buyer' })),
+    );
+  const draw = (name: string, plans: readonly object[]) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <HomeSections
+          sections={[section(name, plans) as HomeSection]}
+          categories={[]}
+          sellers={[]}
+          heading="Club"
+        />
+      </NextIntlClientProvider>,
+    );
+  const cardOf = (name: string) => within(screen.getByRole('heading', { name }).closest('li')!);
+
+  it('says each condition in words on the card, with its numbers', () => {
+    draw('plan-cards', [BRONZE, SILVER, GOLD]);
+    const silver = cardOf('Silver');
+    expect(silver.getByText('Reach it with any one of these')).toBeTruthy();
+    expect(silver.getByText('$250 spent in 90 days')).toBeTruthy();
+    expect(silver.getByText('5 orders in 90 days, each $30 or more')).toBeTruthy();
+    expect(silver.getByText('Keep it with')).toBeTruthy();
+    expect(silver.getByText('1 order in 90 days')).toBeTruthy();
+    expect(silver.queryByText('No price published yet')).toBeNull();
+    const gold = cardOf('Gold');
+    expect(gold.getByText('Only for you if you have')).toBeTruthy();
+    expect(gold.getByText('Or reach it without paying, with all of these')).toBeTruthy();
+    expect(gold.getByText('2 orders in 90 days or $250 spent in 90 days')).toBeTruthy();
+    expect(cardOf('Bronze').queryByText(/each it|Keep it/)).toBeNull();
+  });
+
+  it('compares how to reach and keep a plan', () => {
+    draw('plan-comparison', [BRONZE, SILVER, GOLD]);
+    const row = (name: string) =>
+      within(screen.getByRole('row', { name: new RegExp(`^${name}`, 'u') }))
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    expect(row('Price')[1]).toBe('Earned, not bought');
+    expect(row('How to reach it')[1]).toBe(
+      '$250 spent in 90 days or 5 orders in 90 days, each $30 or more',
+    );
+    expect(row('How to reach it')[0]).toBe('Everyone starts here');
+    expect(row('How to keep it')[1]).toBe('1 order in 90 days');
+    expect(row('How to keep it')[2]).toBe('The same again');
+    expect(row('Who it is for')).toEqual(['Everyone', 'Everyone', '$250 spent in 90 days']);
+    cleanup();
+    draw('plan-comparison', [STARTER, PRO]);
+    expect(screen.queryByText(/How to|Who it is for/u)).toBeNull();
+  });
+
+  it('does not show the plans when a condition has no words here', () => {
+    for (const item of [
+      { key: 'orders.sellers', value: { count: 3, days: 90 } },
+      { key: 'orders.spend', value: { amount: aud('x'), days: 90 } },
+      { key: 'orders.count', value: { count: 5, days: 90 } },
+      { mode: 'any', items: [] },
+      { mode: 'any', items: [{ mode: 'all', items: [{ mode: 'any', items: [spend] }] }] },
+    ]) {
+      const plan = { ...SILVER, entry: { mode: 'any', items: [spend, item] } };
+      expect(section('plan-cards', [BRONZE, plan])).toEqual({ kind: 'failed' });
+    }
+  });
+});
+
 describe('the seller sign-up page', () => {
   it.each([true, false])(
     'links to the seller plans only while that page is open (%s)',
