@@ -3,15 +3,20 @@
 import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
+import { ConditionsLines } from './conditions-view.tsx';
 import type { TypeProblem } from './errors.ts';
 import { ImpactLine, useImpactCount } from './impact-count.tsx';
+import { TypeIssueList } from './issue-list.tsx';
 import { TEXT_ARTWORK, type RulesDraft } from './type-fields.tsx';
+import type { ActivityOption, TypeContent } from './types.ts';
 
 export interface NewTypeSummary {
   readonly code: string;
   readonly mode: string;
   readonly rules: RulesDraft;
   readonly termsByLocale: Readonly<Record<string, readonly string[]>>;
+  /** What will be sent. */
+  readonly content: TypeContent;
 }
 
 /** The one-line summary of a type's settings, shared by the review dialog and the proposed page. */
@@ -49,6 +54,7 @@ export function useSettingsLine() {
  */
 export function TypeReviewDialog({
   summary,
+  activities,
   csrfToken,
   pending,
   problem,
@@ -56,6 +62,7 @@ export function TypeReviewDialog({
   onSend,
 }: {
   readonly summary: NewTypeSummary;
+  readonly activities: readonly ActivityOption[] | null;
   readonly csrfToken: string;
   readonly pending: boolean;
   readonly problem: TypeProblem | null;
@@ -89,13 +96,7 @@ export function TypeReviewDialog({
       <div className="flex flex-col gap-3">
         <div aria-live="polite" className="flex flex-col gap-2">
           {problem === null ? null : <Banner tone="critical">{tr(problem.key)}</Banner>}
-          {problem === null || problem.issues.length === 0 ? null : (
-            <ul className="list-disc ps-5 text-sm">
-              {problem.issues.map((key) => (
-                <li key={key}>{tr(`certificates.types.revise.issue.${key}` as never)}</li>
-              ))}
-            </ul>
-          )}
+          <TypeIssueList problem={problem} sent={summary.content} />
         </div>
         <p className="font-medium wrap-anywhere">
           <span dir="ltr">{summary.code}</span>
@@ -117,6 +118,7 @@ export function TypeReviewDialog({
             </span>
           </p>
         ))}
+        <ConditionsLines content={summary.content} activities={activities} />
         <ImpactLine state={impact} context="send" />
         <Banner tone="info">{t('second-admin')}</Banner>
       </div>

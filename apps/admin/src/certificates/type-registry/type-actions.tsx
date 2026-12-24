@@ -3,12 +3,15 @@
 import { absoluteTime, Banner, Button, Dialog, relativeTime, TextAreaField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useDiffWords } from './diff-words.ts';
 import {
   API_POLICIES,
   API_TYPES,
   REASON_MAX,
+  type ActivityOption,
   type DiffEntry,
   type ProposalKind,
+  type TypeContent,
   type TypeProposal,
 } from './types.ts';
 import { useTypeCall } from './use-type-call.ts';
@@ -256,17 +259,22 @@ function Value({
 function DiffList({
   diff,
   rowNames,
+  content,
+  activities,
 }: {
   readonly diff: readonly DiffEntry[];
   /** Names for `row:` paths (a category or a handling), when the page knows them. */
   readonly rowNames?: Readonly<Record<string, string>> | undefined;
+  readonly content: TypeContent | undefined;
+  readonly activities: readonly ActivityOption[] | null;
 }) {
   const t = useTranslations('certificates.types.proposal');
   const detail = useTranslations('certificates.types.detail');
+  const words = useDiffWords(diff, content, activities);
   const label = (path: string) => {
     const known = Object.hasOwn(SETTING_LABELS, path) ? SETTING_LABELS[path] : undefined;
     if (known !== undefined) return detail(known as never);
-    if (!path.startsWith('row:')) return path;
+    if (!path.startsWith('row:')) return words.label(path) ?? path;
     const name =
       rowNames !== undefined && Object.hasOwn(rowNames, path) ? rowNames[path] : undefined;
     return name ?? t('policy-row');
@@ -279,11 +287,11 @@ function DiffList({
           <p className="font-medium wrap-anywhere">{label(entry.path)}</p>
           <p>
             <span className="text-fg-muted">{t('before')}: </span>
-            <Value path={entry.path} value={entry.before} />
+            <Value path={entry.path} value={words.value(entry.path, entry.before)} />
           </p>
           <p>
             <span className="text-fg-muted">{t('after')}: </span>
-            <Value path={entry.path} value={entry.after} />
+            <Value path={entry.path} value={words.value(entry.path, entry.after)} />
           </p>
           {entry.relaxes ? <p className="text-fg-muted">{t('relaxes')}</p> : null}
         </li>
@@ -303,6 +311,8 @@ export function TypeProposalCard({
   proposal,
   csrfToken,
   rowNames,
+  content,
+  activities = null,
 }: {
   readonly typeId: string;
   readonly kind: ProposalKind;
@@ -310,6 +320,9 @@ export function TypeProposalCard({
   readonly csrfToken: string;
   /** For a policy: the names of its rows by `row:` path. */
   readonly rowNames?: Readonly<Record<string, string>> | undefined;
+  /** For a type revision: the published content and the activities, to name what the lines are about. */
+  readonly content?: TypeContent;
+  readonly activities?: readonly ActivityOption[] | null;
 }) {
   const t = useTranslations('certificates.types.proposal');
   const tr = useTranslations();
@@ -380,7 +393,12 @@ export function TypeProposalCard({
       ) : proposal.reason?.state === 'erased' ? (
         <p className="text-fg-muted">{t('reason-erased')}</p>
       ) : null}
-      <DiffList diff={proposal.diff} rowNames={rowNames} />
+      <DiffList
+        diff={proposal.diff}
+        rowNames={rowNames}
+        content={content}
+        activities={activities}
+      />
       {note === null ? null : <p className="text-fg-muted">{note}</p>}
       <div className="flex flex-wrap gap-2">
         {open.map(([which, , variant]) => (

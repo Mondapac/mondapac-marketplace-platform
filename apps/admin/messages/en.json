@@ -3536,18 +3536,41 @@
           "issuer": "A seller's own declaration can't need an issuer from the registry.",
           "forbidden-word": "A name or description uses a word that isn't allowed.",
           "term-common": "A claim term is too common to use.",
-          "mode-invalid": "The check method is not valid."
+          "mode-invalid": "The check method is not valid.",
+          "guide": "The guide has characters that are not allowed, a word that isn't allowed, or is too long.",
+          "requirements-too-many": "There are too many requirements.",
+          "requirement-key": "This requirement could not be saved. Remove it and add it again.",
+          "requirement-kind": "The answer type is not valid.",
+          "requirement-choices": "The number of choices is not valid.",
+          "requirement-locale-missing": "The title is missing in this language.",
+          "requirement-locale-extra": "This language is not one the Market supports.",
+          "requirement-text": "A title, help text or choice is empty, too long, repeated, or has characters that are not allowed.",
+          "activities": "The list of business activities is not valid.",
+          "activity-unknown": "A business activity you added is no longer active. Reload the page.",
+          "max-validity": "The longest validity is not valid.",
+          "min-days": "The fewest days left is not valid.",
+          "min-days-exceeds": "The days left can't be more than the longest validity.",
+          "reminders": "The reminder days are not valid.",
+          "limits-need-expiry": "Validity limits and reminders need an expiry date.",
+          "checks-too-many": "There are too many review checks.",
+          "check-text": "The text is empty, too long or has characters that are not allowed."
         },
         "confirm": {
           "title": "Save this change?",
           "body": "These changes will be saved as a new revision:",
           "from": "Now:",
           "to": "New:",
-          "second-admin": "If a change weakens a rule, removes a claim term or drops a language, it waits for a second admin and the published revision stays in use.",
+          "second-admin": "{count, plural, one {# change needs} other {# changes need}} a second admin. The whole save waits until another admin approves it. The published version stays in use until then.",
           "back": "Back to the form",
           "save": "Save the change",
-          "reload": "Reload the page"
-        }
+          "reload": "Reload the page",
+          "at-once": "No second admin is needed. The changes are published at once.",
+          "proposed": "Another admin has to approve this type, with these changes, before sellers see it.",
+          "waits": "Needs a second admin"
+        },
+        "blocked": "A change or a reactivation of this type is waiting for a second admin. You can't save another change until it is answered.",
+        "issue-at": "{where}: {issue}",
+        "issue-check": "Check {n}"
       },
       "actions": {
         "deactivate": "Deactivate",
@@ -3724,7 +3747,8 @@
         "not-proposer": "Only the admin who proposed this can withdraw it.",
         "code-taken": "This code is already used by another type, including rejected and withdrawn ones. Choose a different code.",
         "code-reserved": "This code is kept for a type that comes with the platform. Choose a different code.",
-        "not-proposed": "This type is not waiting for approval any more. Reload the page."
+        "not-proposed": "This type is not waiting for approval any more. Reload the page.",
+        "too-large": "The text is too long to save in one go. Shorten the guide, the help texts or the claim terms."
       },
       "new": "New type",
       "show-closed": "Show closed proposals",
@@ -3834,6 +3858,140 @@
           }
         },
         "utc": "{time} UTC"
+      },
+      "conditions": {
+        "who": "Who can apply",
+        "everyone": "All sellers",
+        "activities": "Business activities",
+        "activities-help": "Only sellers with one of these activities can apply. Leave it empty for all sellers.",
+        "activities-unread": "The business activities can't be read right now, or your role can't see them. The saved choice stays as it is.",
+        "activities-search": "Search activities",
+        "activities-none": "No activity matches",
+        "activity-unknown": "Activity {id}",
+        "activity-retired": "{name} (inactive)",
+        "provide": "What the seller must provide",
+        "applies-to": "Changes apply to new applications. Approved certificates stay as they are.",
+        "language": "Language",
+        "optional": "optional",
+        "none": "None",
+        "guide": "Guide for the seller",
+        "guide-help": "Up to {max} characters. Sellers read it before they apply.",
+        "always-title": "Always asked",
+        "always-choose": "Choose a check method to see what is always asked.",
+        "always-word": "Always",
+        "always": {
+          "declaration": "The seller's own declaration",
+          "issuer": "Issuer",
+          "document": "Certificate file (PDF or image)",
+          "number": "Certificate number",
+          "issue-date": "Issue date",
+          "expiry": "Expiry date"
+        },
+        "requirements": "Extra requirements",
+        "requirements-help": "Sellers answer these in the application. Only reviewers see the answers.",
+        "no-requirements": "No extra requirements.",
+        "required": "Required",
+        "optional-answer": "Optional",
+        "missing-in": "No title in {list}",
+        "edit": "Edit {name}",
+        "add": "Add requirement",
+        "count": "{count} of {max}",
+        "kind": {
+          "confirmation": "Confirmation",
+          "short-text": "Short text",
+          "date": "Date",
+          "choice": "Choice",
+          "file": "File"
+        },
+        "validity": "Validity",
+        "no-expiry": "Certificates of this type don't expire.",
+        "max-validity": "Longest validity (months)",
+        "max-validity-help": "Counted from the issue date. Leave it empty for no limit.",
+        "min-days": "Fewest days left when applying",
+        "min-days-help": "A certificate that expires sooner can't be sent. Leave it empty for no limit.",
+        "reminders": "Reminder days before expiry",
+        "reminders-help": "Up to {count} numbers with commas, for example 30, 14, 1. Leave it empty to use the Market's days.",
+        "checks": "Extra review checks",
+        "checks-help": "The reviewer ticks these as well as the standard checks. Sellers don't see them.",
+        "check-n": "Check {n}",
+        "check-text": "What to check",
+        "check-add": "Add check",
+        "problem": {
+          "max-validity": "Enter whole months from 1 to {months}, or leave it empty.",
+          "min-days": "Enter whole days from 1 to {days}, or leave it empty.",
+          "min-days-exceeds": "The days left can't be more than the longest validity.",
+          "reminders": "Enter up to {count} different numbers from 1 to {reminderMax}, with commas between them.",
+          "check": "Write what to check, or remove this check."
+        },
+        "dialog": {
+          "add-title": "Add requirement",
+          "edit-title": "Edit requirement",
+          "cancel": "Cancel",
+          "add": "Add",
+          "done": "Done",
+          "languages-done": "Written in every language.",
+          "languages-missing": "Still to write: {list}",
+          "title": "Title",
+          "help": "Help text",
+          "help-help": "Tell the seller what to give and where to find it.",
+          "kind": "Answer type",
+          "kind-choose": "Choose an answer type",
+          "kind-waits": "Another answer type needs a second admin.",
+          "choices": "Choices",
+          "choice": "Choice {n}",
+          "choice-add": "Add choice",
+          "choice-up": "Move choice {n} up",
+          "choice-down": "Move choice {n} down",
+          "choice-remove": "Remove choice {n}",
+          "required": "Required",
+          "required-help": "The seller can't send the application without it.",
+          "privacy": "Ask only for what the reviewer needs. Don't ask for identity documents, bank details, health information or personal dates such as a date of birth.",
+          "problem": {
+            "title": "Enter a title.",
+            "kind": "Choose an answer type.",
+            "choices": "Add at least {min} choices.",
+            "choice": "Enter a label, or remove this choice.",
+            "choice-same": "Another choice has this label."
+          }
+        },
+        "preview": {
+          "open": "Preview as seller",
+          "title": "Preview as seller",
+          "close": "Close",
+          "note": "This is what a seller reads before applying. It includes changes you haven't saved.",
+          "no-name": "No name yet",
+          "need": "What you need",
+          "min-days": "At least {days, plural, one {# day} other {# days}} left when you apply",
+          "max-validity": "Valid for {months, plural, one {# month} other {# months}} at most",
+          "issuers": "Accepted issuers",
+          "issuers-note": "The seller chooses from the active issuers of this type."
+        },
+        "change": {
+          "requirement": "Requirement: {name}",
+          "removed": "Removed",
+          "requirement-kind": "Answer type of {name}",
+          "requirement-required": "Required or optional: {name}",
+          "requirement-title": "Title of {name} ({locale})",
+          "requirement-help": "Help text of {name} ({locale})",
+          "requirement-choices": "Choices of {name} ({locale})",
+          "requirement-choice": "Choice {choice} of {name} ({locale})",
+          "requirement-choice-order": "Order of the choices of {name}",
+          "requirement-order": "Order of the requirements",
+          "everyone": "All sellers",
+          "activities": "Who can apply",
+          "activity": "Sellers with the activity {name}",
+          "listed-only": "Only the listed activities",
+          "can": "Can apply",
+          "cannot": "Not listed",
+          "guide": "Guide for the seller ({locale})",
+          "no-limit": "No limit",
+          "max-validity": "Longest validity (months)",
+          "min-days": "Fewest days left when applying",
+          "market-days": "The Market's days",
+          "reminders": "Reminder days before expiry",
+          "check": "Extra review check",
+          "check-order": "Order of the review checks"
+        }
       }
     }
   },
@@ -28315,8 +28473,11 @@
       },
       "certificates-types-typeId": {
         "title": "Certificate type",
-        "about": "One certificate type: its name, the words sellers may use for it, and its review policy.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "about": "One certificate type: who can apply, what the seller must provide, how long a certificate runs, the extra review checks and its wording.",
+        "good": [
+          "Preview as seller shows what a seller reads before applying.",
+          "A new type, and a change that eases a rule, need a second admin."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -28326,8 +28487,11 @@
       },
       "certificates-types-new": {
         "title": "New certificate type",
-        "about": "Propose a new certificate type. It goes live after another admin approves it.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "about": "Propose a new certificate type with its rules, requirements, validity, review checks and wording. It goes live after another admin approves it.",
+        "good": [
+          "Sellers see the guide and the requirements before they apply. Use Preview as seller to check them.",
+          "Ask only for what the reviewer needs."
+        ],
         "related": [
           {
             "label": "Review queue",
@@ -28337,8 +28501,11 @@
       },
       "certificates-types-typeId-edit": {
         "title": "Edit certificate type",
-        "about": "Change a certificate type's name, description or claim words.",
-        "good": ["A new type proposed by an admin needs a second admin to approve it."],
+        "about": "Change who can apply, what sellers must provide, the validity, the review checks and the wording of a certificate type.",
+        "good": [
+          "Before you save, the page shows which changes need a second admin.",
+          "Changes apply to new applications. Approved certificates stay as they are."
+        ],
         "related": [
           {
             "label": "Review queue",

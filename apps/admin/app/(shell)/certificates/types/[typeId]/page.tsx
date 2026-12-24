@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
+import { readActivities } from '../../../../../src/certificates/type-registry/read-activities.ts';
 import { TypeDetailView } from '../../../../../src/certificates/type-registry/type-detail.tsx';
 import {
   API_ISSUERS,
@@ -83,6 +84,7 @@ export default async function TypePage({
     if (issuers.kind === 'ok') hasActiveIssuer = issuers.body.items.length > 0;
   }
   const locale = await getLocale();
+  const activities = await readActivities(keys, locale);
   const language = locale.split('-')[0] ?? locale;
   const locales = result.body.published.content.locales ?? {};
   const name = locales[locale]?.name ?? locales[language]?.name ?? result.body.code;
@@ -101,6 +103,7 @@ export default async function TypePage({
         csrfToken={gate.session.csrfToken}
         accountId={gate.session.accountId}
         hasActiveIssuer={hasActiveIssuer}
+        activities={activities}
         done={typeof done === 'string' ? done : null}
       />
     </>,

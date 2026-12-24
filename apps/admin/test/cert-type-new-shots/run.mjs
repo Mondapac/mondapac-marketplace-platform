@@ -46,14 +46,16 @@ async function fill(page) {
   await page.getByLabel(/^Reason/).fill('Customers keep asking for organic products.');
 }
 
-const shots = [
+// ONLY=c1-edit,c2-detail and SIZES=375 take a part of the run.
+const part = (name) => process.env[name]?.split(',') ?? null;
+const allShots = [
   { name: 'n1-list', view: 'list' },
   { name: 'n2-new', view: 'new', before: fill },
   {
     name: 'n2-new-errors',
     view: 'new',
     before: async (page) => {
-      await page.getByRole('button', { name: 'Review' }).click();
+      await page.getByRole('button', { name: 'Review', exact: true }).click();
     },
   },
   {
@@ -61,16 +63,55 @@ const shots = [
     view: 'new',
     before: async (page) => {
       await fill(page);
-      await page.getByRole('button', { name: 'Review' }).click();
+      await page.getByRole('button', { name: 'Review', exact: true }).click();
       await page.getByText(/37 published texts/).waitFor();
     },
     viewportOnly: true,
   },
   { name: 'n4-proposed-own', view: 'proposed' },
   { name: 'n4-proposed-other', view: 'proposed-other' },
+  { name: 'c1-edit', view: 'edit' },
+  { name: 'c2-detail', view: 'detail' },
+  {
+    name: 'c3-requirement',
+    view: 'edit',
+    before: async (page) => {
+      await page.getByRole('button', { name: 'Edit Stunning method' }).click();
+    },
+    viewportOnly: true,
+  },
+  {
+    name: 'c4-preview',
+    view: 'edit',
+    before: async (page) => {
+      await page.getByRole('button', { name: 'Preview as seller' }).click();
+    },
+    viewportOnly: true,
+  },
+  {
+    name: 'c5-confirm',
+    view: 'edit',
+    before: async (page) => {
+      await page.getByLabel(/Longest validity/).fill('24');
+      await page.getByLabel(/Fewest days left/).fill('60');
+      await page.getByRole('button', { name: 'Review changes' }).click();
+    },
+    viewportOnly: true,
+  },
+  {
+    name: 'c6-errors',
+    view: 'edit',
+    before: async (page) => {
+      await page.getByRole('button', { name: 'Add check' }).click();
+      await page.getByLabel(/Reminder days/).fill('30, 30');
+      await page.getByRole('button', { name: 'Review changes' }).click();
+    },
+  },
 ];
-for (const scheme of ['light', 'dark']) {
-  for (const width of [1280, 768, 375]) {
+const shots = allShots.filter((shot) => part('ONLY')?.includes(shot.name) ?? true);
+const sizes = part('SIZES')?.map(Number) ?? [1280, 768, 375];
+for (const scheme of part('SCHEMES') ?? ['light', 'dark']) {
+  for (const width of sizes) {
     for (const shot of shots) {
       const ctx = await browser.newContext({
         viewport: { width, height: shot.viewportOnly ? 900 : 900 },

@@ -153,7 +153,7 @@ Rules (`domain/type-requirement.ts`):
   which holds the requirements.
 - Seeds have no requirements. An admin adds them.
 
-Until PR 1.2 the admin panel shows a requirement line of the difference by its path.
+The admin panel shows every line of the difference in words: see "Conditions in the admin panel".
 
 ## Limits of a type (certificate structure PR 1.1b)
 
@@ -207,3 +207,27 @@ The seller's side:
 Not changed, on the future list: manufacturer certificates keep the reminder days of the Market
 (FE-20261224-manufacturer-certificate-reminder-days), and retiring or merging a business activity
 does not tell the admin which types list it (FE-20261224-retired-activity-certificate-types).
+
+## Conditions in the admin panel (certificate structure PR 1.2)
+
+The New type page, the change page and the page of a type edit and show the guide, the requirements
+and the limits of the two sections above. Code: `apps/admin/src/certificates/type-registry`.
+
+- Order of the form: rules, who can apply, what the seller must provide, validity, extra review
+  checks, wording. "Needs an expiry date" is in Validity, since the limits there need it.
+- `conditions.ts` holds the draft, what it sends, its problems and its changes. The panel always
+  sends every condition, so a save never depends on "omitted keeps the published value".
+- `conditionChanges` repeats the API's relaxation rules (`classifyRequirements`, `classifyLimits`),
+  only to say before the save which changes need a second admin. The API decides; a new rule there
+  must be added here too. A save with one such change waits as a whole.
+- The key of a requirement, a choice or a check never follows its text, and a key of the published
+  revision is not given to a new requirement: a changed key is a removal for the API.
+- `diff-words.ts` puts the paths of the difference in words. A new path shows as it is until added.
+- `Preview as seller` shows the draft on the screen. The seller's own page is PR 1.4 and must read
+  the same. The review checks are never in it.
+- Activity names need `catalog.business-activity.read`. Without it, or when catalog does not answer,
+  the saved activities stay and cannot be changed.
+- A save of a type can be up to 60 KB through the panel's relay (it was 16 KB, too little for the
+  requirements in several languages).
+- Not shown, because `new-options` does not give them: the Market's own reminder days and its
+  standard review checks (`FE-20261224-certificate-type-market-defaults`).

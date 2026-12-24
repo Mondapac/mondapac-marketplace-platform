@@ -379,7 +379,10 @@ describe('type page', () => {
   it('shows an inactive type to a view-only reader with no buttons', () => {
     view(detail({ status: 'inactive' }), false);
     expect(screen.getByText(/No new certificates of this type can be added/)).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    // Only the preview, which changes nothing.
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual([
+      'Preview as seller',
+    ]);
   });
 
   it('shows both waiting cards, a self-declaration setting, and an unknown basis as its code', () => {
@@ -407,7 +410,10 @@ describe('type page', () => {
     view(detail({ pendingRevision: proposal() }), false);
     expect(screen.getByText("Your role can't change certificate types.")).toBeTruthy();
     expect(screen.getByText('A change to this type is waiting for a second admin.')).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    // Only the preview, which changes nothing.
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual([
+      'Preview as seller',
+    ]);
   });
 
   it('shows a known notice only', () => {

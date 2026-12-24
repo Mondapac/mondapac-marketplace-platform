@@ -148,11 +148,18 @@ describe('type revision form', () => {
           defaultBasis: 'SELLER_REQUIRED',
           autoApproveSelfDeclaration: false,
           badgeIconKey: 'shield-check',
+          requirements: [],
+          eligibleActivityIds: [],
+          maxValidityMonths: null,
+          minDaysLeft: null,
+          reminderDays: [],
+          reviewChecks: [],
           locales: {
             'en-AU': {
               name: 'Halal',
               customerDescription: 'Halal certified',
               claimTerms: ['halal', 'zabiha', 'dhabiha'],
+              sellerGuide: null,
             },
           },
         },

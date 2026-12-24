@@ -10,6 +10,7 @@ import { callApi, type ApiResult } from '../../api/client.ts';
 import { TypeDetailView } from './type-detail.tsx';
 import { TypeNewForm } from './type-new-form.tsx';
 import { TypesToolbar } from './types-toolbar.tsx';
+import { DEFAULT_CONDITION_LIMITS } from './types.ts';
 import type { ImpactCount, TypeDetail, TypeNewOptions, TypeProposal } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -26,7 +27,9 @@ const options: TypeNewOptions = {
   verificationModes: ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'],
   defaultBases: ['SELLER_REQUIRED', 'NOT_APPLICABLE'],
   badgeArtworkKeys: ['text', 'halal'],
+  requirementKinds: ['confirmation', 'short-text', 'date', 'choice', 'file'],
   limits: {
+    ...DEFAULT_CONDITION_LIMITS,
     codeMinLength: 2,
     codeMaxLength: 32,
     nameMaxLength: 80,
@@ -379,7 +382,10 @@ describe('Proposed type page', () => {
   it('shows a rejected or withdrawn type read-only without buttons', () => {
     view(proposed(null, 'rejected'));
     expect(screen.getByText('Rejected')).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    // Only the preview, which changes nothing.
+    expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual([
+      'Preview as seller',
+    ]);
     expect(screen.queryByRole('link', { name: 'Change this type' })).toBeNull();
   });
 

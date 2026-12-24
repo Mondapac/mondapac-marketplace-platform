@@ -5426,6 +5426,8 @@ const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 /** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
 const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
+/** A certificate type is saved whole: its wording, guide, requirements and checks per language. */
+const CERT_TYPE_SAVE_PATH = /^certification\/admin\/types(?:\/[0-9a-f-]{36}\/revisions)?$/i;
 /** A brand's page: its short description in every language, 1,000 characters each (catalog). */
 const BRAND_PAGE_PATH = /^catalog\/admin\/brands\/[0-9a-f-]{36}\/page$/i;
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
@@ -5512,6 +5514,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === SLIDERS_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'POST' && CERT_TYPE_SAVE_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;

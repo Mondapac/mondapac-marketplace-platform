@@ -642,3 +642,12 @@ new applications and renewals only: approved certificates and badges do not chan
 the reminder days of the revision it was approved under. The review checks are never shown to a
 seller. This PR is the API only: the admin screens are PR 1.2, the seller's pages PR 1.4, the
 checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".
+
+### Change log: conditions of a type in the admin panel (certificate structure PR 1.2, 2026-12-24)
+
+Scope added (same approval): an admin sets who can apply, the seller guide, the requirements, the
+validity limits and the extra review checks on the New type and change pages, and previews them as a
+seller. Before a save the page names the changes that need a second admin. The page of a type, where
+a second admin approves, shows every condition in every language, and the difference in words. No
+rule changed and no route was added. Purpose, coverage and templates are later phases. Details:
+`notes.md`, section "Conditions in the admin panel".

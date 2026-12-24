@@ -7,7 +7,8 @@ import { SealGlyph } from '../../shared/seal-glyph.tsx';
 import { useEffect, useRef, type ReactNode } from 'react';
 
 // The Rules and Wording fieldsets of the certificate type forms (the New type page and the change
-// form share them; design FE-091 N2) and the helpers both forms validate with.
+// form share them; design FE-091 N2) and the helpers both forms validate with. Whether a type needs
+// an expiry date is in the Validity section (condition-fields.tsx).
 
 export const NAME_MAX = 80;
 export const DESCRIPTION_MAX = 500;
@@ -76,7 +77,7 @@ export function RulesFields({
   /** The saved rules of an existing type: a switch that differs gets the changed ring. */
   readonly baseline?: Pick<
     RulesDraft,
-    'requiresIssuerRegistry' | 'requiresDocument' | 'requiresExpiry' | 'autoApprove'
+    'requiresIssuerRegistry' | 'requiresDocument' | 'autoApprove'
   >;
 }) {
   const t = useTranslations('certificates.types.revise');
@@ -114,12 +115,6 @@ export function RulesFields({
         checked={third ? true : value.requiresDocument}
         changed={baseline !== undefined && value.requiresDocument !== baseline.requiresDocument}
         onCheckedChange={(checked) => onChange({ requiresDocument: checked })}
-      />
-      <SwitchRow
-        label={td('needs-expiry')}
-        checked={value.requiresExpiry}
-        changed={baseline !== undefined && value.requiresExpiry !== baseline.requiresExpiry}
-        onCheckedChange={(checked) => onChange({ requiresExpiry: checked })}
       />
       <Select
         label={td('default-basis')}

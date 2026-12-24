@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Badge,
   Banner,
   Button,
   Dialog,
@@ -8,12 +9,27 @@ import {
   TextAreaField,
   useUnsavedChangesGuard,
 } from '@mondapac/ui';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { ConditionFields, useConditionErrors } from './condition-fields.tsx';
+import { useActivityName } from './activity-name.ts';
+import {
+  conditionChanges,
+  conditionsContent,
+  conditionsOf,
+  guideOf,
+  type ConditionsDraft,
+} from './conditions.ts';
+import { TypeIssueList } from './issue-list.tsx';
 import {
   API_TYPES,
+  DEFAULT_CONDITION_LIMITS,
   REASON_MAX,
+  REQUIREMENT_KINDS,
+  type ActivityOption,
+  type ConditionLimits,
+  type LocaleContent,
   type TypeContent,
   type TypeDetail,
   type TypeRevisionSaved,
@@ -37,6 +53,7 @@ import {
 const ICON_KEY = /^[a-z][a-z0-9-]{0,63}$/;
 
 interface Draft extends RulesDraft {
+  conditions: ConditionsDraft;
   locales: Readonly<Record<string, LocaleDraft>>;
   reason: string;
 }
@@ -62,23 +79,27 @@ function draftOf(content: TypeContent): Draft {
         content.autoApproveSelfDeclaration === true,
       icon: content.badgeIconKey ?? '',
     }),
+    conditions: conditionsOf(content, Object.keys(content.locales ?? {})),
     locales,
     reason: '',
   };
 }
 
 /** The content sent to the API: the check method is carried over from the published revision. */
-function contentOf(published: TypeContent, draft: Draft): Record<string, unknown> {
-  const locales: Record<string, unknown> = {};
+function contentOf(published: TypeContent, draft: Draft, limits: ConditionLimits): TypeContent {
+  const locales: Record<string, LocaleContent> = {};
   for (const [code, text] of Object.entries(draft.locales)) {
     locales[code] = {
       name: text.name.trim(),
       customerDescription: text.description.trim(),
       claimTerms: termsOf(text.terms),
+      sellerGuide: guideOf(draft.conditions, code),
     };
   }
   return {
-    verificationMode: published.verificationMode,
+    ...(published.verificationMode === undefined
+      ? {}
+      : { verificationMode: published.verificationMode }),
     ...(() => {
       const rules = normaliseRules(published.verificationMode ?? '', draft);
       return {
@@ -89,6 +110,7 @@ function contentOf(published: TypeContent, draft: Draft): Record<string, unknown
         autoApproveSelfDeclaration:
           published.verificationMode === 'SELF_DECLARATION' ? rules.autoApprove : false,
         badgeIconKey: rules.icon.trim(),
+        ...conditionsContent(draft.conditions, rules.requiresExpiry, limits),
       };
     })(),
     locales,
@@ -100,9 +122,16 @@ interface Change {
   readonly label: string;
   readonly before: string;
   readonly after: string;
+  /** It eases a rule, so the API asks for a second admin (its classifyRevision). */
+  readonly waits: boolean;
 }
 
-/** What the admin changed, for the confirmation. The API decides what needs a second admin. */
+const sameWords = (a: string, b: string): boolean => {
+  const plain = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  return plain(a) === plain(b);
+};
+
+/** What the admin changed in the settings and the wording, for the confirmation. */
 function changesOf(
   published: TypeContent,
   draft: Draft,
@@ -111,26 +140,35 @@ function changesOf(
   basis: (value: string) => string,
 ): Change[] {
   const out: Change[] = [];
-  const flag = (key: string, labelKey: string, before: boolean | undefined, after: boolean) => {
+  // Turning a need off eases it; approving without a person eases when it is turned on.
+  const flag = (
+    key: string,
+    labelKey: string,
+    before: boolean | undefined,
+    after: boolean,
+    eases = false,
+  ) => {
     if ((before === true) !== after)
       out.push({
         key,
         label: label(labelKey),
         before: yesNo(before === true),
         after: yesNo(after),
+        waits: after === eases,
       });
   };
   flag('issuer', 'needs-issuer', published.requiresIssuerRegistry, draft.requiresIssuerRegistry);
   flag('document', 'needs-document', published.requiresDocument, draft.requiresDocument);
   flag('expiry', 'needs-expiry', published.requiresExpiry, draft.requiresExpiry);
   if (published.verificationMode === 'SELF_DECLARATION')
-    flag('auto', 'auto-approve', published.autoApproveSelfDeclaration, draft.autoApprove);
+    flag('auto', 'auto-approve', published.autoApproveSelfDeclaration, draft.autoApprove, true);
   if ((published.defaultBasis ?? 'NOT_APPLICABLE') !== draft.defaultBasis)
     out.push({
       key: 'basis',
       label: label('default-basis'),
       before: basis(published.defaultBasis ?? 'NOT_APPLICABLE'),
       after: basis(draft.defaultBasis),
+      waits: published.defaultBasis === 'NOT_APPLICABLE',
     });
   if ((published.badgeIconKey ?? '') !== draft.icon.trim())
     out.push({
@@ -138,6 +176,7 @@ function changesOf(
       label: label('icon'),
       before: published.badgeIconKey ?? '-',
       after: draft.icon.trim(),
+      waits: false,
     });
   for (const [code, text] of Object.entries(draft.locales)) {
     const was = published.locales?.[code];
@@ -147,6 +186,7 @@ function changesOf(
         label: label('locale-name-in', { locale: code }),
         before: was?.name ?? '-',
         after: text.name.trim(),
+        waits: false,
       });
     if ((was?.customerDescription ?? '') !== text.description.trim())
       out.push({
@@ -154,6 +194,7 @@ function changesOf(
         label: label('locale-description-in', { locale: code }),
         before: was?.customerDescription ?? '-',
         after: text.description.trim(),
+        waits: false,
       });
     const before = was?.claimTerms ?? [];
     const after = termsOf(text.terms);
@@ -165,17 +206,23 @@ function changesOf(
         label: label('locale-terms-in', { locale: code }),
         before: removed.length === 0 ? '-' : removed.join(', '),
         after: added.length === 0 ? '-' : added.join(', '),
+        // A new spelling of the same words is no removal.
+        waits: removed.some((term) => !after.some((kept) => sameWords(kept, term))),
       });
   }
   return out;
 }
 
 /** Per-field problems of the form, as message keys under `certificates.types.revise.problem`. */
-function problemsOf(draft: Draft, autoApproveAllowed: boolean): Record<string, string> {
+function problemsOf(
+  draft: Draft,
+  autoApproveAllowed: boolean,
+  conditionErrors: Readonly<Record<string, string>>,
+): Record<string, string> {
   const out: Record<string, string> = {};
   if (!ICON_KEY.test(draft.icon.trim())) out.icon = 'icon';
   if (draft.autoApprove && !autoApproveAllowed) out.auto = 'auto';
-  if (draft.reason.trim().length > REASON_MAX) out.reason = 'reason';
+  for (const field of Object.keys(conditionErrors)) out[field] = 'condition';
   let anyTerm = false;
   for (const [code, text] of Object.entries(draft.locales)) {
     const name = text.name.trim();
@@ -189,6 +236,7 @@ function problemsOf(draft: Draft, autoApproveAllowed: boolean): Record<string, s
     if (terms.length > 0) anyTerm = true;
   }
   if (!anyTerm) out.terms = 'terms-missing';
+  if (draft.reason.trim().length > REASON_MAX) out.reason = 'reason';
   return out;
 }
 
@@ -201,17 +249,27 @@ export function TypeRevisionForm({
   type,
   csrfToken,
   artworkKeys = [],
+  activities = null,
+  kinds = REQUIREMENT_KINDS,
+  limits = DEFAULT_CONDITION_LIMITS,
 }: {
   readonly type: TypeDetail;
   readonly csrfToken: string;
   /** The artwork the API lists (new-options); the key the type has stays choosable. */
   readonly artworkKeys?: readonly string[];
+  /** The business activities by name; null when they could not be read. */
+  readonly activities?: readonly ActivityOption[] | null;
+  readonly kinds?: readonly string[];
+  readonly limits?: ConditionLimits;
 }) {
   const t = useTranslations('certificates.types.revise');
   const td = useTranslations('certificates.types.detail');
   const tb = useTranslations('certificates.types.basis');
   const tm = useTranslations('certificates.types.mode');
+  const tc = useTranslations('certificates.types.conditions');
   const tr = useTranslations();
+  const locale = useLocale();
+  const activityName = useActivityName(activities);
   const call = useTypeCall(csrfToken);
   const published = type.published.content;
   const [draft, setDraft] = useState<Draft>(() => draftOf(published));
@@ -222,7 +280,8 @@ export function TypeRevisionForm({
   const [leaving, setLeaving] = useState(false);
   const cancel = useRef<HTMLButtonElement>(null);
   const selfDeclared = published.verificationMode === 'SELF_DECLARATION';
-  const problems = problemsOf(draft, selfDeclared);
+  const conditionErrors = useConditionErrors(draft.conditions, draft.requiresExpiry, limits);
+  const problems = problemsOf(draft, selfDeclared, conditionErrors);
   const failed = Object.keys(problems).length > 0;
   const yesNo = (value: boolean) => td(value ? 'yes' : 'no');
   const basis = (value: string) => (tb.has(value as never) ? tb(value as never) : value);
@@ -236,7 +295,7 @@ export function TypeRevisionForm({
     autoApprove: published.autoApproveSelfDeclaration === true,
     icon: published.badgeIconKey ?? '',
   });
-  const changes = changesOf(
+  const settings = changesOf(
     {
       ...published,
       requiresIssuerRegistry: forced.requiresIssuerRegistry,
@@ -247,9 +306,25 @@ export function TypeRevisionForm({
     yesNo,
     basis,
   );
+  const changes: readonly Change[] = [
+    ...settings,
+    ...conditionChanges(published, draft.conditions, draft.requiresExpiry, limits, {
+      label: (key, values) => tc(`change.${key}` as never, values as never),
+      kind: (kind) => (tc.has(`kind.${kind}` as never) ? tc(`kind.${kind}` as never) : kind),
+      required: (required) => tc(required ? 'required' : 'optional-answer'),
+      activity: activityName,
+      locale,
+    }),
+  ];
+  // A proposed type is not published yet: every change of it goes to another admin.
+  const proposed = type.status === 'proposed';
+  const waiting = changes.filter((change) => change.waits);
+  // The API refuses every save while a change or a reactivation waits for its second admin.
+  const blocked = type.pendingRevision !== null || type.pendingReactivation !== null;
   const error = (key: string, kind: string) =>
     shown && problems[key] !== undefined
-      ? t(
+      ? (conditionErrors[key] ??
+        t(
           `problem.${kind}` as never,
           {
             nameMax: NAME_MAX,
@@ -258,7 +333,7 @@ export function TypeRevisionForm({
             termsMax: TERMS_MAX,
             reasonMax: REASON_MAX,
           } as never,
-        )
+        ))
       : undefined;
   const count = changes.length;
   const errorCount = shown ? Object.keys(problems).length : 0;
@@ -296,7 +371,7 @@ export function TypeRevisionForm({
     const why = draft.reason.trim();
     const answer = await call.run<TypeRevisionSaved>(`${API_TYPES}/${type.typeId}/revisions`, {
       version: type.version,
-      content: contentOf(published, draft),
+      content: contentOf(published, draft, limits),
       ...(why === '' ? {} : { reason: why }),
     });
     if (answer.ok) {
@@ -321,6 +396,7 @@ export function TypeRevisionForm({
   return (
     <form onSubmit={review} className="flex flex-col gap-6" noValidate>
       <ErrorSummary items={summaryItems} focusKey={focusKey} />
+      {blocked ? <Banner tone="attention">{t('blocked')}</Banner> : null}
       <RulesFields
         variant="edit"
         mode={published.verificationMode ?? ''}
@@ -339,6 +415,27 @@ export function TypeRevisionForm({
             <span className="text-fg-muted"> · {t('mode-fixed')}</span>
           </p>
         }
+      />
+      <ConditionFields
+        mode={published.verificationMode ?? ''}
+        issuer={draft.requiresIssuerRegistry}
+        document={draft.requiresDocument}
+        requiresExpiry={draft.requiresExpiry}
+        expiryChanged={draft.requiresExpiry !== forced.requiresExpiry}
+        onExpiryChange={(requiresExpiry) => set({ requiresExpiry })}
+        value={draft.conditions}
+        onChange={(patch) =>
+          setDraft((current) => ({ ...current, conditions: { ...current.conditions, ...patch } }))
+        }
+        published={published}
+        locales={Object.keys(draft.locales)}
+        names={Object.fromEntries(
+          Object.entries(draft.locales).map(([code, text]) => [code, text.name]),
+        )}
+        activities={activities}
+        kinds={kinds}
+        limits={limits}
+        errors={shown ? conditionErrors : {}}
       />
       <WordingFields
         variant="edit"
@@ -419,13 +516,7 @@ export function TypeRevisionForm({
               {call.problem === null ? null : (
                 <Banner tone="critical">{tr(call.problem.key)}</Banner>
               )}
-              {call.problem === null || call.problem.issues.length === 0 ? null : (
-                <ul className="list-disc ps-5 text-sm">
-                  {call.problem.issues.map((key) => (
-                    <li key={key}>{t(`issue.${key}` as never)}</li>
-                  ))}
-                </ul>
-              )}
+              <TypeIssueList problem={call.problem} sent={contentOf(published, draft, limits)} />
             </div>
             <p>{t('confirm.body')}</p>
             <ul className="flex flex-col gap-2">
@@ -436,10 +527,21 @@ export function TypeRevisionForm({
                   <span className="text-fg-muted">{t('confirm.from')}</span> {change.before}
                   <br />
                   <span className="text-fg-muted">{t('confirm.to')}</span> {change.after}
+                  {change.waits && !proposed ? (
+                    <span className="mt-1 block">
+                      <Badge tone="attention">{t('confirm.waits')}</Badge>
+                    </span>
+                  ) : null}
                 </li>
               ))}
             </ul>
-            <Banner tone="info">{t('confirm.second-admin')}</Banner>
+            <Banner tone={waiting.length > 0 && !proposed ? 'attention' : 'info'}>
+              {proposed
+                ? t('confirm.proposed')
+                : waiting.length === 0
+                  ? t('confirm.at-once')
+                  : t('confirm.second-admin', { count: waiting.length })}
+            </Banner>
           </div>
         </Dialog>
       ) : null}

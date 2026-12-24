@@ -1,9 +1,10 @@
 import { Badge, Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { When } from '../../shared/when.tsx';
+import { ConditionsView } from './conditions-view.tsx';
 import { TypeActions, TypeProposalCard } from './type-actions.tsx';
 import { TypeCreationCard } from './type-creation.tsx';
-import { STATUS_TONE, type TypeContent, type TypeDetail } from './types.ts';
+import { STATUS_TONE, type ActivityOption, type TypeContent, type TypeDetail } from './types.ts';
 
 const DONE_NOTICES: ReadonlySet<string> = new Set([
   'deactivated',
@@ -39,6 +40,7 @@ export function TypeDetailView({
   done = null,
   accountId = '',
   hasActiveIssuer = null,
+  activities = null,
 }: {
   readonly type: TypeDetail;
   readonly name: string;
@@ -52,6 +54,8 @@ export function TypeDetailView({
   readonly accountId?: string;
   /** For a proposed type that needs an issuer: whether one is active; null when unknown. */
   readonly hasActiveIssuer?: boolean | null;
+  /** The business activities by name; null when they could not be read. */
+  readonly activities?: readonly ActivityOption[] | null;
 }) {
   const t = useTranslations('certificates.types.detail');
   const tb = useTranslations('certificates.types.basis');
@@ -132,6 +136,8 @@ export function TypeDetailView({
           typeId={type.typeId}
           kind="revision"
           proposal={type.pendingRevision}
+          content={content}
+          activities={activities}
           csrfToken={csrfToken}
         />
       ) : (
@@ -184,6 +190,7 @@ export function TypeDetailView({
           </Row>
         ) : null}
       </dl>
+      <ConditionsView content={content} activities={activities} />
       {locales.map(([code, text]) => (
         <section
           key={code}
