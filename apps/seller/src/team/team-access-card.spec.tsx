@@ -51,8 +51,14 @@ const openDialog = () => {
   return screen.getByRole('dialog');
 };
 
+const scrolledTo: Element[] = [];
+
 beforeEach(() => {
   vi.clearAllMocks();
+  scrolledTo.length = 0;
+  Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+    scrolledTo.push(this);
+  };
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -136,9 +142,11 @@ describe('Update team access (seller panel upgrade 0.3; R15)', () => {
     } as never);
     const dialog = openDialog();
     fireEvent.click(screen.getByText(copy.dialog.confirm));
-    expect(
-      await within(dialog).findByText(messages.identity.team.reason.access.denied),
-    ).toBeTruthy();
+    const problem = await within(dialog).findByText(messages.identity.team.reason.access.denied);
+    // Above the list and scrolled to: the list is longer than the screen.
+    const intro = within(dialog).getByText(copy.dialog.intro);
+    expect(problem.compareDocumentPosition(intro)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(scrolledTo.some((node) => node.contains(problem))).toBe(true);
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 

@@ -860,7 +860,7 @@
           "ordering": {
             "seller-order": {
               "view": "See orders",
-              "mark-ready": "Mark orders as ready",
+              "mark-ready": "Accept orders and mark them as ready",
               "confirm-pickup": "Confirm a pickup with its code",
               "mark-delivered": "Mark orders as delivered",
               "note": "Write notes on orders"
@@ -880,7 +880,7 @@
           },
           "promotions": {
             "own-promotion": {
-              "manage": "Create and change discounts"
+              "manage": "Create and change discounts, and join campaigns"
             }
           },
           "reviews": {

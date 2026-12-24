@@ -15,6 +15,11 @@ function inReadingOrder(keys: readonly string[]): readonly string[] {
   return [...keys].sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
 }
 
+/** The list is longer than the screen and its buttons stay in view: show the failure at once. */
+function bringIntoView(node: HTMLElement | null) {
+  node?.scrollIntoView({ block: 'center' });
+}
+
 /**
  * The store owner reads every ability the ready-made roles would gain and confirms once. An ability
  * this panel has no words for (a newer API) hides the card: nobody confirms what they can't read.
@@ -110,6 +115,11 @@ export function TeamAccessCard({
         }
       >
         <div className="flex flex-col gap-4">
+          {problem === null ? null : (
+            <div ref={bringIntoView}>
+              <Banner tone="critical">{problem}</Banner>
+            </div>
+          )}
           <p>{t('dialog.intro')}</p>
           {roles.map((role) => (
             <section key={role.roleId} aria-labelledby={`${titleId}-${role.roleId}`}>
@@ -139,7 +149,6 @@ export function TeamAccessCard({
             </ul>
           </section>
           <p className="text-sm">{t('dialog.undo')}</p>
-          {problem === null ? null : <Banner tone="critical">{problem}</Banner>}
         </div>
       </Dialog>
     </section>
