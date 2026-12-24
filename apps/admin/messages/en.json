@@ -26592,9 +26592,9 @@
     "search-stores": "Only store names were searched. Searching customer names needs access to customer accounts.",
     "search-capped": "More than 2,000 deliveries match, so some results are left out. Type more of the name.",
     "too-many": "Page numbers stop at the first {limit} deliveries. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",
-    "loading": "Loading delivery costs...",
+    "loading": "Loading deliveries...",
     "error": {
-      "unavailable": "Delivery costs couldn't be loaded.",
+      "unavailable": "Deliveries couldn't be loaded.",
       "refused": "This search can't be run. Change the text or the filters, or clear them.",
       "search-unavailable": "Name search isn't available right now. Try again, or search by ID."
     },
