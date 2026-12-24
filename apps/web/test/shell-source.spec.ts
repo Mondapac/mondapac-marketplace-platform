@@ -484,7 +484,7 @@ describe('shell content', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const read = (path: string): Promise<ApiRead<unknown>> => {
       paths.push(path);
-      return Promise.resolve(path === 'catalog/categories' ? ok(TREE) : FAILED);
+      return Promise.resolve(path.startsWith('catalog/categories') ? ok(TREE) : FAILED);
     };
     const shell = await loadShellContent(read);
     expect(paths.sort()).toEqual([
@@ -502,7 +502,8 @@ describe('shell content', () => {
 
     // Another language names the categories in it.
     paths.length = 0;
-    await loadShellContent(read, 'fa');
+    await loadShellContent(read, 'fa-u-ca-gregory-nu-latn');
+    expect(paths).toContain('catalog/categories?locale=fa');
     expect(paths).toContain('storefront/search-settings?language=fa');
     expect(paths).toContain('storefront/menus?language=fa');
     log.mockClear();

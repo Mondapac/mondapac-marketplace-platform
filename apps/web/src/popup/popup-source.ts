@@ -22,6 +22,7 @@ async function askOf(path: string, device: PopupDevice): Promise<string | null> 
   if (page === null) return null;
   if (page.kind === 'home') return `page=home&device=${device}`;
   if (page.kind === 'product') return `page=product&id=${page.id}&device=${device}`;
+  // Ids and slugs only: no language.
   const answer = await apiGet<unknown>('catalog/categories');
   if (answer.kind !== 'ok') return null;
   const rows = treeOf(answer.body);

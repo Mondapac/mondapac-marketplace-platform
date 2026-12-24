@@ -464,6 +464,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     storeDocuments: new PrismaStoreDocumentRepository(db.service),
     zeroResults: new PrismaZeroResultLog(db.service),
     categoryTree: { tree: () => Promise.resolve([]) },
+    categoryKeywords: { keywords: () => Promise.resolve(new Map()) },
     cultures: {
       visibleCodes: () => Promise.resolve(new Map()),
     },
@@ -1483,6 +1484,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
         storeDocuments: new PrismaStoreDocumentRepository(db.service),
         zeroResults: new PrismaZeroResultLog(db.service),
         categoryTree: { tree: () => Promise.resolve([]) },
+        categoryKeywords: { keywords: () => Promise.resolve(new Map()) },
         cultures: {
           visibleCodes: (_context, offerIds) =>
             Promise.resolve(

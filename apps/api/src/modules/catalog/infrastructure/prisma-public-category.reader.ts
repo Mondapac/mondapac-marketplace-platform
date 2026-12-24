@@ -1,6 +1,9 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type { PublicCategoryReader } from '../application/ports/public-category.reader';
+import type {
+  CategoryKeywords,
+  PublicCategoryReader,
+} from '../application/ports/public-category.reader';
 import type { PublicCategoryDetails } from '../domain/public-category';
 
 /**
@@ -24,6 +27,7 @@ export class PrismaPublicCategoryReader implements PublicCategoryReader {
         seoTitle: true,
         seoDescription: true,
         seoNoindex: true,
+        imageId: true,
         publishedRevision: {
           select: {
             texts: {
@@ -48,6 +52,7 @@ export class PrismaPublicCategoryReader implements PublicCategoryReader {
         showInMenu: row.showInMenu,
         seo: { title: row.seoTitle, description: row.seoDescription, noindex: row.seoNoindex },
         shortDescriptions,
+        imageId: row.imageId as Id<'CategoryImage'> | null,
       });
     }
     return result;
@@ -86,6 +91,36 @@ export class PrismaPublicCategoryReader implements PublicCategoryReader {
       take: limit,
     });
     return new Map(groups.map((group) => [group.categoryId as Id<'Category'>, group._count._all]));
+  }
+
+  async keywords(
+    market: MarketContext,
+    limit: number,
+  ): Promise<ReadonlyMap<Id<'Category'>, readonly CategoryKeywords[]>> {
+    const tx = this.prisma.tx(market);
+    const rows = await tx.catalogPlatformCategory.findMany({
+      where: { marketId: market.marketId, status: 'active' },
+      select: {
+        id: true,
+        publishedRevision: {
+          select: {
+            texts: {
+              where: { marketId: market.marketId, keywords: { isEmpty: false } },
+              select: { locale: true, keywords: true },
+              orderBy: { locale: 'asc' },
+            },
+          },
+        },
+      },
+      orderBy: { id: 'asc' },
+      take: limit,
+    });
+    return new Map(
+      rows.flatMap((row) => {
+        const texts = row.publishedRevision?.texts ?? [];
+        return texts.length === 0 ? [] : [[row.id as Id<'Category'>, texts] as const];
+      }),
+    );
   }
 
   async slugHistory(market: MarketContext, slug: string): Promise<Id<'Category'> | null> {

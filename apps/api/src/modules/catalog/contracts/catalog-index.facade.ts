@@ -116,8 +116,8 @@ export interface ShowcaseCategory {
 }
 
 /**
- * The feed of catalog for read models (speed mode, search). The Offer methods are `system`
- * only: a request actor gets `access.denied`. `categoryTree` is an `anonymous` / `system` pair.
+ * The feed of catalog for read models (speed mode, search). The Offer methods and
+ * `categoryKeywords` are `system` only: a request actor gets `access.denied`. `categoryTree` is an `anonymous` / `system` pair.
  * Not exposed over HTTP. Runs in read-only units.
  */
 export interface CatalogIndexFacade {
@@ -152,6 +152,15 @@ export interface CatalogIndexFacade {
   categoryTree(
     context: CallContext,
   ): Promise<Result<readonly IndexCategory[], { readonly code: 'catalog.categories-unavailable' }>>;
+
+  /**
+   * The admin's search keywords of each active category that has any (`catalog.category-keywords`),
+   * the Market's default language first. `system` only, for the index: keywords are never shown and
+   * are part of no public answer.
+   */
+  categoryKeywords(
+    context: CallContext,
+  ): Promise<Result<ReadonlyMap<Id<'Category'>, readonly string[]>, AccessDenied>>;
 
   /**
    * The public category tree for storefront showcases (`catalog.public-category-tree`, the buyer

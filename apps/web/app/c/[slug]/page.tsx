@@ -82,7 +82,8 @@ async function resolve(params: Props['params']) {
     category: found.category.code,
     ...(found.child ? { subcategory: found.child.code } : {}),
   };
-  return { current, facts, trail, children, scope, parent: trail.at(-1) };
+  const picture = found.child === undefined ? found.category.picture : undefined;
+  return { current, facts, trail, children, scope, picture, parent: trail.at(-1) };
 }
 
 /** `?direct=1` on a level-3 category with subcategories: only its own products ("Other"). */
@@ -135,7 +136,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
 }
 
 export default async function CategoryPage({ params, searchParams }: Props) {
-  const [{ current, facts, trail, children, scope: baseScope, parent }, query, t] =
+  const [{ current, facts, trail, children, scope: baseScope, picture, parent }, query, t] =
     await Promise.all([resolve(params), searchParams, getTranslations('catalog')]);
   const path = categoryHref(current.code);
   // With the API on the page lists products with the route's own attribute and price filters
@@ -250,6 +251,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       {banner ? <ListingBannerView banner={banner} /> : null}
       <ResultsHead
         title={current.name}
+        picture={picture}
         {...(result.total === undefined ? {} : { total: result.total })}
       >
         {facts?.shortDescription ? (

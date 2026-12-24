@@ -68,7 +68,7 @@ const MEAT = {
   depth: 0,
   position: 0,
   shortDescription: 'Fresh cuts',
-  imageUrl: null,
+  imageUrl: `/catalog/category-images/AU/${CATEGORY}/medium`,
   seo: { title: 'Halal meat', description: null, noindex: false },
   showInMenu: true,
   hasLiveProducts: true,

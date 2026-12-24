@@ -13,7 +13,7 @@ import {
   type OfferDocument,
 } from '../domain/offer-document';
 import { dietFacetsOf, withoutRawFoodFacets } from '../domain/diet-facets';
-import { categoryNamesOf, composeSearchText } from '../domain/index-names';
+import { categoryKeywordsOf, categoryNamesOf, composeSearchText } from '../domain/index-names';
 import type { NamedCategory } from '../domain/scope-counts';
 import type { StoreDocument } from '../domain/store-document';
 import type { OfferDietIndexFacts } from './ports/offer-diet-facts';
@@ -38,10 +38,14 @@ export interface SyncCounts {
 
 const NO_STATE: SellUnitState = { inStock: false, price: null };
 
-/** The names that join a document's searchable text: public store names and the live category tree. */
+/**
+ * What joins a document's searchable text: public store names, the live category tree and the
+ * admin's search keywords of its categories.
+ */
 export interface IndexLabels {
   readonly storeNames: ReadonlyMap<Id<'Seller'>, string>;
   readonly tree: readonly NamedCategory[];
+  readonly categoryKeywords?: ReadonlyMap<Id<'Category'>, readonly string[]>;
 }
 const NO_LABELS: IndexLabels = { storeNames: new Map(), tree: [] };
 
@@ -62,7 +66,8 @@ const indexable = (
  * `states` hold for it (absent: out of stock, unpriced). A price in another currency than the
  * Market's is stored as no price: the price filter compares minor units of one currency. The
  * seller's public store name and the names of the product's categories (all levels, from the live
- * tree) join the searchable text at weight C (search 1a). `cultureCodes` are the cultures the
+ * tree) join the searchable text at weight C (search 1a), and after them the search keywords the
+ * admin set on those categories (panel-site links PR 5). `cultureCodes` are the cultures the
  * Offer is visible in, as catalog's visibility facade answered (multi-culture package 3a). `diet`
  * is the Offer's buyer-facing diet and allergen facts from catalog's `dietFacts` (absent: no food
  * facts): its facets come first, so the facet limit never cuts an allergen, and no facet of a raw
@@ -99,6 +104,7 @@ export function documentOf(
       facts.attributes.searchText,
       labels.storeNames.get(facts.sellerId) ?? null,
       categoryNamesOf(facts.categoryIds, labels.tree),
+      categoryKeywordsOf(facts.categoryIds, labels.tree, labels.categoryKeywords ?? new Map()),
     ),
     facetCodes: [
       ...new Set([...dietFacetsOf(diet), ...withoutRawFoodFacets(facts.attributes.facets)]),
@@ -201,9 +207,12 @@ async function syncBatch(
   if (stores === null) throw new Error('search: store names unavailable');
   const tree = await deps.categoryTree.tree(context);
   if (tree === null) throw new Error('search: category tree unavailable');
+  const categoryKeywords = await deps.categoryKeywords.keywords(context);
+  if (categoryKeywords === null) throw new Error('search: category keywords unavailable');
   const labels: IndexLabels = {
     storeNames: new Map([...stores].map(([sellerId, store]) => [sellerId, store.name])),
     tree,
+    categoryKeywords,
   };
   // The cultures of the Offers that will have a document (multi-culture package 3a). The rule is
   // catalog's; a failed read throws, so the delivery is retried rather than indexing an Offer as

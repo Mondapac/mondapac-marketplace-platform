@@ -1,6 +1,7 @@
 import 'server-only';
 import type { ApiRead } from './api.ts';
 import { readOnce, topCategories, treeOf } from './category-tree.ts';
+import { categoriesPath, languageQuery } from './language-query.ts';
 import { validSupportEmail } from '../assistant/assistant.ts';
 import { footerDetailsOf, NO_FOOTER_DETAILS } from './footer-details.ts';
 import { footerPageOf } from './footer-page.ts';
@@ -96,15 +97,12 @@ export async function loadShellContent(
   read: ShellReader = readOnce,
   language: string = DEFAULT_LOCALE,
 ): Promise<StorefrontContent> {
-  // Another language asks for the Reviewed translations of the footer, the menus' labels and the
-  // popular searches; English texts stay where one is missing.
-  const query =
-    language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
-      ? `?language=${encodeURIComponent(language)}`
-      : '';
+  // Another language asks for the category names in it and the Reviewed translations of the
+  // footer, the menus' labels and the popular searches; English texts stay where one is missing.
+  const query = languageQuery(language);
   const [tree, menus, searchSettings, footer, footerPage, supportContact, appearance] =
     await Promise.all([
-      read('catalog/categories'),
+      read(categoriesPath(language)),
       read(`storefront/menus${query}`),
       read(`storefront/search-settings${query}`),
       read('settings/public/footer'),

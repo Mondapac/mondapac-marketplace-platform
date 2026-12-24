@@ -3,6 +3,7 @@ import type { ApiRead } from '../src/storefront/api.ts';
 import {
   cardOf,
   cardSealsOf,
+  categoriesOf,
   homeFrom,
   loadHome,
   moneyOf,
@@ -145,7 +146,8 @@ describe('home source: configuration', () => {
 describe('home source: language (page editor PR 5.1)', () => {
   it('asks for the Reviewed texts of the page in another language, and not in the default one', async () => {
     serve(REAL);
-    await loadHome(read, undefined, undefined, undefined, 'fa');
+    await loadHome(read, undefined, undefined, undefined, 'fa-u-ca-gregory-nu-latn');
+    expect(calls).toContain('catalog/categories?locale=fa');
     expect(calls).toContain('storefront/pages/home?language=fa');
     serve(REAL);
     await loadHome(read, undefined, undefined, undefined, 'en');
@@ -153,6 +155,23 @@ describe('home source: language (page editor PR 5.1)', () => {
     serve(REAL);
     await loadHome(read, undefined, undefined, undefined, 'FA!');
     expect(calls).toContain('storefront/pages/home');
+  });
+});
+
+describe('home source: category pictures (panel-site links PR 5)', () => {
+  it('gives a category its picture on the media origin, and none from an old API', () => {
+    const id = '0b5e1c3a-0000-4000-8000-000000000001';
+    const path = '/catalog/category-images/AU/01990000-0000-7000-8000-0000000000aa';
+    const body = (imageUrl: unknown) => ({
+      categories: [{ id, parentId: null, slug: 'meat', name: 'Meat', imageUrl }],
+    });
+    const media = 'https://media.example';
+
+    expect(categoriesOf(body(`${path}/medium`), media).top[0]?.picture).toBe(
+      `${media}${path}/thumb`,
+    );
+    for (const old of [null, undefined, 'https://evil.example/a.jpg'])
+      expect(categoriesOf(body(old), media).top[0]).not.toHaveProperty('picture');
   });
 });
 

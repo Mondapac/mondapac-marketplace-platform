@@ -69,6 +69,7 @@ export type PreviewBackdrop =
 export async function previewBackdrop(kind: unknown, id: unknown): Promise<PreviewBackdrop> {
   const named = typeof id === 'string' && UUID.test(id) ? id.toLowerCase() : undefined;
   if (kind === 'category') {
+    // Ids and slugs only: no language.
     const answer = await apiGet<unknown>('catalog/categories');
     const rows = (answer.kind === 'ok' ? treeOf(answer.body) : null) ?? [];
     const row =

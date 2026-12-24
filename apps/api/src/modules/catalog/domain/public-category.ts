@@ -1,4 +1,5 @@
 import type { Id } from '@mondapac/shared-kernel';
+import { categoryImagePath } from './category-image-path';
 import { CATEGORY_SLUG } from './category-edit';
 import { MAX_TREE_DEPTH, type LiveCategory, type StoredCategoryNode } from './category-tree';
 
@@ -19,13 +20,18 @@ export interface PublicCategoryDetails {
   };
   /** The short description of the published revision, per locale. */
   readonly shortDescriptions: ReadonlyMap<string, string>;
+  /** The category's current picture, or null when it has none. */
+  readonly imageId: Id<'CategoryImage'> | null;
 }
 
 /** One category of the public tree. */
 export interface PublicCategory extends LiveCategory {
   /** In the asked locale, else in the Market's default locale; null when neither has one. */
   readonly shortDescription: string | null;
-  /** The category image. Always null until the image package (C3c) stores one. */
+  /**
+   * The path of the category picture (medium size) on the API's public picture route, built by
+   * code from ids; null when the category has none. A new picture has a new path.
+   */
   readonly imageUrl: string | null;
   readonly seo: PublicCategoryDetails['seo'];
   /** The admin's "Show in menu" switch for this category alone. */
@@ -52,12 +58,14 @@ const NO_DETAILS: PublicCategoryDetails = {
   showInMenu: true,
   seo: { title: null, description: null, noindex: false },
   shortDescriptions: new Map(),
+  imageId: null,
 };
 
 /**
  * The public tree from the live tree (depth first, as `liveCategoryTree` answers), the details of
  * each category, and the number of products with a listed Offer directly on each category.
- * A category without details keeps the defaults (in the menu, no SEO, no description).
+ * A category without details keeps the defaults (in the menu, no SEO, no description, no picture).
+ * `marketId` is only for the picture paths, which carry their Market.
  */
 export function publicCategoryTree(
   live: readonly LiveCategory[],
@@ -65,6 +73,7 @@ export function publicCategoryTree(
   directLiveCounts: ReadonlyMap<Id<'Category'>, number>,
   locale: string,
   defaultLocale: string,
+  marketId: string,
 ): readonly PublicCategory[] {
   // Depth first puts every child after its parent: walking backwards reaches all of a node's
   // children before the node, so the live count folds up in one pass.
@@ -88,7 +97,7 @@ export function publicCategoryTree(
       ...node,
       shortDescription:
         own.shortDescriptions.get(locale) ?? own.shortDescriptions.get(defaultLocale) ?? null,
-      imageUrl: null,
+      imageUrl: own.imageId === null ? null : categoryImagePath(marketId, own.imageId, 'medium'),
       seo: own.seo,
       showInMenu: own.showInMenu,
       hasLiveProducts: hasLive(node.id),

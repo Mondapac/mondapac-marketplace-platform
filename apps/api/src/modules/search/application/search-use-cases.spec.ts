@@ -281,6 +281,10 @@ const storeSearch: {
 /** The public stores the stub directory answers (reset by each test's setup). */
 const storeNames = new Map<Id<'Seller'>, { slug: string; name: string }>();
 
+/** The admin's category keywords the stub catalog answers; null: they cannot be read. */
+const keywordsOf: { byCategory: ReadonlyMap<Id<'Category'>, readonly string[]> | null } = {
+  byCategory: new Map(),
+};
 const treeOf: { nodes: readonly NamedCategory[] | null } = { nodes: [] };
 
 const noFacets: OfferFacetReader = {
@@ -556,6 +560,7 @@ describe.each([
     zeroResults = new MemoryZeroResultLog();
     scopeRowsOf.rows = [];
     treeOf.nodes = [];
+    keywordsOf.byCategory = new Map();
     storeNames.clear();
     storeSearch.hits = [];
     storeSearch.counts = new Map();
@@ -575,6 +580,7 @@ describe.each([
       storeDocuments: storeRows,
       index: indexOf(reader),
       categoryTree: { tree: () => Promise.resolve(treeOf.nodes) },
+      categoryKeywords: { keywords: () => Promise.resolve(keywordsOf.byCategory) },
       cultures: cultureSource,
       diets: dietSource,
       foodFilters: { foodFilters: () => Promise.resolve({ state: 'off' as const }) },
@@ -840,6 +846,33 @@ describe.each([
 
         const [row] = [...documents.rows.values()];
         expect(row?.document.searchText).toBe("Ali's Butcher Sausages Meat");
+      });
+
+      it("adds the category keywords after the names, and drops one the admin took off at the category's next sync", async () => {
+        treeOf.nodes = [
+          { id: parent, parentId: null, name: 'Meat' },
+          { id: CATEGORY, parentId: parent, name: 'Sausages' },
+        ];
+        keywordsOf.byCategory = new Map([
+          [parent, ['گوشت']],
+          [CATEGORY, ['snags', 'barbecue']],
+        ]);
+        feed.facts_.set(offer(1), sellable({ categoryIds: [CATEGORY] }));
+        await run();
+        expect([...documents.rows.values()][0]?.document.searchText).toBe(
+          'Sausages Meat snags barbecue گوشت',
+        );
+
+        keywordsOf.byCategory = new Map([[CATEGORY, ['snags']]]);
+        await new SyncOfferDocuments(gate, deps).execute(system, { categoryId: CATEGORY });
+        expect([...documents.rows.values()][0]?.document.searchText).toBe('Sausages Meat snags');
+      });
+
+      it('throws, so the delivery is retried, when the keywords cannot be read', async () => {
+        keywordsOf.byCategory = null;
+        feed.facts_.set(offer(1), sellable());
+        await expect(run()).rejects.toThrow('category keywords unavailable');
+        expect(documents.rows.size).toBe(0);
       });
 
       it('re-syncs the Offers that name a renamed category, and only those', async () => {
