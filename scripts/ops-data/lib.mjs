@@ -94,7 +94,8 @@ export class Session {
     this.csrf = undefined;
   }
 
-  async request(method, path, body) {
+  /** `maxWait`: the longest Retry-After, in seconds, this call waits out before it gives up. */
+  async request(method, path, body, { maxWait = 90 } = {}) {
     // The API throttles sign-ins; wait out a short Retry-After instead of failing the seed.
     for (let attempt = 0; ; attempt += 1) {
       let answer = await this.#send(method, path, body);
@@ -109,7 +110,9 @@ export class Session {
         answer = await this.#send(method, path, body);
       }
       const wait = answer.status === 429 ? answer.body?.details?.retryAfterSeconds : undefined;
-      if (wait === undefined || attempt >= 5 || wait > 90) return answer;
+      if (wait === undefined || attempt >= 5 || wait > maxWait) return answer;
+      if (wait > 90)
+        console.log(`  the API asks to wait ${Math.ceil(wait / 60)} min (rate limit); waiting`);
       await sleep((wait + 1) * 1000);
     }
   }

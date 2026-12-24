@@ -92,6 +92,9 @@ STOREFRONT_ORIGIN=http://storefront.localhost:3003 LOCAL_MAIL_ORIGIN_LIMIT=200 \
   test mode only), so for AU it changes nothing; it is kept for a Market whose committed file is
   off.
 
+ The API holds stock for at most 30 checkouts per client address in 15 minutes and the scenario
+has more, so a fast run may pause up to 15 minutes in the `orders` pack; it says so and goes on.
+
  The cards are
 Stripe's test payment methods (`pm_card_visa`, `pm_card_mastercard`, `pm_card_chargeDeclined`,
 `pm_card_authenticationRequired`): no card number is written anywhere. Every pickup is collected in

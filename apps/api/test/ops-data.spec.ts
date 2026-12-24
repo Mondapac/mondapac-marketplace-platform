@@ -19,6 +19,7 @@ import {
   isValidAbn,
 } from '../src/modules/settings/domain/definitions';
 import { parsePostContent, type PostKind } from '../src/modules/blog/domain/content';
+import { ORIGIN_RESERVE_LIMITS } from '../src/modules/inventory/domain/rate-limits';
 import { parsePostSlug } from '../src/modules/blog/domain/slug';
 import { parseCategory } from '../src/modules/blog/domain/taxonomy';
 import { parseNewPage } from '../src/modules/storefront/domain/page-settings';
@@ -1444,5 +1445,36 @@ describe('the ops-data content pack against the storefront and blog rules', () =
     );
     expect(problemsOf(writes)).toEqual([]);
     expect(writes.some((write) => write.path.endsWith('/draft'))).toBe(true);
+  });
+});
+
+describe('the ops-data orders pack and the stock hold limit', () => {
+  it('waits out the whole window of the per-address limit when it pays', () => {
+    const answer = run(`
+      import { HOLD_WINDOW_SECONDS } from './scripts/ops-data/packs/orders.mjs';
+      console.log(HOLD_WINDOW_SECONDS);`);
+    const longest = Math.max(...ORIGIN_RESERVE_LIMITS.map((limit) => limit.windowMinutes * 60));
+    expect(Number(answer.out.trim())).toBeGreaterThanOrEqual(longest);
+  });
+
+  it('repeats a throttled call after the wait the API names, never beyond the longest wait allowed', () => {
+    const answer = run(`
+      import { createServer } from 'node:http';
+      let calls = 0;
+      const server = createServer((request, response) => {
+        calls += 1;
+        const throttled = calls % 2 === 1;
+        response.writeHead(throttled ? 429 : 200, { 'content-type': 'application/json' });
+        response.end(JSON.stringify(throttled ? { details: { retryAfterSeconds: 1 } } : {}));
+      });
+      await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
+      process.env.OPS_API_URL = 'http://127.0.0.1:' + server.address().port;
+      const { Session } = await import('./scripts/ops-data/lib.mjs');
+      const session = new Session('customer');
+      const waited = await session.request('POST', '/orders/pay', {}, { maxWait: 1 });
+      const refused = await session.request('POST', '/orders/pay', {}, { maxWait: 0 });
+      console.log(waited.status, refused.status, calls);
+      server.close();`);
+    expect(answer.out.trim()).toBe('200 429 3');
   });
 });
