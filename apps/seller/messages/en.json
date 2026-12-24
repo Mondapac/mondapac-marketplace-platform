@@ -5849,7 +5849,7 @@
       "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
       "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
       "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
-      "no-open-day": "Turn on at least one day. To stop orders for a while, use Close for days.",
+      "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
       "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
       "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
       "claim-term": "This name can't mention a certification. Change the name.",
@@ -7455,7 +7455,7 @@
         "about": "When your store is open, in your store's own time zone.",
         "good": [
           "While your own hours are off, your store follows Mondapac's usual hours.",
-          "A closing time before the opening time is on the next day. For example, 16:00 to 01:00.",
+          "A closing time before the opening time is on the next day. For example, 4:00 pm to 1:00 am.",
           "A special day replaces the weekly hours of that date. Use it for holidays, and for longer or shorter days.",
           "Use Close for days when you are away. Orders you already have are not cancelled.",
           "Buyers see the name of a special day, so keep it short and clear.",

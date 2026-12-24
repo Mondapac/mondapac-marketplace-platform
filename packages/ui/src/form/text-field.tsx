@@ -13,6 +13,8 @@ export interface TextFieldProps extends Omit<
   readonly help?: ReactNode;
   /** Error text; setting it marks the field invalid. */
   readonly error?: string | undefined;
+  /** Marks the field invalid when its error is said outside it (`describedBy` then names that text). */
+  readonly invalid?: boolean;
   /** Fixed text before the value, shown inside the control (a storefront address). Left-to-right. */
   readonly prefix?: string;
   /** With a prefix: one soft, shadowed frame round prefix and input together (a price box); the focus ring goes round the whole frame. */
@@ -38,6 +40,7 @@ export function TextField({
   hideFieldLabel = false,
   help,
   error,
+  invalid = false,
   showLabel,
   hideLabel,
   prefix,
@@ -56,6 +59,7 @@ export function TextField({
   const errorId = `${id}-error`;
   const statusId = `${id}-status`;
   const [revealed, setRevealed] = useState(false);
+  const bad = invalid || Boolean(error);
   const isPassword = type === 'password' && showLabel !== undefined && hideLabel !== undefined;
   const describedBy = [
     describedByOutside ?? null,
@@ -91,7 +95,7 @@ export function TextField({
             ? [
                 'relative flex items-center overflow-hidden rounded-md border bg-surface shadow-sm',
                 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus',
-                error ? 'border-critical-solid' : 'border-line-input',
+                bad ? 'border-critical-solid' : 'border-line-input',
               ].join(' ')
             : 'relative flex items-center'
         }
@@ -114,7 +118,7 @@ export function TextField({
         <input
           id={id}
           type={isPassword && revealed ? 'text' : type}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={bad ? true : undefined}
           aria-describedby={describedBy || undefined}
           className={[
             'h-(--mp-size-control) w-full min-w-0 bg-surface px-3 text-fg read-only:bg-subtle',
@@ -123,7 +127,7 @@ export function TextField({
               : [
                   'border',
                   prefix ? 'rounded-e-md' : 'rounded-md',
-                  error ? 'border-critical-solid' : 'border-line-input',
+                  bad ? 'border-critical-solid' : 'border-line-input',
                 ].join(' '),
             isPassword ? 'pe-20' : '',
             className ?? '',

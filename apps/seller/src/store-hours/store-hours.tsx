@@ -18,7 +18,7 @@ import { resolveZone, zoneName } from '../price/zone-time.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import type { StoreClosing, StoreStatusView } from './closing/types.ts';
-import { CloseForDays } from './closing/close-for-days.tsx';
+import { CLOSED_FOR_DAYS_ID, CloseForDays } from './closing/close-for-days.tsx';
 import {
   addDays,
   hoursOn,
@@ -131,11 +131,22 @@ export function StoreHours({
   for (const group of draft.special) {
     const clash = neighbourProblem(group, week, draft.special);
     if (clash !== null) {
-      groupErrors.set(group.first, p(`error.neighbour-${clash.side}`, { at: clash.at }));
+      groupErrors.set(
+        group.first,
+        p(`error.neighbour-${clash.side}`, { at: words.clock(clash.at) }),
+      );
     }
   }
   const noOpenDay = draft.own && draft.week.every(({ open }) => !open);
-  const weekError = noOpenDay ? p('error.no-open-day') : listed('week');
+  const weekError = noOpenDay
+    ? p.rich('error.no-open-day', {
+        link: (text) => (
+          <a href={`#${CLOSED_FOR_DAYS_ID}`} className="font-medium text-link underline">
+            {text}
+          </a>
+        ),
+      })
+    : listed('week');
   const listError = listed('special');
   const errorCount =
     dayErrors.size +
@@ -263,7 +274,13 @@ export function StoreHours({
           />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <NextDays week={week} special={draft.special} closing={closing} today={today} />
+          <NextDays
+            changed={count > 0}
+            week={week}
+            special={draft.special}
+            closing={closing}
+            today={today}
+          />
           <SettingsSection title={p('effects.title')}>
             <ul className="flex list-disc flex-col gap-2 py-4 pe-5 ps-9 text-sm text-fg-secondary">
               {(['buyers', 'instant', 'windows', 'accept'] as const).map((key) => (
@@ -279,11 +296,14 @@ export function StoreHours({
 
 /** The next seven days as the draft would have them, special days marked by their name. */
 function NextDays({
+  changed,
   week,
   special,
   closing,
   today,
 }: {
+  /** The page holds changes that are not saved yet. */
+  readonly changed: boolean;
   readonly week: HoursDraft['week'];
   readonly special: readonly SpecialGroup[];
   readonly closing: StoreClosing | null;
@@ -292,7 +312,10 @@ function NextDays({
   const p = useTranslations('store-hours');
   const words = useHoursWords();
   return (
-    <SettingsSection title={p('preview.title')} description={p('preview.help')}>
+    <SettingsSection
+      title={p('preview.title')}
+      description={changed ? p('preview.help') : undefined}
+    >
       <ul aria-label={p('preview.title')}>
         {Array.from({ length: PREVIEW_DAYS }, (_, i) => addDays(today, i)).map((date) => {
           const away = closing !== null && closing.firstDate <= date && date <= closing.lastDate;
