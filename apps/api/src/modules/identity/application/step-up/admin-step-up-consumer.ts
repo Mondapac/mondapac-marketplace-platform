@@ -7,7 +7,7 @@ import type {
   StepUpRefusal,
 } from '../../../../platform/authz';
 import { STEP_UP_PROOF_MINUTES } from '../../contracts/step-up';
-import { proofCovers, stepUpAudienceOf } from '../../domain/step-up';
+import { proofCovers, stepUpAudienceOf, stepUpSubjectProblem } from '../../domain/step-up';
 import type { SecondFactorRepository } from '../ports/second-factor.repository';
 import type { StepUpRepository } from '../ports/step-up.repository';
 import { isActingAsSession } from '../sellers/access-decision-reads';
@@ -27,7 +27,8 @@ export interface AdminStepUpConsumerDependencies {
  * is not acting-as, a registered admin action, the account's active factor, and a proof of this
  * session for this action that is fresh and made with that factor ({@link proofCovers}). The
  * proof row is deleted whatever its age, so a stale proof is gone too when the caller commits; a
- * refusal makes the caller return `err`, so its unit commits nothing. Seller actions are not
+ * refusal makes the caller return `err`, so its unit commits nothing. An action that binds a subject
+ * is opened only by the proof of the subject the caller names (certificates PR 0.0). Seller actions are not
  * consumed here: their proofs keep the seller OTP policy's five-minute window.
  */
 export class AdminStepUpConsumer implements StepUpProofConsumer {
@@ -36,6 +37,7 @@ export class AdminStepUpConsumer implements StepUpProofConsumer {
   async consume(
     context: CallContext,
     actionKey: string,
+    subject?: string,
   ): Promise<Result<ConsumedStepUp, StepUpRefusal>> {
     const { market, actor } = context;
     if (actor.kind !== 'authenticated' || actor.population !== 'admin') {
@@ -45,12 +47,13 @@ export class AdminStepUpConsumer implements StepUpProofConsumer {
     const action = this.deps.stepUpActions.get(actionKey);
     if (action === undefined) return err({ code: 'access.unavailable' });
     if (stepUpAudienceOf(action) !== 'admin') return err({ code: 'access.unavailable' });
+    if (stepUpSubjectProblem(action, subject) !== null) return err({ code: 'access.unavailable' });
     const factor = await this.deps.factors.findByAccount(market, actor.accountId);
     if (factor === null || !factor.isActive) {
       return err({ code: 'second-factor.enrolment-required', actionKey: action.key });
     }
     const sessionId = actor.sessionId;
-    const verifiedAt = await this.deps.stepUp.takeProof(market, sessionId, action.key);
+    const verifiedAt = await this.deps.stepUp.takeProof(market, sessionId, action.key, subject);
     const covered = proofCovers(
       verifiedAt === null ? null : { sessionId, actionKey: action.key, verifiedAt },
       {

@@ -26,7 +26,7 @@ import { RateLimit } from '../../../platform/rate-limit/rate-limit.decorator';
 import { VerifyAdminStepUp } from '../application/use-cases/verify-admin-step-up.use-case';
 import { adminBody, adminFailure } from './admin.answer';
 import { ApiErrorBody } from './customer-sign-up.dto';
-import { StepUpVerified, StepUpVerifyRequest } from './seller-step-up.dto';
+import { AdminStepUpVerifyRequest, StepUpVerified } from './seller-step-up.dto';
 
 /**
  * A platform admin's fresh two-step code for one admin action over HTTP (issue #491). Behind the
@@ -54,11 +54,12 @@ export class AdminStepUpController {
       'A platform admin with two-step set up (the factor used at admin sign-in). A current code ' +
       'from the app or a recovery code, counted on the same lock-out as the sign-in code. On ' +
       'success this session may do that one action for the next 5 minutes; it covers no other ' +
-      'action and no other session. Refused in an acting-as session. Every success is audited ' +
+      'action and no other session. An action that binds a subject takes `subject` as well, and the ' +
+      'code then covers that one subject only. Refused in an acting-as session. Every success is audited ' +
       '(`identity.admin-step-up.verified`).',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
-  @ApiBody({ type: StepUpVerifyRequest })
+  @ApiBody({ type: AdminStepUpVerifyRequest })
   @ApiOkResponse({ type: StepUpVerified })
   @ApiBadRequestResponse({
     type: ApiErrorBody,
@@ -86,7 +87,10 @@ export class AdminStepUpController {
     @Res({ passthrough: true }) response: Response,
     @Body() body: unknown,
   ): Promise<StepUpVerified> {
-    const input = adminBody(request, body, ['actionKey', 'code'] as const);
+    const named = typeof body === 'object' && body !== null && Object.hasOwn(body, 'subject');
+    const input = named
+      ? adminBody(request, body, ['actionKey', 'code', 'subject'] as const)
+      : adminBody(request, body, ['actionKey', 'code'] as const);
     let outcome: StepUpVerified | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
