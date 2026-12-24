@@ -3112,7 +3112,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(BrandProductIdsQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(ShowcaseBrandsQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(ShowcaseBrandsSystemQuery, { unitOfWork: true, brandReader: true }),
-    useCaseProvider(PublicBrandQuery, { unitOfWork: true, brandReader: true }),
+    useCaseProvider(PublicBrandQuery, {
+      unitOfWork: true,
+      brandReader: true,
+      merges: true,
+      clock: true,
+    }),
     useCaseProvider(PublicBrandsAzQuery, { unitOfWork: true, brandReader: true }),
     useCaseProvider(PublicPhotoTileQuery, { unitOfWork: true, photoStudio: true }),
     useCaseProvider(PlatformProductCreate, {
