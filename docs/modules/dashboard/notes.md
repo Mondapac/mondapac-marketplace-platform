@@ -408,7 +408,7 @@ The card (PR 2.2, `apps/admin/src/dashboard/delivery-costs-card.tsx`) sits besid
 the dashboard's period; a session with only this key also gets the dashboard's KPI read. It shows the
 result with the period before in the same line of words (an amount, not a percentage: the result can
 change sign), Buyers paid, Courier cost, Free delivery, the average and the costs to check. What is
-not in the amounts is said in words ("Not in the result yet: 14 waiting for a courier"), without
+not in the amounts is said in words ("Not in the result: 14 waiting for a courier"), without
 `notCounted`, which were never deliveries. The note that older deliveries are still being added shows
 only while the period, or the one before it, starts before `completeFrom`. No delivery with a known
 cost: no figure, and a link to the last 30 days.

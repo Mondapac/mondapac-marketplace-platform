@@ -442,7 +442,7 @@ export interface ReviewsKpis {
  */
 export interface DeliveryCostsKpis {
   readonly deliveries: number;
-  /** What buyers paid less what couriers cost, before tax; negative is a loss. */
+  /** What buyers paid less what couriers cost: a gross margin, GST included; negative is a loss. */
   readonly result: KpiMoney;
   readonly previousResult: KpiMoney;
   /** 0: the period before has nothing to compare with ("n/a"). */

@@ -67,7 +67,7 @@ function Notes({ k, value }: { readonly k: DeliveryCostsKpis; readonly value: Ad
   const missing = historyMissing(k, value);
   if (left === '' && !missing) return null;
   return (
-    <div className={`flex flex-col gap-1 ${MUTED}`}>
+    <div className="flex flex-col gap-1 text-sm text-fg-secondary">
       {left === '' ? null : <p className="m-0">{t('left-out.line', { list: left })}</p>}
       {missing ? (
         <p className="m-0">

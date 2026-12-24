@@ -607,7 +607,7 @@
         "to-check-link": "Higher courier costs to check: {count, plural, one {# delivery} other {# deliveries}}",
         "to-check-failed": "Could not be loaded",
         "left-out": {
-          "line": "Not in the result yet: {list}",
+          "line": "Not in the result: {list}",
           "waiting": "{count} waiting for a courier",
           "unknown": "{count} with an unknown cost",
           "not-recorded": "{count} from before courier prices were kept"

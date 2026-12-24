@@ -88,7 +88,7 @@ describe('the delivery costs card', () => {
       expect(c.getByText(text)).toBeTruthy();
     }
     // Deliveries closed before a courier was booked are not deliveries: nothing is said of them.
-    expect(c.queryByText(/Not in the result yet/)).toBeNull();
+    expect(c.queryByText(/Not in the result/)).toBeNull();
     expect(c.queryByText(/still being added/)).toBeNull();
   });
 
@@ -137,7 +137,7 @@ describe('the delivery costs card', () => {
     page(withCosts({ notInResult: { waiting: 14, unknown: 3, notRecorded: 1, notCounted: 0 } }));
     expect(
       card().getByText(
-        'Not in the result yet: 14 waiting for a courier · 3 with an unknown cost · ' +
+        'Not in the result: 14 waiting for a courier · 3 with an unknown cost · ' +
           '1 from before courier prices were kept',
       ),
     ).toBeTruthy();
@@ -181,7 +181,7 @@ describe('the delivery costs card', () => {
       }),
     );
     expect(card().getByText('No delivery with a known cost in this period')).toBeTruthy();
-    expect(card().getByText('Not in the result yet: 2 waiting for a courier')).toBeTruthy();
+    expect(card().getByText('Not in the result: 2 waiting for a courier')).toBeTruthy();
     expect(card().queryByRole('link', { name: 'Show the last 30 days' })).toBeNull();
   });
 
