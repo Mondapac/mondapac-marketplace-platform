@@ -7,7 +7,7 @@ import { languageName } from '../../business-activities/activity-form.ts';
 import { textIn, type FixedRow, type RequirementDraft } from './conditions.ts';
 
 /** What the preview shows; each has its own line under the title (`preview.note`). */
-export type PreviewOf = 'draft' | 'published' | 'published-waiting' | 'proposed';
+export type PreviewOf = 'draft' | 'published' | 'published-waiting' | 'inactive' | 'proposed';
 
 export interface SellerPreviewType {
   readonly mode: string;

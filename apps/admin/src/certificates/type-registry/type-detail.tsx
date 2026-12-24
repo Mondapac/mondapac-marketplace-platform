@@ -197,9 +197,11 @@ export function TypeDetailView({
         previewOf={
           type.status === 'proposed'
             ? 'proposed'
-            : type.pendingRevision === null
-              ? 'published'
-              : 'published-waiting'
+            : type.status === 'inactive'
+              ? 'inactive'
+              : type.pendingRevision === null
+                ? 'published'
+                : 'published-waiting'
         }
       />
       {locales.map(([code, text]) => (

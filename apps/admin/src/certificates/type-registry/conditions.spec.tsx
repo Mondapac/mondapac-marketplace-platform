@@ -401,7 +401,7 @@ describe('conditions in the change form', () => {
     expect(within(dialog).getByText(/^Check 1: The text is empty/)).toBeTruthy();
     // After the list of changes, beside Save, and brought into view: the list can be long.
     const box = within(dialog)
-      .getByText(/The API refused the change/)
+      .getByText(/The change wasn't saved/)
       .closest('[aria-live]')!;
     const last = within(dialog).getByText('Longest validity (months)');
     expect(last.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -457,12 +457,26 @@ describe('conditions of a new type', () => {
     },
   };
   it('sends the conditions with the type, after a last look that lists them', async () => {
+    let refuse = false;
     call.mockImplementation(
       (_method, path) =>
         Promise.resolve(
           path.includes('impact-count')
             ? { ok: true, status: 200, body: { products: 0, offers: 0, total: 0, complete: true } }
-            : { ok: true, status: 201, body: { typeId: TYPE } },
+            : refuse
+              ? {
+                  ok: false,
+                  failure: {
+                    status: 422,
+                    code: 'type.revision-invalid',
+                    details: {
+                      issues: [
+                        { path: 'content', code: 'type.review-check-text-invalid', check: 0 },
+                      ],
+                    },
+                  },
+                }
+              : { ok: true, status: 201, body: { typeId: TYPE } },
         ) as never,
     );
     wrap(<TypeNewForm options={options} activities={activities} csrfToken="c" />);
@@ -478,6 +492,15 @@ describe('conditions of a new type', () => {
     type('What to check', 'The scope covers the product.');
     click('Review');
     const dialog = screen.getByRole('dialog', { name: /for approval/ });
+    refuse = true;
+    Object.defineProperty(dialog, 'scrollHeight', { value: 900 });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send for approval' }));
+    // A refusal shows after the last line of the dialog, and is brought into view.
+    const why = await within(dialog).findByText(/^Check 1: The text is empty/);
+    const last = within(dialog).getByText('Another admin has to approve it.');
+    expect(last.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dialog.scrollTop).toBe(900);
+    refuse = false;
     expect(within(dialog).getByText('The scope covers the product.')).toBeTruthy();
     expect(within(dialog).getByText('All sellers')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send for approval' }));
@@ -535,6 +558,7 @@ describe('conditions on the page of a type', () => {
     [{}, /^This is what a seller reads before applying\.$/],
     [{ pendingRevision: proposal([]) }, /The change that waits for a second admin isn't in it/],
     [{ status: 'proposed' as const }, /once this type is approved/],
+    [{ status: 'inactive' as const }, /if this type is active again/],
   ])('says in the preview which version it shows', (over, note) => {
     wrap(<TypeDetailView type={detail({}, over)} name="Halal" canEdit={false} csrfToken="c" />);
     click('Preview as seller');

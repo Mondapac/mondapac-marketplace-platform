@@ -3647,7 +3647,7 @@
       "error": {
         "invalid": "Check the details and try again.",
         "unchanged": "Nothing has changed since the published revision.",
-        "revision-invalid": "The API refused the change. Check the wording and the settings.",
+        "revision-invalid": "The change wasn't saved. Check the wording and the settings.",
         "policy-invalid": "The API refused the rows. Check them and try again.",
         "gone": "This type no longer exists. Reload the page.",
         "already-inactive": "This type is already inactive. Reload the page.",
@@ -3888,6 +3888,7 @@
             "draft": "This is what a seller reads before applying. It includes changes you haven't saved.",
             "published": "This is what a seller reads before applying.",
             "published-waiting": "This is what a seller reads before applying now. The change that waits for a second admin isn't in it.",
+            "inactive": "This is what a seller will read before applying, if this type is active again.",
             "proposed": "This is what a seller will read before applying, once this type is approved."
           },
           "no-name": "No name yet",
