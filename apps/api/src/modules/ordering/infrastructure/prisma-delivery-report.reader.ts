@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { DeliveryReportReader } from '../application/ports/delivery-report.reader';
 import type { DeliveryReportFacts } from '../contracts/ordering-reporting.facade';
+import type { DeliveryAttention } from '../domain/delivery-method';
 import { fulfilmentStage } from '../domain/fulfilment-stage';
 import type { Fulfilment } from '../domain/order';
 
@@ -23,6 +24,7 @@ const SELECT = {
   cancelledAt: true,
   refundedInFull: true,
   courierBookedAt: true,
+  deliveryAttention: true,
   deliveryQuoteId: true,
   deliveryQuoteFleet: true,
   deliveryQuoteAmount: true,
@@ -80,6 +82,7 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
         // The WHERE and the quote CHECK keep paid, quoted seller orders only.
         throw new Error('ordering: a delivery fact without its payment time or quote');
       }
+      const fulfilment = row.fulfilment as Fulfilment;
       return {
         orderId: row.orderId as Id<'Order'>,
         sellerOrderId: row.id as Id<'SellerOrder'>,
@@ -88,7 +91,9 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
         paidAt: toInstant(row.paidAt),
         // A pickup has no quote (CHECK), and the method is one of the closed list (CHECK).
         deliveryMethod: row.deliveryMethod as DeliveryReportFacts['deliveryMethod'],
-        stage: fulfilmentStage({ ...row, fulfilment: row.fulfilment as Fulfilment }),
+        stage: fulfilmentStage({ ...row, fulfilment }),
+        fulfilment,
+        attention: row.deliveryAttention as DeliveryAttention | null,
         cancelledAt: orNull(row.cancelledAt),
         courierBookedAt: orNull(row.courierBookedAt),
         quoteId: row.deliveryQuoteId,
