@@ -51,6 +51,8 @@ export type RowDialog =
       readonly kind: 'archive' | 'merge';
       readonly rows: readonly BrandListRow[];
       readonly ticked: boolean;
+      /** The brand to keep, picked already (from a refused Restore). */
+      readonly targetId?: string;
     }
   | { readonly kind: 'bulk'; readonly action: BulkKind; readonly rows: readonly BrandListRow[] };
 

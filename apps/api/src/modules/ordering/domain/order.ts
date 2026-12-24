@@ -23,6 +23,13 @@ export interface CheckoutLine {
   readonly taxInclusive: boolean | null;
 }
 
+/**
+ * Why a seller order's delivery was discounted, as promotions' quote said at checkout: the goods
+ * reached the free delivery amount, an offer or a code gave it, or both would have. The CHECK of
+ * `ordering.seller_orders` holds the same list; a membership adds its own value later.
+ */
+export type FreeDeliveryReason = 'threshold' | 'offer' | 'both';
+
 export type OrderStatus = 'pending-payment' | 'confirmed' | 'cancelled';
 /** `none`: no money moved; `authorised`: held on the card; `captured`: taken; `voided`: released. */
 export type PaymentState = 'none' | 'authorised' | 'captured' | 'voided';
@@ -141,6 +148,11 @@ export interface SellerOrder {
    */
   readonly discount: bigint;
   readonly shippingDiscount: bigint;
+  /**
+   * Why the delivery was discounted, frozen at placement; null with no delivery discount, and on
+   * seller orders placed before it was recorded ("Not recorded" in the delivery cost report).
+   */
+  readonly freeDeliveryReason: FreeDeliveryReason | null;
   /**
    * The tax on the shipping fee, frozen at placement with its rate and price basis. All three
    * are null on seller orders placed before it was recorded (unknown, never zero).

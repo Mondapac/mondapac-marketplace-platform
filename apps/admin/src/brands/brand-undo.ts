@@ -15,7 +15,10 @@ export function useUndoneText() {
   return useCallback(
     (answer: UndoAnswer): string =>
       [
-        t('done', { name: answer.source.name, back: answer.productsBack }),
+        // Archived before the merge, it is archived again: its products go back to no brand.
+        answer.brandBack && answer.source.status === 'archived'
+          ? t('done-archived', { name: answer.source.name })
+          : t('done', { name: answer.source.name, back: answer.productsBack }),
         ...(answer.productsKept > 0
           ? [t('done-kept', { kept: answer.productsKept, target: answer.target.name })]
           : []),

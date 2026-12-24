@@ -138,6 +138,23 @@ export interface BrandReader {
 
   detail(market: MarketContext, id: Id<'Brand'>): Promise<BrandDetailRecord | null>;
 
+  /** This Market's published products of the brand by the brand text they typed. */
+  linkedTexts(
+    market: MarketContext,
+    id: Id<'Brand'>,
+  ): Promise<readonly { readonly text: string; readonly count: number }[]>;
+
+  /**
+   * The rows of Unlinked names (view Open) of this Market with one of these name keys: each text as
+   * typed, with its published products. Names an admin ignored are left out.
+   */
+  openUnlinkedTexts(
+    market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<
+    readonly { readonly nameKey: string; readonly text: string; readonly count: number }[]
+  >;
+
   /** Open merge-queue groups, oldest first, at most `limit`. */
   mergeQueue(market: MarketContext, limit: number): Promise<readonly MergeQueueRecord[]>;
 

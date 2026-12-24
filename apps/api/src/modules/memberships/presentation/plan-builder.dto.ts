@@ -74,6 +74,7 @@ class ProgramFields {
   @ApiProperty({ enum: PROGRAM_AUDIENCES }) audience!: string;
   @ApiProperty({ example: 'Australia/Brisbane' }) timeZone!: string;
   @ApiProperty({ enum: PROGRAM_STATUSES }) status!: string;
+  @ApiProperty({ description: 'Sent back when the program is turned on or off' }) version!: number;
 }
 
 export class ProgramBody extends ProgramFields {
@@ -205,6 +206,7 @@ const programFields = ({ program }: ProgramView): ProgramFields => ({
   audience: program.audience,
   timeZone: program.timeZone,
   status: program.status,
+  version: program.version,
 });
 
 export const programBody = (view: ProgramView): ProgramBody => ({

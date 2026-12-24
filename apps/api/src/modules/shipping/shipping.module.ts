@@ -50,10 +50,15 @@ import {
   FAKE_TEST_WEBHOOK_SIGNATURE,
   UBER_WEBHOOK_SIGNATURE,
 } from './application/ports/fleet-webhook-signature';
+import {
+  COURIER_INVOICE_FILE_PARSER,
+  COURIER_INVOICE_LAYOUT_REPOSITORY,
+} from './application/ports/courier-invoice-layout.repository';
 import { PICKUP_DIRECTORY } from './application/ports/pickup-directory';
 import { SELLER_DIRECTORY } from './application/ports/seller-directory';
 import { SHIPPING_POLICY } from './application/ports/shipping-policy';
 import type {
+  CourierInvoiceDependencies,
   FleetModelCreateDependencies,
   ShippingApplierDependencies,
   ShippingDependencies,
@@ -74,6 +79,7 @@ import { ViewSellerDeliveryMethods } from './application/use-cases/view-seller-d
 import { CreateFleetSelectionModel } from './application/use-cases/create-fleet-selection-model.use-case';
 import { SetFleetSelection } from './application/use-cases/set-fleet-selection.use-case';
 import { UpdateFleetSelectionModel } from './application/use-cases/update-fleet-selection-model.use-case';
+import { ReadCourierInvoiceFile } from './application/use-cases/read-courier-invoice-file.use-case';
 import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-case';
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
 import { BookCarrierDelivery } from './application/use-cases/book-carrier-delivery.use-case';
@@ -84,6 +90,7 @@ import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
 import { DeliveryCostsOf } from './application/use-cases/delivery-costs-of.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
+import { DeliveryReportCostsQuery } from './application/use-cases/delivery-report-costs.use-case';
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
 import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
 import { DeliveryAreaMap } from './application/use-cases/delivery-area-map.use-case';
@@ -102,6 +109,7 @@ import { FakeTestWebhookController } from './presentation/fake-test-webhook.cont
 import { UberWebhookController } from './presentation/uber-webhook.controller';
 import { CarrierWebhookController } from './presentation/carrier-webhook.controller';
 import { DeliverySettingsController } from './presentation/delivery-settings.controller';
+import { CourierInvoicesController } from './presentation/courier-invoices.controller';
 import { FleetBoardController } from './presentation/fleet-board.controller';
 import { FleetSelectionController } from './presentation/fleet-selection.controller';
 import { DeliveryAreaController } from './presentation/delivery-area.controller';
@@ -135,6 +143,15 @@ const PORTS: readonly [keyof ShippingDependencies, InjectionToken][] = [
   ['uberWebhookSignature', UBER_WEBHOOK_SIGNATURE],
   ['fakeTestWebhookSignature', FAKE_TEST_WEBHOOK_SIGNATURE],
   ['securityEvents', SECURITY_EVENTS],
+];
+
+/** The ports of the courier invoice use cases, on top of {@link PORTS}. */
+const INVOICE_PORTS: readonly [
+  Exclude<keyof CourierInvoiceDependencies, keyof ShippingDependencies>,
+  InjectionToken,
+][] = [
+  ['invoiceLayouts', COURIER_INVOICE_LAYOUT_REPOSITORY],
+  ['invoiceFileParser', COURIER_INVOICE_FILE_PARSER],
 ];
 
 const dependenciesOf = (values: readonly unknown[]): ShippingDependencies =>
@@ -184,6 +201,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+/** The same for a courier invoice use case, with the ports only those need. */
+function invoiceUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: CourierInvoiceDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...[...PORTS, ...INVOICE_PORTS].map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(gate, {
+        ...dependenciesOf(values),
+        ...Object.fromEntries(
+          INVOICE_PORTS.map(([name], index) => [name, values[PORTS.length + index]]),
+        ),
+      } as CourierInvoiceDependencies),
+  };
+}
+
 /**
  * Shipping. The delivery area check answers whether the Market delivers to a postcode (ServiceArea
  * config). SHP-02/03, the `real_time_delivery` FulfillmentStrategy: ordering hands each paid seller
@@ -197,7 +231,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * the seller flat fee was removed with this package. Drive's signed status webhooks move a booking
  * on and publish `shipping.carrier-delivery-progressed.v1`, from which ordering records the
  * shipment and the delivery. Ordering reads what a seller offers and what a delivery costs through
- * the facade; the sellers module is asked only for a seller's operating zone and pickup address.
+ * the facade. A fleet's invoice file is read and matched to these bookings
+ * (`CourierInvoicesController`, docs/modules/shipping/courier-invoices.md). The sellers module is asked only for a seller's operating zone and pickup address.
  */
 @Module({
   imports: [SellersModule, IdentityModule],
@@ -209,6 +244,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     FakeTestWebhookController,
     FleetSelectionController,
     FleetBoardController,
+    CourierInvoicesController,
     DeliverySettingsController,
   ],
   providers: [
@@ -293,7 +329,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChargeDelivery,
       RecordFleetFee,
       DeliveryRegionsQuery,
+      DeliveryReportCostsQuery,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
+    invoiceUseCaseProvider(ReadCourierInvoiceFile),
     {
       provide: SHIPPING_FACADE,
       inject: [
@@ -352,12 +390,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           fee,
         }),
     },
-    // What reporting reads (dashboards v2): region codes only, never a postcode.
+    // What reporting reads: region codes and what fleets cost, never a postcode or a reference.
     {
       provide: SHIPPING_REPORTING_FACADE,
-      inject: [DeliveryRegionsQuery],
-      useFactory: (regions: DeliveryRegionsQuery) =>
-        new ShippingReportingFacadeImplementation(regions),
+      inject: [DeliveryRegionsQuery, DeliveryReportCostsQuery],
+      useFactory: (regions: DeliveryRegionsQuery, costs: DeliveryReportCostsQuery) =>
+        new ShippingReportingFacadeImplementation(regions, costs),
     },
   ],
   exports: [SHIPPING_FACADE, SHIPPING_REPORTING_FACADE],

@@ -122,6 +122,9 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
         content: draft.content,
         publishedAt: T0,
         publishedBy: null,
+        offers: [],
+        reason: null,
+        appliesToMembers: false,
       });
     }
     return program;

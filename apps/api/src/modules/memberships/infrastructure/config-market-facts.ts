@@ -7,7 +7,15 @@ export class ConfigMarketFacts implements MarketFacts {
   constructor(private readonly markets: MarketRegistry) {}
 
   of(market: MarketContext) {
-    const { timezone, defaultCurrency, defaultLocale } = this.markets.get(market.marketId);
-    return { timeZone: timezone, currency: defaultCurrency, defaultLocale };
+    const { timezone, defaultCurrency, defaultLocale, promotions } = this.markets.get(
+      market.marketId,
+    );
+    return {
+      timeZone: timezone,
+      currency: defaultCurrency,
+      defaultLocale,
+      // The Market's one flag for it; a Market without promotions has no ruling.
+      gstRulingConfirmed: promotions?.gstRulingConfirmed ?? false,
+    };
   }
 }

@@ -94,6 +94,9 @@ model OrderingSellerOrder {
   /// its lines' discounts, and the discount on the delivery price (CHECK: within the amounts).
   discountAmount         BigInt                          @default(0) @map("discount_amount")
   shippingDiscountAmount BigInt                          @default(0) @map("shipping_discount_amount")
+  /// Why the delivery was discounted: threshold, offer or both (CHECK), frozen at placement. Null
+  /// without a delivery discount and on orders placed before it was recorded.
+  freeDeliveryReason     String?                         @map("free_delivery_reason")
   /// The tax on the flat shipping fee, frozen at placement beside the rate and the price basis
   /// (ADR-0039 decision 4). All three are null on orders placed before it was recorded (CHECK).
   shippingTaxRateBps     Int?                            @map("shipping_tax_rate_bps")

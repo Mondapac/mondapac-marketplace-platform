@@ -118,6 +118,9 @@ describe('the own club card over HTTP (integration)', () => {
         content: draft.content,
         publishedAt: START,
         publishedBy: null,
+        offers: [],
+        reason: null,
+        appliesToMembers: false,
       });
     }
     ledger.buy(START.subtract({ hours: 1 }), 100);

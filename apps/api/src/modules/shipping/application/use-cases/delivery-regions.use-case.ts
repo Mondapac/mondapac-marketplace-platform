@@ -1,4 +1,4 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
@@ -6,23 +6,12 @@ import {
   type DeliveryRegions,
   type ShippingReportingFailure,
 } from '../../contracts/shipping-reporting.facade';
+import { reportIdsOf } from '../report-ids';
 import type { ShippingDependencies } from '../shipping-dependencies';
 
 interface Input {
   readonly quoteIds: unknown;
   readonly pickupSellerIds: unknown;
-}
-
-/** The ids of a list, checked whole: null when it is not a list of at most the limit of ids. */
-function idsOf<T extends string>(value: unknown): Id<T>[] | null {
-  if (!Array.isArray(value) || value.length > MAX_REPORT_REGIONS) return null;
-  const ids = new Set<Id<T>>();
-  for (const item of value as readonly unknown[]) {
-    const id = parseId<T>(typeof item === 'string' ? item : '');
-    if (!id.ok) return null;
-    ids.add(id.value);
-  }
-  return [...ids];
 }
 
 /**
@@ -52,8 +41,8 @@ export class DeliveryRegionsQuery extends UseCase<
     context: CallContext,
     input: Input,
   ): Promise<Result<DeliveryRegions, ShippingReportingFailure>> {
-    const quoteIds = idsOf<'DeliveryQuote'>(input?.quoteIds);
-    const sellerIds = idsOf<'Seller'>(input?.pickupSellerIds);
+    const quoteIds = reportIdsOf<'DeliveryQuote'>(input?.quoteIds, MAX_REPORT_REGIONS);
+    const sellerIds = reportIdsOf<'Seller'>(input?.pickupSellerIds, MAX_REPORT_REGIONS);
     if (quoteIds === null || sellerIds === null) return err({ code: 'validation.failed' });
     const market = context.market;
     const regionOf = (postcode: string) => this.deps.policy.regionOfPostcode(market, postcode);

@@ -3,6 +3,7 @@ import type { CallContext, Id, Money, PendingEvent, Result } from '@mondapac/sha
 import type { OutboxWriter } from '../../src/platform/events/outbox-writer';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type {
+  FreeDeliveryReason,
   FreeDeliveryTerms,
   PromotionsFacade,
   PromotionsFacadeFailure,
@@ -56,6 +57,8 @@ export class FakePromotions implements PromotionsFacade {
   readonly redeems: { context: CallContext; request: RedeemRequest }[] = [];
   lineDiscount: (line: QuoteLine) => FakeLineDiscount | null = () => null;
   shippingDiscount: (charge: QuoteShipping) => bigint = () => 0n;
+  /** Why the fake discounts a delivery (only asked when it does). */
+  shippingReason: (charge: QuoteShipping) => FreeDeliveryReason = () => 'threshold';
   readonly codes = new Set<string>();
   quoteFailure: PromotionsFacadeFailure | null = null;
   readonly redeemAnswers: Result<RedeemResult, RedeemFacadeFailure>[] = [];
@@ -213,6 +216,7 @@ export class FakePromotions implements PromotionsFacade {
         gross: charge.amount.amount,
         discount,
         net: charge.amount.amount - discount,
+        reason: discount === 0n ? null : this.shippingReason(charge),
         allocations:
           discount === 0n
             ? []

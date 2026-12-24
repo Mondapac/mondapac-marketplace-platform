@@ -1,4 +1,5 @@
 import type { ValueIssue } from '../domain/entitlements';
+import type { PublishConflict } from '../domain/evaluation/publish-conflicts';
 
 /** Every way a memberships use case refuses. */
 export type MembershipsFailure =
@@ -14,6 +15,13 @@ export type MembershipsFailure =
   | { readonly code: 'memberships.override-ended' }
   /** The buyer is on no plan of a club: every club is off, or none is for them. */
   | { readonly code: 'memberships.club-closed' }
+  /** The plans do not fit together, or hold a piece that does not work yet: nothing was written. */
+  | {
+      readonly code: 'memberships.plan-conflicts';
+      readonly conflicts: readonly PublishConflict[];
+    }
+  /** A version of the plan waits for its start: cancel that schedule first. */
+  | { readonly code: 'memberships.schedule-open' }
   /** What the answer needs could not be read; nothing was written. */
   | { readonly code: 'memberships.unavailable' }
   | {

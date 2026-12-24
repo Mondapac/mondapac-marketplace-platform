@@ -373,6 +373,7 @@
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "commission-payouts.delivery-credits", "rule": "system" },
   {
     "name": "commission-payouts.export-own-payouts",
     "rule": "permissions",
@@ -910,6 +911,7 @@
   { "name": "memberships.read-seller-entitlements", "rule": "system" },
   { "name": "memberships.reconcile-club-orders", "rule": "system" },
   { "name": "memberships.review-members", "rule": "system" },
+  { "name": "memberships.run-plan-schedules", "rule": "system" },
   { "name": "memberships.seed-buyer-club", "rule": "system" },
   { "name": "memberships.seed-seller-plans", "rule": "system" },
   {
@@ -986,6 +988,7 @@
   { "name": "ordering.delivered-paid-goods", "rule": "system" },
   { "name": "ordering.delivered-seller-order-facts", "rule": "system" },
   { "name": "ordering.delivery-quotes", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "ordering.delivery-report-facts", "rule": "system" },
   { "name": "ordering.expire-unanswered-orders", "rule": "system" },
   { "name": "ordering.list-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
@@ -1427,6 +1430,7 @@
   { "name": "shipping.delivery-availability", "rule": "anonymous" },
   { "name": "shipping.delivery-choice", "rule": "anonymous" },
   { "name": "shipping.delivery-regions", "rule": "system" },
+  { "name": "shipping.delivery-report-costs", "rule": "system" },
   {
     "name": "shipping.pickup-availability",
     "rule": "own-resources",

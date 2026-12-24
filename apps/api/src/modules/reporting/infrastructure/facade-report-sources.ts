@@ -46,7 +46,7 @@ export class FacadeReportSources implements ReportSources {
   constructor(
     private readonly ordering: OrderingReportingFacade,
     private readonly catalog: CatalogFacade,
-    private readonly shipping: ShippingReportingFacade,
+    private readonly shipping: Pick<ShippingReportingFacade, 'deliveryRegions'>,
   ) {}
 
   async sellerOrders(
