@@ -13,6 +13,8 @@ import { AdminStepUpConsumer } from './admin-step-up-consumer';
 
 const NOW = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const ACTION = 'wallet.settings.change';
+const BOUND = 'certification.type.activate';
+const SUBJECT = '01990000-0000-7000-8000-0000000000d1:3';
 const id = <T extends string>(n: number): Id<T> => {
   const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
   if (!parsed.ok) throw new Error('bad id');
@@ -26,19 +28,24 @@ describe.each(['AU', 'ZZ'] as const)('AdminStepUpConsumer in market %s (issue #4
   registry.register('wallet', [
     { key: ACTION, defaultRequired: true, locked: true, audience: 'admin' },
   ]);
+  registry.register('certification', [
+    { key: BOUND, defaultRequired: true, locked: true, audience: 'admin', subjectBound: true },
+  ]);
   registry.register('pricing', [
     { key: 'pricing.price.change', defaultRequired: false, locked: false },
   ]);
 
+  // By `session:action`, and `session:action|subject` for a proof given for one subject.
   let proofs: Map<string, Temporal.Instant>;
   let taken: string[];
   let factorActive: boolean | null;
   let factorActivatedAt: Temporal.Instant | null;
   const stepUp = {
-    takeProof: (_m: unknown, session: string, key: string) => {
-      taken.push(`${session}:${key}`);
-      const at = proofs.get(`${session}:${key}`) ?? null;
-      proofs.delete(`${session}:${key}`);
+    takeProof: (_m: unknown, session: string, key: string, subject?: string) => {
+      const proof = `${session}:${key}${subject === undefined ? '' : `|${subject}`}`;
+      taken.push(proof);
+      const at = proofs.get(proof) ?? null;
+      proofs.delete(proof);
       return Promise.resolve(at);
     },
   } as unknown as StepUpRepository;
@@ -101,6 +108,38 @@ describe.each(['AU', 'ZZ'] as const)('AdminStepUpConsumer in market %s (issue #4
       });
     }
     expect((await consumer.consume(admin(), ACTION)).ok).toBe(false);
+  });
+
+  it('opens a subject-bound action for the subject of its proof only, once, while it is fresh', async () => {
+    const required = { ok: false, error: { code: 'second-factor.required', actionKey: BOUND } };
+    proofs.set(`${SESSION}:${BOUND}|${SUBJECT}`, NOW.subtract({ minutes: 2 }));
+
+    // Another record, and a later version of the same one.
+    for (const other of ['01990000-0000-7000-8000-0000000000d2:3', SUBJECT.replace(/3$/, '4')]) {
+      expect(await consumer.consume(admin(), BOUND, other)).toEqual(required);
+    }
+    expect(await consumer.consume(admin(), BOUND, SUBJECT)).toMatchObject({ ok: true });
+    expect(await consumer.consume(admin(), BOUND, SUBJECT)).toEqual(required);
+
+    proofs.set(`${SESSION}:${BOUND}|${SUBJECT}`, NOW.subtract({ minutes: 5 }));
+    expect(await consumer.consume(admin(), BOUND, SUBJECT)).toEqual(required);
+  });
+
+  it('is closed, and takes nothing, when the caller names no subject, a bad one or an uncalled-for one', async () => {
+    proofs.set(`${SESSION}:${BOUND}`, NOW);
+    proofs.set(`${SESSION}:${ACTION}`, NOW);
+    const closed = { ok: false, error: { code: 'access.unavailable' } };
+
+    expect(await consumer.consume(admin(), BOUND)).toEqual(closed);
+    expect(await consumer.consume(admin(), BOUND, '')).toEqual(closed);
+    expect(await consumer.consume(admin(), BOUND, 'a name')).toEqual(closed);
+    expect(await consumer.consume(admin(), ACTION, SUBJECT)).toEqual(closed);
+    expect(taken).toEqual([]);
+    // A proof without a subject does not open an action that asks for one.
+    expect(await consumer.consume(admin(), BOUND, SUBJECT)).toMatchObject({
+      ok: false,
+      error: { code: 'second-factor.required' },
+    });
   });
 
   it('asks an admin without an active factor to set one up, and takes nothing', async () => {

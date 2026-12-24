@@ -1600,6 +1600,16 @@
     }
   },
   {
+    "action": "certification.issuer.seeded",
+    "targetType": "certification.issuer",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "typeId": "id"
+    }
+  },
+  {
     "action": "certification.product-certificate.number-viewed",
     "targetType": "certification.product-certification",
     "targetId": "id",
@@ -4275,7 +4285,8 @@
     },
     "after": {
       "optedIn": "boolean",
-      "sellerId": "id"
+      "sellerId": "id",
+      "termsUpdatedAt": "optional(instant)"
     }
   },
   {

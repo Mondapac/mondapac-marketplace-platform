@@ -13,7 +13,8 @@ import { PickedList } from './picked-list.tsx';
 import type { RowSource } from './picker-lookup.ts';
 
 /** The things a picker offers and names. */
-export type PickerKind = 'product' | 'brand' | 'category' | 'page' | 'store' | 'offer' | 'area';
+export type PickerKind =
+  'product' | 'brand' | 'category' | 'page' | 'store' | 'offer' | 'area' | 'promotion';
 
 /** Where a picker's rows come from: a list held whole, or a search of the server. */
 export interface PickerSource {

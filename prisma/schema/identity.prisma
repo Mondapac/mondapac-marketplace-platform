@@ -723,12 +723,16 @@ model IdentitySellerStepUpPolicy {
 }
 
 /// A fresh two-step code a session presented for one action: valid for a few minutes, for that
-/// action only. Written in the unit that spent the code. Rows go with their session.
+/// action only. Written in the unit that spent the code. Rows go with their session. One proof per
+/// session and action: a new code replaces the last proof, its subject included.
 model IdentityStepUpProof {
   marketId   String          @map("market_id") @db.VarChar(8)
   tenantId   String          @map("tenant_id")
   sessionId  String          @map("session_id") @db.Uuid
   actionKey  String          @map("action_key")
+  /// The one record (and version) the code was given for, as an opaque name; null when the action
+  /// binds none. A proof with a subject opens that subject only.
+  subject    String?
   verifiedAt DateTime        @map("verified_at") @db.Timestamptz(6)
   session    IdentitySession @relation(fields: [marketId, sessionId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 

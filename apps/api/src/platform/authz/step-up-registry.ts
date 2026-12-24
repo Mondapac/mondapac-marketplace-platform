@@ -17,6 +17,13 @@ export interface StepUpActionDeclaration {
    * asks for a fresh code (it must be declared locked and required) and is never shown to a shop.
    */
   readonly audience?: 'seller' | 'admin';
+  /**
+   * The code opens one named subject, not the action as a whole (certificates PR 0.0): the panel
+   * names the subject when it presents the code, the use case names it when it spends the proof
+   * (`StepUpProofConsumer.consume`), and only the same subject opens. Admin actions only, and never
+   * behind `@RequiresStepUp`, which knows no subject and refuses such an action.
+   */
+  readonly subjectBound?: true;
 }
 
 export class StepUpRegistryError extends Error {
@@ -55,6 +62,9 @@ export class StepUpActionRegistry {
       }
       if (action.audience === 'admin' && !action.locked) {
         throw new StepUpRegistryError(`Admin step-up action "${action.key}" must be locked`);
+      }
+      if (action.subjectBound === true && action.audience !== 'admin') {
+        throw new StepUpRegistryError(`Only an admin action may bind a subject: "${action.key}"`);
       }
       if (action.locked && !action.defaultRequired) {
         throw new StepUpRegistryError(`Locked step-up action "${action.key}" must be required`);

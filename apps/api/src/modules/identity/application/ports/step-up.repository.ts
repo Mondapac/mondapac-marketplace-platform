@@ -32,7 +32,10 @@ export interface StepUpRepository {
     now: Temporal.Instant,
   ): Promise<void>;
 
-  /** When a code last covered this action in this session, or null. */
+  /**
+   * When a code last covered this action in this session, or null. A proof given for one subject is
+   * not a proof of the action and answers null.
+   */
   proofOf(
     market: MarketContext,
     sessionId: Id<'Session'>,
@@ -41,21 +44,27 @@ export interface StepUpRepository {
 
   /**
    * Takes the proof of this session for this action away (issue #491, single use): deletes the
-   * row and answers when its code was verified, or null when there was none. Two units that take
-   * the same proof are serialised on its row, and only one of them gets it.
+   * row and answers when its code was verified, or null when there was none. Only the proof of the
+   * same `subject` is taken (left out: only one without a subject). Two units that take the same
+   * proof are serialised on its row, and only one of them gets it.
    */
   takeProof(
     market: MarketContext,
     sessionId: Id<'Session'>,
     actionKey: string,
+    subject?: string,
   ): Promise<Temporal.Instant | null>;
 
-  /** Records that a code was verified now for this action in this session. */
+  /**
+   * Records that a code was verified now for this action in this session, for `subject` alone when
+   * given. A session holds one proof per action: the new one replaces the last, subject included.
+   */
   recordProof(
     market: MarketContext,
     sessionId: Id<'Session'>,
     actionKey: string,
     now: Temporal.Instant,
+    subject?: string,
   ): Promise<void>;
 }
 
