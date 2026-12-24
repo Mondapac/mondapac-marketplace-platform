@@ -63,6 +63,12 @@ export interface OfferSearchFacts {
    * `attributes.searchText`.
    */
   readonly variants: readonly OfferSearchVariant[];
+  /**
+   * The names and synonyms of the ACTIVE topics (product tags) of the published revision, every
+   * language, the asked locale and the names first. Index words only: shown nowhere, and never a
+   * certification claim. Empty when the product has no published revision.
+   */
+  readonly topicWords: readonly string[];
 }
 
 /**
@@ -77,6 +83,8 @@ export interface PublishedOfferIdsInput {
   readonly productId?: Id<'Product'>;
   /** Only the Offers of this seller (a suspension or reinstatement changes all of them). */
   readonly sellerId?: Id<'Seller'>;
+  /** Only the Offers of products whose published revision has this topic (a change of its words). */
+  readonly topicId?: Id<'Topic'>;
   /** Keyset: only ids after this one, in id order. */
   readonly after?: Id<'Offer'>;
   /** 1 to {@link MAX_INDEX_PAGE}. */
@@ -130,7 +138,7 @@ export interface CatalogIndexFacade {
     Result<OfferSearchFactsMap, AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge>
   >;
 
-  /** Ids of Offers with `status = 'published'` (listed or not), ascending, of all, a product or a seller. */
+  /** Ids of Offers with `status = 'published'` (listed or not), ascending, of all, a product, a seller or a topic. */
   publishedOfferIds(
     context: CallContext,
     input: PublishedOfferIdsInput,

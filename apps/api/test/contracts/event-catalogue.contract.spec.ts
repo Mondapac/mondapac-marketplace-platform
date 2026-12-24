@@ -298,6 +298,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'search.index-certificate-expired',
       'search.index-certificate-revoked',
       'search.index-changed-category',
+      'search.index-changed-topic',
       'search.index-culture-mark-changed',
       'search.index-culture-status-changed',
       'search.index-deleted-offer',
@@ -495,6 +496,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
     // ... and search re-syncs the documents that name a renamed or moved category (search 1a).
     expect(subscriptions.subscribersOf('catalog.platform-category-changed.v1')).toEqual([
       'search.index-changed-category',
+    ]);
+    // ... and the Offers of a product tag whose names, synonyms or status changed.
+    expect(subscriptions.subscribersOf('catalog.topic-changed.v1')).toEqual([
+      'search.index-changed-topic',
     ]);
     expect(subscriptions.subscribersOf('catalog.platform-category-moved.v1')).toEqual([
       'catalog.report-moved-category',

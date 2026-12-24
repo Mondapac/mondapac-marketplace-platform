@@ -1205,6 +1205,21 @@ FE-20261222-related-products-picked-follow-match.
 - Country names and their order in the admin and seller panels are data in `packages/ui/src/data/countries.ts` (`COUNTRY_OPTIONS`, `countryName`), never `Intl.DisplayNames`: Node and the browsers name some countries differently, so a page made on the server failed to hydrate. The lint rule `country-names-are-data` keeps it so.
 - Future items: FE-20261222-panel-language-names-data, FE-20261222-country-list-followups.
 
+## Product tags in search (panel-site links PR 7, 2026-12-24)
+
+- Search finds a product by the names and synonyms of its tags (`topics`). `offerSearchFacts` answers
+  them as `topicWords`: every language, names first, only tags on the published revision that are
+  `active`. `publishedOfferIds` takes `topicId`: the published Offers of the products whose published
+  revision has the tag. Both are `system` only; no public answer carries tag words.
+- `topic.edit` raises `catalog.topic-changed.v1` (the id only) in its unit when a name, a synonym or
+  the status changed. A new tag raises nothing (no product has it), nor does a new group or intro.
+  Tags have no merge.
+- The certification rules are untouched: a tag is never an input to a claim, and names and synonyms
+  still refuse claim words.
+- The intro and the address of a tag are shown nowhere on the buyer site; the admin help texts say
+  so. The tag page is register item `FE-20261224-product-tag-page`. Index details:
+  `docs/modules/search/search.md`, "Product tags".
+
 ## Variant type display on the product page (panel to site links PR 6, 2026-12-24)
 
 - The settings of Catalogue > Variants > Variant types (display style, option order, swatch colours) reach the buyer. `publishedProduct` gives `variantTypes` (`PublishedVariantType`): the axes the published Variants use, in the feature set's order, each with its name, `displayStyle` and the used options ALREADY in the setting's order (`orderOptions`, the function the admin page previews with; the whole option list is ordered, then cut). No stored settings means the defaults (buttons, manual order). Empty for a product with one published Variant. `swatch` is null for every style but `swatches`.

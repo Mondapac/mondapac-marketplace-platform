@@ -67,7 +67,8 @@ const indexable = (
  * Market's is stored as no price: the price filter compares minor units of one currency. The
  * seller's public store name and the names of the product's categories (all levels, from the live
  * tree) join the searchable text at weight C (search 1a), and after them the search keywords the
- * admin set on those categories (panel-site links PR 5). `cultureCodes` are the cultures the
+ * admin set on those categories (panel-site links PR 5) and the names and synonyms of the
+ * product's active tags (PR 7). `cultureCodes` are the cultures the
  * Offer is visible in, as catalog's visibility facade answered (multi-culture package 3a). `diet`
  * is the Offer's buyer-facing diet and allergen facts from catalog's `dietFacts` (absent: no food
  * facts): its facets come first, so the facet limit never cuts an allergen, and no facet of a raw
@@ -105,6 +106,7 @@ export function documentOf(
       labels.storeNames.get(facts.sellerId) ?? null,
       categoryNamesOf(facts.categoryIds, labels.tree),
       categoryKeywordsOf(facts.categoryIds, labels.tree, labels.categoryKeywords ?? new Map()),
+      facts.topicWords,
     ),
     facetCodes: [
       ...new Set([...dietFacetsOf(diet), ...withoutRawFoodFacets(facts.attributes.facets)]),
