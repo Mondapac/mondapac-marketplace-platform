@@ -287,8 +287,23 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
       platformShareMinor: 0n,
     });
 
+    const shares = [
+      {
+        orderId: order(1),
+        currency,
+        promotionKey: own.id,
+        sellerId: SELLER,
+        onDelivery: false,
+        amount: 1000n,
+        sellerShare: 1000n,
+        platformShare: 0n,
+      },
+    ];
+    expect(redemptions.sellerShares).toEqual(shares);
+
     expect(await redeem()).toEqual({ ok: true, value: { outcome: 'already-redeemed' } });
     expect(redemptions.discounts).toHaveLength(1);
+    expect(redemptions.sellerShares).toEqual(shares);
     expect(promotions.usage.get(own.id)?.usesCount).toBe(1);
   });
 
@@ -327,6 +342,68 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
       ['free-shipping:metro', 1500n],
     ]);
     expect(promotions.usage.get(offer.id)?.usesCount ?? 0).toBe(0);
+  });
+
+  it('records what each discount took from each seller, and the parts add up', async () => {
+    const other = id<'Seller'>(0x5e2);
+    await created(make(CreateOwnPromotion).execute(seller(), sale()));
+    await created(
+      make(CreatePromotion).execute(
+        admin(),
+        platform({
+          type: 'CART_CODE',
+          name: 'Welcome',
+          code: 'HELLO10',
+          reward: { kind: 'PERCENT', bps: 1000 },
+        }),
+      ),
+    );
+    const cart = request(
+      [
+        line(1, settings.freeShippingThresholdMinor + 5001n, 1),
+        { ...line(2, 3333n, 3), sellerId: other },
+      ],
+      {
+        code: 'HELLO10',
+        shipping: [
+          { id: 'a', sellerId: SELLER, zoneCode: 'metro', amount: money(800n, currency) },
+          { id: 'b', sellerId: other, zoneCode: 'metro', amount: money(700n, currency) },
+        ],
+      },
+    );
+    const { redeem } = await priced(order(4), cart);
+    expect(await redeem()).toEqual({ ok: true, value: { outcome: 'redeemed' } });
+
+    const sellersOf = (key: string) =>
+      redemptions.sellerShares.filter((share) => share.promotionKey === key);
+    expect(redemptions.discounts.map((row) => row.kind).sort()).toEqual([
+      'FREE_SHIPPING',
+      'PROMOTION',
+      'PROMOTION',
+    ]);
+    for (const row of redemptions.discounts) {
+      const parts = sellersOf(row.promotionKey);
+      // The seller's own sale touches its shop only; the platform's code and free delivery both.
+      expect(parts.map((part) => part.sellerId)).toEqual(
+        row.sellerShare > 0n ? [SELLER] : [SELLER, other].sort(),
+      );
+      expect(parts.every((part) => part.onDelivery === (row.kind === 'FREE_SHIPPING'))).toBe(true);
+      expect(parts.reduce((sum, part) => sum + part.amount, 0n)).toBe(row.amount);
+      expect(parts.reduce((sum, part) => sum + part.sellerShare, 0n)).toBe(row.sellerShare);
+      expect(parts.reduce((sum, part) => sum + part.platformShare, 0n)).toBe(row.platformShare);
+    }
+  });
+
+  it('takes the order when a delivery charge names no seller, and leaves its parts unknown', async () => {
+    const cart = request([line(1, settings.freeShippingThresholdMinor, 1)], {
+      shipping: [{ id: 'a', sellerId: null, zoneCode: 'metro', amount: money(800n, currency) }],
+    });
+    const { redeem } = await priced(order(5), cart);
+    expect(await redeem()).toEqual({ ok: true, value: { outcome: 'redeemed' } });
+    expect(redemptions.discounts.map((d) => [d.promotionKey, d.amount])).toEqual([
+      ['free-shipping:metro', 800n],
+    ]);
+    expect(redemptions.sellerShares).toEqual([]);
   });
 
   it('writes nothing for an order without a discount', async () => {

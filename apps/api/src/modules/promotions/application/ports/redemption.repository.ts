@@ -1,6 +1,10 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { DiscountCostTotals } from '../../domain/discount-cost';
-import type { RedemptionRecord, ReleaseReason } from '../../domain/redemption';
+import type {
+  RedemptionRecord,
+  RedemptionSellerShare,
+  ReleaseReason,
+} from '../../domain/redemption';
 
 /** What a redemption or its release moves on one promotion's usage counters. */
 export interface UsageDelta {
@@ -25,6 +29,16 @@ export interface RedemptionRepository {
    * and key exists (a concurrent redemption, or the head row a cancellation wrote).
    */
   insertMany(market: MarketContext, records: readonly RedemptionRecord[]): Promise<void>;
+  /**
+   * Records what each discount of the order took from each seller's part of it, after
+   * {@link insertMany} in the same unit (the rows name their redemption). Written once, never changed.
+   */
+  insertSellerShares(
+    market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+    at: Temporal.Instant,
+  ): Promise<void>;
   /**
    * Writes the order's head row RELEASED when the order has none (a cancellation before the
    * redemption). Waits on, and then yields to, a redemption of the order still in progress.
