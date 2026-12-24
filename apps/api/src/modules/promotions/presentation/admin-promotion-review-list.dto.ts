@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { REVIEW_STATUSES } from '../application/ports/review-queue.repository';
+import { REVIEW_STATUSES } from '../application/use-cases/list-review-queue.use-case';
 import {
   REVIEW_LIST_VIEWS,
   type ReviewListPage,

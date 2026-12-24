@@ -28,5 +28,6 @@ export class ListReviewQueue extends UseCase<
   }
 }
 
+export { REVIEW_REASONS, REVIEW_STATUSES } from '../ports/review-queue.repository';
 export { REVIEW_EXPORT_COLUMNS, REVIEW_LIST_SORTS, REVIEW_LIST_VIEWS } from '../review-list-flow';
 export type { ReviewListPage, ReviewListRow } from '../review-list-flow';

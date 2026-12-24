@@ -27,8 +27,8 @@ import {
   REVIEW_EXPORT_COLUMNS,
   REVIEW_LIST_SORTS,
   REVIEW_LIST_VIEWS,
+  REVIEW_REASONS,
 } from '../application/use-cases/list-review-queue.use-case';
-import { REVIEW_REASONS } from '../application/ports/review-queue.repository';
 import {
   ReviewListCountsBody,
   ReviewListPageBody,
