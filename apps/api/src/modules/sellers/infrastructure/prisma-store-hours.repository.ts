@@ -1,10 +1,13 @@
 import { Temporal, type Id, type MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  NewStoreStatus,
   StoredStoreHours,
+  StoreHoursStamp,
   StoreHoursRepository,
 } from '../application/ports/store-hours.repository';
 import type { StoreHours } from '../domain/store-hours';
+import type { PauseReason, StoredClosedDays, StoredShortStatus } from '../domain/store-status';
 
 const MAX_IDS = 100;
 
@@ -12,6 +15,47 @@ const MAX_IDS = 100;
 const toColumn = (date: Temporal.PlainDate): Date => new Date(`${date.toString()}T00:00:00Z`);
 const fromColumn = (date: Date): Temporal.PlainDate =>
   Temporal.PlainDate.from(date.toISOString().slice(0, 10));
+const toDate = (at: Temporal.Instant): Date => new Date(at.epochMilliseconds);
+const toInstant = (date: Date): Temporal.Instant =>
+  Temporal.Instant.fromEpochMilliseconds(date.getTime());
+
+interface StatusRow {
+  readonly id: string;
+  readonly kind: string;
+  readonly startsAt: Date | null;
+  readonly until: Date | null;
+  readonly extraMinutes: number | null;
+  readonly firstDate: Date | null;
+  readonly lastDate: Date | null;
+  readonly reason: string | null;
+  readonly message: string | null;
+}
+
+/** The open rows by group; the CHECK holds which columns a kind fills, the indexes one of each. */
+function shortOf(rows: readonly StatusRow[]): StoredShortStatus | null {
+  const row = rows.find(({ kind }) => kind !== 'closed');
+  if (row === undefined) return null;
+  const span = {
+    id: row.id as Id<'StoreStatusPeriod'>,
+    startsAt: toInstant(row.startsAt!),
+    until: toInstant(row.until!),
+  };
+  return row.kind === 'busy'
+    ? { kind: 'busy', ...span, extraMinutes: row.extraMinutes!, reason: null }
+    : { kind: 'paused', ...span, reason: row.reason as PauseReason };
+}
+function closedOf(rows: readonly StatusRow[]): StoredClosedDays | null {
+  const row = rows.find(({ kind }) => kind === 'closed');
+  return row === undefined
+    ? null
+    : {
+        id: row.id as Id<'StoreStatusPeriod'>,
+        firstDate: fromColumn(row.firstDate!),
+        lastDate: fromColumn(row.lastDate!),
+        startsAt: row.startsAt === null ? null : toInstant(row.startsAt),
+        message: row.message,
+      };
+}
 
 /** {@link StoreHoursRepository} on `sellers.store_hours` and the three tables under it. */
 export class PrismaStoreHoursRepository implements StoreHoursRepository {
@@ -43,6 +87,20 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
           },
           orderBy: { localDate: 'asc' },
         },
+        statusPeriods: {
+          where: { endedAt: null },
+          select: {
+            id: true,
+            kind: true,
+            startsAt: true,
+            until: true,
+            extraMinutes: true,
+            firstDate: true,
+            lastDate: true,
+            reason: true,
+            message: true,
+          },
+        },
       },
     });
     return new Map(
@@ -57,6 +115,8 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
             label,
             periods,
           })),
+          shortStatus: shortOf(row.statusPeriods),
+          closedDays: closedOf(row.statusPeriods),
         },
       ]),
     );
@@ -65,28 +125,17 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
   async claim(
     market: MarketContext,
     sellerId: Id<'Seller'>,
-    change: {
-      readonly expectedVersion: number;
-      readonly by: Id<'Account'>;
-      readonly at: Temporal.Instant;
-    },
+    change: StoreHoursStamp & { readonly expectedVersion: number },
   ): Promise<boolean> {
-    const table = this.prisma.tx(market).sellersStoreHours;
-    const stamp = {
-      updatedAt: new Date(change.at.epochMilliseconds),
-      updatedByAccountId: change.by,
-    };
-    if (change.expectedVersion === 0) {
-      const { marketId, tenantId } = market;
-      await table.createMany({
-        data: [{ marketId, tenantId, sellerId, version: 0, hoursVersion: 0, ...stamp }],
-        // Two first saves at once: the later one waits here, then finds a newer version below.
-        skipDuplicates: true,
-      });
-    }
-    const { count } = await table.updateMany({
+    if (change.expectedVersion === 0) await this.ensureRow(market, sellerId, change);
+    const { count } = await this.prisma.tx(market).sellersStoreHours.updateMany({
       where: { marketId: market.marketId, sellerId, hoursVersion: change.expectedVersion },
-      data: { version: { increment: 1 }, hoursVersion: { increment: 1 }, ...stamp },
+      data: {
+        version: { increment: 1 },
+        hoursVersion: { increment: 1 },
+        updatedAt: toDate(change.at),
+        updatedByAccountId: change.by,
+      },
     });
     return count === 1;
   }
@@ -124,5 +173,85 @@ export class PrismaStoreHoursRepository implements StoreHoursRepository {
     if (dayPeriods.length > 0) {
       await tx.sellersStoreSpecialDayPeriod.createMany({ data: dayPeriods });
     }
+  }
+
+  async claimStatus(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    stamp: StoreHoursStamp,
+  ): Promise<void> {
+    await this.ensureRow(market, sellerId, stamp);
+    await this.prisma.tx(market).sellersStoreHours.updateMany({
+      where: { marketId: market.marketId, sellerId },
+      data: {
+        version: { increment: 1 },
+        updatedAt: toDate(stamp.at),
+        updatedByAccountId: stamp.by,
+      },
+    });
+  }
+
+  async addStatus(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    status: NewStoreStatus,
+    stamp: StoreHoursStamp,
+  ): Promise<void> {
+    await this.prisma.tx(market).sellersStoreStatusPeriod.create({
+      data: {
+        id: status.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId,
+        kind: status.kind,
+        startsAt: status.startsAt === null ? null : toDate(status.startsAt),
+        ...(status.kind === 'closed'
+          ? {
+              firstDate: toColumn(status.firstDate),
+              lastDate: toColumn(status.lastDate),
+              message: status.message,
+            }
+          : { until: toDate(status.until) }),
+        ...(status.kind === 'busy' ? { extraMinutes: status.extraMinutes } : {}),
+        ...(status.kind === 'paused' ? { reason: status.reason } : {}),
+        createdAt: toDate(stamp.at),
+        createdByAccountId: stamp.by,
+      },
+    });
+  }
+
+  async endStatus(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    id: Id<'StoreStatusPeriod'>,
+    end: { readonly at: Temporal.Instant; readonly by: Id<'Account'> | null },
+  ): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).sellersStoreStatusPeriod.updateMany({
+      where: { marketId: market.marketId, sellerId, id, endedAt: null },
+      data: { endedAt: toDate(end.at), endedByAccountId: end.by },
+    });
+    return count === 1;
+  }
+
+  /** The store's row, so that there is one to lock; two at once: the later one waits here. */
+  private async ensureRow(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    stamp: StoreHoursStamp,
+  ): Promise<void> {
+    await this.prisma.tx(market).sellersStoreHours.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          sellerId,
+          version: 0,
+          hoursVersion: 0,
+          updatedAt: toDate(stamp.at),
+          updatedByAccountId: stamp.by,
+        },
+      ],
+      skipDuplicates: true,
+    });
   }
 }

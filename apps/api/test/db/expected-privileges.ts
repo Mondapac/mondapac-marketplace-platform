@@ -445,6 +445,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['hours_version', 'updated_at', 'updated_by_account_id', 'version'],
     },
+    // The status of a store (ADR-0064): history, never deleted; only its end is written later.
+    'sellers.store_status_periods': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['ended_at', 'ended_by_account_id'],
+    },
     'sellers.store_hours_periods': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.store_special_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'sellers.store_special_day_periods': {

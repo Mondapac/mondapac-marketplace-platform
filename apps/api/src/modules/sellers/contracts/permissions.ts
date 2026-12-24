@@ -257,6 +257,17 @@ export const SELLERS_STORE_HOURS_MANAGE = definePermission('sellers', {
   protected: false,
 });
 
+/**
+ * Set the store busy, pause it, close it for days, and end any of them (ADR-0064). Apart from the
+ * hours, so that whoever runs the counter can pause without changing the week. Seller scope, not
+ * protected. Approved sellers only; every change is audited. Every member reads the status.
+ */
+export const SELLERS_STORE_STATUS_MANAGE = definePermission('sellers', {
+  key: 'sellers.store-status.manage',
+  scope: 'seller',
+  protected: false,
+});
+
 export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_BLOG_ACCESS_EDIT,
   SELLERS_BUSINESS_ACTIVITY_MANAGE,
@@ -279,4 +290,5 @@ export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_STORE_PROFILE_EDIT,
   SELLERS_STORE_PROFILE_VIEW,
   SELLERS_STORE_SETTINGS_EDIT,
+  SELLERS_STORE_STATUS_MANAGE,
 ]);
