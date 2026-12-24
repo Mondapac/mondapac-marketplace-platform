@@ -931,13 +931,22 @@ export type PayRefusal =
   | 'cool-down';
 
 /**
- * How the cart shows the tax a GST-inclusive total holds ("Includes A$x GST"). A PLACEHOLDER
- * until the tax module gives the figure for the items; the GST of a delivery comes from its quote,
- * which the Market tax strategy computed.
+ * SAMPLE ONLY: the sample cart's stand-in for the tax a GST-inclusive total holds ("Includes A$x
+ * GST"). The real cart takes the server's figure ({@link ServerIncludedTax}) and never a share.
  */
 export interface IncludedTaxPreview {
   /** Share of a tax-inclusive amount that is tax, as a fraction. */
   readonly share: { readonly numerator: number; readonly denominator: number };
+}
+
+/**
+ * The tax the API worked out for the items of one cart, each product at its own rate. It holds for
+ * that cart only: after a change the figure is unknown until the cart is read again.
+ */
+export interface ServerIncludedTax {
+  readonly amount: Money;
+  /** The cart the figure is for (`cartKey`). */
+  readonly cartKey: string;
 }
 
 /** A discount code applied to the cart: a share off the items, never off delivery. */
@@ -950,7 +959,8 @@ export interface AppliedDiscount {
 export interface CartSource {
   readonly items: Readonly<Record<string, CartItem>>;
   readonly sellers: Readonly<Record<string, SellerTerms>>;
-  readonly tax: IncludedTaxPreview;
+  /** Null when the server could not work the tax out: the cart then shows no tax line. */
+  readonly tax: IncludedTaxPreview | ServerIncludedTax | null;
   /**
    * SAMPLE ONLY: the codes the sample accepts, by code. The backend's validate endpoint replaces
    * this list; who funds a discount and its GST treatment are not settled.

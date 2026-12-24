@@ -14,3 +14,9 @@ export {
   type TaxLineAnswer,
   type TaxLineInput,
 } from './tax.facade';
+export {
+  TAX_PREVIEW_FACADE,
+  type IncludedTaxAnswer,
+  type IncludedTaxLineInput,
+  type TaxPreviewFacade,
+} from './tax-preview.facade';

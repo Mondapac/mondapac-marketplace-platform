@@ -8,6 +8,11 @@ import {
   type CartRepository,
 } from '../src/modules/cart/application/ports/cart.repository';
 import {
+  CART_TAX_SOURCE,
+  type CartTaxLine,
+  type CartTaxSource,
+} from '../src/modules/cart/application/ports/cart-tax';
+import {
   LINE_FACTS_SOURCE,
   verdictKey,
   type LineFactsSource,
@@ -114,6 +119,9 @@ describe('cart routes over HTTP', () => {
   let clock: FixedClock;
   /** What `sellers` says about the seller's minimum order (design 6.4); reset to none per test. */
   let sellerMinimum: SellerMinimum;
+  /** What the tax preview answers, and what it was asked. */
+  let includedTax: bigint | null;
+  let taxAsked: (readonly CartTaxLine[])[];
   const http = () => request(app!.getHttpServer());
 
   async function boot(code: string) {
@@ -173,6 +181,12 @@ describe('cart routes over HTTP', () => {
           ),
         ),
     };
+    const tax: CartTaxSource = {
+      includedTax: (_c, lines) => {
+        taxAsked.push(lines);
+        return Promise.resolve(includedTax === null ? null : money(includedTax, currency));
+      },
+    };
     ({ app } = await createTestApp({
       override: (builder) =>
         fakes
@@ -185,6 +199,8 @@ describe('cart routes over HTTP', () => {
           .useValue(counters)
           .overrideProvider(LINE_FACTS_SOURCE)
           .useValue(facts)
+          .overrideProvider(CART_TAX_SOURCE)
+          .useValue(tax)
           .overrideProvider(SAVED_ITEM_REPOSITORY)
           .useValue(saved),
     }));
@@ -235,6 +251,7 @@ describe('cart routes over HTTP', () => {
   };
   const line = { offerId: OFFER, variantId: VARIANT };
   interface Answer {
+    includedTax: unknown;
     lineCount: number;
     lineId: string;
     groups: {
@@ -255,6 +272,8 @@ describe('cart routes over HTTP', () => {
     saved = new InMemorySavedItems();
     counters = new InMemoryRateCounters();
     sellerMinimum = { kind: 'none' };
+    includedTax = 273n;
+    taxAsked = [];
   });
   afterEach(async () => {
     await app?.close();
@@ -282,7 +301,7 @@ describe('cart routes over HTTP', () => {
 
       expect(res.status).toBe(200);
       expect(res.headers['cache-control']).toBe('no-store');
-      expect(res.body).toEqual({ groups: [], lineCount: 0 });
+      expect(res.body).toEqual({ groups: [], lineCount: 0, includedTax: null });
       expect(setCookies(res)).toEqual([]);
     });
 
@@ -324,6 +343,31 @@ describe('cart routes over HTTP', () => {
         imageId: IMAGE,
         categoryId: null,
       });
+    });
+
+    it('gives a guest the included tax of the server prices, or null when it is unknown', async () => {
+      await boot(code);
+      const currency = code === 'AU' ? 'AUD' : 'JPY';
+      const added = await http()
+        .post('/cart/items')
+        .set({ 'x-market-id': code })
+        .send({ ...line, quantity: 2 });
+      const cookie = `__Host-cart-guest-${code}=${guestCookieValue(added, code)!}`;
+
+      // Nothing of the request reaches the tax: the amount is the server's price.
+      const known = await http()
+        .get('/cart?amount=1&categoryCode=gst_free&includedTax=1')
+        .set({ 'x-market-id': code, cookie });
+      expect(json(known).includedTax).toEqual({ amount: '273', currency });
+      expect(taxAsked).toEqual([
+        [{ offerId: OFFER, amount: money(3000n, currency), taxInclusive: true }],
+      ]);
+
+      includedTax = null;
+      const unknown = await http().get('/cart').set({ 'x-market-id': code, cookie });
+      expect(unknown.status).toBe(200);
+      expect(json(unknown).includedTax).toBeNull();
+      expect(json(unknown).lineCount).toBe(1);
     });
 
     it('shows the minimum-order state of each seller group, and clears it once the minimum is met', async () => {
