@@ -36,7 +36,7 @@ const items = [
   row('0190a000-0000-7000-8000-0000000000a2', 'First order', 'draft'),
   {
     ...row('0190a000-0000-7000-8000-0000000000a3', 'Seller launch', 'live'),
-    attention: ['target-not-served'],
+    attention: ['target-not-served', 'offer-missing'],
   },
 ];
 
@@ -88,6 +88,7 @@ describe('popups list', () => {
     expect((await screen.findAllByText('Partly or not shown on the site')).length).toBeGreaterThan(
       0,
     );
+    expect(screen.getAllByText('Offer no longer exists').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^Needs attention/u).length).toBeGreaterThan(0);
   });
 

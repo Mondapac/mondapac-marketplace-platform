@@ -202,6 +202,39 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
   an own rate class and hot rows follow the showcase items `FE-20261222-showcase-stats-beacon-rate-class`
   and `FE-20261222-showcase-stats-hot-row`.
 
+## Popup upgrade PR 2.1: popup shown, used and closed counts (23 Dec 2026)
+
+- Table `engagement.popup_counts` (migration `20261224070000_engagement_popup_counts`): one row per
+  (Market, popup, UTC day, width class) with `shown`, `used` and `closed`. The rules of
+  `slider_counts` hold: no person, cookie, address or user agent; CHECKs on scope, width class and
+  non-negative counts; grants SELECT, INSERT, UPDATE of the three counters and `updated_at`, DELETE
+  (`expected-privileges.ts`); plain id, no foreign key.
+- Route `POST /engagement/popups` (customer route population, no session or cookie read, none set;
+  `default` rate class; always 204 `no-store`; closed body `{ popupId, versionNo, device, type }`,
+  one event per request); `Sec-GPC: 1` counts nothing. Use case `engagement.record-popup-event`
+  (`anonymous`, on the anonymous route list). An event counts only when `versionNo` is the version
+  storefront answers as live now (`StorefrontFacade.livePopup`, use case
+  `storefront.view-live-popup`: approved, not paused, not archived, inside its window); any other
+  is skipped without a sign. The numbers belong to the popup, not to one version.
+- Admin read `GET /engagement/admin/popup-stats?ids=&from=&to=` (admin session, `no-store`), use
+  case `engagement.view-popup-stats` with storefront's `storefront.popup.read`: 1 to 100 ids, at most
+  92 UTC days; one entry per asked popup in the order asked (zeros when none) with totals, phone and
+  desktop, and the same per day. At most 18,400 rows by key, so nothing is cut.
+- What one count means: `shown` once per showing; then at most one of `used` (the button, a middle
+  click included) or `closed` (✕, "No, thanks", Esc, the backdrop, the phone sheet dragged down). A
+  popup that leaves by itself (a panel opens over it, the page changes) adds neither, so used and
+  closed do not add up to shown. Approximate (anyone can send a live popup's id): never an input to
+  the order of popups, an approval or a payout; the admin card says so.
+- Job `engagement.purge-expired-popup-counts`, daily per Market (rule `system`): rows older than
+  13 months.
+- Buyer web: `src/storefront/popup-stats.ts` from `src/popup/promo-popup.tsx`, through
+  `POST /api/popup/event` and the relay (cookie scope `none`, `Sec-GPC` passed on). The preview of a
+  popup (PR 2.3) must not report.
+- Admin panel: the Performance card in the popup editor (last 14 days against the 14 days before,
+  one read of 28 days). List columns come with PR 3.6; orders after a popup stay
+  `FE-20261203-promo-popup-order-attribution`; own rate class and a short cache of the live version
+  `FE-20261223-popup-stats-beacon-limits`.
+
 ## Privacy impact note (PIA)
 
 Owner decisions 4 and 5 of 2026-10-18; Australian Privacy Principles (APP 1, 3, 5, 6, 11).
@@ -217,6 +250,7 @@ Owner decisions 4 and 5 of 2026-10-18; Australian Privacy Principles (APP 1, 3, 
 | Security              | Only the guest token's SHA-256 is stored; the token is only in `Set-Cookie`. Logs carry the route, outcome code, Market and correlation id only: never the body, the search text, an id of the shopper or the cookie. The app role may select, insert and delete events, never update them.                                                                                                                                                                                                                        |
 | Block counts (1d-3 B) | Per storefront block and UTC day, how often it was shown and clicked: two numbers, kept 13 months. Aggregate only; no person, account, guest token, cookie, IP address or user agent is read, stored or logged, so it needs no consent and no switch (the counts are unverified and must not drive ranking, selection or payouts without an anti-abuse review), and `Sec-GPC: 1` is honoured anyway. Cannot be linked to a shopper or deleted per shopper because it holds nothing about one.                      |
 | Showcase counts (ph5) | The same for each showcase (CMS > Showcases) and UTC day: views and clicks only, kept 13 months, sent without cookies (`credentials: omit`) and with nothing when Global Privacy Control is on; the route reads no session and logs neither the body nor an id. Shown to admins holding `storefront.showcase.read` as approximate totals.                                                                                                                         |
+| Popup counts (popup 2.1) | The same for each popup (CMS > Popups), UTC day and width class of the screen (phone or desktop, not a device id): shown, used and closed only, kept 13 months, sent without cookies and with nothing when Global Privacy Control is on; the route reads no session and logs neither the body nor an id. Shown to admins holding `storefront.popup.read` as approximate totals. |
 | Notice                | The storefront privacy policy and the account page must say what is recorded, why, for how long, and how to switch it off, before the storefront goes live (storefront design thread).                                                                                                                                                                                                                                                                                                                             |
 
 ## Follow-ups

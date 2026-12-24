@@ -6,6 +6,7 @@ import { POPUP_READ_PERMISSION } from '../../../../src/content/popups/popup-type
 import { PopupsView } from '../../../../src/content/popups/popups-view.tsx';
 import { panelHostFor } from '../../../../src/server/bff.ts';
 import { panelConfig } from '../../../../src/server/config.ts';
+import { PopupPreviewFrame } from '../../../../src/content/popups/popup-preview-frame.tsx';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
@@ -34,14 +35,16 @@ export default async function PopupsPage() {
   return (
     <AdminShell session={gate.session} activeId="popups" title={title}>
       <PageHeader title={title} className="mb-4" />
-      <PopupsView
-        permissionKeys={permissionKeys}
-        csrfToken={csrfToken}
-        paging={paging}
-        accountId={accountId}
-        marketId={marketId}
-        zone={localZone(timezone, marketTimezone)}
-      />
+      <PopupPreviewFrame>
+        <PopupsView
+          permissionKeys={permissionKeys}
+          csrfToken={csrfToken}
+          paging={paging}
+          accountId={accountId}
+          marketId={marketId}
+          zone={localZone(timezone, marketTimezone)}
+        />
+      </PopupPreviewFrame>
     </AdminShell>
   );
 }

@@ -153,7 +153,8 @@ export interface AdminNoticeParams {
     | 'revert-failed'
     | 'no-live-slide'
     | 'link-broken'
-    | 'ending-soon';
+    | 'ending-soon'
+    | 'no-phone-picture';
   /** admin.push-delivery-failing (with `reason`): the push service that takes no notifications. */
   readonly service?: PushService;
   /** admin.page-schedule-alert: the page (its editor's address). */

@@ -156,6 +156,9 @@ describe('the brand History card', () => {
     fireEvent.click(within(archived).getByRole('button'));
     expect(archived.textContent).toContain('Products left without a brand14');
     expect(archived.textContent).toContain('Spellings set free2');
+    const merged = within(list).getByText('Merged into another brand').closest('li') as HTMLElement;
+    fireEvent.click(within(merged).getByRole('button'));
+    expect(merged.textContent).toContain('Products moved11');
   });
 
   it('reads the history again when the brand is saved', async () => {
