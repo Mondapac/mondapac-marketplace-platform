@@ -75,31 +75,13 @@ const payout = (over: Partial<NextPayout> = {}): NextPayout => ({
   blockReason: null,
   ...over,
 });
-const health = {
-  current: {
-    day: '2026-11-22',
-    kind: 'scored' as const,
-    band: 'healthy' as const,
-    score: 86,
-    lowestMetric: null,
-    formulaVersion: '1',
-    computedAt: '2026-11-22T00:00:00Z',
-    orders: 40,
-    metrics: [
-      { metric: 'late-ready', kind: 'scored' as const, band: 'healthy' as const, score: 92 },
-      { metric: 'customer-rating', kind: 'no-data' as const },
-    ],
-  },
-  trend: [],
-  refresh: { pending: false, retryAfterSeconds: 0 },
-};
 const NONE: SellerDashboardSources = {
   tasks: null,
-  orders: null,
   payout: null,
   sources: null,
   lowStock: null,
   certificates: null,
+  health: null,
 };
 const KEYS = ['ordering.seller-order.view', 'commission-payouts.earnings.view'];
 
@@ -116,7 +98,6 @@ const mount = (sources: Partial<SellerKpiSources> = {}, locale = 'en-AU') =>
           refused: false,
           kpis: ok(kpis),
           categories: { categories: [{ id: CAT_A, name: 'Fresh meat', depth: 3 }] },
-          health: ok(health),
           netEarnings: ok(net()),
           nextPayout: ok(payout()),
           ...sources,
@@ -242,11 +223,10 @@ describe('the seller KPI cards, more', () => {
     expect(link('below-minimum')).toBe('/earnings');
   });
 
-  it('gives a member with only the earnings key the earnings cards and the health, no sales', () => {
+  it('gives a member with only the earnings key the earnings cards, no sales', () => {
     mount({ kpis: null, categories: null });
     expect(document.querySelectorAll('[data-kpi-card]')).toHaveLength(2);
     expect(screen.queryByRole('region', { name: 'Sales' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Store health' })).toBeTruthy();
   });
 });
 
@@ -301,7 +281,6 @@ describe('the seller sales chart', () => {
             refused: false,
             kpis: ok(one),
             categories: { categories: [] },
-            health: ok(health),
             netEarnings: null,
             nextPayout: null,
           }}
@@ -355,16 +334,9 @@ describe('the seller sales chart', () => {
   });
 });
 
-describe('the seller store health and categories', () => {
-  it('shows each as a table too, with a definition', () => {
+describe('the seller top categories', () => {
+  it('shows them as a table too, with a definition', () => {
     mount();
-    const health = within(screen.getByRole('region', { name: 'Store health' }));
-    fireEvent.click(health.getByRole('button', { name: 'View as table' }));
-    const grid = health.getByRole('table', { name: 'Store health measures as a table' });
-    expect(within(grid).getByText('Ready late')).toBeTruthy();
-    expect(within(grid).getByText('92')).toBeTruthy();
-    fireEvent.click(health.getByRole('button', { name: 'What is Store health?' }));
-    expect(health.getByText(/lowest of six measures/)).toBeTruthy();
     const cats = within(screen.getByRole('region', { name: 'Top categories' }));
     fireEvent.click(cats.getByRole('button', { name: 'View as table' }));
     const list = cats.getByRole('table', { name: 'Top categories as a table' });
@@ -380,21 +352,6 @@ describe('the seller store health and categories', () => {
     expect(cats.queryByRole('button', { name: 'View as table' })).toBeNull();
   });
 
-  it('shows the score out of 100 as a ring with the scored measures only', () => {
-    mount();
-    const region = within(screen.getByRole('region', { name: 'Store health' }));
-    expect(region.getByRole('img', { name: /Store health: 86/ })).toBeTruthy();
-    expect(region.getByText('Ready late')).toBeTruthy();
-    expect(region.queryByText('Customer rating')).toBeNull();
-  });
-
-  it('says a new store, below the minimum orders, has not enough data yet', () => {
-    mount({ health: ok({ ...health, current: { ...health.current, kind: 'new', score: null } }) });
-    const card = within(screen.getByRole('region', { name: 'Store health' }));
-    expect(card.getByText('Not enough data yet')).toBeTruthy();
-    expect(card.getByText('Your score appears after your first orders.')).toBeTruthy();
-  });
-
   it('names categories, and numbers the bars when the category tree failed', async () => {
     mount();
     expect(screen.getByText('Fresh meat')).toBeTruthy();
@@ -408,19 +365,93 @@ describe('the seller store health and categories', () => {
 });
 
 describe('the seller dashboard layout', () => {
-  it('puts the KPI cards first and the tasks second on a phone, and keeps two KPI cards a row', () => {
-    mount();
-    const items = [...document.querySelectorAll('[data-dashboard-grid] > *')];
-    const kpi = items.filter((el) => el.querySelector('[data-kpi-card]'));
-    expect(kpi).toHaveLength(4);
-    for (const el of kpi) {
-      expect(el.className).toContain('order-1');
-      expect(el.className).toContain('col-span-6');
-      expect(el.className).toContain('lg:col-span-3');
+  const EMPTY_TASKS = ok({
+    panel: 'seller',
+    generatedAt: '2026-11-22T03:00:00.000Z',
+    queues: [{ key: 'reviews.unanswered', level: 'review', status: 'ok', count: 0, overdue: 0 }],
+  }) as SellerDashboardSources['tasks'];
+  const full = (over: Partial<SellerDashboardSources> = {}) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <SellerDashboard
+          title="Dashboard"
+          data={{
+            ...NONE,
+            tasks: EMPTY_TASKS,
+            lowStock: ok({ items: [], nextCursor: null }),
+            ...over,
+          }}
+          permissionKeys={KEYS}
+          today="2026-11-23"
+          kpis={{
+            refused: false,
+            kpis: ok({
+              ...kpis,
+              sellerGoal: { status: 'error' },
+            }),
+            categories: { categories: [] },
+            netEarnings: ok(net()),
+            nextPayout: ok(payout()),
+          }}
+        />
+      </NextIntlClientProvider>,
+    );
+  const itemOf = (selector: string): Element => {
+    let el = document.querySelector(selector);
+    while (el !== null && !el.className.toString().includes('col-span-12')) el = el.parentElement;
+    if (el === null) throw new Error(`no item of ${selector}`);
+    return el;
+  };
+
+  it('has one order in the page: tasks, period, figures, chart, goal, categories, stock', () => {
+    full();
+    const parts = [
+      'h1',
+      '#dash-tasks',
+      'input[type=radio]',
+      '[data-kpi-card]',
+      '#dash-kpi-sales',
+      '#dash-kpi-goal',
+      '#dash-kpi-categories',
+      '#dash-low-stock',
+    ].map((selector) => document.querySelector(selector)!);
+    for (const [index, part] of parts.slice(1).entries()) {
+      expect(
+        parts[index]!.compareDocumentPosition(part) & Node.DOCUMENT_POSITION_FOLLOWING,
+        `${part.id || part.tagName} comes after the one before`,
+      ).toBeTruthy();
     }
-    const chart = items.find((el) => el.querySelector('#dash-kpi-sales'));
-    expect(chart?.className).toContain('order-3');
-    expect(chart?.className).toContain('lg:col-span-8');
+    // Nothing is moved below the desktop width: an order class always carries `xl:`.
+    for (const el of document.querySelectorAll('[data-dashboard-grid] *')) {
+      const moved = el.className
+        .toString()
+        .split(/\s+/)
+        .filter((name) => /(^|:)order-/.test(name));
+      expect(moved.filter((name) => !name.startsWith('xl:'))).toEqual([]);
+    }
+  });
+
+  it('puts the tasks beside the chart and the goal under them on a desktop', () => {
+    full();
+    expect(itemOf('#dash-kpi-sales').className).toContain('xl:col-span-8 xl:order-5');
+    expect(itemOf('#dash-tasks').className).toContain('xl:col-span-4 xl:order-6');
+    expect(itemOf('#dash-kpi-categories').className).toContain('xl:col-span-4 xl:order-7');
+    expect(itemOf('#dash-low-stock').className).toContain('xl:col-span-4 xl:order-7');
+    expect(itemOf('#dash-kpi-goal').className).toContain('xl:col-span-4 xl:order-8');
+    expect(itemOf('[data-kpi-card]').className).toContain('xl:col-span-3');
+  });
+
+  it('gives the categories the width of an absent stock watch', () => {
+    full({ lowStock: null });
+    expect(itemOf('#dash-kpi-categories').className).toContain('xl:col-span-8');
+  });
+
+  it('keeps the period switch busy state on the figures only', () => {
+    full();
+    const figures = document.querySelector('[data-kpi-card]')!.closest('.contents')!;
+    expect(figures.getAttribute('aria-busy')).toBe('false');
+    expect(figures.querySelector('#dash-tasks')).toBeNull();
+    expect(figures.querySelector('#dash-low-stock')).toBeNull();
   });
 
   it('offers the four periods and Custom with the chosen one checked', () => {
@@ -452,7 +483,6 @@ describe('a custom range', () => {
               period: { ...kpis.period, id: 'custom' },
             }),
             categories: { categories: [] },
-            health: ok(health),
             netEarnings: null,
             nextPayout: ok(payout()),
             ...sources,

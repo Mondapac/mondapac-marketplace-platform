@@ -9,10 +9,14 @@ import type {
   PlatformCreditSource,
 } from '../../domain/order-net-revenue';
 import type { ReadOf } from './order-net-revenue-store';
-import type { SourceUnavailable } from './report-sources';
+import type { SourcePage, SourceUnavailable, SourceWindow } from './report-sources';
 
 /** The most orders, or credits, one call reads (the smallest limit of the owners' facades). */
 export const NET_REVENUE_BATCH = 100;
+
+/** Ordering's change lists the nightly check reads, in the order they are read. */
+export const ORDER_CHANGE_LISTS = ['orders', 'refunds'] as const;
+export type OrderChangeList = (typeof ORDER_CHANGE_LISTS)[number];
 
 /** One paid order as each owner reported it, with the time each read began. */
 export interface OrderNetRevenueRead {
@@ -46,6 +50,24 @@ export interface OrderNetRevenueSources {
     source: PlatformCreditSource,
     creditIds: readonly string[],
   ): Promise<Result<readonly PlatformCredit[], SourceUnavailable>>;
+  /**
+   * The orders that changed in the window: `orders` (paid, accepted, booked, shipped, delivered,
+   * cancelled) or `refunds` (a refund succeeded). A page may name one order several times; `next` is
+   * the cursor of the owner's list, not an order id.
+   */
+  ordersChanged(
+    context: CallContext,
+    list: OrderChangeList,
+    window: SourceWindow,
+    after: string | null,
+  ): Promise<Result<SourcePage<string>, SourceUnavailable>>;
+  /** The credits one owner gave in the window, as {@link credits} answers them. */
+  creditsGiven(
+    context: CallContext,
+    source: PlatformCreditSource,
+    window: SourceWindow,
+    after: string | null,
+  ): Promise<Result<SourcePage<PlatformCredit>, SourceUnavailable>>;
 }
 
 export const ORDER_NET_REVENUE_SOURCES = Symbol('reporting.OrderNetRevenueSources');
