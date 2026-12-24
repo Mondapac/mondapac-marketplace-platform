@@ -156,7 +156,7 @@ itself is the same either way.
 → `certification_type_revisions`, RESTRICT; `locale text` CHECK BCP 47 shape
 `^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$` (membership in the Market's `supportedLocales`
 is the aggregate's, INTL-10); `name text` (1 to 100), `customer_description text` (1 to 2,000), both
-clear, public, S7 class. `seller_guide text NULL` (1 to 1,000; migration `20261225130150`): what a
+clear, public, S7 class. `seller_guide text NULL` (1 to 1,000; migration `20261225130260`): what a
 seller should know before applying; clear, public, S7 class except that line breaks (`\n`) are
 allowed; NULL is none. Insert-only.
 
@@ -1088,7 +1088,7 @@ in the expected map, so a new insert-only table without the trigger fails the te
 | 9 | 14 | `certification_product_certifications` | Every table of 3.15 and 3.16 |
 | 10 | 16 | `certification_ai_fill` | `draft_field_provenance`, `field_provenance`; `ai_field_suggestions`; `ai-fill.seller.day` in the counter CHECK (`DROP` and `ADD … NOT VALID`, then `VALIDATE`) |
 | 11 | 17 | `certification_ai_reading` | `ai_reading_results` |
-| `20261225130150` | Certificate structure PR 1.1a | `certification_type_requirements` | `type_revision_texts.seller_guide`; the four tables of 3.3a with their triggers and grants. The down loses every guide and requirement and keeps the revisions |
+| `20261225130260` | Certificate structure PR 1.1a | `certification_type_requirements` | `type_revision_texts.seller_guide`; the four tables of 3.3a with their triggers and grants. The down loses every guide and requirement and keeps the revisions |
 | `20261225144000` | Certificate structure PR 1.3 | `certification_seller_answers` | The two tables of 3.5a; `draft_type_revision_id`; the requirement pair on both link tables (3.11), checked `NOT VALID` then validated. The down loses the answers and what each file answers, and keeps the files; the content hash of a submission of schema version 2 can then no longer be verified |
 
 Applied choices of the first migration (Hossein, 2026-10-08; Mojtaba signs either): `issuers` is

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-campaign-notices",
+  "area": "seller",
+  "title": "Tell sellers about new and changed campaigns",
+  "desc": "A seller learns of a new shared campaign, or that changed terms took the store out, only by opening the Campaigns page. Send a notice (and a mail by the email standard) for both, and record why the store is out so the page can say it.",
+  "src": "Marketing plan PR 0.7",
+  "date": "2026-12-24",
+  "trig": "Before shared campaigns go live in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

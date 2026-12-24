@@ -212,6 +212,7 @@ describe.each(TEST_MARKETS)('certification type seed in market %s (database)', (
             ['حلال', 'halal'],
             ['K.O.S.H.E.R', 'kosher'],
             ['vegan', 'vegan'],
+            ['Certified Organic', 'organic'],
           ]
         : [
             ['q-o-r-v-a-n-e', 'qorvane'],
