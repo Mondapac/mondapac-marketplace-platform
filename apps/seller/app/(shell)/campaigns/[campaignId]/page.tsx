@@ -1,7 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import { CampaignPage } from '../../../../src/campaigns/campaign-page.tsx';
-import { OFFERS_VIEW } from '../../../../src/discounts/types.ts';
+import { DISCOUNTS_MANAGE, OFFERS_VIEW } from '../../../../src/discounts/types.ts';
 import { PRICE_VIEW_PERMISSION } from '../../../../src/price/types.ts';
+import { catalogGate } from '../../../../src/server/catalog-page.ts';
 import { campaignsPage } from '../../../../src/server/campaigns-page.tsx';
 
 export async function generateMetadata() {
@@ -17,6 +18,7 @@ export default async function CampaignDetailPage({
 }) {
   const { campaignId } = await params;
   return campaignsPage(
+    await catalogGate(DISCOUNTS_MANAGE),
     ({ session, campaign, marketId }) =>
       campaign === null ? null : (
         <CampaignPage

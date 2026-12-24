@@ -62,7 +62,7 @@ function answers(by: Readonly<Record<string, Answer | (() => Answer)>>) {
     const answer = key === undefined ? undefined : by[key];
     return Promise.resolve(
       typeof answer === 'function' ? answer() : (answer ?? no(500, 'test.unanswered')),
-    ) as never;
+    );
   });
 }
 const paths = (method: string) =>

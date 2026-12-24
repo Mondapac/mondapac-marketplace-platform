@@ -11,9 +11,8 @@ import {
   type SellerCampaigns,
 } from '../campaigns/types.ts';
 import { catalogStateFor } from '../catalog/catalog-states.tsx';
-import { DISCOUNTS_MANAGE } from '../discounts/types.ts';
 import { panelHostFor } from './bff.ts';
-import { catalogGate } from './catalog-page.ts';
+import type { catalogGate } from './catalog-page.ts';
 import { panelConfig } from './config.ts';
 import { SellerShell } from './seller-shell.tsx';
 import { serverGet } from './server-fetch.ts';
@@ -35,12 +34,12 @@ export interface CampaignsPageReads {
  * in it, so its address answers like an unknown one.
  */
 export async function campaignsPage(
+  gate: Awaited<ReturnType<typeof catalogGate>>,
   render: (reads: CampaignsPageReads) => ReactNode,
   campaignId?: string,
 ): Promise<ReactElement | null> {
   const t = await getTranslations();
   const title = t('campaigns.title');
-  const gate = await catalogGate(DISCOUNTS_MANAGE);
   if (gate.kind !== 'ok') return catalogStateFor(gate, ACTIVE_ID, title);
   const { session } = gate;
   const shell = (content: ReactNode) => (
