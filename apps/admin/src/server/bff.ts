@@ -1222,6 +1222,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'storefront/admin/sliders/:id/archive',
     'storefront/admin/sliders/:id/pause',
     'storefront/admin/sliders/:id/resume',
+    // A one-time preview link of one of those pages with the slider's saved draft; no-store.
+    'storefront/admin/sliders/:id/page-preview',
     'storefront/admin/sliders/:id/slides/:id/turn-on',
     'storefront/admin/sliders/:id/slides/:id/turn-off',
     // A mega menu's commands (storefront; protected key storefront.mega-menu.publish): publish the
@@ -1434,6 +1436,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'blog/admin/taxonomy/tags/:id',
     // One slider with its draft, the state of its slides and its versions (storefront).
     'storefront/admin/sliders/:id',
+    // The pages that hold it, for Preview page (keys storefront.slide.read and storefront.page.read).
+    'storefront/admin/sliders/:id/pages',
     // One showcase with its draft, checks and pages (storefront), read again by the Publish dialog.
     'storefront/admin/showcases/:id',
     // One seller's extra categories, read again by the seller page card after a change (catalog,

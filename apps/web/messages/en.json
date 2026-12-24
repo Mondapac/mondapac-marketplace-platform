@@ -2726,12 +2726,16 @@
     "label": "Preview",
     "draft": "Draft: buyers do not see this version yet.",
     "published": "Published: what buyers see now.",
+    "published-with-slider": "Published page, shown with the slider below as it is in the admin panel.",
     "earlier": "Earlier version: buyers no longer see this one.",
     "links": "Links in this preview open the live site.",
     "draft-showcases": "{count, plural, one {# draft showcase} other {# draft showcases}}: shown here, but buyers will not see {count, plural, one {it} other {them}} until {count, plural, one {it is} other {they are}} published.",
     "hidden-showcase": "{name} ({status}): buyers see nothing here.",
     "draft-sliders": "{count, plural, one {# draft slider} other {# draft sliders}}: shown here, but buyers will not see {count, plural, one {it} other {them}} until {count, plural, one {it is} other {they are}} published.",
     "hidden-slider": "{name} ({status}): buyers see nothing here.",
+    "changed-slider": "{name}: shown with changes that are not published. Buyers still see its published version.",
+    "paused-slider": "{name}: paused, so buyers do not see it. It is shown here as it is saved.",
+    "nothing-slider": "{name}: the version you are previewing has no slide to show now.",
     "slider-status": {
       "draft": "slider not published",
       "paused": "slider paused",
@@ -2748,7 +2752,7 @@
       "archived": "archived"
     },
     "ended-title": "This preview has ended",
-    "ended-body": "A preview link works once and for 15 minutes. Close this window and choose Preview again in the page editor.",
+    "ended-body": "A preview link works once and for 15 minutes. Close this window and open the preview again in the admin panel.",
     "failed": "The preview could not be loaded. Try again in a moment."
   },
   "blog-preview": {

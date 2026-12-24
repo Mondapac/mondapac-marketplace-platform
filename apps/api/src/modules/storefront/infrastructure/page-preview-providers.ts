@@ -13,6 +13,7 @@ import {
   PAGE_PREVIEW_SITE,
   PAGE_PREVIEW_STAFF_CHECK,
   PAGE_PREVIEW_TOKENS,
+  SLIDER_PAGE_PREVIEW_STAFF_CHECK,
   type PagePreviewRepository,
   type PagePreviewSite,
   type PagePreviewStaffCheck,
@@ -20,7 +21,9 @@ import {
 } from '../application/ports/page-preview.repository';
 import type { StorefrontDependencies } from '../application/storefront-dependencies';
 import { RedeemStorefrontPagePreview } from '../application/use-cases/redeem-page-preview.use-case';
+import { ListStorefrontSliderPages } from '../application/use-cases/list-slider-pages.use-case';
 import { StartStorefrontPagePreview } from '../application/use-cases/start-page-preview.use-case';
+import { StartStorefrontSliderPagePreview } from '../application/use-cases/start-slider-page-preview.use-case';
 import { ConfigPagePreviewSite } from './config-page-preview-site';
 import { LiveAdminPagePreviewStaffCheck } from './live-admin-page-preview-staff-check';
 import { PrismaPagePreviewRepository } from './prisma-page-preview.repository';
@@ -31,10 +34,12 @@ const PREVIEW_PORTS: readonly [keyof PagePreviewDependencies, InjectionToken][] 
   ['previewTokens', PAGE_PREVIEW_TOKENS],
   ['previewSite', PAGE_PREVIEW_SITE],
   ['previewStaff', PAGE_PREVIEW_STAFF_CHECK],
+  ['sliderPreviewStaff', SLIDER_PAGE_PREVIEW_STAFF_CHECK],
 ];
 
 /**
- * The page preview's ports and its two use cases (page editor PR 1.1), which take the storefront
+ * The page preview's ports and its use cases (page editor PR 1.1, and Preview page of the slider
+ * editor), which take the storefront
  * dependency object (`ports`, the module's own list) plus the preview's own ports.
  */
 export function pagePreviewProviders(
@@ -80,7 +85,16 @@ export function pagePreviewProviders(
       useFactory: (live: LiveAdminCheck): PagePreviewStaffCheck =>
         new LiveAdminPagePreviewStaffCheck(live, StartStorefrontPagePreview.access),
     },
+    {
+      // A link made in a slider's editor shows a page and a slider draft: both read keys.
+      provide: SLIDER_PAGE_PREVIEW_STAFF_CHECK,
+      inject: [LIVE_ADMIN_CHECK],
+      useFactory: (live: LiveAdminCheck): PagePreviewStaffCheck =>
+        new LiveAdminPagePreviewStaffCheck(live, StartStorefrontSliderPagePreview.access),
+    },
     useCase(StartStorefrontPagePreview),
+    useCase(ListStorefrontSliderPages),
+    useCase(StartStorefrontSliderPagePreview),
     useCase(RedeemStorefrontPagePreview),
   ];
 }

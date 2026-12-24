@@ -354,6 +354,7 @@ export function answerOf(
   }
   if (path === 'languages/admin/translation-list/languages') return { languages: LANGUAGES };
   if (path === 'storefront/admin/sliders') return LIST;
+  if (path === `storefront/admin/sliders/${SLIDER}/pages`) return { pages: [] };
   if (path.startsWith('storefront/admin/sliders/list')) {
     return { ...page(LIST.items), page: 1, pageSize: 25, paging: 'pages', view: 'all' };
   }

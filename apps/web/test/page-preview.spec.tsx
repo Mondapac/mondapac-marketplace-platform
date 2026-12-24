@@ -243,6 +243,23 @@ describe('the preview strip', () => {
     expect(text).toContain('Eid (slider with no slide to show now): buyers see nothing here.');
   });
 
+  it('says how the slider whose editor opened the preview differs from what buyers see', async () => {
+    const bar = async (status: string, shown: boolean) => {
+      const sliderNotes = sliderNotesOf([{ id: ID, name: 'Home top', status, shown }]);
+      render(await PreviewBar({ version: 'published', notes: [], sliderNotes }));
+      const text = screen.getByRole('status', { name: 'Preview' }).textContent ?? '';
+      cleanup();
+      return text;
+    };
+    const changes = await bar('changes', true);
+    expect(changes).toContain('Home top: shown with changes that are not published.');
+    expect(changes).toContain('Published page, shown with the slider below');
+    expect(changes).not.toContain('what buyers see now');
+    expect(changes).not.toContain('draft slider');
+    expect(await bar('paused', true)).toContain('Home top: paused, so buyers do not see it.');
+    expect(await bar('nothing', false)).toContain('has no slide to show now.');
+  });
+
   it('shows the published version without the draft warning', async () => {
     render(await PreviewBar({ version: 'published', notes: [] }));
     expect(screen.getByRole('status').textContent).toContain('Published: what buyers see now.');
