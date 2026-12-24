@@ -64,6 +64,13 @@ export class MemoryPopups implements PopupRepository {
       v !== undefined && v.marketId === m.marketId && v.popupId === popupId ? v : null,
     );
   }
+  findVersionNo(m: MarketContext, popupId: Id<'StorefrontPopup'>, versionNo: number) {
+    return Promise.resolve(
+      [...this.versionRows.values()].find(
+        (v) => v.marketId === m.marketId && v.popupId === popupId && v.versionNo === versionNo,
+      ) ?? null,
+    );
+  }
   lastVersionNo(m: MarketContext, popupId: Id<'StorefrontPopup'>) {
     return Promise.resolve(
       Math.max(

@@ -230,8 +230,9 @@ granted` or a well-formed cookie. Reads only: no event, no token, no cookie. Two
 - Buyer web: `src/storefront/popup-stats.ts` from `src/popup/promo-popup.tsx`, through
   `POST /api/popup/event` and the relay (cookie scope `none`, `Sec-GPC` passed on). The preview of a
   popup (PR 2.3) must not report.
-- Admin panel: the Performance card in the popup editor (last 14 days against the 14 days before,
-  one read of 28 days). List columns come with PR 3.6; orders after a popup stay
+- Admin panel: the Performance card in the popup editor (the last 14 finished UTC days, up to
+  yesterday, against the 14 days before, one read of 28 days). List
+  columns come with PR 3.6; orders after a popup stay
   `FE-20261203-promo-popup-order-attribution`; own rate class and a short cache of the live version
   `FE-20261223-popup-stats-beacon-limits`.
 

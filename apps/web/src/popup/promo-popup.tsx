@@ -16,10 +16,11 @@ import { useDialog } from '../account/use-dialog.ts';
 import { under } from '../shell/breakpoints.ts';
 import { closesPopup, holdsPopup } from '../shell/open-layers.ts';
 import { useStore } from '../shell/store-context.tsx';
-import { Picture } from '../storefront/picture.tsx';
+import { PhoneFirstPicture } from '../home/promo-picture.tsx';
 import { reportPopupEvent } from '../storefront/popup-stats.ts';
-import type { PopupView } from './popup-answer.ts';
+import type { PopupAnswer, PopupView } from './popup-answer.ts';
 import {
+  DEFAULT_REST_DAYS,
   firstAllowed,
   mayShow,
   pruneMemory,
@@ -35,7 +36,8 @@ import { popupPageOf } from './popup-page.ts';
 
 // The promotion popup (design promo-popup v2, popup-upgrade v3). One popup per visit at most. The
 // server answers up to three ranked popups for the path and device; this browser takes the first its
-// memory allows (not closed, used or seen too often) and none during the rest after any close. It is
+// memory allows (not closed, used or seen too often) and none during the rest after any close (a
+// Market setting, sent with the answer; another holds popups back while the cart has items). It is
 // shown after its trigger (a delay, half the page scrolled, the second page, or
 // the mouse leaving the window on a desktop) and only when nothing else asks for the buyer: not
 // while the cookie bar, any panel or the assistant is open (../shell/open-layers.ts has the rules). It never shows on cart, checkout, sign-in, account or
@@ -90,8 +92,9 @@ function cameFromSearch(): boolean {
 
 export function PromoPopup({ consentPending }: { readonly consentPending: boolean }) {
   const pathname = usePathname();
-  const { layers } = useStore();
+  const { layers, cart, cartReady } = useStore();
   const [view, setView] = useState<PopupView | null>(null);
+  const [rules, setRules] = useState({ restDays: DEFAULT_REST_DAYS, holdWithCart: false });
   const [open, setOpen] = useState(false);
   const [pages, setPages] = useState(1);
   // Whether this showing was already counted as used or closed.
@@ -100,7 +103,9 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
   const modal = view?.format === 'modal';
   // Two questions, answered per layer in open-layers.ts: must a closed popup wait, and must an open
   // one leave. The cookie bar only holds back.
-  const held = (consentPending && pathname !== '/cookies') || holdsPopup(layers);
+  // Where the Market says so, a cart with items holds back too, and so does one not read yet.
+  const cartHolds = rules.holdWithCart && (!cartReady || Object.keys(cart).length > 0);
+  const held = (consentPending && pathname !== '/cookies') || cartHolds || holdsPopup(layers);
   // An open modal popup is itself the page's dialog, so it must not count that one; a top bar is not.
   const taken = closesPopup({ ...layers, dialog: layers.dialog && !(open && modal) });
 
@@ -121,8 +126,10 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
           { signal: controller.signal, headers: { accept: 'application/json' } },
         );
         if (!response.ok) return;
-        const body = (await response.json()) as { popups?: readonly PopupView[] };
-        setView(firstAllowed(body.popups ?? [], local(), Date.now()));
+        const body = (await response.json()) as Partial<PopupAnswer>;
+        const restDays = body.globalRestDays ?? DEFAULT_REST_DAYS;
+        setRules({ restDays, holdWithCart: body.holdWithCart === true });
+        setView(firstAllowed(body.popups ?? [], local(), Date.now(), restDays));
       } catch {
         // A promotion never breaks a page: no answer, no popup.
       }
@@ -134,7 +141,11 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     if (view === null) return;
     const now = Date.now();
     if (session()?.getItem(VISIT_FLAG) === '1') return;
-    if (resting(local(), now) || !mayShow(readMemory(local(), view.id, now), view, now)) return;
+    if (
+      resting(local(), now, rules.restDays) ||
+      !mayShow(readMemory(local(), view.id, now), view, now)
+    )
+      return;
     try {
       session()?.setItem(VISIT_FLAG, '1');
     } catch {
@@ -144,14 +155,18 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     answered.current = false;
     reportPopupEvent(view, 'shown');
     setOpen(true);
-  }, [view]);
+  }, [view, rules.restDays]);
 
   // The trigger of the popup, armed only while nothing else has the buyer's attention.
   useEffect(() => {
     if (view === null || open || held) return;
     if (session()?.getItem(VISIT_FLAG) === '1') return;
     const now = Date.now();
-    if (resting(local(), now) || !mayShow(readMemory(local(), view.id, now), view, now)) return;
+    if (
+      resting(local(), now, rules.restDays) ||
+      !mayShow(readMemory(local(), view.id, now), view, now)
+    )
+      return;
     const phone = window.matchMedia(under('tablet')).matches;
     // A visitor from a search engine on a phone never gets a popup on the first page.
     if (phone && pages === 1 && cameFromSearch()) return;
@@ -179,7 +194,7 @@ export function PromoPopup({ consentPending }: { readonly consentPending: boolea
     };
     document.addEventListener('mouseout', onLeave);
     return () => document.removeEventListener('mouseout', onLeave);
-  }, [view, open, held, pages, show]);
+  }, [view, open, held, pages, show, rules.restDays]);
 
   // Another panel opening takes the buyer's attention: the popup leaves without counting as a close.
   useEffect(() => {
@@ -283,11 +298,10 @@ export function PopupFrame({
   const picture =
     view.image === undefined ? null : (
       // The picture is the popup's own library image on our media origin, already checked.
-      <Picture
-        set={view.image.set}
+      // A phone (where the popup is a sheet) gets the phone picture when the popup has one.
+      <PhoneFirstPicture
+        picture={view.image}
         className="pu-img"
-        src={view.image.src}
-        alt={view.image.alt}
         {...(view.image.decorative ? { role: 'presentation' } : {})}
       />
     );
@@ -310,7 +324,12 @@ export function PopupFrame({
 
   if (!modal) {
     return (
-      <section className="pu-bar" aria-label={t('region')} ref={bar}>
+      <section
+        className="pu-bar"
+        data-align={view.alignment ?? 'center'}
+        aria-label={t('region')}
+        ref={bar}
+      >
         <div className="pu-line">
           {offerBadge}
           {headline}

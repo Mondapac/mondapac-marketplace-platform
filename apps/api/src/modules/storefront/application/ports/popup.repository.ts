@@ -32,7 +32,9 @@ export interface PopupVersionRecord {
   readonly timing: unknown;
   readonly priority: number;
   readonly startsAt: Temporal.Instant;
+  /** The end the draft asked for; with `endsWithOffer` the popup's own `endsAt` is the real one. */
   readonly endsAt: Temporal.Instant;
+  readonly endsWithOffer: boolean;
   readonly createdAt: Temporal.Instant;
   readonly createdBy: Id<'Account'>;
   readonly approvedBy: Id<'Account'> | null;
@@ -42,7 +44,14 @@ export interface PopupVersionRecord {
 /** A version without its JSON columns: what a version list needs. */
 export type PopupVersionSummary = Pick<
   PopupVersionRecord,
-  'id' | 'popupId' | 'versionNo' | 'internalName' | 'createdAt' | 'createdBy' | 'approvedAt'
+  | 'id'
+  | 'popupId'
+  | 'versionNo'
+  | 'internalName'
+  | 'endsAt'
+  | 'createdAt'
+  | 'createdBy'
+  | 'approvedAt'
 >;
 
 export interface PopupStamp {
@@ -101,6 +110,12 @@ export interface PopupRepository {
     market: MarketContext,
     popupId: Id<'StorefrontPopup'>,
     id: Id<'StorefrontPopupVersion'>,
+  ): Promise<PopupVersionRecord | null>;
+  /** One version of a popup by its number. */
+  findVersionNo(
+    market: MarketContext,
+    popupId: Id<'StorefrontPopup'>,
+    versionNo: number,
   ): Promise<PopupVersionRecord | null>;
   lastVersionNo(market: MarketContext, popupId: Id<'StorefrontPopup'>): Promise<number>;
   /** Inserts a version; a version is never changed afterwards except by `markApproved`. */
