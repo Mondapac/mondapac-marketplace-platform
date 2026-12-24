@@ -1,8 +1,14 @@
-import { NextIntlClientProvider } from 'next-intl';
+import { AppShell, NavBadgeProvider, Sidebar, Topbar, visibleNavItems } from '@mondapac/ui';
+import { NextIntlClientProvider, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { AnalyticsFrame } from '../../src/analytics/analytics-frame.tsx';
+import { SalesCards } from '../../src/analytics/sales.tsx';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
+import { allowedOf } from '../../src/dashboard/kpi-types.ts';
+import { adminNav } from '../../src/nav.ts';
 import { validateRange, type KpiSelection } from '../../src/dashboard/kpi-range.ts';
 import type {
   AdminKpis,
@@ -154,8 +160,10 @@ const cats = [
   ['Fresh produce', 2740000, 410],
   ['Bakery & sweets', 2180000, 330],
   ['Dairy & frozen', 1610000, 280],
-  [null, 400000, 60],
 ] as const;
+/** What each category sold less in the period before. */
+const catChange = [790000, 410000, -120000, 230000, 90000];
+const otherSales = gmvTotal - cats.reduce((sum, [, sales]) => sum + sales, 0);
 const topCategories = {
   status: 'ok' as const,
   kpis: {
@@ -163,8 +171,11 @@ const topCategories = {
       categoryId: ID(0x60 + i),
       name,
       salesWithTax: aud(sales),
+      previousSalesWithTax: aud(sales - catChange[i]!),
       orders,
     })),
+    // The rest of GMV, so the categories add up to the card above them.
+    other: { salesWithTax: aud(otherSales), previousSalesWithTax: aud(otherSales - 15000) },
   },
 };
 const status = (paid: number, same: SameDayShare) => ({
@@ -450,8 +461,8 @@ const empty: AdminKpis = {
     ...finance('full'),
     kpis: {
       ...finance('full').kpis,
-      current: { ...values(0), averageOrderWithTax: null },
-      previous: { ...values(0), averageOrderWithTax: null },
+      current: { ...values(0), averageOrderWithTax: null, refundRateBp: null },
+      previous: { ...values(0), averageOrderWithTax: null, refundRateBp: null },
       series: cur.map((r) => ({ ...r, gmvWithTax: '0', refundedWithTax: '0' })),
       previousSeries: prev.map((r) => ({ ...r, gmvWithTax: '0', refundedWithTax: '0' })),
       net: {
@@ -587,33 +598,129 @@ const data = {
   orders: null,
 } as unknown as AdminDashboardData;
 
+const EVERY_KEY = [
+  'ordering.order.view',
+  'commission-payouts.settlement.view',
+  'sellers.seller.view',
+  'reviews.moderation.queue',
+  'catalog.product.view',
+  'commission-payouts.dispute.view',
+  'certification.seller-certificate.view',
+  'reporting.marketplace-report.export',
+  'settings.monthly-revenue-target.view',
+  'settings.monthly-revenue-target.manage',
+  'promotions.promotion.manage',
+  'reviews.settings.view',
+  'reporting.delivery-report.view',
+];
+
+// Analytics pages (`?page=sales`), drawn inside the real panel shell: the menu takes its width from
+// the cards. Scenarios beside the dashboard's: `failed` (sales failed), `cat-failed`, `loading`,
+// `money-only`, `orders-only` (what the API answers a session with one key).
+const analytics = new URLSearchParams(window.location.search).get('page');
+const analyticsKeys =
+  scenario === 'money-only'
+    ? ['commission-payouts.settlement.view']
+    : scenario === 'orders-only'
+      ? ['ordering.order.view']
+      : EVERY_KEY;
+const analyticsAnswer: Partial<AdminKpis> =
+  scenario === 'failed'
+    ? { finance: { status: 'error' }, topCategories: { status: 'error' } }
+    : scenario === 'cat-failed'
+      ? { topCategories: { status: 'error' } }
+      : scenario === 'money-only'
+        ? { operations: null, marketTarget: null }
+        : scenario === 'orders-only'
+          ? { finance: null, topCategories: null, marketTarget: null }
+          : {};
+const analyticsSource =
+  scenario === 'loading'
+    ? new Promise<KpiResult>(() => undefined)
+    : kpis.kind === 'ok'
+      ? { ...kpis, value: { ...kpis.value, ...analyticsAnswer } }
+      : kpis;
+
+function PanelShell({ children }: { readonly children: ReactNode }) {
+  const t = useTranslations();
+  const label = (key: string) => t(key as 'nav.home');
+  return (
+    <NavBadgeProvider>
+      <AppShell
+        labels={{
+          menu: t('nav.menu'),
+          close: t('nav.close'),
+          more: t('nav.more'),
+          main: t('nav.main'),
+          collapse: t('nav.collapse'),
+          expand: t('nav.expand'),
+          toasts: { region: t('toast.region'), close: t('toast.close') },
+        }}
+        sidebar={
+          <Sidebar
+            panelName={t('panel.name')}
+            items={visibleNavItems(adminNav, new Set(analyticsKeys))}
+            groups={adminNav.groups ?? []}
+            activeId={`analytics-${analytics ?? ''}`}
+            label={label}
+            openGroups={['analytics']}
+          />
+        }
+        topbar={
+          <Topbar
+            pageTitle={label(`nav.analytics.${analytics ?? ''}`)}
+            trail={[{ label: t('nav.group.analytics') }]}
+            trailLabel={t('nav.breadcrumb')}
+            hidePhoneTitle
+          />
+        }
+      >
+        {children}
+      </AppShell>
+    </NavBadgeProvider>
+  );
+}
+
+const analyticsCards = {
+  source: analyticsSource,
+  allowed: allowedOf(analyticsKeys),
+  period: selection.id,
+};
+const analyticsView = (
+  <PanelShell>
+    <AnalyticsFrame
+      pageId="sales"
+      source={analyticsSource}
+      selection={selection}
+      today="2026-11-23"
+      zone="Australia/Brisbane"
+      canExport={analyticsKeys === EVERY_KEY}
+    >
+      <SalesCards
+        {...analyticsCards}
+        editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined}
+      />
+    </AnalyticsFrame>
+  </PanelShell>
+);
+
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
-    <main className="mx-auto max-w-[1200px] p-4 md:p-6">
-      <AdminDashboard
-        title="Dashboard"
-        data={data}
-        zone="Australia/Brisbane"
-        permissionKeys={[
-          'ordering.order.view',
-          'commission-payouts.settlement.view',
-          'sellers.seller.view',
-          'reviews.moderation.queue',
-          'catalog.product.view',
-          'commission-payouts.dispute.view',
-          'certification.seller-certificate.view',
-          'reporting.marketplace-report.export',
-          'settings.monthly-revenue-target.view',
-          'settings.monthly-revenue-target.manage',
-          'promotions.promotion.manage',
-          'reviews.settings.view',
-          'reporting.delivery-report.view',
-        ]}
-        csrfToken="shots"
-        kpis={kpis}
-        selection={selection}
-        today="2026-11-23"
-      />
-    </main>
+    {analytics !== null ? (
+      analyticsView
+    ) : (
+      <main className="mx-auto max-w-[1200px] p-4 md:p-6">
+        <AdminDashboard
+          title="Dashboard"
+          data={data}
+          zone="Australia/Brisbane"
+          permissionKeys={EVERY_KEY}
+          csrfToken="shots"
+          kpis={kpis}
+          selection={selection}
+          today="2026-11-23"
+        />
+      </main>
+    )}
   </NextIntlClientProvider>,
 );

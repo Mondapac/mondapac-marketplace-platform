@@ -138,6 +138,7 @@
     "settings": "Settings",
     "group": {
       "inbox": "Inbox",
+      "analytics": "Analytics",
       "sales": "Sales",
       "fulfilment": "Fulfilment",
       "catalogue": "Catalogue",
@@ -148,6 +149,26 @@
       "cms": "CMS",
       "audit-logs": "Audit Logs",
       "memberships": "Memberships"
+    },
+    "analytics": {
+      "sales": "Sales",
+      "orders": "Orders",
+      "delivery-costs": "Delivery costs",
+      "sellers": "Sellers",
+      "catalogue": "Catalogue",
+      "customers": "Customers",
+      "marketing": "Marketing",
+      "finance": "Finance"
+    },
+    "analytics-palette": {
+      "sales": "Sales analytics",
+      "orders": "Order analytics",
+      "delivery-costs": "Delivery cost analytics",
+      "sellers": "Seller analytics",
+      "catalogue": "Catalogue analytics",
+      "customers": "Customer analytics",
+      "marketing": "Marketing analytics",
+      "finance": "Finance analytics"
     },
     "wallet-credits": "Issue credit",
     "wallet-requests": "Credit approvals",
@@ -175,6 +196,11 @@
     "membership-members": "Members",
     "membership-library": "Library",
     "promotions": "Promotions"
+  },
+  "analytics": {
+    "page-name": "Analytics / {page}",
+    "no-access": "You don't have access to these figures.",
+    "back-home": "Back to dashboard"
   },
   "home": {
     "title": "Dashboard",
@@ -295,6 +321,8 @@
         "aov": "GMV divided by the seller orders paid in the period, with GST.",
         "chart": "One point per Market day, against the same number of days before. Refunded is goods refunded on their refund day.",
         "categories": "Goods sold with GST, before refunds, grouped by category. The five biggest are named; the rest are one Other slice.",
+        "categories-change": "Change is what a category sold less what the same category sold in the period before, wherever it ranked then.",
+        "refunded": "Goods refunded in the period, with GST, counted on the day of the refund. The order can be from an earlier period.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "health": "Counts right now, except sellers with orders and the dispute rate, which follow the period.",
@@ -332,6 +360,11 @@
         "label": "Average order (incl. GST)",
         "scope": "GMV ÷ seller orders paid",
         "none": "No seller orders were paid in this period."
+      },
+      "refunded": {
+        "label": "Refunded",
+        "scope": "{rate} of GMV",
+        "scope-none": "Goods refunded, incl. GST"
       },
       "component": {
         "commission": "commission",
@@ -378,8 +411,10 @@
         "col": {
           "name": "Category",
           "sales": "Sales",
-          "share": "Share"
+          "share": "Share",
+          "change": "Change"
         },
+        "change-none": "Not available",
         "orders": "{count, plural, one {# seller order} other {# seller orders}}"
       },
       "sellers": {
@@ -27791,6 +27826,31 @@
           {
             "label": "Orders",
             "href": "/orders"
+          }
+        ]
+      },
+      "analytics-sales": {
+        "title": "Sales analytics",
+        "about": "How much the marketplace sold in a period, from which categories, and whether the month will reach its target.",
+        "good": [
+          "The period you choose moves every card except Monthly target, which is always this calendar month.",
+          "Change compares a category with itself in the period before. Everything past the five biggest is Other.",
+          "Refunded counts the goods refunded in the period, on the day of the refund. A rise is shown as worse.",
+          "Each card shows only what your role can open. Export needs access to sales, orders and the marketplace report.",
+          "The exported file has one row for each Market day, not the category table."
+        ],
+        "related": [
+          {
+            "label": "Dashboard",
+            "href": "/"
+          },
+          {
+            "label": "Orders",
+            "href": "/orders"
+          },
+          {
+            "label": "Refunds",
+            "href": "/refunds"
           }
         ]
       },

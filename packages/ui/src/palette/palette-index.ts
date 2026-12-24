@@ -107,12 +107,12 @@ export function buildPaletteEntries(sources: PaletteSources): readonly PaletteEn
   const { label } = sources;
   const entries: PaletteEntry[] = [];
   for (const item of sources.navItems) {
-    if (!permits(item.anyOf, held)) continue;
+    if (!permits(item.anyOf, held, item.allOf)) continue;
     const groupKey = item.group === undefined ? undefined : sources.groupLabelKeys?.[item.group];
     entries.push({
       id: pageEntryId(item.id),
       kind: 'page',
-      label: label(item.labelKey),
+      label: label(item.paletteLabelKey ?? item.labelKey),
       ...(groupKey === undefined ? {} : { context: label(groupKey) }),
       ...(item.keywordsKey === undefined ? {} : { keywords: label(item.keywordsKey) }),
       href: item.href,

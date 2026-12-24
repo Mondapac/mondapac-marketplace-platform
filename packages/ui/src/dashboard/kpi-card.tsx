@@ -82,12 +82,13 @@ export function KpiCard({
     >
       <div className="flex items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1 text-sm font-medium text-fg-secondary">
+          {/* Four cards beside the open menu are narrowest from 1024 to 1280 px: a third line there. */}
           {href === undefined || error !== undefined ? (
-            <span className="line-clamp-2 min-w-0 break-words">{label}</span>
+            <span className="line-clamp-2 min-w-0 lg:max-xl:line-clamp-3 break-words">{label}</span>
           ) : (
             <a
               href={href}
-              className="line-clamp-2 min-w-0 break-words after:absolute after:inset-0 after:rounded-lg hover:underline"
+              className="line-clamp-2 min-w-0 lg:max-xl:line-clamp-3 break-words after:absolute after:inset-0 after:rounded-lg hover:underline"
             >
               {label}
             </a>
@@ -127,13 +128,23 @@ export function KpiCard({
           {note}
         </span>
       ) : (
-        // One row: the figure on the left, the trend on its right, so every card is as tall.
+        // One row: the figure on the left, the trend on its right, so every card is as tall. The
+        // figure never gives way: the trend gets narrower first, and the figure only wraps when it
+        // is wider than the card itself.
         <span className="flex min-h-8 items-end justify-between gap-2">
-          <span className="min-w-0 break-words text-2xl font-semibold tabular-nums text-fg">
+          <span
+            className={`max-w-full shrink-0 break-words text-2xl font-semibold tabular-nums text-fg ${
+              // Four cards beside the open menu are narrowest from 1024 to 1280 px: a long figure
+              // is a step smaller there and has no trend beside it.
+              value.length > 9 ? 'lg:max-xl:text-xl' : ''
+            }`}
+          >
             {value}
           </span>
           {sparkline === undefined ? null : (
-            <span className="hidden sm:block">
+            <span
+              className={`hidden min-w-0 overflow-hidden sm:block ${value.length > 9 ? 'lg:max-xl:hidden' : ''}`}
+            >
               <Sparkline values={sparkline} />
             </span>
           )}

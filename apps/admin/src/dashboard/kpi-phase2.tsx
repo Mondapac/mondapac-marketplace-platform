@@ -138,7 +138,7 @@ function TargetBody({
         </div>
       )}
       <p className="m-0 text-sm text-fg-secondary">{forecast}</p>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
         <Tile label={t('target')}>
           {k.target === null ? (
             <span className="text-sm font-medium text-fg-secondary">{t('not-set')}</span>

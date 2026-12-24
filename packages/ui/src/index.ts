@@ -363,6 +363,7 @@ export {
 export { ShareBar, type ShareBarItem, type ShareBarProps } from './dashboard/share-bar.tsx';
 export {
   assignColorKeys,
+  colorClasses,
   type CategoryKey,
   type ColorKey,
   type StatusKey,

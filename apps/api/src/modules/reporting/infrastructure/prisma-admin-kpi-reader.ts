@@ -283,4 +283,30 @@ export class PrismaAdminKpiReader implements AdminKpiReader {
       },
     });
   }
+
+  async categorySalesOf(
+    market: MarketContext,
+    currency: string,
+    range: DayRange,
+    categoryIds: readonly string[],
+  ): Promise<CategoryTotals[]> {
+    if (categoryIds.length === 0) return [];
+    const groups = await this.prisma.tx(market).reportingDailyCategorySales.groupBy({
+      by: ['categoryId'],
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        categoryId: { in: [...categoryIds] },
+        marketDay: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
+      },
+      _sum: { orders: true, salesAmount: true, refundAmount: true },
+    });
+    return groups.map((group) => ({
+      categoryId: group.categoryId,
+      orders: group._sum.orders ?? 0,
+      salesAmount: group._sum.salesAmount ?? 0n,
+      refundAmount: group._sum.refundAmount ?? 0n,
+    }));
+  }
 }

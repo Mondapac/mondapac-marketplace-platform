@@ -10,13 +10,19 @@ export const PERIOD_KEY: Record<KpiPeriodId, string> = {
   month: 'month',
 };
 
+/**
+ * The panel has one minus sign, U+2212, on every figure (Intl writes a hyphen in English), so a
+ * fall reads the same in a card, a table and a report.
+ */
+export const withMinus = (text: string): string => text.replace('-', '\u2212');
+
 /** Minor units as a string, shown in the currency; a bad value shows as a dash. */
 export function kpiMoney(money: KpiMoney, locale: string): string {
   if (!/^-?[0-9]{1,18}$/.test(money.amountMinor)) return '-';
   try {
     const format = numberFormat(locale, { style: 'currency', currency: money.currency });
     const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(Number(money.amountMinor) / 10 ** digits);
+    return withMinus(format.format(Number(money.amountMinor) / 10 ** digits));
   } catch {
     return '-';
   }
@@ -25,7 +31,7 @@ export function kpiMoney(money: KpiMoney, locale: string): string {
 /** A major-unit amount (a chart value) shown in the currency, whatever its number of digits. */
 export function kpiMajor(value: number, currency: string, locale: string): string {
   try {
-    return numberFormat(locale, { style: 'currency', currency }).format(value);
+    return withMinus(numberFormat(locale, { style: 'currency', currency }).format(value));
   } catch {
     return '-';
   }
@@ -49,11 +55,11 @@ export function kpiRate(bp: number | null, locale: string): string {
 /**
  * A change as the card shows it. The literal 'n/a' is a contract with `StatDelta` (no arrow, the
  * comparison read alone); "pts" stays English because admin panels are English LTR.
- * Shapes: "+12.5%" for a count or an amount, "+1.5 pts" for a rate, "n/a".
+ * Shapes: "+12.5%" or "−12.5%" for a count or an amount, "+1.5 pts" for a rate, "n/a".
  */
 export function kpiDelta(delta: KpiDelta, kind: 'percent' | 'points', locale: string): string {
   if (delta.state === 'na') return 'n/a';
-  const signed = (text: string) => (delta.value > 0 ? `+${text}` : text);
+  const signed = (text: string) => (delta.value > 0 ? `+${text}` : withMinus(text));
   if (kind === 'points') {
     const points = numberFormat(locale, { maximumFractionDigits: 1 }).format(delta.value / 100);
     return `${signed(points)} pts`;

@@ -59,6 +59,16 @@ const views = [
   ['admin-dashboard-drill-hover', 'full', [1280], 'drill-hover'],
   // A phone: the first tap on a day shows it, with the tooltip's "View orders" link.
   ['admin-dashboard-drill-tap', 'full', [375], 'drill-tap'],
+  // Analytics > Sales, inside the panel shell with its menu.
+  ['analytics-sales', 'full', [1440, 1280, 1024, 768, 390], 'page:sales'],
+  ['analytics-sales-failed', 'failed', [1440], 'page:sales'],
+  ['analytics-sales-category-failed', 'cat-failed', [1440], 'page:sales'],
+  ['analytics-sales-loading', 'loading', [1440], 'page:sales'],
+  ['analytics-sales-thin', 'sparse', [1440], 'page:sales'],
+  ['analytics-sales-empty', 'empty', [1440], 'page:sales'],
+  ['analytics-sales-money-only', 'money-only', [1440], 'page:sales'],
+  ['analytics-sales-orders-only', 'orders-only', [1440], 'page:sales'],
+  ['analytics-sales-range-refused', 'custom-bad', [390], 'page:sales'],
 ];
 // SHOTS_ONLY: a comma-separated list of view names to take (all when unset).
 const only = process.env.SHOTS_ONLY?.split(',');
@@ -73,12 +83,15 @@ for (const scheme of ['light', 'dark']) {
         hasTouch: action === 'drill-tap',
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/?s=${scenario}`);
+      const analytics = action?.startsWith('page:') ? action.slice('page:'.length) : null;
+      await page.goto(
+        `http://localhost:${port}/?s=${scenario}${analytics === null ? '' : `&page=${analytics}`}`,
+      );
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('heading', { name: 'Dashboard' }).waitFor();
+      await page.getByRole('heading', { level: 1 }).first().waitFor();
       await page.waitForTimeout(500);
       if (action === 'drill-focus') {
         // A Tab first, so the browser shows focus as it does for a keyboard user.
@@ -102,6 +115,13 @@ for (const scheme of ['light', 'dark']) {
         () => globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,
       );
       console.log(name, width, scheme, 'horizontal overflow:', over);
+      // A headline figure stays on one line, whatever its length.
+      const wrapped = await page.evaluate(() =>
+        [...globalThis.document.querySelectorAll('[data-kpi-card] .text-2xl')]
+          .filter((node) => node.getClientRects().length > 1 || node.offsetHeight > 40)
+          .map((node) => node.textContent),
+      );
+      if (wrapped.length > 0) console.log('  figures on two lines:', wrapped.join(', '));
       // A pointer state is taken in the viewport: a full-page capture resizes it and drops hover.
       const pointer = action === 'drill-hover' || action === 'drill-tap';
       // SHOTS_ELEMENT: a selector; only that element is captured (a card, not the whole page).

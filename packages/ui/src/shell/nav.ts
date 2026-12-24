@@ -8,13 +8,20 @@ export interface NavItem {
   readonly id: string;
   /** Message key of the label (text lives in the app's catalogue, ADR-0033 decision 10). */
   readonly labelKey: string;
+  /**
+   * Message key of the item's name in the command palette, where it stands without its group
+   * ("Sales analytics" for Sales under Analytics). Absent means the label.
+   */
+  readonly paletteLabelKey?: string;
   readonly href: string;
   /** Every item has an icon from the shared set (Figma NavItem). */
   readonly icon: IconName;
   /** Id of the `NavConfig.groups` entry the item sits under; absent means it stays ungrouped. */
   readonly group?: string;
-  /** Permission keys; the item shows with any one of them. Absent means always shown. */
+  /** Permission keys; the item shows with any one of them. With no `allOf` either: always shown. */
   readonly anyOf?: readonly string[];
+  /** Sets of keys that are only enough together; the item also shows with every key of any one set. */
+  readonly allOf?: readonly (readonly string[])[];
   /** Message key of extra command-palette search words (comma-separated), if any. */
   readonly keywordsKey?: string;
   /** Where the badge count comes from; the count itself is fetched by the app. */
@@ -52,22 +59,28 @@ export interface NavConfig {
 }
 
 /**
- * The one permission rule of the menu, the settings hub and the command palette: no `anyOf` means
- * always shown, otherwise any one held key is enough. Presentation only; the server authorises.
+ * The one permission rule of the menu, the settings hub and the command palette: with neither list
+ * always shown, otherwise one held key of `anyOf` is enough, and so is one complete set of `allOf`
+ * (an empty set is never enough). Presentation only; the server authorises.
  */
 export function permits(
   anyOf: readonly string[] | undefined,
   permissionKeys: ReadonlySet<string>,
+  allOf?: readonly (readonly string[])[],
 ): boolean {
-  return anyOf === undefined || anyOf.some((key) => permissionKeys.has(key));
+  if (anyOf === undefined && allOf === undefined) return true;
+  return (
+    (anyOf ?? []).some((key) => permissionKeys.has(key)) ||
+    (allOf ?? []).some((set) => set.length > 0 && set.every((key) => permissionKeys.has(key)))
+  );
 }
 
-/** The items the caller may see, in config order. An item with no `anyOf` is always shown. */
+/** The items the caller may see, in config order. An item with no rule is always shown. */
 export function visibleNavItems(
   config: NavConfig,
   permissionKeys: ReadonlySet<string>,
 ): readonly NavItem[] {
-  return config.items.filter((item) => permits(item.anyOf, permissionKeys));
+  return config.items.filter((item) => permits(item.anyOf, permissionKeys, item.allOf));
 }
 
 /** The menu items (everything not pinned to the footer) and the footer items, in config order. */
