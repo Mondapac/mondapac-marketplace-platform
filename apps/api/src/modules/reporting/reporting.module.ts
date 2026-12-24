@@ -137,7 +137,6 @@ import { LEDGER_KPI_READER, type LedgerKpiReader } from './application/ports/led
 import { LEDGER_SOURCES, type LedgerSources } from './application/ports/ledger-sources';
 import { BackfillLedger } from './application/use-cases/backfill-ledger.use-case';
 import { RecordLedgerFacts } from './application/use-cases/record-ledger-facts.use-case';
-import { ViewMarketplaceNetRevenue } from './application/use-cases/view-marketplace-net-revenue.use-case';
 import { ViewMarketplaceNetRevenueBreakdown } from './application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
 import { ViewMarketplaceCommission } from './application/use-cases/view-marketplace-commission.use-case';
 import type { NetRevenueKpiDependencies } from './application/net-revenue-kpi-flow';
@@ -440,13 +439,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ): AdminKpiDependencies => ({ unitOfWork, reader, zone, clock }),
     },
-    {
-      provide: ViewMarketplaceFinanceKpis,
-      inject: [USE_CASE_GATE, ADMIN_KPI_DEPENDENCIES, LEDGER_KPI_READER],
-      useFactory: (gate: UseCaseGate, deps: AdminKpiDependencies, ledger: LedgerKpiReader) =>
-        new ViewMarketplaceFinanceKpis(gate, { ...deps, ledger }),
-    },
     ...[
+      ViewMarketplaceFinanceKpis,
       ViewMarketplaceOperationsKpis,
       ViewMarketplaceOrderStatus,
       ViewMarketplaceOrdersByState,
@@ -740,11 +734,12 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         clock: Clock,
       ): LedgerKpiDependencies => ({ unitOfWork, reader, zone, clock }),
     },
-    ...[ViewMarketplaceNetRevenue, ViewSellerNetEarnings].map((type) => ({
-      provide: type,
+    {
+      provide: ViewSellerNetEarnings,
       inject: [USE_CASE_GATE, LEDGER_KPI_DEPENDENCIES],
-      useFactory: (gate: UseCaseGate, deps: LedgerKpiDependencies) => new type(gate, deps),
-    })),
+      useFactory: (gate: UseCaseGate, deps: LedgerKpiDependencies) =>
+        new ViewSellerNetEarnings(gate, deps),
+    },
     // The net revenue figure (net revenue, PR 3.1).
     {
       provide: NET_REVENUE_KPI_DEPENDENCIES,
@@ -899,7 +894,6 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceFinanceKpis,
         ViewMarketplaceTopSellers,
         ViewMarketplaceTopCategories,
-        ViewMarketplaceNetRevenue,
         ViewSellerNetEarnings,
         ViewMarketplaceOrderStatus,
         ViewMarketplaceOrdersByState,
@@ -926,7 +920,6 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         finance: ViewMarketplaceFinanceKpis,
         topSellers: ViewMarketplaceTopSellers,
         topCategories: ViewMarketplaceTopCategories,
-        netRevenue: ViewMarketplaceNetRevenue,
         netEarnings: ViewSellerNetEarnings,
         orderStatus: ViewMarketplaceOrderStatus,
         ordersByState: ViewMarketplaceOrdersByState,
@@ -953,7 +946,6 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           finance,
           topSellers,
           topCategories,
-          netRevenue,
           netEarnings,
           orderStatus,
           ordersByState,

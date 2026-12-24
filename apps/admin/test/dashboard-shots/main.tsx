@@ -18,19 +18,27 @@ import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/repo
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
-import { allowedOf } from '../../src/dashboard/kpi-types.ts';
+import { allowedOf, netRevenueSections } from '../../src/dashboard/kpi-types.ts';
 import { adminNav } from '../../src/nav.ts';
 import { validateRange, type KpiSelection } from '../../src/dashboard/kpi-range.ts';
 import type {
   AdminKpis,
-  FinanceNet,
   KpiDelta,
   KpiResult,
+  KpiSection,
+  NetRevenueKpis,
   DeliveryCostsKpis,
   MarketTargetKpis,
   SameDayShare,
 } from '../../src/dashboard/kpi-types.ts';
 import { HIGHLIGHTS, THIN_HIGHLIGHTS } from '../../src/dashboard/highlights.fixture.ts';
+import {
+  COMMISSION,
+  COMPLETE,
+  NET,
+  okSection,
+  withheldNet,
+} from '../../src/dashboard/net-revenue.fixture.ts';
 import { dashboardSections } from '../../src/dashboard/sections.ts';
 import { mayHaveWorkQueue, type WorkQueueAnswer } from '../../src/work-queue/queues.ts';
 
@@ -81,23 +89,6 @@ const values = (gmv: number) => ({
   netSalesWithTax: aud(Math.round(gmv * 0.975)),
   averageOrderWithTax: aud(7640),
 });
-const net = (partial: boolean, ready = true) => ({
-  readiness: { ready, reason: ready ? ('ready' as const) : ('days-not-matching' as const) },
-  current: ready
-    ? {
-        currency: 'AUD',
-        commissionCharged: aud(1_800_000),
-        commissionRefunded: aud(20_000),
-        components: {},
-        total: partial
-          ? { status: 'partial' as const, missing: ['fleetFees', 'platformFundedCashback'] }
-          : { status: 'complete' as const, amount: aud(2_211_800) },
-      }
-    : null,
-  previous: null,
-  takeRate: { current: { status: 'complete' as const, rateBp: 1320 }, previous: null },
-  deltas: { total: ok },
-});
 const ops = (orders: number) => ({
   ordersPaid: orders,
   ordersCancelled: 60,
@@ -124,7 +115,6 @@ const finance = (kind: string) => ({
     },
     series: kind === 'sparse' ? cur.slice(-1) : cur,
     previousSeries: kind === 'sparse' ? prev.slice(-1) : prev,
-    net: net(kind === 'partial'),
   },
 });
 const operations = {
@@ -466,11 +456,6 @@ const empty: AdminKpis = {
       previous: { ...values(0), averageOrderWithTax: null, refundRateBp: null },
       series: cur.map((r) => ({ ...r, gmvWithTax: '0', refundedWithTax: '0' })),
       previousSeries: prev.map((r) => ({ ...r, gmvWithTax: '0', refundedWithTax: '0' })),
-      net: {
-        ...net(false),
-        current: { ...net(false).current!, total: { status: 'complete', amount: aud(0) } },
-        takeRate: { current: { status: 'no-sales' }, previous: null },
-      },
     },
   },
   ordersByStatus: status(0, { status: 'not-enough-data', paid: 0, minimum: 5 }),
@@ -632,8 +617,8 @@ const EVERY_KEY = [
 // Analytics pages (`?page=sales`, `orders`, `sellers`, `catalogue`, `customers`, `finance`,
 // `marketing`), drawn inside the real panel shell: the menu takes its width from the cards. Scenarios beside the dashboard's:
 // `failed` (sales failed), `cat-failed`, `loading`, `one-failed` (one count, one card), and what the
-// API answers a session with only some keys (`SOME_KEYS`). Finance also has `net-complete`,
-// `net-not-ready`, `net-failed` and `holds-failed`; Marketing `p2-thin` and `p2-failed`;
+// API answers a session with only some keys (`SOME_KEYS`). Finance also has `partial`,
+// `net-history`, `net-too-early`, `net-not-ready` and `holds-failed`; Marketing `p2-thin` and `p2-failed`;
 // Orders and Sellers `ops-failed` (the order figures); Sellers `counts-failed` (the sellers list).
 const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
 /** The keys of the seeded Viewer role that open a card of these pages (platform-roles.seed.ts). */
@@ -664,59 +649,49 @@ const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
   'no-card': ['notifications.support-contact.view'],
 };
 const analyticsKeys = SOME_KEYS[scenario] ?? EVERY_KEY;
-// Finance: today the API has a source for the commission only.
-const NO_PART = { status: 'not-available' as const, reason: 'not-reported' as const };
-const COMMISSION = { status: 'available' as const, amount: aud(1_780_000) };
-const partialNet: FinanceNet = {
-  ...net(true),
-  current: {
-    ...net(true).current!,
-    components: {
-      commission: COMMISSION,
-      deliveryMargin: NO_PART,
-      platformFundedDiscounts: NO_PART,
-      platformFundedCashback: NO_PART,
-      fleetFees: NO_PART,
-    },
-    total: {
-      status: 'partial',
-      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
-    },
-  },
-  takeRate: {
-    current: { status: 'partial', rateBp: 970, basis: ['commission'] },
-    previous: { status: 'partial', rateBp: 950, basis: ['commission'] },
-  },
-  deltas: { takeRateBp: { value: 20, direction: 'up', state: 'ok' } },
+const WAITING = { waiting: 36, disputed: 1, unknown: 0, notRecorded: 0 };
+const NO_COVERAGE = {
+  orders: 0,
+  counted: 0,
+  leftOut: { waiting: 0, disputed: 0, unknown: 0, notRecorded: 0 },
 };
-const part = (minor: number) => ({ status: 'available' as const, amount: aud(minor) });
-const completeNet: FinanceNet = {
-  ...net(false),
-  current: {
-    ...net(false).current!,
-    components: {
-      commission: COMMISSION,
-      deliveryMargin: part(-45_050),
-      platformFundedDiscounts: part(210_000),
-      platformFundedCashback: part(0),
-      fleetFees: part(30_000),
-    },
-    total: { status: 'complete', amount: aud(1_494_950) },
-  },
-  takeRate: { current: { status: 'complete', rateBp: 815 }, previous: null },
-};
-const financeNet: Record<string, FinanceNet | null> = {
-  'net-complete': completeNet,
-  'net-not-ready': { ...net(true, false), takeRate: { current: null, previous: null } },
-  'net-failed': null,
-  empty: {
-    ...partialNet,
+/** Net revenue by scenario; every other one shows the whole figure. */
+const NET_BY_SCENARIO: Readonly<Record<string, KpiSection<NetRevenueKpis>>> = {
+  partial: okSection(withheldNet('history-not-loaded', { missing: ['cashbackAndCredits'] })),
+  'net-history': okSection(withheldNet('history-not-loaded')),
+  'net-too-early': okSection(
+    withheldNet('too-few-orders', { coverage: { orders: 40, counted: 3, leftOut: WAITING } }),
+  ),
+  'net-not-ready': okSection(withheldNet('ledger-not-ready')),
+  failed: { status: 'error' },
+  empty: okSection({
+    ...NET,
     current: {
-      ...partialNet.current!,
-      components: { ...partialNet.current!.components, commission: part(0) },
+      ...COMPLETE,
+      total: aud(0),
+      parts: {
+        commission: aud(0),
+        deliveryResult: aud(0),
+        platformDiscounts: aud(0),
+        cashbackAndCredits: aud(0),
+        platformRefunds: aud(0),
+        fees: aud(0),
+        lostDisputes: aud(0),
+      },
+      creditsWithoutOrder: aud(0),
+      takeRateBp: null,
+      coverage: NO_COVERAGE,
     },
-    takeRate: { current: { status: 'no-sales' }, previous: null },
-  },
+    estimatedDeliveries: 0,
+  }),
+};
+/** As the API answers these keys: the figure with all three, else the commission. */
+const netSections = (keys: readonly string[]): Partial<AdminKpis> => {
+  const [asked] = netRevenueSections(allowedOf(keys));
+  return {
+    netRevenue: asked === 'net-revenue' ? (NET_BY_SCENARIO[scenario] ?? okSection(NET)) : null,
+    commission: asked === 'commission' ? okSection(COMMISSION) : null,
+  };
 };
 const noKey = {
   uncertifiedListings: null,
@@ -725,19 +700,12 @@ const noKey = {
   certificatesExpiring: null,
 };
 const financeAnswer = (): Partial<AdminKpis> => {
-  const section = finance('full');
-  const shown: Partial<AdminKpis> = {
-    finance: {
-      ...section,
-      kpis: { ...section.kpis, net: scenario in financeNet ? financeNet[scenario]! : partialNet },
-    },
-  };
-  if (scenario === 'failed') return { finance: { status: 'error' } };
+  const shown = netSections(analyticsKeys);
   if (scenario === 'money-only') {
     return { ...shown, health: { ...health, ...noKey, disputeRate: null } };
   }
   if (scenario === 'disputes-only') {
-    return { finance: null, health: { ...health, ...noKey, payoutsOnHold: null } };
+    return { ...shown, health: { ...health, ...noKey, payoutsOnHold: null } };
   }
   if (scenario === 'holds-failed') {
     return {
@@ -967,6 +935,7 @@ const homeKpis = (value: AdminKpis): AdminKpis => ({
   ...value,
   operations: asked.has('operations') ? value.operations : null,
   finance: asked.has('finance') ? value.finance : null,
+  ...netSections(analyticsKeys),
   marketTarget: !asked.has('market-target')
     ? null
     : scenario === 'tile-failed'

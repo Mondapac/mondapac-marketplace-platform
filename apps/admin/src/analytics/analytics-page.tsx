@@ -8,6 +8,7 @@ import { marketToday, selectionOf, type KpiSelection } from '../dashboard/kpi-ra
 import {
   DEFAULT_KPI_PERIOD,
   allowedOf,
+  type KpiAllowed,
   type KpiPeriod,
   type KpiSectionName,
 } from '../dashboard/kpi-types.ts';
@@ -103,7 +104,9 @@ export function renderAnalyticsPage({
 }: {
   readonly pageId: AnalyticsPageId;
   readonly searchParams: AnalyticsSearchParams;
-  readonly sections: readonly KpiSectionName[];
+  /** The names to read; what the session may see decides them when a card has two forms. */
+  readonly sections:
+    readonly KpiSectionName[] | ((allowed: KpiAllowed) => readonly KpiSectionName[]);
   /** Whether this session may download the page's file; left out for a page without one. */
   readonly mayExport?: (permissionKeys: readonly string[]) => boolean;
   readonly children: (cards: CardProps, session: AdminSession) => ReactNode;
@@ -113,7 +116,9 @@ export function renderAnalyticsPage({
     searchParams,
     children: ({ session, selection, today, zone }) => {
       const keys = session.permissionKeys;
-      const source = startAdminKpis(session, selection, today, sections);
+      const allowed = allowedOf(keys);
+      const names = typeof sections === 'function' ? sections(allowed) : sections;
+      const source = startAdminKpis(session, selection, today, names);
       return (
         <AnalyticsFrame
           pageId={pageId}
@@ -123,7 +128,7 @@ export function renderAnalyticsPage({
           zone={zone}
           canExport={mayExport?.(keys) ?? false}
         >
-          {children({ source, allowed: allowedOf(keys), period: selection.id }, session)}
+          {children({ source, allowed, period: selection.id }, session)}
         </AnalyticsFrame>
       );
     },

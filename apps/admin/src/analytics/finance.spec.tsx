@@ -8,13 +8,21 @@ import {
   allowedOf,
   type AdminKpis,
   type AdminKpiSource,
-  type FinanceNet,
-  type KpiDelta,
   type KpiResult,
   type MarketHealth,
-  type NetRevenue,
-  type TakeRate,
+  type NetRevenueKpis,
+  type NetRevenueRange,
+  type NetRevenueReason,
 } from '../dashboard/kpi-types.ts';
+import type { COVERAGE } from '../dashboard/net-revenue.fixture.ts';
+import {
+  COMMISSION,
+  COMPLETE,
+  NA,
+  NET,
+  okSection,
+  withheldNet,
+} from '../dashboard/net-revenue.fixture.ts';
 import { AnalyticsFrame } from './analytics-frame.tsx';
 import { FinanceCards } from './finance.tsx';
 
@@ -27,91 +35,11 @@ afterEach(cleanup);
 const MONEY = 'commission-payouts.settlement.view';
 const ORDERS = 'ordering.order.view';
 const DISPUTES = 'commission-payouts.dispute.view';
-const EVERY = [MONEY, ORDERS, DISPUTES];
-/** What the Viewer role holds of this page's keys (`platform-roles.seed.ts`): all of them. */
+const PARTS = ['reporting.delivery-report.view', 'promotions.promotion.manage'];
+const EVERY = [MONEY, ORDERS, DISPUTES, ...PARTS];
+/** What the Viewer role holds of this page's keys (`platform-roles.seed.ts`). */
 const VIEWER = [MONEY, ORDERS, DISPUTES, 'promotions.promotion.view'];
 
-const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
-const has = (amountMinor: string) => ({ status: 'available' as const, amount: aud(amountMinor) });
-const none = { status: 'not-available' as const, reason: 'not-reported' as const };
-const up: KpiDelta = { value: 120, direction: 'up', state: 'ok' };
-const na: KpiDelta = { value: 0, direction: 'flat', state: 'na' };
-
-/** What the API answers today: only the commission has a source. */
-const partial: NetRevenue = {
-  currency: 'AUD',
-  commissionCharged: aud('1800000'),
-  commissionRefunded: aud('20000'),
-  components: {
-    commission: has('1780000'),
-    deliveryMargin: none,
-    platformFundedDiscounts: none,
-    platformFundedCashback: none,
-    fleetFees: { status: 'not-available', reason: 'not-recorded' },
-  },
-  total: {
-    status: 'partial',
-    missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
-  },
-};
-const complete: NetRevenue = {
-  ...partial,
-  components: {
-    commission: has('1780000'),
-    deliveryMargin: has('-45050'),
-    platformFundedDiscounts: has('210000'),
-    platformFundedCashback: has('0'),
-    fleetFees: has('30000'),
-  },
-  total: { status: 'complete', amount: aud('1494950') },
-};
-const partialRate: TakeRate = {
-  status: 'partial',
-  rateBp: 970,
-  basis: ['commission'],
-  missing: ['deliveryMargin'],
-};
-const netOf = (current: NetRevenue, rate: TakeRate = partialRate): FinanceNet => ({
-  readiness: { ready: true, reason: 'ready' },
-  current,
-  previous: null,
-  takeRate: { current: rate, previous: null },
-  deltas: { commission: na, total: na, takeRateBp: na },
-});
-const notReady: FinanceNet = {
-  ...netOf(partial),
-  readiness: { ready: false, reason: 'insufficient-activity' },
-  current: null,
-  takeRate: { current: null, previous: null },
-};
-
-const values = {
-  gmvWithTax: aud('20173516'),
-  gmvWithoutTax: aud('18339560'),
-  refundedWithTax: aud('504338'),
-  refundRateBp: 250,
-  netSalesWithTax: aud('19669178'),
-  averageOrderWithTax: aud('7640'),
-};
-const financeWith = (net: FinanceNet | null): NonNullable<AdminKpis['finance']> => ({
-  status: 'ok',
-  kpis: {
-    currency: 'AUD',
-    current: values,
-    previous: values,
-    deltas: {
-      gmvWithTax: na,
-      gmvWithoutTax: na,
-      refundedWithTax: na,
-      refundRateBp: na,
-      netSalesWithTax: na,
-      averageOrderWithTax: na,
-    },
-    series: [],
-    previousSeries: [],
-    net,
-  },
-});
 const noHealth: MarketHealth = {
   uncertifiedListings: null,
   sellersAtRisk: null,
@@ -137,7 +65,8 @@ const kpis: AdminKpis = {
     current: { from: '2026-10-25', to: '2026-11-23' },
     previous: { from: '2026-09-25', to: '2026-10-24' },
   },
-  finance: financeWith(netOf(partial)),
+  finance: null,
+  netRevenue: okSection(NET),
   operations: null,
   ordersByStatus: null,
   topSellers: null,
@@ -148,12 +77,14 @@ const answer = (over: Partial<AdminKpis> = {}): KpiResult => ({
   kind: 'ok',
   value: { ...kpis, ...over },
 });
-const withNet = (net: FinanceNet | null) => answer({ finance: financeWith(net) });
+const withNet = (net: NetRevenueKpis) => answer({ netRevenue: okSection(net) });
+const withRange = (current: NetRevenueRange) => withNet({ ...NET, current });
 /** As the API answers a session: a figure without its key is null. */
 const answerFor = (keys: readonly string[]): KpiResult => {
   const allowed = allowedOf(keys);
   return answer({
-    finance: allowed.money ? kpis.finance : null,
+    netRevenue: allowed.netRevenue ? kpis.netRevenue : null,
+    commission: allowed.money && !allowed.netRevenue ? okSection(COMMISSION) : null,
     health: {
       ...noHealth,
       payoutsOnHold: allowed.money ? health.payoutsOnHold : null,
@@ -204,74 +135,206 @@ describe('Analytics > Finance', () => {
     expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
   });
 
-  it('gives no net revenue while a part is missing: not on the card, not in the table', () => {
+  it('shows the total the API sends and its parts, with what is taken away as a minus', () => {
     page(answer());
-    expect(card('Mondapac net revenue').textContent).toContain('Not complete yet: delivery margin');
-    expect(card('Mondapac net revenue').textContent).not.toMatch(/\$\d/);
+    const net = within(card('Mondapac net revenue'));
+    expect(net.getByText('$11,240.00')).toBeTruthy();
+    expect(net.getByText('+6.4%')).toBeTruthy();
+    // The take rate has its own card here.
+    expect(net.getByText('1,496 of 1,512 orders counted')).toBeTruthy();
+    expect(within(card('Take rate')).getByText('9.5%')).toBeTruthy();
     expect(lines()).toEqual([
       ['CommissionAfter refunded commission', '$17,800.00'],
-      ['Delivery margin', 'Not recorded yet'],
-      ['Discounts Mondapac paid', 'Not recorded yet'],
-      ['Cashback Mondapac paid', 'Not recorded yet'],
-      ['Fleet fees', 'Not recorded yet'],
-      ['Net revenueShown as an amount once every part above is recorded', 'Not complete'],
+      [
+        'Delivery resultAfter free delivery, refunds and courier costs · 212 costs are estimates · View report',
+        '−$640.00',
+      ],
+      ['Discounts Mondapac paidOn goods only. Free delivery is in Delivery result', '−$2,150.00'],
+      [
+        'Cashback and credits$60.00 of it is credit given in this period without an order',
+        '−$310.00',
+      ],
+      ['Refunds Mondapac paid', '−$420.00'],
+      ['Card and dispute fees', '−$2,860.00'],
+      ['Lost disputesAfter what stores paid back', '−$180.00'],
+      ['Net revenue', '$11,240.00'],
     ]);
+    expect(breakdown()!.textContent).toContain(
+      "25 Oct - 23 Nov · Before GST on Mondapac's own fees and costs",
+    );
+    expect(
+      within(breakdown()!).getByText(
+        '16 orders left out: 11 are waiting for costs, 2 have an open dispute, 3 have a cost that will never be known.',
+      ),
+    ).toBeTruthy();
   });
 
-  it('says which parts a take rate comes from, and drops the words once it is whole', () => {
+  it('opens the delivery report on the same period or range', () => {
+    const report = () =>
+      within(breakdown()!).getByRole('link', { name: 'View report' }).getAttribute('href');
     page(answer());
-    const take = within(card('Take rate'));
-    expect(take.getByText('9.7%')).toBeTruthy();
-    expect(take.getByText('From commission only, of GMV excl. GST')).toBeTruthy();
+    expect(report()).toBe('/analytics/delivery-costs?period=30d');
     cleanup();
-    page(withNet(netOf(complete, { status: 'complete', rateBp: 815 })));
-    expect(within(card('Take rate')).getByText('8.2%')).toBeTruthy();
-    expect(within(card('Take rate')).getByText('Of GMV excl. GST')).toBeTruthy();
+    page(answer({ periodId: 'custom', period: { ...kpis.period!, id: 'custom' } }));
+    expect(report()).toBe('/analytics/delivery-costs?period=custom&from=2026-10-25&to=2026-11-23');
   });
 
-  it('shows the total the API sends once it is complete, with what is taken away as a minus', () => {
-    page(withNet(netOf(complete, { status: 'complete', rateBp: 815 })));
-    expect(within(card('Mondapac net revenue')).getByText('$14,949.50')).toBeTruthy();
-    expect(lines()).toEqual([
-      ['CommissionAfter refunded commission', '$17,800.00'],
-      ['Delivery margin', '−$450.50'],
-      ['Discounts Mondapac paid', '−$2,100.00'],
-      ['Cashback Mondapac paid', '$0.00'],
-      ['Fleet fees', '−$300.00'],
-      ['Net revenue', '$14,949.50'],
+  it('never works a total out itself', () => {
+    page(withRange({ ...COMPLETE, total: { amountMinor: '1', currency: 'AUD' } }));
+    expect(lines().at(-1)).toEqual(['Net revenue', '$0.01']);
+    expect(document.body.textContent).not.toContain('$11,240.00');
+  });
+
+  it('leaves out a row only for an offer that was not used, and says nothing of no estimate', () => {
+    const zero = { amountMinor: '0', currency: 'AUD' };
+    page(
+      withNet({
+        ...NET,
+        estimatedDeliveries: 0,
+        current: {
+          ...COMPLETE,
+          creditsWithoutOrder: zero,
+          parts: {
+            ...COMPLETE.parts,
+            platformDiscounts: zero,
+            cashbackAndCredits: zero,
+            platformRefunds: zero,
+            lostDisputes: zero,
+          },
+          coverage: {
+            orders: 9,
+            counted: 9,
+            leftOut: { waiting: 0, disputed: 0, unknown: 0, notRecorded: 0 },
+          },
+        },
+      }),
+    );
+    expect(lines().map(([name]) => name)).toEqual([
+      'CommissionAfter refunded commission',
+      'Delivery resultAfter free delivery, refunds and courier costs · View report',
+      'Refunds Mondapac paid',
+      'Card and dispute fees',
+      'Lost disputesAfter what stores paid back',
+      'Net revenue',
     ]);
+    // A real zero is an amount, without a minus.
+    expect(lines()[2]?.[1]).toBe('$0.00');
+    expect(breakdown()!.textContent).not.toContain('left out');
   });
 
-  it('never works a total out itself, even when every part has an amount', () => {
-    page(withNet(netOf({ ...complete, total: { status: 'partial', missing: ['fleetFees'] } })));
-    expect(lines().at(-1)?.[1]).toBe('Not complete');
-    expect(document.body.textContent).not.toContain('$14,949.50');
+  it('shows a loss as a minus and a cost that came back as a plus', () => {
+    page(
+      withRange({
+        ...COMPLETE,
+        total: { amountMinor: '-1274', currency: 'AUD' },
+        parts: {
+          ...COMPLETE.parts,
+          cashbackAndCredits: { amountMinor: '-500', currency: 'AUD' },
+        },
+      }),
+    );
+    expect(within(card('Mondapac net revenue')).getByText('−$12.74')).toBeTruthy();
+    expect(lines()[3]?.[1]).toBe('$5.00');
   });
 
   it('shows a change of the take rate in points, without calling it good or bad', () => {
-    page(withNet({ ...netOf(partial), deltas: { takeRateBp: up } }));
+    page(answer());
     const take = card('Take rate');
-    expect(within(take).getByText('+1.2 pts')).toBeTruthy();
+    expect(within(take).getByText('+0.2 pts')).toBeTruthy();
     expect(take.textContent).not.toMatch(/better|worse/);
   });
 
-  it('says in words that the ledger is not proven yet, or that nothing was sold', () => {
-    page(withNet(notReady));
-    const words = 'Shown after a week of matching ledger records.';
+  const few = (counted: number, leftOut: Partial<typeof COVERAGE.leftOut>) => ({
+    coverage: {
+      orders: 40,
+      counted,
+      leftOut: { waiting: 0, disputed: 0, unknown: 0, notRecorded: 0, ...leftOut },
+    },
+  });
+  it.each([
+    [
+      'too few orders yet',
+      withheldNet('too-few-orders', few(3, { waiting: 36, disputed: 1 })),
+      'Too early to tell: 3 of 40 orders have all their costs.',
+    ],
+    [
+      'too few for good',
+      withheldNet('too-few-orders', few(1, { waiting: 1, notRecorded: 38 })),
+      'Not enough to tell: 1 of 40 orders have all their costs.',
+    ],
+    [
+      'sales whose orders are not read',
+      withheldNet('too-few-orders', { coverage: { ...few(0, {}).coverage, orders: 0 } }),
+      'Too early to tell: the orders of this period are still being added.',
+    ],
+    [
+      'the past not loaded',
+      withheldNet('history-not-loaded', { missing: Object.keys(COMPLETE.parts) }),
+      'Not complete yet: past orders are still being added.',
+    ],
+    [
+      'one part missing',
+      withheldNet('history-not-loaded', { missing: ['cashbackAndCredits'] }),
+      'Not complete yet: cashback and credits.',
+    ],
+    [
+      'an unproven ledger',
+      withheldNet('ledger-not-ready'),
+      'Shown after a week of matching ledger records.',
+    ],
+  ])('says why there is no amount, and shows none: %s', (_, net, words) => {
+    page(withNet(net));
     expect(within(card('Mondapac net revenue')).getByText(words)).toBeTruthy();
-    expect(within(card('Take rate')).getByText(words)).toBeTruthy();
     expect(within(breakdown()!).getByText(words)).toBeTruthy();
+    expect(
+      within(card('Take rate')).getByText('Shown once net revenue has an amount.'),
+    ).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    cleanup();
+    expect(document.body.textContent).not.toMatch(/\$\d/);
+    // Which orders are missing is said only when that is the reason.
+    expect(breakdown()!.textContent.includes('left out')).toBe(
+      net.current.status === 'withheld' &&
+        net.current.reason === 'too-few-orders' &&
+        net.current.coverage.orders > 0,
+    );
+  });
+
+  it('gives no change against a period that has no amount', () => {
+    page(
+      withNet({
+        ...NET,
+        previous: withheldNet('too-few-orders').previous,
+        deltas: { total: NA, takeRateBp: NA },
+      }),
+    );
+    expect(within(card('Mondapac net revenue')).getByText('n/a')).toBeTruthy();
+  });
+
+  it('says in words that nothing was sold, also when a credit was given', () => {
     page(
       answer({
-        finance: financeWith(netOf(partial, { status: 'no-sales' })),
+        netRevenue: okSection({
+          ...NET,
+          current: {
+            ...COMPLETE,
+            total: { amountMinor: '-6000', currency: 'AUD' },
+            takeRateBp: null,
+            coverage: {
+              orders: 0,
+              counted: 0,
+              leftOut: { waiting: 0, disputed: 0, unknown: 0, notRecorded: 0 },
+            },
+          },
+        }),
         health: {
           ...health,
           disputeRate: { status: 'ok', disputes: 0, paidSellerOrders: 0, rateBp: null },
         },
       }),
     );
+    const net = within(card('Mondapac net revenue'));
+    expect(net.getByText('−$60.00')).toBeTruthy();
+    expect(net.getByText('No sales in the period')).toBeTruthy();
     expect(within(card('Take rate')).getByText('No sales in this period yet.')).toBeTruthy();
     const disputes = card('Dispute rate');
     expect(within(disputes).getByText('No paid seller orders in this period.')).toBeTruthy();
@@ -290,15 +353,12 @@ describe('Analytics > Finance', () => {
   });
 
   it('keeps the other cards when one read fails, and never shows a zero for it', () => {
-    page(answer({ finance: { status: 'error' } }));
+    page(answer({ netRevenue: { status: 'error' } }));
     for (const label of ['Mondapac net revenue', 'Take rate']) {
       expect(within(card(label)).getByRole('alert'), label).toBeTruthy();
     }
     expect(within(breakdown()!).getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(within(card('Payouts on hold')).getByText('4')).toBeTruthy();
-    cleanup();
-    page(withNet(null));
-    expect(within(card('Take rate')).getByRole('alert')).toBeTruthy();
     // GMV is not on this page, so the error does not point at it.
     expect(card('Mondapac net revenue').textContent).not.toContain('GMV');
     cleanup();
@@ -313,7 +373,7 @@ describe('Analytics > Finance', () => {
     );
     expect(within(card('Payouts on hold')).getByRole('alert')).toBeTruthy();
     expect(within(card('Dispute rate')).getByRole('alert')).toBeTruthy();
-    expect(within(card('Take rate')).getByText('9.7%')).toBeTruthy();
+    expect(within(card('Take rate')).getByText('9.5%')).toBeTruthy();
   });
 
   it('shows an error in each card when the whole read fails', () => {
@@ -323,7 +383,13 @@ describe('Analytics > Finance', () => {
   });
 
   it.each([
-    ['the money key', [MONEY], ['Mondapac net revenue', 'Take rate', 'Payouts on hold'], true],
+    [
+      'every key',
+      EVERY,
+      ['Mondapac net revenue', 'Take rate', 'Payouts on hold', 'Dispute rate'],
+      true,
+    ],
+    ['the money key', [MONEY], ['Mondapac commission', 'Payouts on hold'], false],
     ['the dispute and order keys', [DISPUTES, ORDERS], ['Dispute rate'], false],
     ['the order key alone', [ORDERS], [], false],
     ['the dispute key alone', [DISPUTES], [], false],
@@ -331,7 +397,13 @@ describe('Analytics > Finance', () => {
     for (const source of [answerFor(keys), new Promise<KpiResult>(() => undefined)]) {
       page(source, keys);
       const text = document.body.textContent;
-      for (const label of ['Mondapac net revenue', 'Take rate', 'Payouts on hold', 'Dispute rate'])
+      for (const label of [
+        'Mondapac net revenue',
+        'Mondapac commission',
+        'Take rate',
+        'Payouts on hold',
+        'Dispute rate',
+      ])
         expect(text.includes(label), label).toBe((shown as readonly string[]).includes(label));
       expect(breakdown() !== null).toBe(table);
       expect(screen.queryByRole('alert')).toBeNull();
@@ -339,11 +411,50 @@ describe('Analytics > Finance', () => {
     }
   });
 
-  it('shows the Viewer role every card', () => {
-    page(answerFor(VIEWER), VIEWER);
-    expect(cards()).toHaveLength(4);
-    expect(breakdown()).not.toBeNull();
+  it.each([
+    ['the Viewer role', VIEWER],
+    ['no delivery costs key', EVERY.filter((key) => key !== PARTS[0])],
+    ['no promotions key', EVERY.filter((key) => key !== PARTS[1])],
+  ])('shows the commission alone to %s: no total, rate, part or reason', (_, keys) => {
+    page(answerFor(keys), keys);
+    expect(cards()).toHaveLength(3);
+    const commission = within(card('Mondapac commission'));
+    expect(commission.getByText('$17,800.00')).toBeTruthy();
+    expect(commission.getByText('After refunded commission')).toBeTruthy();
+    expect(commission.getByText('+6.4%')).toBeTruthy();
+    expect(breakdown()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/net revenue|Take rate|orders counted/i);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says why the commission has no amount, and when it failed', () => {
+    const withheld = (reason: NetRevenueReason, orders = 40) =>
+      answer({
+        netRevenue: null,
+        commission: okSection({
+          ...COMMISSION,
+          current: { status: 'withheld', reason, orders, known: 3 },
+          change: NA,
+        }),
+      });
+    for (const [source, words] of [
+      [withheld('too-few-orders'), 'Too early to tell: the commission of 3 of 40 orders is known.'],
+      [
+        withheld('too-few-orders', 0),
+        'Too early to tell: the orders of this period are still being added.',
+      ],
+      [withheld('history-not-loaded'), 'Not complete yet: past orders are still being added.'],
+      [withheld('ledger-not-ready'), 'Shown after a week of matching ledger records.'],
+      [
+        answer({ netRevenue: null, commission: { status: 'error' } }),
+        'The commission could not be loaded. Reload the page to try again.',
+      ],
+    ] as const) {
+      page(source, [MONEY]);
+      expect(within(card('Mondapac commission')).getByText(words)).toBeTruthy();
+      expect(card('Mondapac commission').textContent).not.toMatch(/\$/);
+      cleanup();
+    }
   });
 
   it('links to the orders only with their key, and to the disputes', () => {
@@ -357,18 +468,11 @@ describe('Analytics > Finance', () => {
   });
 
   it('shows amounts in the currency of the Market', () => {
-    const jpy = (amountMinor: string) => ({
-      status: 'available' as const,
-      amount: { amountMinor, currency: 'JPY' },
-    });
     page(
-      withNet(
-        netOf({
-          ...partial,
-          currency: 'JPY',
-          components: { ...partial.components, commission: jpy('480000') },
-        }),
-      ),
+      withRange({
+        ...COMPLETE,
+        parts: { ...COMPLETE.parts, commission: { amountMinor: '480000', currency: 'JPY' } },
+      }),
     );
     expect(lines()[0]?.[1]).toBe('JPY\u00a0480,000');
   });

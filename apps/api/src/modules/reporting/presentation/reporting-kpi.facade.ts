@@ -6,10 +6,7 @@ import type { ViewMarketplaceFinanceKpis } from '../application/use-cases/view-m
 import type { ViewMarketplaceTopCategories } from '../application/use-cases/view-marketplace-top-categories.use-case';
 import type { ViewMarketplaceTopSellers } from '../application/use-cases/view-marketplace-top-sellers.use-case';
 import type { ViewMarketplaceOperationsKpis } from '../application/use-cases/view-marketplace-operations-kpis.use-case';
-import type {
-  NetFiguresInput,
-  ViewMarketplaceNetRevenue,
-} from '../application/use-cases/view-marketplace-net-revenue.use-case';
+import type { NetFiguresInput } from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { ViewMarketplaceNetRevenueBreakdown } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
 import type { ViewMarketplaceCommission } from '../application/use-cases/view-marketplace-commission.use-case';
 import type { ViewSellerNetEarnings } from '../application/use-cases/view-seller-net-earnings.use-case';
@@ -53,7 +50,6 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
     private readonly finance: ViewMarketplaceFinanceKpis,
     private readonly topSellers: ViewMarketplaceTopSellers,
     private readonly topCategories: ViewMarketplaceTopCategories,
-    private readonly netRevenue: ViewMarketplaceNetRevenue,
     private readonly netEarnings: ViewSellerNetEarnings,
     private readonly orderStatus: ViewMarketplaceOrderStatus,
     private readonly ordersByState: ViewMarketplaceOrdersByState,
@@ -164,10 +160,6 @@ export class ReportingKpiFacadeImplementation implements ReportingKpiFacade {
 
   marketplaceCommission(context: CallContext, input: KpiPeriodInput) {
     return this.netRevenueReads.commission.execute(context, input);
-  }
-
-  marketplaceNetRevenue(context: CallContext, input: NetFiguresInput) {
-    return this.netRevenue.execute(context, input);
   }
 
   sellerNetEarnings(context: CallContext, input: NetFiguresInput) {

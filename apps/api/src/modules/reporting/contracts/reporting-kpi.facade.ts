@@ -11,14 +11,13 @@ import type {
   PeriodRequest,
   ResolvedPeriod,
 } from '../domain/period';
+import type { NetRevenueBreakdownAnswer } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
+import type { MarketplaceCommissionAnswer } from '../application/use-cases/view-marketplace-commission.use-case';
 import type {
   NetFiguresFailure,
   NetFiguresInput,
-} from '../application/use-cases/view-marketplace-net-revenue.use-case';
-import type { NetRevenueAnswer } from '../application/use-cases/view-marketplace-net-revenue.use-case';
-import type { NetRevenueBreakdownAnswer } from '../application/use-cases/view-marketplace-net-revenue-breakdown.use-case';
-import type { MarketplaceCommissionAnswer } from '../application/use-cases/view-marketplace-commission.use-case';
-import type { SellerNetEarningsAnswer } from '../application/use-cases/view-seller-net-earnings.use-case';
+  SellerNetEarningsAnswer,
+} from '../application/use-cases/view-seller-net-earnings.use-case';
 import type { OrdersByStateAnswer } from '../application/use-cases/view-marketplace-orders-by-state.use-case';
 import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketplace-shopping-funnel.use-case';
 import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-marketplace-reviews.use-case';
@@ -34,7 +33,6 @@ import type { ViewersWhoPaidAnswer } from '../application/use-cases/view-marketp
 import type { TopCategoryAnswer } from '../application/use-cases/view-marketplace-top-category.use-case';
 import type { DeliveryResultAnswer } from '../application/use-cases/view-marketplace-delivery-result.use-case';
 import type { PaidOrdersAnswer } from '../application/use-cases/view-marketplace-paid-orders.use-case';
-import type { FinanceNet } from '../application/use-cases/view-marketplace-finance-kpis.use-case';
 
 export type {
   FinanceKpis,
@@ -72,24 +70,14 @@ export interface KpiPeriodInput {
 export type { DayRange } from '../domain/period';
 export type {
   LedgerBackfillState,
-  LedgerComponent,
   LedgerMatchDay,
   LedgerReadiness,
   LedgerReadinessReason,
-  NetRevenue,
-  NetRevenueComponent,
-  NetRevenueTotal,
-  NotAvailableReason,
   SellerNetEarnings,
 } from '../domain/ledger';
-export {
-  NET_REVENUE_COMPONENTS,
-  READINESS_DAYS,
-  READINESS_MIN_MATCHED_SELLER_ORDERS,
-} from '../domain/ledger';
-export type { NetFiguresFailure, NetFiguresInput, NetRevenueAnswer, SellerNetEarningsAnswer };
+export { READINESS_DAYS, READINESS_MIN_MATCHED_SELLER_ORDERS } from '../domain/ledger';
+export type { NetFiguresFailure, NetFiguresInput, SellerNetEarningsAnswer };
 export type {
-  FinanceNet,
   MarketplaceReviewsAnswer,
   MonthlyTargetAnswer,
   OrderStatusAnswer,
@@ -122,7 +110,7 @@ export type { DiscountCost, DiscountKind, DiscountKindCost } from '../domain/dis
 export type { CalendarMonth, MonthEndForecast, MonthForecast } from '../domain/month-forecast';
 export { MIN_FORECAST_DAYS } from '../domain/month-forecast';
 export type { OrdersByState, StateShare } from '../domain/orders-by-state';
-export type { OrderStatusCounts, SameDayShare, TakeRate } from '../domain/admin-health';
+export type { OrderStatusCounts, SameDayShare } from '../domain/admin-health';
 export type { InstantWindow } from '../domain/period';
 
 /**
@@ -328,18 +316,6 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<MarketplaceCommissionAnswer, KpiFailure>>;
-
-  /**
-   * Mondapac's net revenue of a range of Market days, without GST, with the "matching ledger"
-   * readiness (FE-066): `netRevenue` is null until it is ready, a component with no source is
-   * `not-available`, never 0, and `total` has an amount only when every component has one
-   * (`partial` lists the missing ones instead). Key `commission-payouts.settlement.view`, platform admin only.
-   * The range follows the custom range rules (`parsePeriodQuery`).
-   */
-  marketplaceNetRevenue(
-    context: CallContext,
-    input: NetFiguresInput,
-  ): Promise<Result<NetRevenueAnswer, NetFiguresFailure>>;
 
   /**
    * The session seller's own net earnings of a range of Market days, without GST; null until the

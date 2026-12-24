@@ -94,58 +94,6 @@ const finance = {
   deltas: {},
   series: [{ day: '2026-11-22', gmvWithTax: 5n, gmvWithoutTax: 4n, refundedWithTax: 1n }],
   previousSeries: [],
-  net: {
-    readiness: {
-      ready: true,
-      reason: 'ready',
-      backfillFinished: true,
-      backfillFailedFacts: 0,
-      matchedSellerOrders: 9,
-      window: { from: '2026-11-15', to: '2026-11-21' },
-      days: [],
-    },
-    current: {
-      currency: 'AUD',
-      commissionCharged: 15_000n,
-      commissionRefunded: 184n,
-      components: {
-        commission: { status: 'available', amount: 14_816n },
-        deliveryMargin: { status: 'not-available', reason: 'not-reported' },
-        platformFundedDiscounts: { status: 'not-available', reason: 'not-reported' },
-        platformFundedCashback: { status: 'not-available', reason: 'not-reported' },
-        fleetFees: { status: 'not-available', reason: 'not-recorded' },
-      },
-      total: {
-        status: 'partial',
-        missing: [
-          'deliveryMargin',
-          'platformFundedDiscounts',
-          'platformFundedCashback',
-          'fleetFees',
-        ],
-      },
-    },
-    previous: null,
-    takeRate: {
-      current: {
-        status: 'partial',
-        rateBp: 1320,
-        basis: ['commission'],
-        missing: [
-          'deliveryMargin',
-          'platformFundedDiscounts',
-          'platformFundedCashback',
-          'fleetFees',
-        ],
-      },
-      previous: { status: 'no-sales' },
-    },
-    deltas: {
-      commission: { value: 0, direction: 'flat', state: 'na' },
-      total: { value: 0, direction: 'flat', state: 'na' },
-      takeRateBp: { value: 0, direction: 'flat', state: 'na' },
-    },
-  },
 } as unknown as FinanceAnswer;
 
 const topSellers = {
@@ -636,7 +584,6 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         return Promise.resolve(ok(paidOrders));
       },
       // Not composed by the dashboard yet (dashboards v2, PR 6 and PR 8).
-      marketplaceNetRevenue: () => Promise.reject(new Error('not used')),
       sellerNetEarnings: () => Promise.reject(new Error('not used')),
     };
   });
@@ -1698,31 +1645,6 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     expect(() => JSON.stringify(body)).not.toThrow();
   });
 
-  it('writes net revenue with its components, a partial total with no amount, and a labelled take rate', async () => {
-    const out = await build([MONEY]).execute(admin, { period: '7d' });
-    if (!out.ok) throw new Error('expected ok');
-    const net = adminKpisBody(out.value).finance?.kpis?.net;
-    expect(net?.readiness).toMatchObject({ ready: true, reason: 'ready' });
-    expect(net?.current?.components.commission).toEqual({
-      status: 'available',
-      amount: { amountMinor: '14816', currency: 'AUD' },
-    });
-    expect(net?.current?.components.fleetFees).toEqual({
-      status: 'not-available',
-      reason: 'not-recorded',
-    });
-    expect(net?.current?.total).toEqual({
-      status: 'partial',
-      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
-    });
-    expect(net?.takeRate.current).toMatchObject({
-      status: 'partial',
-      rateBp: 1320,
-      basis: ['commission'],
-    });
-    expect(net?.takeRate.previous).toEqual({ status: 'no-sales' });
-    expect(net?.previous).toBeNull();
-  });
   it('refuses a seller session and a viewer of another population, and asks nobody', async () => {
     const seller = testCallContext(
       market,

@@ -18,12 +18,12 @@ import {
   AovCard,
   GmvCard,
   InvalidRangeNote,
-  NetCard,
   OrdersByStatus,
   OrdersCard,
   RevenueChart,
   TopSellers,
 } from '../src/dashboard/kpis.tsx';
+import { NetCard } from '../src/dashboard/net-revenue.tsx';
 
 /**
  * Every shared KPI card on one page, as a session with the given keys sees it. No page shows all of
