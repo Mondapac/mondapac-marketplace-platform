@@ -23,6 +23,7 @@ import {
   withStoreNames,
   type DeliveryBreakdown,
 } from '../../domain/delivery-report-export';
+import { unplacedGroup } from '../../domain/delivery-report';
 import type { DayRange } from '../../domain/period';
 import {
   dailyExport,
@@ -88,7 +89,8 @@ export class ExportDeliveryReport extends UseCase<unknown, ExportFile, DailyExpo
                 rows,
                 await labels.storeNames(
                   context,
-                  rows.map(([sellerId]) => sellerId as Id<'Seller'>),
+                  // The row of charges for no known delivery has no seller.
+                  rows.flatMap(([sellerId]) => (sellerId === '' ? [] : [sellerId as Id<'Seller'>])),
                 ),
               ),
           }
@@ -109,11 +111,27 @@ export class ExportDeliveryReport extends UseCase<unknown, ExportFile, DailyExpo
   ): Promise<DailyExportCell[][]> {
     const { reader } = this.deps;
     const scope = { currency, range };
-    if (breakdown === 'day')
-      return deliveryDayRows(range, currency, await reader.byDay(market, scope));
-    if (breakdown === 'store') {
-      return deliveryStoreRows(currency, await reader.byStore(market, scope));
+    const unplaced = await reader.unplacedCharges(market, scope);
+    if (breakdown === 'day') {
+      return deliveryDayRows(range, currency, [
+        ...(await reader.byDay(market, scope)),
+        ...unplaced.map(({ issuedOn, billed }) => unplacedGroup(issuedOn, billed)),
+      ]);
     }
-    return deliveryRouteRows(breakdown, currency, await reader.byRoute(market, scope));
+    if (breakdown === 'store') {
+      return deliveryStoreRows(currency, [
+        ...(await reader.byStore(market, scope)),
+        ...unplaced.map(({ billed }) => unplacedGroup(null, billed)),
+      ]);
+    }
+    return deliveryRouteRows(breakdown, currency, [
+      ...(await reader.byRoute(market, scope)),
+      ...unplaced.map(({ fleet, billed }) =>
+        unplacedGroup(
+          { bookedFleet: fleet, quotedFleet: null, deliveryState: null, deliveryMethod: null },
+          billed,
+        ),
+      ),
+    ]);
   }
 }

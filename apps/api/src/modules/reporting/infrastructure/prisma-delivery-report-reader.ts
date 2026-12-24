@@ -7,13 +7,18 @@ import type {
   DeliveryScope,
   FreeDeliveryGroup,
 } from '../application/ports/delivery-report-reader';
-import type { DeliveryCostStatus, FreeDeliveryReason } from '../domain/delivery-cost';
+import {
+  TOLD_COST_STATUSES,
+  type DeliveryCostStatus,
+  type FreeDeliveryReason,
+} from '../domain/delivery-cost';
 import {
   isDeliveryCostStatus,
   type DeliveryFigures,
   type DeliveryGroup,
   type DeliveryLoss,
   type DeliveryRoute,
+  type UnplacedCharges,
 } from '../domain/delivery-report';
 import type { MarketDay } from '../domain/facts';
 import { dateToDay, dayToDate } from './prisma-fact-store';
@@ -26,8 +31,12 @@ const SUMS = {
     refundedAmount: true,
     buyerPaidAmount: true,
     quoteAmount: true,
+    courierEstimateAmount: true,
     courierPriceAmount: true,
     feesAmount: true,
+    invoiceOtherAmount: true,
+    disputedCharges: true,
+    disputedAmount: true,
     costAmount: true,
     creditedByMistakeAmount: true,
     resultAmount: true,
@@ -37,7 +46,9 @@ const SUMS = {
 interface SummedRow {
   readonly costStatus: string;
   readonly _count: { readonly _all: number };
-  readonly _sum: Readonly<Record<keyof (typeof SUMS)['_sum'], bigint | null>>;
+  readonly _sum: Readonly<
+    Record<Exclude<keyof (typeof SUMS)['_sum'], 'disputedCharges'>, bigint | null>
+  > & { readonly disputedCharges: number | null };
 }
 
 const figuresOf = ({ _count, _sum }: SummedRow): DeliveryFigures => ({
@@ -47,8 +58,10 @@ const figuresOf = ({ _count, _sum }: SummedRow): DeliveryFigures => ({
   refunded: _sum.refundedAmount ?? 0n,
   buyersPaid: _sum.buyerPaidAmount ?? 0n,
   quoted: _sum.quoteAmount ?? 0n,
+  courierEstimate: _sum.courierEstimateAmount ?? 0n,
   courierPrice: _sum.courierPriceAmount ?? 0n,
   fees: _sum.feesAmount ?? 0n,
+  invoiceOther: _sum.invoiceOtherAmount ?? 0n,
   courierCost: _sum.costAmount ?? 0n,
   creditedByMistake: _sum.creditedByMistakeAmount ?? 0n,
   result: _sum.resultAmount ?? 0n,
@@ -64,17 +77,19 @@ const groupOf = <K>(row: SummedRow, key: K): DeliveryGroup<K> => ({
   key,
   status: statusOf(row.costStatus),
   figures: figuresOf(row),
+  disputed: { charges: row._sum.disputedCharges ?? 0, amount: row._sum.disputedAmount ?? 0n },
 });
 
-/** An amount every row with an estimated cost has (CHECK). */
+/** An amount every row with a told cost has (CHECK). */
 function known(amount: bigint | null): bigint {
-  if (amount === null) throw new Error('reporting.delivery_costs: an estimate without its amounts');
+  if (amount === null) throw new Error('reporting.delivery_costs: a told cost without its amounts');
   return amount;
 }
 
 /**
  * {@link DeliveryReportReader} on `reporting.delivery_costs`: grouped reads of one Market's range by
  * `(market_id, paid_day)`, and the losses by the partial index on `(market_id, result)`.
+ * The charges no delivery carries come from `reporting.courier_invoices`.
  */
 export class PrismaDeliveryReportReader implements DeliveryReportReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -136,7 +151,11 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
   ): Promise<readonly FreeDeliveryGroup[]> {
     const rows = await this.costs(market).groupBy({
       by: ['freeDeliveryReason'],
-      where: { ...whereOf(market, scope), costStatus: 'estimate', discountAmount: { gt: 0n } },
+      where: {
+        ...whereOf(market, scope),
+        costStatus: { in: [...TOLD_COST_STATUSES] },
+        discountAmount: { gt: 0n },
+      },
       _count: { _all: true },
       _sum: { discountAmount: true },
     });
@@ -152,14 +171,36 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
     const sum = await this.costs(market).aggregate({
       where: {
         ...whereOf(market, scope),
-        costStatus: 'estimate',
-        courierPriceAmount: 0n,
+        costStatus: { in: [...TOLD_COST_STATUSES] },
+        courierEstimateAmount: 0n,
         // A replacement courier booked for nothing was kept, not cancelled.
         OR: [{ bookedPriceAmount: null }, { bookedPriceAmount: { gt: 0n } }],
       },
       _sum: { quoteAmount: true },
     });
     return sum._sum.quoteAmount ?? 0n;
+  }
+
+  async unplacedCharges(
+    market: MarketContext,
+    { currency, range }: DeliveryScope,
+  ): Promise<readonly UnplacedCharges[]> {
+    const rows = await this.prisma.tx(market).reportingCourierInvoice.groupBy({
+      by: ['issuedOn', 'fleet'],
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        currency,
+        issuedOn: { gte: dayToDate(range.from), lte: dayToDate(range.to) },
+        unplacedCharges: { gt: 0 },
+      },
+      _sum: { unplacedCharges: true, unplacedAmount: true },
+    });
+    return rows.map((row) => ({
+      issuedOn: dateToDay(row.issuedOn),
+      fleet: row.fleet,
+      billed: { charges: row._sum.unplacedCharges ?? 0, amount: row._sum.unplacedAmount ?? 0n },
+    }));
   }
 
   async biggestLosses(
@@ -181,8 +222,10 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
         refundedAmount: true,
         buyerPaidAmount: true,
         quoteAmount: true,
+        courierEstimateAmount: true,
         courierPriceAmount: true,
         feesAmount: true,
+        invoiceOtherAmount: true,
         costAmount: true,
         creditedByMistakeAmount: true,
         resultAmount: true,
@@ -198,8 +241,10 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
       refunded: row.refundedAmount,
       buyerPaid: row.buyerPaidAmount,
       quoted: known(row.quoteAmount),
+      courierEstimate: known(row.courierEstimateAmount),
       courierPrice: known(row.courierPriceAmount),
       fees: row.feesAmount,
+      invoiceOther: row.invoiceOtherAmount,
       courierCost: known(row.costAmount),
       creditedByMistake: row.creditedByMistakeAmount,
       result: known(row.resultAmount),

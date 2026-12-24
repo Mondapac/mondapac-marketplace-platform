@@ -1,15 +1,18 @@
 import type { Id } from '@mondapac/shared-kernel';
 import {
   DELIVERY_COST_STATUSES,
+  isToldCost,
   type DeliveryCostStatus,
   type FreeDeliveryReason,
+  type ToldCostStatus,
 } from './delivery-cost';
 import type { MarketDay } from './facts';
 import { daysOf, delta, type DayRange, type Delta } from './period';
 
 // The delivery cost report (PR 1.4): the sums of `reporting.delivery_costs` over a range of Market
 // days, counted on the day each order was paid. Only a delivery whose cost can be told
-// (`estimate`) is in a figure; the others are counted beside it, never as zero. Pure.
+// (`confirmed` or `estimate`) is in a figure; the others are counted beside it, never as zero, and
+// so is what a courier billed that does not count. Pure.
 
 /** What a set of deliveries brought in and cost, in minor units, tax included. */
 export interface DeliveryFigures {
@@ -24,10 +27,14 @@ export interface DeliveryFigures {
   readonly buyersPaid: bigint;
   /** The couriers' quotes at checkout. */
   readonly quoted: bigint;
-  /** The courier prices that count: 0 for a courier cancelled after it was booked. */
+  /** The courier prices expected before an invoice: 0 for a courier cancelled after it was booked. */
+  readonly courierEstimate: bigint;
+  /** The courier prices that count: billed on a confirmed invoice, else the estimate. */
   readonly courierPrice: bigint;
   readonly fees: bigint;
-  /** `courierPrice` plus `fees`. */
+  /** The other counted charges of confirmed invoices; below zero for money given back. */
+  readonly invoiceOther: bigint;
+  /** `courierPrice` plus `fees` plus `invoiceOther`. */
   readonly courierCost: bigint;
   readonly creditedByMistake: bigint;
   /** `buyersPaid` less `courierCost` less `creditedByMistake`. */
@@ -41,8 +48,10 @@ export const NO_FIGURES: DeliveryFigures = {
   refunded: 0n,
   buyersPaid: 0n,
   quoted: 0n,
+  courierEstimate: 0n,
   courierPrice: 0n,
   fees: 0n,
+  invoiceOther: 0n,
   courierCost: 0n,
   creditedByMistake: 0n,
   result: 0n,
@@ -56,19 +65,46 @@ export interface NotInResult {
   readonly notCounted: number;
 }
 
+/** Charges in dispute on confirmed courier invoices: billed, and in no figure. */
+export interface BilledCharges {
+  readonly charges: number;
+  /** Signed: a courier may bill money back. */
+  readonly amount: bigint;
+}
+
 export interface DeliveryTally {
   readonly figures: DeliveryFigures;
+  /** How many of `figures.deliveries` have a confirmed cost; the others are estimates. */
+  readonly confirmed: number;
   readonly notInResult: NotInResult;
+  readonly billedNotCounted: BilledCharges;
 }
 
 /**
  * One stored group: the deliveries of one key and one cost status. The figures count only when the
- * status is `estimate`; `figures.deliveries` is the group's size whatever its status.
+ * status is told; `figures.deliveries` is the group's size whatever its status. A null status is a
+ * group of disputed charges for deliveries the platform does not know ({@link unplacedGroup}).
  */
 export interface DeliveryGroup<K> {
   readonly key: K;
-  readonly status: DeliveryCostStatus;
+  readonly status: DeliveryCostStatus | null;
   readonly figures: DeliveryFigures;
+  /** The charges in dispute, whatever the status. */
+  readonly disputed: BilledCharges;
+}
+
+export const unplacedGroup = <K>(key: K, disputed: BilledCharges): DeliveryGroup<K> => ({
+  key,
+  status: null,
+  figures: NO_FIGURES,
+  disputed,
+});
+
+/** The disputed charges of one fleet's invoices of one day that belong to no known delivery. */
+export interface UnplacedCharges {
+  readonly issuedOn: MarketDay;
+  readonly fleet: string;
+  readonly billed: BilledCharges;
 }
 
 const NOT_IN_RESULT = {
@@ -76,14 +112,16 @@ const NOT_IN_RESULT = {
   unknown: 'unknown',
   'not-recorded': 'notRecorded',
   'not-counted': 'notCounted',
-} as const satisfies Record<Exclude<DeliveryCostStatus, 'estimate'>, keyof NotInResult>;
+} as const satisfies Record<Exclude<DeliveryCostStatus, ToldCostStatus>, keyof NotInResult>;
 
 export const isDeliveryCostStatus = (value: string): value is DeliveryCostStatus =>
   (DELIVERY_COST_STATUSES as readonly string[]).includes(value);
 
 const EMPTY: DeliveryTally = {
   figures: NO_FIGURES,
+  confirmed: 0,
   notInResult: { waiting: 0, unknown: 0, notRecorded: 0, notCounted: 0 },
+  billedNotCounted: { charges: 0, amount: 0n },
 };
 
 export function addFigures(a: DeliveryFigures, b: DeliveryFigures): DeliveryFigures {
@@ -94,17 +132,32 @@ export function addFigures(a: DeliveryFigures, b: DeliveryFigures): DeliveryFigu
     refunded: a.refunded + b.refunded,
     buyersPaid: a.buyersPaid + b.buyersPaid,
     quoted: a.quoted + b.quoted,
+    courierEstimate: a.courierEstimate + b.courierEstimate,
     courierPrice: a.courierPrice + b.courierPrice,
     fees: a.fees + b.fees,
+    invoiceOther: a.invoiceOther + b.invoiceOther,
     courierCost: a.courierCost + b.courierCost,
     creditedByMistake: a.creditedByMistake + b.creditedByMistake,
     result: a.result + b.result,
   };
 }
 
-function withGroup(tally: DeliveryTally, group: DeliveryGroup<unknown>): DeliveryTally {
-  if (group.status === 'estimate') {
-    return { ...tally, figures: addFigures(tally.figures, group.figures) };
+function withGroup(before: DeliveryTally, group: DeliveryGroup<unknown>): DeliveryTally {
+  const { billedNotCounted } = before;
+  const tally = {
+    ...before,
+    billedNotCounted: {
+      charges: billedNotCounted.charges + group.disputed.charges,
+      amount: billedNotCounted.amount + group.disputed.amount,
+    },
+  };
+  if (group.status === null) return tally;
+  if (isToldCost(group.status)) {
+    return {
+      ...tally,
+      figures: addFigures(tally.figures, group.figures),
+      confirmed: tally.confirmed + (group.status === 'confirmed' ? group.figures.deliveries : 0),
+    };
   }
   const field = NOT_IN_RESULT[group.status];
   return {
@@ -157,6 +210,7 @@ export const BRIDGE_ROWS = [
   'refunded',
   'courier-changed',
   'courier-cancelled',
+  'invoice-difference',
   'courier-fees',
   'credited-to-stores',
 ] as const;
@@ -167,6 +221,8 @@ export type BridgeRow = (typeof BRIDGE_ROWS)[number];
  * the result; a zero row is left out. `cancelledQuotes` are the quotes of the deliveries whose
  * booked courier was cancelled: that courier's price is not paid, so the row is a gain that offsets
  * the refund. It is kept apart from a courier that was changed for a dearer or cheaper one.
+ * `invoice-difference` is what confirmed invoices changed: the price expected less the one billed,
+ * and their other charges. A billed fee is in `courier-fees`.
  */
 export function resultBridge(
   figures: DeliveryFigures,
@@ -176,8 +232,9 @@ export function resultBridge(
     margin: figures.price - figures.quoted,
     'free-delivery': -figures.freeDelivery,
     refunded: -figures.refunded,
-    'courier-changed': figures.quoted - figures.courierPrice - cancelledQuotes,
+    'courier-changed': figures.quoted - figures.courierEstimate - cancelledQuotes,
     'courier-cancelled': cancelledQuotes,
+    'invoice-difference': figures.courierEstimate - figures.courierPrice - figures.invoiceOther,
     'courier-fees': -figures.fees,
     'credited-to-stores': -figures.creditedByMistake,
   };
@@ -192,7 +249,8 @@ export interface DeliveryRoute {
   readonly bookedFleet: string | null;
   readonly quotedFleet: string | null;
   readonly deliveryState: string | null;
-  readonly deliveryMethod: string;
+  /** Null for a charge that belongs to no known delivery. */
+  readonly deliveryMethod: string | null;
 }
 
 /** The fleet a delivery counts under: the one booked last, else the one quoted. */
@@ -287,8 +345,10 @@ export interface DeliveryLoss {
   readonly refunded: bigint;
   readonly buyerPaid: bigint;
   readonly quoted: bigint;
+  readonly courierEstimate: bigint;
   readonly courierPrice: bigint;
   readonly fees: bigint;
+  readonly invoiceOther: bigint;
   readonly courierCost: bigint;
   readonly creditedByMistake: bigint;
   readonly result: bigint;
@@ -298,6 +358,7 @@ export const LOSS_REASONS = [
   'free-delivery',
   'refunded',
   'courier-changed',
+  'invoice-difference',
   'courier-fees',
   'credited-to-stores',
   'price-below-quote',
@@ -313,7 +374,8 @@ export function lossReasons(loss: DeliveryLoss): LossReason[] {
   const amounts: Record<LossReason, bigint> = {
     'free-delivery': loss.freeDelivery,
     refunded: loss.refunded,
-    'courier-changed': loss.courierPrice - loss.quoted,
+    'courier-changed': loss.courierEstimate - loss.quoted,
+    'invoice-difference': loss.courierPrice - loss.courierEstimate + loss.invoiceOther,
     'courier-fees': loss.fees,
     'credited-to-stores': loss.creditedByMistake,
     'price-below-quote': loss.quoted - loss.price,

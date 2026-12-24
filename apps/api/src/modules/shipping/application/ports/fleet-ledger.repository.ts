@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Money, Temporal } from '@mondapac/shared-kernel';
 import type { FleetCode } from '../../domain/fleet';
+import type { ReportedFee } from '../../domain/courier-invoice-cost';
 import type { FleetFeeReason } from '../../domain/fleet-fee';
 
 /** A fee a fleet charged the platform, as stored. */
@@ -64,8 +65,8 @@ export interface FleetLedgerRepository {
   feesTotalOf(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<Money | null>;
 
   /**
-   * The fallback bookings and the summed fleet fees of some seller orders (at most 100), in two
-   * reads. A seller order without either is absent from its map.
+   * The fallback bookings and the fleet fees of some seller orders (at most 100), summed and by
+   * fleet and reason, in two reads. A seller order without one is absent from its map.
    */
   costsOf(
     market: MarketContext,
@@ -73,6 +74,7 @@ export interface FleetLedgerRepository {
   ): Promise<{
     readonly fallbacks: ReadonlyMap<Id<'SellerOrder'>, DeliveryFallbackRecord>;
     readonly fees: ReadonlyMap<Id<'SellerOrder'>, Money>;
+    readonly feesByReason: ReadonlyMap<Id<'SellerOrder'>, readonly ReportedFee[]>;
   }>;
 }
 

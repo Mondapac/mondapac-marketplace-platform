@@ -155,11 +155,12 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
     included: a gross margin before tax, not a profit.
   - Courier price = the booked price of a fallback (also when cheaper), else the quote; 0 when the
     courier was cancelled and the part is closed, so its fees are the cost.
-- **`cost_status`**: `estimate` (the only one with a cost and a result), `unknown` (a fallback price
+- **`cost_status`**: `estimate` (has a cost and a result), `unknown` (a fallback price
   nobody could read, or a fleet that never answered a booking or a cancel), `waiting` (no courier
   yet, or the last one cancelled on an open part), `not-counted` (closed before a courier was booked,
   also with only a partial refund: there was no delivery), `not-recorded` (older than quotes).
-  Without a cost the three figures are NULL, never 0. `confirmed` comes with the invoices (PR 3.3).
+  Without a cost the figures are NULL, never 0. Since PR 3.3 also `confirmed`, with a cost and a
+  result too (see "The confirmed cost" below).
 - Two points where this is more exact than the list: shipping's live booking wins over ordering's
   note of a problem (a rebooked order has a courier again), and it proves a booking ordering failed
   to note.
@@ -203,12 +204,12 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   per Market day, the bridge, the breakdowns (courier, state, method, the ten stores with the highest
   cost and the others together), free delivery by reason and the ten biggest losses. Amounts are
   strings of minor units, GST included.
-- **Only `estimate` rows are in an amount.** The others are counted in `notInResult` (`waiting`,
+- **Only `confirmed` and `estimate` rows are in an amount.** The others are counted in `notInResult` (`waiting`,
   `unknown`, `notRecorded`, `notCounted`), never as zero.
 - **The bridge** adds up to the result exactly; a zero row is left out: `margin` (price - quote),
   `free-delivery`, `refunded`, `courier-changed` (booked price against the quote), `courier-cancelled`
   (the quote of a booked courier that was cancelled: a gain that offsets the refund), `courier-fees`,
-  `credited-to-stores`. PR 3.3 adds the invoice difference.
+  `credited-to-stores`. PR 3.3 adds `invoice-difference`.
 - **Courier** of a row: the fleet booked last, else the quoted one. `key: null` = not known.
 - **Loss reasons**: what took money off, the largest amount first; `price-below-quote` when the buyer's
   price did not cover the quote.
@@ -228,6 +229,43 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   loss (FE-20261224-delivery-report-loss-alert), amounts without GST
   (FE-20261224-delivery-report-without-gst), the result in the dashboard's net revenue
   (FE-20261224-delivery-report-net-revenue).
+
+### Delivery cost report: the confirmed cost (PR 3.3)
+
+- **What a confirmed courier invoice changes.** Shipping's `deliveryReportCosts` answers `invoiced`
+  for a delivery: the trip billed by its last courier (`price`), whether that courier billed a cancel
+  (`cancelBilled`), the other counted charges (`other`: adjustments, money given back, the trip of a
+  courier that was replaced) and the charges in dispute. Only lines with `counts = true` are a cost;
+  how they add up is `courier-invoice-cost.ts` in shipping.
+- **Fees are never added twice.** `fees` is what the fleet reported (`fleet_fees`) until a confirmed
+  invoice counts a charge of the same fleet and reason (waiting, return, cancel, other); then it is
+  the billed amount. A disputed charge replaces nothing. The match is by seller order, fleet and
+  reason, because a reported fee does not name its booking (FE-20261224-fleet-fee-booking).
+- **`confirmed`**: the trip is billed, or the courier is gone, the part is closed and its cancel is
+  billed. The billed price replaces the estimate, also where the cost was `unknown`. Other charges
+  are added to an estimate too, which stays an estimate until the trip is billed. `waiting`,
+  `not-counted` and `not-recorded` do not change.
+- **Columns**: `courier_estimate_amount` (what was expected, kept so the difference can be shown),
+  `courier_price_amount` (what counts), `invoice_other_amount` (signed), `disputed_charges` and
+  `disputed_amount` (any status). `cost = courier_price + fees + invoice_other`.
+- **Report**: `courier-changed` now compares the quote with the estimate, and the new row and loss
+  reason `invoice-difference` holds the billed price against the estimate and the other charges; a
+  billed fee is in `courier-fees`. `totals` has `confirmedDeliveries`, `estimatedDeliveries` and
+  `otherInvoiceCharges`; the export has the same columns and two for what is billed, not counted.
+- **Billed, not counted** (`billedNotCounted`): charges in dispute, left out of every amount. One for
+  a delivery counts on the day that order was paid. One for a delivery the platform does not know
+  counts on the day of its invoice (`reporting.courier_invoices.unplaced_*`); the export by store
+  gives those a row of their own, "No known delivery". A charge that was closed is in neither.
+- **Worker**: `reporting.record-courier-invoice` takes shipping's three invoice events (confirmed,
+  voided, dispute settled), records the invoice and asks for its deliveries. An invoice can bill
+  thousands of deliveries, more than a handler's 20 s, so the job `reporting.sync-courier-invoices`
+  (every minute and at worker start, 20 pages of 100 or 60 s a run) reads them again page by page
+  with a cursor on the invoice row. A later event starts the invoice again; a run that was already
+  going cannot move the new cursor. So the figures follow a Confirm or a Void within a minute or two
+  (FE-20261224-delivery-report-invoice-sync-note).
+- **Void** returns each delivery to its estimate: the same read, with no charge left.
+- **Reconcile**: shipping's change list also names the deliveries of invoices confirmed, voided or
+  settled in the seven days, and the invoices themselves are recorded again.
 
 ## Event worker and nightly reconcile (PR 10b)
 

@@ -63,10 +63,19 @@ import {
   type CommissionPayoutsReportingFacade,
 } from '../commission-payouts';
 import { DeliveryCostRecorder } from './application/delivery-cost-recorder';
+import type { CourierInvoicesDependencies } from './application/courier-invoices-sync';
 import type {
   DeliveryBackfillDependencies,
   DeliveryCostsDependencies,
 } from './application/delivery-costs-sync';
+import {
+  COURIER_INVOICE_SOURCES,
+  type CourierInvoiceSources,
+} from './application/ports/courier-invoice-sources';
+import {
+  COURIER_INVOICE_STORE,
+  type CourierInvoiceStore,
+} from './application/ports/courier-invoice-store';
 import {
   DELIVERY_COST_SOURCES,
   type DeliveryCostSources,
@@ -76,10 +85,15 @@ import {
   type DeliveryCostStore,
 } from './application/ports/delivery-cost-store';
 import { BackfillDeliveryCosts } from './application/use-cases/backfill-delivery-costs.use-case';
+import { RecordCourierInvoice } from './application/use-cases/record-courier-invoice.use-case';
+import { SyncCourierInvoices } from './application/use-cases/sync-courier-invoices.use-case';
 import { ReconcileDeliveryCosts } from './application/use-cases/reconcile-delivery-costs.use-case';
 import { RecordDeliveryCosts } from './application/use-cases/record-delivery-costs.use-case';
+import { FacadeCourierInvoiceSources } from './infrastructure/facade-courier-invoice-sources';
 import { FacadeDeliveryCostSources } from './infrastructure/facade-delivery-cost-sources';
 import { backfillDeliveryCostsJob } from './presentation/jobs/backfill-delivery-costs.job';
+import { syncCourierInvoicesJob } from './presentation/jobs/sync-courier-invoices.job';
+import { courierInvoicesSubscriptions } from './presentation/subscribers/courier-invoices.subscriptions';
 import { reconcileDeliveryCostsJob } from './presentation/jobs/reconcile-delivery-costs.job';
 import { deliveryCostsSubscriptions } from './presentation/subscribers/delivery-costs.subscriptions';
 import {
@@ -166,6 +180,7 @@ const REPORT_FACTS_DEPENDENCIES = Symbol('REPORT_FACTS_DEPENDENCIES');
 const ADMIN_KPI_DEPENDENCIES = Symbol('ADMIN_KPI_DEPENDENCIES');
 const LEDGER_FACTS_DEPENDENCIES = Symbol('LEDGER_FACTS_DEPENDENCIES');
 const DELIVERY_COSTS_DEPENDENCIES = Symbol('DELIVERY_COSTS_DEPENDENCIES');
+const COURIER_INVOICES_DEPENDENCIES = Symbol('COURIER_INVOICES_DEPENDENCIES');
 const DELIVERY_REPORT_DEPENDENCIES = Symbol('DELIVERY_REPORT_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
@@ -444,10 +459,32 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         progress,
       }),
     },
-    ...[RecordDeliveryCosts, ReconcileDeliveryCosts].map((type) => ({
-      provide: type,
+    {
+      provide: RecordDeliveryCosts,
       inject: [USE_CASE_GATE, DELIVERY_COSTS_DEPENDENCIES],
-      useFactory: (gate: UseCaseGate, deps: DeliveryCostsDependencies) => new type(gate, deps),
+      useFactory: (gate: UseCaseGate, deps: DeliveryCostsDependencies) =>
+        new RecordDeliveryCosts(gate, deps),
+    },
+    // What confirmed courier invoices say those deliveries cost (PR 3.3).
+    {
+      provide: COURIER_INVOICE_SOURCES,
+      inject: [SHIPPING_REPORTING_FACADE],
+      useFactory: (shipping: ShippingReportingFacade): CourierInvoiceSources =>
+        new FacadeCourierInvoiceSources(shipping),
+    },
+    {
+      provide: COURIER_INVOICES_DEPENDENCIES,
+      inject: [DELIVERY_COSTS_DEPENDENCIES, COURIER_INVOICE_SOURCES, COURIER_INVOICE_STORE],
+      useFactory: (
+        deps: DeliveryCostsDependencies,
+        invoiceSources: CourierInvoiceSources,
+        invoiceStore: CourierInvoiceStore,
+      ): CourierInvoicesDependencies => ({ ...deps, invoiceSources, invoiceStore }),
+    },
+    ...[RecordCourierInvoice, SyncCourierInvoices, ReconcileDeliveryCosts].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, COURIER_INVOICES_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: CourierInvoicesDependencies) => new type(gate, deps),
     })),
     {
       provide: BackfillDeliveryCosts,
@@ -712,15 +749,17 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     },
     registerSubscriptionsFrom(
       'reporting',
-      [RecordReportFacts, RecordLedgerFacts, RecordDeliveryCosts],
+      [RecordReportFacts, RecordLedgerFacts, RecordDeliveryCosts, RecordCourierInvoice],
       (
         record: RecordReportFacts,
         ledger: RecordLedgerFacts,
         deliveryCosts: RecordDeliveryCosts,
+        courierInvoices: RecordCourierInvoice,
       ) => [
         ...reportFactsSubscriptions(record),
         ...ledgerFactsSubscriptions(ledger),
         ...deliveryCostsSubscriptions(deliveryCosts),
+        ...courierInvoicesSubscriptions(courierInvoices),
       ],
     ),
     registerJobsFrom(
@@ -734,6 +773,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         SnapshotAbandonedCarts,
         ReconcileDeliveryCosts,
         BackfillDeliveryCosts,
+        SyncCourierInvoices,
       ],
       (
         reconcile: ReconcileReportFacts,
@@ -744,6 +784,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         abandoned: SnapshotAbandonedCarts,
         reconcileDeliveries: ReconcileDeliveryCosts,
         backfillDeliveries: BackfillDeliveryCosts,
+        syncInvoices: SyncCourierInvoices,
       ) => [
         reconcileReportFactsJob(reconcile),
         backfillHistoryJob(backfill),
@@ -753,6 +794,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         snapshotAbandonedCartsJob(abandoned),
         reconcileDeliveryCostsJob(reconcileDeliveries),
         backfillDeliveryCostsJob(backfillDeliveries),
+        syncCourierInvoicesJob(syncInvoices),
       ],
     ),
   ],

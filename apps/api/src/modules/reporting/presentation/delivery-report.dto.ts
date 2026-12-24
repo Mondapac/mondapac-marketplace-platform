@@ -41,7 +41,8 @@ export class DeliveryRowFiguresBody {
   @ApiProperty() deliveries!: number;
   @ApiProperty({ description: 'After free delivery and refunds.' }) buyersPaid!: string;
   @ApiProperty() freeDelivery!: string;
-  @ApiProperty({ description: 'Courier prices and fees.' }) courierCost!: string;
+  @ApiProperty({ description: 'Courier prices, fees and other invoice charges.' })
+  courierCost!: string;
   @ApiProperty({ type: String, nullable: true, description: 'Null with no delivery.' })
   averageCost!: string | null;
   @ApiProperty({ description: 'Negative when Mondapac lost money.' }) result!: string;
@@ -51,8 +52,17 @@ export class DeliveryTotalsBody extends DeliveryRowFiguresBody {
   @ApiProperty({ description: 'The delivery price before free delivery and refunds.' })
   price!: string;
   @ApiProperty() refunded!: string;
-  @ApiProperty() courierPrice!: string;
+  @ApiProperty({ description: 'Billed on a confirmed courier invoice, else the estimate.' })
+  courierPrice!: string;
   @ApiProperty({ description: 'Waiting, return and cancel fees.' }) fees!: string;
+  @ApiProperty({
+    description: 'Adjustments and a replaced courier on confirmed invoices; negative: money back.',
+  })
+  otherInvoiceCharges!: string;
+  @ApiProperty({ description: 'Deliveries whose cost a confirmed courier invoice settles.' })
+  confirmedDeliveries!: number;
+  @ApiProperty({ description: 'The other deliveries: their cost is an estimate.' })
+  estimatedDeliveries!: number;
   @ApiProperty({ description: 'Delivery money old orders credited to stores by mistake.' })
   creditedByMistake!: string;
   @ApiProperty({ description: 'Deliveries with a delivery discount.' }) freeDeliveries!: number;
@@ -75,6 +85,11 @@ export class DeliveriesNotInResultBody {
   notRecorded!: number;
   @ApiProperty({ description: 'Closed before a courier was booked: there was no delivery.' })
   notCounted!: number;
+}
+
+export class BilledNotCountedBody {
+  @ApiProperty({ description: 'How many charges are in dispute.' }) charges!: number;
+  @ApiProperty() amount!: string;
 }
 
 export class DeliveryHistoryBody {
@@ -173,6 +188,13 @@ export class DeliveryReportBody {
   @ApiProperty({ type: DeliveryChangesBody }) changes!: DeliveryChangesBody;
   @ApiProperty({ type: DeliveriesNotInResultBody, description: 'Left out of every amount.' })
   notInResult!: DeliveriesNotInResultBody;
+  @ApiProperty({
+    type: BilledNotCountedBody,
+    description:
+      'Charges in dispute on confirmed courier invoices, left out of every amount. One that belongs ' +
+      'to no known delivery counts on the day of its invoice.',
+  })
+  billedNotCounted!: BilledNotCountedBody;
   @ApiProperty({ type: DeliveryHistoryBody }) history!: DeliveryHistoryBody;
   @ApiProperty({ type: [DeliveryDayBody], description: 'One per Market day, oldest first.' })
   daily!: DeliveryDayBody[];
@@ -207,7 +229,7 @@ const breakdown = (rows: readonly BreakdownRow<string | null>[]): DeliveryBreakd
 
 export function deliveryReportBody(answer: DeliveryReportAnswer): DeliveryReportBody {
   const { period, summary, otherStores } = answer;
-  const { figures, notInResult } = summary.tally;
+  const { figures, confirmed, notInResult, billedNotCounted } = summary.tally;
   const { changes, history } = summary;
   return {
     generatedAt: answer.generatedAt.toString(),
@@ -224,6 +246,9 @@ export function deliveryReportBody(answer: DeliveryReportAnswer): DeliveryReport
       refunded: figures.refunded.toString(),
       courierPrice: figures.courierPrice.toString(),
       fees: figures.fees.toString(),
+      otherInvoiceCharges: figures.invoiceOther.toString(),
+      confirmedDeliveries: confirmed,
+      estimatedDeliveries: figures.deliveries - confirmed,
       creditedByMistake: figures.creditedByMistake.toString(),
       freeDeliveries: summary.freeDeliveries,
       resultWithoutFreeDelivery: summary.resultWithoutFreeDelivery.toString(),
@@ -236,6 +261,10 @@ export function deliveryReportBody(answer: DeliveryReportAnswer): DeliveryReport
       freeDelivery: change(changes.freeDelivery),
     },
     notInResult: { ...notInResult },
+    billedNotCounted: {
+      charges: billedNotCounted.charges,
+      amount: billedNotCounted.amount.toString(),
+    },
     history: { finished: history.finished, completeFrom: history.completeFrom },
     daily: answer.days.map(({ day, tally }) => ({
       day,

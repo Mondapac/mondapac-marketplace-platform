@@ -1,6 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { FreeDeliveryReason } from '../../domain/delivery-cost';
-import type { DeliveryGroup, DeliveryLoss, DeliveryRoute } from '../../domain/delivery-report';
+import type {
+  DeliveryGroup,
+  DeliveryLoss,
+  DeliveryRoute,
+  UnplacedCharges,
+} from '../../domain/delivery-report';
 import type { MarketDay } from '../../domain/facts';
 import type { DayRange } from '../../domain/period';
 
@@ -38,6 +43,8 @@ export interface DeliveryReportReader {
   freeDelivery(market: MarketContext, scope: DeliveryScope): Promise<readonly FreeDeliveryGroup[]>;
   /** The quotes of the deliveries in the result whose booked courier was cancelled. */
   cancelledQuotes(market: MarketContext, scope: DeliveryScope): Promise<bigint>;
+  /** The disputed charges for no known delivery, on the days of their invoices. */
+  unplacedCharges(market: MarketContext, scope: DeliveryScope): Promise<readonly UnplacedCharges[]>;
   /** The deliveries with a result below zero, the largest loss first. */
   biggestLosses(
     market: MarketContext,

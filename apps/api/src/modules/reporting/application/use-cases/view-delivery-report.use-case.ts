@@ -19,6 +19,7 @@ import {
   storeBreakdown,
   tallyBy,
   tallyOf,
+  unplacedGroup,
   type BreakdownRow,
   type BridgeRow,
   type DeliveryFigures,
@@ -66,7 +67,7 @@ export interface DeliveryReportAnswer extends DeliveryPeriod {
   readonly bridge: readonly { readonly row: BridgeRow; readonly amount: bigint }[];
   readonly byCourier: readonly BreakdownRow<string | null>[];
   readonly byState: readonly BreakdownRow<string | null>[];
-  readonly byMethod: readonly BreakdownRow<string>[];
+  readonly byMethod: readonly BreakdownRow<string | null>[];
   readonly topStores: readonly NamedStoreRow[];
   readonly otherStores: { readonly stores: number; readonly figures: DeliveryFigures } | null;
   readonly freeDelivery: readonly FreeDeliveryRow[];
@@ -107,9 +108,10 @@ export class ViewDeliveryReport extends UseCase<KpiInput, DeliveryReportAnswer, 
       context,
       input,
       async (current, previous, zone) => {
-        const [days, before, routes, stores, free, cancelled, losses, backfill] = await Promise.all(
-          [
+        const [paid, unplaced, before, routes, stores, free, cancelled, losses, backfill] =
+          await Promise.all([
             reader.byDay(market, current),
+            reader.unplacedCharges(market, current),
             reader.totals(market, previous),
             reader.byRoute(market, current),
             reader.byStore(market, current),
@@ -117,8 +119,11 @@ export class ViewDeliveryReport extends UseCase<KpiInput, DeliveryReportAnswer, 
             reader.cancelledQuotes(market, current),
             reader.biggestLosses(market, current, BIGGEST_LOSSES),
             reader.backfill(market),
-          ],
-        );
+          ]);
+        const days = [
+          ...paid,
+          ...unplaced.map(({ issuedOn, billed }) => unplacedGroup(issuedOn, billed)),
+        ];
         const tally = tallyOf(days);
         const freeDelivery = freeDeliveryRows(free);
         const routeRows = <K extends string | null>(keyOf: (key: (typeof routes)[0]['key']) => K) =>

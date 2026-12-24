@@ -17,6 +17,8 @@ import {
   storeBreakdown,
   tallyBy,
   tallyOf,
+  unplacedGroup,
+  type BilledCharges,
   type DeliveryFigures,
   type DeliveryGroup,
   type DeliveryLoss,
@@ -36,7 +38,15 @@ const figures = (
   deliveries: number,
   over: Partial<
     Record<
-      'price' | 'freeDelivery' | 'refunded' | 'quoted' | 'courierPrice' | 'fees' | 'credited',
+      | 'price'
+      | 'freeDelivery'
+      | 'refunded'
+      | 'quoted'
+      | 'courierEstimate'
+      | 'courierPrice'
+      | 'fees'
+      | 'invoiceOther'
+      | 'credited',
       bigint
     >
   > = {},
@@ -45,11 +55,14 @@ const figures = (
   const freeDelivery = over.freeDelivery ?? 0n;
   const refunded = over.refunded ?? 0n;
   const quoted = over.quoted ?? 1000n;
-  const courierPrice = over.courierPrice ?? quoted;
+  // Without an invoice the price that counts is the estimate.
+  const courierPrice = over.courierPrice ?? over.courierEstimate ?? quoted;
+  const courierEstimate = over.courierEstimate ?? courierPrice;
+  const invoiceOther = over.invoiceOther ?? 0n;
   const fees = over.fees ?? 0n;
   const creditedByMistake = over.credited ?? 0n;
   const buyersPaid = price - freeDelivery - refunded;
-  const courierCost = courierPrice + fees;
+  const courierCost = courierPrice + fees + invoiceOther;
   return {
     deliveries,
     price,
@@ -57,27 +70,31 @@ const figures = (
     refunded,
     buyersPaid,
     quoted,
+    courierEstimate,
     courierPrice,
     fees,
+    invoiceOther,
     courierCost,
     creditedByMistake,
     result: buyersPaid - courierCost - creditedByMistake,
   };
 };
+const NONE: BilledCharges = { charges: 0, amount: 0n };
 const group = <K>(
   key: K,
   value: DeliveryFigures,
   status: DeliveryCostStatus = 'estimate',
-): DeliveryGroup<K> => ({ key, status, figures: value });
+  disputed: BilledCharges = NONE,
+): DeliveryGroup<K> => ({ key, status, figures: value, disputed });
 const day = (text: string) => text as MarketDay;
 const seller = (n: number) =>
   `0190c000-0000-7000-8000-${String(n).padStart(12, '0')}` as Id<'Seller'>;
 const COUNTS = { waiting: 0, unknown: 0, notRecorded: 0, notCounted: 0 };
 
 describe('the delivery cost report', () => {
-  it('adds up estimates only and counts the rest by why they are left out', () => {
+  it('adds up told costs only and counts the rest by why they are left out', () => {
     const tally = tallyOf([
-      group(null, figures(3)),
+      group(null, figures(3), 'confirmed'),
       group(null, figures(2, { freeDelivery: 1200n })),
       // The stored price of a delivery without a cost must not reach a figure.
       group(null, figures(4), 'waiting'),
@@ -87,10 +104,28 @@ describe('the delivery cost report', () => {
     ]);
     expect(tally).toEqual({
       figures: addFigures(figures(3), figures(2, { freeDelivery: 1200n })),
+      confirmed: 3,
       notInResult: { waiting: 4, unknown: 1, notRecorded: 5, notCounted: 6 },
+      billedNotCounted: NONE,
     });
     expect(tally.figures).toMatchObject({ deliveries: 5, buyersPaid: 1200n, result: -800n });
-    expect(tallyOf([])).toEqual({ figures: NO_FIGURES, notInResult: COUNTS });
+    expect(tallyOf([])).toEqual({
+      figures: NO_FIGURES,
+      confirmed: 0,
+      notInResult: COUNTS,
+      billedNotCounted: NONE,
+    });
+  });
+
+  it('keeps the charges in dispute beside the figures, of any delivery and of none', () => {
+    const tally = tallyOf([
+      group(null, figures(1), 'confirmed', { charges: 1, amount: 500n }),
+      group(null, figures(1), 'unknown', { charges: 2, amount: 900n }),
+      unplacedGroup(null, { charges: 1, amount: -100n }),
+    ]);
+    expect(tally.billedNotCounted).toEqual({ charges: 4, amount: 1300n });
+    expect(tally.figures).toEqual(figures(1));
+    expect(tally.notInResult).toEqual({ ...COUNTS, unknown: 1 });
   });
 
   it('fills every Market day of the range, oldest first', () => {
@@ -121,7 +156,9 @@ describe('the delivery cost report', () => {
       freeDelivery: 3_000n,
       refunded: 900n,
       quoted: 8_000n,
-      courierPrice: 7_500n,
+      courierEstimate: 7_500n,
+      courierPrice: 7_900n,
+      invoiceOther: -50n,
       fees: 200n,
       credited: 100n,
     });
@@ -133,6 +170,8 @@ describe('the delivery cost report', () => {
       { row: 'refunded', amount: -900n },
       { row: 'courier-changed', amount: -200n },
       { row: 'courier-cancelled', amount: 700n },
+      // Billed 400 more than expected, 50 given back.
+      { row: 'invoice-difference', amount: -350n },
       { row: 'courier-fees', amount: -200n },
       { row: 'credited-to-stores', amount: -100n },
     ]);
@@ -222,6 +261,10 @@ describe('the delivery cost report', () => {
       [{ refunded: 1200n, fees: 50n }, ['refunded', 'courier-fees']],
       [{ credited: 1200n }, ['credited-to-stores']],
       [{ price: 800n }, ['price-below-quote']],
+      [
+        { courierEstimate: 1100n, courierPrice: 1500n, invoiceOther: 200n },
+        ['invoice-difference', 'courier-changed'],
+      ],
       // A cheaper courier is a gain, never a reason.
       [{ freeDelivery: 1200n, courierPrice: 900n }, ['free-delivery']],
     ] as const)('of %j are %j, the largest first', (over, expected) => {
@@ -259,6 +302,7 @@ describe('the rows of the delivery cost export', () => {
   const cells = (value: DeliveryFigures, currency = 'JPY') => [
     currency,
     value.deliveries,
+    0,
     ...[
       value.price,
       value.freeDelivery,
@@ -266,6 +310,7 @@ describe('the rows of the delivery cost export', () => {
       value.buyersPaid,
       value.courierPrice,
       value.fees,
+      value.invoiceOther,
       value.courierCost,
       value.creditedByMistake,
       value.result,
@@ -296,8 +341,8 @@ describe('the rows of the delivery cost export', () => {
       expect(rows[breakdown]).toHaveLength(1);
       expect(rows[breakdown][0]).toHaveLength(deliveryExportHeader(breakdown).length);
     }
-    expect(rows.day[0]).toEqual(['2026-12-01', ...cells(NO_FIGURES), 0, 0, 0, 0]);
-    expect(rows.courier[0]?.slice(0, 12)).toEqual(['uber_direct', ...cells(free)]);
+    expect(rows.day[0]).toEqual(['2026-12-01', ...cells(NO_FIGURES), 0, 0, 0, 0, 0, 0]);
+    expect(rows.courier[0]?.slice(0, 14)).toEqual(['uber_direct', ...cells(free)]);
     expect(rows.state[0]?.[0]).toBe('Unknown');
     expect(rows.method[0]?.[0]).toBe('Same day');
   });
@@ -310,8 +355,25 @@ describe('the rows of the delivery cost export', () => {
     ]);
     const named = withStoreNames(rows, new Map([[seller(2), 'Saffron House']]));
     expect(named).toEqual([
-      [seller(2), 'Saffron House', ...cells(free), 0, 0, 0, 3],
-      [seller(1), '', ...cells(NO_FIGURES), 1, 0, 0, 0],
+      [seller(2), 'Saffron House', ...cells(free), 0, 0, 0, 3, 0, 0],
+      [seller(1), '', ...cells(NO_FIGURES), 1, 0, 0, 0, 0, 0],
     ]);
+  });
+
+  it('gives the charges of no known delivery a row of their own', () => {
+    const billed = { charges: 2, amount: 700n };
+    const tail = [...cells(NO_FIGURES), 0, 0, 0, 0, 2, 700];
+    const rows = deliveryStoreRows('JPY', [
+      group(seller(1), figures(1), 'waiting'),
+      unplacedGroup(null, billed),
+    ]);
+    expect(withStoreNames(rows, new Map()).at(-1)).toEqual(['', 'No known delivery', ...tail]);
+    const route = unplacedGroup<DeliveryRoute>(
+      { bookedFleet: 'zoom2u', quotedFleet: null, deliveryState: null, deliveryMethod: null },
+      billed,
+    );
+    expect(deliveryRouteRows('courier', 'JPY', [route])).toEqual([['zoom2u', ...tail]]);
+    expect(deliveryRouteRows('state', 'JPY', [route])).toEqual([['Unknown', ...tail]]);
+    expect(deliveryRouteRows('method', 'JPY', [route])).toEqual([['Unknown', ...tail]]);
   });
 });

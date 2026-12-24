@@ -33,12 +33,14 @@ const LABELS: Readonly<Record<DeliveryBreakdown, readonly string[]>> = {
 const FIGURES: readonly string[] = [
   'Currency',
   'Deliveries',
+  'Deliveries with a confirmed cost',
   'Delivery price (minor units)',
   'Free delivery (minor units)',
   'Refunded (minor units)',
   'Buyers paid (minor units)',
   'Courier price (minor units)',
   'Courier fees (minor units)',
+  'Other invoice charges (minor units)',
   'Courier cost (minor units)',
   'Credited to stores by mistake (minor units)',
   'Delivery result (minor units)',
@@ -46,6 +48,8 @@ const FIGURES: readonly string[] = [
   'Unknown cost',
   'No courier price recorded',
   'Not counted',
+  'Billed charges not counted',
+  'Billed, not counted (minor units)',
 ];
 
 export const deliveryExportHeader = (breakdown: DeliveryBreakdown): readonly string[] => [
@@ -62,16 +66,21 @@ const METHOD_LABELS: Readonly<Record<string, string>> = {
   scheduled: 'Scheduled',
 };
 
-function figureCells({ figures, notInResult }: DeliveryTally, currency: string): DailyExportCell[] {
+function figureCells(
+  { figures, confirmed, notInResult, billedNotCounted }: DeliveryTally,
+  currency: string,
+): DailyExportCell[] {
   return [
     currency,
     figures.deliveries,
+    confirmed,
     moneyCell(figures.price),
     moneyCell(figures.freeDelivery),
     moneyCell(figures.refunded),
     moneyCell(figures.buyersPaid),
     moneyCell(figures.courierPrice),
     moneyCell(figures.fees),
+    moneyCell(figures.invoiceOther),
     moneyCell(figures.courierCost),
     moneyCell(figures.creditedByMistake),
     moneyCell(figures.result),
@@ -79,6 +88,8 @@ function figureCells({ figures, notInResult }: DeliveryTally, currency: string):
     notInResult.unknown,
     notInResult.notRecorded,
     notInResult.notCounted,
+    billedNotCounted.charges,
+    moneyCell(billedNotCounted.amount),
   ];
 }
 
@@ -95,7 +106,8 @@ const ROUTE_LABELS: Readonly<
 > = {
   courier: (route) => courierOf(route) ?? UNKNOWN_LABEL,
   state: (route) => route.deliveryState ?? UNKNOWN_LABEL,
-  method: (route) => METHOD_LABELS[route.deliveryMethod] ?? route.deliveryMethod,
+  method: ({ deliveryMethod: method }) =>
+    method === null ? UNKNOWN_LABEL : (METHOD_LABELS[method] ?? method),
 };
 
 export const deliveryRouteRows = (
@@ -108,14 +120,20 @@ export const deliveryRouteRows = (
     ...figureCells(tally, currency),
   ]);
 
-/** Every store with a delivery in the range, its name still empty ({@link withStoreNames}). */
+/** The name of the store row that holds the charges for deliveries the platform does not know. */
+export const NO_STORE_LABEL = 'No known delivery';
+
+/**
+ * Every store with a delivery in the range, its name still empty ({@link withStoreNames}), then the
+ * charges that belong to none (a null key), without a seller id.
+ */
 export const deliveryStoreRows = (
   currency: string,
-  groups: readonly DeliveryGroup<Id<'Seller'>>[],
+  groups: readonly DeliveryGroup<Id<'Seller'> | null>[],
 ): DailyExportCell[][] =>
   breakdownRows(tallyBy(groups, (seller) => seller)).map(({ key, tally }) => [
-    key,
-    '',
+    key ?? '',
+    key === null ? NO_STORE_LABEL : '',
     ...figureCells(tally, currency),
   ]);
 
@@ -124,4 +142,8 @@ export const withStoreNames = (
   rows: readonly (readonly DailyExportCell[])[],
   names: ReadonlyMap<string, string>,
 ): DailyExportCell[][] =>
-  rows.map(([sellerId = '', , ...rest]) => [sellerId, names.get(String(sellerId)) ?? '', ...rest]);
+  rows.map(([sellerId = '', name = '', ...rest]) => [
+    sellerId,
+    names.get(String(sellerId)) ?? name,
+    ...rest,
+  ]);

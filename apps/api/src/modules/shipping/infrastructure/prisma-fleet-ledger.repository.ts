@@ -1,6 +1,8 @@
-import { money, Temporal } from '@mondapac/shared-kernel';
+import { addMoney, money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Money } from '@mondapac/shared-kernel';
+import type { ReportedFee } from '../domain/courier-invoice-cost';
 import type { FleetCode } from '../domain/fleet';
+import type { FleetFeeReason } from '../domain/fleet-fee';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
@@ -87,7 +89,7 @@ export class PrismaFleetLedgerRepository implements FleetLedgerRepository {
         where: { marketId: market.marketId, sellerOrderId: { in: ids } },
       }),
       tx.shippingFleetFee.groupBy({
-        by: ['sellerOrderId', 'currency'],
+        by: ['sellerOrderId', 'currency', 'fleet', 'reason'],
         where: { marketId: market.marketId, sellerOrderId: { in: ids } },
         _sum: { amount: true },
       }),
@@ -109,13 +111,21 @@ export class PrismaFleetLedgerRepository implements FleetLedgerRepository {
       });
     }
     const fees = new Map<Id<'SellerOrder'>, Money>();
+    const feesByReason = new Map<Id<'SellerOrder'>, readonly ReportedFee[]>();
     for (const row of feeRows) {
       const sum = row._sum.amount;
-      if (sum !== null && sum !== undefined) {
-        fees.set(row.sellerOrderId as Id<'SellerOrder'>, money(sum, row.currency));
-      }
+      if (sum === null || sum === undefined) continue;
+      const sellerOrderId = row.sellerOrderId as Id<'SellerOrder'>;
+      const amount = money(sum, row.currency);
+      const before = fees.get(sellerOrderId);
+      fees.set(sellerOrderId, before === undefined ? amount : addMoney(before, amount));
+      feesByReason.set(sellerOrderId, [
+        ...(feesByReason.get(sellerOrderId) ?? []),
+        // The CHECKs hold both to their closed lists.
+        { fleet: row.fleet as FleetCode, reason: row.reason as FleetFeeReason, amount },
+      ]);
     }
-    return { fallbacks, fees };
+    return { fallbacks, fees, feesByReason };
   }
 
   async findFallback(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {

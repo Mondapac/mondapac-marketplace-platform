@@ -7,7 +7,7 @@ import {
   type UseCaseGate,
 } from '../../../../platform/authz';
 import { REPORTING_DELIVERY_REPORT_VIEW } from '../../contracts/permissions';
-import { freeDeliveryRows, tallyOf } from '../../domain/delivery-report';
+import { freeDeliveryRows, tallyOf, unplacedGroup } from '../../domain/delivery-report';
 import type { KpiFailure, KpiInput } from '../admin-kpi-flow';
 import {
   historyOf,
@@ -56,14 +56,15 @@ export class ViewMarketplaceDeliveryCosts extends UseCase<
       context,
       input,
       async (current, previous, zone) => {
-        const [now, before, free, backfill] = await Promise.all([
+        const [now, unplaced, before, free, backfill] = await Promise.all([
           reader.totals(market, current),
+          reader.unplacedCharges(market, current),
           reader.totals(market, previous),
           reader.freeDelivery(market, current),
           reader.backfill(market),
         ]);
         return summaryOf(
-          tallyOf(now),
+          tallyOf([...now, ...unplaced.map(({ billed }) => unplacedGroup(null, billed))]),
           tallyOf(before).figures,
           freeDeliveryRows(free),
           historyOf(backfill, zone),

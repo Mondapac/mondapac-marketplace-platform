@@ -283,6 +283,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'promotions.confirm-redemptions',
       'promotions.qualify-referral-on-delivery',
       'promotions.release-cancelled-redemptions',
+      // Delivery cost report PR 3.3: reporting records what a courier invoice settled.
+      'reporting.courier-invoice-confirmed',
+      'reporting.courier-invoice-dispute-settled',
+      'reporting.courier-invoice-voided',
       // Delivery cost report PR 1.3: reporting records what each courier delivery cost.
       'reporting.delivery-cost-accepted',
       'reporting.delivery-cost-courier',
@@ -424,6 +428,11 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.record-carrier-progress',
       'reporting.delivery-cost-courier',
     ]);
+    for (const change of ['confirmed', 'dispute-settled', 'voided']) {
+      expect(subscriptions.subscribersOf(`shipping.courier-invoice-${change}.v1`)).toEqual([
+        `reporting.courier-invoice-${change}`,
+      ]);
+    }
     expect(subscriptions.subscribersOf('ordering.order-shipped.v1')).toEqual([
       'notifications.order-shipped-mail',
       'reporting.delivery-cost-shipped',

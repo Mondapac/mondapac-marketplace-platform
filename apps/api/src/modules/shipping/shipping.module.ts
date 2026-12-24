@@ -48,6 +48,11 @@ import { CARRIER_POLICY } from './application/ports/carrier-policy';
 import { CARRIER_WEBHOOK_SIGNATURE } from './application/ports/carrier-webhook-signature';
 import { DELIVERY_QUOTE_REPOSITORY } from './application/ports/delivery-quote.repository';
 import {
+  COURIER_INVOICE_REPORT_READER,
+  type CourierInvoiceReportDependencies,
+  type CourierInvoiceReportReader,
+} from './application/ports/courier-invoice-report.reader';
+import {
   DELIVERY_CHANGES_READER,
   type DeliveryChangesReader,
 } from './application/ports/delivery-changes.reader';
@@ -113,6 +118,9 @@ import { CarrierTrackingLinks } from './application/use-cases/carrier-tracking-l
 import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail.use-case';
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
 import { DeliveryCostsOf } from './application/use-cases/delivery-costs-of.use-case';
+import { CourierInvoiceDeliveriesQuery } from './application/use-cases/courier-invoice-deliveries.use-case';
+import { CourierInvoicesChangedQuery } from './application/use-cases/courier-invoices-changed.use-case';
+import { CourierInvoicesForReportQuery } from './application/use-cases/courier-invoices-for-report.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
 import { DeliveriesChangedQuery } from './application/use-cases/deliveries-changed.use-case';
 import { DeliveryReportCostsQuery } from './application/use-cases/delivery-report-costs.use-case';
@@ -229,6 +237,21 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as ShippingDependencies,
       ),
+  };
+}
+
+/** One that reads the confirmed courier invoices for reporting: the ports, and that reader. */
+function invoiceReportProvider<U>(
+  type: new (gate: UseCaseGate, deps: ShippingDependencies & CourierInvoiceReportDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, COURIER_INVOICE_REPORT_READER, ...PORTS.map(([, token]) => token)],
+    useFactory: (
+      gate: UseCaseGate,
+      invoiceReports: CourierInvoiceReportReader,
+      ...values: unknown[]
+    ) => new type(gate, { ...dependenciesOf(values), invoiceReports }),
   };
 }
 
@@ -363,7 +386,6 @@ function invoiceUseCaseProvider<U>(
       ChargeDelivery,
       RecordFleetFee,
       DeliveryRegionsQuery,
-      DeliveryReportCostsQuery,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     invoiceUseCaseProvider(ReadCourierInvoiceFile),
     invoiceUseCaseProvider(AddCourierInvoice),
@@ -375,6 +397,10 @@ function invoiceUseCaseProvider<U>(
     invoiceUseCaseProvider(ListCourierInvoiceLines),
     invoiceUseCaseProvider(ExportCourierInvoices),
     invoiceUseCaseProvider(ExportCourierInvoiceLines),
+    invoiceReportProvider(DeliveryReportCostsQuery),
+    invoiceReportProvider(CourierInvoicesForReportQuery),
+    invoiceReportProvider(CourierInvoiceDeliveriesQuery),
+    invoiceReportProvider(CourierInvoicesChangedQuery),
     registerLists('shipping', SHIPPING_LISTS),
     {
       provide: SHIPPING_FACADE,
@@ -443,12 +469,30 @@ function invoiceUseCaseProvider<U>(
     // What reporting reads: region codes and what fleets cost, never a postcode or a reference.
     {
       provide: SHIPPING_REPORTING_FACADE,
-      inject: [DeliveryRegionsQuery, DeliveryReportCostsQuery, DeliveriesChangedQuery],
+      inject: [
+        DeliveryRegionsQuery,
+        DeliveryReportCostsQuery,
+        DeliveriesChangedQuery,
+        CourierInvoicesForReportQuery,
+        CourierInvoiceDeliveriesQuery,
+        CourierInvoicesChangedQuery,
+      ],
       useFactory: (
         regions: DeliveryRegionsQuery,
         costs: DeliveryReportCostsQuery,
         changes: DeliveriesChangedQuery,
-      ) => new ShippingReportingFacadeImplementation(regions, costs, changes),
+        invoices: CourierInvoicesForReportQuery,
+        invoiceDeliveries: CourierInvoiceDeliveriesQuery,
+        invoiceChanges: CourierInvoicesChangedQuery,
+      ) =>
+        new ShippingReportingFacadeImplementation(
+          regions,
+          costs,
+          changes,
+          invoices,
+          invoiceDeliveries,
+          invoiceChanges,
+        ),
     },
   ],
   exports: [
