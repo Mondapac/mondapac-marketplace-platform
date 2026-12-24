@@ -6892,7 +6892,8 @@
         "about": "One order: what to pack, the delivery window and the customer's note. Mark it ready when it is packed.",
         "good": [
           "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
-          "Dates and times are in your store's time zone ({zone})."
+          "Dates and times are in your store's time zone ({zone}).",
+          "When the customer picks up, their order page shows your approved store address from payment until they collect it."
         ],
         "related": [
           {

@@ -117,3 +117,18 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   the panel's own answer and the audit hold it, `storeSchedulesOf` does not.
 - **Audit.** `sellers.store-status.set` and `.ended`; the message is only counted, never copied. A status
   that runs out by itself writes nothing.
+
+## The pickup address for the buyer (seller panel upgrade 0.2, 2026-12-24)
+
+Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the shop's full address.
+
+- **Read.** `SellersFacade.buyerPickupAddress(context, { sellerId, sellerOrderId })`, access
+  `sellers.buyer-pickup-address`: a signed-in customer only. It gives the operating address of the
+  seller's **approved** revision and nothing else (no phone, no legal name). A pending change shows
+  only after it is approved. It is the same decrypting read as `carrierPickup`.
+- **Audit.** One `sellers.pickup-address.read-by-buyer` row per read, naming the customer, the seller,
+  the revision and the seller order, never the address. When the row is refused nothing is returned.
+- **Who may see it.** sellers does not know orders, so the caller must first find the seller order
+  among the customer's own paid pickups. Ordering's `ViewPickupAddresses` is the only caller; its rules
+  are in `docs/design/domain/ordering.md`.
+- **Privacy.** The address may be a home. It is never in an event, a log, a mail, a cache or a model.
