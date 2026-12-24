@@ -18,8 +18,8 @@ minor units; the kind gives the direction. `market_id` and `tenant_id` are on ev
 | `refund-sale`       | debit     | yes  | refund id  | succeeded refund the seller bears (package 6a)                 |
 | `refund-shipping`   | debit     | no   | refund id  | same, for a shipping part                                      |
 | `refund-commission` | credit    | yes  | refund id  | same; carries the original `rate_bps` and the base reversed    |
-| `dispute-debit`     | debit     | no   | dispute id | not written yet: allowed by the CHECK for the disputes package |
-| `dispute-reinstate` | credit    | no   | dispute id | not written yet                                                |
+| `dispute-debit`     | debit     | no   | dispute id | an admin's dispute decision: the seller repays (package 8b)      |
+| `dispute-reinstate` | credit    | no   | dispute id | the reversal of that decision after a reinstatement            |
 
 When the platform's carrier delivers (the seller order has a frozen delivery quote), the platform pays
 the carrier, so the delivery fee is not the seller's: ordering sends `shipping` 0 and no `shipping` row

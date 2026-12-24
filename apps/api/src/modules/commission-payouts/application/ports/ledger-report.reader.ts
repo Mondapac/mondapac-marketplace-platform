@@ -1,6 +1,7 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   DeliveryCredit,
+  LedgerNetRevenueEntry,
   LedgerReportEntry,
   LedgerReportPage,
   LedgerReportWindow,
@@ -21,6 +22,11 @@ export interface LedgerReportReader {
     market: MarketContext,
     sellerOrderIds: readonly Id<'SellerOrder'>[],
   ): Promise<readonly DeliveryCredit[]>;
+  /** The `refund-sale`, `dispute-debit` and `dispute-reinstate` rows, by seller order id. */
+  netRevenueEntriesOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly LedgerNetRevenueEntry[]>;
   entriesRecorded(
     market: MarketContext,
     window: LedgerReportWindow,

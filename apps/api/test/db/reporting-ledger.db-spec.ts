@@ -5,6 +5,7 @@ import { Client } from 'pg';
 import {
   deliveryCredits,
   ledgerEntriesRecorded,
+  ledgerNetRevenueEntries,
   ledgerReportEntries,
 } from '../../src/modules/commission-payouts/application/ledger-report-flow';
 import type { CommissionPayoutsReportingFacade } from '../../src/modules/commission-payouts/contracts/commission-payouts-reporting.facade';
@@ -102,6 +103,8 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
       ledgerReportEntries: (context, request) => ledgerReportEntries(flow, context, request),
       ledgerEntriesRecorded: (context, request) => ledgerEntriesRecorded(flow, context, request),
       deliveryCredits: (context, request) => deliveryCredits(flow, context, request),
+      ledgerNetRevenueEntries: (context, request) =>
+        ledgerNetRevenueEntries(flow, context, request),
     };
     const now = () => Temporal.Now.instant();
     deps = {
@@ -241,6 +244,64 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
         { sellerOrderId: asked[1], credited: 900n, returned: 500n, currency },
       ]),
     );
+  });
+
+  it('answers the refunded sales and the dispute rows with their line and source (net revenue)', async () => {
+    const sellerId = idOf<'Seller'>();
+    const order = paidSellerOrder(sellerId);
+    const quiet = paidSellerOrder(sellerId);
+    const elsewhere = paidSellerOrder(sellerId);
+    const [refundA, refundB] = [idOf<'Refund'>(), idOf<'Refund'>()];
+    const dispute = idOf<'Dispute'>();
+    const taken = (
+      from: ReturnType<typeof paidSellerOrder>,
+      kind: 'refund-sale' | 'dispute-debit' | 'dispute-reinstate',
+      amount: bigint,
+      sourceId: Id<'Refund'> | Id<'Dispute'>,
+      inCurrency = currency,
+    ): LedgerEntry => ({
+      ...from.paid[0]!,
+      id: idOf<'LedgerEntry'>(),
+      orderLineId: kind === 'refund-sale' ? from.ids.lineId : null,
+      kind,
+      amount: money(amount, inCurrency),
+      sourceId,
+    });
+    await append(market, [
+      ...order.paid,
+      // A kind reporting's other read answers, not this one.
+      order.refund(3_000n),
+      taken(order, 'refund-sale', 3_667n, refundA),
+      taken(order, 'refund-sale', 7_333n, refundB),
+      taken(order, 'dispute-debit', 2_000n, dispute),
+      taken(order, 'dispute-reinstate', 500n, dispute),
+    ]);
+    await append(market, quiet.paid);
+    await append(other, [
+      taken(elsewhere, 'refund-sale', 700n, refundA, CURRENCIES[other.marketId]),
+    ]);
+
+    const asked = [order, quiet, elsewhere].map((item) => item.ids.sellerOrderId);
+    const read = await facade.ledgerNetRevenueEntries(system(), {
+      sellerOrderIds: [...asked, asked[0]!],
+    });
+    const base = { sellerOrderId: asked[0], currency };
+    const line = order.ids.lineId;
+    // Exactly these fields: no seller, order, rate or date.
+    expect(read).toEqual(
+      ok([
+        { ...base, kind: 'refund-sale', orderLineId: line, sourceId: refundA, amount: 3_667n },
+        { ...base, kind: 'refund-sale', orderLineId: line, sourceId: refundB, amount: 7_333n },
+        { ...base, kind: 'dispute-debit', orderLineId: null, sourceId: dispute, amount: 2_000n },
+        { ...base, kind: 'dispute-reinstate', orderLineId: null, sourceId: dispute, amount: 500n },
+      ]),
+    );
+    // Today's read is unchanged: the commission kinds and the cashback kinds only.
+    const today = await facade.ledgerReportEntries(system(), { sellerOrderIds: [asked[0]!] });
+    expect(today.ok && today.value.map((entry) => entry.kind)).toEqual([
+      'commission',
+      'refund-commission',
+    ]);
   });
 
   it('records a posting once per delivery, the refund commission and the cashback with their signs', async () => {

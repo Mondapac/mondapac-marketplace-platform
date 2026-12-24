@@ -380,6 +380,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "commission-payouts.ledger-entries-recorded", "rule": "system" },
+  { "name": "commission-payouts.ledger-net-revenue-entries", "rule": "system" },
   { "name": "commission-payouts.ledger-report-entries", "rule": "system" },
   {
     "name": "commission-payouts.list-own-disputes",
@@ -997,6 +998,7 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "ordering.open-obligations-of", "rule": "system" },
+  { "name": "ordering.order-net-revenue-facts", "rule": "system" },
   { "name": "ordering.order-notice", "rule": "system" },
   { "name": "ordering.order-payment-ref", "rule": "system" },
   {
