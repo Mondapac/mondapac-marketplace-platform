@@ -1,8 +1,10 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { storedShopSlug } from '../../domain/shop-slug';
-import type { PublishedStore } from '../../domain/published-store';
+import type { PublishedStore, StoreCertificateLabel } from '../../domain/published-store';
+import type { StoreCertificateLabels } from '../ports/store-certificate-labels';
+import type { StoreProfileLocalesPolicy } from '../ports/store-profile-locales';
 import {
   eligibleOnly,
   failClosed,
@@ -14,6 +16,20 @@ import {
 
 export interface PublishedStoreReadInput {
   readonly slug: string;
+  /**
+   * Also answer the store's certificate labels, in `locale` (a language tag) where the type has
+   * it, else in the Market's default locale. Left out by callers that do not show them (the buyer
+   * assistant), which then get no `certifications` field at all.
+   */
+  readonly certificates?: { readonly locale?: string };
+}
+
+/** The longest a store page waits for its certificate labels; after it they are "not known". */
+export const STORE_CERTIFICATES_DEADLINE_MS = 1500;
+
+export interface PublishedStoreReadDependencies extends PublishedStoresDependencies {
+  readonly localesPolicy: StoreProfileLocalesPolicy;
+  readonly storeCertificates: StoreCertificateLabels;
 }
 
 export type PublishedStoreReadFailure =
@@ -27,7 +43,9 @@ export type PublishedStoreReadFailure =
  * public fields only (AC 25). The clear columns come first; the About text is the one encrypted
  * field (sellers design 8.1) and is opened through the bounded cache of Hassan M5 (see
  * `PublishedAboutCache`), only for a store that may sell now; the logo and the banner are refs
- * (`id`, `width`, `height`) to the image route, never a URL or an object key.
+ * (`id`, `width`, `height`) to the image route, never a URL or an object key. The certificate
+ * labels are asked only for a store that may sell now; a slow or failed read of them is `null` and
+ * never takes the page down.
  */
 export class PublishedStoreRead extends UseCase<
   PublishedStoreReadInput,
@@ -41,7 +59,7 @@ export class PublishedStoreRead extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: PublishedStoresDependencies,
+    private readonly deps: PublishedStoreReadDependencies,
   ) {
     super(gate);
   }
@@ -61,10 +79,40 @@ export class PublishedStoreRead extends UseCase<
       if (eligible === undefined) return null;
       const [published] = await publishedStoresOf(this.deps, context, [eligible]);
       if (published === undefined) return null;
-      const profile = await this.deps.publishedContent.profileOf(context, eligible.sellerId);
-      return { ...published, ...profile };
+      const { certificates } = input;
+      const [profile, certifications] = await Promise.all([
+        this.deps.publishedContent.profileOf(context, eligible.sellerId),
+        certificates === undefined
+          ? undefined
+          : this.#certificatesOf(context, eligible.sellerId, certificates.locale),
+      ]);
+      const page = { ...published, ...profile };
+      return certifications === undefined ? page : { ...page, certifications };
     });
     if (!read.ok) return read;
     return read.value === null ? err({ code: 'sellers.store-not-found' }) : ok(read.value);
+  }
+
+  async #certificatesOf(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    locale: string | undefined,
+  ): Promise<readonly StoreCertificateLabel[] | null> {
+    const { defaultLocale } = this.deps.localesPolicy.locales(context.market);
+    // `fa-AF` reads `fa` before the default: locales of the texts are bare language codes (ADR-0057).
+    const locales =
+      locale === undefined ? [defaultLocale] : [locale, locale.split('-')[0]!, defaultLocale];
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), STORE_CERTIFICATES_DEADLINE_MS);
+    });
+    try {
+      return await Promise.race([
+        this.deps.storeCertificates.heldBy(context, sellerId, locales).catch(() => null),
+        late,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }

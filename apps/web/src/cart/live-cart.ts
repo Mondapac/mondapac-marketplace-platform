@@ -1,6 +1,6 @@
 import type { PhotoUrl } from '../storefront/photos.ts';
-import type { CartItem, CartSource, IncludedTaxPreview, Money } from '../storefront/types.ts';
-import { lineLimit, type Cart } from './cart.ts';
+import type { CartItem, CartSource, Money, ServerIncludedTax } from '../storefront/types.ts';
+import { cartKey, lineLimit, type Cart } from './cart.ts';
 
 /** Department slug by category id ({@link departmentsOf}); plain so the server can pass it on. */
 export type Departments = Readonly<Record<string, string>>;
@@ -46,14 +46,6 @@ export function unitOf(key: string): SellUnit | null {
     : null;
 }
 
-/**
- * The included-tax preview the live cart shows. A PLACEHOLDER, as in the sample: the cart read
- * gives no tax figure yet. Delivery is priced at checkout, so the cart shows items only.
- */
-export const LIVE_TAX_PREVIEW: IncludedTaxPreview = {
-  share: { numerator: 1, denominator: 11 },
-};
-
 /** A cart line the buyer cannot buy now: its name when known, and its line id for Remove. */
 export interface UnavailableLine {
   readonly key: string;
@@ -80,7 +72,7 @@ export interface LiveSavedItem {
 }
 
 export const EMPTY_LIVE_CART: LiveCart = {
-  source: { items: {}, sellers: {}, tax: LIVE_TAX_PREVIEW, sampleDiscounts: {} },
+  source: { items: {}, sellers: {}, tax: null, sampleDiscounts: {} },
   cart: {},
   lineIds: {},
   unavailable: [],
@@ -171,9 +163,25 @@ function itemOf(
 }
 
 /**
+ * The tax the API says the cart's prices include (`includedTax`), or null for "show none": the API
+ * could not work it out, it is an older API without the field, or the figure also covers a buyable
+ * line (`buyable` of them in the answer) that the screens set aside. Never worked out here.
+ */
+function includedTaxOf(body: Json, cart: Cart, buyable: number): ServerIncludedTax | null {
+  const amount = moneyOf(body.includedTax);
+  const shown = Object.values(cart);
+  return amount !== null &&
+    shown.length === buyable &&
+    shown.every((line) => line.unitPrice.currency === amount.currency)
+    ? { amount, cartKey: cartKey(cart) }
+    : null;
+}
+
+/**
  * The cart of a `GET /cart` body. A seller group is shown with its store name, its minimum order
  * (only when the API says the minimum applies); delivery is priced at checkout. Lines that are
- * not buyable or have no name are set aside as not available. Null for a body that is not a cart.
+ * not buyable or have no name are set aside as not available. The included tax is the API's own
+ * figure. Null for a body that is not a cart.
  */
 export function liveCartOf(
   body: unknown,
@@ -186,6 +194,7 @@ export function liveCartOf(
   const cart: Record<string, Cart[string]> = {};
   const lineIds: Record<string, string> = {};
   const unavailable: UnavailableLine[] = [];
+  let buyable = 0;
   for (const group of body.groups) {
     if (!isRecord(group) || !Array.isArray(group.lines)) continue;
     const sellerId = id(group.sellerId);
@@ -196,6 +205,7 @@ export function liveCartOf(
         : null;
     for (const line of group.lines) {
       if (!isRecord(line)) continue;
+      if (line.state === 'buyable') buyable += 1;
       const offerId = id(line.offerId);
       const variantId = id(line.variantId);
       const lineId = id(line.lineId);
@@ -224,7 +234,7 @@ export function liveCartOf(
     }
   }
   return {
-    source: { items, sellers, tax: LIVE_TAX_PREVIEW, sampleDiscounts: {} },
+    source: { items, sellers, tax: includedTaxOf(body, cart, buyable), sampleDiscounts: {} },
     cart,
     lineIds,
     unavailable,

@@ -92,8 +92,25 @@ describe.each(TEST_MARKETS)('public store reads over HTTP in market %s', (code) 
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toEqual({ ...STORE, minimumOrder: null });
     expect(calls).toEqual([
-      { route: 'read', actor: 'anonymous', market: code, input: { slug: 'kedron-halal' } },
+      {
+        route: 'read',
+        actor: 'anonymous',
+        market: code,
+        input: { slug: 'kedron-halal', certificates: {} },
+      },
     ]);
+  });
+
+  it('answers the certificate labels in the asked language, allow-listed fields only', async () => {
+    const label = { code: 'qorvane', name: 'Qorvane', description: null };
+    next.read = ok({ ...STORE, certifications: [{ ...label, certificateNumber: 'X-1' }] });
+    const held = await get('/sellers/stores/kedron-halal?locale=fa');
+    next.read = ok({ ...STORE, certifications: null });
+    const unknown = await get('/sellers/stores/kedron-halal');
+
+    expect(held.body).toEqual({ ...STORE, certifications: [label] });
+    expect(calls[0]?.input).toEqual({ slug: 'kedron-halal', certificates: { locale: 'fa' } });
+    expect(unknown.body).toEqual({ ...STORE, certifications: null });
   });
 
   it('refuses a market-less request before any use case', async () => {
@@ -113,6 +130,8 @@ describe.each(TEST_MARKETS)('public store reads over HTTP in market %s', (code) 
     ['/sellers/stores?pageSize=-1', 'pageSize'],
     ['/sellers/stores?sort=a&sort=b', 'sort'],
     ['/sellers/stores/kedron-halal?tab=about', 'tab'],
+    ['/sellers/stores/kedron-halal?locale=../x', 'locale'],
+    ['/sellers/stores/kedron-halal?locale=en&locale=fa', 'locale'],
   ])('answers 400 for %s without calling the use case', async (path, field) => {
     const response = await get(path);
 

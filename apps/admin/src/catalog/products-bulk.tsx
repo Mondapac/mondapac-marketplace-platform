@@ -15,6 +15,7 @@ import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { numberFormat } from '../shared/intl.ts';
 import {
+  definedFilters,
   DELETE_PERMISSION,
   PAUSE_PERMISSION,
   RETIRE_PERMISSION,
@@ -139,10 +140,8 @@ export function ProductsBulk({
       selector: {
         view: query.view,
         ...(query.q === '' ? {} : { q: query.q }),
-        ...(query.filters.scope === undefined ? {} : { scope: query.filters.scope }),
-        ...(query.filters.status === undefined ? {} : { status: query.filters.status }),
-        ...(query.filters.categoryId === undefined ? {} : { categoryId: query.filters.categoryId }),
-        ...(query.filters.photo === undefined ? {} : { photo: query.filters.photo }),
+        // Every filter of the list: one left out would act on products the list does not show.
+        ...definedFilters(query.filters),
       },
     };
   };

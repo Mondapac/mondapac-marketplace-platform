@@ -71,6 +71,9 @@ import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/inf
 import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import { RecordLedger } from '../../src/modules/ordering/application/use-cases/record-ledger.use-case';
 import { RecordRefundLedger } from '../../src/modules/ordering/application/use-cases/record-refund-ledger.use-case';
+import { DeliveredPaidGoodsQuery } from '../../src/modules/ordering/application/use-cases/delivered-paid-goods.use-case';
+import { DeliveredSellerOrderFactsQuery } from '../../src/modules/ordering/application/use-cases/delivered-seller-order-facts.use-case';
+import type { DeliveredPaidGoodsCursor } from '../../src/modules/ordering/domain/paid-goods';
 import { CustomerSellerStatsQuery } from '../../src/modules/ordering/application/use-cases/customer-seller-stats.use-case';
 import { SellerCustomerOrdersQuery } from '../../src/modules/ordering/application/use-cases/seller-customer-orders.use-case';
 import { ConfirmPayment } from '../../src/modules/ordering/application/use-cases/confirm-payment.use-case';
@@ -776,6 +779,83 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     expect(of(refunded)).toMatchObject({ pickup: true });
     expect(of(refunded)!.refundedOfferIds).toEqual(of(refunded)!.offerIds);
     expect(of(failed)).toMatchObject({ pickup: false, refundedOfferIds: [] });
+  });
+
+  it('pages the delivered orders with what the buyer paid for goods and got back (buyer club, memberships PR 1.1)', async () => {
+    // A time of this test's own, so no other delivered order is in the span.
+    const from = Temporal.Instant.from(inclusive ? '2031-01-01T00:00:00Z' : '2032-01-01T00:00:00Z');
+    const deliver = (o: { sellerOrderId: Id<'SellerOrder'> }, hours: number) =>
+      sql.query(
+        `UPDATE ordering.seller_orders
+            SET fulfilment = 'delivered', carrier = 'Australia Post', shipped_at = $3,
+                delivered_at = $3
+          WHERE market_id = $1 AND id = $2`,
+        [market.marketId, o.sellerOrderId, from.add({ hours }).toString()],
+      );
+    const accountId = ids.next<'Account'>();
+    // Discounted, one unit and some delivery refunded for damage; a pickup; one with a failed
+    // refund and one of the delivery alone.
+    const first = await paidOrder(undefined, true, accountId, { line: 300n, shipping: 50n });
+    const pickup = await paidOrder(undefined, true, accountId, undefined, 'pickup');
+    const whole = await paidOrder(undefined, true, accountId);
+    const waiting = await paidOrder(undefined, true, accountId);
+    const back = await refund(first, 1, '100');
+    if (!back.ok) throw new Error(back.error.code);
+    gateway.refundFails = { code: 'payment.provider-rejected' };
+    expect((await refund(whole, 1)).ok).toBe(false);
+    gateway.refundFails = null;
+    expect((await refund(whole, 0, '100')).ok).toBe(true);
+    await deliver(first, 1);
+    await deliver(pickup, 2);
+    await deliver(whole, 2); // the same instant: the id decides
+
+    const page = async (after: DeliveredPaidGoodsCursor | null, limit: number) => {
+      const read = await new DeliveredPaidGoodsQuery(gate, deps).execute(system, {
+        from,
+        to: from.add({ hours: 24 }),
+        after,
+        limit,
+      });
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value;
+    };
+    const all = await page(null, 10);
+    expect(all.next).toBeNull();
+    const taxOnTop = inclusive ? 0n : lineTax;
+    expect(all.items).toMatchObject([
+      {
+        orderId: first.orderId,
+        sellerOrderId: first.sellerOrderId,
+        customerAccountId: accountId,
+        currency,
+        paidGoods: 3000n + taxOnTop,
+        refunds: [{ amount: back.value.amount.amount - 100n, reason: 'damaged' }],
+      },
+      ...[pickup, whole]
+        .sort((a, b) => (a.sellerOrderId < b.sellerOrderId ? -1 : 1))
+        .map((o) => ({
+          sellerOrderId: o.sellerOrderId,
+          paidGoods: 3300n + taxOnTop,
+          refunds: [],
+        })),
+    ]);
+    expect(all.items.some((item) => item.sellerOrderId === waiting.sellerOrderId)).toBe(false);
+
+    const walked: string[] = [];
+    let after: DeliveredPaidGoodsCursor | null = null;
+    do {
+      const next = await page(after, 1);
+      walked.push(...next.items.map((item) => item.sellerOrderId));
+      after = next.next;
+    } while (after !== null);
+    expect(walked).toEqual(all.items.map((item) => item.sellerOrderId));
+
+    // The same amounts one by one, as the events read them.
+    const facts = await new DeliveredSellerOrderFactsQuery(gate, deps).execute(system, first);
+    expect(facts).toMatchObject({
+      ok: true,
+      value: { paidGoods: all.items[0]!.paidGoods, paidGoodsRefunds: all.items[0]!.refunds },
+    });
   });
 
   it('marks the seller order refunded in full only when the refunds reach its total', async () => {

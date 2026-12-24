@@ -393,7 +393,7 @@ describe('popup targeting', () => {
     expect(targetingMatches(inArea, ask({ area: AREA }), [])).toBe(true);
   });
 
-  it('names each part the buyer site does not show yet: seller and landing rows, and areas', () => {
+  it('names the delivery areas as not shown yet, and no page scope', () => {
     const row = (scope: PopupTargeting['pages'][number]['scope'], scopeId: string | null) => ({
       scope,
       scopeId,
@@ -407,6 +407,8 @@ describe('popup targeting', () => {
             row('home', null),
             row('category', CATEGORY),
             row('product', null),
+            row('seller', SELLER),
+            row('landing', SELLER),
           ],
         }),
       ),
@@ -418,11 +420,7 @@ describe('popup targeting', () => {
           pages: [row('home', null), row('seller', SELLER), row('landing', SELLER)],
         }),
       ),
-    ).toEqual([
-      { path: 'targeting.areas', code: 'not-served' },
-      { path: 'targeting.pages[1].scope', code: 'not-served' },
-      { path: 'targeting.pages[2].scope', code: 'not-served' },
-    ]);
+    ).toEqual([{ path: 'targeting.areas', code: 'not-served' }]);
   });
 });
 

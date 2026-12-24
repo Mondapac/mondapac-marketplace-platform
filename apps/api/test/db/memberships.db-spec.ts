@@ -410,7 +410,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     );
 
   it('keeps the rows of M1 through its migration, down and up again', async () => {
-    const migration = (file: string, name = '20261225010000_memberships_plan_builder') =>
+    const migration = (file: string, name = '20261225020200_memberships_plan_builder') =>
       readFileSync(join(REPO_ROOT, 'prisma/migrations', name, file), 'utf8');
     // The members' tables stand on the plan builder's, so they go first and come back last.
     const members = '20261225030000_memberships_members';

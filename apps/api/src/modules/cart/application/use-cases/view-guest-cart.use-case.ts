@@ -28,6 +28,6 @@ export class ViewGuestCart extends UseCase<
 
   protected async handle(context: CallContext, input: { readonly token: string | null }) {
     const caller: CartCaller = { kind: 'guest', token: input.token };
-    return viewCart(this.deps, context, caller);
+    return viewCart(this.deps, context, caller, { withTax: true });
   }
 }

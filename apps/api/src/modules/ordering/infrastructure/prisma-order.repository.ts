@@ -36,6 +36,14 @@ import type {
   SellerOrder,
 } from '../domain/order';
 import type { OrderStatusCounts, SellerOrderCounts } from '../domain/order-views';
+import {
+  paidGoodsOf,
+  paidGoodsRefundsOf,
+  type DeliveredPaidGoods,
+  type DeliveredPaidGoodsCursor,
+} from '../domain/paid-goods';
+import type { LossReasonCode } from '../domain/reason-codes';
+import type { RefundReason } from '../domain/refund';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -1185,6 +1193,80 @@ export class PrismaOrderRepository implements OrderRepository {
                     .map((line) => line.offerId as Id<'Offer'>),
                 ),
               ],
+            },
+          ],
+    );
+  }
+
+  async deliveredPaidGoods(
+    market: MarketContext,
+    query: {
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+      readonly after: DeliveredPaidGoodsCursor | null;
+      readonly limit: number;
+    },
+  ): Promise<readonly DeliveredPaidGoods[]> {
+    const { after } = query;
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        fulfilment: 'delivered',
+        deliveredAt: { gte: toDate(after?.deliveredAt ?? query.from), lt: toDate(query.to) },
+        order: { status: 'confirmed' },
+        ...(after === null
+          ? {}
+          : {
+              OR: [
+                { deliveredAt: { gt: toDate(after.deliveredAt) } },
+                { deliveredAt: toDate(after.deliveredAt), id: { gt: after.sellerOrderId } },
+              ],
+            }),
+      },
+      select: {
+        id: true,
+        orderId: true,
+        deliveredAt: true,
+        order: { select: { accountId: true, currency: true } },
+        lines: {
+          select: { lineAmount: true, discountAmount: true, taxInclusive: true, taxAmount: true },
+        },
+        refunds: {
+          where: { state: 'succeeded' },
+          select: {
+            grossAmount: true,
+            shippingGrossAmount: true,
+            reason: true,
+            lossReasonCode: true,
+            requestedAt: true,
+          },
+          orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
+        },
+      },
+      orderBy: [{ deliveredAt: 'asc' }, { id: 'asc' }],
+      take: query.limit,
+    });
+    return rows.flatMap((row) =>
+      row.deliveredAt === null
+        ? []
+        : [
+            {
+              orderId: row.orderId as Id<'Order'>,
+              sellerOrderId: row.id as Id<'SellerOrder'>,
+              customerAccountId: row.order.accountId as Id<'Account'>,
+              deliveredAt: Temporal.Instant.fromEpochMilliseconds(row.deliveredAt.getTime()),
+              currency: row.order.currency,
+              paidGoods: paidGoodsOf(row.lines),
+              refunds: paidGoodsRefundsOf(
+                row.refunds.map((refund) => ({
+                  state: 'succeeded' as const,
+                  gross: refund.grossAmount,
+                  shipping: { gross: refund.shippingGrossAmount },
+                  reason: refund.reason as RefundReason,
+                  lossReasonCode: refund.lossReasonCode as LossReasonCode | null,
+                  requestedAt: Temporal.Instant.fromEpochMilliseconds(refund.requestedAt.getTime()),
+                })),
+              ),
             },
           ],
     );
