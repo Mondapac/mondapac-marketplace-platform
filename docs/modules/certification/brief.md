@@ -625,5 +625,5 @@ until an organic issuer is active. Details: `notes.md`, section "Organic in the 
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
 as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
-unchanged. AU starts with 18 halal bodies from the government's export list. Details: `notes.md`,
-section "Starting list of issuers".
+unchanged. AU starts with 18 halal and 4 organic bodies from the government's export lists. Details:
+`notes.md`, section "Starting list of issuers".

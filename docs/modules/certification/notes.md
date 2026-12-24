@@ -161,9 +161,12 @@ products and Offers whose texts use the words.
   reference: only active issuers can be chosen, and `issuer.not-active` still refuses the rest.
 - Create only, by a computed id and by the name key. Renaming, closing or derecognising an issuer is
   never undone, and removing a row from the file removes nothing from a database.
-- The same list may gain an `organic` entry once that type is in the type seed (PR 0.5); a list whose
-  type is not live is skipped, so the order of the two does not matter. NASAA is left out on purpose.
-  Kosher has no list.
+- Organic (same day, after PR 0.5): the 4 approved certifying bodies on the department's **export**
+  page, last updated 13 March 2026; the versions of 8 July and 23 December 2025 name the same four.
+  The page gives no address, so these rows have no `locality`. NASAA Certified Organic is left out on
+  purpose: it stopped certifying for the standard on 26 June 2025 (notice 2025-03). Check the page
+  again before activating one of the four.
+- A list whose type is not live is skipped. Kosher has no list.
 - `purpose` in the file accepts only `export`, because the note on the issuer's page says so.
 - Postponed: showing the list's source and date in the panel
   (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page
