@@ -9,6 +9,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
+import { inMemoryStoreHours } from '../../../../../test/support/store-hours-fakes';
 import { InMemoryCounters } from '../../../../../test/support/sellers-submit-fakes';
 import { expectSystemOnly } from '../../../../../test/support/system-only-denial';
 import {
@@ -32,7 +33,7 @@ import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys
 import { MarketConfigStoreHoursLimits } from '../../infrastructure/market-config-store-hours-limits';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { MarketHours } from '../ports/market-hours';
-import type { StoredStoreHours, StoreHoursRepository } from '../ports/store-hours.repository';
+import { NO_STORE_HOURS, type StoredStoreHours } from '../ports/store-hours.repository';
 import { StoreHoursRead } from './store-hours-read.use-case';
 import { StoreHoursSave } from './store-hours-save.use-case';
 import { StoreSchedulesSystem } from './store-schedules-system.use-case';
@@ -44,6 +45,7 @@ import { StoreSchedules } from './store-schedules.use-case';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const BUSINESS_HOURS = { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' };
 const MARKET_HOURS: MarketHours = {
+  enabled: false,
   week: weekOfBusinessHours(BUSINESS_HOURS)!,
   acceptanceMinutes: 480,
 };
@@ -115,38 +117,10 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       },
       runOnce: noRunOnce,
     };
-    const storeHours: StoreHoursRepository = {
-      findMany: (_market, sellerIds, from) =>
-        broken
-          ? Promise.reject(new Error('down'))
-          : Promise.resolve(
-              new Map(
-                sellerIds.flatMap((id) => {
-                  const row = rows.get(id);
-                  if (row === undefined) return [];
-                  const specialDays = row.specialDays.filter(
-                    (one) => Temporal.PlainDate.compare(one.date, from) >= 0,
-                  );
-                  return [[id, { ...row, specialDays }] as const];
-                }),
-              ),
-            ),
-      claim: (_market, sellerId, { expectedVersion }) => {
-        const row = rows.get(sellerId);
-        if ((row?.hoursVersion ?? 0) !== expectedVersion) return Promise.resolve(false);
-        rows.set(sellerId, {
-          week: row?.week ?? null,
-          specialDays: row?.specialDays ?? [],
-          version: (row?.version ?? 0) + 1,
-          hoursVersion: expectedVersion + 1,
-        });
-        return Promise.resolve(true);
-      },
-      replace: (_market, sellerId, hours) => {
-        rows.set(sellerId, { ...rows.get(sellerId)!, ...hours });
-        return Promise.resolve();
-      },
-    };
+    const storeHours = inMemoryStoreHours(
+      () => rows,
+      () => broken,
+    );
     const deps = {
       unitOfWork,
       storeHours,
@@ -204,6 +178,26 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       ok: true,
       value: { version: 0, zone, week: null, marketWeek: MARKET_HOURS.week, specialDays: [] },
     });
+  });
+
+  it("carries the Market's switch, and the holidays of the store's zone from today on", async () => {
+    marketHours = { ...MARKET_HOURS, enabled: true };
+    const answer = await read.execute(mine, {});
+    if (!answer.ok) throw new Error(answer.error.code);
+    const all = markets.get(market.marketId).sellers!.specialDayCalendar;
+    const last = day(markets.get(market.marketId).sellers!.storeHours.daysAheadMax);
+    const expected = all.holidays.filter(
+      ({ date, zones: of }) => of.includes(zone) && date >= day(0) && date <= last,
+    );
+    expect(answer.value.enabled).toBe(true);
+    expect(answer.value.calendar.occasions).toEqual(all.occasions);
+    expect(answer.value.calendar.holidays.map(({ date }) => date.toString())).toEqual(
+      expected.map(({ date }) => date),
+    );
+    expect(expected.length).toBeGreaterThan(0);
+
+    zones.set(me, 'Pacific/Chatham');
+    expect(await read.execute(mine, {})).toMatchObject({ value: { calendar: { holidays: [] } } });
   });
 
   it('saves the hours whole and audits them as numbers, the label only as changed', async () => {
@@ -302,7 +296,12 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       label: null,
     };
     const older = { ...evening, date: yesterday.subtract({ days: 1 }) };
-    rows.set(me, { version: 1, hoursVersion: 1, week: null, specialDays: [older, evening] });
+    rows.set(me, {
+      ...NO_STORE_HOURS,
+      version: 1,
+      hoursVersion: 1,
+      specialDays: [older, evening],
+    });
     const saved = await save.execute(mine, sent({ expectedVersion: 1 }));
     expect(saved).toMatchObject({ ok: true, value: { specialDays: [] } });
     expect(rows.get(me)!.specialDays.map(({ date }) => date.toString())).toEqual([

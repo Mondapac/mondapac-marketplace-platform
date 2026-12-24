@@ -71,7 +71,8 @@ export async function storeSchedulesFor(
     const marketHours = await deps.marketHours.read(context);
     if (marketHours === null) return err({ code: 'sellers.unavailable' });
     // Two days back holds yesterday in every zone: its evening may still run.
-    const from = localDateAt(deps.clock.now(), 'UTC').subtract({ days: 2 });
+    const now = deps.clock.now();
+    const from = localDateAt(now, 'UTC').subtract({ days: 2 });
     return deps.unitOfWork.run<StoreSchedulesMap, StoreSchedulesFailure>(
       market,
       async () => {
@@ -86,7 +87,7 @@ export async function storeSchedulesFor(
               const stored = hours.get(sellerId) ?? NO_STORE_HOURS;
               return [
                 sellerId,
-                { kind: 'schedule', schedule: scheduleOf(stored, zone, marketHours.week) },
+                { kind: 'schedule', schedule: scheduleOf(stored, zone, marketHours.week, now) },
               ];
             }),
           ),

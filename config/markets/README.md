@@ -157,6 +157,13 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   the 60 days a schedule is walked), and `pickupDaysAheadMax` (AU 7, at least 7): a closed store still takes a
   pickup order when it opens within that many local days. Starting values: the admin settings of these limits come with the
   seller panel upgrade, PR 1.7.
+- `specialDayCalendar` (required, lists may be empty; seller panel upgrade PR 1.4): what a store picks
+  its special days from. `holidays` are public holidays: `date`, `name` (it becomes the public name of
+  the special day), an optional `note` only the store reads, and the IANA `zones` whose stores see it.
+  Take dates only from the official publication and add the next year when it is out. `occasions` are
+  names without a date, for days whose date moves: the store enters it. AU holds Queensland (launch area,
+  source: https://www.qld.gov.au/recreation/travel/holidays/public, read 2026-12-24, until 26 Jan
+  2028); stores of other states see the occasions only (FE-20261224-store-hours-other-states-holidays).
 - `approvalRequired` (required; sellers slice 1): `true` makes a self-registered seller start
   `pending` until an admin approves it, `false` makes it start `approved`; true for AU
   (identity design 3.3, SEL-03). It moved here from `identity.sellerApprovalRequired`, which no

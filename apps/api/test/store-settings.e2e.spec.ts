@@ -10,6 +10,11 @@ import { OrderAlertsRead } from '../src/modules/sellers/application/use-cases/or
 import { OrderAlertsSave } from '../src/modules/sellers/application/use-cases/order-alerts-save.use-case';
 import { StoreHoursRead } from '../src/modules/sellers/application/use-cases/store-hours-read.use-case';
 import { StoreHoursSave } from '../src/modules/sellers/application/use-cases/store-hours-save.use-case';
+import { StoreClosingPreview } from '../src/modules/sellers/application/use-cases/store-closing-preview.use-case';
+import { StoreClosingSave } from '../src/modules/sellers/application/use-cases/store-closing-save.use-case';
+import { StoreStatusEnd } from '../src/modules/sellers/application/use-cases/store-status-end.use-case';
+import { StoreStatusRead } from '../src/modules/sellers/application/use-cases/store-status-read.use-case';
+import { StoreStatusSetShort } from '../src/modules/sellers/application/use-cases/store-status-set.use-case';
 import { StoreSettingsMinimumOrderHistory } from '../src/modules/sellers/application/use-cases/store-settings-minimum-order-history.use-case';
 import { StoreSettingsRead } from '../src/modules/sellers/application/use-cases/store-settings-read.use-case';
 import { StoreSettingsSaveMinimumOrder } from '../src/modules/sellers/application/use-cases/store-settings-save-minimum-order.use-case';
@@ -59,6 +64,11 @@ describe('the seller store settings over HTTP (integration)', () => {
     alertsSave: new Stub(),
     hoursRead: new Stub(),
     hoursSave: new Stub(),
+    statusRead: new Stub(),
+    statusSet: new Stub(),
+    statusEnd: new Stub(),
+    closingPreview: new Stub(),
+    closingSave: new Stub(),
   };
   const http = () => request(app.getHttpServer());
 
@@ -86,6 +96,16 @@ describe('the seller store settings over HTTP (integration)', () => {
               .useValue(stubs.hoursRead)
               .overrideProvider(StoreHoursSave)
               .useValue(stubs.hoursSave)
+              .overrideProvider(StoreStatusRead)
+              .useValue(stubs.statusRead)
+              .overrideProvider(StoreStatusSetShort)
+              .useValue(stubs.statusSet)
+              .overrideProvider(StoreStatusEnd)
+              .useValue(stubs.statusEnd)
+              .overrideProvider(StoreClosingPreview)
+              .useValue(stubs.closingPreview)
+              .overrideProvider(StoreClosingSave)
+              .useValue(stubs.closingSave)
           : faked;
       },
     }));
@@ -363,7 +383,17 @@ describe('the seller store settings over HTTP (integration)', () => {
           busyStepsMinutes: [15, 30],
           closedDaysMax: 30,
         };
-        const hours = { version: 3, zone: 'Asia/Tokyo', week, marketWeek: week, limits };
+        const holiday = { date: '2027-01-11', name: 'Harbour Day', note: null };
+        const calendar = { holidays: [holiday], occasions: ['Ramadan'] };
+        const hours = {
+          enabled: true,
+          version: 3,
+          zone: 'Asia/Tokyo',
+          week,
+          marketWeek: week,
+          limits,
+          calendar,
+        };
         const putHours = (headers: Record<string, string>, body: unknown) =>
           http()
             .put(PATH)
@@ -378,6 +408,10 @@ describe('the seller store settings over HTTP (integration)', () => {
             value: {
               ...hours,
               specialDays: [{ ...special, date: Temporal.PlainDate.from(special.date) }],
+              calendar: {
+                ...calendar,
+                holidays: [{ ...holiday, date: Temporal.PlainDate.from(holiday.date) }],
+              },
             },
           };
           stubs.hoursRead.next = next;
@@ -428,6 +462,201 @@ describe('the seller store settings over HTTP (integration)', () => {
           // ZZ approves at once, so its seller passes the gate; see the last test of this file.
           const seller = await all(session.headers);
           if (code === 'AU') expect(seller).toEqual([403, 403]);
+          else for (const status of seller) expect([401, 403]).not.toContain(status);
+        });
+      });
+
+      describe('the status of the store (ADR-0064)', () => {
+        const PATH = '/sellers/store-status';
+        const at = (time: string) => Temporal.Instant.from(`2027-01-04T${time}:00Z`);
+        const date = (text: string) => Temporal.PlainDate.from(text);
+        const id = '0199dddd-0000-7000-8000-00000000aaaa';
+        const limits = {
+          periodsPerDayMax: 4,
+          specialDaysMax: 60,
+          daysAheadMax: 400,
+          pauseMaxMinutes: 4320,
+          busyStepsMinutes: [15, 30],
+          closedDaysMax: 30,
+        };
+        const closedDays = {
+          id,
+          firstDate: '2027-01-08',
+          lastDate: '2027-01-09',
+          message: 'Back soon',
+        };
+        const view = {
+          zone: 'Asia/Tokyo',
+          state: { status: 'paused', openNow: false, changesAt: at('02:30') },
+          shortStatus: {
+            id,
+            kind: 'paused',
+            startsAt: at('02:00'),
+            until: at('02:30'),
+            reason: 'equipment',
+          },
+          closedDays: {
+            ...closedDays,
+            firstDate: date(closedDays.firstDate),
+            lastDate: date(closedDays.lastDate),
+            startsAt: null,
+          },
+          latestShortEnd: at('23:00'),
+          limits,
+        };
+        const body = {
+          zone: 'Asia/Tokyo',
+          status: 'paused',
+          openNow: false,
+          changesAt: '2027-01-04T02:30:00Z',
+          shortStatus: {
+            id,
+            kind: 'paused',
+            startsAt: '2027-01-04T02:00:00Z',
+            until: '2027-01-04T02:30:00Z',
+            extraMinutes: null,
+            reason: 'equipment',
+          },
+          closedDays,
+          latestShortEnd: '2027-01-04T23:00:00Z',
+          limits,
+        };
+        const dates = { firstDate: '2027-01-08', lastDate: '2027-01-09' };
+        const closing = { ...dates, message: null, confirmation: 'x' };
+        const post = (path: string, headers: Record<string, string>, sent: unknown) =>
+          http()
+            .post(`${PATH}/${path}`)
+            .set(headers)
+            .send(sent as object);
+
+        it('reads, and maps each change to its use case: CSRF required, no-store', async () => {
+          await boot(true);
+          const session = await signedIn(code);
+          const busy = { minutes: 30, extraMinutes: 15 };
+          const pause = { minutes: null, reason: 'equipment' };
+          const answer = { ok: true as const, value: view };
+          const { statusRead, statusSet, statusEnd, closingSave } = stubs;
+          for (const stub of [statusRead, statusSet, statusEnd, closingSave]) stub.next = answer;
+
+          const noToken = { ...session.headers, 'x-csrf-token': '' };
+          expect((await post('pause', noToken, pause)).body).toEqual({
+            statusCode: 403,
+            code: 'request.csrf',
+          });
+          for (const response of [
+            await http().get(PATH).set(session.headers),
+            await post('busy', session.headers, busy),
+            await post('pause', session.headers, pause),
+            await post('end', session.headers, { id }),
+            await post('closing', session.headers, closing),
+          ]) {
+            expect(response.status).toBe(200);
+            expect(response.body).toEqual(body);
+            expect(response.headers['cache-control']).toBe('no-store');
+          }
+
+          expect(statusSet.calls.map((call) => call.input)).toEqual([
+            { ...busy, kind: 'busy' },
+            { ...pause, kind: 'paused' },
+          ]);
+          expect(statusEnd.calls.map((call) => call.input)).toEqual([{ id }]);
+          expect(closingSave.calls.map((call) => call.input)).toEqual([closing]);
+        });
+
+        it('lists at most 100 orders of a preview and counts all of them', async () => {
+          await boot(true);
+          const session = await signedIn(code);
+          const order = {
+            reference: 'MP-AAAA-BBBB-1',
+            deliveryMethod: 'scheduled',
+            deliveryWindow: { start: at('01:00'), end: at('03:00') },
+            accepted: true,
+            ready: false,
+          };
+          stubs.closingPreview.next = {
+            ok: true,
+            value: {
+              closing: view.closedDays,
+              orders: Array.from({ length: 101 }, () => order),
+              more: false,
+              confirmation: 'x',
+            },
+          };
+
+          const response = await post('closing/preview', session.headers, dates);
+
+          expect(response.status).toBe(200);
+          expect(response.body).toMatchObject({
+            ...dates,
+            total: 101,
+            more: false,
+            confirmation: 'x',
+          });
+          const { orders } = response.body as { orders: unknown[] };
+          expect(orders).toHaveLength(100);
+          expect(orders[0]).toEqual({
+            ...order,
+            deliveryWindow: { start: '2027-01-04T01:00:00Z', end: '2027-01-04T03:00:00Z' },
+          });
+        });
+
+        it.each([
+          ['busy', { minutes: 30, extraMinutes: 15, sellerId: 'x' }, 'sellerId', 'unknown-field'],
+          // The kind is the route's, never the body's.
+          ['pause', { minutes: 30, reason: 'other', kind: 'busy' }, 'kind', 'unknown-field'],
+          ['pause', { reason: 'other' }, 'minutes', 'required'],
+          ['closing', { ...dates, message: null }, 'confirmation', 'required'],
+          ['end', [], '', 'type'],
+        ])('refuses %s with %j', async (path, sent, field, fieldCode) => {
+          await boot(true);
+          const session = await signedIn(code);
+
+          const response = await post(path, session.headers, sent);
+
+          expect(response.status).toBe(400);
+          expect(response.body).toMatchObject({
+            code: 'validation.failed',
+            details: { fields: [{ path: field, code: fieldCode }] },
+          });
+          const { statusSet, statusEnd, closingSave } = stubs;
+          for (const stub of [statusSet, statusEnd, closingSave]) expect(stub.calls).toEqual([]);
+        });
+
+        it('answers a changed order list and a closed store as 409', async () => {
+          await boot(true);
+          const session = await signedIn(code);
+          const refused = (failure: string) => ({
+            ok: false as const,
+            error: { code: failure },
+          });
+          stubs.closingSave.next = refused('store-status.orders-changed');
+          stubs.statusSet.next = refused('store-status.closed-now');
+
+          const changed = await post('closing', session.headers, closing);
+          const closed = await post('pause', session.headers, { minutes: 30, reason: 'other' });
+
+          expect([changed.status, closed.status]).toEqual([409, 409]);
+          expect(changed.body).toMatchObject({ code: 'store-status.orders-changed' });
+          expect(closed.body).toMatchObject({ code: 'store-status.closed-now' });
+        });
+
+        it('refuses a visitor with 401 and a seller waiting for approval with 403 (real use cases)', async () => {
+          await boot(false);
+          const session = await signedIn(code);
+          const visitor = { 'x-market-id': code, ...panelHeaders(code, 'seller') };
+          const all = async (headers: Record<string, string>) => [
+            (await http().get(PATH).set(headers)).status,
+            (await post('busy', headers, { minutes: 30, extraMinutes: 15 })).status,
+            (await post('pause', headers, { minutes: 30, reason: 'other' })).status,
+            (await post('end', headers, { id })).status,
+            (await post('closing/preview', headers, dates)).status,
+            (await post('closing', headers, closing)).status,
+          ];
+
+          expect(await all(visitor)).toEqual([401, 401, 401, 401, 401, 401]);
+          // ZZ approves at once, so its seller passes the gate; see the last test of this file.
+          const seller = await all(session.headers);
+          if (code === 'AU') expect(seller).toEqual([403, 403, 403, 403, 403, 403]);
           else for (const status of seller) expect([401, 403]).not.toContain(status);
         });
       });

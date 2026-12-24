@@ -1,4 +1,4 @@
-import type { Clock, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { Temporal, type Clock, type Id, type MarketContext } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { StoreHours, StoreHoursLimits } from '../../domain/store-hours';
 import type { SpecialDay, StoreSchedule, WeeklyPeriod } from '../../domain/store-schedule';
@@ -6,11 +6,16 @@ import type { DraftAccessDenied, SellersUnavailable } from '../draft/draft-suppo
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { MarketHours, MarketHoursSource } from '../ports/market-hours';
 import type { StoredStoreHours, StoreHoursRepository } from '../ports/store-hours.repository';
-import type { StoreHoursLimitsPolicy } from '../ports/store-hours-limits-policy';
+import type {
+  SpecialDayCalendar,
+  StoreHoursLimitsPolicy,
+} from '../ports/store-hours-limits-policy';
 
 // What the use cases of a store's opening hours share (ADR-0064; seller panel upgrade PR 1.1).
 
 export interface StoreHoursView {
+  /** The Market's switch (R18): off, the panel does not show the page. */
+  readonly enabled: boolean;
   /** The version a save must name; 0: the store never saved its hours. */
   readonly version: number;
   /** The store's own IANA zone: every date and minute here is in it. */
@@ -21,6 +26,7 @@ export interface StoreHoursView {
   /** From today on, by date. */
   readonly specialDays: readonly SpecialDay[];
   readonly limits: StoreHoursLimits;
+  readonly calendar: SpecialDayCalendar;
 }
 
 export type StoreHoursFailure = DraftAccessDenied | SellersUnavailable;
@@ -50,28 +56,70 @@ export async function approvedZoneOf(
 export const storeHoursView = (
   hours: StoreHours,
   version: number,
-  rest: { readonly zone: string; readonly market: MarketHours; readonly limits: StoreHoursLimits },
+  rest: {
+    readonly zone: string;
+    readonly market: MarketHours;
+    readonly limits: StoreHoursLimits;
+    readonly calendar: SpecialDayCalendar;
+  },
 ): StoreHoursView => ({
+  enabled: rest.market.enabled,
   version,
   zone: rest.zone,
   week: hours.week,
   marketWeek: rest.market.week,
   specialDays: hours.specialDays,
   limits: rest.limits,
+  calendar: rest.calendar,
 });
 
-/** The store's hours as the schedule every reader walks. */
-export const scheduleOf = (
-  stored: StoreHours & Pick<StoredStoreHours, 'version'>,
+/** The Market's calendar for a store, as far ahead as it may set a special day. */
+export const calendarOf = (
+  policy: StoreHoursLimitsPolicy,
+  market: MarketContext,
+  zone: string,
+  today: Temporal.PlainDate,
+  limits: StoreHoursLimits,
+): SpecialDayCalendar =>
+  policy.calendar(market, zone, today, today.add({ days: limits.daysAheadMax }));
+
+/**
+ * The store's hours and status as the schedule every reader walks. A status that has passed is left
+ * out; a closing that ended yesterday stays, because it also took yesterday's evening away.
+ */
+export function scheduleOf(
+  stored: Omit<StoredStoreHours, 'hoursVersion'>,
   zone: string,
   marketWeek: readonly WeeklyPeriod[],
-): StoreSchedule => ({
-  zone,
-  weekOf: stored.week === null ? 'market' : 'store',
-  week: stored.week ?? marketWeek,
-  specialDays: stored.specialDays,
-  // The store status part of ADR-0064 (seller panel upgrade PR 1.1b) fills these two.
-  closedDays: null,
-  shortStatus: null,
-  version: stored.version,
-});
+  now: Temporal.Instant,
+): StoreSchedule {
+  const yesterday = localDateAt(now, zone).subtract({ days: 1 });
+  const { shortStatus: short, closedDays: closed } = stored;
+  return {
+    zone,
+    weekOf: stored.week === null ? 'market' : 'store',
+    week: stored.week ?? marketWeek,
+    specialDays: stored.specialDays,
+    // Field by field: the row's id and the pause reason are not for other modules (decision 8).
+    closedDays:
+      closed === null || Temporal.PlainDate.compare(closed.lastDate, yesterday) < 0
+        ? null
+        : {
+            firstDate: closed.firstDate,
+            lastDate: closed.lastDate,
+            startsAt: closed.startsAt,
+            message: closed.message,
+          },
+    shortStatus:
+      short === null || Temporal.Instant.compare(short.until, now) <= 0
+        ? null
+        : {
+            startsAt: short.startsAt,
+            until: short.until,
+            ...(short.kind === 'busy'
+              ? { kind: short.kind, extraMinutes: short.extraMinutes }
+              : { kind: short.kind }),
+          },
+    version: stored.version,
+  };
+}

@@ -81,8 +81,6 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   a schedule, `unreadable` or `no-approved-seller`. Read a schedule only with the functions the contract
   exports: `isStoreOpenAt`, `nextOpeningAt`, `addOpenMinutes`, `openSpans`, `storeStateAt`. On the Market's
   week they answer exactly as ordering's own functions do (tested).
-- **Status.** `closedDays` and `shortStatus` are in the contract and in the rules; both are null until
-  PR 1.1b adds busy, pause and closing for days.
 - **Effect on orders.** Checkout reads the schedules behind the Market's switch, off by default (PR 1.2;
   `docs/modules/ordering/notes.md`). For it the contract also exports `deliverySpans`: the time a
   scheduled window may lie in. On the Market's week that is everything except what the store's own
@@ -91,6 +89,38 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   is how many local days ahead a closed store may open and still take a pickup.
 - **Limits** are `sellers.storeHours` of the Market file until the admin settings of PR 1.7.
 - **Audit.** `sellers.store-hours.changed` holds the hours as numbers and only says that a label changed.
-- **Not built here.** The panel page (PR 1.4) and a change history for it
-  (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
+- **Panel page (PR 1.4).** Settings › Store › Opening hours, `apps/seller/src/store-hours`. Own hours
+  off sends `week: null`; special days in a row with the same hours and name are one row. The GET also
+  carries `enabled` (the Market's switch, `order-acceptance-store-hours` of settings) and `calendar`
+  (`sellers.specialDayCalendar` of the Market file: published holidays of the store's zone, and
+  occasions by name). While the switch is off the panel's server takes both keys out of the session
+  (`src/server/store-hours-switch.ts`, kept for a minute per Market), so menu, hub, search and page are
+  gone together; the API still answers. "Close for days" on the page is `store-hours/closing`: it saves at
+  once, apart from the page's save bar, and Close works only for the orders of the last preview.
+- **Not built here.** A change history for the page (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
   (FE-20261224-store-hours-default-roles).
+
+## Status of the store: busy, paused, closed for days (ADR-0064; seller panel upgrade PR 1.1b, 2026-12-24)
+
+- **HTTP.** `GET /sellers/store-status` (every member; decision 10) and, with
+  `sellers.store-status.manage`, `POST /sellers/store-status/busy`, `/pause`, `/end`, `/closing/preview`
+  and `/closing`. Each change answers the new status. `changesAt` says when to read again.
+- **Busy and pause** run from now for `minutes`, or with `minutes: null` until `latestShortEnd`: the first
+  opening on a later local date, at most `pauseMaxMinutes`. One takes the place of the other; the row it
+  replaced stays as history. Both are refused while the store is closed (`store-status.closed-now`).
+- **End** names the row that was shown. A row that passed or was replaced answers `conflict.stale`, so
+  nobody ends a pause that a colleague has just set.
+- **Closing** is local dates. From today it begins at once, ends a busy time or pause, and only its last
+  date can change later; a planned one can be replaced. The limit counts closed special days beside it
+  and, for a longer closing, its first day.
+- **Confirmation.** The preview lists the open orders that touch the closed time and gives a
+  `confirmation` over the dates, their references and the closing it replaces. A save whose list differs answers
+  `store-status.orders-changed`. No order is cancelled. An order paid between the check and the commit
+  is not in the list; it stays a normal order that the seller must handle.
+- **Orders come from ordering** through the port `STORE_OPEN_ORDERS`, bound by `SellerStoreStatusModule`
+  outside the module because ordering imports sellers. Not bound or failing: `sellers.unavailable`, and
+  the store is not closed.
+- **What is public.** The closing message (claim check, content filter). The pause reason is for Mondapac:
+  the panel's own answer and the audit hold it, `storeSchedulesOf` does not.
+- **Audit.** `sellers.store-status.set` and `.ended`; the message is only counted, never copied. A status
+  that runs out by itself writes nothing.

@@ -5,6 +5,7 @@ import type { SellerZones } from '../../src/modules/ordering/application/ports/s
 import type { SellerOrderCustomerView } from '../../src/modules/ordering/domain/order-views';
 import { randomInt } from 'node:crypto';
 import {
+  formatSellerOrderReference,
   newOrderReference,
   ORDER_REFERENCE_ALPHABET,
   type OrderReferenceCode,
@@ -886,6 +887,29 @@ export class MemoryOrders implements OrderRepository {
     }
     return Promise.resolve(accounts);
   }
+  openOrdersOfSeller(_m: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .flatMap((order) =>
+          order.status !== 'confirmed' || order.confirmedAt === null
+            ? []
+            : order.sellerOrders
+                .filter(
+                  (part) =>
+                    part.sellerId === sellerId &&
+                    part.fulfilment === 'to-ship' &&
+                    part.cancelledAt === null,
+                )
+                .map((part) => ({
+                  ...part,
+                  reference: formatSellerOrderReference(order.reference, part.position),
+                  paidAt: order.confirmedAt!,
+                })),
+        )
+        .slice(0, limit),
+    );
+  }
+
   sellerHealthRows(
     _m: MarketContext,
     sellerId: Id<'Seller'>,
