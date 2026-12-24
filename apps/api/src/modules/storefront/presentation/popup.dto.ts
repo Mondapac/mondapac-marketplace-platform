@@ -1,12 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type {
   PopupListPage,
+  PopupRowView,
   PopupSummaryView,
 } from '../application/use-cases/list-popups.use-case';
 import type {
   PopupOfferChoices,
   PopupOfferView,
 } from '../application/use-cases/list-popup-offers.use-case';
+import type { PopupCalendar } from '../application/use-cases/view-popup-calendar.use-case';
 import type {
   PopupDetailView,
   PopupVersionView,
@@ -35,24 +37,136 @@ export class PopupSummaryBody {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({
     type: [String],
-    enum: ['target-not-served', 'offer-missing', 'offer-extended'],
+    enum: [
+      'target-not-served',
+      'target-gone',
+      'offer-missing',
+      'offer-ended',
+      'offer-not-running',
+      'not-seen',
+      'offer-extended',
+      'ends-soon',
+    ],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
-      'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
-      'site does not show yet. offer-missing: the offer it advertises is gone, so it is hidden. ' +
-      'offer-extended: it ends with its offer, which now ends later.',
+      'live version is aimed, in part or in whole, at delivery areas, which the buyer site does ' +
+      'not use yet. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
+      'over, or on hold, not started or without a special now, so it is hidden. ' +
+      'offer-extended: it ends with its offer, which now ends later. Only in the list ' +
+      'and the calendar: target-gone (a category, product, seller store or landing page it is ' +
+      'aimed at is not on the site now), not-seen (live for 7 days, not shown in the last 7) and ends-soon (under 3 days). A ' +
+      'source that does not answer adds no reason.',
   })
   attention!: string[];
 }
 
+export class PopupOfferBody {
+  @ApiProperty({ type: Object, description: 'The offer as `content.offer` names it.' })
+  ref!: object;
+  @ApiProperty({
+    enum: ['found', 'missing', 'unavailable'],
+    description: 'missing: it cannot be advertised; unavailable: its owner did not answer.',
+  })
+  status!: string;
+  @ApiProperty({ enum: ['live', 'scheduled', 'waiting', 'ended', 'held', 'unknown'] })
+  state!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    enum: [
+      'paused',
+      'pending-approval',
+      'promotions-off',
+      'first-order-off',
+      'tax-ruling',
+      'test-mode',
+    ],
+  })
+  heldBy!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Its name; staff only.' })
+  label!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) startsAt!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiProperty({ nullable: true, type: String }) timeZone!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'What buyers read: "$10 off".' })
+  offerText!: string | null;
+  @ApiProperty({ nullable: true, type: String }) terms!: string | null;
+}
+
+export class PopupWhereBody {
+  @ApiProperty({ enum: ['all', 'home', 'category', 'product', 'seller', 'landing'] })
+  scope!: string;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String }) scopeId!: string | null;
+  @ApiProperty() includeSubcategories!: boolean;
+  @ApiProperty({
+    type: [String],
+    description: 'The name of the target, a category after its ancestors; empty: none to tell.',
+  })
+  names!: string[];
+  @ApiProperty({
+    enum: ['ok', 'gone', 'unknown'],
+    description: 'gone: not on the buyer site any more; unknown: its owner did not answer.',
+  })
+  state!: string;
+}
+
+export class PopupViewsBody {
+  @ApiProperty({ description: 'Times shown. Approximate.' }) shown!: number;
+  @ApiProperty({ description: 'Times the button was used. Approximate.' }) used!: number;
+}
+
+export class PopupRowBody extends PopupSummaryBody {
+  @ApiProperty({
+    type: [PopupWhereBody],
+    nullable: true,
+    description: 'The pages of the live version, or of the draft of a popup never approved.',
+  })
+  where!: PopupWhereBody[] | null;
+  @ApiProperty({ enum: ['all', 'desktop', 'mobile'], nullable: true, type: String })
+  devices!: string | null;
+  @ApiProperty({ type: PopupOfferBody, nullable: true, description: 'Null: no offer.' })
+  offer!: PopupOfferBody | null;
+  @ApiProperty({
+    type: PopupViewsBody,
+    nullable: true,
+    description: 'The last 7 UTC days, today included. Null: the numbers could not be read.',
+  })
+  views!: PopupViewsBody | null;
+}
+
 export class PopupListBody {
-  @ApiProperty({ type: [PopupSummaryBody] }) items!: PopupSummaryBody[];
+  @ApiProperty({ type: [PopupRowBody] }) items!: PopupRowBody[];
   @ApiProperty({ nullable: true, type: Number, description: 'Null with prev-next paging.' })
   total!: number | null;
   @ApiProperty() page!: number;
   @ApiProperty() pageSize!: number;
   @ApiProperty({ enum: ['pages', 'prev-next'] }) paging!: string;
   @ApiProperty() hasNext!: boolean;
+}
+
+export class PopupCalendarOverlapBody {
+  @ApiProperty({ type: Object, description: '{ id, internalName }: offered to a buyer first.' })
+  first!: object;
+  @ApiProperty({ type: Object, description: '{ id, internalName }' }) second!: object;
+  @ApiProperty({ format: 'date-time' }) startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({ type: [PopupWhereBody], description: 'The pages both are aimed at.' })
+  pages!: PopupWhereBody[];
+}
+
+export class PopupCalendarBody {
+  @ApiProperty({ type: [PopupRowBody], description: 'In the order they start.' })
+  popups!: PopupRowBody[];
+  @ApiProperty({
+    type: [PopupCalendarOverlapBody],
+    description: 'Popups a buyer could meet on the same page at the same time, soonest first.',
+  })
+  overlaps!: PopupCalendarOverlapBody[];
+  @ApiProperty({ description: 'There are more overlaps than were named.' }) moreOverlaps!: boolean;
+  @ApiProperty({
+    description: 'False: the category tree did not answer, so an overlap may be missing.',
+  })
+  complete!: boolean;
 }
 
 export class PopupCountsBody {
@@ -97,39 +211,6 @@ export class PopupVersionBody {
   endsWithOffer!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) approvedAt!: string | null;
-}
-
-export class PopupOfferBody {
-  @ApiProperty({ type: Object, description: 'The offer as `content.offer` names it.' })
-  ref!: object;
-  @ApiProperty({
-    enum: ['found', 'missing', 'unavailable'],
-    description: 'missing: it cannot be advertised; unavailable: its owner did not answer.',
-  })
-  status!: string;
-  @ApiProperty({ enum: ['live', 'scheduled', 'waiting', 'ended', 'held', 'unknown'] })
-  state!: string;
-  @ApiProperty({
-    nullable: true,
-    type: String,
-    enum: [
-      'paused',
-      'pending-approval',
-      'promotions-off',
-      'first-order-off',
-      'tax-ruling',
-      'test-mode',
-    ],
-  })
-  heldBy!: string | null;
-  @ApiProperty({ nullable: true, type: String, description: 'Its name; staff only.' })
-  label!: string | null;
-  @ApiProperty({ format: 'date-time', nullable: true, type: String }) startsAt!: string | null;
-  @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
-  @ApiProperty({ nullable: true, type: String }) timeZone!: string | null;
-  @ApiProperty({ nullable: true, type: String, description: 'What buyers read: "$10 off".' })
-  offerText!: string | null;
-  @ApiProperty({ nullable: true, type: String }) terms!: string | null;
 }
 
 export class PopupOfferChoicesBody {
@@ -294,9 +375,39 @@ export function popupSummaryBody(view: PopupSummaryView): PopupSummaryBody {
   };
 }
 
+const whereBody = (page: NonNullable<PopupRowView['where']>[number]): PopupWhereBody => ({
+  ...page,
+  names: [...page.names],
+});
+
+export function popupRowBody(view: PopupRowView): PopupRowBody {
+  return {
+    ...popupSummaryBody(view),
+    where: view.where === null ? null : view.where.map(whereBody),
+    devices: view.devices,
+    offer: view.offer === null ? null : popupOfferBody(view.offer),
+    views: view.views === null ? null : { shown: view.views.shown, used: view.views.used },
+  };
+}
+
+export function popupCalendarBody(calendar: PopupCalendar): PopupCalendarBody {
+  return {
+    popups: calendar.popups.map(popupRowBody),
+    overlaps: calendar.overlaps.map((overlap) => ({
+      first: overlap.first,
+      second: overlap.second,
+      startsAt: overlap.startsAt.toString(),
+      endsAt: overlap.endsAt.toString(),
+      pages: overlap.pages.map(whereBody),
+    })),
+    moreOverlaps: calendar.moreOverlaps,
+    complete: calendar.complete,
+  };
+}
+
 export function popupListBody(page: PopupListPage): PopupListBody {
   return {
-    items: page.items.map(popupSummaryBody),
+    items: page.items.map(popupRowBody),
     total: page.total,
     page: page.page,
     pageSize: page.pageSize,

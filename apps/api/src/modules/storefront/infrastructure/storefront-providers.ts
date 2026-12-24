@@ -41,6 +41,8 @@ import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-tar
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
+import { POPUP_STATS } from '../application/ports/popup-stats';
+import { PopupStatsSourceRegistry } from './popup-stats-registry';
 import { SITE_OFFERS, type SiteOffersRegistry } from '../application/ports/site-offers';
 import { OfferSourcesRegistry } from './site-offers-registry';
 import { SITE_BLOCKED_WORDS, type SiteBlockedWords } from '../application/ports/site-blocked-words';
@@ -297,6 +299,8 @@ export const storefrontProviders: readonly FactoryProvider[] = [
       new OffersRegistry(siteOffers, clock),
   },
   { provide: SITE_OFFERS, inject: [], useFactory: () => new OfferSourcesRegistry() },
+  // Engagement counts what buyers are shown and registers itself here.
+  { provide: POPUP_STATS, inject: [], useFactory: () => new PopupStatsSourceRegistry() },
   {
     provide: POPUP_TERMS,
     inject: [MarketRegistry],

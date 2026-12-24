@@ -15,6 +15,8 @@ export const POPUPS_API_PATH = 'storefront/admin/popups';
 /** The offers a popup may advertise (popup edit key; query: `q`, `offer`). */
 export const POPUP_OFFERS_PATH = `${POPUPS_API_PATH}/offers`;
 export const POPUPS_PATH = '/content/popups';
+/** The popups of a span of days and where they overlap (query: `from`, `to`, two instants). */
+export const POPUPS_CALENDAR_PATH = `${POPUPS_API_PATH}/calendar`;
 export const NEW_POPUP_PATH = `${POPUPS_PATH}/new`;
 /** The saved-filter key of the list in the shared registry. */
 export const POPUPS_SAVED_KEY = 'admin.storefront.popups';
@@ -70,17 +72,20 @@ export const SCOPES_WITH_ID: readonly PopupPageScope[] = [
   'landing',
 ];
 
-/**
- * The page scopes the buyer site does not show a popup on yet (apps/api storefront
- * `UNSERVED_PAGE_SCOPES`, popup upgrade Y5): the editor offers them disabled with the reason, and
- * approval refuses them. Popup upgrade PR 4.1 empties this list.
- */
-export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landing'];
 /** Whether the buyer site uses delivery areas yet (apps/api `AREAS_SERVED`; PR 4.2 turns it on). */
 export const AREAS_SERVED: boolean = false;
 
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
-export const POPUP_ATTENTION = ['target-not-served', 'offer-missing', 'offer-extended'] as const;
+export const POPUP_ATTENTION = [
+  'target-not-served',
+  'target-gone',
+  'offer-missing',
+  'offer-ended',
+  'offer-not-running',
+  'not-seen',
+  'offer-extended',
+  'ends-soon',
+] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 /** The first path segments a button may open (apps/api storefront `CTA_PATH_ROOTS`). */
@@ -229,7 +234,7 @@ export interface PopupTiming {
   readonly maxViews: number;
 }
 
-/** A row of `GET storefront/admin/popups`. */
+/** What the list and a popup's own page both say of it. */
 export interface PopupSummary {
   readonly id: string;
   readonly format: PopupFormat;
@@ -242,6 +247,42 @@ export interface PopupSummary {
   readonly updatedAt: string;
   /** Why the popup needs a person (empty: nothing); a reason this panel does not know is shown too. */
   readonly attention: readonly string[];
+}
+
+/** One page a popup is aimed at, with what it points at (apps/api storefront `PopupWhere`). */
+export interface PopupWhere extends PopupPage {
+  /** The name of the target, a category after its ancestors; empty when there is none to tell. */
+  readonly names: readonly string[];
+  /** `gone`: buyers cannot open it any more; `unknown`: its owner did not answer. */
+  readonly state: 'ok' | 'gone' | 'unknown';
+}
+
+/** A row of `GET storefront/admin/popups` (popup upgrade PR 3.6). */
+export interface PopupRow extends PopupSummary {
+  readonly where: readonly PopupWhere[] | null;
+  readonly devices: PopupDevices | null;
+  /** The offer as it stands now; null: none. */
+  readonly offer: PopupOfferView | null;
+  /** The last 7 UTC days, today included, approximate; null: the numbers could not be read. */
+  readonly views: { readonly shown: number; readonly used: number } | null;
+}
+
+/** Two popups a buyer could meet on the same page at the same time; `first` is offered first. */
+export interface PopupOverlap {
+  readonly first: { readonly id: string; readonly internalName: string };
+  readonly second: { readonly id: string; readonly internalName: string };
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly pages: readonly PopupWhere[];
+}
+
+/** `GET storefront/admin/popups/calendar`. */
+export interface PopupCalendar {
+  readonly popups: readonly PopupRow[];
+  readonly overlaps: readonly PopupOverlap[];
+  readonly moreOverlaps: boolean;
+  /** False: the category tree did not answer, so an overlap may be missing. */
+  readonly complete: boolean;
 }
 
 export interface PopupVersion {
@@ -322,7 +363,7 @@ export interface PopupOverlaps {
 
 /** The answer of the list route (the list query contract of the panel's super lists). */
 export interface PopupListPage {
-  readonly items: readonly PopupSummary[];
+  readonly items: readonly PopupRow[];
   readonly total: number | null;
   readonly page: number;
   readonly pageSize: number;

@@ -1,6 +1,6 @@
 import { Badge, type BadgeTone } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { POPUP_ATTENTION, isKnownStatus, type PopupStatus } from './popup-types.ts';
+import { isKnownStatus, type PopupStatus } from './popup-types.ts';
 
 export const STATUS_TONE: Record<PopupStatus, BadgeTone> = {
   live: 'success',
@@ -21,18 +21,17 @@ export function PopupStatusBadge({ status }: { readonly status: string }) {
   );
 }
 
-/**
- * Why a popup needs a person, beside its status: one attention badge per reason (a reason this
- * panel does not know reads "Needs attention"). Nothing when the list is empty.
- */
-export function PopupAttentionBadges({ attention }: { readonly attention: readonly string[] }) {
-  const t = useTranslations('content.popups.attention');
-  if (attention.length === 0) return null;
+/** Why a popup needs a person, one attention badge per reason (`usePopupRowTexts` words them). */
+export function PopupAttentionBadges({
+  reasons,
+}: {
+  readonly reasons: readonly { readonly reason: string; readonly text: string }[];
+}) {
   return (
     <>
-      {attention.map((reason) => (
+      {reasons.map(({ reason, text }) => (
         <Badge key={reason} tone="attention">
-          {t(POPUP_ATTENTION.find((known) => known === reason) ?? 'unknown')}
+          {text}
         </Badge>
       ))}
     </>

@@ -1,6 +1,6 @@
 'use client';
 
-import { type MenuItem, type SuperColumn } from '@mondapac/ui';
+import { Badge, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
@@ -14,6 +14,8 @@ import type {
 } from '../../shared/paged-list/types.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { PopupAttentionBadges, PopupStatusBadge } from './popup-labels.tsx';
+import { hasUnknown, usePopupRowTexts } from './popup-row-texts.ts';
+import { shareOf } from './popup-stats.ts';
 import {
   POPUPS_API_PATH,
   POPUPS_SAVED_KEY,
@@ -23,13 +25,19 @@ import {
   popupPath,
   reviewPath,
   type PopupGates,
+  type PopupRow,
   type PopupSummary,
 } from './popup-types.ts';
 
 export type PopupDialog =
   | { readonly kind: 'preview'; readonly popup: PopupSummary }
-  | { readonly kind: 'pause' | 'resume' | 'archive'; readonly popup: PopupSummary }
+  | { readonly kind: 'pause' | 'resume' | 'duplicate' | 'archive'; readonly popup: PopupSummary }
   | { readonly kind: 'bulk-pause' | 'bulk-archive'; readonly popups: readonly PopupSummary[] };
+
+/** A cell with nothing to say. */
+const NONE = '—';
+/** Buyers were never shown these, so no views is not a finding. */
+const NOT_YET: ReadonlySet<string> = new Set(['draft', 'pending', 'scheduled']);
 
 const VIEWS = [
   'all',
@@ -54,8 +62,9 @@ const COUNT_KEYS = [
 ];
 
 /**
- * The popups of the Market as a super list: a view per status with its count, search by name, the
- * format and end-date filters, sort, column picker, saved personal and shared filters, row
+ * The popups of the Market as a super list: a view per status with its count, a Needs attention
+ * view, where each popup is shown, its offer, its approximate views and click rate of the last 7
+ * days and why it needs a person (popup upgrade PR 3.6), search by name, the format and end-date filters, sort, column picker, saved personal and shared filters, row
  * selection with the bulk Pause and Archive, export (CSV and XLSX), page numbers or Previous and
  * Next following the Market's "List paging" setting, and the phone layout. The row Actions menu
  * offers what the signed-in admin's keys allow (the API checks every command again); the page
@@ -91,7 +100,7 @@ export function PopupsList({
   const router = useRouter();
 
   const rowActions = useCallback(
-    (row: PopupSummary): readonly MenuItem[] => {
+    (row: PopupRow): readonly MenuItem[] => {
       const items: MenuItem[] = [];
       const archived = row.status === 'archived';
       items.push({
@@ -125,6 +134,13 @@ export function PopupsList({
           onSelect: () => onOpen({ kind: 'resume', popup: row }),
         });
       }
+      if (gates.edit) {
+        items.push({
+          id: 'duplicate',
+          label: tl('actions.duplicate'),
+          onSelect: () => onOpen({ kind: 'duplicate', popup: row }),
+        });
+      }
       if (gates.edit && !archived) {
         items.push({
           id: 'archive',
@@ -138,14 +154,25 @@ export function PopupsList({
     [tl, gates, router, onOpen],
   );
 
+  const texts = usePopupRowTexts(zone);
+  const numbers = useMemo(() => new Intl.NumberFormat(locale), [locale]);
+  const percent = useMemo(
+    () => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }),
+    [locale],
+  );
+  const formatOf = useCallback(
+    (row: PopupRow) => (isKnownFormat(row.format) ? t(`format.${row.format}`) : row.format),
+    [t],
+  );
   const columnDefs = useCallback(
-    (id: string, header: string): SuperColumn<PopupSummary> => {
+    (id: string, header: string): SuperColumn<PopupRow> => {
       switch (id) {
         case 'name':
           return {
             id,
             header,
             primary: true,
+            headClassName: 'min-w-36',
             cell: (row) => (
               <span className="flex min-w-0 flex-col">
                 <a
@@ -154,6 +181,7 @@ export function PopupsList({
                 >
                   {row.internalName}
                 </a>
+                <span className="text-sm text-fg-muted">{formatOf(row)}</span>
                 {row.hasDraft && row.status !== 'pending' && row.status !== 'draft' ? (
                   <span className="text-sm text-fg-muted">{tl('has-draft')}</span>
                 ) : null}
@@ -165,23 +193,84 @@ export function PopupsList({
             id,
             header,
             corner: true,
-            cell: (row) => (
-              <span className="flex flex-wrap items-center gap-1">
-                <PopupStatusBadge status={row.status} />
-                <PopupAttentionBadges attention={row.attention} />
-              </span>
-            ),
+            cell: (row) => <PopupStatusBadge status={row.status} />,
+          };
+        case 'attention':
+          return {
+            id,
+            header,
+            cell: (row) =>
+              row.attention.length === 0 && !hasUnknown(row) ? (
+                NONE
+              ) : (
+                <span className="flex flex-wrap items-center gap-1">
+                  <PopupAttentionBadges reasons={texts.attention(row)} />
+                  {hasUnknown(row) ? (
+                    <span title={t('unknown-help')}>
+                      <Badge tone="neutral">{t('unknown')}</Badge>
+                    </span>
+                  ) : null}
+                </span>
+              ),
+          };
+        case 'where':
+          return {
+            id,
+            header,
+            headClassName: 'min-w-36',
+            cell: (row) =>
+              row.where === null ? (
+                t('unknown')
+              ) : (
+                <span className="flex min-w-0 flex-col">
+                  <span className="wrap-anywhere">{texts.pages(row.where)}</span>
+                  {row.devices === 'desktop' || row.devices === 'mobile' ? (
+                    <span className="text-sm text-fg-muted">
+                      {t(`where.device.${row.devices}`)}
+                    </span>
+                  ) : null}
+                </span>
+              ),
+          };
+        case 'offer':
+          return {
+            id,
+            header,
+            cell: (row) => (row.offer === null ? NONE : texts.offer(row.offer)),
+          };
+        case 'views':
+          return {
+            id,
+            header,
+            numeric: true,
+            cell: (row) => {
+              if (row.views === null) return t('unknown');
+              if (row.views.shown === 0) return NOT_YET.has(row.status) ? NONE : numbers.format(0);
+              return tl('about', { count: numbers.format(row.views.shown) });
+            },
+          };
+        case 'rate':
+          return {
+            id,
+            header,
+            numeric: true,
+            cell: (row) => {
+              if (row.views === null) return t('unknown');
+              const share = shareOf(row.views.used, row.views.shown);
+              return share === null ? NONE : percent.format(share);
+            },
           };
         case 'format':
           return {
             id,
             header,
-            cell: (row) => (isKnownFormat(row.format) ? t(`format.${row.format}`) : row.format),
+            cell: formatOf,
           };
         case 'window':
           return {
             id,
             header,
+            headClassName: 'min-w-40',
             cell: (row) =>
               tl('window', {
                 from: shortInstantInZone(row.startsAt, locale, zone),
@@ -198,10 +287,10 @@ export function PopupsList({
           };
       }
     },
-    [t, tl, locale, zone],
+    [t, tl, locale, zone, texts, numbers, percent, formatOf],
   );
 
-  const config: PagedListConfig<PopupSummary> = useMemo(
+  const config: PagedListConfig<PopupRow> = useMemo(
     () => ({
       ns: 'content.popups.list',
       endpoint: POPUPS_API_PATH,
@@ -244,11 +333,27 @@ export function PopupsList({
           orders: [tl('sort.priority.first'), tl('sort.priority.second')],
           defaultDirection: 'desc',
         },
+        {
+          id: 'views',
+          orders: [tl('sort.views.first'), tl('sort.views.second')],
+          defaultDirection: 'desc',
+        },
       ],
       defaultSort: 'updated',
       fixedColumns: ['name'],
-      optionalColumns: ['format', 'window', 'priority', 'updated', 'status'],
-      defaultColumns: ['format', 'window', 'priority', 'status'],
+      optionalColumns: [
+        'where',
+        'offer',
+        'window',
+        'views',
+        'rate',
+        'status',
+        'attention',
+        'format',
+        'priority',
+        'updated',
+      ],
+      defaultColumns: ['where', 'offer', 'window', 'views', 'rate', 'status', 'attention'],
       columnDefs,
       rowActions,
       rowLink: { href: (row) => popupPath(row.id), primaryHasLink: true },
@@ -258,7 +363,7 @@ export function PopupsList({
               {
                 id: 'pause',
                 label: tl('bulk.pause'),
-                run: (rows: readonly PopupSummary[]) => {
+                run: (rows: readonly PopupRow[]) => {
                   const served = rows.filter((row) => isServed(row.status));
                   onOpen({ kind: 'bulk-pause', popups: served });
                 },
@@ -270,7 +375,7 @@ export function PopupsList({
               {
                 id: 'archive',
                 label: tl('bulk.archive'),
-                run: (rows: readonly PopupSummary[]) => {
+                run: (rows: readonly PopupRow[]) => {
                   onOpen({
                     kind: 'bulk-archive',
                     popups: rows.filter((row) => row.status !== 'archived'),
