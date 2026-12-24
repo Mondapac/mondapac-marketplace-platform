@@ -740,6 +740,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       const opted = await make(SetCoFundingOptIn).execute(seller, {
         promotionId: campaign.value.id,
         optIn: true,
+        expectedUpdatedAt: campaign.value.updatedAt.toString(),
       });
       expect(opted.ok && opted.value.optedIn).toBe(true);
       const live = await rows(
@@ -936,7 +937,11 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         });
       const created = await make(CreatePromotion).execute(admin, campaign());
       if (!created.ok) throw new Error('create failed');
-      await make(SetCoFundingOptIn).execute(seller, { promotionId: created.value.id, optIn: true });
+      await make(SetCoFundingOptIn).execute(seller, {
+        promotionId: created.value.id,
+        optIn: true,
+        expectedUpdatedAt: created.value.updatedAt.toString(),
+      });
       const live = () =>
         rows(
           `SELECT 1 FROM promotions.co_funding_opt_ins WHERE promotion_id = $1 AND withdrawn_at IS NULL`,
@@ -1318,6 +1323,7 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       await make(SetCoFundingOptIn).execute(seller, {
         promotionId: campaign.value.id,
         optIn: true,
+        expectedUpdatedAt: campaign.value.updatedAt.toString(),
       });
       const members = await make(ViewCampaignMembers).execute(admin, {
         promotionId: campaign.value.id,

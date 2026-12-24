@@ -395,7 +395,7 @@ export class OptInRequest {
   @ApiProperty() optIn!: boolean;
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'The `updatedAt` of the campaign the seller read; checked when joining.',
+    description: 'The `updatedAt` of the campaign the seller read; required when joining.',
   })
   expectedUpdatedAt?: string;
 }

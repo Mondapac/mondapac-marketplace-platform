@@ -115,7 +115,7 @@ async function withdrawOptIns(
       context,
       CoFundingOptInChanged.entry(promotionId, {
         before: { optedIn: true },
-        after: { optedIn: false, sellerId },
+        after: { optedIn: false, sellerId, termsUpdatedAt: null },
       }),
     );
   }

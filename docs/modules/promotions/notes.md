@@ -776,9 +776,10 @@ a reward, a budget or a funding split.
   `updatedAt`, `leftAt` and `eligible.productIds` (only products this seller sells, at most 100).
   `leftAt` is when the store was last taken out, by itself or by a change of the terms: the row
   does not say which, so the page names both.
-- **Joining agrees to the terms on the page.** `PUT .../opt-in` takes `expectedUpdatedAt`: a join
-  that names another version answers `promotions.invalid-state` and joins nothing. The panel always
-  sends it; leaving never needs it.
+- **Joining agrees to the terms on the page.** `PUT .../opt-in` needs `expectedUpdatedAt` to
+  join: without it the answer is `validation.failed`, with another version
+  `promotions.invalid-state`, and nothing is joined. The audit entry of the join keeps the version
+  (`termsUpdatedAt`). Leaving never needs it.
 - **Terms that can cost the seller more take every store out** (`sellerTermsChanged`). New here: the
   end of test mode, and `specialCampaign` switched on (it lifts the limit at Mondapac's commission).
 - `GET promotions/seller/payout-preview` also answers `sellerReceivesWithoutMinor`, the same sale

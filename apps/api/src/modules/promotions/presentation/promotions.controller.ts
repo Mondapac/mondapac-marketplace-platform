@@ -1430,8 +1430,8 @@ export class SellerPromotionsController {
     summary: 'Opt in to, or out of, a co-funded campaign',
     description:
       'For the seller own products only. Withdrawing is possible only before the campaign ' +
-      'starts (promotions.invalid-state after); it never changes what was already ordered. With ' +
-      '`expectedUpdatedAt` (the `updatedAt` of the campaign the seller read) joining terms that ' +
+      'starts (promotions.invalid-state after); it never changes what was already ordered. ' +
+      'Joining needs `expectedUpdatedAt`, the `updatedAt` of the campaign the seller read: terms that ' +
       'changed since is promotions.invalid-state.',
   })
   @ApiHeader(CSRF)

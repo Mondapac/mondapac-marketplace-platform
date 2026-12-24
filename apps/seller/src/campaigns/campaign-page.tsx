@@ -100,9 +100,6 @@ export function CampaignPage({
       ) : campaign.leftAt === null ? null : (
         <Banner tone="attention">{td('left', { date: words.instant(campaign.leftAt) })}</Banner>
       )}
-      {eligible.scope === 'LISTED' && eligible.count === 0 ? (
-        <Banner tone="attention">{td('no-products')}</Banner>
-      ) : null}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card title={td('terms')}>
           <p className="font-medium">{words.discount}</p>
@@ -140,6 +137,11 @@ export function CampaignPage({
           canPickProduct={canReadProducts && canReadPrices}
         />
       </div>
+      {eligible.scope === 'LISTED' && eligible.count === 0 ? (
+        <Card title={td('products')}>
+          <p>{td('no-products')}</p>
+        </Card>
+      ) : null}
       {shown.length === 0 || !canReadProducts ? null : (
         <Card title={td('products')}>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">

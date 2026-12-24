@@ -8811,7 +8811,7 @@
       "joined-upcoming": "Your store is in this campaign. You can leave it until it starts on {start}.",
       "left": "Your store has been out of this campaign since {date}. If you did not leave it yourself, Mondapac changed the terms. Check them and join again if you agree.",
       "no-products": "You do not sell any of the products in this campaign now. If you join, they are included once you sell them.",
-      "note-limit": "These are the most each side pays. Mondapac never pays more than its commission on the order, so the discount can be smaller, and your part gets smaller with it.",
+      "note-limit": "These are the most each side pays. In most campaigns Mondapac pays no more than its commission on the order. The discount can then be smaller, and your part gets smaller with it.",
       "note-own-sale": "If a product also has your own sale, the buyer gets the bigger of the two, not both.",
       "note-budget": "The campaign can stop early when its total budget is used up.",
       "cart-only": "Buyers see this discount in the cart only, not on product pages.",

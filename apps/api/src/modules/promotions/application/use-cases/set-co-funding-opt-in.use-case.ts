@@ -9,7 +9,7 @@ import type { PromotionsDependencies } from '../promotions-dependencies';
 interface Input {
   readonly promotionId?: unknown;
   readonly optIn?: unknown;
-  /** The `updatedAt` of the campaign the seller read; a join of other terms is refused. */
+  /** Required to join: the `updatedAt` of the campaign the seller read. Other terms are refused. */
   readonly expectedUpdatedAt?: unknown;
 }
 

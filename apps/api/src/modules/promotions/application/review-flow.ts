@@ -169,13 +169,13 @@ export async function setOptIn(
   const fields: { path: string; code: string }[] = [];
   if (parsed === null || !parsed.ok) fields.push({ path: 'promotionId', code: 'value' });
   if (typeof input?.optIn !== 'boolean') fields.push({ path: 'optIn', code: 'value' });
-  const expected =
-    input?.expectedUpdatedAt === undefined ? undefined : instantOf(input.expectedUpdatedAt);
-  if (expected === null) fields.push({ path: 'expectedUpdatedAt', code: 'value' });
-  if (fields.length > 0 || parsed === null || !parsed.ok || expected === null) {
+  const optIn = input?.optIn === true;
+  // A join names the terms it agrees to; leaving agrees to nothing.
+  const terms = optIn ? instantOf(input.expectedUpdatedAt) : null;
+  if (optIn && terms === null) fields.push({ path: 'expectedUpdatedAt', code: 'value' });
+  if (fields.length > 0 || parsed === null || !parsed.ok) {
     return err({ code: 'validation.failed', fields });
   }
-  const optIn = input.optIn === true;
   const now = deps.clock.now();
 
   return deps.unitOfWork.run<
@@ -206,11 +206,7 @@ export async function setOptIn(
       return err({ code: 'promotions.invalid-state' });
     }
     // The seller agrees to the terms it was shown: terms an admin changed since must be read first.
-    if (
-      optIn &&
-      expected !== undefined &&
-      Temporal.Instant.compare(expected, promotion.updatedAt) !== 0
-    ) {
+    if (terms !== null && Temporal.Instant.compare(terms, promotion.updatedAt) !== 0) {
       return err({ code: 'promotions.invalid-state' });
     }
     if (optIn) {
@@ -228,7 +224,11 @@ export async function setOptIn(
       context,
       CoFundingOptInChanged.entry(promotion.id, {
         before: { optedIn: was },
-        after: { optedIn: optIn, sellerId: seller.sellerId },
+        after: {
+          optedIn: optIn,
+          sellerId: seller.sellerId,
+          termsUpdatedAt: terms,
+        },
       }),
     );
     return ok({ promotionId: promotion.id, optedIn: optIn });

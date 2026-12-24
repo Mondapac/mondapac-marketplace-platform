@@ -23,7 +23,7 @@ function CampaignCard({
       </div>
       <p className="text-fg">{words.discount}</p>
       <DataList
-        variant="stacked"
+        variant="totals"
         missing=""
         rows={[
           { label: t('terms.you-pay'), value: words.youPay },
