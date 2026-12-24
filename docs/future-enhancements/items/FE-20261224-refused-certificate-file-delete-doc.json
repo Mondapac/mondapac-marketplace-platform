@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-refused-certificate-file-delete-doc",
+  "area": "seller",
+  "title": "Delete rule doc: the refused certificate file",
+  "desc": "The delete rule says an empty row asks too, but in the certificate Documents card a file with no document id (a refused upload) is removed without a question. Say so in docs/design/delete-confirmation.md, or ask there too.",
+  "src": "Review of PR 2253 (Reza, Sajad)",
+  "date": "2026-12-24",
+  "trig": "Next change to the Documents card or the delete rule",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -3,6 +3,7 @@
 import { Button, ImageSlot } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmRemove, type Removal } from '../../shared/confirm-remove.tsx';
 import { mediaUrl } from '../types.ts';
 import { MediaPickerDialog } from './media-picker.tsx';
 
@@ -21,6 +22,7 @@ export function ImageChooser({
   name,
   altEmpty,
   focusAlt,
+  effect = 'publish',
 }: {
   readonly imageId: string;
   readonly onChange: (id: string) => void;
@@ -33,12 +35,15 @@ export function ImageChooser({
   /** The alt text next to this picture is empty: after an upload, focus goes to it. */
   readonly altEmpty: boolean;
   readonly focusAlt: () => void;
+  /** When a removal takes effect, for the question before it. */
+  readonly effect?: Removal['effect'];
 }) {
   const t = useTranslations('blog.media');
   const [open, setOpen] = useState(false);
   const [broken, setBroken] = useState<string | null>(null);
   const choose = useRef<HTMLButtonElement>(null);
   const has = imageId !== '';
+  const removal = useConfirmRemove();
   // After an upload the dialog closes and gives focus back to the opener on the next task; this
   // effect runs after that is scheduled, so its own task wins: the required next step (the alt
   // text) when it is empty, else the Replace button.
@@ -55,6 +60,7 @@ export function ImageChooser({
 
   return (
     <div className="flex flex-col gap-2">
+      {removal.dialog}
       {has ? (
         broken === imageId ? (
           <ImageSlot>{t('preview-missing')}</ImageSlot>
@@ -86,11 +92,17 @@ export function ImageChooser({
             variant="secondary"
             disabled={disabled}
             aria-label={t('remove-for', { name })}
-            onClick={() => {
-              onChange('');
-              // The Remove button goes away; focus stays on a button of the same slot.
-              choose.current?.focus();
-            }}
+            onClick={() =>
+              removal.ask({
+                what: { thing: 'picture' },
+                effect,
+                onConfirm: () => {
+                  onChange('');
+                  // The Remove button goes away; focus stays on a button of the same slot.
+                  choose.current?.focus();
+                },
+              })
+            }
           >
             {t('remove')}
           </Button>

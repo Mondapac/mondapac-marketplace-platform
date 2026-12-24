@@ -60,7 +60,7 @@ All need `shipping.courier-invoice.manage`, CSRF, and an admin who acts as thems
 - Audit: `shipping.courier-invoice.lines-decided`, `.confirmed`, `.voided`; ids and counts, never a line's content or the reason.
 - Events, each `{ invoiceId }` only: `shipping.courier-invoice-confirmed.v1`, `shipping.courier-invoice-voided.v1` (only when it had been confirmed) and `shipping.courier-invoice-dispute-settled.v1` (a dispute accepted or closed after Confirm). No consumer yet: reporting takes all three in PR 3.3 and reads the lines through a facade it adds here.
 
-Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute).
+Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute). From the review of the panel pages, done in PR 2.4 of the delivery cost report: a file column without a name reads "Column 6 (no heading)" (FE-20261224-courier-invoice-unnamed-column), and the check page says when its figures could not be read again, with Try again (FE-20261224-courier-invoice-header-refresh-error).
 
 ## The lists
 

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-picked-list-asks-by-default",
+  "area": "admin",
+  "title": "PickedList asks before a removal by default",
+  "desc": "PickedList asks only with confirmRemoval, and the guard reads files, so a new user of it can remove silently. Ask by default and make no question the explicit option.",
+  "src": "Review of PR 2253 (Reza, Sajad)",
+  "date": "2026-12-24",
+  "trig": "Next new use of PickedList",
+  "prio": "پایین",
+  "status": "موکول"
+}

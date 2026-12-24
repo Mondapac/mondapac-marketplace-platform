@@ -1507,6 +1507,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   has no `allow-forms`. The admin frames only `PANEL_STOREFRONT_ORIGIN` (else Open in new tab with
   a note), and start-up refuses a buyer origin equal to a panel origin (admin) or an admin origin
   equal to a buyer origin (web). Old rows: `FE-20261222-page-preview-cleanup`.
+- The slider editor's Preview page (slider.md) uses the same link; it also names the slider version to draw the page with.
 
 ### Publish a page with its draft showcases (page editor 1.2, 22 Dec 2026)
 

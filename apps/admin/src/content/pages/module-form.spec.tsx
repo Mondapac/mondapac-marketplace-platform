@@ -8,6 +8,7 @@ import { prepareImage } from '../../categories/image-prepare.ts';
 import messages from '../../../messages/en.json';
 import { ModuleForm, type FieldCodes } from './module-form.tsx';
 import { blankConfig, configOf } from './module-schema.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 /** The form with its state kept, reporting what would be sent after every change. */
 function mount(
@@ -108,7 +109,7 @@ describe('the settings forms', () => {
     expect(manual()).toEqual({ source: { kind: 'bestsellers' }, limit: 5 });
   });
 
-  it('info strip: items with an icon, text and link, added, moved and removed within 1 to 4', () => {
+  it('info strip: items with an icon, text and link, added, moved and removed within 1 to 4', async () => {
     const last = mount('info-strip');
     type(/^Text/, 'Free delivery');
     press('Add item');
@@ -130,6 +131,7 @@ describe('the settings forms', () => {
     expect(screen.getByText('At most 4.')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add item' }).disabled).toBe(true);
     press(/^Remove Item 4/);
+    await agree();
     expect(screen.getAllByRole('button', { name: /^Remove Item \d/ })).toHaveLength(3);
   });
 
@@ -212,9 +214,10 @@ describe('the settings forms', () => {
     });
   });
 
-  it('product spotlight: the optional text can be removed, and is then left out', () => {
+  it('product spotlight: the optional text can be removed, and is then left out', async () => {
     const last = mount('product-spotlight', { productId: 'p1', body: [{ text: '' }] });
     press('Remove Part 1');
+    await agree();
     expect(last()).toEqual({ productId: 'p1' });
   });
 

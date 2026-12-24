@@ -65,7 +65,7 @@ export function ArchivePageDialog({
   return (
     <Dialog
       open
-      title={t('archive-title')}
+      title={t('archive-title', { title: page.title })}
       onClose={onClose}
       actions={
         <>
@@ -148,7 +148,7 @@ export function DeletePageDialog({
     <ConfirmAction
       open
       level={3}
-      title={t('delete-title')}
+      title={t('delete-title', { title: page.title })}
       body={
         <p className="m-0">
           {t(page.status === 'archived' ? 'delete-body-archived' : 'delete-body', {

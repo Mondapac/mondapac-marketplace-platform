@@ -3,6 +3,7 @@
 import { Button, FileButton, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { PICTURE_TYPES, uploadLibraryPicture } from '../library-picture.ts';
 import type { MenuTools } from './menu-tools.ts';
 import type { MenuImage } from './menu-types.ts';
@@ -31,6 +32,7 @@ export function PictureField({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const { upload } = tools;
+  const removal = useConfirmRemove();
 
   async function send(file: File) {
     if (upload === null) return;
@@ -54,6 +56,7 @@ export function PictureField({
   const problem = failure ?? error;
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+      {removal.dialog}
       <legend className="mb-1 p-0 text-sm font-medium text-fg">{label}</legend>
       <div className="flex flex-wrap items-center gap-3">
         {image === null ? null : (
@@ -76,7 +79,17 @@ export function PictureField({
           </FileButton>
         )}
         {image === null ? null : (
-          <Button variant="secondary" disabled={busy} onClick={() => onChange(() => null)}>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() =>
+              removal.ask({
+                what: { thing: 'picture' },
+                effect: 'save',
+                onConfirm: () => onChange(() => null),
+              })
+            }
+          >
             {t('picture.remove')}
           </Button>
         )}

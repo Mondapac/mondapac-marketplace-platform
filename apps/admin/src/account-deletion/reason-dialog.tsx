@@ -77,7 +77,7 @@ export function ReasonDialog({
             {cancelLabel}
           </Button>
           <Button
-            variant={destructive ? 'destructive' : 'primary'}
+            variant={destructive ? 'destructive-solid' : 'primary'}
             loading={pending}
             disabled={!canConfirm}
             onClick={onConfirm}

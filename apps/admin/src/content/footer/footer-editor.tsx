@@ -25,6 +25,7 @@ import { SiteGlyph, type SiteIconKey } from '@mondapac/ui/site-icons';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { callApi } from '../../api/client.ts';
 import { FormSaveBar } from '../../shared/form-save-bar.tsx';
 import { formatInstantInZone } from '../../shared/format.ts';
@@ -598,6 +599,7 @@ function TrustSection({
   readonly change: Change;
 }) {
   const t = useTranslations('content.footer');
+  const removal = useConfirmRemove();
   const items = draft.trustBar.items;
   const setItems = (next: readonly FooterTrustItem[]) =>
     change({ ...draft, trustBar: { ...draft.trustBar, items: next } });
@@ -605,6 +607,7 @@ function TrustSection({
     setItems(replaceAt(items, index, { ...items[index]!, ...next }));
   return (
     <Card title={t('trust.title')}>
+      {removal.dialog}
       <SwitchRow
         label={t('trust.show')}
         checked={draft.trustBar.shown}
@@ -684,7 +687,13 @@ function TrustSection({
                 <Button
                   variant="secondary"
                   aria-label={t('remove-row', { name })}
-                  onClick={() => setItems(items.filter((_, i) => i !== index))}
+                  onClick={() =>
+                    removal.ask({
+                      what: { name },
+                      effect: 'publish',
+                      onConfirm: () => setItems(items.filter((_, i) => i !== index)),
+                    })
+                  }
                 >
                   {t('remove')}
                 </Button>
@@ -827,12 +836,14 @@ function ColumnsSection({
 }) {
   const t = useTranslations('content.footer');
   const limits = view.choices.limits;
+  const removal = useConfirmRemove();
   const columns = draft.columns;
   const setColumns = (next: readonly FooterColumn[]) => change({ ...draft, columns: next });
   const patchColumn = (index: number, next: Partial<FooterColumn>) =>
     setColumns(replaceAt(columns, index, { ...columns[index]!, ...next }));
   return (
     <Card title={t('columns.title')}>
+      {removal.dialog}
       <p className="m-0 text-sm text-fg-muted">
         {t('columns.help', {
           min: limits.minColumns,
@@ -873,7 +884,13 @@ function ColumnsSection({
                     variant="secondary"
                     aria-label={t('remove-row', { name })}
                     disabled={columns.length <= limits.minColumns}
-                    onClick={() => setColumns(columns.filter((_, i) => i !== c))}
+                    onClick={() =>
+                      removal.ask({
+                        what: { name },
+                        effect: 'publish',
+                        onConfirm: () => setColumns(columns.filter((_, i) => i !== c)),
+                      })
+                    }
                   >
                     {t('remove')}
                   </Button>
@@ -990,6 +1007,7 @@ function LinkRow({
   readonly onRemove: () => void;
 }) {
   const t = useTranslations('content.footer');
+  const removal = useConfirmRemove();
   const limits = view.choices.limits;
   const target = link.target;
   const name =
@@ -1011,6 +1029,7 @@ function LinkRow({
         link.shown ? 'bg-surface' : 'bg-muted/60'
       }`}
     >
+      {removal.dialog}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
           label={t('columns.label')}
@@ -1069,7 +1088,13 @@ function LinkRow({
           aria-label={t('show-switch', { name })}
           onCheckedChange={(shown) => onPatch({ shown })}
         />
-        <Button variant="secondary" aria-label={t('remove-row', { name })} onClick={onRemove}>
+        <Button
+          variant="secondary"
+          aria-label={t('remove-row', { name })}
+          onClick={() =>
+            removal.ask({ what: { name }, effect: 'publish', onConfirm: () => onRemove() })
+          }
+        >
           {t('remove')}
         </Button>
       </div>

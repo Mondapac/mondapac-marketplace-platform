@@ -30,6 +30,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { DragHandle } from '../../attributes/feature-set-dnd.tsx';
 import { BlockFields } from './block-fields.tsx';
 import {
@@ -170,6 +171,7 @@ export function BlockEditor({
     onChange(next);
   };
 
+  const removal = useConfirmRemove();
   const remove = (index: number) => {
     const removed = blocks[index];
     if (disabled || removed === undefined) return;
@@ -281,6 +283,7 @@ export function BlockEditor({
 
   return (
     <div ref={list} className="flex flex-col gap-2">
+      {removal.dialog}
       {blocks.length === 0 ? <p className="text-fg-muted">{t('body.empty')}</p> : null}
       {blocks.length > 0 ? addSlot(0, false) : null}
       <DndContext
@@ -320,7 +323,14 @@ export function BlockEditor({
                   onChange(next);
                 }}
                 onMove={(by) => move(index, index + by, true)}
-                onDelete={() => remove(index)}
+                onDelete={() =>
+                  removal.ask({
+                    what: { name: t('block.name', { n: index + 1, type: typeName(block) }) },
+                    effect: 'publish',
+                    undo: true,
+                    onConfirm: () => remove(index),
+                  })
+                }
                 after={index < blocks.length - 1 ? addSlot(index + 1, false) : null}
               >
                 <BlockFields

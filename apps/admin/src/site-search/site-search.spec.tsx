@@ -16,6 +16,7 @@ import {
   type PopularEntry,
   type SearchSettingsAnswer,
 } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const FOOD = '01990000-0000-7000-8000-0000000000c1';
@@ -169,6 +170,7 @@ describe('SiteSearchPanel', () => {
     });
     mount();
     fireEvent.click(screen.getByRole('button', { name: 'Remove lamb' }));
+    await agree();
     fireEvent.change(box(), { target: { value: 'x' } });
     save();
     expect(screen.getByText('Use at least 2 characters.')).toBeTruthy();
@@ -202,11 +204,12 @@ describe('SiteSearchPanel', () => {
     );
   });
 
-  it('takes no more than 12 entries', () => {
+  it('takes no more than 12 entries', async () => {
     mount(answer(Array.from({ length: 12 }, (_, n) => word(`word ${n}`))));
     expect(box().disabled).toBe(true);
     expect(screen.getByText('The list is full (12). Remove one to add another.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remove word 3' }));
+    await agree();
     expect(box().disabled).toBe(false);
   });
 

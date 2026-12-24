@@ -30,6 +30,7 @@ import { preparePhoto } from './photo-prepare.ts';
 import { loadPreview, type PhotoPreview } from './photo-preview.ts';
 import { cameraSupported, openCamera, sampleFrame, stopCamera, takeFrame } from './camera.ts';
 import type { PhotoQuota, ProductPhoto, ProductView } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const prepare = vi.mocked(preparePhoto);
@@ -206,6 +207,7 @@ describe('photos on the product form', () => {
     // i2 is first now; take i3 (last tile) off the product.
     const last = tilesOf()[2]!;
     fireEvent.click(within(last).getByRole('button', { name: 'Take off' }));
+    await agree();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() => expect(call).toHaveBeenCalledTimes(1));
     expect(call.mock.calls[0]?.[2]).toMatchObject({
@@ -220,7 +222,7 @@ describe('photos on the product form', () => {
     mount([photo('i1')], { imageIds: ['i1'] });
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(call).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    await agree('Delete photo');
     await waitFor(() => expect(screen.getByText('No photos yet. Add the first one.')).toBeTruthy());
     expect(call).toHaveBeenCalledWith(
       'DELETE',
@@ -234,7 +236,7 @@ describe('photos on the product form', () => {
     call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'image.in-use' } });
     mount([photo('i1')], { imageIds: ['i1'] });
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete' }));
+    await agree('Delete photo');
     expect(await screen.findByText(/part of a version you submitted/)).toBeTruthy();
     expect(tilesOf()).toHaveLength(1);
   });

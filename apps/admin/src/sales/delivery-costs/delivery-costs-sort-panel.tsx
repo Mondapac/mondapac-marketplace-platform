@@ -17,7 +17,7 @@ export function DeliveryCostsSortPanel({
   onChange,
   costsAvailable,
 }: {
-  /** False: the fleet price and margin are hidden, so they are not offered as sorts either. */
+  /** False: the cost figures are hidden, so they are not offered as sorts either. */
   readonly costsAvailable: boolean;
   readonly sort: Sort;
   readonly direction: Direction;

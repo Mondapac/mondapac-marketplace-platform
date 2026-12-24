@@ -27,6 +27,7 @@ import {
   uuid,
   viewOf,
 } from '../../../test/sliders-data.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const upload = vi.mocked(uploadLibraryPicture);
@@ -44,6 +45,7 @@ const ALL: SliderGates = {
   canPickStores: true,
   canPickBrands: true,
   canPickPromotions: true,
+  canPreviewPage: true,
 };
 let write: (path: string, body: { document?: SliderDocument }) => unknown;
 
@@ -81,7 +83,7 @@ const type = (label: string | RegExp, value: string) =>
 /** Opens Preview from the page's header; `fromPanel`: from the open slide's panel. */
 const openPreview = (fromPanel = false) => {
   fireEvent.click(
-    fromPanel ? dialog().getByRole('button', { name: 'Preview' }) : button('Preview'),
+    fromPanel ? dialog().getByRole('button', { name: 'Preview slider' }) : button('Preview slider'),
   );
   return within(screen.getByRole('dialog', { name: 'Preview of Home top' }));
 };
@@ -249,6 +251,7 @@ describe('the slides of a slider', () => {
     expect(within(row(HEADLINE)).getByText('Fallback slide')).toBeTruthy();
     const shown = vi.spyOn(toast, 'success');
     act('Remove');
+    await agree();
     expect(screen.queryByRole('button', { name: HEADLINE })).toBeNull();
     const undo = shown.mock.calls[0]![1]!.action!;
     shown.mockRestore();
@@ -435,6 +438,7 @@ describe('the panel of a slide', () => {
     });
     await useCrop();
     fireEvent.click(await dialog().findByRole('button', { name: 'Remove phone picture' }));
+    await agree();
     expect(dialog().getByLabelText('Add phone picture')).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Done' }));
     // The draft is the saved one again: nothing to save.
@@ -574,6 +578,17 @@ describe('the panel of a slide', () => {
 });
 
 describe('the preview', () => {
+  it('offers Preview page beside it, only with the key of the pages', async () => {
+    mount();
+    press('Preview page');
+    expect(await screen.findByRole('dialog', { name: 'Page preview of Home top' })).toBeTruthy();
+    expect(call).toHaveBeenCalledWith('GET', `${API}/pages`);
+    cleanup();
+    mount(viewOf(), { canPreviewPage: false });
+    expect(screen.queryByRole('button', { name: 'Preview page' })).toBeNull();
+    expect(button('Preview slider')).toBeTruthy();
+  });
+
   it('opens from the header in a window and is not on the page before', async () => {
     mount();
     await ready();

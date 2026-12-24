@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, Button, FileButton, Icon, SettingsSection } from '@mondapac/ui';
+import { Banner, Button, FileButton, Icon, SettingsSection, useConfirm } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent } from 'react';
 import { callApi } from '../api/client.ts';
@@ -100,6 +100,7 @@ export function DocumentsCard({
   readonly onWithdrawn?: () => void;
 }) {
   const t = useTranslations();
+  const confirm = useConfirm();
   const locale = useLocale();
   const [rows, setRows] = useState<readonly Row[]>(() =>
     orderedDocuments(documents).map((document) => rowOf(document)),
@@ -303,6 +304,24 @@ export function DocumentsCard({
     setNotice(problem.key);
   }
 
+  /**
+   * Under review, the withdraw question of the form already asks. A refused file was never stored:
+   * it only leaves the page.
+   */
+  function askRemove(row: Row, index: number) {
+    if (row.documentId === null || confirmWithdraw !== undefined) {
+      void remove(row, index);
+      return;
+    }
+    confirm.ask({
+      title: t('certification.upload.action.remove-title', { name: rowLabel(row, index) }),
+      body: t('certification.upload.action.remove-body'),
+      confirmLabel: t('certification.upload.action.remove'),
+      cancelLabel: t('certification.upload.action.cancel'),
+      onConfirm: () => void remove(row, index),
+    });
+  }
+
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragging(false);
@@ -323,6 +342,7 @@ export function DocumentsCard({
 
   return (
     <SettingsSection title={t('certification.upload.title')}>
+      {confirm.dialog}
       <div
         id="certificate-documents"
         tabIndex={-1}
@@ -384,7 +404,7 @@ export function DocumentsCard({
                 editable={editable}
                 locale={locale}
                 reason={row.reasonKey === null ? null : t(row.reasonKey, values)}
-                onRemove={() => void remove(row, index)}
+                onRemove={() => askRemove(row, index)}
                 onReplace={(files) => void choose(files, row.key)}
                 accept={accept}
               />

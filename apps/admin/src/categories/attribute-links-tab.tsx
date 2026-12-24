@@ -16,6 +16,7 @@ import {
 } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 import { callApi } from '../api/client.ts';
 import { loadActiveAttributes } from '../attributes/load-active-attributes.ts';
 import {
@@ -244,6 +245,7 @@ function LinksEditor({
 }) {
   const t = useTranslations('categories.links');
   const tr = useTranslations();
+  const removal = useConfirmRemove();
   const [own, setOwn] = useState(body.own?.featureSetId != null);
   const [featureSetId, setFeatureSetId] = useState(body.own?.featureSetId ?? '');
   const [inheritFilters, setInheritFilters] = useState((body.own?.filters.length ?? 0) === 0);
@@ -370,6 +372,7 @@ function LinksEditor({
 
   return (
     <section aria-label={t('editor')}>
+      {removal.dialog}
       <form
         className="flex flex-col gap-4"
         noValidate
@@ -464,7 +467,15 @@ function LinksEditor({
                             id: 'remove',
                             label: t('remove-filter'),
                             tone: 'critical',
-                            onSelect: () => setFilters(filters.filter((entry) => entry !== code)),
+                            onSelect: () =>
+                              removal.ask({
+                                what: {
+                                  name: nameOf(byCode.get(code)?.names, code, defaultLocale),
+                                },
+                                effect: 'save',
+                                onConfirm: () =>
+                                  setFilters(filters.filter((entry) => entry !== code)),
+                              }),
                           },
                         ]}
                       />

@@ -4,6 +4,7 @@ import { BackLink, Badge, Banner, Button, Card, PageHeader, SwitchRow, toast } f
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { callApi } from '../../api/client.ts';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
@@ -52,6 +53,7 @@ export function ShownOn({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('content.mega-menus');
+  const removal = useConfirmRemove();
   const command = useDocumentCommand<MenuPages>(csrfToken);
   const [saved, setSaved] = useState(pages);
   const [rows, setRows] = useState<readonly ShownRow[]>(pages.items);
@@ -161,6 +163,7 @@ export function ShownOn({
   return (
     <div className="flex flex-col gap-4">
       {leave}
+      {removal.dialog}
       <div>
         <BackLink href={MENUS_PATH} label={t('back')} />
         <PageHeader
@@ -222,7 +225,13 @@ export function ShownOn({
                     type="button"
                     variant="secondary"
                     disabled={locked}
-                    onClick={() => change(rows.filter((row) => row.status !== 'missing'))}
+                    onClick={() =>
+                      removal.ask({
+                        what: { name: t('shown-on.missing-pages', { count: missing.length }) },
+                        effect: 'save',
+                        onConfirm: () => change(rows.filter((row) => row.status !== 'missing')),
+                      })
+                    }
                   >
                     {t('shown-on.remove-missing', { count: missing.length })}
                   </Button>
@@ -238,6 +247,7 @@ export function ShownOn({
                 ordered={false}
                 detailed
                 removable={canPublish}
+                confirmRemoval="save"
                 disabled={locked}
                 emptyFocus={list}
                 rows={rows.map((row) => {

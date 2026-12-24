@@ -514,7 +514,7 @@ export function RoleEditor({
               >
                 {t('editor.keep')}
               </Button>
-              <Button variant="destructive" loading={pending} onClick={() => void remove()}>
+              <Button variant="destructive-solid" loading={pending} onClick={() => void remove()}>
                 {/* Where people is reviewed the delete only asks a second admin to approve it. */}
                 {reviewed ? t('editor.delete-request') : t('editor.delete-confirm')}
               </Button>

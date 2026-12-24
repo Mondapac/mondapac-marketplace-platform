@@ -18,6 +18,7 @@ import {
   type ChangeSetRowBody,
   type ChangeSetViewBody,
 } from './suggestions-logic.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const SET_ID = '0190a000-0000-7000-8000-00000000d001';
 const offer = (n: number) => `0190a000-0000-7000-8000-0000000000${String(n).padStart(2, '0')}`;
@@ -195,6 +196,7 @@ describe('the bulk edit review page', () => {
     routes(view([priceRow(1, '1000', '1100')]));
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Discard all' }));
+    await agree('Discard');
     expect(await screen.findByText('Suggestions discarded. Nothing was saved.')).toBeTruthy();
     expect(callApi.mock.calls.some(([m, p]) => m === 'DELETE' && String(p).endsWith(SET_ID))).toBe(
       true,

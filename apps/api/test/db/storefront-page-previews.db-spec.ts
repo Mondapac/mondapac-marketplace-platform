@@ -4,8 +4,10 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { PagePreviewRecord } from '../../src/modules/storefront/application/ports/page-preview.repository';
+import { EMPTY_SLIDER } from '../../src/modules/storefront/domain/sliders';
 import { PrismaPagePreviewRepository } from '../../src/modules/storefront/infrastructure/prisma-page-preview.repository';
 import { PrismaPageRepository } from '../../src/modules/storefront/infrastructure/prisma-page.repository';
+import { PrismaSliderStore } from '../../src/modules/storefront/infrastructure/prisma-slider.store';
 import { RandomPagePreviewTokens } from '../../src/modules/storefront/infrastructure/random-page-preview-tokens';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { TEST_MARKETS } from '../support/test-config';
@@ -20,7 +22,7 @@ import { testDatabaseUrl } from './test-database';
 // The page preview links as the application role, in both Market fixtures (page editor PR 1.1):
 // only the SHA-256 of the token is kept; a link is spent once, also by two concurrent reads; an
 // expired or other Market's link is never spent; the CHECKs refuse a lifetime over 15 minutes and a
-// short hash; a link names a version of its own page; the API cannot delete or re-aim a link.
+// short hash; a link names a version of its own page, and a slider with its version or no slider; the API cannot delete or re-aim a link.
 
 const T0 = Temporal.Instant.from('2026-12-22T08:00:00Z');
 const CHECK = '23514';
@@ -95,12 +97,13 @@ describe.each(TEST_MARKETS)('page preview links in market %s (database)', (code)
     await sql.end();
   });
 
-  async function made(at = T0) {
+  async function made(at = T0, slider: PagePreviewRecord['slider'] = null) {
     const minted = tokens.mint();
     const record: PagePreviewRecord = {
       id: ids.next<'StorefrontPagePreview'>(),
       pageId,
       versionId,
+      slider,
       adminAccountId: ids.next<'Account'>(),
       adminSessionId: ids.next<'Session'>(),
       createdAt: at,
@@ -144,12 +147,19 @@ describe.each(TEST_MARKETS)('page preview links in market %s (database)', (code)
   });
 
   const insert = (
-    over: { expires?: string; hash?: number; page?: string; version?: string } = {},
+    over: {
+      expires?: string;
+      hash?: number;
+      page?: string;
+      version?: string;
+      slider?: readonly [string | null, number | null];
+    } = {},
   ) =>
     sql.query(
       `INSERT INTO storefront.page_previews (id, market_id, tenant_id, page_id, version_id,
-         admin_account_id, admin_session_id, token_hash, created_at, expires_at)
-       VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9)`,
+         admin_account_id, admin_session_id, token_hash, created_at, expires_at,
+         slider_id, slider_version)
+       VALUES ($1, $2, 'default', $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         ids.next(),
         market.marketId,
@@ -160,6 +170,7 @@ describe.each(TEST_MARKETS)('page preview links in market %s (database)', (code)
         randomBytes(over.hash ?? 32),
         T0.toString(),
         over.expires ?? T0.add({ minutes: 10 }).toString(),
+        ...(over.slider ?? [null, null]),
       ],
     );
 
@@ -170,6 +181,38 @@ describe.each(TEST_MARKETS)('page preview links in market %s (database)', (code)
     await expect(insert({ hash: 16 })).rejects.toMatchObject({ code: CHECK });
     await expect(insert({ page: otherPageId })).rejects.toMatchObject({ code: FOREIGN_KEY });
     await expect(insert()).resolves.toBeDefined();
+  });
+
+  it('keeps the slider and its version together, and only a version that exists', async () => {
+    const id = ids.next<'StorefrontSlider'>();
+    const changedBy = ids.next<'Account'>();
+    const created = await inUnit(market, () =>
+      new PrismaSliderStore(db.service).create(
+        market,
+        { id, name: 'Home top' },
+        {
+          version: 1,
+          kind: 'draft',
+          document: EMPTY_SLIDER,
+          restoredFrom: null,
+          changedAt: T0,
+          changedBy,
+        },
+      ),
+    );
+    expect(value(created)).toBe('created');
+    const { minted } = await made(T0, { id, version: 1 });
+    expect(value(await inUnit(market, () => repo.redeem(market, minted.hash, T0)))).toMatchObject({
+      pageId,
+      slider: { id, version: 1 },
+    });
+    const plain = await made();
+    expect(
+      value(await inUnit(market, () => repo.redeem(market, plain.minted.hash, T0)))?.slider,
+    ).toBeNull();
+    await expect(insert({ slider: [id, null] })).rejects.toMatchObject({ code: CHECK });
+    await expect(insert({ slider: [null, 1] })).rejects.toMatchObject({ code: CHECK });
+    await expect(insert({ slider: [id, 2] })).rejects.toMatchObject({ code: FOREIGN_KEY });
   });
 
   it('cannot change what a link shows or who made it', async () => {

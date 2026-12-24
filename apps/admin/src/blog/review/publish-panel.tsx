@@ -1,6 +1,14 @@
 'use client';
 
-import { Banner, Button, SwitchRow, TextAreaField, TextField, toast } from '@mondapac/ui';
+import {
+  Banner,
+  Button,
+  SwitchRow,
+  TextAreaField,
+  TextField,
+  toast,
+  useConfirm,
+} from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { formatInstantInZone } from '../../shared/format.ts';
@@ -55,6 +63,7 @@ export function PublishPanel({
   const [slug, setSlug] = useState(post.slug);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const working = useRef(false);
+  const confirm = useConfirm();
 
   // A live post whose new version was approved keeps the status `published`: it can still be
   // published (the new version) or scheduled, so the offer follows the version, not the status.
@@ -106,6 +115,7 @@ export function PublishPanel({
       className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4"
     >
       <h3 className="text-base font-semibold">{t('title')}</h3>
+      {confirm.dialog}
       {key !== null ? (
         <Banner tone="critical">
           <span>{tr.has(key) ? tr(key) : tr('problem.unknown')}</span>
@@ -174,7 +184,14 @@ export function PublishPanel({
                     loading={busy === 'unschedule'}
                     disabled={disabled}
                     onClick={() =>
-                      void run('unschedule', 'DELETE', 'schedule', undefined, 'unscheduled')
+                      confirm.ask({
+                        title: t('unschedule-title'),
+                        body: t('unschedule-body'),
+                        confirmLabel: t('unschedule'),
+                        cancelLabel: t('cancel'),
+                        onConfirm: () =>
+                          void run('unschedule', 'DELETE', 'schedule', undefined, 'unscheduled'),
+                      })
                     }
                   >
                     {t('unschedule')}

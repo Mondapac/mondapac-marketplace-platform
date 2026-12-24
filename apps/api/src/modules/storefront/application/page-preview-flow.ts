@@ -30,6 +30,7 @@ import type {
   PagePreviewRecord,
   PagePreviewRepository,
   PagePreviewSite,
+  PagePreviewSlider,
   PagePreviewStaffCheck,
   PagePreviewTokens,
 } from './ports/page-preview.repository';
@@ -55,6 +56,8 @@ export interface PagePreviewDependencies extends StorefrontDependencies {
   readonly previewTokens: PagePreviewTokens;
   readonly previewSite: PagePreviewSite;
   readonly previewStaff: PagePreviewStaffCheck;
+  /** The holder check of a link made in a slider's editor. */
+  readonly sliderPreviewStaff: PagePreviewStaffCheck;
 }
 
 export type StartPagePreviewFailure =
@@ -75,6 +78,13 @@ export interface StartedPagePreview {
   readonly expiresAt: Temporal.Instant;
   readonly version: PagePreviewVersion | 'earlier';
   readonly versionNo: number;
+}
+
+/** The buyer-site address that carries a preview token. */
+export function pagePreviewUrl(origin: string, token: string): string {
+  const url = new URL(PAGE_PREVIEW_SITE_PATH, origin);
+  url.searchParams.set('token', token);
+  return url.href;
 }
 
 const INVALID = Object.freeze({ code: 'storefront.preview-invalid' } as const);
@@ -168,6 +178,7 @@ export async function startPagePreview(
         id: deps.ids.next<'StorefrontPagePreview'>(),
         pageId: page.id,
         versionId: shown.id,
+        slider: null,
         adminAccountId: admin.accountId,
         adminSessionId: actor.sessionId,
         createdAt: now,
@@ -185,10 +196,8 @@ export async function startPagePreview(
           },
         }),
       );
-      const url = new URL(PAGE_PREVIEW_SITE_PATH, origin);
-      url.searchParams.set('token', minted.token);
       return ok({
-        url: url.href,
+        url: pagePreviewUrl(origin, minted.token),
         expiresAt: record.expiresAt,
         version: kind,
         versionNo: shown.versionNo,
@@ -304,10 +313,25 @@ async function showcasesOf(
   return { showcases, notes };
 }
 
-/** The page's sliders buyers do not see now: `shown` are the ids the preview draws. */
-const sliderNotesOf = (read: PageSliders, shown: ReadonlySet<string>): PagePreviewSliderNote[] =>
+/**
+ * The page's sliders buyers do not see now, or not as drawn: `shown` are the ids the preview
+ * draws, `chosen` the slider whose editor opened it.
+ */
+const sliderNotesOf = (
+  read: PageSliders,
+  shown: ReadonlySet<string>,
+  chosen: PagePreviewSlider | null,
+): PagePreviewSliderNote[] =>
   read.placed.flatMap((slider): PagePreviewSliderNote[] => {
     const { id, name } = slider;
+    if (id === chosen?.id) {
+      if (!shown.has(id)) return [{ id, name, status: 'nothing', shown: false }];
+      if (slider.pausedAt !== null) return [{ id, name, status: 'paused', shown: true }];
+      if (slider.publishedVersion === null) return [{ id, name, status: 'draft', shown: true }];
+      return slider.publishedVersion === chosen.version
+        ? []
+        : [{ id, name, status: 'changes', shown: true }];
+    }
     if (slider.pausedAt !== null) return [{ id, name, status: 'paused', shown: false }];
     if (slider.publishedVersion === null) {
       return [{ id, name, status: 'draft', shown: shown.has(id) }];
@@ -337,7 +361,8 @@ export async function redeemPagePreview(
     return err(INVALID);
   }
   // Outside any unit of ours: identity reads in a read-only unit of its own.
-  const holds = await deps.previewStaff
+  const staff = link.slider === null ? deps.previewStaff : deps.sliderPreviewStaff;
+  const holds = await staff
     .stillHolds(context, { accountId: link.adminAccountId, sessionId: link.adminSessionId })
     .catch(() => false);
   if (!holds) {
@@ -362,6 +387,11 @@ export async function redeemPagePreview(
       const drawn = pageViewOf(page, version);
       // The pictures a module took from the slide library get their paths, as on the public page.
       const view = { ...drawn, slots: await withLibraryPaths(deps, context, drawn.slots) };
+      const sliders = await readPageSliders(deps, context, drawn.slots, true, link.slider);
+      // The slider was archived or taken off this page draft since: the link shows nothing.
+      if (link.slider !== null && !sliders.placed.some(({ id }) => id === link.slider?.id)) {
+        return ok(null);
+      }
       const { showcases, notes } = await showcasesOf(deps, context, showcaseIdsOf(view.slots), now);
       return ok({
         version:
@@ -373,7 +403,7 @@ export async function redeemPagePreview(
         page: view,
         showcases,
         notes,
-        sliders: await readPageSliders(deps, context, drawn.slots, true),
+        sliders,
       } as const);
     },
     { readOnly: true },
@@ -395,6 +425,6 @@ export async function redeemPagePreview(
   return ok({
     ...rest,
     page: { ...page, sliders, programs },
-    sliderNotes: sliderNotesOf(placed, new Set(sliders.map((slider) => slider.id))),
+    sliderNotes: sliderNotesOf(placed, new Set(sliders.map((slider) => slider.id)), link.slider),
   });
 }

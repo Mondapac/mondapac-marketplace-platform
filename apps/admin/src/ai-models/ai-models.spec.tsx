@@ -18,6 +18,7 @@ import { callApi } from '../api/client.ts';
 import { AiModelsPanel } from './ai-models-panel.tsx';
 import { familiesOf, modelsAnswerOf, moved, valueOfFamilies, type ModelsAnswer } from './types.ts';
 import { monthlyChangeOf, roundDollars, usageOf, type ModelUsage } from './usage-types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const row = (code: string, value: string, version = 0) => ({
@@ -178,6 +179,7 @@ describe('Settings › AI Models', () => {
     call.mockImplementation(() => ok({ settings: [], options: {} }));
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Remove claude-haiku-5-5' }));
+    await agree();
     fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
     await waitFor(() =>
@@ -303,6 +305,7 @@ describe('Settings › AI Models', () => {
     view();
     await waitFor(() => expect(call).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Remove claude-haiku-5-5' }));
+    await agree();
     fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
     expect(await screen.findByText(/could not be read, so there is no estimate/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -367,7 +370,9 @@ describe('Settings › AI Models', () => {
     });
     await waitFor(() => expect(call).toHaveBeenCalled());
     fireEvent.click(screen.getAllByRole('button', { name: 'Remove claude-haiku-5-5' })[0]!);
+    await agree();
     fireEvent.click(screen.getAllByRole('button', { name: 'Remove claude-haiku-5-5' })[0]!);
+    await agree();
     fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
     expect(
       await screen.findByText(/about US\$2.00 less a month \(now US\$2.00, after US\$0.00\)/),
@@ -390,6 +395,7 @@ describe('Settings › AI Models', () => {
     // Chat and Extract have an estimate (Extract: no usage), Write has no answer: unknown.
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getAllByRole('button', { name: 'Remove claude-haiku-5-5' })[0]!);
+      await agree();
     }
     fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
     expect((await screen.findAllByText(/Cannot be estimated/)).length).toBeGreaterThan(0);

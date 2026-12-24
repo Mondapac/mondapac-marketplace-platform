@@ -77,7 +77,7 @@ async function pickPicture(p, d, label) {
 }
 const preview = async (p, size) => {
   await editor(p);
-  await press(p, 'Preview');
+  await press(p, 'Preview slider');
   await p.getByRole('dialog', { name: 'Preview of Home top' }).waitFor();
   if (size !== undefined) await press(p, size);
 };
@@ -137,7 +137,7 @@ const shots = [
     '#editor',
     (p) =>
       panel(p, 'Edit Boxing Day fruit boxes', (d) =>
-        d.getByRole('button', { name: 'Preview' }).click(),
+        d.getByRole('button', { name: 'Preview slider' }).click(),
       ),
   ],
   ['preview-plain', '#plain', (p) => preview(p)],

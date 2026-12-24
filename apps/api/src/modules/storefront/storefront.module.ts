@@ -309,6 +309,7 @@ import { storefrontProviders } from './infrastructure/storefront-providers';
 import { AdminSlideController } from './presentation/admin-slide.controller';
 import { AdminStorefrontController } from './presentation/admin-storefront.controller';
 import { AdminPagePreviewController } from './presentation/admin-page-preview.controller';
+import { AdminSliderPagePreviewController } from './presentation/admin-slider-page-preview.controller';
 import { pagePreviewProviders } from './infrastructure/page-preview-providers';
 import { popupPreviewProviders } from './infrastructure/popup-preview-providers';
 import { PurgeExpiredStorefrontPopupPreviews } from './application/use-cases/purge-expired-popup-previews.use-case';
@@ -840,6 +841,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
   controllers: [
     AdminStorefrontController,
     AdminPagePreviewController,
+    AdminSliderPagePreviewController,
     AdminPageLayoutController,
     AdminSlideController,
     AdminPopupController,

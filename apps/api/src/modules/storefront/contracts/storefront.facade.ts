@@ -94,8 +94,13 @@ export interface PagePreviewSliderNote {
   readonly id: Id<'StorefrontSlider'>;
   /** The admin's own name of the slider. */
   readonly name: string;
-  /** `draft`: never published, drawn from its draft; `empty`: no slide of it is live now. */
-  readonly status: 'draft' | 'paused' | 'empty';
+  /**
+   * `draft`: never published, drawn from its draft; `empty`: no slide of it is live now. Only of
+   * the slider whose editor opened the preview: `changes`, published, but drawn with changes that
+   * are not; `nothing`, the version it was opened for has no slide to show now. That slider is
+   * also drawn while `paused` (`shown`).
+   */
+  readonly status: 'draft' | 'paused' | 'empty' | 'changes' | 'nothing';
   readonly shown: boolean;
 }
 

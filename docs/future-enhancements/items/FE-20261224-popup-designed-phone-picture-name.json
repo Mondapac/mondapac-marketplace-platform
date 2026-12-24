@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-designed-phone-picture-name",
+  "area": "admin",
+  "title": "Popup: name the designed phone picture in the remove question",
+  "desc": "The phone and design-phone pictures of a popup are both called the phone picture in the remove question. Call the second one the designed phone picture.",
+  "src": "Review of PR 2253 (Reza, Sajad)",
+  "date": "2026-12-24",
+  "trig": "Next change to the popup editor",
+  "prio": "پایین",
+  "status": "موکول"
+}

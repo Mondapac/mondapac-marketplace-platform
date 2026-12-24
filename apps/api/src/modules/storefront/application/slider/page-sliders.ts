@@ -133,18 +133,24 @@ function sliderIdsOf(slots: readonly ServedSlot[]): Id<'StorefrontSlider'>[] {
   return [...ids].slice(0, MAX_SLIDERS_PER_PAGE);
 }
 
-/** Reads the page's sliders, in the unit of the caller. `drafts`: also those never published. */
+/**
+ * Reads the page's sliders, in the unit of the caller. `drafts`: also those never published.
+ * `chosen`: this slider is drawn from this version, whatever buyers see of it, paused or not (the
+ * Preview page of its editor).
+ */
 export async function readPageSliders(
   deps: Deps,
   context: CallContext,
   slots: readonly ServedSlot[],
   drafts = false,
+  chosen: { readonly id: Id<'StorefrontSlider'>; readonly version: number } | null = null,
 ): Promise<PageSliders> {
   const { market } = context;
   const ids = sliderIdsOf(slots);
   if (ids.length === 0) return NONE;
   const placed = await deps.sliders.findMany(market, ids);
   const wanted = placed.flatMap((slider) => {
+    if (slider.id === chosen?.id) return [{ slider, version: chosen.version }];
     if (slider.pausedAt !== null) return [];
     const version = slider.publishedVersion ?? (drafts ? slider.version : null);
     return version === null ? [] : [{ slider, version }];

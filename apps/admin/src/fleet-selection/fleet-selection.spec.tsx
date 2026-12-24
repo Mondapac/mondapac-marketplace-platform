@@ -14,6 +14,7 @@ import { checkForm, EMPTY_FORM, moved, scoreOf } from './form.ts';
 import { FleetSelectionPanel } from './fleet-selection-panel.tsx';
 import type { Selection } from './types.ts';
 import { expectToast } from '../../test/toast-spy.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode) => (
@@ -409,6 +410,7 @@ describe('the fleet selection page', () => {
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'fixed_priority' } });
     fireEvent.click(screen.getByRole('button', { name: 'Move Mondapac Drive down' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Uber Direct' }));
+    await agree();
     fireEvent.click(
       screen.getByRole('button', { name: 'Add Australia Post (off in this Market)' }),
     );

@@ -110,6 +110,10 @@ model StorefrontPagePreview {
   pageId         String                @map("page_id") @db.Uuid
   /// The version the link shows (a draft or the published version when the link was made).
   versionId      String                @map("version_id") @db.Uuid
+  /// The slider version the page is drawn with (Preview page in the slider editor), or null with
+  /// `slider_version` (CHECK: both or neither).
+  sliderId       String?               @map("slider_id") @db.Uuid
+  sliderVersion  Int?                  @map("slider_version")
   adminAccountId String                @map("admin_account_id") @db.Uuid
   /// The admin session that made the link (an id, never the token).
   adminSessionId String                @map("admin_session_id") @db.Uuid
@@ -122,9 +126,11 @@ model StorefrontPagePreview {
   redeemedAt     DateTime?             @map("redeemed_at") @db.Timestamptz(6)
   page           StorefrontPage        @relation(fields: [marketId, pageId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   version        StorefrontPageVersion @relation(fields: [marketId, pageId, versionId], references: [marketId, pageId, id], onDelete: Restrict, onUpdate: Restrict)
+  slider         StorefrontSliderVersion? @relation(fields: [marketId, sliderId, sliderVersion], references: [marketId, sliderId, version], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([marketId, tokenHash])
   @@index([marketId, pageId, versionId])
+  @@index([marketId, sliderId, sliderVersion])
   @@index([marketId, adminAccountId, createdAt(sort: Desc)])
   @@map("page_previews")
   @@schema("storefront")
@@ -982,6 +988,7 @@ model StorefrontSliderVersion {
   restoredSource StorefrontSliderVersion?  @relation("StorefrontSliderRestoredFrom", fields: [marketId, sliderId, restoredFrom], references: [marketId, sliderId, version], onDelete: Restrict, onUpdate: Restrict)
   restoredCopies StorefrontSliderVersion[] @relation("StorefrontSliderRestoredFrom")
   images         StorefrontSliderImage[]
+  pagePreviews   StorefrontPagePreview[]
 
   @@id([marketId, sliderId, version])
   @@map("slider_versions")

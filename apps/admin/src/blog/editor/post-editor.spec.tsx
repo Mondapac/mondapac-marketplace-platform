@@ -10,6 +10,7 @@ import { callApi, type ApiFailure, type ApiResult } from '../../api/client.ts';
 import { editorProblemOf } from './editor-errors.ts';
 import { PostEditor } from './post-editor.tsx';
 import type { ApiContent, PostDetail, Taxonomy } from './types.ts';
+import { agree } from '../../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -176,6 +177,7 @@ describe('admin blog post editor', () => {
       'Block 3: Image',
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Delete block 2' }));
+    await agree();
     expect(screen.queryByDisplayValue('Baharat')).toBeNull();
   });
 

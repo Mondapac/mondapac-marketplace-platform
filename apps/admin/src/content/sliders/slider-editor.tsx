@@ -14,6 +14,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
+import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { BlockedWordsWarning } from '../blocked-words-warning.tsx';
@@ -48,6 +49,7 @@ import {
   type SliderErrors,
 } from './slider-document.ts';
 import { SliderHistory } from './slider-history.tsx';
+import { SliderPagePreview } from './slider-page-preview.tsx';
 import { SliderPreview } from './slider-preview.tsx';
 import { pictureUrlOf, slideName, type SliderTools, type SliderTranslate } from './slider-tools.ts';
 import {
@@ -84,7 +86,8 @@ type Dialogue =
 const VERSIONS_LEFT_WARNING = 50;
 
 /**
- * One slider as a draft: its slides, how it is displayed and its history; Preview opens a window.
+ * One slider as a draft: its slides, how it is displayed and its history; Preview slider and
+ * Preview page each open a window.
  * Save draft keeps the working copy and Publish puts it on the site as a whole. Only a slide's
  * switch and Pause act at once. Without the edit key everything is shown, not changed.
  */
@@ -116,6 +119,7 @@ export function SliderEditor({
   const [dialog, setDialog] = useState<Dialogue>(null);
   /** The open preview window and the slide it starts on (null: the first one buyers get). */
   const [preview, setPreview] = useState<{ readonly first: string | null } | null>(null);
+  const [pagePreview, setPagePreview] = useState(false);
   const [panel, setPanel] = useState<{ readonly id: string; readonly link: boolean } | null>(null);
   const [refusedSwitch, setRefusedSwitch] = useState<string | null>(null);
   const [uploaded] = useState(() => new Map<string, string>());
@@ -159,6 +163,14 @@ export function SliderEditor({
   const openSlide = (id: string, at?: 'link') => setPanel({ id, link: at === 'link' });
   const add = (slides: readonly Slide[], after?: string) =>
     change((now) => addSlides(now, slides, after));
+  const removal = useConfirmRemove();
+  const askRemove = (slide: Slide) =>
+    removal.ask({
+      what: { name: slideName(slide, draft.slides.indexOf(slide), t) },
+      effect: 'publish',
+      undo: true,
+      onConfirm: () => remove(slide),
+    });
   const remove = (slide: Slide) => {
     const above = draft.slides[draft.slides.findIndex(({ id }) => id === slide.id) - 1]?.id ?? null;
     const wasFallback = draft.fallbackSlideId === slide.id;
@@ -284,6 +296,7 @@ export function SliderEditor({
   return (
     <div className="flex flex-col gap-4">
       {leave}
+      {removal.dialog}
       <div>
         <BackLink href={SLIDERS_PATH} label={t('back')} />
         <PageHeader
@@ -299,6 +312,15 @@ export function SliderEditor({
               >
                 {t('preview.open')}
               </Button>
+              {gates.canPreviewPage ? (
+                <Button
+                  variant="secondary"
+                  className="max-sm:px-2.5"
+                  onClick={() => setPagePreview(true)}
+                >
+                  {t('page-preview.open')}
+                </Button>
+              ) : null}
               {isLive && canPause ? (
                 <Button variant="secondary" className="max-sm:px-2.5" onClick={() => show('pause')}>
                   {t('pause.action')}
@@ -488,7 +510,7 @@ export function SliderEditor({
                     onOpen: openSlide,
                     onSwitch: (slide, on) => void switchSlide(slide.id, on),
                     onDuplicate: (slide) => add([copyOfSlide(slide)], slide.id),
-                    onRemove: remove,
+                    onRemove: askRemove,
                     onFallback: (id) => change((now) => ({ ...now, fallbackSlideId: id })),
                     onOrder: (ids) => change((now) => orderSlides(now, ids)),
                   }}
@@ -553,6 +575,14 @@ export function SliderEditor({
           onClose={() => setPreview(null)}
         />
       )}
+      {pagePreview ? (
+        <SliderPagePreview
+          slider={view}
+          unsaved={dirty}
+          csrfToken={csrfToken}
+          onClose={() => setPagePreview(false)}
+        />
+      ) : null}
       {dialog === 'add-from' ? (
         <AddFromDialog
           sliderId={view.id}

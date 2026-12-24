@@ -163,6 +163,11 @@ export class DeliveriesPageBody {
   searchScope!: string | null;
   @ApiProperty({ description: 'False: every `costs` is null and means "not available".' })
   costsAvailable!: boolean;
+  @ApiProperty({
+    type: [String],
+    description: "The Market's region codes, for the `state` filter.",
+  })
+  states!: string[];
   @ApiProperty({ type: DeliveryHistoryBody }) history!: DeliveryHistoryBody;
 }
 
@@ -172,7 +177,11 @@ const money = ({ amount, currency }: Money): DeliveryMoneyBody => ({
 });
 const orNull = (value: Money | null) => (value === null ? null : money(value));
 
-export function deliveriesPageBody({ rows, ...page }: DeliveryListPage): DeliveriesPageBody {
+export function deliveriesPageBody({
+  rows,
+  states,
+  ...page
+}: DeliveryListPage): DeliveriesPageBody {
   return {
     deliveries: rows.map(({ costs, ...row }) => ({
       ...row,
@@ -204,5 +213,6 @@ export function deliveriesPageBody({ rows, ...page }: DeliveryListPage): Deliver
       actions: ['view-order'],
     })),
     ...page,
+    states: [...states],
   };
 }

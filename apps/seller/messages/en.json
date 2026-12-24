@@ -8,6 +8,20 @@
     "region": "Action notifications",
     "close": "Close notification"
   },
+  "confirm-remove": {
+    "title": "Remove {name}?",
+    "confirm": "Remove",
+    "cancel": "Cancel",
+    "effect": {
+      "save": "Nothing changes until you save.",
+      "list": "It leaves this list and cannot be brought back."
+    },
+    "thing": {
+      "logo": "the logo",
+      "banner": "the banner",
+      "photo": "this photo from the product"
+    }
+  },
   "palette": {
     "search": "Search",
     "title": "Search",
@@ -1999,7 +2013,9 @@
         "take-off": "Take off",
         "add-back": "Add back",
         "delete": "Delete",
-        "delete-yes": "Yes, delete",
+        "delete-yes": "Delete photo",
+        "delete-title": "Delete this photo?",
+        "delete-body": "It is deleted at once and leaves the product. You can’t bring it back.",
         "cancel": "Cancel",
         "studio": {
           "processing": "Studio version in progress",
@@ -2426,6 +2442,9 @@
       "remove": "Remove badge",
       "sell-without": "Sell without this badge",
       "remove-named": "Remove the {name} badge",
+      "remove-title": "Remove the {name} badge?",
+      "remove-body": "It leaves this offer at once. You can ask for it again later.",
+      "cancel": "Cancel",
       "sell-without-named": "Sell without the {name} badge",
       "reload": "Reload the offer",
       "need-certificate": "To add a badge you need an approved certificate.",
@@ -2468,8 +2487,9 @@
       "submit": "Submit offer",
       "delete": "Delete offer",
       "cancel": "Cancel",
-      "delete-confirm": "Delete this offer? It stops being listed and you can't bring it back.",
-      "delete-yes": "Yes, delete",
+      "delete-confirm": "It stops being listed and you can't bring it back.",
+      "delete-title": "Delete this offer?",
+      "delete-yes": "Delete offer",
       "reload": "Show the offer",
       "to-offers": "Back to offers",
       "done": {
@@ -5215,6 +5235,9 @@
       "add": "Add a saved reply",
       "edit": "Edit",
       "delete": "Delete",
+      "delete-named": "Delete {name}",
+      "delete-title": "Delete {name}?",
+      "delete-body": "The saved reply is gone at once and can’t be brought back. Replies you already sent stay.",
       "save": "Save",
       "close": "Close",
       "saved": "Saved reply saved",
@@ -7632,6 +7655,9 @@
         "replace": "Replace",
         "remove": "Remove",
         "remove-named": "Remove {name}",
+        "remove-title": "Remove {name}?",
+        "remove-body": "The file is deleted from this certificate at once. To use it again, upload it again.",
+        "cancel": "Cancel",
         "download": "Download",
         "download-named": "Download {name}"
       }
@@ -7956,6 +7982,10 @@
       "set-text": "They are below, under their lines, and kept for 30 minutes. Nothing on your Offers changes until you save.",
       "set-text-failed": "They couldn't be shown. Read the list again in a moment.",
       "set-discard": "Discard them",
+      "discard-title": "Discard these suggestions?",
+      "discard-body": "None of them is saved, and they can’t be brought back. Your offers stay as they are.",
+      "discard-yes": "Discard",
+      "discard-cancel": "Keep them",
       "set-discard-failed": "They couldn't be discarded. Try again.",
       "set-discarded": "The suggestions were discarded.",
       "set-expired": "The suggestions have expired (they are kept for 30 minutes). Use “Read another list” to get new ones.",
@@ -8085,6 +8115,7 @@
       "cell": "Row {line}, column {column}",
       "remove-row": "Remove",
       "remove-row-line": "Remove row {line}",
+      "row-name": "row {line}",
       "match": "Match these rows"
     }
   },
@@ -8099,6 +8130,10 @@
     "saved": "{count, plural, one {# change saved.} other {# changes saved.}}",
     "discarded": "Suggestions discarded. Nothing was saved.",
     "discard": "Discard all",
+    "discard-title": "Discard these suggestions?",
+    "discard-body": "None of them is saved, and they can’t be brought back. Your offers stay as they are.",
+    "discard-yes": "Discard",
+    "discard-cancel": "Keep them",
     "discard-failed": "They couldn't be discarded. Try again.",
     "intro-title": "✦ Suggested for {offers, plural, one {# offer} other {# offers}}",
     "intro": "The assistant prepared these values. Keep, change or drop each one. Nothing changes until you save, and they wait for 30 minutes.",

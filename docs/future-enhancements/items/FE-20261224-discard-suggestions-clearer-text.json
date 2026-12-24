@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-discard-suggestions-clearer-text",
+  "area": "seller",
+  "title": "Clearer text when suggestions are discarded",
+  "desc": "The Discard question of a price list or bulk edit says None of them is saved. Clearer: The suggestions are deleted and cannot be brought back. Your offers stay as they are.",
+  "src": "Review of PR 2253 (Reza, Sajad)",
+  "date": "2026-12-24",
+  "trig": "Next change to the price list or bulk edit pages",
+  "prio": "پایین",
+  "status": "موکول"
+}

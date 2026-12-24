@@ -426,6 +426,26 @@ describe.each(TEST_MARKETS)('sliders in market %s (database)', (code) => {
       expect(await inUnit(() => store.findMany(other, [one]), other)).toEqual([]);
     });
 
+    it('answers the rows of one slider, the published ones first, up to the limit', async () => {
+      const [one, two] = [await create('One'), await create('Two')];
+      const [first, second] = [await page(), await page()];
+      const put = (target: typeof first, ...rows: SliderPlacementRow[]) =>
+        inUnit(() => store.replacePlacements(market, target.pageId, rows));
+      await put(first, row(one, first.versionId), row(two, first.versionId, { placementId: 'b' }));
+      await put(second, row(one, second.versionId, { versionState: 'published', enabled: false }));
+      const rows = (limit: number, target = market) =>
+        inUnit(() => store.placementsOf(target, one, limit), target);
+      expect(await rows(10)).toEqual([
+        {
+          ...row(one, second.versionId, { versionState: 'published', enabled: false }),
+          pageId: second.pageId,
+        },
+        { ...row(one, first.versionId), pageId: first.pageId },
+      ]);
+      expect((await rows(1)).map((found) => found.pageId)).toEqual([second.pageId]);
+      expect(await rows(10, other)).toEqual([]);
+    });
+
     it('tells which sliders a published page shows, and keeps what rang for each (PR 4.2)', async () => {
       const [shown, held, drafted] = [
         await create('Shown'),

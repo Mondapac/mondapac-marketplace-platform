@@ -15,6 +15,7 @@ import {
   tabIdOf,
   toast,
   FormSkeleton,
+  useConfirm,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -211,6 +212,7 @@ export function PostEditor({
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   const [liveChecks, setLiveChecks] = useState<LiveChecks | null>(null);
   /** Text this browser holds that is newer than the server's, offered back once on open. */
+  const confirm = useConfirm();
   const [restore, setRestore] = useState<LocalCopy | null>(null);
   /** A check line or a field to fix asked for this place: focused once its pane shows. */
   const [goTo, setGoTo] = useState<{ readonly pane: Pane; readonly selector: string } | null>(null);
@@ -885,6 +887,7 @@ export function PostEditor({
         <Banner tone="attention">
           <span className="flex flex-col gap-2">
             <strong>{t('autosave.restore-title')}</strong>
+            {confirm.dialog}
             <span>
               {t(
                 restoresOverNewer(restore, baseRef.current)
@@ -909,10 +912,18 @@ export function PostEditor({
               </Button>
               <Button
                 variant="secondary"
-                onClick={() => {
-                  dropLocal(postId);
-                  setRestore(null);
-                }}
+                onClick={() =>
+                  confirm.ask({
+                    title: t('autosave.discard-title'),
+                    body: t('autosave.discard-body'),
+                    confirmLabel: t('autosave.discard'),
+                    cancelLabel: t('autosave.discard-cancel'),
+                    onConfirm: () => {
+                      dropLocal(postId);
+                      setRestore(null);
+                    },
+                  })
+                }
               >
                 {t('autosave.discard')}
               </Button>

@@ -14,6 +14,7 @@ import {
   shifted,
   type LinksBody,
 } from './attribute-links-tab.tsx';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const CAT = '0190a000-0000-7000-8000-000000000001';
@@ -118,6 +119,7 @@ describe.each([
     expect(screen.queryByRole('button', { name: 'Remove size' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for size' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove filter' }));
+    await agree();
     expect(screen.queryByRole('button', { name: 'Move size up' })).toBeNull();
   });
 

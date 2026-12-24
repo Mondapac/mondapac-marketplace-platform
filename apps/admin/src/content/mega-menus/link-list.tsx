@@ -61,6 +61,7 @@ export function LinkList<T extends MenuLink>({
         rows={rows}
         detailed
         ordered
+        confirmRemoval="publish"
         disabled={tools.disabled}
         emptyFocus={box}
         controls={(id) => (

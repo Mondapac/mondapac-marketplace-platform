@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, Banner, Button, Card } from '@mondapac/ui';
+import { Badge, Banner, Button, Card, useConfirm } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -42,6 +42,7 @@ export function OfferBadges({
 }) {
   const t = useTranslations('catalog.badges');
   const tr = useTranslations();
+  const confirm = useConfirm();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pending, setPending] = useState<string | null>(null);
@@ -89,6 +90,7 @@ export function OfferBadges({
             </a>
           </Banner>
         )}
+        {confirm.dialog}
         {waiting ? <Banner tone="info">{t('waiting')}</Banner> : null}
         {tags.length === 0 && requested.length === 0 ? (
           <p>{t('none')}</p>
@@ -150,17 +152,24 @@ export function OfferBadges({
                     loading={pending === `remove-${tag.typeCode}`}
                     disabled={pending !== null}
                     onClick={() =>
-                      void run(
-                        `remove-${tag.typeCode}`,
-                        () =>
-                          callApi(
-                            'DELETE',
-                            `${base}/${encodeURIComponent(tag.typeCode)}`,
-                            undefined,
-                            csrfToken,
+                      confirm.ask({
+                        title: t('remove-title', { name: nameOf(tag.typeCode) }),
+                        body: t('remove-body'),
+                        confirmLabel: t('remove'),
+                        cancelLabel: t('cancel'),
+                        onConfirm: () =>
+                          void run(
+                            `remove-${tag.typeCode}`,
+                            () =>
+                              callApi(
+                                'DELETE',
+                                `${base}/${encodeURIComponent(tag.typeCode)}`,
+                                undefined,
+                                csrfToken,
+                              ),
+                            'removed',
                           ),
-                        'removed',
-                      )
+                      })
                     }
                   >
                     {t('remove')}

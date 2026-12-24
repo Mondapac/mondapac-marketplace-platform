@@ -9,6 +9,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { FeatureSetEditor } from './feature-set-editor.tsx';
 import type { AttributePage, FeatureSetDetail, MarketLocales } from './types.ts';
+import { agree } from '../../test/confirm-question.ts';
 
 const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-000000000001';
@@ -258,10 +259,11 @@ describe.each(MARKETS)('attribute set editor in market $name', ({ locales }) => 
     ).toBe('false');
   });
 
-  it('will not save while a Material attribute is taken out', () => {
+  it('will not save while a Material attribute is taken out', async () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Actions for seal' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from set' }));
+    await agree();
     expect(screen.getByText('Material attribute removed')).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save changes' }).disabled).toBe(
       true,

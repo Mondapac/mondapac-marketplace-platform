@@ -40,6 +40,7 @@ import {
   type TopicWrap,
 } from './types.ts';
 import { useTagCall } from './use-tag-call.ts';
+import { useConfirmRemove } from '../shared/confirm-remove.tsx';
 
 /** Where focus goes after the next render: a synonym row, or a language's Add synonym button. */
 type FocusTarget =
@@ -73,6 +74,7 @@ export function TagFormDialog({
 }) {
   const t = useTranslations('tags.form');
   const tr = useTranslations();
+  const removal = useConfirmRemove();
   const editing = topic !== undefined;
   const [form, setForm] = useState<TagFormState>(
     topic === undefined ? emptyForm(locales.default) : formOf(topic, locales.default),
@@ -208,6 +210,7 @@ export function TagFormDialog({
         </>
       }
     >
+      {removal.dialog}
       <form
         ref={root}
         id={formId}
@@ -247,10 +250,17 @@ export function TagFormDialog({
                   variant="secondary"
                   aria-label={t('remove-language', { language: languageName(row.locale) })}
                   onClick={() =>
-                    setForm((current) => ({
-                      ...current,
-                      languages: current.languages.filter((other) => other.locale !== row.locale),
-                    }))
+                    removal.ask({
+                      what: { name: languageName(row.locale) },
+                      effect: 'save',
+                      onConfirm: () =>
+                        setForm((current) => ({
+                          ...current,
+                          languages: current.languages.filter(
+                            (other) => other.locale !== row.locale,
+                          ),
+                        })),
+                    })
                   }
                 >
                   {t('remove')}
@@ -345,7 +355,16 @@ export function TagFormDialog({
                           ? t('remove-synonym-in', { n: index + 1, language: lang })
                           : t('remove-synonym', { n: index + 1 })
                       }
-                      onClick={() => removeSynonym(language, index)}
+                      onClick={() =>
+                        removal.ask({
+                          what:
+                            row.text.trim() === ''
+                              ? { thing: 'synonym' }
+                              : { name: row.text.trim() },
+                          effect: 'save',
+                          onConfirm: () => removeSynonym(language, index),
+                        })
+                      }
                     >
                       {t('remove')}
                     </Button>
