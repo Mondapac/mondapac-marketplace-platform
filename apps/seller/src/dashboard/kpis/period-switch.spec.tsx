@@ -36,7 +36,6 @@ const shown = (selection: Selection = { id: '30d' }, extra: { canExport?: boolea
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <PeriodSwitch
-        title="Dashboard"
         label="Period"
         options={options}
         selection={selection}
@@ -63,16 +62,9 @@ const openExport = (item: RegExp) => {
 describe('PeriodSwitch', () => {
   it('puts a preset in the address and shows the figures below', () => {
     shown();
-    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: '7d' }));
     expect(replace).toHaveBeenCalledWith('/?period=7d', { scroll: false });
     expect(screen.getByText('figures')).toBeTruthy();
-  });
-
-  it('has the title and the buttons on one row and no subtitle', () => {
-    shown();
-    const header = screen.getByRole('heading', { name: 'Dashboard' }).parentElement!;
-    expect(header.querySelectorAll('p')).toHaveLength(0);
   });
 
   it('opens the pickers on Custom without leaving the page, then keeps the range in the address', () => {

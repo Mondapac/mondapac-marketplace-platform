@@ -148,11 +148,9 @@
       "card": "This could not be loaded. Reload the page to try again."
     },
     "none": {
-      "title": "Nothing to show here yet",
-      "body": "Your role has no dashboard widgets. Use the menu to open the sections you can use."
-    },
-    "scope": {
-      "latest": "Latest {count}"
+      "title": "Your role has no figures here",
+      "body": "You work in other parts of the store. Open the menu, or start with {section}.",
+      "action": "Go to {section}"
     },
     "notice": {
       "payout-unreadable": "We could not check your payout account just now.",
@@ -185,22 +183,17 @@
           "title": "A certificate's issuer is no longer recognised",
           "body": "Offers with its badge can't be bought. Submit a certificate from a recognised issuer."
         }
-      }
-    },
-    "orders": {
-      "title": "Recent orders",
-      "empty": "No paid orders yet.",
-      "col": {
-        "order": "Order",
-        "status": "Status",
-        "total": "Total",
-        "paid": "Paid"
       },
-      "status": {
-        "to-ship": "To ship",
-        "shipped": "Shipped",
-        "delivered": "Delivered",
-        "unknown": "Unknown"
+      "health": {
+        "action": "Open Performance",
+        "at-risk": {
+          "title": "Your store health is at risk",
+          "body": "See which measure pulls your score down and what to work on first."
+        },
+        "unhealthy": {
+          "title": "Your store health needs attention",
+          "body": "See which measure pulls your score down and what to work on first."
+        }
       }
     },
     "low-stock": {
@@ -213,14 +206,6 @@
       },
       "scope": "Out of stock first, then low stock",
       "left": "{count} left"
-    },
-    "actions": {
-      "title": "Quick actions",
-      "add-product": "Add a product",
-      "stock-locations": "Stock locations",
-      "payout-account": "Payout account",
-      "invite-team": "Invite a team member",
-      "offers": "Offers"
     },
     "kpi": {
       "title": "Sales and performance",
@@ -292,28 +277,6 @@
         "insufficient": "Not enough data yet",
         "insufficient-hint": "A ranking needs at least {count} paid orders in the period."
       },
-      "health": {
-        "title": "Store health",
-        "action": "View performance",
-        "none": "No health score yet.",
-        "new": "Your score appears after your first orders.",
-        "orders": "{count, plural, one {# order} other {# orders}} scored",
-        "band": {
-          "healthy": "Healthy",
-          "at-risk": "At risk",
-          "unhealthy": "Unhealthy"
-        },
-        "out-of": "/100",
-        "scope": "Updated daily · score out of 100",
-        "measures": "Scored measures",
-        "insufficient": "Not enough data yet",
-        "table": "Store health measures as a table",
-        "col": {
-          "measure": "Measure",
-          "score": "Score",
-          "status": "Status"
-        }
-      },
       "def": {
         "what": "What is {name}?",
         "sales": "Gross sales: goods of paid orders with GST, before refunds. Delivery fees are not included. Days are counted in your Market time.",
@@ -321,7 +284,6 @@
         "earnings": "What you keep from your sales after commission, refunds and cashback you fund, without GST. It comes from your earnings ledger and is shown once a week of ledger records is in.",
         "payout": "The estimated amount of your next payout and the day it is looked at. It can change before payout day if an order is refunded or disputed.",
         "categories": "Your categories ranked by net sales: goods of paid orders with GST after refunds, so the figures can be lower than Sales. Products are not ranked yet.",
-        "health": "Your store health is the lowest of six measures, each scored 0 to 100 (cancellations, late orders, late acceptance, rating, disputes, reports). 67 or more is healthy. It is updated daily and needs enough orders to be scored.",
         "goal": "Your sales with GST this calendar month (Market time) against your own goal. The month does not follow the period above. The forecast is an estimate: your sales so far divided by the time passed, times the length of the month. It shows from the 4th. Only you see your goal."
       },
       "earnings": {
@@ -480,7 +442,7 @@
       "oldest": "Oldest {age}"
     },
     "clear": "{count, plural, one {# task is} other {# tasks are}} all clear",
-    "all-clear": "All clear: nothing needs you right now.",
+    "all-clear": "Nothing to do right now",
     "queue": {
       "ordering": {
         "late-orders": "Orders past their delivery promise",
@@ -6860,7 +6822,7 @@
     "pages": {
       "home": {
         "title": "Dashboard",
-        "about": "What needs attention in your shop today, and your latest activity.",
+        "about": "What needs you in your shop today, and how your sales are going.",
         "good": [],
         "related": [
           {
@@ -6870,6 +6832,10 @@
           {
             "label": "Offers",
             "href": "/offers"
+          },
+          {
+            "label": "Performance",
+            "href": "/performance"
           }
         ]
       },
