@@ -55,8 +55,16 @@ export {
 export { PROMOTIONS_PLATFORM_FUNDING_STEP_UP, PROMOTIONS_STEP_UP_ACTIONS } from './step-up';
 export {
   DISCOUNT_COST_KINDS,
+  MAX_CREDIT_REPORT_IDS,
+  MAX_CREDIT_REPORT_PAGE,
   MAX_DISCOUNT_COST_WINDOW_DAYS,
   PROMOTIONS_REPORTING_FACADE,
+  REPORTED_CREDIT_KINDS,
+  type CreditReportFailure,
+  type CreditReportPage,
+  type CreditReportRow,
+  type CreditReportState,
+  type CreditReportWindow,
   type DiscountCostAmounts,
   type DiscountCostByKind,
   type DiscountCostFailure,
@@ -64,4 +72,5 @@ export {
   type DiscountCostRequest,
   type DiscountCostTotals,
   type PromotionsReportingFacade,
+  type ReportedCreditKind,
 } from './promotions-reporting.facade';

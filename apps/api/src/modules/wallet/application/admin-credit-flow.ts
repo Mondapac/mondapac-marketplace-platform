@@ -25,6 +25,7 @@ import {
   AdminCreditRejected,
   AdminCreditRequested,
 } from '../domain/audit';
+import { AdminCreditGiven } from '../domain/events';
 import { refusalFor, type WalletStatus } from '../domain/wallet-status';
 import type { AdminCreditRecord } from './ports/admin-credit.repository';
 import { historyOf, type HistoryInput, type HistoryView } from './customer-flow';
@@ -202,6 +203,22 @@ const grantPlanOf = (
   now,
   policy,
 });
+
+/** Publishes that the request's credit was given, in the unit that granted it (ids only). */
+const publishGiven = (
+  deps: AdminCreditDependencies,
+  context: CallContext,
+  id: Id<'WalletCreditRequest'>,
+  occurredAt: Temporal.Instant,
+): Promise<void> =>
+  deps.outbox.append(context, [
+    AdminCreditGiven.record({
+      aggregateId: id,
+      aggregateVersion: 1,
+      occurredAt,
+      payload: { creditId: id },
+    }),
+  ]);
 
 /** A unique violation on the request's idempotency key: 23505 on an admin credit request. */
 const isRequestKeyConflict = (error: unknown): boolean => {
@@ -384,6 +401,7 @@ export async function issueAdminCredit(
           },
         }),
       );
+      await publishGiven(deps, context, id, now);
       return ok(viewOf(record));
     });
 
@@ -493,6 +511,7 @@ export async function approveAdminCredit(
           },
         }),
       );
+      await publishGiven(deps, context, id, now);
       return ok(
         viewOf({
           ...row,

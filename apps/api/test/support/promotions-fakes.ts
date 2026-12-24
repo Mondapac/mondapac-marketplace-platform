@@ -41,6 +41,8 @@ import type {
   ReferralStatus,
   ClawbackRecord,
 } from '../../src/modules/promotions/domain/credit';
+import { PROMOTIONS_EVENTS } from '../../src/modules/promotions/domain/events';
+import { RecordingModuleOutbox } from './recording-module-outbox';
 import type { FlashSales } from '../../src/modules/promotions/application/ports/flash-sales';
 import type {
   MarketSettingRecord,
@@ -1588,5 +1590,6 @@ export function phase3Fakes() {
     credits: new MemoryCredits(),
     referrals: new MemoryReferrals(),
     redemptions: new MemoryRedemptions(),
+    outbox: new RecordingModuleOutbox(PROMOTIONS_EVENTS),
   };
 }

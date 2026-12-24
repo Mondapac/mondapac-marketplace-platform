@@ -999,6 +999,12 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
     sellerOrderId: facts.sellerOrderId,
   });
   const credits = () => [...p3.credits.rows.values()];
+  /** The changes published, as `kind change`, in order (Net revenue PR 1.2). */
+  const published = () =>
+    p3.outbox.events.map((e) => {
+      const payload = e.payload as { kind: string; change: string };
+      return `${payload.kind} ${payload.change}`;
+    });
 
   // The money paths run twice: with the Market's own ruling, and with the ruling overridden as
   // confirmed (the config file stays as it is), so a Market whose ruling is open is tested on real
@@ -1037,6 +1043,35 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           expect(p3.walletCredit.grants).toHaveLength(0);
           expect(credits()[0]).toMatchObject({ status: 'RECORDED', amountMinor: 500n });
         }
+      });
+
+      it('publishes each change of a real credit once, with ids and codes only (R11)', async () => {
+        await adminCreate(cashback({ testMode: !confirmed }));
+        const facts = deliverOrder(1, REFERRER, 10000n);
+        const d = delivery();
+        await run(facts, d);
+        await run(facts, d);
+        await run(facts);
+        // A test-mode note is not money, so it says nothing.
+        expect(published()).toEqual(confirmed ? ['cashback reserved', 'cashback granted'] : []);
+        for (const event of p3.outbox.events) {
+          expect(event).toMatchObject({
+            type: 'promotions.credit-changed.v1',
+            aggregateVersion: 1,
+            marketId: market.marketId,
+            causedBy: d.eventId,
+          });
+          expect(event.payload).toEqual({
+            changeId: event.aggregateId,
+            creditId: credits()[0]!.id,
+            orderId: facts.orderId,
+            kind: 'cashback',
+            change: expect.any(String) as string,
+          });
+        }
+        expect(new Set(p3.outbox.events.map((e) => e.aggregateId)).size).toBe(
+          p3.outbox.events.length,
+        );
       });
 
       it('the same event twice, and a new event for the same order, make one credit', async () => {
@@ -1188,6 +1223,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           });
           expect(credits()[0]).toMatchObject({ status: 'FAILED', failureCode: 'wallet.disabled' });
           expect(ledger().calls).toBe(0);
+          expect(published()).toEqual(['cashback reserved', 'cashback failed']);
+          expect(JSON.stringify(p3.outbox.events.map((e) => e.payload))).not.toContain('disabled');
         });
 
         it('pays the larger of the platform’s and the seller’s cashback, not both', async () => {
@@ -1286,6 +1323,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           });
           expect(p3.walletCredit.grants.map((g) => g.amount)).toEqual([money(160n, currency)]);
           expect(p3.sellerCashbackLedger.entries.map((e) => e.amount)).toEqual([160n]);
+          const changesOf = (sellerOrderId: string) =>
+            p3.outbox.events
+              .map((e) => e.payload as { creditId: string; change: string })
+              .filter((p) => p.creditId === bySource.get(sellerOrderId)!.id)
+              .map((p) => p.change);
+          expect(changesOf(kept.sellerOrderId)).toEqual(['reserved', 'amount-fixed', 'granted']);
+          expect(changesOf(gone.sellerOrderId)).toEqual(['reserved', 'failed']);
         });
 
         it('pays what was earned at delivery when the seller lowers its rate during the hold (Hassan H-2)', async () => {
@@ -1452,6 +1496,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
             value: { issued: 0, failed: 0, retried: 0, held: 1 },
           });
           expect(credits()[0]).toMatchObject({ status: 'PENDING', amountMinor: 400n });
+          // A longer wait changes no money: nothing is published.
+          expect(published()).toEqual(['cashback reserved']);
           expect(credits()[0]!.grantAfter!.epochMilliseconds).toBe(
             clock.now().add({ hours: 6 }).epochMilliseconds,
           );
@@ -1569,6 +1615,17 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
               [2, 160n, 160n],
             ]);
             expect(p3.sellerCashbackLedger.returns.map((r) => r.amount)).toEqual([160n, 160n]);
+            expect(published().filter((p) => p === 'cashback clawed-back')).toHaveLength(2);
+            expect(p3.outbox.events.at(-2)!.causedBy).toBe(d.eventId);
+          });
+
+          it('publishes no clawback when the customer had spent it all', async () => {
+            const facts = await credited();
+            p3.walletCredit.spent.set(credits()[0]!.walletJournalId!, 400n);
+            p3.orderFacts.add({ ...facts, goodsPaid: money(0n, currency) });
+            expect((await refund(facts, REFUND_1)).ok).toBe(true);
+            expect(clawbacks()).toMatchObject([{ status: 'DONE', clawedMinor: 0n }]);
+            expect(published()).not.toContain('cashback clawed-back');
           });
 
           it('leaves what the customer spent, and returns to the seller only what was taken', async () => {
@@ -1888,6 +1945,20 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         await qualify(deliverOrder(2, NEWBIE, 7000n));
         expect(credits()).toHaveLength(2);
         expect(p3.walletCredit.grants).toHaveLength(confirmed ? 2 : 0);
+        expect(published()).toEqual(
+          confirmed
+            ? [
+                'referrer-reward reserved',
+                'referee-reward reserved',
+                'referrer-reward granted',
+                'referee-reward granted',
+              ]
+            : [],
+        );
+        // The rewards belong to no order (R9).
+        expect(
+          p3.outbox.events.every((e) => (e.payload as { orderId: unknown }).orderId === null),
+        ).toBe(true);
       });
 
       it('does nothing for a customer who was not referred, and reads no wallet', async () => {

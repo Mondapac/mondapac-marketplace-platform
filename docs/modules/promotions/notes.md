@@ -630,3 +630,34 @@ customer group, follower or credit type, no delivery-zone limit, not in test mod
 flash units left, and platform money only where the Market's GST ruling is confirmed. A platform
 discount for every store is left out (it says nothing about one store). It never answers a promotion,
 a reward, a budget or a funding split.
+
+## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
+
+`PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
+in read-only units: `cashbackOfOrders` (1 to 100 orders), `referralCredits` (1 to 100 credit ids) and
+`referralCreditsGiven` (a window `[from, to)` of the instant given, by id after a cursor, at most 500
+a page). `discountCost` with its admin keys is unchanged.
+
+- A row is: credit id, order (cashback only), kind, funding, state, amount, clawed back, currency and
+  the instant given. Never the customer, the promotion, the wallet journal or the failure reason.
+- `pending` and `granted` are money; `failed` answers amount 0; a RECORDED test-mode note is never
+  answered. The amount can fall once, when a waiting cashback is fixed at the payout release.
+- `clawedBack` sums `clawed_minor` of the DONE clawbacks: what the wallet took, never the
+  `amount_minor` that was asked for.
+- `funding` SELLER is the seller's money: the reader must not count it as a cost of the platform.
+- A referral reward answers no order, although its row names the qualifying one: it is a cost of its
+  own day, not of the order.
+- The instant given is `created_at`. It never changes, so a credit keeps its Market day when it is
+  granted, fixed or failed later.
+
+`promotions.credit-changed.v1` goes to the new `promotions.outbox` in the unit of the change. Payload:
+`changeId`, `creditId`, `orderId` (cashback only), `kind`, `change` (`reserved`, `amount-fixed`,
+`granted`, `failed`, `clawed-back`). The aggregate is the change (a fresh id, version 1) because a
+credit has no version column. Only a row that really changed publishes: not a replay, a RECORDED note,
+a longer wait or a clawback that took nothing. Two changes of one credit can arrive in any order, so a
+subscriber reads the credit again and never applies the event as a delta. No subscriber yet:
+reporting subscribes in Net revenue phase 2.
+
+- Migration `20261225105000_promotions_wallet_outbox` (with the wallet's outbox).
+- Deferred: an index for the window read of referral rewards
+  (FE-20261224-referral-credits-window-index).

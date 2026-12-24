@@ -10,22 +10,30 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
+import { registerEvents } from '../../platform/events/event-catalogue';
+import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
 import {
   CREDIT_ROW_KEYS,
   type AdminCreditListDependencies,
 } from './application/admin-credit-list-flow';
 import { ADMIN_CREDIT_LIST_READER } from './application/ports/admin-credit-list.reader';
+import {
+  ADMIN_CREDIT_REPORT_READER,
+  type AdminCreditReportReader,
+} from './application/ports/admin-credit-report.reader';
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
 import { WALLET_POLICY } from './application/ports/wallet-policy';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
 import { ApproveAdminCredit } from './application/use-cases/approve-admin-credit.use-case';
+import { AdminCreditsByIdQuery } from './application/use-cases/admin-credits-by-id.use-case';
+import { AdminCreditsGivenQuery } from './application/use-cases/admin-credits-given.use-case';
 import { AdminBalanceOf } from './application/use-cases/admin-balance-of.use-case';
 import { BalanceOf } from './application/use-cases/balance-of.use-case';
 import { CaptureHold } from './application/use-cases/capture-hold.use-case';
@@ -53,14 +61,17 @@ import {
   WALLET_AUDIT_ACTIONS,
   WALLET_FACADE,
   WALLET_PERMISSIONS,
+  WALLET_REPORTING_FACADE,
   WALLET_STEP_UP_ACTIONS,
 } from './contracts';
+import { WALLET_EVENTS } from './domain/events';
 import { walletProviders } from './infrastructure/wallet-providers';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
 import { AdminWalletCreditController } from './presentation/admin-credit.controller';
 import { AdminWalletController, CustomerWalletController } from './presentation/wallet.controller';
 import { WalletFacadeImplementation } from './presentation/wallet.facade';
+import { WalletReportingFacadeImplementation } from './presentation/wallet-reporting.facade';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
 import { WALLET_REVIEW_AREA, WALLET_STATUS_SUBJECT_KIND } from './application/wallet-review';
 import { WalletStatusReverter } from './application/wallet-reverter';
@@ -79,6 +90,7 @@ const PORTS: readonly [keyof AdminCreditDependencies, InjectionToken][] = [
   ['clock', CLOCK],
   ['stepUp', STEP_UP_CONSUMER],
   ['credits', ADMIN_CREDIT_REPOSITORY],
+  ['outbox', OUTBOX_WRITER],
   ['identity', IDENTITY_FACADE],
   ['trail', CHANGE_TRAIL],
   ['review', SYSTEM_REQUEST_RECORDER],
@@ -153,6 +165,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
   providers: [
     PersistenceModule.auditWriterFor('wallet'),
     PersistenceModule.auditTrailReaderFor('wallet'),
+    PersistenceModule.outboxWriterFor('wallet'),
+    registerEvents('wallet', WALLET_EVENTS),
     changeTrailProvider(),
     registerAuditActions('wallet', WALLET_AUDIT_ACTIONS),
     registerPermissions('wallet', WALLET_PERMISSIONS),
@@ -232,6 +246,19 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           clawBack,
         ),
     },
+    // Net revenue PR 1.2: reporting's system reads of the credits admins gave.
+    ...[AdminCreditsByIdQuery, AdminCreditsGivenQuery].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ADMIN_CREDIT_REPORT_READER],
+      useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, reader: AdminCreditReportReader) =>
+        new type(gate, { unitOfWork, reader }),
+    })),
+    {
+      provide: WALLET_REPORTING_FACADE,
+      inject: [AdminCreditsByIdQuery, AdminCreditsGivenQuery],
+      useFactory: (byId: AdminCreditsByIdQuery, given: AdminCreditsGivenQuery) =>
+        new WalletReportingFacadeImplementation(byId, given),
+    },
     registerJobsFrom(
       'wallet',
       [ExpireWalletCredit, ExpireAdminCreditRequests],
@@ -241,6 +268,6 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       ],
     ),
   ],
-  exports: [WALLET_FACADE],
+  exports: [WALLET_FACADE, WALLET_REPORTING_FACADE],
 })
 export class WalletModule {}

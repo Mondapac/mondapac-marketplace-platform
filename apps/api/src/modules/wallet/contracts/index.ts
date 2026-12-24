@@ -23,3 +23,13 @@ export {
   type WalletFacade,
   type WalletFailure,
 } from './wallet.facade';
+export {
+  MAX_ADMIN_CREDIT_REPORT_IDS,
+  MAX_ADMIN_CREDIT_REPORT_PAGE,
+  WALLET_REPORTING_FACADE,
+  type AdminCreditReportFailure,
+  type AdminCreditReportPage,
+  type AdminCreditReportRow,
+  type AdminCreditReportWindow,
+  type WalletReportingFacade,
+} from './wallet-reporting.facade';
