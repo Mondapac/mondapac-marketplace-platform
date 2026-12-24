@@ -33,10 +33,12 @@ import type { SiteOffer, SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey, type SlideOfferRef } from '../domain/sliders';
 import type { SiteOfferList } from './ports/site-offers';
 import type { PopupOfferRef } from '../domain/popups';
-import type { StorefrontDependencies } from './storefront-dependencies';
+import type { PublishedPopupDependencies } from './storefront-dependencies';
+import { MemoryPopupSettingsStore } from './popup-settings/memory-popup-settings-store';
 import { ApproveStorefrontPopup } from './use-cases/approve-popup.use-case';
 import { ArchiveStorefrontPopup } from './use-cases/archive-popup.use-case';
 import { CreateStorefrontPopup } from './use-cases/create-popup.use-case';
+import { DuplicateStorefrontPopup } from './use-cases/duplicate-popup.use-case';
 import { CountStorefrontPopups } from './use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from './use-cases/export-popups.use-case';
 import {
@@ -45,11 +47,16 @@ import {
 } from './use-cases/list-popup-offers.use-case';
 import { ListStorefrontPopups } from './use-cases/list-popups.use-case';
 import { PauseStorefrontPopup } from './use-cases/pause-popup.use-case';
+import { RestoreStorefrontPopupVersion } from './use-cases/restore-popup-version.use-case';
 import { ResumeStorefrontPopup } from './use-cases/resume-popup.use-case';
 import { SubmitStorefrontPopup } from './use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from './use-cases/update-popup-draft.use-case';
 import { ViewPublishedStorefrontPopup } from './use-cases/view-published-popup.use-case';
 import { ViewStorefrontPopup } from './use-cases/view-popup.use-case';
+import {
+  ViewStorefrontPopupOverlaps,
+  type PopupOverlaps,
+} from './use-cases/view-popup-overlaps.use-case';
 import { InMemoryShowcases } from './testing/in-memory-showcases';
 
 // The popup use cases in memory on both Market fixtures, behind a gate that grants each actor only
@@ -200,12 +207,14 @@ describe.each([
   let pageIds: Map<string, { archivedAt: Temporal.Instant | null }>;
   let slideImages: MemorySlideImageStore;
   let audit: RecordingAudit;
-  let deps: StorefrontDependencies;
+  let popupSettings: MemoryPopupSettingsStore;
+  let deps: PublishedPopupDependencies;
   let blockedTerms: readonly string[];
   beforeEach(() => {
     blockedTerms = [];
     clock.set(T0);
     popups = new MemoryPopups();
+    popupSettings = new MemoryPopupSettingsStore();
     audit = new RecordingAudit();
     targets = new MemoryTargets();
     offers = new MemoryOffers();
@@ -215,6 +224,7 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       popups,
+      popupSettings,
       showcases: new InMemoryShowcases(),
       sliders: undefined as never,
       siteTargets: undefined as never,
@@ -251,7 +261,7 @@ describe.each([
     | { readonly ok: false; readonly error: unknown };
   type Runnable = new (
     g: typeof gate,
-    d: StorefrontDependencies,
+    d: PublishedPopupDependencies,
   ) => { execute(c: CallContext, i: never): Promise<Answer> };
   const run = (type: Runnable, context: CallContext, input: unknown): Promise<Answer> =>
     new type(gate, deps).execute(context, input as never);
@@ -324,6 +334,26 @@ describe.each([
     value<PublishedPopupAnswer>(
       run(ViewPublishedStorefrontPopup, context, { page: 'home', device: 'desktop', ...query }),
     );
+
+  it('keeps where a top bar stands, from the draft to the buyer', async () => {
+    const bar = (alignment?: string) => ({
+      format: 'top-bar',
+      content: { ...body().content, ...(alignment === undefined ? {} : { alignment }) },
+    });
+    const popup = await live(bar('start'));
+    expect(popup.live?.content?.alignment).toBe('start');
+    expect((await ask()).popup).toMatchObject({ format: 'top-bar', alignment: 'start' });
+    // A change that does not name it is refused; it never slips back to the middle.
+    const put = (content: Record<string, unknown>) =>
+      run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change(content) });
+    expect(await errorOf(put(bar()))).toEqual({
+      code: 'validation.failed',
+      fields: [{ path: 'content.alignment', code: 'required' }],
+    });
+    expect((await value<PopupDetailView>(put(bar('center')))).draft?.content?.alignment).toBe(
+      'center',
+    );
+  });
 
   describe('the public read under failure and repetition', () => {
     it('answers no popup, uncached, when the read fails', async () => {
@@ -466,7 +496,7 @@ describe.each([
       const kept = await value<PopupDetailView>(
         run(UpdateStorefrontPopupDraft, editor, {
           popup: popup.id,
-          body: body({ ...withOffer(), internalName: 'Renamed' }),
+          body: body({ ...withOffer(), internalName: 'Renamed', endsWithOffer: false }),
         }),
       );
       expect(kept.draft?.content).toMatchObject({ offer: ref });
@@ -475,6 +505,113 @@ describe.each([
         run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change() }),
       );
       expect(cleared.draft?.content?.offer ?? null).toBeNull();
+    });
+
+    describe('and ends with (popup upgrade 3.4)', () => {
+      const ending = (extra: object = {}) => ({ ...withOffer(), endsWithOffer: true, ...extra });
+      const at = (days: number) => T0.add({ hours: 24 * days });
+      const view = (id: string) =>
+        value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup: id }));
+
+      it('takes its end from the offer at approval, at most 90 days after the start', async () => {
+        offers.offers.set(PROMOTION, facts({ endsAt: at(12) }));
+        const popup = await value<PopupDetailView>(approvalOf(ending()));
+        expect(popup).toMatchObject({ status: 'live', live: { endsWithOffer: true } });
+        expect([popup.endsAt, popup.live!.endsAt].map(String)).toEqual([
+          String(at(12)),
+          String(at(12)),
+        ]);
+        expect(audit.entries.at(-1)?.after).toMatchObject({ endsWithOffer: true });
+        for (const endsAt of [at(200), null]) {
+          offers.offers.set(PROMOTION, facts({ endsAt }));
+          expect(String((await value<PopupDetailView>(approvalOf(ending()))).endsAt)).toBe(
+            String(at(90)),
+          );
+        }
+      });
+
+      it('reads the end again at approval: an offer extended since the draft is not over', async () => {
+        offers.offers.set(PROMOTION, facts({ endsAt: at(5) }));
+        const popup = await made(editor, ending({ endsAt: at(5).toString() }));
+        clock.set(at(6));
+        offers.offers.set(PROMOTION, facts({ endsAt: at(9) }));
+        await value(run(SubmitStorefrontPopup, editor, { popup: popup.id }));
+        const approved = await value<PopupDetailView>(
+          run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } }),
+        );
+        expect(String(approved.endsAt)).toBe(String(at(9)));
+      });
+
+      it('stays on in a copy and in a restored version (popup upgrade 3.5)', async () => {
+        offers.offers.set(PROMOTION, facts({ endsAt: at(12) }));
+        const popup = await value<PopupDetailView>(approvalOf(ending()));
+        const copy = await value<PopupDetailView>(
+          run(DuplicateStorefrontPopup, editor, { popup: popup.id }),
+        );
+        expect(copy.draft?.endsWithOffer).toBe(true);
+        await value(run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: change() }));
+        const restored = await value<PopupDetailView>(
+          run(RestoreStorefrontPopupVersion, editor, {
+            popup: popup.id,
+            body: { versionNo: popup.live!.versionNo },
+          }),
+        );
+        expect(restored.draft).toMatchObject({
+          endsWithOffer: true,
+          content: { offer: { kind: 'promotion', id: PROMOTION } },
+        });
+      });
+
+      it('refuses the approval when the offer cannot say its end or ends before the start', async () => {
+        offers.offers.set(PROMOTION, facts());
+        offers.down = true;
+        expect(await errorOf(approvalOf(ending()))).toMatchObject({
+          code: 'storefront.popup-target-invalid',
+          fields: [{ path: 'content.offer', code: 'unverifiable' }],
+        });
+        offers.down = false;
+        const later = ending({ startsAt: at(15).toString() });
+        expect(await errorOf(approvalOf(later))).toMatchObject({
+          code: 'validation.failed',
+          fields: [{ path: 'endsAt' }],
+        });
+      });
+
+      it('goes with an offer that ends sooner, and says when it was extended', async () => {
+        offers.offers.set(PROMOTION, facts({ endsAt: at(12) }));
+        const popup = await value<PopupDetailView>(approvalOf(ending()));
+        const attention = async () => {
+          const page = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
+          const detail = await view(popup.id);
+          expect(page.items[0]?.attention).toEqual(detail.attention);
+          return detail.attention;
+        };
+        offers.offers.set(PROMOTION, facts({ endsAt: at(3) }));
+        expect(await attention()).toEqual([]);
+        expect(String((await ask()).nextChangeAt)).toBe(String(at(3)));
+        offers.offers.set(PROMOTION, facts({ endsAt: at(20) }));
+        expect(await attention()).toEqual(['offer-extended']);
+        // Nothing moves by itself: a new draft and its approval do.
+        expect(String((await view(popup.id)).endsAt)).toBe(String(at(12)));
+        await value(
+          run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: body(ending()) }),
+        );
+        await value(run(SubmitStorefrontPopup, editor, { popup: popup.id }));
+        const extended = await value<PopupDetailView>(
+          run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 2 } }),
+        );
+        expect(String(extended.endsAt)).toBe(String(at(20)));
+        expect(await attention()).toEqual([]);
+        offers.down = true;
+        expect(await attention()).toEqual([]);
+      });
+
+      it('leaves alone a popup with an end of its own', async () => {
+        offers.offers.set(PROMOTION, facts({ endsAt: at(60) }));
+        const popup = await value<PopupDetailView>(approvalOf(withOffer()));
+        expect(String(popup.endsAt)).toBe(String(at(30)));
+        expect((await view(popup.id)).attention).toEqual([]);
+      });
     });
 
     it('takes the first-order discount by kind, and refuses a malformed reference', async () => {
@@ -577,7 +714,7 @@ describe.each([
       const saved = await value<PopupDetailView>(
         run(UpdateStorefrontPopupDraft, editor, {
           popup: popup.id,
-          body: body(linked({ kind: 'promotion', id: PROMOTION })),
+          body: body({ ...linked({ kind: 'promotion', id: PROMOTION }), endsWithOffer: false }),
         }),
       );
       expect(saved.draft?.versionNo).toBe(2);
@@ -806,6 +943,54 @@ describe.each([
       });
     });
 
+    describe('the phone picture', () => {
+      const words = { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/', offer: null };
+      const main = { ref: 'fruits', alt: 'Fruit' };
+
+      it('is checked like the main one and kept with it', async () => {
+        const missing = id<'SlideImage'>(0x78).toString();
+        expect(
+          await errorOf(
+            run(
+              CreateStorefrontPopup,
+              editor,
+              body({ content: { ...words, image: { ...main, phone: { ref: missing } } } }),
+            ),
+          ),
+        ).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'content.image.phone.ref', code: 'not-found' }],
+        });
+        const popup = await made();
+        const saved = await value<PopupDetailView>(
+          run(UpdateStorefrontPopupDraft, editor, {
+            popup: popup.id,
+            body: change({ content: { ...words, image: { ...main, phone: { ref: 'apple' } } } }),
+          }),
+        );
+        expect(saved.draft?.content?.image).toEqual({
+          ...main,
+          decorative: false,
+          phone: { ref: 'apple' },
+        });
+      });
+
+      it('must be named by a change, so a form that never read it cannot take it away', async () => {
+        const popup = await made();
+        const save = (image: unknown) =>
+          run(UpdateStorefrontPopupDraft, editor, {
+            popup: popup.id,
+            body: change({ content: { ...words, image } }),
+          });
+        expect(await errorOf(save(main))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path: 'content.image.phone', code: 'required' }],
+        });
+        await value(save({ ...main, phone: null }));
+        await value(save(null));
+      });
+    });
+
     it('stops at 100 versions', async () => {
       const popup = await made();
       for (let n = 2; n <= 100; n += 1) {
@@ -816,6 +1001,228 @@ describe.each([
       ).toEqual({
         code: 'storefront.popup-version-limit',
       });
+    });
+  });
+
+  describe('a copy of a popup (popup upgrade 3.5)', () => {
+    const ZONE = 'Australia/Brisbane';
+    const duplicate = (context: CallContext, popup: unknown) =>
+      run(DuplicateStorefrontPopup, context, { popup });
+    beforeEach(() => {
+      deps = { ...deps, zones: { zoneOf: () => ZONE } };
+    });
+
+    it('copies the draft as a new draft that starts at the Market’s next midnight', async () => {
+      const source = await live({ priority: 80, timing: { trigger: 'scroll', maxViews: 1 } });
+      await value(
+        run(UpdateStorefrontPopupDraft, editor, {
+          popup: source.id,
+          body: change({ internalName: 'Second draft', priority: 81 }),
+        }),
+      );
+      audit.entries.length = 0;
+      const copy = await value<PopupDetailView>(duplicate(editor, source.id));
+      expect(copy.id).not.toBe(source.id);
+      expect(copy).toMatchObject({
+        internalName: 'Second draft (copy)',
+        format: 'modal',
+        status: 'draft',
+        live: null,
+        pending: false,
+      });
+      expect(copy.versions.map((v) => v.versionNo)).toEqual([1]);
+      expect(copy.draft).toMatchObject({
+        priority: 81,
+        content: { headline: 'Now delivering to Logan', ctaPath: '/offers' },
+        targeting: { pages: [{ scope: 'home' }, { scope: 'category', scopeId: CATEGORY }] },
+      });
+      // 3 December, 10:00 in Brisbane: from 4 December 00:00 there, for seven days.
+      expect(copy.draft?.startsAt.toString()).toBe('2026-12-03T14:00:00Z');
+      expect(copy.draft?.endsAt.toString()).toBe('2026-12-10T14:00:00Z');
+      expect(audit.entries).toHaveLength(1);
+      expect(audit.entries[0]).toMatchObject({
+        action: 'storefront.popup.duplicate',
+        after: { format: 'modal', sourcePopupId: source.id, sourceVersionNo: 2 },
+      });
+      // The source is only read, and buyers see no copy.
+      const read = await value<PopupDetailView>(
+        run(ViewStorefrontPopup, reader, { popup: source.id }),
+      );
+      expect(read.versions).toHaveLength(2);
+      expect((await ask()).popup?.id).toBe(source.id);
+    });
+
+    it('copies the live version when there is no draft, and an archived popup too', async () => {
+      const source = await live({ internalName: 'x'.repeat(80) });
+      const copy = await value<PopupDetailView>(duplicate(editor, source.id));
+      expect(copy.internalName).toBe(`${'x'.repeat(73)} (copy)`);
+      await value(run(ArchiveStorefrontPopup, editor, { popup: source.id }));
+      expect(
+        (await value<PopupDetailView>(duplicate(editor, source.id))).draft?.content,
+      ).toMatchObject({ headline: 'Now delivering to Logan' });
+    });
+
+    it('keeps the phone picture in a copy and in a restored version, while it exists', async () => {
+      const phone = { ref: id<'SlideImage'>(0x8b).toString() };
+      await slideImages.insert(market, { id: phone.ref, hasMobile: false } as never);
+      const image = { ref: 'fruits', alt: 'Fruit', phone };
+      const content = { headline: 'Hi', ctaLabel: 'Go', ctaPath: '/', offer: null };
+      const source = await value<PopupDetailView>(
+        run(CreateStorefrontPopup, editor, body({ content: { ...content, image } })),
+      );
+      const kept = { ...image, decorative: false };
+      const copy = await value<PopupDetailView>(duplicate(editor, source.id));
+      expect(copy.draft?.content?.image).toEqual(kept);
+      await value(
+        run(UpdateStorefrontPopupDraft, editor, { popup: source.id, body: change({ content }) }),
+      );
+      const restore = () =>
+        run(RestoreStorefrontPopupVersion, editor, { popup: source.id, body: { versionNo: 1 } });
+      expect((await value<PopupDetailView>(restore())).draft?.content?.image).toEqual(kept);
+      slideImages.images.clear();
+      const gone = { code: 'storefront.popup-version-unreadable' };
+      expect(await errorOf(restore())).toEqual(gone);
+      expect(await errorOf(duplicate(editor, source.id))).toEqual(gone);
+    });
+
+    it('refuses a version that cannot be read or whose picture is gone', async () => {
+      const source = await made();
+      const row = popups.versionRows.get(source.draft!.id)!;
+      const code409 = { code: 'storefront.popup-version-unreadable' };
+      popups.versionRows.set(row.id, { ...row, content: { nonsense: true } });
+      expect(await errorOf(duplicate(editor, source.id))).toEqual(code409);
+      const image = { ref: id<'SlideImage'>(0x77).toString(), alt: 'A van' };
+      popups.versionRows.set(row.id, { ...row, content: { ...(row.content as object), image } });
+      expect(await errorOf(duplicate(editor, source.id))).toEqual(code409);
+      expect(popups.versionRows.size).toBe(1);
+    });
+
+    it('needs the edit key, and never finds a popup of another Market', async () => {
+      const source = await made();
+      for (const context of [reader, pauser, seller]) {
+        expect(await errorOf(duplicate(context, source.id))).toMatchObject(DENIED);
+      }
+      expect(await errorOf(duplicate(buyer, source.id))).toEqual({
+        code: 'access.unauthenticated',
+      });
+      expect(await errorOf(duplicate(otherEditor, source.id))).toEqual(NOT_FOUND);
+      expect(await errorOf(duplicate(editor, 'not-an-id'))).toEqual(NOT_FOUND);
+    });
+  });
+
+  describe('a restored version (popup upgrade 3.5)', () => {
+    const restore = (context: CallContext, popup: unknown, versionNo?: unknown) =>
+      run(RestoreStorefrontPopupVersion, context, { popup, body: { versionNo } });
+
+    it('copies an old version into the draft, dates too, and withdraws a submission', async () => {
+      const popup = await live({ internalName: 'First', priority: 70 });
+      const endsAt = T0.add({ hours: 24 * 60 }).toString();
+      await value(
+        run(UpdateStorefrontPopupDraft, admin, {
+          popup: popup.id,
+          body: change({ internalName: 'Second', endsAt }),
+        }),
+      );
+      await value(run(SubmitStorefrontPopup, admin, { popup: popup.id }));
+      audit.entries.length = 0;
+      const restored = await value<PopupDetailView>(restore(editor, popup.id, 1));
+      expect(restored.draft).toMatchObject({ versionNo: 3, internalName: 'First', priority: 70 });
+      expect(restored.draft?.endsAt.toString()).toBe(popup.live!.endsAt.toString());
+      expect(restored).toMatchObject({ pending: false, submittedBy: null, status: 'live' });
+      expect(restored.live?.versionNo).toBe(1);
+      expect(restored.versions.map((v) => [v.versionNo, v.approvedAt !== null])).toEqual([
+        [3, false],
+        [2, false],
+        [1, true],
+      ]);
+      expect(audit.entries).toHaveLength(1);
+      expect(audit.entries[0]).toMatchObject({
+        action: 'storefront.popup.restore',
+        after: { versionNo: 3, fromVersionNo: 1 },
+      });
+    });
+
+    it('restores a version whose dates have passed, which then cannot be sent', async () => {
+      const popup = await made();
+      clock.set(T0.add({ hours: 24 * 31 }));
+      expect((await value<PopupDetailView>(restore(editor, popup.id, 1))).draft?.versionNo).toBe(2);
+      expect(await errorOf(run(SubmitStorefrontPopup, editor, { popup: popup.id }))).toEqual({
+        code: 'storefront.popup-ended',
+      });
+    });
+
+    it('refuses a number that is none, a version it does not have and one it cannot read', async () => {
+      const popup = await made();
+      const invalid = (code: string) => ({
+        code: 'validation.failed',
+        fields: [{ path: 'versionNo', code }],
+      });
+      expect(await errorOf(restore(editor, popup.id))).toEqual(invalid('required'));
+      for (const bad of ['1', 0, 1.5, null]) {
+        expect(await errorOf(restore(editor, popup.id, bad))).toEqual(invalid('format'));
+      }
+      expect(await errorOf(restore(editor, popup.id, 2))).toEqual({
+        code: 'storefront.popup-version-not-found',
+      });
+      const row = popups.versionRows.get(popup.draft!.id)!;
+      popups.versionRows.set(row.id, { ...row, timing: { trigger: 'never' } });
+      expect(await errorOf(restore(editor, popup.id, 1))).toEqual({
+        code: 'storefront.popup-version-unreadable',
+      });
+    });
+
+    it('stops at the version limit, and at an archived popup', async () => {
+      const popup = await made();
+      for (let n = 2; n <= 100; n += 1) await value(restore(editor, popup.id, 1));
+      expect(await errorOf(restore(editor, popup.id, 1))).toEqual({
+        code: 'storefront.popup-version-limit',
+      });
+      await value(run(ArchiveStorefrontPopup, editor, { popup: popup.id }));
+      expect(await errorOf(restore(editor, popup.id, 1))).toEqual({
+        code: 'storefront.popup-archived',
+      });
+    });
+
+    it('needs the edit key, and never finds a popup of another Market', async () => {
+      const popup = await made();
+      for (const context of [reader, pauser, seller]) {
+        expect(await errorOf(restore(context, popup.id, 1))).toMatchObject(DENIED);
+      }
+      expect(await errorOf(restore(buyer, popup.id, 1))).toEqual({
+        code: 'access.unauthenticated',
+      });
+      expect(await errorOf(restore(otherEditor, popup.id, 1))).toEqual(NOT_FOUND);
+    });
+  });
+
+  describe('who saved, who sent and who may approve (popup upgrade 3.5)', () => {
+    const view = (context: CallContext, popup: unknown) =>
+      value<PopupDetailView>(run(ViewStorefrontPopup, context, { popup }));
+
+    it('says own draft to who wrote or sent it, exactly as approval refuses them', async () => {
+      const popup = await live();
+      await value(run(UpdateStorefrontPopupDraft, admin, { popup: popup.id, body: change() }));
+      expect((await view(admin, popup.id)).ownDraft).toBe(false); // Nothing waits yet.
+      await value(run(SubmitStorefrontPopup, editor, { popup: popup.id }));
+      expect((await view(admin, popup.id)).ownDraft).toBe(true);
+      expect((await view(editor, popup.id)).ownDraft).toBe(true);
+      expect((await view(admin2, popup.id)).ownDraft).toBe(false);
+    });
+
+    it('names the admins, and stays readable when identity does not answer', async () => {
+      const popup = await submitted();
+      const labelsOf = jest.fn<Promise<unknown>, [CallContext, readonly string[]]>(() =>
+        Promise.resolve(new Map([[EDITOR, { kind: 'member', displayName: 'Sara K.' }]])),
+      );
+      deps = { ...deps, actors: { labelsOf } as never };
+      const named = await view(reader, popup.id);
+      expect(named.submittedBy?.displayName).toBe('Sara K.');
+      expect(named.versions[0]?.createdBy.displayName).toBe('Sara K.');
+      expect(labelsOf.mock.calls.map((call) => call[1])).toEqual([[EDITOR]]);
+      labelsOf.mockRejectedValue(new Error('down'));
+      const unnamed = await view(reader, popup.id);
+      expect(unnamed.submittedBy).toEqual({ accountId: EDITOR, displayName: null });
+      expect(unnamed.versions[0]?.createdBy.displayName).toBeNull();
     });
   });
 
@@ -1251,6 +1658,116 @@ describe.each([
     });
   });
 
+  describe('the popups that compete with one (popup upgrade 3.4)', () => {
+    const PARENT = id<'Category'>(0xcb).toString();
+    const overlaps = (popup: string, context: CallContext = reader) =>
+      value<PopupOverlaps>(run(ViewStorefrontPopupOverlaps, context, { popup }));
+    let tree: () => Promise<unknown>;
+    beforeEach(() => {
+      tree = () =>
+        Promise.resolve([
+          { id: PARENT, parentId: null, name: 'Meat' },
+          { id: CATEGORY, parentId: PARENT, name: 'Lamb' },
+        ]);
+      targets.add(market.marketId, 'category', PARENT);
+      deps = { ...deps, siteTargets: { categories: () => tree() } as never };
+    });
+    const on = (...pages: object[]) => ({ targeting: { pages } });
+    const lamb = { scope: 'category', scopeId: CATEGORY };
+    const meat = { scope: 'category', scopeId: PARENT, includeSubcategories: true };
+
+    it('lists the live and scheduled ones in the order buyers get them, with the way past each', async () => {
+      const top = await live({ internalName: 'Top', priority: 100, ...on({ scope: 'all' }) });
+      const later = await live({
+        internalName: 'Later',
+        priority: 40,
+        startsAt: T0.add({ hours: 48 }).toString(),
+        ...on(meat),
+      });
+      await live({ internalName: 'Product pages', ...on({ scope: 'product' }) });
+      await live({
+        internalName: 'Phones',
+        ...on({ scope: 'all' }),
+        targeting: { devices: 'mobile', pages: [{ scope: 'all' }] },
+      });
+      await submitted(editor, { internalName: 'Not approved' });
+      const paused = await live({ internalName: 'Paused' });
+      await value(run(PauseStorefrontPopup, pauser, { popup: paused.id }));
+      const popup = await made(editor, {
+        targeting: { devices: 'desktop', pages: [{ scope: 'home' }, lamb] },
+      });
+
+      const answer = await overlaps(popup.id);
+      expect(answer).toMatchObject({ versionNo: 1, priority: 50, complete: true });
+      expect(answer.items.map((item) => [item.id, item.status, item.devices])).toEqual([
+        [top.id, 'live', 'desktop'],
+        [later.id, 'scheduled', 'desktop'],
+      ]);
+      expect(answer.items[0]!.pages.map((page) => [page.scope, page.name])).toEqual([
+        ['home', null],
+        ['category', 'Lamb'],
+      ]);
+      expect(answer.items[1]).toMatchObject({ pages: [{ scopeId: CATEGORY, name: 'Lamb' }] });
+      expect(String(answer.items[1]!.startsAt)).toBe(String(T0.add({ hours: 48 })));
+      // The top one is at 100: only a tie would pass it, and the id decides that one.
+      expect([null, 100]).toContain(answer.items[0]!.before);
+      expect(answer.items[1]).toMatchObject({ before: 41, after: 40 });
+    });
+
+    it('compares the draft, else the live version, and leaves out what is over', async () => {
+      const other = await live({
+        internalName: 'Short',
+        endsAt: T0.add({ hours: 24 }).toString(),
+      });
+      const popup = await live({ internalName: 'Self' });
+      expect((await overlaps(popup.id)).items.map((item) => item.id)).toEqual([other.id]);
+      await value(
+        run(UpdateStorefrontPopupDraft, editor, {
+          popup: popup.id,
+          body: change({ priority: 7, ...on({ scope: 'product' }) }),
+        }),
+      );
+      expect(await overlaps(popup.id)).toMatchObject({ versionNo: 2, priority: 7, items: [] });
+      expect((await overlaps(other.id)).items.map((item) => item.id)).toEqual([popup.id]);
+      clock.set(T0.add({ hours: 25 }));
+      expect((await overlaps(other.id)).items).toEqual([]);
+    });
+
+    it('says when categories did not answer, and still lists what it can tell', async () => {
+      tree = () => Promise.reject(new Error('down'));
+      await live({ internalName: 'Parent', ...on(meat) });
+      const same = await live({ internalName: 'Same', ...on(lamb) });
+      const popup = await made(editor, on(lamb));
+      const answer = await overlaps(popup.id);
+      expect(answer.complete).toBe(false);
+      expect(answer.items.map((item) => [item.id, item.pages[0]?.name])).toEqual([[same.id, null]]);
+    });
+
+    it('says when it could not read every approved popup', async () => {
+      const popup = await made();
+      expect((await overlaps(popup.id)).complete).toBe(true);
+      const other = await live();
+      const row = popups.popups.get(other.id)!;
+      popups.servedAfter = (_market, _after, limit) =>
+        Promise.resolve(Array.from({ length: limit }, () => row));
+      expect((await overlaps(popup.id)).complete).toBe(false);
+    });
+
+    it('needs the popup read key, and finds no popup of another Market', async () => {
+      const popup = await made();
+      const asked = (context: CallContext, popupId: unknown = popup.id) =>
+        errorOf(run(ViewStorefrontPopupOverlaps, context, { popup: popupId }));
+      expect(await asked(reader)).toBe('allowed');
+      expect(await asked(seller)).toEqual(DENIED);
+      expect(await asked(buyer)).toEqual({ code: 'access.unauthenticated' });
+      expect(await asked(otherEditor)).toEqual(NOT_FOUND);
+      expect(await asked(reader, 'nope')).toEqual(NOT_FOUND);
+      const foreign = await value<PopupDetailView>(run(CreateStorefrontPopup, otherEditor, body()));
+      expect((await overlaps(popup.id)).items).toEqual([]);
+      expect(await asked(reader, foreign.id)).toEqual(NOT_FOUND);
+    });
+  });
+
   describe('one Market never finds another', () => {
     it('hides popups, refuses changes and never serves them across the Market line', async () => {
       const popup = await live();
@@ -1336,6 +1853,47 @@ describe.each([
       expect(answer.maxAgeSeconds).toBe(0);
     });
 
+    const settings = (over: object, m = market) =>
+      popupSettings.append(m, {
+        version: (popupSettings.versions.get(m.marketId)?.length ?? 0) + 1,
+        settings: { enabled: true, restDays: 2, holdWithCart: false, ...over },
+        changedAt: T0,
+      });
+
+    it('gives nobody a popup while popups are off in the Market, without reading them', async () => {
+      await live();
+      expect(await ask()).toMatchObject({ globalRestDays: 2, holdWithCart: false });
+      const before = await ask(buyer, { device: 'mobile' });
+      expect(before.popups).toHaveLength(1);
+      await settings({ enabled: false });
+      clock.set(T0.add({ seconds: 11 }));
+      const read = jest.spyOn(popups, 'servedAfter');
+      expect(await ask()).toMatchObject({ popups: [], popup: null, maxAgeSeconds: 60 });
+      expect(read).not.toHaveBeenCalled();
+      await settings({ enabled: true });
+      clock.set(T0.add({ seconds: 22 }));
+      expect((await ask()).popups).toHaveLength(1);
+    });
+
+    it('says the rest and the cart rule of its own Market only', async () => {
+      await settings({ restDays: 0, holdWithCart: true });
+      expect(await ask()).toMatchObject({ globalRestDays: 0, holdWithCart: true });
+      expect(await ask(otherBuyer)).toMatchObject({ globalRestDays: 2, holdWithCart: false });
+    });
+
+    it('takes the time an answer was kept here off its cache time', async () => {
+      await live();
+      expect((await ask()).maxAgeSeconds).toBe(60);
+      clock.set(T0.add({ milliseconds: 8500 }));
+      expect((await ask()).maxAgeSeconds).toBe(51);
+    });
+
+    it('shows no popup when the settings cannot be read', async () => {
+      await live();
+      jest.spyOn(popupSettings, 'latest').mockRejectedValueOnce(new Error('down'));
+      expect(await ask()).toMatchObject({ popups: [], maxAgeSeconds: 0 });
+    });
+
     it('answers up to three popups, best first, with the first also as `popup`', async () => {
       const low = await live({ internalName: 'Low', priority: 10 });
       const high = await live({ internalName: 'High', priority: 80 });
@@ -1404,6 +1962,36 @@ describe.each([
       expect(image?.alt).toBe('A van');
       expect(image?.desktopUrl).toContain(imageId);
       expect(image?.mobileUrl).toContain(imageId);
+      expect(image).not.toHaveProperty('phone');
     });
+
+    it.each([[true], [false]])(
+      'answers the phone picture beside the main one only while the library has it (%s)',
+      async (kept) => {
+        const phoneId = id<'SlideImage'>(0x89).toString();
+        await slideImages.insert(market, { id: phoneId, hasMobile: false } as never);
+        await live({
+          content: {
+            headline: 'Hi',
+            ctaLabel: 'Go',
+            ctaPath: '/',
+            image: { ref: 'fruits', alt: 'Fruit', phone: { ref: phoneId } },
+          },
+        });
+        if (!kept) slideImages.images.clear();
+        const path = `/storefront/slide-images/${market.marketId}/${phoneId}`;
+        const phone = {
+          key: phoneId,
+          desktopUrl: `${path}/desktop`,
+          desktopSmallUrl: `${path}/desktop-small`,
+        };
+        expect((await ask()).popup?.image).toEqual({
+          key: 'fruits',
+          alt: 'Fruit',
+          decorative: false,
+          ...(kept ? { phone } : {}),
+        });
+      },
+    );
   });
 });

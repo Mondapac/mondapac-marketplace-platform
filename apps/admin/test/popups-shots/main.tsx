@@ -2,8 +2,11 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { answerOf, uuid } from '../mega-menus-data.ts';
 import { PreviewFrameOrigin } from '../../src/content/pages/page-preview.tsx';
 import { PopupEditor } from '../../src/content/popups/popup-editor.tsx';
+import { PopupNew } from '../../src/content/popups/popup-new.tsx';
+import { PopupSettingsPanel } from '../../src/content/popups/popup-settings-panel.tsx';
 import { PopupsView } from '../../src/content/popups/popups-view.tsx';
 import {
   popupOfferKey,
@@ -11,6 +14,8 @@ import {
   type PopupOfferChoices,
   type PopupOfferRef,
   type PopupOfferView,
+  type PopupOverlapItem,
+  type PopupPage,
   type PopupSummary,
   type PopupVersion,
 } from '../../src/content/popups/popup-types.ts';
@@ -62,13 +67,14 @@ const version = (): PopupVersion =>
       areas: [],
       pages: [
         { scope: 'home', scopeId: null, includeSubcategories: false },
-        { scope: 'category', scopeId: null, includeSubcategories: true },
+        { scope: 'category', scopeId: null, includeSubcategories: false },
       ],
     },
     timing: { trigger: 'delay', delaySeconds: 8, restDays: 7, maxViews: 3 },
     priority: 50,
     startsAt: '2026-12-05T00:00:00Z',
     endsAt: '2026-12-20T00:00:00Z',
+    endsWithOffer: false,
     createdAt: '2026-12-03T00:00:00Z',
     approvedAt: null,
   }) as unknown as PopupVersion;
@@ -79,7 +85,18 @@ const detail = (status: PopupDetail['status']): PopupDetail => ({
   blockedFields: [],
   offers: {},
   pending: status === 'pending',
-  versions: [{ id: 'v1', versionNo: 2, createdAt: '2026-12-03T00:00:00Z', approvedAt: null }],
+  submittedBy: null,
+  ownDraft: false,
+  versions: [
+    {
+      endsAt: '2026-12-31T00:00:00Z',
+      createdBy: { displayName: 'Sara' },
+      id: 'v1',
+      versionNo: 2,
+      createdAt: '2026-12-03T00:00:00Z',
+      approvedAt: null,
+    },
+  ],
 });
 
 /** An approved popup on the site, for the Performance card. */
@@ -89,14 +106,134 @@ const live = (): PopupDetail => {
     ...detail('live'),
     draft: null,
     live: approved,
+    submittedBy: null,
+    ownDraft: false,
     versions: [
-      { id: 'v1', versionNo: 2, createdAt: approved.createdAt, approvedAt: approved.approvedAt },
+      {
+        endsAt: '2026-12-31T00:00:00Z',
+        createdBy: { displayName: 'Sara' },
+        id: 'v1',
+        versionNo: 2,
+        createdAt: approved.createdAt,
+        approvedAt: approved.approvedAt,
+      },
     ],
   };
 };
-/** 28 days of counts, ending today. */
+/** A waiting draft against its approved version, with the earlier versions (`#review`, `#own`, ...). */
+const reviewed = (): PopupDetail => {
+  const base = { ...detail('live'), pending: true, hasDraft: true };
+  const approved = { ...version(), id: 'v3', versionNo: 3, approvedAt: '2026-12-02T00:00:00Z' };
+  const draft = {
+    ...approved,
+    id: 'v4',
+    versionNo: 4,
+    approvedAt: null,
+    content: { ...approved.content!, headline: 'Eid specials for the whole family', eyebrow: null },
+    targeting: {
+      ...approved.targeting!,
+      pages: [
+        { scope: 'home', scopeId: null, includeSubcategories: false },
+        { scope: 'product', scopeId: LAMB.productId, includeSubcategories: false },
+      ],
+    },
+    endsAt: '2026-12-31T13:59:00Z',
+  } as PopupVersion;
+  const row = (id: string, versionNo: number, name: string | null, approvedAt: string | null) => ({
+    id,
+    versionNo,
+    endsAt: '2026-12-10T00:00:00Z',
+    createdAt: `2026-12-0${versionNo}T03:20:00Z`,
+    createdBy: { displayName: name },
+    approvedAt,
+  });
+  return {
+    ...base,
+    draft,
+    live: approved,
+    submittedBy: { displayName: 'Sara Karimi' },
+    ownDraft: view === 'own',
+    versions: [
+      row('v4', 4, 'Sara Karimi', null),
+      row('v3', 3, 'Omar Haddad', '2026-12-04T01:00:00Z'),
+      row('v2', 2, null, null),
+      row('v1', 1, 'Sara Karimi', '2026-12-01T06:00:00Z'),
+    ],
+  };
+};
+/** A top bar whose text stands at the start of the line, with a number typed by hand. */
+const topBar = (): PopupDetail => {
+  const base = detail('draft');
+  const draft = base.draft!;
+  const content = { ...draft.content!, headline: '20% off lamb this week', eyebrow: null };
+  return {
+    ...base,
+    format: 'top-bar',
+    draft: { ...draft, format: 'top-bar', content: { ...content, alignment: 'start' } },
+  };
+};
+/** An uploaded picture with another one for phones. */
+const pictures = (): PopupDetail => {
+  const base = detail('draft');
+  const draft = base.draft!;
+  const image = {
+    ref: uuid(201),
+    alt: 'Lamb roast with dates on an Eid table',
+    decorative: false,
+    phone: { ref: uuid(203) },
+  };
+  return { ...base, draft: { ...draft, content: { ...draft.content!, image } } };
+};
+/** The first page of the slide library, for the library window. */
+const library = () => ({
+  items: Array.from({ length: 9 }, (_, n) => ({
+    imageId: uuid(200 + n),
+    hasMobile: false,
+    width: 1920,
+    height: 720,
+    createdAt: new Date(Date.parse('2026-12-22T03:00:00Z') - n * 40 * 3_600_000).toISOString(),
+  })),
+  nextBefore: uuid(208),
+});
+/** Aimed at the home page, two categories and a product, all picked by name; the button at one too. */
+const where = (): PopupDetail => {
+  const base = detail('draft');
+  const draft = base.draft!;
+  const page = (scope: PopupPage['scope'], scopeId: string | null, below = false): PopupPage => ({
+    scope,
+    scopeId,
+    includeSubcategories: below,
+  });
+  return {
+    ...base,
+    draft: {
+      ...draft,
+      content: { ...draft.content!, ctaPath: '/c/lamb' },
+      targeting: {
+        ...draft.targeting!,
+        pages: [
+          page('home', null),
+          page('category', uuid(6), true),
+          page('category', uuid(3)),
+          page('product', uuid(100)),
+        ],
+      },
+    },
+  };
+};
+/** An old draft aimed at a store and an area, which the site does not show yet. */
+const unserved = (): PopupDetail => {
+  const base = where();
+  const pages: PopupPage[] = [
+    { scope: 'home', scopeId: null, includeSubcategories: false },
+    { scope: 'seller', scopeId: uuid(61), includeSubcategories: false },
+  ];
+  const targeting = { ...base.draft!.targeting!, areas: [uuid(71)], pages };
+  return { ...base, draft: { ...base.draft!, targeting }, attention: ['target-not-served'] };
+};
+/** 28 days of counts, ending yesterday. */
 const stats = () => {
-  const first = Date.now() - 27 * 86_400_000;
+  const first = Date.now() - 28 * 86_400_000;
   const days = Array.from({ length: 28 }, (_, n) => {
     const shown = Math.round(1150 + n * 9 + 170 * Math.sin(n * 1.4));
     const used = Math.round(shown * (n < 14 ? 0.059 : 0.068));
@@ -189,7 +326,50 @@ const withOffer = (base: PopupDetail, linked: PopupOfferView): PopupDetail => ({
   attention: linked.status === 'missing' ? ['offer-missing'] : [],
 });
 
+/** The Order card: the popups on the same pages, in buyers' order. */
+const other = (n: number, patch: Partial<PopupOverlapItem>): PopupOverlapItem => ({
+  id: row(n, '', 'live').id,
+  internalName: 'First order welcome',
+  status: 'live',
+  priority: 50,
+  devices: 'all',
+  pages: [{ scope: 'home', scopeId: null, includeSubcategories: false, name: null }],
+  startsAt: '2026-12-05T00:00:00Z',
+  endsAt: '2026-12-12T00:00:00Z',
+  before: 51,
+  after: 50,
+  ...patch,
+});
+const OTHERS = [
+  other(1, { priority: 70, before: 71, after: 70 }),
+  other(2, {
+    internalName: 'Free delivery weekend',
+    status: 'scheduled',
+    priority: 40,
+    before: 41,
+    after: 40,
+    devices: 'mobile',
+    pages: [
+      { scope: 'home', scopeId: null, includeSubcategories: false, name: null },
+      { scope: 'category', scopeId: 'c', includeSubcategories: true, name: 'Meat & poultry' },
+    ],
+  }),
+];
+/** A live popup that ends with its offer, extended since the approval. */
+const extended = (): PopupDetail => {
+  const base = live();
+  const offer = PLATFORM[0]!;
+  const content = { ...base.live!.content!, offer: offer.ref };
+  return {
+    ...base,
+    live: { ...base.live!, endsWithOffer: true, content },
+    offers: { [popupOfferKey(offer.ref)]: offer },
+    attention: ['offer-extended'],
+  };
+};
+
 const view = window.location.hash.slice(1);
+const REVIEWED = ['review', 'own', 'versions'];
 let links = 0;
 window.fetch = ((input: string) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
@@ -198,8 +378,21 @@ window.fetch = ((input: string) => {
       new Response(JSON.stringify({ filters: [], items: [] }), { status: 200 }),
     );
   }
+  if (path === 'storefront/admin/slide-images') {
+    return Promise.resolve(new Response(JSON.stringify(library()), { status: 200 }));
+  }
   if (path === 'engagement/admin/popup-stats') {
     return Promise.resolve(new Response(JSON.stringify(stats()), { status: 200 }));
+  }
+  if (path.endsWith('/overlaps')) {
+    const items =
+      view === 'order-top' ? [other(1, { priority: 100, before: null, after: 100 })] : OTHERS;
+    const answer = { versionNo: 2, priority: 50, items: view === 'order-alone' ? [] : items };
+    return Promise.resolve(
+      new Response(JSON.stringify({ ...answer, complete: view !== 'order-alone' }), {
+        status: 200,
+      }),
+    );
   }
   if (path === 'storefront/admin/popups/preview') {
     const url = `${window.location.origin}/popup-preview?token=t${(links += 1)}`;
@@ -218,6 +411,13 @@ window.fetch = ((input: string) => {
     return Promise.resolve(
       new Response(JSON.stringify(choices), { status: view === 'offer-failed' ? 503 : 200 }),
     );
+  }
+  const picked = view.startsWith('offer') ? null : answerOf(input.replace(/^\/api\//, ''));
+  if (picked !== null) {
+    return Promise.resolve(new Response(JSON.stringify(picked), { status: 200 }));
+  }
+  if (path === 'catalog/categories') {
+    return Promise.resolve(new Response(JSON.stringify({ categories: [] }), { status: 200 }));
   }
   if (path.startsWith('catalog/')) {
     return Promise.resolve(
@@ -248,38 +448,74 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" messages={messages}>
     <PreviewFrameOrigin origin={window.location.origin}>
       <main className="mx-auto max-w-7xl p-4 md:p-6">
-        {view === 'list' ? (
+        {view === 'settings' ? (
+          <PopupSettingsPanel
+            initial={{
+              version: 3,
+              changedAt: '2026-12-23T03:00:00Z',
+              enabled: true,
+              restDays: 2,
+              holdWithCart: false,
+            }}
+            gates={gates}
+            csrfToken="tok"
+          />
+        ) : view === 'list' || view === 'list-off' ? (
           <PopupsView
             permissionKeys={keys}
             csrfToken="tok"
             paging="pages"
+            off={view === 'list-off'}
             accountId="acc"
             marketId="AU"
             zone="Australia/Brisbane"
           />
+        ) : view === 'new' ? (
+          <PopupNew gates={gates} csrfToken="tok" zone="Australia/Brisbane" />
         ) : (
           <PopupEditor
             popup={
-              view === 'new'
-                ? null
-                : view === 'performance'
-                  ? live()
-                  : view === 'blocked'
-                    ? {
-                        ...detail('draft'),
-                        blockedFields: ['content.headline', 'content.ctaLabel'],
-                      }
-                    : LINKED[view] !== undefined
-                      ? withOffer(
-                          detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                          LINKED[view],
-                        )
-                      : detail(view === 'draft' || view === 'offer-off' ? 'draft' : 'pending')
+              REVIEWED.includes(view)
+                ? reviewed()
+                : view === 'where'
+                  ? where()
+                  : view === 'pictures' || view === 'pictures-ready-only'
+                    ? pictures()
+                    : view === 'unserved'
+                      ? unserved()
+                      : view === 'top-bar'
+                        ? topBar()
+                        : view === 'extended'
+                          ? extended()
+                          : view === 'performance'
+                            ? live()
+                            : view === 'blocked'
+                              ? {
+                                  ...detail('draft'),
+                                  blockedFields: ['content.headline', 'content.ctaLabel'],
+                                }
+                              : LINKED[view] !== undefined
+                                ? withOffer(
+                                    detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                                    LINKED[view],
+                                  )
+                                : detail(
+                                    view === 'draft' ||
+                                      view.startsWith('order') ||
+                                      view === 'offer-off'
+                                      ? 'draft'
+                                      : 'pending',
+                                  )
             }
             gates={gates}
             csrfToken="tok"
             zone="Australia/Brisbane"
-            startReview={view === 'review' || view === 'offer-approve'}
+            pictures={{
+              marketId: 'AU',
+              browse: view !== 'pictures-ready-only',
+              upload: view !== 'pictures-ready-only',
+            }}
+            startReview={view === 'review' || view === 'own' || view === 'offer-approve'}
           />
         )}
       </main>

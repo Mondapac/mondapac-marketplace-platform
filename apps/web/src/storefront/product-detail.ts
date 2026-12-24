@@ -12,6 +12,7 @@ import type {
   ProductOffer,
   ProductSpecification,
   ProductVariant,
+  ProductVariantType,
 } from './types.ts';
 
 // The product page's read of the API (`GET search/product-detail/:productId`, PR #450) and its
@@ -39,6 +40,8 @@ export interface ProductDetailBody {
   readonly images?: unknown;
   /** Photos a Variant shows (`variantId`, `imageIds`); untrusted, read through {@link variantPhotosOf}. */
   readonly variantImages?: unknown;
+  /** How the Variants are chosen; untrusted (and absent from an older API), read through {@link choicesOf}. */
+  readonly variantTypes?: unknown;
   readonly offers: readonly {
     readonly offerId: string;
     readonly sellerId: string;
@@ -53,6 +56,8 @@ export interface ProductDetailBody {
     readonly units: readonly {
       readonly variantId: string;
       readonly label: string | null;
+      /** The Variant's option on each variant type; untrusted, read through {@link choicesOf}. */
+      readonly axes?: unknown;
       readonly price: MoneyBody;
       readonly taxInclusive: boolean;
       readonly special: { readonly endsAt: string } | null;
@@ -412,6 +417,82 @@ function variantPhotosOf(raw: unknown, shown: readonly string[]): Map<string, nu
   return found;
 }
 
+const OPTION_CODE = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
+const SWATCH = /^#[0-9A-Fa-f]{6}$/u;
+const DISPLAY_STYLES = ['buttons', 'swatches', 'dropdown'] as const;
+const MAX_VARIANT_TYPES = 5;
+
+/** One variant type from the untrusted body, or null when any part a choice needs is malformed. */
+function variantTypeOf(raw: unknown): ProductVariantType | null {
+  if (!isRecord(raw) || typeof raw.code !== 'string' || !OPTION_CODE.test(raw.code)) return null;
+  if (!isText(raw.name) || !Array.isArray(raw.options)) return null;
+  const options: ProductVariantType['options'][number][] = [];
+  for (const option of raw.options as unknown[]) {
+    if (!isRecord(option) || typeof option.code !== 'string') return null;
+    if (!OPTION_CODE.test(option.code) || !isText(option.label)) return null;
+    // The colour reaches a style attribute: anything but six hex digits is no colour.
+    const swatch =
+      typeof option.swatch === 'string' && SWATCH.test(option.swatch) ? option.swatch : undefined;
+    options.push({
+      code: option.code,
+      label: option.label.trim(),
+      ...(swatch === undefined ? {} : { swatch }),
+    });
+  }
+  return {
+    code: raw.code,
+    name: raw.name.trim(),
+    // A style this page does not know yet shows as buttons.
+    displayStyle: DISPLAY_STYLES.find((style) => style === raw.displayStyle) ?? 'buttons',
+    options,
+  };
+}
+
+/**
+ * The variant types of the page and each shown Variant's option on them, or undefined when they do
+ * not name every shown Variant exactly once (an older API, a malformed or partial answer): the
+ * picker then lists the Variants by label, never a choice that hides one. Options no shown Variant
+ * has are left out.
+ */
+function choicesOf(
+  body: ProductDetailBody,
+  shown: readonly ProductVariant[],
+):
+  | { readonly types: ProductVariantType[]; readonly of: ReadonlyMap<string, readonly string[]> }
+  | undefined {
+  if (!Array.isArray(body.variantTypes) || shown.length < 2) return undefined;
+  const raw = body.variantTypes as unknown[];
+  if (raw.length === 0 || raw.length > MAX_VARIANT_TYPES) return undefined;
+  const types = raw.flatMap((type) => variantTypeOf(type) ?? []);
+  if (types.length !== raw.length || new Set(types.map((t) => t.code)).size !== types.length) {
+    return undefined;
+  }
+  const axesOf = new Map(
+    body.offers.flatMap((offer) => offer.units.map((unit) => [unit.variantId, unit.axes] as const)),
+  );
+  const of = new Map<string, readonly string[]>();
+  for (const { id } of shown) {
+    const axes = axesOf.get(id);
+    if (!Array.isArray(axes) || axes.length !== types.length) return undefined;
+    const choice = types.flatMap((type) => {
+      const axis = (axes as unknown[]).find((a) => isRecord(a) && a.typeCode === type.code);
+      const code = isRecord(axis) ? axis.optionCode : undefined;
+      return type.options.filter((option) => option.code === code).map((option) => option.code);
+    });
+    if (choice.length !== types.length) return undefined;
+    of.set(id, choice);
+  }
+  const all = [...of.values()];
+  if (new Set(all.map((choice) => choice.join(' '))).size !== all.length) return undefined;
+  return {
+    types: types.map((type, i) => ({
+      ...type,
+      options: type.options.filter((option) => all.some((choice) => choice[i] === option.code)),
+    })),
+    of,
+  };
+}
+
 /**
  * The page's product from the API answer, or undefined when no offer can be shown. Each Variant
  * keeps the sellers that sell it; the page opens on the default Variant ({@link defaultVariantOf}).
@@ -446,9 +527,16 @@ export function productDetailOf(
     body.variantImages,
     shots.map((shot) => shot.id),
   );
-  const all = variantsOf(body, locale, labels).map((variant) => {
+  const shown = variantsOf(body, locale, labels);
+  const choices = choicesOf(body, shown);
+  const all = shown.map((variant) => {
     const photoIndexes = picks.get(variant.id);
-    return photoIndexes === undefined ? variant : { ...variant, photoIndexes };
+    const choice = choices?.of.get(variant.id);
+    return {
+      ...variant,
+      ...(photoIndexes === undefined ? {} : { photoIndexes }),
+      ...(choice === undefined ? {} : { choice }),
+    };
   });
   const [firstVariant, secondVariant, ...restVariants] = all;
   if (firstVariant === undefined) return undefined;
@@ -477,6 +565,7 @@ export function productDetailOf(
     ...(shots.length > 1 ? { photoThumbs: shots.map((shot) => shot.thumb) } : {}),
     offers,
     ...(variants === undefined ? {} : { variants }),
+    ...(choices === undefined ? {} : { variantTypes: choices.types }),
     similar: [],
   };
 }

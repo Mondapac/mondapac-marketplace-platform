@@ -6,6 +6,11 @@ import { Product } from '../../src/modules/catalog/domain/product';
 import { configurableProductType } from '../../src/modules/catalog/domain/product-types/configurable';
 import { PrismaPlatformCategoryRepository } from '../../src/modules/catalog/infrastructure/prisma-platform-category.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
+import {
+  VariantTypeSettings,
+  type VariantTypeSettingsContent,
+} from '../../src/modules/catalog/domain/variant-type-settings';
+import { PrismaVariantTypeSettingsStore } from '../../src/modules/catalog/infrastructure/prisma-variant-type-settings.store';
 import { PrismaBrandReader } from '../../src/modules/catalog/infrastructure/prisma-brand.reader';
 import { PrismaPublishedProductReader } from '../../src/modules/catalog/infrastructure/prisma-published-product.reader';
 import { TEST_MARKETS } from '../support/test-config';
@@ -71,7 +76,12 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
   interface Spec {
     texts: Record<string, { name: string; shortDescription?: string; description?: string }>;
     /** Variants of the revision in position order; `state` is the registry state. */
-    variants: { state: 'proposed' | 'published' | 'retired'; labels: Record<string, string> }[];
+    variants: {
+      state: 'proposed' | 'published' | 'retired';
+      labels: Record<string, string>;
+      /** Attribute code to option code; `size` and the position when absent. */
+      options?: Record<string, string>;
+    }[];
     /** The family groups of the (one) family revision and this revision's attribute values. */
     attributes?: { groups: unknown[]; values: Record<string, unknown> };
   }
@@ -204,8 +214,10 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
           variant_id: variantIds[index],
           product_id: productId,
           position: index,
-          option_key: `size=${index}`,
-          option_values: `{"size":"${index}"}`,
+          option_key: Object.entries(variant.options ?? { size: String(index) })
+            .map(([key, value]) => `${key}=${value}`)
+            .join('|'),
+          option_values: JSON.stringify(variant.options ?? { size: String(index) }),
           labels: JSON.stringify(variant.labels),
         });
       }
@@ -261,6 +273,18 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
       variants: [
         expect.objectContaining({ variantId: a.variantIds[0], position: 0, label: '500 g' }),
         expect.objectContaining({ variantId: a.variantIds[1], position: 1, label: '1 kg' }),
+      ],
+      // The Market has no `size` definition here: codes stand in, with the default settings.
+      variantTypes: [
+        {
+          code: 'size',
+          name: 'size',
+          displayStyle: 'buttons',
+          options: [
+            { code: '0', label: '0', swatch: null },
+            { code: '1', label: '1', swatch: null },
+          ],
+        },
       ],
       brand: null,
       specifications: [],
@@ -348,6 +372,163 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
     }
     return definitionId;
   }
+
+  describe('variant types', () => {
+    const option = (label: string, extra: Record<string, string> = {}) => ({
+      labels: { en: label, ...extra },
+    });
+    const axis = (code: string) => ({ code, required: true, isVariantOption: true });
+    const settle = (
+      definitionId: string,
+      content: Pick<VariantTypeSettingsContent, 'displayStyle' | 'optionOrder' | 'swatches'>,
+      optionCodes: readonly string[],
+      target = market,
+    ) => {
+      const settings = VariantTypeSettings.create({
+        marketId: target.marketId,
+        definitionId: definitionId as Id<'AttributeDefinition'>,
+        revisionId: uuid7() as Id<'VariantTypeSettingRevision'>,
+        content: { ...content, sellerHelp: {} },
+        optionCodes: new Set(optionCodes),
+        locales: ['en'],
+        now: T0,
+      });
+      if (!settings.ok) throw new Error(settings.error.code);
+      return run(target, () =>
+        new PrismaVariantTypeSettingsStore(db.service).add(
+          target,
+          settings.value,
+          uuid7() as Id<'Account'>,
+        ),
+      );
+    };
+    const PACKS = { big: option('1 kg'), tiny: option('250 g'), mid: option('500 g') };
+
+    it.each([
+      ['manual', ['big', 'tiny', 'mid']],
+      ['alphabetical', ['big', 'tiny', 'mid']],
+      ['by-size', ['tiny', 'mid', 'big']],
+    ] as const)('gives the options in the %s order', async (optionOrder, expected) => {
+      const pack = `pack-${uuid7().slice(-8)}`;
+      const id = await definition(market, pack, {
+        dataType: 'select',
+        names: { en: 'Pack' },
+        options: { ...PACKS, unused: option('2 kg') },
+      });
+      await settle(id, { displayStyle: 'dropdown', optionOrder, swatches: {} }, []);
+      const a = await product(market, {
+        texts: { en: { name: 'Rice' } },
+        variants: ['mid', 'big', 'tiny'].map((code) => ({
+          state: 'published' as const,
+          labels: { en: code },
+          options: { [pack]: code },
+        })),
+      });
+
+      const types = (await read(a.productId))?.variantTypes;
+
+      expect(types?.map(({ code, name, displayStyle }) => ({ code, name, displayStyle }))).toEqual([
+        { code: pack, name: 'Pack', displayStyle: 'dropdown' },
+      ]);
+      expect(types?.[0]?.options.map((o) => o.code)).toEqual(expected);
+    });
+
+    it('gives two axes in the feature set order, with colours only for swatches', async () => {
+      const tag = uuid7().slice(-8);
+      const [size, colour] = [`asize-${tag}`, `zcolour-${tag}`];
+      await definition(market, size, {
+        dataType: 'select',
+        names: { en: 'Size' },
+        options: { s: option('Small'), l: option('Large') },
+      });
+      const colourId = await definition(market, colour, {
+        dataType: 'select',
+        names: { en: 'Colour', 'fa-IR': 'رنگ' },
+        options: { red: option('Red', { 'fa-IR': 'قرمز' }), blue: option('Blue') },
+      });
+      await settle(
+        colourId,
+        { displayStyle: 'swatches', optionOrder: 'alphabetical', swatches: { red: '#CC0000' } },
+        ['red', 'blue'],
+      );
+      const pair = (s: string, c: string) => ({
+        state: 'published' as const,
+        labels: { en: `${s} ${c}` },
+        options: { [size]: s, [colour]: c },
+      });
+      const a = await product(market, {
+        texts: { en: { name: 'Shirt' } },
+        variants: [pair('s', 'red'), pair('l', 'red'), pair('s', 'blue')],
+        attributes: {
+          groups: [{ groupCode: 'options', attributes: [axis(colour), axis(size)] }],
+          values: {},
+        },
+      });
+
+      expect((await read(a.productId))?.variantTypes).toEqual([
+        {
+          code: colour,
+          name: 'Colour',
+          displayStyle: 'swatches',
+          options: [
+            { code: 'blue', label: 'Blue', swatch: null },
+            { code: 'red', label: 'Red', swatch: '#CC0000' },
+          ],
+        },
+        {
+          code: size,
+          name: 'Size',
+          displayStyle: 'buttons',
+          options: [
+            { code: 's', label: 'Small', swatch: null },
+            { code: 'l', label: 'Large', swatch: null },
+          ],
+        },
+      ]);
+      const persian = (await read(a.productId, { requested: 'fa-IR', fallback: 'en' }))
+        ?.variantTypes[0];
+      expect(persian?.name).toBe('رنگ');
+      expect(persian?.options.find((o) => o.code === 'red')?.label).toBe('قرمز');
+    });
+
+    it('are empty for one Variant, and never read another Market settings', async () => {
+      const pack = `pack-${uuid7().slice(-8)}`;
+      await definition(market, pack, {
+        dataType: 'select',
+        names: { en: 'Pack' },
+        options: PACKS,
+      });
+      const foreign = await definition(other, pack, {
+        dataType: 'select',
+        names: { en: 'CANARY' },
+        options: PACKS,
+      });
+      await settle(
+        foreign,
+        { displayStyle: 'swatches', optionOrder: 'by-size', swatches: { big: '#00FF00' } },
+        ['big'],
+        other,
+      );
+      const packed = (code: string) => ({
+        state: 'published' as const,
+        labels: { en: code },
+        options: { [pack]: code },
+      });
+      const one = await product(market, {
+        texts: { en: { name: 'One' } },
+        variants: [packed('big')],
+      });
+      const two = await product(market, {
+        texts: { en: { name: 'Two' } },
+        variants: [packed('big'), packed('tiny')],
+      });
+
+      expect((await read(one.productId))?.variantTypes).toEqual([]);
+      const types = (await read(two.productId))?.variantTypes;
+      expect(types?.[0]).toMatchObject({ name: 'Pack', displayStyle: 'buttons' });
+      expect(JSON.stringify(types)).not.toMatch(/CANARY|00FF00/u);
+    });
+  });
 
   it('lists the published revision attribute values by family group, with names and labels in the asked locale', async () => {
     const tag = uuid7().slice(-8);

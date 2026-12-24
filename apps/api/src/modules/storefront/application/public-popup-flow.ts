@@ -4,11 +4,13 @@ import type { Problems } from '../domain/fields';
 import {
   nextChange,
   parsePopupAsk,
+  picturesOf,
   readContent,
   readTargeting,
   readTiming,
   showNow,
   targetingMatches,
+  type PopupAlignment,
   type PopupContent,
   type PopupFormat,
   type PopupTargeting,
@@ -19,7 +21,8 @@ import type { PopupOfferFacts } from './ports/popup-offers';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
 import type { PopupRecord } from './ports/popup.repository';
-import type { StorefrontDependencies } from './storefront-dependencies';
+import { DEFAULT_POPUP_SETTINGS, type PopupSettings } from '../domain/popup-settings';
+import type { PublishedPopupDependencies, StorefrontDependencies } from './storefront-dependencies';
 import type { Temporal } from '@mondapac/shared-kernel';
 
 // What a buyer reads of the popups: up to three ranked popups for the page, device and delivery area
@@ -27,7 +30,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 // one its own memory allows (not closed, used or seen too often, and not inside the rest after any
 // close), so a closed winner no longer leaves the page without a popup. A popup is served when it is approved (not paused, not
 // archived), its window holds now, its stored content still passes the checks and its targeting
-// meets the page. The answer carries the popup's rules of timing; whether the buyer's browser has
+// meets the page. While the Market's popups are turned off nobody gets one. The answer carries the popup's rules of timing; whether the buyer's browser has
 // already seen it, closed it or used it up is the buyer app's business (the memory is a key per
 // popup in the browser). The reply varies by the asked page, so a cache keys on the whole query,
 // and it says when it next changes, so a cache never holds it past a start or an end. This phase
@@ -35,13 +38,22 @@ import type { Temporal } from '@mondapac/shared-kernel';
 
 export const MAX_PUBLIC_AGE_SECONDS = 60;
 /** Popups read for one Market; far above what an admin team keeps approved at once. */
-const MAX_POPUPS_READ = 200;
+export const MAX_POPUPS_READ = 200;
 /** Offers read for one answer: the popups of a page are few, and each read is a facade call. */
 const MAX_OFFER_LOOKUPS = 5;
 /** A popup with an offer is cached for less: the offer can be paused at any moment. */
 const OFFER_PUBLIC_AGE_SECONDS = 30;
 /** Ranked popups in one answer: enough for a buyer who closed one or two, never a list to scroll. */
 export const MAX_PUBLIC_POPUPS = 3;
+
+/** A ready-made picture by its key, or a library one by its id with the paths of its sizes. */
+export interface PublishedPicture {
+  readonly key: string;
+  readonly desktopUrl?: string;
+  readonly desktopSmallUrl?: string;
+  readonly mobileUrl?: string;
+  readonly mobileSmallUrl?: string;
+}
 
 export interface PublishedPopup {
   readonly id: string;
@@ -54,15 +66,16 @@ export interface PublishedPopup {
   /** A site path from the allow-list in code. */
   readonly href: string;
   readonly dismissLabel: string | null;
-  readonly image: {
-    readonly key: string;
-    readonly alt: string;
-    readonly decorative: boolean;
-    readonly desktopUrl?: string;
-    readonly desktopSmallUrl?: string;
-    readonly mobileUrl?: string;
-    readonly mobileSmallUrl?: string;
-  } | null;
+  /** Where the text of a top bar stands; always `center` for a modal. */
+  readonly alignment: PopupAlignment;
+  readonly image:
+    | (PublishedPicture & {
+        readonly alt: string;
+        readonly decorative: boolean;
+        /** The picture phones show instead; absent: the main one. */
+        readonly phone?: PublishedPicture;
+      })
+    | null;
   readonly trigger: PopupTrigger;
   readonly delaySeconds: number;
   readonly restDays: number | null;
@@ -78,6 +91,10 @@ export interface PublishedPopupAnswer {
   readonly popups: readonly PublishedPopup[];
   /** The first of `popups`, or null: kept for a buyer site that predates the ranked list. */
   readonly popup: PublishedPopup | null;
+  /** Days without any popup in a browser that closed one (a Market setting); 0: none. */
+  readonly globalRestDays: number;
+  /** Popups wait while the buyer's cart has items; the browser knows the cart, this answer never does. */
+  readonly holdWithCart: boolean;
   readonly nextChangeAt: Temporal.Instant | null;
   /** Seconds a cache may keep this answer: at most 60 and never past `nextChangeAt`. */
   readonly maxAgeSeconds: number;
@@ -96,16 +113,39 @@ interface Candidate {
   readonly timing: PopupTiming;
 }
 
+type Library = ReadonlyMap<string, { readonly hasMobile: boolean }>;
+
+/** The ids of the library pictures a content names (a ready-made one has none). */
+export const libraryIdsOf = (content: PopupContent): string[] => [
+  ...new Set(picturesOf(content).flatMap(({ ref }) => libraryImageOf(ref) ?? [])),
+];
+
 function publishedImage(
   marketId: string,
   image: NonNullable<PopupContent['image']>,
-  library: ReadonlyMap<string, { readonly hasMobile: boolean }>,
+  library: Library,
 ): PublishedPopup['image'] {
-  const base = { key: image.ref, alt: image.alt, decorative: image.decorative };
-  const id = libraryImageOf(image.ref);
+  // A missing library row (never expected) shows the popup without that picture.
+  const main = publishedPicture(marketId, image.ref, library);
+  if (main === null) return null;
+  const phone = image.phone === null ? null : publishedPicture(marketId, image.phone.ref, library);
+  return {
+    ...main,
+    alt: image.alt,
+    decorative: image.decorative,
+    ...(phone === null ? {} : { phone }),
+  };
+}
+
+function publishedPicture(
+  marketId: string,
+  ref: string,
+  library: Library,
+): PublishedPicture | null {
+  const base = { key: ref };
+  const id = libraryImageOf(ref);
   if (id === null) return base;
   const found = library.get(id);
-  // A missing library row (never expected) shows the popup without a picture.
   if (found === undefined) return null;
   return {
     ...base,
@@ -134,7 +174,7 @@ export function publishedPopupOf(
     readonly content: PopupContent;
     readonly timing: PopupTiming;
     readonly offer: PopupOfferFacts | null;
-    readonly library: ReadonlyMap<string, { readonly hasMobile: boolean }>;
+    readonly library: Library;
   },
 ): PublishedPopup {
   const { content, timing } = popup;
@@ -149,6 +189,7 @@ export function publishedPopupOf(
     ctaLabel: content.ctaLabel,
     href: content.ctaPath,
     dismissLabel: content.dismissLabel,
+    alignment: content.alignment,
     image:
       content.image === null
         ? null
@@ -163,7 +204,7 @@ export function publishedPopupOf(
 }
 
 async function readPublishedPopup(
-  deps: StorefrontDependencies,
+  deps: PublishedPopupDependencies,
   context: CallContext,
   input: unknown,
 ): Promise<Result<PublishedPopupAnswer, PublicPopupFailure>> {
@@ -174,11 +215,18 @@ async function readPublishedPopup(
 
   // 1. Our own rows, in one read-only unit of the request's Market.
   const read = await deps.unitOfWork.run<
-    { all: readonly PopupRecord[]; candidates: readonly Candidate[] },
+    {
+      settings: PopupSettings;
+      all: readonly PopupRecord[];
+      candidates: readonly Candidate[];
+    },
     never
   >(
     context.market,
     async () => {
+      const settings =
+        (await deps.popupSettings.latest(context.market))?.settings ?? DEFAULT_POPUP_SETTINGS;
+      if (!settings.enabled) return ok({ settings, all: [], candidates: [] });
       const all = await deps.popups.servedAfter(context.market, now, MAX_POPUPS_READ);
       const liveNow = showNow(
         all.map((record) => ({ ...record, popupId: record.id })),
@@ -200,12 +248,12 @@ async function readPublishedPopup(
         if (content === null || targeting === null || timing === null) continue;
         candidates.push({ record, versionNo: version.versionNo, content, targeting, timing });
       }
-      return ok({ all, candidates });
+      return ok({ settings, all, candidates });
     },
     { readOnly: true },
   );
   if (!read.ok) return ok(UNAVAILABLE);
-  const { all, candidates } = read.value;
+  const { settings, all, candidates } = read.value;
 
   // 2. The category tree decides which category scopes cover this page (a category with its
   // subcategories). Without the tree those entries do not match and the answer is not cached.
@@ -263,11 +311,7 @@ async function readPublishedPopup(
   }
 
   // 3. The uploaded library images of the served popups, from our own table, in one read.
-  const imageIds = chosen.flatMap(({ candidate }) => {
-    const id =
-      candidate.content.image === null ? null : libraryImageOf(candidate.content.image.ref);
-    return id === null ? [] : [id];
-  });
+  const imageIds = chosen.flatMap(({ candidate }) => libraryIdsOf(candidate.content));
   const library =
     imageIds.length === 0
       ? new Map<string, { readonly hasMobile: boolean }>()
@@ -299,6 +343,8 @@ async function readPublishedPopup(
   return ok({
     popups,
     popup: popups[0] ?? null,
+    globalRestDays: settings.restDays,
+    holdWithCart: settings.holdWithCart,
     nextChangeAt: next,
     maxAgeSeconds: degraded
       ? 0
@@ -310,6 +356,8 @@ async function readPublishedPopup(
 const UNAVAILABLE: PublishedPopupAnswer = {
   popups: [],
   popup: null,
+  globalRestDays: DEFAULT_POPUP_SETTINGS.restDays,
+  holdWithCart: DEFAULT_POPUP_SETTINGS.holdWithCart,
   nextChangeAt: null,
   maxAgeSeconds: 0,
 };
@@ -317,7 +365,12 @@ const UNAVAILABLE: PublishedPopupAnswer = {
 /** A short in-process cache of whole answers: the query (id, area) is the buyer's, so it is bounded. */
 const CACHE_SECONDS = 10;
 const CACHE_ENTRIES = 500;
-type AnswerCache = Map<string, { until: number; answer: PublishedPopupAnswer }>;
+interface CachedAnswer {
+  readonly readAt: number;
+  readonly until: number;
+  readonly answer: PublishedPopupAnswer;
+}
+type AnswerCache = Map<string, CachedAnswer>;
 const caches = new WeakMap<object, AnswerCache>();
 
 function cacheKeyOf(context: CallContext, input: unknown): string | null {
@@ -326,17 +379,20 @@ function cacheKeyOf(context: CallContext, input: unknown): string | null {
 }
 
 export async function viewPublishedPopup(
-  deps: StorefrontDependencies,
+  deps: PublishedPopupDependencies,
   context: CallContext,
   input: unknown,
 ): Promise<Result<PublishedPopupAnswer, PublicPopupFailure>> {
   const key = cacheKeyOf(context, input);
-  const cache: AnswerCache =
-    caches.get(deps.popups) ?? new Map<string, { until: number; answer: PublishedPopupAnswer }>();
+  const cache: AnswerCache = caches.get(deps.popups) ?? new Map<string, CachedAnswer>();
   caches.set(deps.popups, cache);
   const nowMs = deps.clock.now().epochMilliseconds;
   const hit = key === null ? undefined : cache.get(key);
-  if (hit !== undefined && hit.until > nowMs) return ok(hit.answer);
+  if (hit !== undefined && hit.until > nowMs) {
+    // The time it was kept here comes off, so no cache behind this one holds it past its minute.
+    const age = Math.ceil((nowMs - hit.readAt) / 1000);
+    return ok({ ...hit.answer, maxAgeSeconds: Math.max(0, hit.answer.maxAgeSeconds - age) });
+  }
   let result: Result<PublishedPopupAnswer, PublicPopupFailure>;
   try {
     result = await readPublishedPopup(deps, context, input);
@@ -347,7 +403,7 @@ export async function viewPublishedPopup(
   if (key !== null && result.ok && result.value.maxAgeSeconds > 0) {
     if (cache.size >= CACHE_ENTRIES) cache.delete(cache.keys().next().value as string);
     const seconds = Math.min(CACHE_SECONDS, result.value.maxAgeSeconds);
-    cache.set(key, { until: nowMs + seconds * 1000, answer: result.value });
+    cache.set(key, { readAt: nowMs, until: nowMs + seconds * 1000, answer: result.value });
   }
   return result;
 }

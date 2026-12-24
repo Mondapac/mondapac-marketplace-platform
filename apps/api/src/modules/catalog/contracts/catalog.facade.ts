@@ -195,6 +195,28 @@ export interface VariantAxisValue {
   readonly label: string;
 }
 
+/**
+ * One variant type (axis) of a published product with the display settings an admin gave it
+ * (variants V6): how the buyer picker shows the options and in which order.
+ */
+export interface PublishedVariantType {
+  /** The attribute code; the `attributeCode` of {@link VariantAxisValue}. */
+  readonly code: string;
+  /** The attribute's name in the asked locale, else the fallback, else its code. */
+  readonly name: string;
+  readonly displayStyle: 'buttons' | 'swatches' | 'dropdown';
+  /**
+   * The options the product's published Variants use, ALREADY in the order buyers see them.
+   * `swatch` is `#RRGGBB` for the `swatches` style, null for an option without a colour and for
+   * every other style.
+   */
+  readonly options: readonly {
+    readonly code: string;
+    readonly label: string;
+    readonly swatch: string | null;
+  }[];
+}
+
 /** One Variant of a published product, as a buyer sees it. */
 export interface PublishedProductVariant {
   readonly variantId: Id<'Variant'>;
@@ -274,6 +296,11 @@ export interface PublishedProduct {
   readonly description: string | null;
   readonly categoryIds: readonly Id<'Category'>[];
   readonly variants: readonly PublishedProductVariant[];
+  /**
+   * The axes the published Variants differ on, in the feature set's order, with their display
+   * settings; empty for a product with fewer than two published Variants (nothing to choose).
+   */
+  readonly variantTypes: readonly PublishedVariantType[];
   /** The product's ACTIVE brand (its public page slug and name), or null: none, or not active. */
   readonly brand: { readonly slug: string; readonly name: string } | null;
   /**
