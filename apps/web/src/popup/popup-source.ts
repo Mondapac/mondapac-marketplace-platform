@@ -36,6 +36,7 @@ async function askOf(path: string, device: PopupDevice): Promise<string | null> 
 /** The id behind the slug of a page buyers can open now; undefined for any other slug. */
 const ID_OF = {
   category: async (slug: string): Promise<string | undefined> => {
+    // Ids and slugs only: no language.
     const answer = await apiGet<unknown>('catalog/categories');
     const rows = answer.kind === 'ok' ? treeOf(answer.body) : null;
     return rows === null ? undefined : findInTree(rows, slug)?.node.id;

@@ -314,6 +314,21 @@ left) is published per Market by an admin (W3) and chosen only in the signed-in 
 - A page in a non-default language must never be cached shared: once `publishedLocales()` lists
   more than English, the proxy sets `Cache-Control: private, no-store` on every document.
 
+## Category picture and language on the buyer site (panel-site links PR 5, 24 Dec 2026)
+
+- **Picture.** The picture an admin set on a category shows in the home page's category strip, in the head of the category page
+  (beside the title), in category showcases and in the mega menu's category tiles. The site takes only the exact path of the API's
+  picture route and loads it from `STOREFRONT_IMAGE_ORIGIN` (`src/storefront/category-picture.ts`), in the 240 px size. No picture,
+  no image origin or an API without the field: the illustration stays, and the category page's head is as before.
+- **Language.** Every read of the category tree whose names a buyer sees asks for the buyer's language
+  (`catalog/categories?locale=fa`, `categoriesPath` in `src/storefront/language-query.ts`); the path is the key of the page-read
+  cache, so languages stay apart. A name without a translation is the English one. The sitemap and the reads that use only ids and
+  slugs (popups, card illustrations) ask for no language.
+- **The request's locale is not a language code.** `getLocale()` answers a tag with Intl extensions (`fa-u-ca-gregory-nu-latn`).
+  The home and landing pages, the shell, the information pages and the showcases compared it with a bare code, so they asked for no
+  language and their Reviewed translations did not reach buyers. All of them now take the code through `languageCodeOf`.
+- Deferred: `FE-20261224-category-picture-webp-avif` (category pictures are JPEG only).
+
 ## Slide images (file storage pilot F9, 6 Nov 2026)
 
 An editor (`storefront.slide.edit`) uploads a picture for a slide: `POST storefront/admin/slide-images`

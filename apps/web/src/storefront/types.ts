@@ -136,6 +136,8 @@ export interface Category {
   readonly name: string;
   readonly shortName: string;
   readonly children: readonly { readonly code: string; readonly name: string }[];
+  /** The URL of the picture the admin set; absent: the built-in illustration. */
+  readonly picture?: string;
   /** The category page's extras from the live tree (categories C6); absent on sample data. */
   readonly page?: CategoryPageFacts;
 }

@@ -5,6 +5,7 @@ import { apiGet } from './api.ts';
 import { categoriesOf } from './home-source.ts';
 import { categoryIdOfSlug, inPageOrder, showcaseIdsInSlots } from './page-showcase-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
+import { categoriesPath } from './language-query.ts';
 import { relatedRows } from './related-rows.ts';
 import { storefrontApiConfig } from './config.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
@@ -48,7 +49,7 @@ async function readPageShowcases(
     });
     const ids = idsBySlot.flat().slice(0, 8);
     if (ids.length === 0) return {};
-    const tree = await apiGet<unknown>('catalog/categories', { share: keepInfoAnswer });
+    const tree = await apiGet<unknown>(categoriesPath(language), { share: keepInfoAnswer });
     const treeBody = tree.kind === 'ok' ? tree.body : null;
     const category =
       categorySlug === undefined ? undefined : categoryIdOfSlug(treeBody, categorySlug);

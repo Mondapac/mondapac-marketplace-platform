@@ -297,6 +297,7 @@ import {
   type CategoryTreeReader,
 } from './application/ports/category-tree.reader';
 import { CategoryTreeQuery } from './application/use-cases/category-tree.use-case';
+import { CategoryKeywordsQuery } from './application/use-cases/category-keywords.use-case';
 import { CategoryTreeSystemQuery } from './application/use-cases/category-tree-system.use-case';
 import { CategorySlugResolveQuery } from './application/use-cases/category-slug-resolve.use-case';
 import { PublicCategoryTreeQuery } from './application/use-cases/public-category-tree.use-case';
@@ -797,6 +798,7 @@ import {
   AdminCategoryAllergenPresetController,
   FoodCategoryPresetsController,
 } from './presentation/food-category-presets.controller';
+import { PublicCategoryImageView } from './application/use-cases/public-category-image.use-case';
 import { CategoryImageRead } from './application/use-cases/category-image-read.use-case';
 import { CategoryImageRemove } from './application/use-cases/category-image-remove.use-case';
 import { CategoryImageSet } from './application/use-cases/category-image-set.use-case';
@@ -830,6 +832,7 @@ import { CategoryAdminTree } from './application/use-cases/category-admin-tree.u
 import { CategoryImpact } from './application/use-cases/category-impact.use-case';
 import { CategoryAdminController } from './presentation/category-admin.controller';
 import { OwnBrandController } from './presentation/own-brand.controller';
+import { PublicCategoryImageController } from './presentation/public-category-image.controller';
 import { PublicBrandImageController } from './presentation/public-brand-image.controller';
 import { PublicBrandController } from './presentation/public-brand.controller';
 import { catalogProviders } from './infrastructure/catalog-providers';
@@ -1516,6 +1519,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     PublicFoodFactsController,
     DietReportController,
     PublicBrandImageController,
+    PublicCategoryImageController,
     OwnCategoryProposalController,
     CategoryProposalAdminController,
     OwnDescriptionWriterController,
@@ -2871,6 +2875,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       audit: true,
       clock: true,
       ids: true,
+    }),
+    useCaseProvider(PublicCategoryImageView, {
+      unitOfWork: true,
+      categoryImages: true,
+      objectStore: true,
     }),
     useCaseProvider(BrandImageView, { unitOfWork: true, brandImages: true, objectStore: true }),
     useCaseProvider(BrandAliasesSet, { unitOfWork: true, brands: true, clock: true, audit: true }),
@@ -4859,6 +4868,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     },
     useCaseProvider(OfferSearchFactsQuery, { unitOfWork: true, searchReader: true }),
     useCaseProvider(PublishedOfferIdsQuery, { unitOfWork: true, searchReader: true }),
+    useCaseProvider(CategoryKeywordsQuery, {
+      unitOfWork: true,
+      publicCategories: true,
+      policy: true,
+    }),
     useCaseProvider(SearchIndexStampQuery, { unitOfWork: true, searchReader: true }),
     {
       provide: CATALOG_INDEX_FACADE,
@@ -4870,6 +4884,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         CategoryTreeSystemQuery,
         PublicCategoryTreeQuery,
         PublicCategoryTreeSystemQuery,
+        CategoryKeywordsQuery,
       ],
       useFactory: (
         facts: OfferSearchFactsQuery,
@@ -4879,12 +4894,14 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         treeSystem: CategoryTreeSystemQuery,
         publicTree: PublicCategoryTreeQuery,
         publicTreeSystem: PublicCategoryTreeSystemQuery,
+        keywords: CategoryKeywordsQuery,
       ) =>
         new CatalogIndexFacadeImplementation(facts, published, stamp, {
           tree,
           treeSystem,
           publicTree,
           publicTreeSystem,
+          keywords,
         }),
     },
     useCaseProvider(SearchFiltersQuery, {

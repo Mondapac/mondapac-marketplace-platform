@@ -43,6 +43,19 @@ export interface CategoryImageOwner {
   readonly slug: string;
 }
 
+/** One rendition of a picture, with the category whose current picture it is. */
+export interface CurrentCategoryRendition {
+  readonly categoryId: Id<'Category'>;
+  readonly rendition: StoredCategoryRendition;
+}
+
+/** Where a category stands in the tree: what decides whether the site shows it. */
+export interface CategoryStanding {
+  readonly status: CategoryStatus;
+  readonly parentId: Id<'Category'> | null;
+  readonly mergedIntoId: Id<'Category'> | null;
+}
+
 /** The image a write took out of use, and its files (to delete after the unit commits). */
 export interface RemovedCategoryImage {
   readonly imageId: Id<'CategoryImage'>;
@@ -60,6 +73,20 @@ export interface CategoryImageStore {
 
   /** The category's current image with its renditions, or null when it has none. */
   current(market: MarketContext, id: Id<'Category'>): Promise<StoredCategoryImage | null>;
+
+  /**
+   * One rendition of an image that is the current picture of its category, or null (unknown, of
+   * another Market, or no longer the category's picture). It says nothing about the category's
+   * status: see {@link standing}.
+   */
+  currentRendition(
+    market: MarketContext,
+    imageId: Id<'CategoryImage'>,
+    size: RenditionSize,
+  ): Promise<CurrentCategoryRendition | null>;
+
+  /** The status and links of a category of the Market, or null. */
+  standing(market: MarketContext, id: Id<'Category'>): Promise<CategoryStanding | null>;
 
   /**
    * Makes `image` the category's image (null: none) and raises the category version. The guarded

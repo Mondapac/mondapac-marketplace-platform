@@ -328,7 +328,11 @@ function CategoryStrip({
         {categories.map((c) => (
           <Link key={c.code} href={`/c/${c.code}`}>
             <span className="c">
-              <CategoryArt code={c.code} />
+              {c.picture === undefined ? (
+                <CategoryArt code={c.code} />
+              ) : (
+                <img src={c.picture} alt="" loading="lazy" decoding="async" />
+              )}
             </span>
             {c.shortName}
           </Link>

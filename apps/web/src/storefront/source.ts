@@ -20,6 +20,7 @@ import { validChatUrl, validSupportEmail, type AssistantBase } from '../assistan
 import { liveCartOf, type LiveCart } from '../cart/live-cart.ts';
 import { categoriesOf, loadHome, type HomeContent } from './home-source.ts';
 import { readOnce, treeOf } from './category-tree.ts';
+import { categoriesPath } from './language-query.ts';
 import { departmentsOf } from './departments.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { tileBackgroundOf } from './tile-background.ts';
@@ -184,14 +185,14 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
     if (read.status === 404) return undefined;
     throw new Error('product detail unavailable');
   }
-  const [locale, t, tp, photo, tree] = await Promise.all([
-    getLocale(),
+  const locale = await getLocale();
+  const [t, tp, photo, tree] = await Promise.all([
     getTranslations('seller'),
     getTranslations('product'),
     photoUrls(),
     // The same read the shell makes for the menu (one per request): the product's department
     // and its breadcrumb path. A failed tree gives a page without a category.
-    readOnce('catalog/categories'),
+    readOnce(categoriesPath(locale)),
   ]);
   const rows = (tree.kind === 'ok' ? treeOf(tree.body) : null) ?? [];
   const detail = productDetailOf(
@@ -220,7 +221,7 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
  */
 export async function loadDepartments(): Promise<Readonly<Record<string, string>>> {
   if (!storefrontIsLive()) return {};
-  const tree = await readOnce('catalog/categories');
+  const tree = await readOnce(categoriesPath(await getLocale()));
   return Object.fromEntries(departmentsOf((tree.kind === 'ok' ? treeOf(tree.body) : null) ?? []));
 }
 
@@ -570,7 +571,10 @@ export async function loadOffers(
   return { kind: 'ok', items: walked.items, page, pageSize, hasMore: walked.hasMore };
 }
 
-/** Only for the illustration of a card without a photo; a failed tree gives plain cards. */
+/**
+ * Only for the illustration of a card without a photo; a failed tree gives plain cards. It reads
+ * ids and slugs, never a name, so it asks for no language.
+ */
 async function departmentSlugs(): Promise<ReadonlyMap<string, string>> {
   const tree = await apiGet<unknown>('catalog/categories');
   return categoriesOf(tree.kind === 'ok' ? tree.body : null).departments;

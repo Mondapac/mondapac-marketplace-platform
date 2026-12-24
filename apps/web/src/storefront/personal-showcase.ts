@@ -1,11 +1,13 @@
 import 'server-only';
 import { cookies, headers } from 'next/headers';
+import { getLocale } from 'next-intl/server';
 import { cache } from 'react';
 import { CONSENT_COOKIE, consentOf } from '../consent/consent.ts';
 import { apiGet, apiSendWith } from './api.ts';
 import { storefrontApiConfig, storefrontHostFor } from './config.ts';
 import { categoriesOf } from './home-source.ts';
 import { keepInfoAnswer } from './info-page-source.ts';
+import { categoriesPath } from './language-query.ts';
 import { photoUrls } from './photo-source.ts';
 import type { PhotoUrl } from './photos.ts';
 import { showcasesOf, type ShowcaseLookups } from './showcase-source.ts';
@@ -94,13 +96,13 @@ async function readPersonalShowcase(id: string): Promise<ShowcaseView | null> {
   if (config === null) return null;
   const cookie = await personalRequestCookie();
   if (cookie === null) return null;
-  const incoming = await headers();
+  const [incoming, language] = await Promise.all([headers(), getLocale()]);
   const [answer, tree, photo] = await Promise.all([
     apiSendWith<unknown>(config, incoming, `search/showcases/${id.toLowerCase()}/personal`, {
       method: 'GET',
       headers: { cookie, 'engagement-consent': 'granted' },
     }),
-    apiGet<unknown>('catalog/categories', { share: keepInfoAnswer }),
+    apiGet<unknown>(categoriesPath(language), { share: keepInfoAnswer }),
     photoUrls(),
   ]);
   if (answer.kind !== 'ok') return null;
