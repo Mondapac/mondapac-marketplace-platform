@@ -195,6 +195,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'sellers/store-status/closing/preview',
     'sellers/store-status/closing',
     'sellers/store-status/end',
+    // The store status control (PR 1.5): busy, or a short pause, from now.
+    'sellers/store-status/busy',
+    'sellers/store-status/pause',
     // Read a food label photo into a draft of the Food facts card (DA3 part 5b; photo-sized body).
     'catalog/seller/food-facts/label-read',
     // Propose the seller's own brand (catalog brand package; brands v2 phase 4 shows it): name,

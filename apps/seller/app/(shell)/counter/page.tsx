@@ -4,7 +4,10 @@ import { CounterScreen } from '../../../src/counter/counter-screen.tsx';
 import { ORDER_READY_PERMISSION, ORDER_UNAVAILABLE_PERMISSION } from '../../../src/orders/types.ts';
 import { loadCounterPage } from '../../../src/server/counter-page.ts';
 import { SellerShell } from '../../../src/server/seller-shell.tsx';
+import { storeStatusShown } from '../../../src/server/store-hours-switch.ts';
 import { StepUpProvider } from '../../../src/step-up/step-up.tsx';
+import { STORE_STATUS_MANAGE_PERMISSION } from '../../../src/store-hours/closing/types.ts';
+import { StoreStatus } from '../../../src/store-status/store-status.tsx';
 import { TEAM_INVITE_PERMISSION } from '../../../src/team/types.ts';
 
 export async function generateMetadata() {
@@ -45,6 +48,15 @@ export default async function CounterPage() {
         canAccept={may(ORDER_READY_PERMISSION)}
         canReject={may(ORDER_UNAVAILABLE_PERMISSION)}
         teamHref={may(TEAM_INVITE_PERMISSION) ? '/settings/team' : null}
+        status={
+          (await storeStatusShown(session)) ? (
+            <StoreStatus
+              sellerId={session.sellerId}
+              csrfToken={session.csrfToken}
+              canManage={may(STORE_STATUS_MANAGE_PERMISSION)}
+            />
+          ) : null
+        }
       />
     </StepUpProvider>
   );

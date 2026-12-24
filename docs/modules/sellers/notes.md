@@ -122,5 +122,15 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   the store is not closed.
 - **What is public.** The closing message (claim check, content filter). The pause reason is for Mondapac:
   the panel's own answer and the audit hold it, `storeSchedulesOf` does not.
+- **For the panel's control (PR 1.5).** The answer also has `enabled`, the Market's switch of store
+  hours, and `openTimes`, the open time ahead as if no busy time or pause ran, up to the first stretch
+  that ends after `latestShortEnd`. From these the panel says when buyers find the store open again.
+- **Panel control (PR 1.5).** `apps/seller/src/store-status`: Taking orders, Busy, Paused and Closed for
+  days, in the top bar of every page (a row of its own on phones) and on the Counter screen. While the
+  switch is off, or cannot be read, the panel server draws nothing (`storeStatusShown`). Members
+  without `sellers.store-status.manage` see the status only. One answer serves the whole tab: read
+  again at `changesAt`, every minute while visible and on focus; after 3 minutes without an answer it
+  is no longer shown. The texts say that orders the store already has keep their deadlines, and that
+  only new orders get the busy minutes. The words buyers read are those of the store page (PR 1.6).
 - **Audit.** `sellers.store-status.set` and `.ended`; the message is only counted, never copied. A status
   that runs out by itself writes nothing.

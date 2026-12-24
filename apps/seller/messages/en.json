@@ -5734,6 +5734,99 @@
       "action": "Open counter screen"
     }
   },
+  "store-status": {
+    "label": "{line}. Store status",
+    "loading": "Checking the store status…",
+    "failed": "Store status: try again",
+    "end-now": "End now",
+    "word": {
+      "open": "Open",
+      "busy": "Busy",
+      "extra": "+{minutes} min",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "detail": {
+      "closes": "closes {time}",
+      "opens": "opens {time}",
+      "until": "until {time}",
+      "back": "back {time}"
+    },
+    "menu": {
+      "open": "Taking orders",
+      "open-until": "Open until {time}",
+      "open-always": "Open now",
+      "opens": "Closed by your opening hours. Opens {time}",
+      "open-help": "Go back to normal now",
+      "busy": "Busy",
+      "busy-help": "Keep taking orders, with more time to prepare new ones",
+      "busy-now": "Until {time}. New orders get {minutes} more minutes",
+      "paused": "Paused",
+      "paused-help": "Stop new Instant and Same day orders for a while",
+      "paused-now": "Buyers see “{text}”",
+      "closed": "Closed for days",
+      "closed-help": "Holiday, renovation or stocktake: choose the dates",
+      "closed-now": "{range}. Choose it to change the last day",
+      "closed-planned": "Planned: {range}",
+      "cancel-planned": "Cancel the planned closing",
+      "blocked": "Your store is closed for days. Choose Taking orders first."
+    },
+    "buyers": {
+      "title": "Buyers see",
+      "back": "Back {when}",
+      "back-today": "Back at {when}",
+      "closed": "Closed now",
+      "busy": "Busy now: orders take about {minutes} min longer",
+      "later": "You can still order for later."
+    },
+    "length": {
+      "label": "For how long?",
+      "minutes": "{minutes, plural, =60 {1 hour} =120 {2 hours} other {# min}}",
+      "opening": "{days, plural, =1 {Until I open tomorrow} other {Until I open on {weekday}}}",
+      "until": "Until {time}"
+    },
+    "pause": {
+      "title": "Pause new orders?",
+      "body": "You get no new Instant or Same day orders until the pause ends. Buyers can still order for a later time, or to collect after the pause.",
+      "existing": "Orders you already have stay as they are, and so do their deadlines. Keep answering and preparing them.",
+      "no-effect": "Your store is closed until then anyway, so this pause changes nothing.",
+      "reason": "Reason",
+      "reason-help": "Only Mondapac sees it.",
+      "reasons": {
+        "too-many-orders": "Too many orders",
+        "short-staffed": "Not enough staff",
+        "out-of-stock": "Out of stock",
+        "equipment": "Equipment problem",
+        "other": "Another reason"
+      },
+      "confirm": "{minutes, plural, =60 {Pause for 1 hour} =120 {Pause for 2 hours} other {Pause for # min}}",
+      "confirm-until": "Pause until {time}"
+    },
+    "busy": {
+      "title": "Set the store to busy?",
+      "body": "You keep getting orders. Each new one gets more time to prepare.",
+      "existing": "Orders you already have keep their times and deadlines.",
+      "extra": "Extra time for each new order",
+      "extra-option": "+{minutes} min",
+      "confirm": "{minutes, plural, =60 {Set busy for 1 hour} =120 {Set busy for 2 hours} other {Set busy for # min}}",
+      "confirm-until": "Set busy until {time}"
+    },
+    "cancel": "Cancel",
+    "done": {
+      "busy": "Your store is set to busy.",
+      "paused": "New orders are paused.",
+      "open": "Your store is taking orders as normal."
+    },
+    "error": {
+      "closed-now": "Your store is closed for days. Open it again first.",
+      "past-next-opening": "Your store opens before that. Choose a shorter time.",
+      "stale": "Someone changed the store status. Check it and try again.",
+      "denied": "You don't have permission to change the store status.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "unavailable": "The store status was not changed. Try again."
+    }
+  },
   "store-hours": {
     "title": "Opening hours",
     "on": "On",

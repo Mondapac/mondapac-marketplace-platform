@@ -21,4 +21,18 @@ describe('Topbar', () => {
     expect(screen.getByRole('listitem', { hidden: true }).textContent).toBe('Orders');
     expect(screen.getByRole('button', { name: 'Help' })).toBeTruthy();
   });
+
+  it('shows a status once, before the actions, and only then marks the extra phone row', () => {
+    const { container, rerender } = render(
+      <Topbar
+        pageTitle="Orders"
+        status={<button type="button">Open</button>}
+        actions={<button type="button">Help</button>}
+      />,
+    );
+    expect(screen.getAllByRole('button').map((node) => node.textContent)).toEqual(['Open', 'Help']);
+    expect(container.querySelector('[data-status-row]')).not.toBeNull();
+    rerender(<Topbar pageTitle="Orders" status={null} />);
+    expect(container.querySelector('[data-status-row]')).toBeNull();
+  });
 });
