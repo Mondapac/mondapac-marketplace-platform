@@ -1,6 +1,6 @@
 import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
-import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
+import { testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { ProductGroupsSystemQuery } from '../../src/modules/catalog/application/use-cases/product-groups-system.use-case';
 import { ProductGroupsQuery } from '../../src/modules/catalog/application/use-cases/product-groups.use-case';
@@ -30,7 +30,6 @@ const T0 = Temporal.Instant.from('2026-11-15T00:00:00Z');
 let sequence = 0;
 const uuid7 = (): string =>
   uuidV7(Date.now() + sequence++, crypto.getRandomValues(new Uint8Array(10)));
-const ids = { next: <K extends string>() => uuid7() as Id<K> };
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 
 describe.each(TEST_MARKETS)('catalog product groups in market %s (database)', (code) => {
