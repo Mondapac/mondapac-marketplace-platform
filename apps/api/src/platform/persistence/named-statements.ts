@@ -86,6 +86,15 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         UUID.test(values[2])
       );
     }
+    if (sql === LOCK_COURIER_INVOICES_TEXT) {
+      return (
+        values.length === 3 &&
+        values[0] === market.marketId &&
+        values[1] === market.tenantId &&
+        typeof values[2] === 'string' &&
+        FLEET_CODE.test(values[2])
+      );
+    }
     if (sql === LOCK_SERVICE_AREA_SET_SHARED_TEXT || sql === LOCK_SERVICE_AREA_SET_TEXT) {
       return values.length === 2 && values[0] === market.marketId && values[1] === market.tenantId;
     }
@@ -211,6 +220,11 @@ export interface LockedBlogCategories {
 
 /** The answer of `blog.lock-tags`: the lock is held until the unit ends. */
 export interface LockedBlogTags {
+  readonly locked: true;
+}
+
+/** The answer of `shipping.lock-courier-invoices`: the lock is held until the unit ends. */
+export interface LockedCourierInvoices {
   readonly locked: true;
 }
 
@@ -341,6 +355,18 @@ export interface NamedStatements {
   readonly 'commission-payouts.lock-seller-order': {
     readonly params: { readonly sellerOrderId: string };
     readonly row: LockedSellerOrder;
+  };
+  /**
+   * Takes the exclusive transaction advisory lock of one fleet's invoices in the unit's Market and
+   * tenant (shipping; delivery cost report, phase 3), so two invoices of a fleet are added,
+   * confirmed or voided one after the other and each sees the charges the other holds. The key is
+   * `hashtext` of Market, tenant and fleet under class 1713, which is this statement's alone; a
+   * collision only makes two fleets wait for each other. Always one row; released at COMMIT or
+   * ROLLBACK; a wait past `lock_timeout` (55P03) ends the unit as a conflict.
+   */
+  readonly 'shipping.lock-courier-invoices': {
+    readonly params: { readonly fleet: string };
+    readonly row: LockedCourierInvoices;
   };
   /**
    * Takes the exclusive transaction advisory lock of one customer account's review writes in the
@@ -808,6 +834,43 @@ const LOCK_REVIEWS_ACCOUNT_TEXT = lockReviewsAccountStatement(
   '',
 ).sql;
 
+/** The advisory-lock class of `shipping.lock-courier-invoices`. */
+export const SHIPPING_COURIER_INVOICES_LOCK_CLASS = 1713;
+
+/** A fleet code as shipping stores it. */
+const FLEET_CODE = /^[a-z][a-z0-9_]{1,39}$/;
+
+/** The statement of `shipping.lock-courier-invoices`: Market, tenant, then the fleet. */
+export function lockCourierInvoicesStatement(market: MarketContext, fleet: string): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':courier-invoices:' || ${fleet}::text)`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(SHIPPING_COURIER_INVOICES_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockCourierInvoices(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'shipping.lock-courier-invoices'>,
+): Promise<LockedCourierInvoices[]> {
+  const name = 'shipping.lock-courier-invoices';
+  if (typeof params.fleet !== 'string' || !FLEET_CODE.test(params.fleet)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockCourierInvoicesStatement(market, params.fleet))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_COURIER_INVOICES_TEXT = lockCourierInvoicesStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
 /** The advisory-lock class of `sellers.lock-service-area-set`. */
 export const SELLERS_SERVICE_AREA_SET_LOCK_CLASS = 1710;
 
@@ -1257,6 +1320,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'settings.lock-page'>,
+      );
+    case 'shipping.lock-courier-invoices':
+      return await lockCourierInvoices(
+        runner,
+        market,
+        params as NamedStatementParams<'shipping.lock-courier-invoices'>,
       );
     case 'reviews.lock-account':
       return await lockReviewsAccount(

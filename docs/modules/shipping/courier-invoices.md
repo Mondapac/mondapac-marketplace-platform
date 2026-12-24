@@ -21,6 +21,18 @@ Owner: the shipping module (delivery cost report, phase 3). A fleet sends the pl
 - Dates need the admin's choice of day/month order; it is never guessed.
 - A last row without a reference that equals the sum of the others is the file's total: left out and reported, as empty rows are. Any row that cannot be read refuses the whole file with its row number and a code.
 
+## The check of a line
+
+`POST /shipping/admin/courier-invoices` sends the file again with its mapping, the number, the day and the total of the invoice. The answer is the id and the counts; the invoice is `open`. A repeated number of the same fleet is `shipping.courier-invoice-number-taken` (free again once that invoice is voided).
+
+- The fleet's own reference finds the booking first, then the order reference: an order or part reference (`MP-XXXX-XXXX`, `-1`) or the seller order id. Only bookings of this fleet count. An order reference that may mean two deliveries of the fleet means none.
+- `not-found`: no such delivery of this fleet. `already-billed`: the same kind of charge for the same booking stands on an earlier line or on another invoice that is not voided (a disputed line does not hold it). `extra-charge`: any kind but `delivery`, and any charge for a booking an admin replaced or that was cancelled. `matched`: the delivery price equals the estimate exactly. `price-different`: it does not, or there is no estimate.
+- The estimate is the price the fleet gave when it took the delivery over (`delivery_fallbacks`), else the quote frozen at checkout, when that quote is this fleet's. It is never another fleet's price. Unknown is null and counted (`unknown_estimate_count`), never zero.
+- Every line but the matched ones waits for a decision (`undecided_count`).
+- Quotes and order references come from ordering (`OrderingCourierInvoiceFacade`, guarded by `shipping.courier-invoice.view`), read before the write unit. If ordering cannot answer, nothing is stored (`shipping.unavailable`). `CourierInvoiceOrdersModule` binds it, because ordering imports shipping.
+- The write unit holds an advisory lock per Market, tenant and fleet (`shipping.lock-courier-invoices`), so two invoices never both take one charge. Confirm and Void must take the same lock (PR 3.2).
+- Audit: `shipping.courier-invoice.added` with the fleet and counts only.
+
 ## Tables
 
 `courier_invoices` (a number once per fleet while not voided), `courier_invoice_lines` (`counts`: at most one per booking and kind, except `adjustment` and `other`), `courier_invoice_layouts`. Invoices and lines are insert-only for the application until the decisions, Confirm and Void arrive (PR 3.2). Migration: `20261225042000_shipping_courier_invoices` (with `down.sql`).

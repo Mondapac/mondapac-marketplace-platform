@@ -8,6 +8,7 @@ import { CustomersAccountDeletionModule } from './customers/account-deletion.mod
 import { CustomersReadModelsModule } from './customers/customers-read-models.module';
 import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
+import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
 import { LanguagesGateBindingModule } from './languages/languages-gate-binding.module';
 import { SellerStoreProfileModule } from './sellers/store-profile.module';
@@ -93,6 +94,8 @@ export const CORE_MODULES = [
  * to ordering's events (ordering imports promotions). `MembershipsOrderEventsModule` feeds the buyer
  * club's order counting from ordering the same way. `LanguagesGateBindingModule` binds catalog's and
  * certification's fixed-list counts to the languages publish gate (catalog reaches languages).
+ * `CourierInvoiceOrdersModule` binds ordering's references and frozen quotes to the check of a
+ * courier's invoice in shipping (ordering imports shipping).
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
@@ -104,4 +107,5 @@ export const BINDING_MODULES = [
   PromotionsOrderEventsModule,
   MembershipsOrderEventsModule,
   LanguagesGateBindingModule,
+  CourierInvoiceOrdersModule,
 ];

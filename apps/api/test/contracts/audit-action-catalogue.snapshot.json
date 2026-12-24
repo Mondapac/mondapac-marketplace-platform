@@ -4745,6 +4745,18 @@
     "after": null
   },
   {
+    "action": "shipping.courier-invoice.added",
+    "targetType": "shipping.courier-invoice",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "fleet": "enumOf(mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost|fake-test)",
+      "lineCount": "integer",
+      "undecidedCount": "integer"
+    }
+  },
+  {
     "action": "shipping.delivery-settings.changed",
     "targetType": "shipping.delivery-settings",
     "targetId": "enumOf(market)",

@@ -6,6 +6,7 @@ import request from 'supertest';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { AddCourierInvoice } from '../src/modules/shipping/application/use-cases/add-courier-invoice.use-case';
 import { ReadCourierInvoiceFile } from '../src/modules/shipping/application/use-cases/read-courier-invoice-file.use-case';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
@@ -14,13 +15,14 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { createTestApp } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
-// The mapping step of a courier invoice over HTTP: the real guards, body parser and controller, a
-// stubbed use case. This proves the admin session, CSRF, the larger body of this one route, the
-// closed body, the status of each refusal and `no-store`. The use case has its own spec.
+// The two uploads of a courier invoice over HTTP: the real guards, body parser and controller,
+// stubbed use cases. This proves the admin session, CSRF, the larger body of these routes, the
+// closed body, the status of each refusal and `no-store`. The use cases have their own specs.
 
 const START = Temporal.Instant.from('2026-12-24T02:00:00Z');
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 };
-const ROUTE = '/shipping/admin/courier-invoices/file-columns';
+const FILE_ROUTE = '/shipping/admin/courier-invoices/file-columns';
+const ROUTE = '/shipping/admin/courier-invoices';
 const id = <T extends string>(n: number): Id<T> => {
   const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
   if (!parsed.ok) throw new Error('bad id');
@@ -38,6 +40,14 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
   const view = { format: 'csv', rowCount: 1, columns: [], layout: null, kinds: null };
   const input = { fleet: 'uber_direct', data: 'QQ==' };
 
+  const stub = {
+    execute: (context: CallContext, body: unknown) => {
+      actors.push(context.actor.kind);
+      inputs.push(body);
+      return Promise.resolve(next);
+    },
+  };
+
   beforeAll(async () => {
     ({ app } = await createTestApp({
       panelOrigins: true,
@@ -47,13 +57,9 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
           .overrideProvider(CLOCK)
           .useValue(new FixedClock(START))
           .overrideProvider(ReadCourierInvoiceFile)
-          .useValue({
-            execute: (context: CallContext, body: unknown) => {
-              actors.push(context.actor.kind);
-              inputs.push(body);
-              return Promise.resolve(next);
-            },
-          }),
+          .useValue(stub)
+          .overrideProvider(AddCourierInvoice)
+          .useValue(stub),
     }));
   });
   afterAll(() => app.close());
@@ -99,9 +105,13 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
       'x-csrf-token': csrfTokenFor(issued.token),
     };
   }
-  const send = (body: object, headers: Record<string, string> = session()) =>
+  const send = (
+    body: object,
+    headers: Record<string, string> = session(),
+    route: string = FILE_ROUTE,
+  ) =>
     request(app.getHttpServer())
-      .post(ROUTE)
+      .post(route)
       .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...headers })
       .send(body);
 
@@ -157,5 +167,58 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
     expect(res.body).toEqual({ statusCode: status, code: error.code, ...(details && { details }) });
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.headers['retry-after']).toBe(error.code === 'file.busy' ? '4' : undefined);
+  });
+
+  describe('adding the invoice', () => {
+    const invoice = {
+      fleet: 'uber_direct',
+      number: 'INV-7',
+      issuedOn: '2026-12-20',
+      totalMinor: '4600',
+      data: 'QQ==',
+      mapping: {},
+    };
+
+    it('takes a 5 MiB file and answers the stored invoice with 201', async () => {
+      const added = { id: ADMIN, lineCount: 3, undecidedCount: 1, skipped: [] };
+      next = ok(added);
+      const body = { ...invoice, data: 'A'.repeat(6_990_508) };
+      const res = await send(body, session(), ROUTE);
+      expect(res.status).toBe(201);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual(added);
+      expect(inputs).toEqual([body]);
+    });
+
+    it('needs the CSRF token and refuses a field it does not know', async () => {
+      const { cookie } = session();
+      expect((await send(invoice, { cookie }, ROUTE)).status).toBe(403);
+      expect((await send({ ...invoice, status: 'confirmed' }, session(), ROUTE)).status).toBe(400);
+      expect(inputs).toEqual([]);
+    });
+
+    it.each([
+      [
+        {
+          code: 'shipping.courier-invoice-rows-invalid',
+          rows: [{ rowNumber: 3, code: 'amount-invalid' }],
+          rowCount: 41,
+        },
+        422,
+        { rows: [{ rowNumber: 3, code: 'amount-invalid' }], rowCount: 41 },
+      ],
+      [{ code: 'shipping.courier-invoice-no-lines' }, 422, undefined],
+      [{ code: 'shipping.courier-invoice-number-taken' }, 409, undefined],
+      [{ code: 'shipping.unavailable' }, 503, undefined],
+    ])('answers %j as %i', async (error, status, details) => {
+      next = err(error);
+      const res = await send(invoice, session(), ROUTE);
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({
+        statusCode: status,
+        code: error.code,
+        ...(details && { details }),
+      });
+    });
   });
 });
