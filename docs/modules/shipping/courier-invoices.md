@@ -30,7 +30,7 @@ Owner: the shipping module (delivery cost report, phase 3). A fleet sends the pl
 - The estimate is the price the fleet gave when it took the delivery over (`delivery_fallbacks`), else the quote frozen at checkout, when that quote is this fleet's. It is never another fleet's price. Unknown is null and counted (`unknown_estimate_count`), never zero.
 - Every line but the matched ones waits for a decision (`undecided_count`).
 - Quotes and order references come from ordering (`OrderingCourierInvoiceFacade`, guarded by `shipping.courier-invoice.view`), read before the write unit. If ordering cannot answer, nothing is stored (`shipping.unavailable`). `CourierInvoiceOrdersModule` binds it, because ordering imports shipping.
-- The write unit holds an advisory lock per Market, tenant and fleet (`shipping.lock-courier-invoices`), so two invoices never both take one charge. Confirm and Void must take the same lock (PR 3.2).
+- The write unit holds an advisory lock per Market, tenant and fleet (`shipping.lock-courier-invoices`), so two invoices never both take one charge. A second invoice of the same fleet waits only as long as the role's `lock_timeout`; after that it is refused and the admin sends it again. Confirm and Void must take the same lock (PR 3.2).
 - Audit: `shipping.courier-invoice.added` with the fleet and counts only.
 
 ## The lists
@@ -41,6 +41,8 @@ All behind `shipping.courier-invoice.view`, super lists with the shared query (`
 - `GET /shipping/admin/courier-invoices/:id`: the header of the check page. `fileTotalMinor` equals `totalMinor` when the total matches the file. `notOnInvoiceCount` counts the live bookings of the fleet made in the invoice's days (whole days of the Market) that no invoice bills; a booking another invoice bills is not missing. Null without days and on a voided invoice.
 - `GET /shipping/admin/courier-invoices/:id/lines` (and `/export`): tabs `problems` (default: everything but matched, decided or not), one per result, and `all`; search by any reference; filters kind and decision.
 - An unknown estimate is null in the API, empty in a file, and last in a sort. A difference with it is empty too.
+- Every XLSX cell is text. In a CSV a cell that starts with `=`, `+`, `-` or `@` gets a leading `'`, a negative amount too, as in the platform's other exports.
+- `notOnInvoiceCount` has no index of its own while `carrier_bookings` is small (register: `FE-20261224-courier-invoice-unbilled-index`).
 
 ## Tables
 
