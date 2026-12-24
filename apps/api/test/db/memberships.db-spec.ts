@@ -838,7 +838,7 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
     });
     const buyer = ids.next<'Account'>();
     for (let n = 1; n <= 5; n += 1) ledger.buy(T0.add({ hours: 1 }), 1_000_000);
-    const runs = await Promise.all([evaluate(buyer), evaluate(buyer), evaluate(buyer)]);
+    const runs = await Promise.all(Array.from({ length: 8 }, () => evaluate(buyer)));
     expect(runs.every((run) => run.ok)).toBe(true);
     expect(await rowsOf('member_sources', buyer)).toMatchObject([
       { kind: 'orders', ended_at: null },

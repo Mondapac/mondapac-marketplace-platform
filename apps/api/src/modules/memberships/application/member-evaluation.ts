@@ -227,6 +227,22 @@ async function writeDecision(
   return true;
 }
 
+/** Whether the member's row already says what the decision does. */
+function isRecorded({ member }: MemberState, { starts, ends, effective, reviewAt }: Decision) {
+  if (member === null || starts.length > 0 || ends.length > 0) return false;
+  const same = (a: Temporal.Instant | null, b: Temporal.Instant | null) =>
+    a === null || b === null ? a === b : a.equals(b);
+  const { plan } = member;
+  return (
+    same(member.reviewAt, reviewAt) &&
+    (plan === null || effective === null
+      ? plan === null && effective === null
+      : plan.id === effective.planId &&
+        plan.kind === effective.kind &&
+        same(plan.until, effective.until))
+  );
+}
+
 /**
  * Evaluates one member of a program and writes what changed. `memberships.not-found` for a program
  * the Market does not have; `memberships.conflict` when others kept writing the member first. With
@@ -256,6 +272,9 @@ export async function evaluateMember(
     // A program that is off takes nobody in, so it keeps no row of who only passed by.
     const stranger = state.member === null && state.sources.length === 0;
     if (stranger && (knownOnly || !input.open)) return ok(decision);
+    // Another evaluation wrote first and this one, read again, finds the same: nothing to add. So any
+    // number at once agree, instead of using up the attempts against each other.
+    if (attempt > 0 && isRecorded(state, decision)) return ok(decision);
     const written = await deps.unitOfWork.run<Decision, MembershipsFailure>(market, async () =>
       (await writeDecision(deps, market, key, state, decision, { now, by: null }))
         ? ok(decision)

@@ -207,14 +207,25 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
   });
 
   describe('two at once', () => {
-    it('reads again when another evaluation wrote first, and adds no second level', async () => {
+    it('reads again when another evaluation wrote first, and writes nothing that is there', async () => {
       await openClub();
       ledger.buy(hourAgo(), 250 * unit);
       members.beforeSave = async () => void (await evaluate());
       expect((await evaluate()).ok).toBe(true);
       expect(members.sources).toHaveLength(1);
       expect(members.changes).toHaveLength(1);
-      expect(members.members[0]!.version).toBe(2);
+      expect(members.members[0]!.version).toBe(1);
+    });
+
+    it('writes what it finds when the other one had read less', async () => {
+      await openClub();
+      ledger.buy(hourAgo(), 250 * unit);
+      members.beforeSave = async () => {
+        await evaluate();
+        ledger.buy(hourAgo(), 900 * unit);
+      };
+      expect((await evaluate()).ok).toBe(true);
+      expect(members.members[0]).toMatchObject({ plan: { id: planId('gold') }, version: 2 });
     });
 
     it('gives up as a conflict when it never gets a turn', async () => {
@@ -222,7 +233,8 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       ledger.buy(hourAgo(), 250 * unit);
       await evaluate();
       const bump = () => {
-        members.members[0] = { ...members.members[0]!, version: members.members[0]!.version + 1 };
+        const [member] = members.members;
+        members.members[0] = { ...member!, reviewAt: null, version: member!.version + 1 };
         members.beforeSave = bump;
       };
       members.beforeSave = bump;
