@@ -14,6 +14,11 @@ import { ChangeSellerPlan } from '../../src/modules/memberships/application/use-
 import { EndOverride } from '../../src/modules/memberships/application/use-cases/end-override.use-case';
 import { GrantOverride } from '../../src/modules/memberships/application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from '../../src/modules/memberships/application/use-cases/list-open-overrides.use-case';
+import { CreatePlan } from '../../src/modules/memberships/application/use-cases/create-plan.use-case';
+import { CreateProgram } from '../../src/modules/memberships/application/use-cases/create-program.use-case';
+import { ListPrograms } from '../../src/modules/memberships/application/use-cases/list-programs.use-case';
+import { SavePlanDraft } from '../../src/modules/memberships/application/use-cases/save-plan-draft.use-case';
+import { ViewProgram } from '../../src/modules/memberships/application/use-cases/view-program.use-case';
 import { ReadOwnEntitlements } from '../../src/modules/memberships/application/use-cases/read-own-entitlements.use-case';
 import { ReadSellerEntitlements } from '../../src/modules/memberships/application/use-cases/read-seller-entitlements.use-case';
 import { SeedSellerPlans } from '../../src/modules/memberships/application/use-cases/seed-seller-plans.use-case';
@@ -84,7 +89,7 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
     deps = {
       unitOfWork: db.unitOfWork,
       memberships: new PrismaMembershipsRepository(db.service),
-      planBuilder: new PrismaPlanBuilderRepository(db.service),
+      planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       marketFacts: new ConfigMarketFacts(markets),
       // Every seller id is known in its Market: the name is the id.
       sellers: {
@@ -346,7 +351,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     deps = {
       unitOfWork: db.unitOfWork,
       memberships: new PrismaMembershipsRepository(db.service),
-      planBuilder: new PrismaPlanBuilderRepository(db.service),
+      planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
@@ -547,6 +552,71 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
     ).rejects.toMatchObject({ code: UNIQUE });
     // A draft gives nothing: the seller's answer still comes from the published version.
     expect(await count('plan_versions')).toBeGreaterThan(3);
+  });
+
+  it('adds a program and a plan, and keeps one of two saves of one draft', async () => {
+    const admin = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+      'memb-db-abcd',
+    );
+    const program = await new CreateProgram(gate, deps).execute(admin, {
+      key: 'buyer-club',
+      name: 'Buyer club',
+      audience: 'buyer',
+    });
+    if (!program.ok) throw new Error(program.error.code);
+    const programId = program.value.program.id;
+    const plan = await new CreatePlan(gate, deps).execute(admin, {
+      programId,
+      key: 'gold',
+      name: 'Gold',
+    });
+    if (!plan.ok) throw new Error(plan.error.code);
+    const { currency } = deps.marketFacts.of(market);
+    const save = (amountMinor: number) =>
+      new SavePlanDraft(gate, deps).execute(admin, {
+        planId: plan.value.id,
+        version: 1,
+        content: {
+          ...plan.value.draft!.content,
+          offers: [
+            {
+              kind: 'pass',
+              price: { amountMinor, currency },
+              months: 12,
+              trialDays: 0,
+              capacity: null,
+            },
+          ],
+        },
+      });
+    const saves = await Promise.all([save(9_900), save(8_900)]);
+    const won = saves.filter((result) => result.ok);
+    expect(won).toHaveLength(1);
+    expect(saves.find((result) => !result.ok)).toEqual({
+      ok: false,
+      error: { code: 'memberships.conflict' },
+    });
+    const view = await new ViewProgram(gate, deps).execute(admin, { programId });
+    expect(view.ok && view.value.plans).toEqual([won[0]!.ok && won[0]!.value]);
+    // The second save replaces the offers of the first.
+    const again = await new SavePlanDraft(gate, deps).execute(admin, {
+      planId: plan.value.id,
+      version: 2,
+      content: { ...plan.value.draft!.content, offers: [] },
+    });
+    expect(again).toMatchObject({ ok: true, value: { draft: { revision: 3, offers: [] } } });
+    const list = await new ListPrograms(gate, deps).execute(admin, {});
+    expect(list.ok && list.value.map((entry) => entry.program.key).sort()).toEqual([
+      'buyer-club',
+      'seller-plans',
+    ]);
   });
 
   it('refuses a content part of the wrong kind and an offer without a price (CHECKs)', async () => {

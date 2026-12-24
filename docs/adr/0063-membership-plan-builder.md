@@ -56,7 +56,9 @@ place would change what a member already has, without a record of what it was.
 - Each change on today's page adds a version. Changes are rare (a two-step code each), so history
   stays small.
 - After a rolling deploy, a change made through the old release may take up to an hour to be in
-  force. It is never lost.
+  force. The job compares the old row's time with the publish time, so a change made in the seconds
+  around a publish by a server whose clock runs behind may be missed; saving it again fixes it.
+- A retired plan still answers for the members it has.
 - Rolling back the release is safe: the old tables were written all along. Rolling back the migration
   loses programs, drafts and version history, but no seller's entitlements.
 - While both sets of tables exist, every new path that publishes a seller plan must also write

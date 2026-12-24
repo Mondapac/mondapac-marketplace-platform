@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   DELIVERY_COST_ROW_ACTIONS,
+  DELIVERY_NET_STATUSES,
   type DeliveryCostPage,
 } from '../domain/admin-delivery-cost-list';
 import { SHIPMENT_STAGES } from '../domain/fulfilment-stage';
@@ -90,7 +91,8 @@ export class DeliveryCostRowBody {
   margin!: MoneyView | null;
   @ApiProperty({
     type: MoneyView,
-    description: 'What the buyer paid for delivery, tax included.',
+    description:
+      'What the buyer paid for delivery, tax included: the delivery price less free delivery and less the delivery part of the refunds that succeeded.',
   })
   buyerPaid!: MoneyView;
   @ApiProperty({
@@ -109,9 +111,17 @@ export class DeliveryCostRowBody {
     type: MoneyView,
     nullable: true,
     description:
-      'The margin less what the platform absorbed and the fleet fees; negative when it lost money. Null when `costsAvailable` is false.',
+      'What the buyer paid less what the courier cost (the booked fleet and its fees), before tax is worked out; negative when the platform lost money. Null unless `netStatus` is known.',
   })
   net!: MoneyView | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    enum: DELIVERY_NET_STATUSES,
+    description:
+      'Why there is a net or none: known; waiting (no courier booked yet); not-counted (closed before a courier was booked); unknown (the cost of the courier cannot be told). Null when `costsAvailable` is false.',
+  })
+  netStatus!: string | null;
   @ApiProperty({
     enum: DELIVERY_COST_ROW_ACTIONS,
     isArray: true,
@@ -190,6 +200,7 @@ export function deliveryCostPageBody(page: DeliveryCostPage): DeliveryCostPageBo
               feesPaid: money(row.extra.feesPaid),
             },
       net: money(row.net),
+      netStatus: row.netStatus,
       actions: [...row.actions],
     })),
     counts: { ...page.counts },

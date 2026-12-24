@@ -3275,6 +3275,16 @@
     }
   },
   {
+    "action": "memberships.plan-draft.saved",
+    "targetType": "memberships.plan",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revision": "integer"
+    }
+  },
+  {
     "action": "memberships.plan-entitlement.changed",
     "targetType": "memberships.plan-entitlement",
     "targetId": "id",
@@ -3325,6 +3335,28 @@
     "after": {
       "number": "integer",
       "plan": "enumOf(starter|pro|business)"
+    }
+  },
+  {
+    "action": "memberships.plan.created",
+    "targetType": "memberships.plan",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "copiedFrom": "optional(id)",
+      "programId": "id",
+      "rank": "integer"
+    }
+  },
+  {
+    "action": "memberships.program.created",
+    "targetType": "memberships.program",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "audience": "enumOf(buyer|seller)"
     }
   },
   {
