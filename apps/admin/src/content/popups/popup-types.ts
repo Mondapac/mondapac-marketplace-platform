@@ -73,7 +73,12 @@ export const UNSERVED_PAGE_SCOPES: readonly PopupPageScope[] = ['seller', 'landi
 export const AREAS_SERVED: boolean = false;
 
 /** Why a popup needs a person beside its status (apps/api `POPUP_ATTENTION`). */
-export const POPUP_ATTENTION = ['target-not-served', 'offer-missing', 'offer-extended'] as const;
+export const POPUP_ATTENTION = [
+  'target-not-served',
+  'offer-missing',
+  'offer-extended',
+  'no-translation',
+] as const;
 export type PopupAttention = (typeof POPUP_ATTENTION)[number];
 
 /** The ready-made images of the buyer site (the same set as the slides). */

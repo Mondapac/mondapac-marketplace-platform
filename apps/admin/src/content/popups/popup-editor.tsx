@@ -59,6 +59,7 @@ import {
   type PopupDetail,
   type PopupGates,
 } from './popup-types.ts';
+import { PopupTranslationsLine } from './popup-translations.tsx';
 import { PopupVersions } from './popup-versions.tsx';
 import { usePopupOffers } from './use-popup-offers.ts';
 
@@ -88,6 +89,7 @@ export function PopupEditor({
   gates,
   csrfToken,
   zone,
+  canTranslate = false,
   startReview = false,
 }: {
   readonly popup: PopupDetail | null;
@@ -97,6 +99,8 @@ export function PopupEditor({
   readonly csrfToken: string;
   /** The IANA zone dates are shown and typed in. */
   readonly zone: string;
+  /** The signed-in admin may write translations (Content › Translations). */
+  readonly canTranslate?: boolean;
   /** The list's Review link: the approval dialog opens at once. */
   readonly startReview?: boolean;
 }) {
@@ -293,6 +297,9 @@ export function PopupEditor({
   }
 
   const status = detail?.status ?? null;
+  const everLive =
+    detail !== null &&
+    (detail.live !== null || detail.versions.some((version) => version.approvedAt !== null));
   const hasVersions = detail !== null && detail.versions.length > 0;
   const sections: readonly EditorSection[] = [
     ...FORM_SECTIONS,
@@ -402,6 +409,11 @@ export function PopupEditor({
           </span>
         </Banner>
       ) : null}
+      {detail !== null && detail.attention.includes('no-translation') ? (
+        <Banner tone="attention" title={t('no-translation-title')}>
+          {t('no-translation-body')}
+        </Banner>
+      ) : null}
       <BlockedWordsWarning
         places={(detail?.blockedFields ?? []).map((path) => tblocked(fieldKeyOf(path)))}
       />
@@ -418,8 +430,26 @@ export function PopupEditor({
           className="flex min-w-0 flex-col gap-4"
         >
           {problem === null ? null : <Banner tone="critical">{problem.text}</Banner>}
+          <PopupContentSection
+            {...section}
+            categories={categories}
+            disabled={!editable}
+            translations={
+              // Read again after each save, approval and restore. An archived popup has no words left
+              // to translate.
+              archived ? null : (
+                <PopupTranslationsLine
+                  key={`${detail?.updatedAt}|${detail?.status}`}
+                  popupId={detail?.id ?? null}
+                  canTranslate={canTranslate}
+                  everApproved={everLive}
+                  otherWords={dirty || (everLive && detail?.draft != null)}
+                  csrfToken={csrfToken}
+                />
+              )
+            }
+          />
           <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-            <PopupContentSection {...section} categories={categories} disabled={!editable} />
             <EditorCard section="offer" title={t('section.offer')}>
               <PopupOfferFields
                 offer={form.offer}
@@ -452,15 +482,7 @@ export function PopupEditor({
               disabled={!editable}
             />
           </fieldset>
-          {detail === null ? null : (
-            <PopupPerformance
-              popupId={detail.id}
-              everLive={
-                detail.live !== null ||
-                detail.versions.some((version) => version.approvedAt !== null)
-              }
-            />
-          )}
+          {detail === null ? null : <PopupPerformance popupId={detail.id} everLive={everLive} />}
           {hasVersions ? (
             <PopupVersions
               popup={detail}

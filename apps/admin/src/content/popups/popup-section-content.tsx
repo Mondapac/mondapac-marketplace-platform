@@ -2,6 +2,7 @@
 
 import { Select, SwitchRow, TextAreaField, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { PopupButtonPath } from './popup-button-path.tsx';
 import { CountedHelp, EditorCard, RadioCards, type PopupSectionProps } from './popup-fields.tsx';
@@ -19,7 +20,8 @@ import {
 /**
  * What buyers read, and the name only admins see. The format was chosen when the popup was started
  * and cannot be changed; a top bar has no small line, text, picture or "No thanks", and is the only
- * one with a choice of where its text stands.
+ * one with a choice of where its text stands. `translations` stands under the fields and stays usable
+ * where they are read-only: a translator needs no popup permission to edit.
  */
 export function PopupContentSection({
   form,
@@ -28,11 +30,16 @@ export function PopupContentSection({
   change,
   categories,
   disabled,
-}: PopupSectionProps & { readonly categories: SiteCategories; readonly disabled: boolean }) {
+  translations,
+}: PopupSectionProps & {
+  readonly categories: SiteCategories;
+  readonly disabled: boolean;
+  readonly translations: ReactNode;
+}) {
   const t = useTranslations('content.popups.editor');
   const tformat = useTranslations('content.popups.format');
   return (
-    <EditorCard section="content" title={t('section.content')}>
+    <ContentCard title={t('section.content')} disabled={disabled} translations={translations}>
       <p className="m-0 text-sm text-fg">{t('format-fixed', { format: tformat(form.format) })}</p>
       <TextField
         label={t('name')}
@@ -160,6 +167,27 @@ export function PopupContentSection({
           )}
         </>
       )}
+    </ContentCard>
+  );
+}
+
+function ContentCard({
+  title,
+  disabled,
+  translations,
+  children,
+}: {
+  readonly title: string;
+  readonly disabled: boolean;
+  readonly translations: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <EditorCard section="content" title={title}>
+      <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+        {children}
+      </fieldset>
+      {translations}
     </EditorCard>
   );
 }

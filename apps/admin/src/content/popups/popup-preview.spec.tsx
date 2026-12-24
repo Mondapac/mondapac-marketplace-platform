@@ -410,3 +410,61 @@ describe('Preview elsewhere', () => {
     ]);
   });
 });
+
+describe('the language of the preview', () => {
+  const answered = (translation: string | null, languages = ['fa', 'ar']) => {
+    const { body, ...rest } = link();
+    return { ...rest, body: { ...body, languages, translation } };
+  };
+  const language = () => screen.findByRole('combobox', { name: 'Language' });
+  const choose = async (code: string) =>
+    fireEvent.change(await language(), { target: { value: code } });
+
+  it('offers English and the Published languages, and says what is not translated', async () => {
+    answers = [answered(null), answered('none'), answered('some'), answered('all')];
+    editor();
+    press('Preview');
+    expect([...(await language()).querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'English',
+      'Persian',
+      'Arabic',
+    ]);
+    await choose('fa');
+    expect(await screen.findByText('No Persian text yet — buyers see English.')).toBeTruthy();
+    press('Show again');
+    expect(await screen.findByText(/^Some parts have no reviewed Persian text yet/u)).toBeTruthy();
+    press('Show again');
+    await waitFor(() => expect(screen.queryByText(/Persian text yet/u)).toBeNull());
+    await waitFor(() => expect(bodies()).toHaveLength(4));
+    const saved = { popupId: ID, versionId: 'v4', page: { kind: 'home' } };
+    expect(bodies()).toEqual([saved, ...Array(3).fill({ ...saved, language: 'fa' })]);
+  });
+
+  it('names the saved popup with an unsaved form, so its unchanged words stay translated', async () => {
+    answers = [answered(null)];
+    editor();
+    fireEvent.change(screen.getByLabelText('Headline'), { target: { value: 'New headline' } });
+    press('Preview');
+    await language();
+    expect(bodies()[0]).toMatchObject({
+      popupId: ID,
+      draft: { content: { headline: 'New headline' } },
+    });
+    expect(bodies()[0]).not.toHaveProperty('versionId');
+  });
+
+  it('keeps the choice after a failure, and has none where only English is Published', async () => {
+    answers = [answered(null), refused('unexpected', 500)];
+    editor();
+    press('Preview');
+    await choose('ar');
+    expect(await screen.findByText(/The preview didn’t load/u)).toBeTruthy();
+    expect((await language()) as HTMLSelectElement).toHaveProperty('value', 'ar');
+    cleanup();
+    answers = [answered(null, [])];
+    editor();
+    press('Preview');
+    await waitFor(() => expect(frame()).not.toBeNull());
+    expect(screen.queryByRole('combobox', { name: 'Language' })).toBeNull();
+  });
+});

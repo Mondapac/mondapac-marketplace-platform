@@ -25,7 +25,8 @@ export interface PreviewPage {
 
 export type PreviewRequest =
   | { readonly popupId: string; readonly versionId: string }
-  | { readonly draft: Readonly<Record<string, unknown>> };
+  /** `popupId`: the saved popup of the form, whose translations the unchanged words have. */
+  | { readonly draft: Readonly<Record<string, unknown>>; readonly popupId?: string };
 
 /** Which version it is, said under the window's title. */
 export type PreviewState =
@@ -47,6 +48,10 @@ export interface PopupPreviewLink {
   readonly expiresAt: string;
   /** The offer the popup names, as buyers have it now; only `none` and `live` reach buyers. */
   readonly offer: 'none' | 'live' | 'hidden' | 'missing' | 'unavailable';
+  /** The Published languages it can be shown in beside English; absent from an older API. */
+  readonly languages?: readonly string[];
+  /** How much of its text buyers of the asked language read in it; null: it was asked in English. */
+  readonly translation?: 'all' | 'some' | 'none' | null;
 }
 
 /** The pages offered under "Show on", from the popup's own targeting; the home page if none fits. */
@@ -112,7 +117,7 @@ export function formSubject(
   if (draft === null) return null;
   const version = popup === null ? null : currentVersion(popup);
   return {
-    request: { draft },
+    request: popup === null ? { draft } : { draft, popupId: popup.id },
     state:
       version === null ? { kind: 'new' } : { kind: 'draft-unsaved', version: version.versionNo },
     devices: form.devices,

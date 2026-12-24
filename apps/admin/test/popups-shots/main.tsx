@@ -35,7 +35,7 @@ const row = (
   priority: 50,
   hasDraft: status === 'draft' || status === 'pending',
   updatedAt: '2026-12-03T02:00:00Z',
-  attention: n === 1 ? ['target-not-served'] : [],
+  attention: n === 1 ? ['target-not-served'] : n === 2 ? ['no-translation'] : [],
 });
 const items = [
   row(1, 'First order 10% off', 'live'),
@@ -345,10 +345,44 @@ const extended = (): PopupDetail => {
   };
 };
 
+// The Translations window (`#translated`): Persian half done, Arabic not started.
+const LANGUAGES = [
+  {
+    code: 'ar',
+    englishName: 'Arabic',
+    nativeName: 'العربية',
+    direction: 'rtl',
+    state: 'published',
+  },
+  { code: 'fa', englishName: 'Persian', nativeName: 'فارسی', direction: 'rtl', state: 'published' },
+];
+const PERSIAN: Readonly<Record<string, string>> = {
+  eyebrow: 'عید مبارک',
+  headline: 'ویژه‌های عید رسید',
+};
+const translated = (language: string) =>
+  [
+    ['eyebrow', 'Eid Mubarak'],
+    ['headline', 'Eid specials are here'],
+    ['body', 'Fresh lamb, dates and sweets, delivered to your door.'],
+    ['button', 'Shop offers'],
+    ['dismiss', 'Not now'],
+  ].map(([part, english]) => {
+    const text = language === 'fa' ? (PERSIAN[part!] ?? null) : null;
+    return {
+      key: `page.p-${row(3, '', 'live').id}.${part}`,
+      english,
+      status: text === null ? 'missing' : 'reviewed',
+      text,
+      version: text === null ? 0 : 1,
+      sensitive: false,
+    };
+  });
+
 const view = window.location.hash.slice(1);
 const REVIEWED = ['review', 'own', 'versions'];
 let links = 0;
-window.fetch = ((input: string) => {
+window.fetch = ((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
   if (path.startsWith('lists/')) {
     return Promise.resolve(
@@ -370,8 +404,22 @@ window.fetch = ((input: string) => {
   }
   if (path === 'storefront/admin/popups/preview') {
     const url = `${window.location.origin}/popup-preview?token=t${(links += 1)}`;
-    const link = { url, expiresAt: '2026-12-24T10:10:00Z', offer: 'hidden' };
+    const { language } = JSON.parse(String(init?.body ?? '{}')) as { language?: string };
+    const link = {
+      url: language === undefined ? url : `${url}&language=${language}`,
+      expiresAt: '2026-12-24T10:10:00Z',
+      offer: view === 'translated' ? 'live' : 'hidden',
+      languages: ['ar', 'fa'],
+      translation: language === undefined ? null : language === 'fa' ? 'some' : 'none',
+    };
     return Promise.resolve(new Response(JSON.stringify(link), { status: 201 }));
+  }
+  if (path === 'languages/admin/translation-list/languages') {
+    return Promise.resolve(new Response(JSON.stringify({ languages: LANGUAGES }), { status: 200 }));
+  }
+  if (path === 'languages/admin/translations') {
+    const rows = translated(new URLSearchParams(input.split('?')[1]).get('language') ?? '');
+    return Promise.resolve(new Response(JSON.stringify({ rows }), { status: 200 }));
   }
   if (path.endsWith('/popups/offers')) {
     const off = view === 'offer-off';
@@ -461,27 +509,30 @@ createRoot(document.getElementById('root')!).render(
                         ? extended()
                         : view === 'performance'
                           ? live()
-                          : view === 'blocked'
-                            ? {
-                                ...detail('draft'),
-                                blockedFields: ['content.headline', 'content.ctaLabel'],
-                              }
-                            : LINKED[view] !== undefined
-                              ? withOffer(
-                                  detail(view === 'offer-approve' ? 'pending' : 'draft'),
-                                  LINKED[view],
-                                )
-                              : detail(
-                                  view === 'draft' ||
-                                    view.startsWith('order') ||
-                                    view === 'offer-off'
-                                    ? 'draft'
-                                    : 'pending',
-                                )
+                          : view === 'translated'
+                            ? { ...live(), attention: ['no-translation'] }
+                            : view === 'blocked'
+                              ? {
+                                  ...detail('draft'),
+                                  blockedFields: ['content.headline', 'content.ctaLabel'],
+                                }
+                              : LINKED[view] !== undefined
+                                ? withOffer(
+                                    detail(view === 'offer-approve' ? 'pending' : 'draft'),
+                                    LINKED[view],
+                                  )
+                                : detail(
+                                    view === 'draft' ||
+                                      view.startsWith('order') ||
+                                      view === 'offer-off'
+                                      ? 'draft'
+                                      : 'pending',
+                                  )
             }
             gates={gates}
             csrfToken="tok"
             zone="Australia/Brisbane"
+            canTranslate
             startReview={view === 'review' || view === 'own' || view === 'offer-approve'}
           />
         )}

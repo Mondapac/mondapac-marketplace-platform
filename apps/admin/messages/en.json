@@ -5881,6 +5881,7 @@
         "target-not-served": "Partly or not shown on the site",
         "offer-missing": "Offer no longer exists",
         "offer-extended": "Offer extended",
+        "no-translation": "No translation",
         "unknown": "Needs attention"
       },
       "list": {
@@ -6186,6 +6187,11 @@
         "device-mobile": "Phone",
         "show-on": "Show on",
         "shown-on": "Shown on: {page}",
+        "language": "Language",
+        "translation": {
+          "none": "No {language} text yet — buyers see English.",
+          "some": "Some parts have no reviewed {language} text yet — buyers see those in English."
+        },
         "page": {
           "home": "Home page",
           "category": "A category",
@@ -6232,6 +6238,8 @@
         "not-live": "Not live yet",
         "pending-title": "Waiting for approval",
         "pending-body": "A second platform admin must approve this draft. Buyers keep seeing the live version until then, and saving a change withdraws the request.",
+        "no-translation-title": "Not fully translated",
+        "no-translation-body": "Buyers who read the site in another language see the untranslated parts in English. Add them under Translations in the Content section.",
         "form": "Popup",
         "read-only": "You can view popups but not change them.",
         "archived": "This popup is archived. It cannot be changed.",
@@ -6673,6 +6681,44 @@
             "button": "Shop now"
           }
         }
+      },
+      "translations": {
+        "label": "Translations:",
+        "open": "Translations",
+        "loading": "reading…",
+        "failed": "could not be read. Try again shortly.",
+        "no-languages": "the Market has no other language yet.",
+        "new": "save the popup first, then translate its words.",
+        "after-save": "the words are ready to translate shortly after a save. Open this page again in a moment.",
+        "after-approval": "the words are ready to translate shortly after the next approval.",
+        "no-access": "Translations: your role cannot translate texts.",
+        "language-state": "{language} {status}",
+        "status": {
+          "missing": "missing",
+          "draft": "draft",
+          "reviewed": "reviewed",
+          "needs-approval": "needs approval",
+          "changed": "English changed",
+          "obsolete": "no longer used"
+        },
+        "title": "Popup text in other languages",
+        "kind": {
+          "eyebrow": "Small line above the headline",
+          "headline": "Headline",
+          "body": "Text",
+          "button": "Button label",
+          "dismiss": "“No thanks” text",
+          "alt": "Picture description"
+        },
+        "english": "English:",
+        "add": "Add a translation",
+        "second-person": "A second person approves it",
+        "buyers-note": "Buyers see English until a translation is reviewed. The offer amount and its terms are translated by the site itself.",
+        "unsaved": "These are the saved words. Save the draft to translate your changes.",
+        "unsaved-approved": "These are the live words. Words you change are translated after approval.",
+        "all-translations": "All texts in Content › Translations",
+        "cancel": "Cancel",
+        "save": "Save translations"
       }
     },
     "pages": {

@@ -1,14 +1,18 @@
 import 'server-only';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
 import { apiGet } from '../storefront/api.ts';
 import { storefrontApiConfig } from '../storefront/config.ts';
 import { findInTree, treeOf } from '../storefront/category-tree.ts';
 import { NO_POPUPS, popupAnswerOf, type PopupAnswer } from './popup-answer.ts';
+import { wordOfferIn } from './popup-offer-words.ts';
 import { popupPageOf } from './popup-page.ts';
 
 // The server side of the popup read (`GET /api/popup?path=&device=`): the browser sends its path
 // and device; this turns the path into the page the API knows (a category slug becomes its id),
 // asks `storefront/popup` and hands back its ranked popups (up to three), each checked; the browser
-// shows the first one its own memory allows. Every failure is "no popup": a
+// shows the first one its own memory allows. The popups are in the language of the page (the
+// signed-in buyer's, English for everyone else), never one the browser names. Every failure is "no popup": a
 // page never waits for, or breaks on, a promotion.
 
 export type PopupDevice = 'desktop' | 'mobile';
@@ -29,6 +33,12 @@ async function askOf(path: string, device: PopupDevice): Promise<string | null> 
   return found === undefined ? null : `page=category&id=${found.node.id}&device=${device}`;
 }
 
+/** The language part of the API read; none for English and for a tag the API does not take. */
+function languageParam(locale: string): string {
+  const tag = languageTag(locale);
+  return tag !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(tag) ? `&language=${tag}` : '';
+}
+
 /** The ranked popups for a path and device and the Market's rules; none on a failure or sample data. */
 export async function loadPopups(path: string, device: PopupDevice): Promise<PopupAnswer> {
   const config = storefrontApiConfig();
@@ -36,9 +46,16 @@ export async function loadPopups(path: string, device: PopupDevice): Promise<Pop
   try {
     const query = await askOf(path, device);
     if (query === null) return NO_POPUPS;
-    const answer = await apiGet<unknown>(`storefront/popup?${query}`, { timeoutMs: 1500 });
+    const locale = await getLocale();
+    const answer = await apiGet<unknown>(`storefront/popup?${query}${languageParam(locale)}`, {
+      timeoutMs: 1500,
+    });
     if (answer.kind !== 'ok') return NO_POPUPS;
-    return popupAnswerOf(answer.body, config.imageOrigin ?? null);
+    return popupAnswerOf(
+      answer.body,
+      config.imageOrigin ?? null,
+      wordOfferIn(locale, await getTranslations('popup')),
+    );
   } catch {
     return NO_POPUPS;
   }

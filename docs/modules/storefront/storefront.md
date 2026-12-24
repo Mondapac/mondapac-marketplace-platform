@@ -553,7 +553,7 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
   link. It replaces the static side column. `PreviewModal` has a `sheet` layout for it.
 - Deployment: `/popup-preview` carries a token in its query, like the page and blog previews: strip
   the query of these routes from infrastructure logs.
-- Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
+- Not here: language in the preview (added by PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
 
 ## Popup upgrade PR 2.4: settings (24 Dec 2026)
@@ -694,6 +694,44 @@ Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
 - Not here: Duplicate in the list's row menu (added by whichever of this PR and PR 3.6 merges
   second), "Send back with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in
   the start dialog (PR 3.7).
+
+## Popup upgrade PR 4.3: the popup in the buyer's language (24 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.3 and 7. john's decision Q2: an untranslated popup shows
+English, with a warning in the list. No migration.
+
+- The words of a popup (small line, headline, text, button, "No thanks" text, picture description)
+  are page texts of the languages module under `page.p-<popup id>.`, one key per part. A popup never
+  approved is translated from its draft, an approved one from its live version; an archived popup
+  has no keys. `storefront.popup-texts-changed.v1` (aggregate: the popup, no text in it) is appended
+  by every save before the first approval, each approval and an archive;
+  `storefront.sync-popup-texts` re-reads the popup, so a late or repeated delivery converges.
+- `GET storefront/popup` takes `language` (two or three letters). Each Reviewed translation stands
+  in place of its English; a missing one, a language not Published, or a store that does not answer
+  is the English. The short memory of the answer is kept per language. The buyer site sends the
+  language of the page (the signed-in buyer's profile), never one the browser names.
+- The offer's big number and terms line: the API still writes both in English and now also answers
+  the facts (`offer`: reward or price, conditions, product name, end and zone). For another language
+  the site words them itself (`popup-offer-words.ts`, keys `popup.offer-*`), condition for condition;
+  facts it cannot read, or a price without tax, keep the English text. Translate the new
+  `popup.offer-*` keys in Content > Translations > Website; until then those words are English.
+- Attention `no-translation` (list, detail and count): an approved popup that is not over has a part
+  without a Reviewed translation in a Published language. Nothing is said while only English is
+  Published or the store does not answer.
+- Preview: the start command takes `language` and, for the form as it stands, `popupId`; it answers
+  `languages` (Published, without English) and `translation` (all, some, none, or null in English).
+  A word changed in the unsaved form is shown in English: its translation is of the old one. The
+  link carries both in its address and the site sends them with the token; they choose words only
+  and grant nothing. The site around the popup is drawn in that language too (a header only the
+  proxy sets), and in English without one, whatever the admin's own buyer language is.
+- Admin: a Translations line and window in the editor's Content section (key
+  `languages.translation.edit`; usable without the popup edit key), shared with the showcases
+  (`src/translations/own-texts.tsx`). It writes to the same store as Content > Translations.
+- Popups approved before this PR have no keys until their next approval: buyers read English and the
+  list says so.
+- Rollback: safe. The keys stay in the store unread; an older site ignores `offer`.
+- Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the short delay
+  between a save and the window (as for showcases, `FE-20261222-showcase-translation-sync-lag`).
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

@@ -4,6 +4,7 @@
 // read, so the answer is used for this render only and a reload shows "This preview has ended".
 // Nothing here trusts the answer: the popup goes through the same parser as the public read.
 import 'server-only';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { cache } from 'react';
 import { apiGet, apiSendWith } from '../storefront/api.ts';
@@ -13,6 +14,7 @@ import { storefrontApiConfig } from '../storefront/config.ts';
 import { isObject } from '../storefront/home-source.ts';
 import { productHref } from '../storefront/links.ts';
 import { productForMetadata } from '../storefront/product-route.ts';
+import { wordOfferIn, type WordOffer } from './popup-offer-words.ts';
 import { popupOf, type PopupView } from './popup-answer.ts';
 
 const TOKEN = /^mpu1_[A-Za-z0-9_-]{43}$/u;
@@ -32,29 +34,47 @@ export type PopupPreviewRead =
   | { readonly kind: 'failed' };
 
 /** What an answer says, checked; `failed` for any shape that is not a preview. */
-export function popupPreviewFrom(body: unknown, mediaOrigin: string | null): PopupPreviewRead {
+export function popupPreviewFrom(
+  body: unknown,
+  mediaOrigin: string | null,
+  wordOffer?: WordOffer,
+): PopupPreviewRead {
   if (!isObject(body)) return { kind: 'failed' };
-  const popup = popupOf(body.popup, mediaOrigin);
+  const popup = popupOf(body.popup, mediaOrigin, wordOffer);
   const offer = OFFERS.find((entry) => entry === body.offer);
   return popup === null || offer === undefined
     ? { kind: 'failed' }
     : { kind: 'popup', popup, offer };
 }
 
-/** Spends the token and reads the popup, once per render (React's request cache). */
-export const readPopupPreview = cache(async (token: string): Promise<PopupPreviewRead> => {
-  const config = storefrontApiConfig();
-  const answer = await apiSendWith<unknown>(config, await headers(), 'storefront/popup-preview', {
-    method: 'POST',
-    body: { token },
-  });
-  if (answer.kind === 'ok') return popupPreviewFrom(answer.body, config?.imageOrigin ?? null);
-  // The API is off (sample mode): there is nothing to preview.
-  if (answer.kind === 'off') return { kind: 'ended' };
-  return answer.kind === 'failed' && answer.code === 'storefront.preview-invalid'
-    ? { kind: 'ended' }
-    : { kind: 'failed' };
-});
+/**
+ * Spends the token and reads the popup, once per render (React's request cache). `language` and
+ * `popupId` are the ones of the address (popup upgrade PR 4.3): they choose the words only, and the
+ * API reads anything that is not one as English.
+ */
+export const readPopupPreview = cache(
+  async (token: string, language?: string, popupId?: string): Promise<PopupPreviewRead> => {
+    const config = storefrontApiConfig();
+    const answer = await apiSendWith<unknown>(config, await headers(), 'storefront/popup-preview', {
+      method: 'POST',
+      body: {
+        token,
+        ...(language === undefined ? {} : { language }),
+        ...(popupId === undefined ? {} : { popupId }),
+      },
+    });
+    if (answer.kind === 'ok') {
+      // The site around the popup is in this language too (the proxy's header, src/i18n/request.ts).
+      const words = wordOfferIn(await getLocale(), await getTranslations('popup'));
+      return popupPreviewFrom(answer.body, config?.imageOrigin ?? null, words);
+    }
+    // The API is off (sample mode): there is nothing to preview.
+    if (answer.kind === 'off') return { kind: 'ended' };
+    return answer.kind === 'failed' && answer.code === 'storefront.preview-invalid'
+      ? { kind: 'ended' }
+      : { kind: 'failed' };
+  },
+);
 
 /** The page drawn behind the popup; `missing`: the one asked for is not there, so the home page. */
 export type PreviewBackdrop =
