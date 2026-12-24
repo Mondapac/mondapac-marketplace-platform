@@ -283,7 +283,11 @@ in the same action and DG7 says so. After: status `revoked` (terminal), EM6, toa
     with a diff against the live revision. A **different** admin sees "Approve change" and "Reject change"; the proposer sees both
     disabled with "Another admin has to decide this." Tightening changes apply at once. The API says which kind a save is
     (`change.kind`); the panel never decides. `verificationMode` cannot be changed on an existing type code (read-only with "To change
-    this, add a new type."). `product-certificate.approve` is a **protected action**: CA7 Approve, Reject and Reinstate may ask "Confirm it's
+    this, add a new type."). **Exception (owner, 24 Dec 2026):** while "New certificate types need a second admin" is
+    off (Settings, Approval rules), the proposer of a new type or a reactivation sees "Activate type" instead: a dialog
+    "Activate {name}?" that says there is no second admin, asks for a reason (required) and then the two-step code.
+    While it is on and nobody else can approve, the page says so and links to the switch.
+    `product-certificate.approve` is a **protected action**: CA7 Approve, Reject and Reinstate may ask "Confirm it's
     you" (SL-UX D9) first.
 10. **Money.** None on these screens.
 11. **Plain text.** Every free-text field shows what was typed, with the line "Plain text only." and

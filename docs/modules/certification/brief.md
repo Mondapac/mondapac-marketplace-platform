@@ -628,3 +628,6 @@ the admin who proposed a new type or a type's reactivation may approve it alone,
 a two-step code given for that one proposal. Easing a type's conditions, a claim policy, an issuer's
 reactivation and product certificates still need a second admin. Details: `notes.md`, section "One
 admin creates or reactivates a type". Security review (Hassan): CERT-* enforcement path.
+
+PR 0.2 adds the panel part: the switch on Settings, Approval rules, and the activation dialog on the
+type page (`notes.md`, section "Panel: one admin activates a type").

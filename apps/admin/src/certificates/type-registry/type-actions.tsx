@@ -11,6 +11,8 @@ import {
   type ProposalKind,
   type TypeProposal,
 } from './types.ts';
+import { OnlyApproverNote } from './only-approver-note.tsx';
+import { SelfApproveDialog } from './self-approve-dialog.tsx';
 import { useTypeCall } from './use-type-call.ts';
 
 /** Where the page goes after a change, with a notice for what happened. */
@@ -295,7 +297,8 @@ function DiffList({
 /**
  * A change that waits for a second admin: a type revision that relaxes a setting, or a
  * reactivation. Which answers are open comes from the API (`actions`); each is confirmed in a
- * dialog. Text from an admin (the reason) is shown as plain text.
+ * dialog. A reactivation the proposer may approve alone (`selfApproval`) has a dialog of its own.
+ * Text from an admin (the reason) is shown as plain text.
  */
 export function TypeProposalCard({
   typeId,
@@ -303,6 +306,9 @@ export function TypeProposalCard({
   proposal,
   csrfToken,
   rowNames,
+  name = '',
+  onlyApprover = false,
+  canOpenRule = false,
 }: {
   readonly typeId: string;
   readonly kind: ProposalKind;
@@ -310,6 +316,12 @@ export function TypeProposalCard({
   readonly csrfToken: string;
   /** For a policy: the names of its rows by `row:` path. */
   readonly rowNames?: Readonly<Record<string, string>> | undefined;
+  /** The type's name, for the activation dialog of a reactivation. */
+  readonly name?: string;
+  /** No other admin may approve certificate types. */
+  readonly onlyApprover?: boolean;
+  /** The admin may open Settings, Approval rules. */
+  readonly canOpenRule?: boolean;
 }) {
   const t = useTranslations('certificates.types.proposal');
   const tr = useTranslations();
@@ -318,6 +330,7 @@ export function TypeProposalCard({
   const titleId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState<Answer | null>(null);
+  const [activating, setActivating] = useState(false);
 
   async function answer(which: Answer) {
     const path =
@@ -343,8 +356,18 @@ export function TypeProposalCard({
     ['withdraw', withdraw.allowed, 'destructive'],
   ];
   const open = buttons.filter(([, allowed]) => allowed);
+  // Only a new type or a reactivation is ever approved by its proposer; the API says when.
+  const alone =
+    kind === 'reactivation' && approve.allowed && (proposal.selfApproval ?? null) !== null;
+  const stuck =
+    kind === 'reactivation' &&
+    onlyApprover &&
+    approve.code === 'review.second-admin-required' &&
+    withdraw.allowed;
   const note = approve.allowed
-    ? null
+    ? alone
+      ? t('own-self')
+      : null
     : withdraw.allowed
       ? t('second-admin')
       : open.length === 0
@@ -356,7 +379,7 @@ export function TypeProposalCard({
       className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4"
     >
       <h3 id={titleId} className="text-base font-semibold">
-        {t(`title.${kind}`)}
+        {t(alone ? 'title.reactivation-self' : `title.${kind}`)}
       </h3>
       <p>
         <span className="text-fg-muted">{t('sent')}: </span>
@@ -381,6 +404,7 @@ export function TypeProposalCard({
         <p className="text-fg-muted">{t('reason-erased')}</p>
       ) : null}
       <DiffList diff={proposal.diff} rowNames={rowNames} />
+      {stuck ? <OnlyApproverNote canOpenRule={canOpenRule} /> : null}
       {note === null ? null : <p className="text-fg-muted">{note}</p>}
       <div className="flex flex-wrap gap-2">
         {open.map(([which, , variant]) => (
@@ -388,12 +412,22 @@ export function TypeProposalCard({
             key={which}
             variant={variant}
             className="max-sm:w-full"
-            onClick={() => setAsking(which)}
+            onClick={() => (alone && which === 'approve' ? setActivating(true) : setAsking(which))}
           >
-            {t(which)}
+            {t(alone && which === 'approve' ? 'activate' : which)}
           </Button>
         ))}
       </div>
+      {activating ? (
+        <SelfApproveDialog
+          typeId={typeId}
+          kind="reactivation"
+          proposal={proposal}
+          name={name}
+          csrfToken={csrfToken}
+          onClose={() => setActivating(false)}
+        />
+      ) : null}
       {asking === null ? null : (
         <Dialog
           open

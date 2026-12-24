@@ -8,7 +8,13 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
-import { StepUpProvider, STEP_UP_CANCELLED, useGuardedCall, useStepUpProof } from './step-up.tsx';
+import {
+  StepUpProvider,
+  STEP_UP_CANCELLED,
+  useGuardedCall,
+  useStepUpProof,
+  type ProofSubject,
+} from './step-up.tsx';
 
 const call = vi.mocked(callApi);
 const PATH = 'wallet/admin/credits';
@@ -24,7 +30,7 @@ const done = { ok: true as const, status: 200, body: { code: 'done' } };
 const verified = { ok: true as const, status: 200, body: { code: 'step-up-verified' } };
 
 /** A screen that runs one guarded call and prints what came back. */
-function Probe() {
+function Probe({ proofFor }: { readonly proofFor?: ProofSubject | undefined }) {
   const guarded = useGuardedCall();
   const [answer, setAnswer] = useState<string>('');
   return (
@@ -32,7 +38,7 @@ function Probe() {
       <button
         type="button"
         onClick={() =>
-          void guarded('POST', PATH, {}, 'csrf-1').then((result: ApiResult<unknown>) =>
+          void guarded('POST', PATH, {}, 'csrf-1', proofFor).then((result: ApiResult<unknown>) =>
             setAnswer(result.ok ? 'ok' : result.failure.code),
           )
         }
@@ -44,15 +50,15 @@ function Probe() {
   );
 }
 
-function show(withProvider = true) {
+function show(withProvider = true, proofFor?: ProofSubject) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       {withProvider ? (
         <StepUpProvider>
-          <Probe />
+          <Probe proofFor={proofFor} />
         </StepUpProvider>
       ) : (
-        <Probe />
+        <Probe proofFor={proofFor} />
       )}
     </NextIntlClientProvider>,
   );
@@ -94,6 +100,43 @@ describe('step-up code dialog', () => {
       ['POST', PATH, {}, 'csrf-1'],
     ]);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('sends the subject with the code when the request asks for the action it belongs to', async () => {
+    call.mockResolvedValueOnce(required('certification.type.self-approve'));
+    call.mockResolvedValueOnce(verified).mockResolvedValueOnce(done);
+    show(true, { actionKey: 'certification.type.self-approve', subject: 'type-1:prop-1:4' });
+    const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    expect(dialog.textContent).toContain('approve this certificate type yourself');
+    typeCode('123456');
+    await waitFor(() => expect(answer().textContent).toBe('ok'));
+    expect(call.mock.calls[1]).toEqual([
+      'POST',
+      VERIFY,
+      {
+        actionKey: 'certification.type.self-approve',
+        code: '123456',
+        subject: 'type-1:prop-1:4',
+      },
+      'csrf-1',
+    ]);
+  });
+
+  it('keeps the subject back when the request asks for another action', async () => {
+    call.mockResolvedValueOnce(required()).mockResolvedValueOnce(verified);
+    call.mockResolvedValueOnce(done);
+    show(true, { actionKey: 'certification.type.self-approve', subject: 'type-1:prop-1:4' });
+    await screen.findByRole('dialog');
+    typeCode('123456');
+    await waitFor(() => expect(answer().textContent).toBe('ok'));
+    expect(call.mock.calls[1]?.[2]).toEqual({ actionKey: 'wallet.credit.issue', code: '123456' });
+  });
+
+  it('never hands the subject to the plain call outside the provider', async () => {
+    call.mockResolvedValueOnce(done);
+    show(false, { actionKey: 'certification.type.self-approve', subject: 'type-1:prop-1:4' });
+    await waitFor(() => expect(answer().textContent).toBe('ok'));
+    expect(call.mock.calls).toEqual([['POST', PATH, {}, 'csrf-1']]);
   });
 
   it('hands a failed repeat back to the screen, which shows its own error', async () => {

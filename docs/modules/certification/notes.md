@@ -149,11 +149,31 @@ and for nothing else.
   (`FE-20261224-type-decision-history`); telling the other admins when the rule is changed
   (`FE-20261224-type-rule-change-notice`).
 
+## Panel: one admin activates a type (certificates build PR 0.2, 2026-12-24)
+
+- **The switch** "New certificate types need a second admin" is a section of its own on Settings,
+  Approval rules (`system-requests/type-rule-section.tsx` in `review-policy.tsx`; palette id
+  `type-approval-rule`). It shows with `certification.type.view` and changes with
+  `certification.type.edit`, so an admin without `system-requests.policy.manage` can still save it. It
+  is a draft in the page's Save bar like the rest, but takes no note: it opens no review request.
+- **Activation.** When the pending creation or reactivation carries `selfApproval`, the type page offers
+  "Activate type" and `self-approve-dialog.tsx` asks for the reason. The count of products and Offers
+  that use the words shows for a new type only; the words of an inactive type are checked already.
+- **The code** comes from the shared dialog. `useGuardedCall` and `useStepUpProof` take an optional
+  `ProofSubject`; the subject goes with the code only when the refused request asks for that same
+  `actionKey`. Every other caller sends what it sent before. Closing the code dialog keeps the reason.
+- **One admin only (FE-161).** `type-editors.ts` counts the active admins who hold
+  `certification.type.edit`, from the team list and the role catalogue. One: the proposer reads why
+  nobody can approve, with a link to the switch. Two or more while the switch is off: the settings page
+  reminds to turn it on. Without permission to read the team or the roles nothing is claimed.
+- Not built: the "See them" link of mock 11 (`FE-20261224-type-activation-product-links`).
+- Screenshots: `apps/admin/test/type-activation-shots`.
+
 ## Panel: New type screens (FE-091 PR 4)
 
 - `apps/admin/src/certificates/type-registry/type-fields.tsx` holds the shared Rules and Wording fieldsets, the artwork Select (fed by `GET certification/admin/types/new-options`) and the focus-taking `ErrorSummary`; the New type form and the change form both use them.
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
-- The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
+- The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message comes from the panel's own count since PR 0.2 (below).
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
 
 ## Starting list of issuers (certificates build PR 0.3, 2026-12-24)

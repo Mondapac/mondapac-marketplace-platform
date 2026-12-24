@@ -20,11 +20,13 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { API_TYPE_RULE, type TypeApprovalRule } from '../certificates/type-registry/types.ts';
 import { dayInZone } from '../shared/format.ts';
 import { ReviewNoteField, trimmedNote } from '../shared/review-note.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { isFieldFailure, notifyChanged, refusalOf, shortCode, type Refusal } from './errors.ts';
 import { RefusalBanner } from './refusal-banner.tsx';
+import { TypeRuleSection } from './type-rule-section.tsx';
 import {
   BASE,
   POLICY_AREAS,
@@ -50,9 +52,11 @@ interface AreaDraft {
   readonly risk: Risk;
 }
 
-/** One change to save: an area's switch and risk, or the review period. */
+/** One change to save: an area's switch and risk, the review period, or the certificate type rule. */
 type Item =
-  { readonly kind: 'area'; readonly area: AreaPolicy['area'] } | { readonly kind: 'days' };
+  | { readonly kind: 'area'; readonly area: AreaPolicy['area'] }
+  | { readonly kind: 'days' }
+  | { readonly kind: 'type-rule' };
 
 interface Pending {
   readonly id: string;
@@ -67,16 +71,27 @@ const DAYS_MAX = 90;
  * an open request waits before it is overdue. A change goes live at once and opens a high-risk
  * review request, so each one is saved with a note and a two-step code, one at a time. Without
  * the manage permission every control is read-only.
+ *
+ * The certificate type rule below them belongs to certification and has keys of its own: it saves
+ * with the same Save bar and a two-step code, but opens no review request, so it takes no note.
  */
 export function ReviewPolicyPanel({
   canManage,
   canSeeRequests,
+  canSeeTypeRule = false,
+  canEditTypeRule = false,
+  typeEditors = null,
   csrfToken,
   zone,
 }: {
   readonly canManage: boolean;
   /** The admin may open requests: the pending badges are read, and link to them. */
   readonly canSeeRequests: boolean;
+  /** The admin may read the certificate type rule: its section shows. */
+  readonly canSeeTypeRule?: boolean;
+  readonly canEditTypeRule?: boolean;
+  /** How many admins may approve a certificate type; null when that is not known. */
+  readonly typeEditors?: number | null;
   readonly csrfToken: string;
   readonly zone: string;
 }) {
@@ -89,6 +104,8 @@ export function ReviewPolicyPanel({
   const [loadFailed, setLoadFailed] = useState(false);
   const [drafts, setDrafts] = useState<Readonly<Record<string, AreaDraft>>>({});
   const [days, setDays] = useState<string | null>(null);
+  const [typeRule, setTypeRule] = useState<TypeApprovalRule | null>(null);
+  const [typeRuleDraft, setTypeRuleDraft] = useState<boolean | null>(null);
   const [pending, setPending] = useState<Readonly<Record<string, Pending>>>({});
   const [saving, setSaving] = useState<Item | null>(null);
   const [note, setNote] = useState('');
@@ -104,15 +121,20 @@ export function ReviewPolicyPanel({
   const load = useCallback(async () => {
     const mine = ++attempt.current;
     setLoadFailed(false);
-    const result = await callApi<ReviewPolicy>('GET', `${BASE}/review-policy`);
+    const [result, rule] = await Promise.all([
+      callApi<ReviewPolicy>('GET', `${BASE}/review-policy`),
+      canSeeTypeRule ? callApi<TypeApprovalRule>('GET', API_TYPE_RULE) : null,
+    ]);
     if (mine !== attempt.current) return;
     if (result.ok) {
       setPolicy(result.body);
+      // Its section says so when only this read failed; the rest of the page works.
+      setTypeRule(rule?.ok === true ? rule.body : null);
       return;
     }
     if (result.failure.status === 401) window.location.assign('/session-ended');
     else setLoadFailed(true);
-  }, []);
+  }, [canSeeTypeRule]);
 
   /** The open review requests of the policy areas, for the "Awaiting review" badges. */
   const loadPending = useCallback(async () => {
@@ -192,9 +214,13 @@ export function ReviewPolicyPanel({
       (daysNumber ?? 0) < DAYS_MIN ||
       (daysNumber ?? 0) > DAYS_MAX);
 
+  const typeRuleDirty =
+    typeRule !== null && typeRuleDraft !== null && typeRuleDraft !== typeRule.secondAdminRequired;
+
   const items: readonly Item[] = [
     ...policy.areas.filter(areaDirty).map((row): Item => ({ kind: 'area', area: row.area })),
     ...(daysDirty && !daysInvalid ? [{ kind: 'days' as const }] : []),
+    ...(typeRuleDirty ? [{ kind: 'type-rule' as const }] : []),
   ];
   const changeCount = items.length + (daysDirty && daysInvalid ? 1 : 0);
 
@@ -204,6 +230,7 @@ export function ReviewPolicyPanel({
     setDrafts({});
     setDays(null);
     setDaysError(false);
+    setTypeRuleDraft(null);
   };
 
   const riskName = (risk: string) => tr(`risk.${risk}`);
@@ -215,6 +242,9 @@ export function ReviewPolicyPanel({
         from: policy.reviewDueDays.reviewDueDays,
         to: Number(days),
       });
+    }
+    if (item.kind === 'type-rule') {
+      return t(typeRuleDraft === false ? 'type-rule.summary-off' : 'type-rule.summary-on');
     }
     const row = serverArea(item.area);
     const draft = drafts[item.area];
@@ -247,6 +277,10 @@ export function ReviewPolicyPanel({
 
   async function send(item: Item) {
     if (inFlight.current) return;
+    if (item.kind === 'type-rule') {
+      await sendTypeRule();
+      return;
+    }
     const text = trimmedNote(note);
     if (text === null) {
       setNoteError('required');
@@ -316,6 +350,41 @@ export function ReviewPolicyPanel({
     setRefusal(refusalOf(failure));
   }
 
+  async function sendTypeRule() {
+    if (typeRule === null || typeRuleDraft === null) return;
+    inFlight.current = true;
+    setBusy(true);
+    setConflict(false);
+    setRefusal(null);
+    const result = await guarded<TypeApprovalRule>(
+      'PUT',
+      API_TYPE_RULE,
+      { secondAdminRequired: typeRuleDraft, version: typeRule.version },
+      csrfToken,
+    );
+    inFlight.current = false;
+    setBusy(false);
+    if (result.ok) {
+      setTypeRule(result.body);
+      setTypeRuleDraft(null);
+      setSaving(null);
+      toast.success(t('type-rule.saved'));
+      return;
+    }
+    if (isStepUpCancelled(result)) return;
+    setSaving(null);
+    if (result.failure.status === 401) {
+      window.location.assign('/session-ended');
+      return;
+    }
+    if (result.failure.code === 'conflict.stale') {
+      setConflict(true);
+      await load();
+      return;
+    }
+    setRefusal(refusalOf(result.failure));
+  }
+
   function announce(request: RecordedRequest | null) {
     if (request === null) {
       toast.info(t('toast.nothing'));
@@ -375,7 +444,8 @@ export function ReviewPolicyPanel({
     setSaving(rest[0] ?? null);
   }
 
-  const saveBar = canManage ? (
+  const canSave = canManage || canEditTypeRule;
+  const saveBar = canSave ? (
     <SaveBar
       count={changeCount}
       summary={t('bar.summary', { count: changeCount })}
@@ -427,8 +497,8 @@ export function ReviewPolicyPanel({
     <SettingsPage
       title={title}
       banner={<div className="flex flex-col gap-3">{banners}</div>}
-      onSubmit={canManage ? startSaving : undefined}
-      dirty={canManage && changeCount > 0}
+      onSubmit={canSave ? startSaving : undefined}
+      dirty={canSave && changeCount > 0}
       dirtyCount={changeCount}
       leave={{
         title: t('leave.title'),
@@ -566,6 +636,17 @@ export function ReviewPolicyPanel({
           )}
         </div>
       </SettingsSection>
+      {canSeeTypeRule ? (
+        <TypeRuleSection
+          rule={typeRule}
+          required={typeRuleDraft ?? typeRule?.secondAdminRequired ?? true}
+          canEdit={canEditTypeRule}
+          editors={typeEditors}
+          changed={changedBy(typeRule?.updatedAt ?? null)}
+          onChange={setTypeRuleDraft}
+          onRetry={() => void load()}
+        />
+      ) : null}
       {current === null ? null : (
         <Dialog
           open
@@ -579,7 +660,7 @@ export function ReviewPolicyPanel({
                 {t('dialog.cancel')}
               </Button>
               <Button loading={busy} onClick={() => void send(current)}>
-                {t('dialog.confirm')}
+                {t(current.kind === 'type-rule' ? 'type-rule.confirm' : 'dialog.confirm')}
               </Button>
             </>
           }
@@ -587,15 +668,24 @@ export function ReviewPolicyPanel({
           <div className="flex flex-col gap-3">
             <p className="font-medium text-fg">{summaryOf(current)}</p>
             {turnsOff(current) ? <p>{t('dialog.turning-off')}</p> : null}
-            <Banner tone="attention">{t('dialog.warning')}</Banner>
-            <ReviewNoteField
-              value={note}
-              onChange={(next) => {
-                setNote(next);
-                setNoteError(null);
-              }}
-              error={noteError ?? undefined}
-            />
+            {current.kind === 'type-rule' ? (
+              <>
+                <p>{t(typeRuleDraft === false ? 'type-rule.effect-off' : 'type-rule.effect-on')}</p>
+                <Banner tone="attention">{t('type-rule.warning')}</Banner>
+              </>
+            ) : (
+              <>
+                <Banner tone="attention">{t('dialog.warning')}</Banner>
+                <ReviewNoteField
+                  value={note}
+                  onChange={(next) => {
+                    setNote(next);
+                    setNoteError(null);
+                  }}
+                  error={noteError ?? undefined}
+                />
+              </>
+            )}
           </div>
         </Dialog>
       )}

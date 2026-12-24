@@ -5,6 +5,8 @@ import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { serverGet } from '../../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../../src/server/session.ts';
 import { TypeDetailView } from '../../../../../src/certificates/type-registry/type-detail.tsx';
+import { typeEditorCount } from '../../../../../src/certificates/type-registry/type-editors.ts';
+import { POLICY_VIEW_PERMISSION as RULES_VIEW_PERMISSION } from '../../../../../src/system-requests/types.ts';
 import {
   API_ISSUERS,
   API_TYPES,
@@ -82,6 +84,12 @@ export default async function TypePage({
     );
     if (issuers.kind === 'ok') hasActiveIssuer = issuers.body.items.length > 0;
   }
+  // A proposer who needs a second admin: say so when there is none (FE-161).
+  const waiting = [body.pendingCreation, body.pendingReactivation].some(
+    (proposal) => proposal?.actions.approve.code === 'review.second-admin-required',
+  );
+  const editors =
+    waiting && keys.includes(TYPE_EDIT_PERMISSION) ? await typeEditorCount(keys) : null;
   const locale = await getLocale();
   const language = locale.split('-')[0] ?? locale;
   const locales = result.body.published.content.locales ?? {};
@@ -101,6 +109,8 @@ export default async function TypePage({
         csrfToken={gate.session.csrfToken}
         accountId={gate.session.accountId}
         hasActiveIssuer={hasActiveIssuer}
+        onlyApprover={editors === 1}
+        canOpenRule={keys.includes(RULES_VIEW_PERMISSION)}
         done={typeof done === 'string' ? done : null}
       />
     </>,

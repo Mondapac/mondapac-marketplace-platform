@@ -27,6 +27,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'access.acting-as-refused': 'acting-as',
   'request.throttled': 'throttled',
   'request.csrf': 'csrf',
+  'second-factor.required': 'code-again',
 };
 
 export interface TypeProblem {

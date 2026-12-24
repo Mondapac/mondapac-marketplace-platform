@@ -18,6 +18,7 @@ const DONE_NOTICES: ReadonlySet<string> = new Set([
   'type-approved',
   'type-rejected',
   'type-withdrawn',
+  'activated',
 ]);
 
 function Row({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
@@ -39,6 +40,8 @@ export function TypeDetailView({
   done = null,
   accountId = '',
   hasActiveIssuer = null,
+  onlyApprover = false,
+  canOpenRule = false,
 }: {
   readonly type: TypeDetail;
   readonly name: string;
@@ -52,6 +55,10 @@ export function TypeDetailView({
   readonly accountId?: string;
   /** For a proposed type that needs an issuer: whether one is active; null when unknown. */
   readonly hasActiveIssuer?: boolean | null;
+  /** No other admin may approve certificate types; false when that is not known. */
+  readonly onlyApprover?: boolean;
+  /** The admin may open Settings, Approval rules. */
+  readonly canOpenRule?: boolean;
 }) {
   const t = useTranslations('certificates.types.detail');
   const tb = useTranslations('certificates.types.basis');
@@ -62,6 +69,15 @@ export function TypeDetailView({
   const yesNo = (value: boolean | undefined) =>
     value === undefined ? t('none') : t(value ? 'yes' : 'no');
   const locales = Object.entries(content.locales ?? {});
+  // Just sent, and this admin may activate it alone: the notice must not promise a second admin.
+  const ownToActivate =
+    (type.pendingCreation?.selfApproval ?? type.pendingReactivation?.selfApproval ?? null) !== null;
+  const notice =
+    done !== null &&
+    ownToActivate &&
+    (done === 'proposed' || done === 'proposal-changed' || done === 'reactivation-asked')
+      ? 'sent-self'
+      : done;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -104,7 +120,7 @@ export function TypeDetailView({
       </div>
       {done !== null && DONE_NOTICES.has(done) ? (
         <div role="status">
-          <Banner tone="success">{t(`done.${done}`)}</Banner>
+          <Banner tone="success">{t(`done.${notice}`)}</Banner>
         </div>
       ) : null}
       {type.status === 'inactive' ? <Banner tone="info">{t('inactive-note')}</Banner> : null}
@@ -120,9 +136,12 @@ export function TypeDetailView({
             proposal={type.pendingCreation}
             content={content}
             code={type.code}
+            name={name}
             accountId={accountId}
             canEdit={canEdit}
             hasActiveIssuer={hasActiveIssuer}
+            onlyApprover={onlyApprover}
+            canOpenRule={canOpenRule}
             csrfToken={csrfToken}
           />
         )
@@ -142,6 +161,9 @@ export function TypeDetailView({
           typeId={type.typeId}
           kind="reactivation"
           proposal={type.pendingReactivation}
+          name={name}
+          onlyApprover={onlyApprover}
+          canOpenRule={canOpenRule}
           csrfToken={csrfToken}
         />
       ) : (
