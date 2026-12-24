@@ -18,6 +18,8 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.placement-not-found': 404,
   'storefront.page-locked': 409,
   'storefront.page-archived': 409,
+  /** Delete of a page buyers could have seen: archive it instead. */
+  'storefront.page-published': 409,
   'storefront.slot-full': 409,
   'storefront.page-showcases-full': 409,
   'storefront.page-sliders-full': 409,

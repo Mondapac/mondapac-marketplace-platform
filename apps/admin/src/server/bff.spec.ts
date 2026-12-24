@@ -3699,12 +3699,24 @@ describe('relay of the page editor', () => {
     }
   });
 
+  it('deletes one landing page by its id, never a system page by its key', async () => {
+    const path = `storefront/admin/pages/${id}`;
+    expect(await send('DELETE', path)).toEqual({ status: 200, address: `http://api.test/${path}` });
+    expect(await send('DELETE', 'storefront/admin/pages/home')).toEqual({
+      status: 404,
+      address: undefined,
+    });
+  });
+
   it('refuses the same routes under another method, page or version shape', async () => {
     for (const [method, path] of [
       ['POST', `storefront/admin/pages/${id}/draft/layout`],
       ['PUT', 'storefront/admin/pages/navigation/draft/layout'],
       ['PUT', `storefront/admin/pages/${id}/versions/3/name`],
       ['PUT', `storefront/admin/pages/${id}/discard-draft`],
+      ['DELETE', 'storefront/admin/pages'],
+      ['DELETE', 'storefront/admin/pages/not-a-page'],
+      ['DELETE', `storefront/admin/pages/${id}/versions/${other}`],
     ] as const) {
       expect(await send(method, path)).toEqual({ status: 404, address: undefined });
     }
@@ -3861,9 +3873,9 @@ describe('relay of the storefront slides', () => {
     const base = 'storefront/admin/pages';
     for (const [method, path] of [
       // One page is read by the page server and, since the showcase page's Add to a page, by the
-      // browser too (the reader of a showcase asks for its slots); it is never deleted or replaced
-      // as a list.
-      ['DELETE', `${base}/${id}`],
+      // browser too (the reader of a showcase asks for its slots); it is never replaced as a
+      // list. A landing page is deleted by its id, a system page never.
+      ['DELETE', `${base}/home`],
       ['PUT', base],
       ['POST', 'storefront/admin/catalogue'],
       // The navigation has its own routes; a word that is no system page is no page.

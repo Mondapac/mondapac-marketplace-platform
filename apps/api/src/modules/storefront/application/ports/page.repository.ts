@@ -134,6 +134,16 @@ export interface PageRepository {
     stamp: Stamp,
   ): Promise<void>;
 
+  /** Whether any version of the page was ever published (its published or a retired version). */
+  everPublished(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<boolean>;
+  /**
+   * Deletes a landing page that was never published, with all that hangs on it: preview links,
+   * finished schedules, old slugs and versions. The caller holds the page's lock, checked
+   * `everPublished` and that no schedule waits, and removed its showcase and slider placements;
+   * the database refuses a published version, a system page and a waiting schedule by itself.
+   */
+  deletePage(market: MarketContext, pageId: Id<'StorefrontPage'>): Promise<void>;
+
   /** Newest first, at most `limit`; discarded drafts are left out. */
   versions(
     market: MarketContext,

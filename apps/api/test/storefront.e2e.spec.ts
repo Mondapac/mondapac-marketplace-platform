@@ -7,6 +7,7 @@ import { AddStorefrontModule } from '../src/modules/storefront/application/use-c
 import { CreateStorefrontPage } from '../src/modules/storefront/application/use-cases/create-page.use-case';
 import { PublishStorefrontPage } from '../src/modules/storefront/application/use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from '../src/modules/storefront/application/use-cases/publish-page-with-showcases.use-case';
+import { DeleteStorefrontPage } from '../src/modules/storefront/application/use-cases/delete-page.use-case';
 import { CancelStorefrontPageSchedule } from '../src/modules/storefront/application/use-cases/cancel-page-schedule.use-case';
 import { ScheduleStorefrontPage } from '../src/modules/storefront/application/use-cases/schedule-page.use-case';
 import { ScheduleStorefrontPageWithShowcases } from '../src/modules/storefront/application/use-cases/schedule-page-with-showcases.use-case';
@@ -86,6 +87,7 @@ it('maps every refusal code of the storefront routes to its exact status', () =>
     'storefront.placement-not-found': 404,
     'storefront.page-locked': 409,
     'storefront.page-archived': 409,
+    'storefront.page-published': 409,
     // Page editor PR 4.1: scheduled publish.
     'storefront.page-scheduled': 409,
     'storefront.page-already-scheduled': 409,
@@ -250,6 +252,8 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
           .useValue(stub('schedule'))
           .overrideProvider(ScheduleStorefrontPageWithShowcases)
           .useValue(stub('schedule-with-showcases'))
+          .overrideProvider(DeleteStorefrontPage)
+          .useValue(stub('delete'))
           .overrideProvider(CancelStorefrontPageSchedule)
           .useValue(stub('cancel-schedule'))
           .overrideProvider(ViewPublishedStorefrontPage)
@@ -632,6 +636,35 @@ describe.each(TEST_MARKETS)('storefront routes over HTTP in market %s', (code) =
     });
     next = err({ code: 'storefront.schedule-not-found' });
     expect((await call('delete', `${base}/schedules/${PAGE_ID}`, session)).status).toBe(404);
+  });
+
+  it('deletes a landing page with no body, and says why a page is kept', async () => {
+    await boot();
+    const session = adminSession();
+    const path = `/storefront/admin/pages/${PAGE_ID}`;
+    next = ok(null);
+    const deleted = await call('delete', path, session);
+    expect(deleted.status).toBe(204);
+    expect(deleted.headers['cache-control']).toBe('no-store');
+    expect(calls).toEqual([{ name: 'delete', input: { page: PAGE_ID } }]);
+    for (const [code, status] of [
+      ['storefront.page-published', 409],
+      ['storefront.page-scheduled', 409],
+      ['storefront.page-locked', 409],
+      ['storefront.page-not-found', 404],
+      ['access.denied', 403],
+    ] as const) {
+      next = err({ code });
+      const refused = await call('delete', path, session);
+      expect(refused.status).toBe(status);
+      expect(refused.body).toMatchObject({ code });
+    }
+    calls = [];
+    expect((await call('delete', path, { cookie: session.cookie })).status).toBe(403);
+    expect(calls).toEqual([]);
+    // No session: the actor is anonymous and the gate of the real use case answers 401.
+    next = err({ code: 'access.unauthenticated' });
+    expect((await call('delete', path, {})).status).toBe(401);
   });
 
   it('refuses an admin route with no session, a write without CSRF and a stray field', async () => {

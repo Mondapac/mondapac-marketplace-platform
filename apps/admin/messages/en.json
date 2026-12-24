@@ -7038,7 +7038,9 @@
           "edit": "Edit",
           "view": "View",
           "site": "View on site",
-          "duplicate": "Duplicate"
+          "duplicate": "Duplicate",
+          "archive": "Archive",
+          "delete": "Delete"
         },
         "bulk": {
           "button": "Bulk action",
@@ -7858,7 +7860,17 @@
         "layout-name-help": "Up to {max} characters. Shown in New page, under Start from.",
         "layout-name-bad": "Enter a name of up to {max} characters.",
         "layout-confirm": "Save layout",
-        "layout-saved": "Layout saved."
+        "layout-saved": "Layout saved.",
+        "delete": "Delete",
+        "delete-title": "Delete this page?",
+        "delete-body": "This page was never published, so buyers have never seen it. Its draft, versions and preview links are deleted for good, and {path} becomes free for another page. Anything set to open it, such as a menu link, slide or popup, needs a new destination.",
+        "delete-body-archived": "This page was never published, so buyers have never seen it. Its versions are deleted for good, and {path} becomes free for another page. If the address sends buyers to another page, that stops too.",
+        "delete-type": "Type the page title to confirm",
+        "delete-confirm": "Delete page",
+        "deleted": "Page deleted.",
+        "delete-published": "This page has been published, so it cannot be deleted. Archive it instead.",
+        "delete-scheduled": "This page is waiting to be published at a set time. Cancel its schedule first, then delete it.",
+        "delete-gone": "This page no longer exists. Someone else may have deleted it."
       },
       "publish": {
         "title": "Publish {title}",

@@ -27,7 +27,7 @@ go live only after a platform admin approves them.
   rich text is data (heading level 2 or 3, paragraph, list), links are site paths or `https:`
   URLs, images are ready-made image keys with required alt text until catalog media exists.
 - **Tables** (`storefront` schema): `pages` (system pages by key, created on first edit; dynamic
-  pages by slug, served at `/l/<slug>`; never deleted, archived instead), `page_versions` (one
+  pages by slug, served at `/l/<slug>`; archived, and deleted only while never published), `page_versions` (one
   `draft`, one `published` per page, older ones `retired`; `placements` JSON per slot), and
   `redirects` (old slugs).
 - **Settings wait for publishing**: a page's title, slug, SEO fields, linked entity and live
@@ -53,7 +53,7 @@ go live only after a platform admin approves them.
 | `storefront.page.edit`          | no        | page settings and draft modules, restore a version                                                                |
 | `storefront.page.create`        | no        | create a landing page                                                                                             |
 | `storefront.page.publish`       | yes       | publish a page's draft                                                                                            |
-| `storefront.page.archive`       | yes       | archive a landing page                                                                                            |
+| `storefront.page.archive`       | yes       | archive a landing page, delete one that was never published                                                       |
 | `storefront.page.stats`         | no        | block impression and click counts of a page (read in engagement, `GET /engagement/admin/block-stats`)             |
 | `storefront.navigation.edit`    | no        | save a site menu's draft, restore a version (site-menus.md)                                                       |
 | `storefront.navigation.approve` | yes       | publish a site menu (site-menus.md)                                                                               |
@@ -74,7 +74,8 @@ L-2).
 Admin (`@RoutePopulation('admin')`, session, CSRF on writes): `GET storefront/admin/catalogue`,
 `GET|POST storefront/admin/pages`, `GET|PUT storefront/admin/pages/:page` (`:page` is a page id
 or a system key), `POST .../slots/:slot/modules`, `PUT|DELETE .../slots/:slot/modules/:id`,
-`PUT .../slots/:slot/order`, `POST .../restore`, `POST .../publish`, `POST .../archive`. The site
+`PUT .../slots/:slot/order`, `POST .../restore`, `POST .../publish`, `POST .../archive`,
+`DELETE storefront/admin/pages/:page` (a page never published). The site
 menus: `storefront/admin/site-menus` (site-menus.md); the older `storefront/admin/navigation` routes
 were removed in Menus PR 3.3.
 
@@ -426,7 +427,7 @@ popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-orde
 
 - `GET storefront/admin/popups/offers?q=&offer=<key>` (use case `storefront.list-popup-offers`, popup
   **edit** key; no promotions key needed) answers `{promotions: 'on'|'off'|'unavailable', firstOrder,
-  platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-special:<id>`.
+platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-special:<id>`.
   `platform` holds the newest 100 matching platform promotions that need no code and are not over.
 - Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
   `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
@@ -523,8 +524,9 @@ routes `GET storefront/admin/pages/list`, `.../pages/counts` and `.../pages/expo
 the Add to a page dialog. Rows are read once (at most 500), filtered, ordered and cut in memory
 (`page-list-flow.ts`); the navigation is never a row. A page is picked by its id, or by its key
 when it is a system page never changed (export `ids` takes either). No migration, no new key.
-The row menu holds Edit or View and View on site (a page buyers can see now with a fixed address);
-Needs attention, Preview, Duplicate and bulk Archive are registered in `docs/future-enhancements`.
+The row menu holds Edit or View, Duplicate, View on site (a page buyers can see now with a fixed
+address), and with the archive key Archive (a landing page) and Delete (one never published);
+Needs attention, Preview and bulk Archive are registered in `docs/future-enhancements`.
 
 ## Promotional popups (PR 3: buyer site render, 4 Dec 2026)
 
@@ -584,13 +586,13 @@ Design: popup-upgrade v3, section 7.2 (finding Y12). `apps/web/src/shell/open-la
 layer of a buyer page with three rules; the store publishes what is open as `layers`, and the popup
 and the page frame read only that. A new overlay must be added there, or it does not compile.
 
-| Layer | Holds a closed popup | Closes an open popup | Page behind inert |
-|---|---|---|---|
-| Cookie bar (page content, not a layer) | yes | no | no |
-| Mega menu panel (desktop) | yes | no | no |
-| Mega menu drawer, Browse, search, filters, cart, log-in, account, Deliver to, a page's dialog | yes | yes | yes |
-| A page window that keeps the page inert itself (enlarged product or review photo, follower gift) | yes | yes | no |
-| Assistant chat | yes | yes | no |
+| Layer                                                                                            | Holds a closed popup | Closes an open popup | Page behind inert |
+| ------------------------------------------------------------------------------------------------ | -------------------- | -------------------- | ----------------- |
+| Cookie bar (page content, not a layer)                                                           | yes                  | no                   | no                |
+| Mega menu panel (desktop)                                                                        | yes                  | no                   | no                |
+| Mega menu drawer, Browse, search, filters, cart, log-in, account, Deliver to, a page's dialog    | yes                  | yes                  | yes               |
+| A page window that keeps the page inert itself (enlarged product or review photo, follower gift) | yes                  | yes                  | no                |
+| Assistant chat                                                                                   | yes                  | yes                  | no                |
 
 - A popup closed by another layer does not count as a close: no rest starts. It does count as the
   popup of this visit, so it does not come back.
@@ -728,8 +730,7 @@ Design: popup-upgrade v3, sections 5.4, 5.6 and 5.7.
   only writes that number into this popup's own draft; it never changes another popup, and the move
   needs the usual save and approval. Popups of one priority can be passed together. The number field
   "Priority" is gone from the editor; `priority` in the API is unchanged.
-- `endsWithOffer` (flat, beside `endsAt`; column `popup_versions.ends_with_offer`, migration
-  20261224110000) is refused without an offer and with the first-order discount, which has no end. A
+- `endsWithOffer` (flat, beside `endsAt`; column `popup_versions.ends_with_offer`, migration 20261224110000) is refused without an offer and with the first-order discount, which has no end. A
   change of a draft with an offer must name it (`required`), as it must name the offer.
 - Approval reads the offer again and fixes `popups.ends_at` = the offer's end, at most 90 days after
   the start (`offerEndAt`; an offer with no end gives the 90 days). An approved version is final, so
@@ -838,7 +839,7 @@ popup window and, if wanted, its link. One migration (two sizes of the slide lib
 - **Library list**: `?shape=popup|mobile` answers only the pictures with that size; items have
   `hasPopup`.
 - **Public answer**: `layout`, and `picture: { key, popupUrl, popupSmallUrl, width, height, phone?,
-  description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
+description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
   is not served; one whose phone picture is gone shows the desktop one on phones.
 - **Site** (`PosterDialog` in `promo-popup.tsx`): at most 480px wide and 80% of the screen high; on
   phones centred, never a sheet, at most 70% high. The description is the name of the dialog and the
@@ -1301,7 +1302,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - A page whose detail carries `draft.layout` and `layoutRules` (layout API, handoffs/page-editor/layout-api.md) is edited as sections and columns in `apps/admin/src/content/pages` (`section-editor.tsx`, `section-settings.tsx`, `layout-ops.ts`, `layout-types.ts`). A page with `layout: null` keeps the slot list.
 - Every move, section add/reorder/remove and section setting is one `PUT pages/:page/draft/layout` with the editor's `layoutRevision`; module add sends `layoutRevision` and `target {sectionId, column, index}`, module edit and switch send the module `revision`, module remove sends `?layoutRevision=`. A 409 (`storefront.layout-changed`, `storefront.module-changed`, `storefront.page-has-layout`) offers a reload and clears Undo.
 - Drag (dnd-kit) and the menus (Move up/down, Move to…) share `applyMove`; a column too narrow for the module (registry minimum width) is refused with the design's wording. Undo keeps the last 20 steps of the session; a removed module is re-added at its place (new id, earlier steps are re-pointed).
-- Editor header: one title row with status badges and Undo, More (Duplicate, Save as layout, Archive), Preview, Publish; why Publish is off is written under the buttons. A module row shows its type as a glyph (`@mondapac/ui/module-glyphs`, one per registry module, checked by a spec) and a label, then the module's own words (`rowText` in module-summary.ts).
+- Editor header: one title row with status badges and Undo, More (Duplicate, Save as layout, Archive, Delete for a page never published), Preview, Publish; why Publish is off is written under the buttons. A module row shows its type as a glyph (`@mondapac/ui/module-glyphs`, one per registry module, checked by a spec) and a label, then the module's own words (`rowText` in module-summary.ts).
 - Templates the registry lists under `notOffered` (product spotlight, express) are not offered by the new-page form and are left out of the Pages list; the Offers `main` slot is named «Below the list».
 - Register: `FE-20261222-page-editor-see-all-page-picker`, `FE-20261222-page-editor-remove-section-with-modules`, `FE-20261222-page-editor-drag-sections`.
 
@@ -1315,6 +1316,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The best sellers shelf on an empty search (`search` slot `no-results`) is titled «Popular right now» unless the admin gave it a title; closes the title half of `FE-20261222-page-editor-offers-main-label-and-empty-search-title` (the Offers slot label stays for the admin PR).
 
 ### Page editor phase 2: sections and columns (PR 2.1, API and data, 22 Dec 2026)
+
 - `page_versions.layout` (JSONB, nullable) and `layout_revision` (integer, from 1). Per slot, a
   layout lists sections (preset `one`, `halves`, `two-thirds-one-third`, `one-third-two-thirds`,
   `thirds`, `quarters`; width, background from the Appearance palette, spacing, title, internal
@@ -1332,6 +1334,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - The buyer read adds `layout` (shown sections only) next to `slots`; `slots` keeps layout order and
   leaves out modules of hidden sections, so an older buyer site still shows the right modules.
 - Full contract for PR 2.2 and 2.3: /mnt/project-files/handoffs/page-editor/layout-api.md.
+
 ### Page editor: module options, Tiles and module pictures (PR 2.4, 22 Dec 2026)
 
 - New optional settings, all absent-means-today: banner `textPlacement` (over|beside), `textAlign`, `height`; category-circles `shape`; info-strip `view`; text-block `align` and an action button (`href` and `ctaLabel`, both or neither); image-text `imageShare`; faq `columns` (1 or 2, a number); brand-header `backdrop` picture.
@@ -1433,12 +1436,43 @@ one Changes table.
   `no-settings` when it held none; the admin offers the choice only when `hasSettings`). Slug clashes
   are still judged at publish.
 - **Discard draft** `POST pages/:page/discard-draft {layoutRevision?}`: the draft is marked
-  `discarded` (a version is never deleted) and the page goes back to its published version with no
+  `discarded` (a version leaves only with a page that was never published) and the page goes back to its published version with no
   draft. 409 `storefront.nothing-to-discard` when there is no draft or no published version.
   A discarded version is not listed, restored, named or published. Its number and layout revision
   stay used, so the next draft starts above them and a stale editor never matches; version numbers
   therefore skip one after a discard (FE-20261222-page-draft-discard-cleanup).
 - Future: FE-20261222-page-versions-changes-super-list, FE-20261222-page-versions-compare.
+
+## Delete of a page that was never published (24 Dec 2026)
+
+Owner decision (john, 24 Dec 2026): a landing page that was never published is deleted for good after
+a confirmation; every other landing page is archived, from its editor or its row in the Pages list. A
+system page has neither.
+
+- Route `DELETE storefront/admin/pages/:page`, 204 with no body, `no-store`. Use case
+  `storefront.delete-page`, protected key `storefront.page.archive` (no key of its own: whoever may
+  take a live page away for good may also remove a draft). Audit `storefront.page.delete` with the
+  template, the linked type and whether it was archived; never the title or the address.
+- Refused with 409: `storefront.page-locked` (a system page), `storefront.page-published` (any version
+  was ever published, also on an archived page) and `storefront.page-scheduled` (a publish is waiting:
+  cancel it first). 404 `storefront.page-not-found` for another Market's page. An archived page that
+  was never published may be deleted.
+- What goes with it, in one unit of work: preview links, ended schedules, versions, redirects to the
+  page, its showcase and slider placements, the page. Its address is free again.
+- What stays: a menu link, mega menu assignment, slide or popup that names the page. None of them
+  blocks the delete, because such a page was never live, so buyers were never sent to it; the editors
+  show the reference as they show one to an archived page. Translation texts are first made by a
+  publish, so there are none.
+- Concurrency: edit, preview link, publish, schedule and delete all take the page row's lock first.
+  Publish first: the delete answers `storefront.page-published`. Delete first: the publish answers
+  `storefront.page-not-found`. A schedule run that finds no row is skipped.
+- The database refuses it too (migration `20261225080000_storefront_page_delete`, `BEFORE DELETE`
+  triggers, SQLSTATE 23001): a system page, a version that was ever published, a waiting or live
+  schedule. The triggers bind the owner role as well, so a retention job must be designed with them.
+- Panel: `page-remove-dialogs.tsx` holds the Archive and Delete dialogs for the editor and the list.
+  Delete is `ConfirmAction` level 3: the page title is typed.
+- Tests: `storefront-use-cases.spec.ts` (both Market fixtures) and
+  `apps/api/test/db/storefront-page-delete.db-spec.ts` (triggers, races).
 
 ## Page preview (page editor PR 1.1, 22 Dec 2026)
 
@@ -1480,7 +1514,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
 - john's Q2 (22 Dec 2026): publishing a page also publishes the draft showcases it shows; each has a ticked
   checkbox in the Publish dialog that the admin can clear.
 - API: `POST storefront/admin/pages/:page/publish-with-showcases`, body `{versionNo, updatedAt, showcases:
-  [{id, versionId, updatedAt}]}` (1 to 8, no repeats). Use case `storefront.publish-page-with-showcases` needs
+[{id, versionId, updatedAt}]}` (1 to 8, no repeats). Use case `storefront.publish-page-with-showcases` needs
   both protected keys, `storefront.page.publish` and `storefront.showcase.publish`. With nothing ticked, or
   without the showcase key, the panel uses `pages/:page/publish` and publishes the page alone.
 - One write unit (`publish-page-with-showcases-flow.ts`): the certification claim terms of each ticked draft
@@ -1513,7 +1547,7 @@ PR makes the buyer site send the events and the page editor show them. No migrat
   page and the module's placement id in each event; engagement counts it only when storefront says
   that placement is served now on that page.
 - **Buyer site**: each section drawn from a module of a public page carries `block { pageId,
-  placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display: contents`, no box).
+placementId }` (`HomeSection.block`) and is wrapped by `BlockTracker` (`display: contents`, no box).
   Shown: once per page view when half of the module was on screen; clicked: a link inside it, by the main
   or middle button. Batched like the showcase beacon (`src/storefront/block-stats.ts`): shown events wait
   1.5 s, a click goes at once, at most 20 events and 2 pages per request, nothing under Global Privacy
@@ -1580,12 +1614,15 @@ PR makes the buyer site send the events and the page editor show them. No migrat
   an alert for a late return.
 
 ## Translation of the home page, landing pages and section titles (page editor PR 5.1, 23 Dec 2026)
+
 Design `design/admin/page-editor/page-editor-fa.html`, phase 5. The information-page translation above is extended, not copied.
+
 - Pages with translatable texts: information pages (`page.<key>.`, legal `legal.<key>.`), the home page (`page.home.`) and every landing page (`page.l-<page id>.`: the id, not the slug, so a changed slug keeps its translations; `l-` keeps the name starting with a letter as the key rule asks). Other system pages are not translated here. One function, `translationPrefixOf` (page-translation-flow.ts), decides.
 - Publishing such a page records `storefront.info-page-published.v1` as before (the type name is kept for the stored events); the same subscriber `storefront.sync-info-page-texts` re-reads the page's published version and syncs its texts. A scheduled publish goes through the same publish function.
 - Texts added: banner title, subtitle and button label (`<id>.title|subtitle|cta`), info-strip item text (`<id>.i<n>`), tile title (`<id>.t<n>`), the title of a product shelf, category circles and sellers-near-you (`<id>.title`). Section titles are `<prefix>section.<section id>.title`, from the section's stable id (an implied section's id is its placement id), so moving or reordering a section never loses its translation. Only shown sections are synced. An archived page is not synced again; its earlier texts stay in the languages module (nobody reads them, and an unarchived page syncs on its next publish). Publish, the scheduled publish and the automatic return all go through one function, so all three record the event.
 - `GET storefront/pages/:key?language=` (home) and `GET storefront/landing/:slug?language=` answer `slots` and `layout` with each Reviewed translation in place; a missing or unreadable text, a section title over 80 characters, the default language or a language not Published answers the English. The read's server-side `textPrefix` is never sent to the buyer. The buyer site passes its locale on both reads.
 - Not translated (registered): image alt texts, the preview in another language, other system pages and a landing page's SEO texts, a status hint in the section editor (`FE-20261223-page-translation-*`).
+
 ### Page editor phase 3: new page from a ready arrangement, copy a page, save as layout (PR 3.1, 23 Dec 2026)
 
 `POST storefront/admin/pages` takes an optional `startFrom`: `{kind:'arrangement', key}`, `{kind:'copy', pageId}`

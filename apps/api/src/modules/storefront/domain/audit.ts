@@ -168,6 +168,23 @@ export const StorefrontPageArchived = defineAuditAction({
   after: { redirected: auditField.boolean() },
 });
 
+/**
+ * A platform admin deleted a landing page that was never published: the page and its draft are
+ * gone for good. `archived`: it had been archived first.
+ */
+export const StorefrontPageDeleted = defineAuditAction({
+  action: 'storefront.page.delete',
+  targetType: STOREFRONT_PAGE_TARGET,
+  actors: ['authenticated'],
+  before: {
+    template: TEMPLATE,
+    linkedType: auditField.optional(
+      auditField.enumOf(LINKED_TYPES as ['category', 'product', 'seller']),
+    ),
+    archived: auditField.boolean(),
+  },
+});
+
 /** The audit target type of a storefront slide. */
 export const STOREFRONT_SLIDE_TARGET = 'storefront.slide';
 
@@ -985,6 +1002,7 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontPageScheduleCancelled,
   StorefrontPageScheduleRan,
   StorefrontPageArchived,
+  StorefrontPageDeleted,
   StorefrontSlideCreated,
   StorefrontSlideDraftChanged,
   StorefrontSlideSubmitted,

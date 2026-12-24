@@ -172,11 +172,8 @@ describe.each(TEST_MARKETS)('page preview links in market %s (database)', (code)
     await expect(insert()).resolves.toBeDefined();
   });
 
-  it('cannot delete a link or change what it shows or who made it', async () => {
+  it('cannot change what a link shows or who made it', async () => {
     const { record } = await made();
-    await expect(
-      sql.query('DELETE FROM storefront.page_previews WHERE id = $1', [record.id]),
-    ).rejects.toMatchObject({ code: DENIED });
     await expect(
       sql.query('UPDATE storefront.page_previews SET page_id = $2 WHERE id = $1', [
         record.id,

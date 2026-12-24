@@ -10,13 +10,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../../api/client.ts';
-import {
-  PageActions,
-  PublishHint,
-  canArchivePage,
-  canPublishPage,
-  redirectProblem,
-} from './page-actions.tsx';
+import { PageActions, PublishHint, canPublishPage } from './page-actions.tsx';
+import { canArchivePage, canDeletePage, redirectProblem } from './page-remove-dialogs.tsx';
 import type { PageDetail } from './page-types.ts';
 import { ID, layoutPage, page } from './test-data.ts';
 
@@ -560,5 +555,112 @@ describe('archive', () => {
     for (const good of ['', '/', '/offers', '/l/ramadan-2026', '/a_b.c~d']) {
       expect(redirectProblem(good)).toBe(false);
     }
+  });
+});
+
+describe('delete', () => {
+  const unpublished = (patch: Partial<PageDetail> = {}) =>
+    page({
+      status: 'draft',
+      publishedAt: null,
+      publishedVersionNo: null,
+      published: null,
+      ...patch,
+    });
+  const openDelete = () => {
+    press('More');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+  };
+  const typeTitle = (title: string) =>
+    fireEvent.change(screen.getByLabelText(/Type the page title/), { target: { value: title } });
+  const gone = { ok: true as const, status: 204, body: null };
+
+  it('is offered only for a landing page that was never published, archived or not', () => {
+    expect(canDeletePage(unpublished())).toBe(true);
+    expect(canDeletePage(unpublished({ status: 'archived' }))).toBe(true);
+    expect(canDeletePage(unpublished({ publishedAt: '2026-12-10T00:00:00Z' }))).toBe(false);
+    expect(
+      canDeletePage(unpublished({ status: 'archived', publishedAt: '2026-12-10T00:00:00Z' })),
+    ).toBe(false);
+    expect(canDeletePage(unpublished({ kind: 'system', id: null, systemKey: 'home' }))).toBe(false);
+    expect(canDeletePage(unpublished({ kind: 'system', systemKey: 'home' }))).toBe(false);
+  });
+
+  it('is not in the menu of a published page, nor without the archive key', () => {
+    mount(page({ publishedAt: '2026-12-10T00:00:00Z' }));
+    press('More');
+    expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    cleanup();
+    mount(unpublished(), true, false);
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+  });
+
+  it('asks for the title, then deletes the page and goes back to the list', async () => {
+    call.mockResolvedValue(gone);
+    const detail = unpublished();
+    mount(detail);
+    openDelete();
+    inDialog('Delete page');
+    typeTitle('Something else');
+    inDialog('Delete page');
+    expect(call).not.toHaveBeenCalled();
+    typeTitle(detail.title);
+    inDialog('Delete page');
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/content'));
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(call).toHaveBeenCalledWith('DELETE', API, undefined, 'c1');
+    await expectToast('Page deleted.', 'success');
+  });
+
+  it('says a page published meanwhile is archived instead, and reads it again on Cancel', async () => {
+    call.mockResolvedValue(refused('storefront.page-published'));
+    const detail = unpublished();
+    mount(detail);
+    openDelete();
+    typeTitle(detail.title);
+    inDialog('Delete page');
+    expect(await screen.findByText(/Archive it instead/)).toBeTruthy();
+    inDialog('Delete page');
+    expect(call).toHaveBeenCalledTimes(1);
+    inDialog('Cancel');
+    expect(router.refresh).toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('says a waiting schedule must be cancelled first, without asking the API', () => {
+    const detail = unpublished({
+      schedule: {
+        id: 's1',
+        state: 'scheduled',
+        publishAt: '2027-01-01T00:00:00Z',
+        revertAt: null,
+        timeZone: 'Australia/Brisbane',
+        publishAtLocal: '2027-01-01T10:00',
+        revertAtLocal: null,
+        versionNo: 1,
+        draftChangedSince: false,
+        showcaseIds: [],
+        createdAt: '2026-12-20T00:00:00Z',
+      },
+    });
+    mount(detail);
+    openDelete();
+    expect(screen.getByText(/Cancel its schedule first/)).toBeTruthy();
+    typeTitle(detail.title);
+    inDialog('Delete page');
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('keeps the dialog for a second try when the connection failed', async () => {
+    call.mockResolvedValueOnce(refused('network', 0)).mockResolvedValueOnce(gone);
+    const detail = unpublished();
+    mount(detail);
+    openDelete();
+    typeTitle(detail.title);
+    inDialog('Delete page');
+    expect(await screen.findByText(/No connection/)).toBeTruthy();
+    inDialog('Delete page');
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/content'));
   });
 });

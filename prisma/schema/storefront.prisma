@@ -6,7 +6,8 @@
 
 /// A storefront page of a Market. `system`: a fixed page of the site (home, cart, the navigation,
 /// ...), named by `systemKey`, never deleted; its row is created on its first edit. `dynamic`: a
-/// landing page an admin created from a template, served at `/l/<slug>`. A page is live when it
+/// landing page an admin created from a template, served at `/l/<slug>`; deleted only while it was
+/// never published, archived otherwise (triggers keep system pages and published versions). A page is live when it
 /// has a published version, is not archived and `now` is inside [startsAt, endsAt).
 model StorefrontPage {
   id               String                  @id @db.Uuid
@@ -100,7 +101,7 @@ model StorefrontPageVersion {
 /// lets the buyer site draw one version of one page (its draft or its published version) inside the
 /// admin's Preview window. Only the SHA-256 of the token is kept. Bound to the admin's account and
 /// session, the Market, the page and that version; valid 15 minutes; spent by the first read. The
-/// admin's session and permission are checked again when it is spent. Rows are never deleted by the API.
+/// admin's session and permission are checked again when it is spent. Rows go only with their page.
 model StorefrontPagePreview {
   /// UUIDv7.
   id             String                @id @db.Uuid
@@ -133,7 +134,7 @@ model StorefrontPagePreview {
 /// build PR 4.1). The draft is frozen into the row when scheduled, so later edits never reach it;
 /// the worker publishes it at `publish_at` and, at `revert_at`, puts the version live before back
 /// up as a new version unless someone published in between. One active (`scheduled` or `live`)
-/// schedule per page. Version states are untouched. Rows are never deleted by the API.
+/// schedule per page. Version states are untouched. A finished row goes only with its page.
 model StorefrontPageSchedule {
   /// UUIDv7.
   id                 String                 @id @db.Uuid

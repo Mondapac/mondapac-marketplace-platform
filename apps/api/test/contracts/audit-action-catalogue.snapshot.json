@@ -5184,6 +5184,18 @@
     }
   },
   {
+    "action": "storefront.page.delete",
+    "targetType": "storefront.page",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "archived": "boolean",
+      "linkedType": "optional(enumOf(category|product|seller))",
+      "template": "enumOf(campaign-landing|brand-page|product-spotlight|info-page|system.home|system.offers|system.express|system.category|system.search|system.product|system.sellers|system.seller|system.cart|system.info|system.membership|system.locked|system.navigation)"
+    },
+    "after": null
+  },
+  {
     "action": "storefront.page.layout-convert",
     "targetType": "storefront.page",
     "targetId": "id",

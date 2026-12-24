@@ -3,7 +3,7 @@
 import { Badge, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { PagedSuperList } from '../../shared/paged-list/paged-super-list.tsx';
@@ -14,6 +14,12 @@ import type {
   PagedListConfig,
 } from '../../shared/paged-list/types.ts';
 import { PageStatusBadge } from './page-labels.tsx';
+import {
+  ArchivePageDialog,
+  DeletePageDialog,
+  canArchivePage,
+  canDeletePage,
+} from './page-remove-dialogs.tsx';
 import {
   LIST_TEMPLATES,
   PAGES_COUNTS_API_PATH,
@@ -38,8 +44,9 @@ const COUNT_KEYS = ['draft', 'scheduled', 'published', 'ended', 'archived', 'def
  * sort, column picker, saved personal and shared filters, row selection with Export (CSV and
  * XLSX), page numbers or Previous and Next following the Market's "List paging" setting, and the
  * phone layout. The row Actions menu opens the editor and, for a page buyers can see now, the page
- * on the buyer site. Publishing, archiving and the rest live in the editor, where the draft and
- * the versions are in view.
+ * on the buyer site; it archives a landing page and deletes one that was never published (john,
+ * 24 Dec 2026). Publishing and the rest live in the editor, where the draft and the versions are in
+ * view.
  */
 export function PagesList({
   paging,
@@ -49,6 +56,7 @@ export function PagesList({
   csrfToken,
   canEdit,
   canCreate = false,
+  canArchive = false,
   storefrontOrigin,
   heading,
 }: {
@@ -61,6 +69,8 @@ export function PagesList({
   readonly canEdit: boolean;
   /** The reader may create pages: a landing page's row offers Duplicate (page editor PR 3.1). */
   readonly canCreate?: boolean;
+  /** The archive key: archives a landing page, and deletes one that was never published. */
+  readonly canArchive?: boolean;
   /** The buyer site's origin, for "View on site"; null when the panel does not know it. */
   readonly storefrontOrigin: string | null;
   readonly heading: React.ReactNode;
@@ -70,6 +80,16 @@ export function PagesList({
   const levels = useTranslations('content.pages.level');
   const locale = useLocale();
   const router = useRouter();
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [dialog, setDialog] = useState<{
+    readonly kind: 'archive' | 'delete';
+    readonly page: PageSummary & { readonly id: string };
+  } | null>(null);
+  const closeDialog = () => setDialog(null);
+  const closeAndRefresh = () => {
+    setDialog(null);
+    setRefreshKey((key) => key + 1);
+  };
 
   const templateLabel = useCallback(
     (key: string): string => {
@@ -111,9 +131,28 @@ export function PagesList({
             window.open(`${storefrontOrigin}${row.path}`, '_blank', 'noopener,noreferrer'),
         });
       }
+      if (canArchive && row.id !== null) {
+        const page = { ...row, id: row.id };
+        if (canArchivePage(row)) {
+          items.push({
+            id: 'archive',
+            label: tl('actions.archive'),
+            tone: 'critical',
+            onSelect: () => setDialog({ kind: 'archive', page }),
+          });
+        }
+        if (canDeletePage(row)) {
+          items.push({
+            id: 'delete',
+            label: tl('actions.delete'),
+            tone: 'critical',
+            onSelect: () => setDialog({ kind: 'delete', page }),
+          });
+        }
+      }
       return items;
     },
-    [tl, canEdit, canCreate, router, storefrontOrigin],
+    [tl, canEdit, canCreate, canArchive, router, storefrontOrigin],
   );
 
   const columnDefs = useCallback(
@@ -332,6 +371,7 @@ export function PagesList({
     [dateRange],
   );
 
+  const Removal = dialog?.kind === 'archive' ? ArchivePageDialog : DeletePageDialog;
   return (
     <PagedSuperList
       config={config}
@@ -343,6 +383,18 @@ export function PagesList({
       loadCounts={loadCounts}
       csrfToken={csrfToken}
       heading={heading}
+      refreshKey={refreshKey}
+      dialogs={
+        dialog === null ? null : (
+          <Removal
+            page={dialog.page}
+            csrfToken={csrfToken}
+            onClose={closeDialog}
+            onDone={closeAndRefresh}
+            onReload={closeAndRefresh}
+          />
+        )
+      }
     />
   );
 }
