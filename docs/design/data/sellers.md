@@ -543,7 +543,7 @@ before its file.
 
 ### 3.15 `sellers.store_hours` and its hours (ADR-0064; seller panel upgrade PR 1.1)
 
-A store's weekly hours and special days; behaviour in `docs/modules/sellers/notes.md`. All four tables
+A store's weekly hours and special days; behaviour in `docs/modules/sellers/notes.md`. All five tables
 start with `(market_id, tenant_id, seller_id)`, every key starts with `(market_id, seller_id)`, and every
 FK is RESTRICT. A store that never saved has no row and follows the Market's hours.
 
@@ -560,11 +560,21 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 | `closed` | `boolean` | no | True: no period below it |
 | `label` | `text` | yes | Public; CHECK 1 to 60 characters |
 | `store_special_day_periods`: PK plus `(local_date, start_minute)`, FK to `store_special_days` | | | `start_minute`, `length_minutes` as above |
+| `store_status_periods`: PK `(market_id, id)`, FK to `store_hours` | | | One busy time, pause or closing; the history of the status |
+| `kind` | `text` | no | CHECK `busy`, `paused`, `closed`, each with exactly its own columns |
+| `starts_at`, `until` | `timestamptz(6)` | yes | Busy and paused: both. A closing has `starts_at` only when it began at once |
+| `extra_minutes` | `smallint` | yes | Busy only, 1 to 240 |
+| `first_date`, `last_date` | `date` | yes | Closed only; local dates of the store |
+| `reason` | `text` | yes | Paused only, one of five; internal |
+| `message` | `text` | yes | Closed only; public, 1 to 140 characters |
+| `created_at`, `created_by_account_id`, `ended_at`, `ended_by_account_id` | `timestamptz(6)`, `uuid` | end: yes | Plain ids, no FK (C4). `ended_at` is written when a member ends or replaces it, or when it is found passed |
 
 - Overlap spans rows, midnight and the turn of the week, so no constraint holds it: the save checks it
   under the row lock of `store_hours`.
 - A save deletes and inserts the hours whole; the row counts are small (`sellers.storeHours` limits).
   Yesterday's special day stays one more day, because its evening may still run.
+- Two partial unique indexes allow one open (`ended_at IS NULL`) busy or paused row and one open closing
+  a store. A row that ran out keeps `ended_at` null until the next change; readers test the time.
 - The file purge of slice 18 must delete these rows before their file, children first.
 
 ## 4. Encryption at rest and the keyed index
@@ -768,6 +778,7 @@ rows) and arrives with the slice that first deletes from the table.
 | `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
 | `store_hours` | `SELECT, INSERT`, `UPDATE (version, hours_version, updated_at, updated_by_account_id)` | 18 | The lock row of a store; never deleted by the app |
 | `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the hours whole; no row is updated |
+| `store_status_periods` | `SELECT, INSERT`, `UPDATE (ended_at, ended_by_account_id)` | none | History of the status; never deleted by the app |
 | `rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | 2 | Counters; `UPDATE` also serves the guarded release of the two `reviewer-notice` kinds (3.11); purged after 48 hours |
 
 Column-level `UPDATE` on four tables, under the four conditions of platform.md 10.2: none of these

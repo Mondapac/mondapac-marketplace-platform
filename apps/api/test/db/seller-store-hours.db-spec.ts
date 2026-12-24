@@ -2,6 +2,10 @@ import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import type { StoreHours } from '../../src/modules/sellers/domain/store-hours';
+import {
+  NO_STORE_HOURS,
+  type NewStoreStatus,
+} from '../../src/modules/sellers/application/ports/store-hours.repository';
 import { PrismaStoreHoursRepository } from '../../src/modules/sellers/infrastructure/prisma-store-hours.repository';
 import { TEST_MARKETS } from '../support/test-config';
 import {
@@ -60,6 +64,7 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
   });
   afterAll(async () => {
     for (const table of [
+      'store_status_periods',
       'store_special_day_periods',
       'store_special_days',
       'store_hours_periods',
@@ -129,20 +134,22 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       hoursVersion: 1,
       week: HOURS.week,
       specialDays: undefined,
+      shortStatus: null,
+      closedDays: null,
     });
-    expect(found!.specialDays.map((day) => ({ ...day, date: `${day.date}` }))).toEqual(
-      HOURS.specialDays.map((day) => ({ ...day, date: `${day.date}` })),
+    expect(found!.specialDays.map((day) => ({ ...day, date: day.date.toString() }))).toEqual(
+      HOURS.specialDays.map((day) => ({ ...day, date: day.date.toString() })),
     );
     expect(await save(seller, 0, MARKET_ONLY)).toBe(false);
     expect(await save(seller, 1, MARKET_ONLY)).toBe(true);
-    expect(await find(seller)).toEqual({ version: 2, hoursVersion: 2, ...MARKET_ONLY });
+    expect(await find(seller)).toEqual({ ...NO_STORE_HOURS, version: 2, hoursVersion: 2 });
   });
 
   it('leaves out the special days before the date asked for', async () => {
     const seller = await insertSeller();
     await save(seller, 0, HOURS);
     const later = await find(seller, market, Temporal.PlainDate.from('2027-03-21'));
-    expect(later!.specialDays.map(({ date }) => `${date}`)).toEqual(['2027-03-21']);
+    expect(later!.specialDays.map(({ date }) => date.toString())).toEqual(['2027-03-21']);
   });
 
   it('keeps one of two members saving at once, the first time and later', async () => {
@@ -180,6 +187,136 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       value: await store.claim(other, theirs, { expectedVersion: 1, by, at: AT }),
     }));
     expect(claimed).toEqual({ ok: true, value: false });
+  });
+
+  describe('the status', () => {
+    const until = AT.add({ minutes: 30 });
+    const paused = (): NewStoreStatus => ({
+      id: uuid7() as Id<'StoreStatusPeriod'>,
+      kind: 'paused',
+      startsAt: AT,
+      until,
+      reason: 'equipment',
+    });
+    const closed = (): NewStoreStatus => ({
+      id: uuid7() as Id<'StoreStatusPeriod'>,
+      kind: 'closed',
+      firstDate: Temporal.PlainDate.from('2027-02-01'),
+      lastDate: Temporal.PlainDate.from('2027-02-03'),
+      startsAt: null,
+      message: 'Back soon',
+    });
+    /** One change in a unit of its own: the lock, the end of `replaced`, the new row. */
+    const set = (
+      sellerId: Id<'Seller'>,
+      status: NewStoreStatus,
+      replaced?: Id<'StoreStatusPeriod'>,
+    ) =>
+      persistence.unitOfWork.run(market, async () => {
+        await store.claimStatus(market, sellerId, { by, at: AT });
+        if (replaced !== undefined) {
+          await store.endStatus(market, sellerId, replaced, { by, at: AT });
+        }
+        await store.addStatus(market, sellerId, status, { by, at: AT });
+        return { ok: true as const, value: null };
+      });
+
+    it('keeps a pause and a closing beside each other, and raises only the version', async () => {
+      const seller = await insertSeller();
+      const [short, days] = [paused(), closed()];
+      await set(seller, short);
+      await set(seller, days);
+      const found = await find(seller);
+      expect(found).toMatchObject({
+        version: 2,
+        hoursVersion: 0,
+        shortStatus: { id: short.id, kind: 'paused', reason: 'equipment' },
+        closedDays: { id: days.id, startsAt: null, message: 'Back soon' },
+      });
+      expect(found!.shortStatus!.until).toEqual(until);
+      expect([
+        found!.closedDays!.firstDate.toString(),
+        found!.closedDays!.lastDate.toString(),
+      ]).toEqual(['2027-02-01', '2027-02-03']);
+    });
+
+    it('keeps the replaced row as history and holds one open row of a kind', async () => {
+      const seller = await insertSeller();
+      const [first, second] = [paused(), paused()];
+      await set(seller, first);
+      await expect(set(seller, second)).rejects.toThrow();
+      expect((await find(seller))!.shortStatus!.id).toBe(first.id);
+      await set(seller, second, first.id);
+      expect((await find(seller))!.shortStatus!.id).toBe(second.id);
+      const { rows } = await sql.query<{ id: string }>(
+        `SELECT id FROM sellers.store_status_periods WHERE seller_id = $1 AND ended_at IS NOT NULL`,
+        [seller],
+      );
+      expect(rows).toEqual([{ id: first.id }]);
+    });
+
+    it('lets two members pause at once: the second waits, then replaces the first', async () => {
+      const seller = await insertSeller();
+      const pauseNow = () =>
+        persistence.unitOfWork.run(market, async () => {
+          await store.claimStatus(market, seller, { by, at: AT });
+          // Read under the row lock, as the use case does.
+          const { shortStatus } = (await store.findMany(market, [seller], FROM)).get(seller)!;
+          if (shortStatus !== null) {
+            await store.endStatus(market, seller, shortStatus.id, { by, at: AT });
+          }
+          await store.addStatus(market, seller, paused(), { by, at: AT });
+          return { ok: true as const, value: null };
+        });
+      await Promise.all([pauseNow(), pauseNow(), pauseNow()]);
+      const { rows } = await sql.query<{ open: number; all: number }>(
+        `SELECT count(*) FILTER (WHERE ended_at IS NULL)::int AS open, count(*)::int AS all
+           FROM sellers.store_status_periods WHERE seller_id = $1`,
+        [seller],
+      );
+      expect(rows).toEqual([{ open: 1, all: 3 }]);
+    });
+
+    it("never ends another store's status, or the same one from another Market, or twice", async () => {
+      const [mine, theirs] = [await insertSeller(), await insertSeller()];
+      const theirPause = paused();
+      await set(theirs, theirPause);
+      const end = async (target: typeof market, sellerId: Id<'Seller'>) => {
+        const result = await persistence.unitOfWork.run(target, async () => ({
+          ok: true as const,
+          value: await store.endStatus(target, sellerId, theirPause.id, { by, at: AT }),
+        }));
+        return result.ok && result.value;
+      };
+      expect(await end(market, mine)).toBe(false);
+      expect(await end(other, theirs)).toBe(false);
+      expect(await end(market, theirs)).toBe(true);
+      expect(await end(market, theirs)).toBe(false);
+    });
+
+    it.each([
+      ['a pause without a reason', "'paused', now(), now() + interval '1 hour', NULL, NULL, NULL"],
+      [
+        'a busy time without its minutes',
+        "'busy', now(), now() + interval '1 h', NULL, NULL, NULL",
+      ],
+      ['a pause that ends before it starts', "'paused', now(), now(), 'other', NULL, NULL"],
+      ['a closing without a last date', "'closed', NULL, NULL, NULL, '2027-02-01', NULL"],
+      ['a closing that ends first', "'closed', NULL, NULL, NULL, '2027-02-02', '2027-02-01'"],
+      ['an unknown kind', "'holiday', NULL, NULL, NULL, '2027-02-01', '2027-02-02'"],
+    ])('refuses %s', async (_name, values) => {
+      const seller = await insertSeller();
+      await save(seller, 0, MARKET_ONLY);
+      await expect(
+        sql.query(
+          `INSERT INTO sellers.store_status_periods
+             (id, market_id, tenant_id, seller_id, created_at, created_by_account_id,
+              kind, starts_at, until, reason, first_date, last_date)
+           VALUES ($1, $2, $3, $4, now(), $5, ${values})`,
+          [uuid7(), market.marketId, market.tenantId, seller, by],
+        ),
+      ).rejects.toMatchObject({ constraint: 'store_status_periods_kind_check' });
+    });
   });
 
   it.each([

@@ -196,6 +196,13 @@ import { StoreHoursRead } from './application/use-cases/store-hours-read.use-cas
 import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
 import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
 import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
+import { STORE_OPEN_ORDERS } from './application/ports/store-open-orders';
+import { StoreClosingPreview } from './application/use-cases/store-closing-preview.use-case';
+import { StoreClosingSave } from './application/use-cases/store-closing-save.use-case';
+import { StoreStatusEnd } from './application/use-cases/store-status-end.use-case';
+import { StoreStatusRead } from './application/use-cases/store-status-read.use-case';
+import { StoreStatusSetShort } from './application/use-cases/store-status-set.use-case';
+import { StoreStatusController } from './presentation/store-status.controller';
 import { StoreHoursController } from './presentation/store-hours.controller';
 import { ORDER_ALERTS_REPOSITORY } from './application/ports/order-alerts.repository';
 import { PLATFORM_ORDER_ALERTS } from './application/ports/platform-order-alerts';
@@ -427,6 +434,7 @@ const PORT = {
   storeHours: STORE_HOURS_REPOSITORY,
   storeHoursLimits: STORE_HOURS_LIMITS_POLICY,
   marketHours: MARKET_HOURS_SOURCE,
+  openOrders: STORE_OPEN_ORDERS,
   contacts: SELLER_OWNER_CONTACT,
   transport: MAIL_TRANSPORT,
   mailPolicy: SELLER_MAIL_POLICY,
@@ -581,6 +589,14 @@ const STORE_SCHEDULE_PORTS = {
   clock: true,
 } as const;
 
+const STORE_STATUS_CHANGE_PORTS = {
+  ...STORE_SCHEDULE_PORTS,
+  storeHoursLimits: true,
+  audit: true,
+  counters: true,
+  counterKeys: true,
+} as const;
+
 /** The ports every use case of the seller's own store profile reads with (slice 12 part 2). */
 const STORE_PROFILE_READ_PORTS = {
   unitOfWork: true,
@@ -651,6 +667,7 @@ const REVIEW_DECISION_PORTS = {
     StoreSettingsController,
     OrderAlertsController,
     StoreHoursController,
+    StoreStatusController,
     OwnZoneController,
     PublicStoreController,
     PublicStoreImageController,
@@ -879,6 +896,23 @@ const REVIEW_DECISION_PORTS = {
       audit: true,
       counters: true,
       counterKeys: true,
+      claimCheck: true,
+      contentFilter: true,
+      localesPolicy: true,
+    }),
+    // The store's status, over HTTP through StoreStatusController.
+    useCaseProvider(StoreStatusRead, { ...STORE_SCHEDULE_PORTS, storeHoursLimits: true }),
+    useCaseProvider(StoreStatusSetShort, { ...STORE_STATUS_CHANGE_PORTS, ids: true }),
+    useCaseProvider(StoreStatusEnd, STORE_STATUS_CHANGE_PORTS),
+    useCaseProvider(StoreClosingPreview, {
+      ...STORE_SCHEDULE_PORTS,
+      storeHoursLimits: true,
+      openOrders: true,
+    }),
+    useCaseProvider(StoreClosingSave, {
+      ...STORE_STATUS_CHANGE_PORTS,
+      ids: true,
+      openOrders: true,
       claimCheck: true,
       contentFilter: true,
       localesPolicy: true,
@@ -1914,6 +1948,7 @@ const REVIEW_DECISION_PORTS = {
   // STORE_TEXT_CLAIM_CHECK, BUSINESS_ACTIVITY_DIRECTORY, CULTURE_DIRECTORY,
   // SELLER_CERTIFICATE_DIRECTORY and STORE_CERTIFICATE_LABELS: SellerStoreProfileModule binds them.
   // SELLER_HEALTH_SIGNALS: SellerHealthModule binds the three feeds to it at start.
+  // STORE_OPEN_ORDERS: SellerStoreStatusModule binds ordering to it at start.
   exports: [
     SELLERS_WORK_QUEUE_FACADE,
     SELLERS_BUSINESS_IDENTIFIER_CHECK,
@@ -1927,6 +1962,7 @@ const REVIEW_DECISION_PORTS = {
     SELLER_CERTIFICATE_DIRECTORY,
     STORE_CERTIFICATE_LABELS,
     SELLER_HEALTH_SIGNALS,
+    STORE_OPEN_ORDERS,
     SELLERS_CULTURE_DEMOTE_PORT,
     // The handlers of certification's certificate ends and catalog's approvals-invalidated event
     // (package 3a): SellerStoreProfileModule registers the subscriptions, since certification and

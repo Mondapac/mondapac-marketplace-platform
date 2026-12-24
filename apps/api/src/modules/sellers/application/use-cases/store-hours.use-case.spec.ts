@@ -9,6 +9,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
+import { inMemoryStoreHours } from '../../../../../test/support/store-hours-fakes';
 import { InMemoryCounters } from '../../../../../test/support/sellers-submit-fakes';
 import { expectSystemOnly } from '../../../../../test/support/system-only-denial';
 import {
@@ -32,7 +33,7 @@ import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys
 import { MarketConfigStoreHoursLimits } from '../../infrastructure/market-config-store-hours-limits';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { MarketHours } from '../ports/market-hours';
-import type { StoredStoreHours, StoreHoursRepository } from '../ports/store-hours.repository';
+import { NO_STORE_HOURS, type StoredStoreHours } from '../ports/store-hours.repository';
 import { StoreHoursRead } from './store-hours-read.use-case';
 import { StoreHoursSave } from './store-hours-save.use-case';
 import { StoreSchedulesSystem } from './store-schedules-system.use-case';
@@ -115,38 +116,10 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       },
       runOnce: noRunOnce,
     };
-    const storeHours: StoreHoursRepository = {
-      findMany: (_market, sellerIds, from) =>
-        broken
-          ? Promise.reject(new Error('down'))
-          : Promise.resolve(
-              new Map(
-                sellerIds.flatMap((id) => {
-                  const row = rows.get(id);
-                  if (row === undefined) return [];
-                  const specialDays = row.specialDays.filter(
-                    (one) => Temporal.PlainDate.compare(one.date, from) >= 0,
-                  );
-                  return [[id, { ...row, specialDays }] as const];
-                }),
-              ),
-            ),
-      claim: (_market, sellerId, { expectedVersion }) => {
-        const row = rows.get(sellerId);
-        if ((row?.hoursVersion ?? 0) !== expectedVersion) return Promise.resolve(false);
-        rows.set(sellerId, {
-          week: row?.week ?? null,
-          specialDays: row?.specialDays ?? [],
-          version: (row?.version ?? 0) + 1,
-          hoursVersion: expectedVersion + 1,
-        });
-        return Promise.resolve(true);
-      },
-      replace: (_market, sellerId, hours) => {
-        rows.set(sellerId, { ...rows.get(sellerId)!, ...hours });
-        return Promise.resolve();
-      },
-    };
+    const storeHours = inMemoryStoreHours(
+      () => rows,
+      () => broken,
+    );
     const deps = {
       unitOfWork,
       storeHours,
@@ -302,10 +275,17 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       label: null,
     };
     const older = { ...evening, date: yesterday.subtract({ days: 1 }) };
-    rows.set(me, { version: 1, hoursVersion: 1, week: null, specialDays: [older, evening] });
+    rows.set(me, {
+      ...NO_STORE_HOURS,
+      version: 1,
+      hoursVersion: 1,
+      specialDays: [older, evening],
+    });
     const saved = await save.execute(mine, sent({ expectedVersion: 1 }));
     expect(saved).toMatchObject({ ok: true, value: { specialDays: [] } });
-    expect(rows.get(me)!.specialDays.map(({ date }) => `${date}`)).toEqual([`${yesterday}`]);
+    expect(rows.get(me)!.specialDays.map(({ date }) => date.toString())).toEqual([
+      yesterday.toString(),
+    ]);
   });
 
   it.each([
@@ -372,8 +352,8 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
         expect(isStoreOpenAt(found.schedule, at)).toBe(
           isWithinBusinessHours(at, BUSINESS_HOURS, zone),
         );
-        expect(`${addOpenMinutes(found.schedule, at, 600)}`).toBe(
-          `${addBusinessMinutes(at, 600, BUSINESS_HOURS, zone)}`,
+        expect(addOpenMinutes(found.schedule, at, 600)).toEqual(
+          addBusinessMinutes(at, 600, BUSINESS_HOURS, zone),
         );
       }
     });
