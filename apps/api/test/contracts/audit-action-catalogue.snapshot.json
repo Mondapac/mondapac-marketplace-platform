@@ -4251,7 +4251,8 @@
     },
     "after": {
       "optedIn": "boolean",
-      "sellerId": "id"
+      "sellerId": "id",
+      "termsUpdatedAt": "optional(instant)"
     }
   },
   {
