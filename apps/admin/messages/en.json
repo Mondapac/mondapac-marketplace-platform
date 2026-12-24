@@ -4806,7 +4806,8 @@
         "title": "The published slider needs attention",
         "no-live-slide": "A page shows this slider, but no slide of it is on the site now, so buyers see nothing in its place.",
         "link-broken": "{slide}: its link no longer opens, so buyers do not see this slide. Fix the link.",
-        "ending-soon": "{slide} ends {at}. Plan the slide that follows it."
+        "ending-soon": "{slide} ends {at}. Plan the slide that follows it.",
+        "no-phone-picture": "{slide} has no phone picture, so phones show its main picture cut around the important point. Add a phone picture."
       },
       "offer": {
         "kind": "Offer",
@@ -5836,6 +5837,29 @@
       }
     },
     "popups": {
+      "stats": {
+        "title": "Performance",
+        "period": "Last {days} days, compared with the {days} days before",
+        "shown": "Shown",
+        "used": "Button used",
+        "closed": "Closed",
+        "phones": "On phones",
+        "about": "~{value}",
+        "points": "{value} pt",
+        "same": "No change",
+        "change": "{direction, select, up {Up {size} on the {days} days before} down {Down {size} on the {days} days before} other {The same as the {days} days before}}",
+        "chart": "Times shown per day, last {days} days",
+        "last": "Last {days} days",
+        "before": "{days} days before",
+        "as-table": "View as table",
+        "as-chart": "View as chart",
+        "day": "Day",
+        "none": "No numbers yet. Counts start the day the popup goes live.",
+        "quiet": "Not shown in the last {days} days.",
+        "failed": "Numbers could not be loaded.",
+        "retry": "Try again",
+        "approximate": "Approximate daily counts in UTC days, with today so far. No buyer ids; buyers who ask sites not to track them are not counted. Phone means a screen narrower than 700 pixels. Kept for 13 months."
+      },
       "title": "Popups",
       "new": "New popup",
       "no-access": "You do not have access to the popups.",
@@ -5855,6 +5879,7 @@
       },
       "attention": {
         "target-not-served": "Partly or not shown on the site",
+        "offer-missing": "Offer no longer exists",
         "unknown": "Needs attention"
       },
       "list": {
@@ -5960,7 +5985,8 @@
           "review": "Review…",
           "pause": "Pause…",
           "resume": "Resume…",
-          "archive": "Archive…"
+          "archive": "Archive…",
+          "preview": "Preview"
         },
         "bulk": {
           "button": "Bulk action",
@@ -6035,9 +6061,10 @@
           "sent": "Draft v{version} was sent for approval on {when}.",
           "window": "It would run from {from} to {to} ({zone}).",
           "checks": "What the system checks",
-          "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, and that the buyer site shows those pages. If something is wrong, nothing is approved and it says what.",
+          "checks-body": "When you approve, the system checks that the window has not ended, that every page the popup is aimed at still exists, that the buyer site shows those pages, and that a linked offer still exists and has not ended. If something is wrong, nothing is approved and it says what.",
           "confirm": "I have read the popup as buyers will see it, and where and when it shows.",
-          "confirm-needed": "Tick the box to confirm you have reviewed it."
+          "confirm-needed": "Tick the box to confirm you have reviewed it.",
+          "preview": "Preview"
         },
         "problem": {
           "network": "No connection. Nothing was changed; try again.",
@@ -6055,7 +6082,10 @@
           "target-invalid": "A page this popup is aimed at is not live in this Market any more, so nothing was approved. Change the pages and send it again.",
           "invalid": "The dates or pages saved with this draft are not valid. Ask the editor to fix them.",
           "generic": "This could not be done. Nothing was changed; try again.",
-          "target-not-served": "This popup is aimed at a seller’s store, a landing page or delivery areas, which the buyer site does not show yet, so nothing was changed. Change where it shows and send it again."
+          "target-not-served": "This popup is aimed at a seller’s store, a landing page or delivery areas, which the buyer site does not show yet, so nothing was changed. Change where it shows and send it again.",
+          "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
+          "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
+          "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute."
         }
       },
       "actions": {
@@ -6075,16 +6105,53 @@
         }
       },
       "preview": {
-        "title": "Preview",
+        "title": "Preview · {name}",
+        "state": {
+          "draft": "Draft v{version}",
+          "draft-unsaved": "Draft v{version}, with unsaved changes",
+          "live": "Version {version}, approved",
+          "new": "New popup, not saved yet"
+        },
         "device": "Preview device",
         "device-desktop": "Desktop",
         "device-mobile": "Phone",
-        "frame-desktop": "Preview of the popup window on a desktop",
-        "frame-mobile": "Preview of the popup as a bottom sheet on a phone",
-        "frame-bar": "Preview of the top bar",
-        "headline": "Your headline",
-        "dismiss-default": "No thanks",
-        "note": "A simplified preview. The buyer site shows the real popup, in its own colours."
+        "show-on": "Show on",
+        "shown-on": "Shown on: {page}",
+        "page": {
+          "home": "Home page",
+          "category": "A category",
+          "product": "A product"
+        },
+        "page-id": {
+          "category": "Category …{id}",
+          "product": "Product …{id}"
+        },
+        "other-pages": "Store and landing pages can’t be shown behind the preview yet.",
+        "not-on": {
+          "desktop": "Buyers don’t see this popup on a desktop: it is set to phones only.",
+          "mobile": "Buyers don’t see this popup on a phone: it is set to desktops only."
+        },
+        "frame": "Buyer site preview",
+        "loading": "Loading the preview…",
+        "only": "Preview only. Nothing here changes what buyers see.",
+        "offer": {
+          "hidden": "The offer isn’t available to buyers right now, so the site hides this popup.",
+          "missing": "The offer no longer exists, so the site hides this popup.",
+          "unavailable": "The offer could not be checked."
+        },
+        "show-again": "Show again",
+        "open-on-site": "Open on site ↗",
+        "close": "Close",
+        "retry": "Try again",
+        "tab-failed": "The new tab could not be opened. Allow pop-ups for this site and try again.",
+        "no-frame": "This market’s buyer site can’t be shown inside the panel. Use Open on site.",
+        "failed": {
+          "other": "The preview didn’t load. Your changes are safe.",
+          "unavailable": "This market has no buyer site address, so there is nothing to preview on.",
+          "not-available": "This version can’t be shown any more. Save the popup again to preview it.",
+          "page": "This page can’t be shown. Choose another page.",
+          "gone": "This popup no longer exists."
+        }
       },
       "editor": {
         "back": "Popups",
@@ -6102,6 +6169,7 @@
         "new-note": "A new popup is saved as a draft. Buyers see nothing until you send it for approval and a second platform admin approves it.",
         "section": {
           "content": "What buyers read",
+          "offer": "Offer",
           "where": "Where and to whom",
           "timing": "When and how often"
         },
@@ -6122,7 +6190,7 @@
         "cta": "Button label",
         "cta-help": "Plain text",
         "cta-path": "Button opens",
-        "cta-path-help": "A page of this site, for example /offers or /c/<category>. Outside links are not allowed.",
+        "cta-path-help": "A page of this site, for example /offers or /c/meat. Outside links are not allowed.",
         "dismiss": "“No thanks” text",
         "dismiss-help": "Leave empty for the site’s own wording.",
         "optional": "optional",
@@ -6154,7 +6222,7 @@
           "desktop": "Desktop only",
           "mobile": "Phones only"
         },
-        "audience-note": "Everyone sees it. Narrowing it to first-time or returning customers comes with the offer link.",
+        "audience-note": "Everyone sees it. Narrowing it to first-time or returning customers is planned.",
         "areas": "Delivery areas",
         "areas-help": "Area ids (UUIDs), one per line; a picker is planned. Empty: every area.",
         "areas-format": "Each area must be an id, one per line.",
@@ -6204,7 +6272,6 @@
         "ends-help": "At most {days} days after the start.",
         "zone": "Times are on the clock of {zone}.",
         "window-written": "Starts {starts}, ends {ends}.",
-        "jump-to-preview": "Jump to the preview",
         "priority": "Priority",
         "priority-help": "{min} to {max}. When two popups fit, the higher number shows first. Only one popup shows per visit.",
         "counter": "{count} / {max}",
@@ -6241,14 +6308,79 @@
           "alt-required": "Describe the picture, or mark it as decoration.",
           "scope-id-required": "This page needs an id.",
           "scope-id-format": "This must be an id.",
-          "page-duplicate": "This page is already in the list."
+          "page-duplicate": "This page is already in the list.",
+          "offer": "Choose the offer, or choose None.",
+          "offer-product": "Choose the product, or choose None.",
+          "preview": "Some fields need attention before the popup can be previewed."
         },
+        "preview": "Preview",
         "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
         "areas-not-served-clear": "The buyer site does not use delivery areas yet, so a popup with areas cannot be approved. Clear this field.",
         "not-served-title": "Buyers do not see this popup everywhere it is aimed",
         "not-served-body": "The live version is aimed at a seller’s store, a landing page or delivery areas, which the buyer site does not show yet, so it is not seen there. It cannot be resumed after a pause, and a new version must leave them out to be approved.",
         "scope-not-served": "{scope} (not on the site yet)",
-        "scope-not-served-note": "The buyer site does not show popups on seller stores or landing pages yet, so a popup aimed here cannot be approved. Choose another page."
+        "scope-not-served-note": "The buyer site does not show popups on seller stores or landing pages yet, so a popup aimed here cannot be approved. Choose another page.",
+        "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
+        "offer-missing-body": "Pick another offer or choose None, then send the new version for approval."
+      },
+      "offer": {
+        "kind": "Offer to advertise",
+        "kinds": {
+          "none": "None",
+          "first-order": "First-order discount",
+          "promotion": "Platform offer",
+          "product-special": "Product special"
+        },
+        "kind-help": {
+          "none": "The popup advertises no offer. It shows for its whole window.",
+          "first-order": "The popup shows only while the first-order discount is running.",
+          "promotion": "The popup shows only while the offer is running.",
+          "product-special": "The popup shows only while the product has a special price."
+        },
+        "promotion-help": "Only platform offers that need no code.",
+        "promotion-more": "Only the newest offers are listed. Type a name to find an older one.",
+        "product": "Product",
+        "product-help": "Set “Button opens” to the page of this product too.",
+        "unnamed": "Offer without a name",
+        "removed": "Removed offer",
+        "written": "Written from the offer. You can’t edit it.",
+        "checking": "Checking the offer…",
+        "retry": "Try again",
+        "failed": "Offers could not be loaded. The attached offer is kept.",
+        "failed-short": "Offers could not be loaded.",
+        "promotions-off": "Promotions are off in this Market. Only a product special or “None” is available.",
+        "none-available": "No platform offers can be advertised right now.",
+        "state": {
+          "live": "The offer is running and has no end date.",
+          "live-until": "The offer is running until {at}.",
+          "scheduled": "Hidden on the site: the offer has not started yet.",
+          "scheduled-at": "Hidden on the site until the offer starts on {at}. You can send the popup for approval now.",
+          "waiting": "Hidden on the site: the product has no special price now. The popup shows by itself when it has one.",
+          "product-hidden": "Hidden on the site: buyers cannot see this product now. A popup with it cannot be approved.",
+          "ended": "Hidden on the site: the offer has ended. A popup with an ended offer cannot be approved.",
+          "missing": "The attached offer no longer exists. The popup is hidden until you pick another or choose None.",
+          "unknown": "The offer could not be checked now. It stays attached."
+        },
+        "held": {
+          "paused": "Hidden on the site: the offer is paused. The popup shows by itself when the offer runs again.",
+          "pending-approval": "Hidden on the site: the offer waits for approval. The popup shows by itself afterwards.",
+          "promotions-off": "Hidden on the site: promotions are off in this Market.",
+          "first-order-off": "Hidden on the site: the first-order discount is off (Settings › Promotions).",
+          "tax-ruling": "Hidden on the site: platform-funded offers wait for the GST ruling (Settings › Promotions). You can send the popup for approval; it shows by itself afterwards.",
+          "test-mode": "Hidden on the site: the offer is in test mode, so buyers do not get it.",
+          "unknown": "Hidden on the site: the offer is not running now."
+        },
+        "note": {
+          "paused": "Paused",
+          "pending-approval": "Waits for approval",
+          "promotions-off": "Promotions off",
+          "first-order-off": "Off",
+          "tax-ruling": "Waits for the GST ruling",
+          "test-mode": "Test mode",
+          "unknown": "Not running",
+          "scheduled": "Starts {at}",
+          "ended": "Ended"
+        }
       }
     },
     "pages": {
@@ -14337,7 +14469,7 @@
       "ai-in-house-rolled-back": "{task, select, chat {Chat} extract {Extract} write {Write} vision {Vision} other {An AI task}}: the in-house model was <strong>rolled back</strong> from {stage, select, percent {Percent} default {Default} other {a live stage}} because {reason, select, errors {its error rate passed the limit} guard {too many of its answers were rejected} other {a limit was passed}}. Calls go to the external models until you change its settings",
       "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
       "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
-      "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
+      "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -31031,6 +31163,13 @@
       "picked": "{name} picked up.",
       "over": "{name} is over position {position} of {count}.",
       "cancelled": "{name} was put back."
+    },
+    "offer": {
+      "add": "Add offers…",
+      "choose": "Choose an offer…",
+      "search": "Search offers by name",
+      "no-results": "No offers found.",
+      "unnamed": "Offer {id}"
     }
   },
   "mega-menu-settings": {

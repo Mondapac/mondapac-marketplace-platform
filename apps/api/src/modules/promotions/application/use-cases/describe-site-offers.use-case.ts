@@ -12,7 +12,7 @@ import type { PromotionsDependencies } from '../promotions-dependencies';
  * never sends it to a buyer.
  */
 export class DescribeSiteOffers extends UseCase<
-  { readonly refs?: unknown },
+  { readonly refs?: unknown; readonly includeTest?: boolean },
   ReadonlyMap<string, SiteOfferStanding>,
   PromotionsFailure
 > {
@@ -28,7 +28,10 @@ export class DescribeSiteOffers extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext, input: { readonly refs?: unknown }) {
+  protected handle(
+    context: CallContext,
+    input: { readonly refs?: unknown; readonly includeTest?: boolean },
+  ) {
     return describeSiteOffers(this.deps, context, input);
   }
 }

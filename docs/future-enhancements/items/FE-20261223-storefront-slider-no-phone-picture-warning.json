@@ -2,10 +2,10 @@
   "id": "FE-20261223-storefront-slider-no-phone-picture-warning",
   "area": "storefront",
   "title": "Slider warning: a slide with no phone picture",
-  "desc": "Design section 9 lists a warning for a slide shown on phones without a picture made for phones. The phone picture arrives with slider PR 2.2; the warning (a new SLIDER_ALERTS value appended at the end, its notice text and the editor banner line) goes in with it or right after.",
+  "desc": "Design section 9 lists a warning for a slide shown on phones without a picture made for phones. The phone picture arrives with slider PR 2.2; the warning (a new SLIDER_ALERTS value appended at the end, its notice text and the editor banner line) goes in with it or right after. Built 23 Dec 2026: slider.md, Warnings (no-phone-picture).",
   "src": "docs/modules/storefront/slider.md (Slider 4.2)",
   "date": "2026-12-23",
   "trig": "Slider PR 2.2 (phone picture and crop) merges.",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

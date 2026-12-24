@@ -1587,7 +1587,7 @@
     "type": "storefront.slider-alert.v1",
     "aggregateType": "slider-alert",
     "fields": {
-      "alert": "enumOf(no-live-slide|link-broken|ending-soon)",
+      "alert": "enumOf(no-live-slide|link-broken|ending-soon|no-phone-picture)",
       "sliderId": "id"
     }
   },

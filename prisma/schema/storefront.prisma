@@ -441,11 +441,45 @@ model StorefrontPopupVersion {
   liveOf       StorefrontPopup[] @relation("PopupLive")
   draftOf      StorefrontPopup[] @relation("PopupDraft")
   submittedOf  StorefrontPopup[] @relation("PopupSubmitted")
+  previews     StorefrontPopupPreview[]
 
   /// The foreign-key target of the popup's version pointers.
   @@unique([marketId, popupId, id])
   @@unique([marketId, popupId, versionNo])
   @@map("popup_versions")
+  @@schema("storefront")
+}
+
+/// A one-time preview link of a popup (popup upgrade PR 2.3): a saved version (`popupId` and
+/// `versionId`) or an unsaved form (`format` and `content`), shown once on the buyer site inside
+/// the admin's Preview window. Spending it clears `content`; a job deletes expired rows.
+model StorefrontPopupPreview {
+  /// UUIDv7.
+  id             String                 @id @db.Uuid
+  marketId       String                 @map("market_id") @db.VarChar(8)
+  tenantId       String                 @map("tenant_id")
+  popupId        String?                @map("popup_id") @db.Uuid
+  versionId      String?                @map("version_id") @db.Uuid
+  /// modal or top-bar of an unsaved form; null for a saved version (CHECK).
+  format         String?
+  /// What an unsaved form draws; null for a saved version and once the link is spent (CHECK).
+  content        Json?
+  adminAccountId String                 @map("admin_account_id") @db.Uuid
+  /// The admin session that made the link (an id, never the token).
+  adminSessionId String                 @map("admin_session_id") @db.Uuid
+  /// SHA-256 of the one-time token (32 bytes, CHECK).
+  tokenHash      Bytes                  @map("token_hash") @db.ByteA
+  createdAt      DateTime               @map("created_at") @db.Timestamptz(6)
+  /// At most 10 minutes after `created_at` (CHECK).
+  expiresAt      DateTime               @map("expires_at") @db.Timestamptz(6)
+  /// Set once, by the first read; the link is single use.
+  redeemedAt     DateTime?              @map("redeemed_at") @db.Timestamptz(6)
+  version        StorefrontPopupVersion? @relation(fields: [marketId, popupId, versionId], references: [marketId, popupId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, tokenHash])
+  @@index([marketId, popupId, versionId])
+  @@index([marketId, expiresAt])
+  @@map("popup_previews")
   @@schema("storefront")
 }
 

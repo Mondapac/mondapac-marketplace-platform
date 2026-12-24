@@ -6,7 +6,10 @@ import messages from '../../../messages/en.json';
 
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
-vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
+// The Offer section reads the offers when the editor opens; popup-offer.spec.tsx covers it.
+vi.mock('../../api/client.ts', () => ({
+  callApi: vi.fn(() => Promise.resolve({ ok: false, failure: { status: 503, code: 'network' } })),
+}));
 
 import { PopupEditor } from './popup-editor.tsx';
 import {
@@ -60,6 +63,7 @@ const popup = (targeting: PopupTargeting, attention: string[]): PopupDetail => (
   draft: null,
   live: version(targeting),
   blockedFields: [],
+  offers: {},
   pending: false,
   versions: [],
 });

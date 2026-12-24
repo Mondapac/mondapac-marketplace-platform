@@ -16,7 +16,10 @@ import {
   type PopupOfferRef,
   type PopupWindow,
 } from '../domain/popups';
+import { offerStateAt } from '../domain/slider-offers';
+import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
+import { popupOfferAnswers } from './popup-offer-flow';
 import {
   detailOf,
   invalidField,
@@ -101,8 +104,8 @@ async function liveTargetsOfDraft(
 }
 
 /**
- * The offer the draft version `versionNo` advertises must exist, be live or about to start, and
- * not have ended; asked before the approving unit opens (promotions runs its own read-only unit).
+ * The offer the draft version `versionNo` advertises must be one that can be advertised and not be
+ * over; asked before the approving unit opens (its owner runs its own read-only unit).
  * A read that fails is `unverifiable`, which fails closed.
  */
 async function offerProblemsOfDraft(
@@ -128,14 +131,21 @@ async function offerProblemsOfDraft(
   );
   if (!read.ok) return [{ path: 'content.offer', code: 'unverifiable' }];
   if (read.value === null) return [];
-  const found = await deps.offers.describe(context, read.value);
-  if (found.status === 'unavailable') return [{ path: 'content.offer', code: 'unverifiable' }];
-  if (found.status === 'missing') return [{ path: 'content.offer', code: 'not-found' }];
-  // An offer whose end has passed cannot be advertised; one that has not started yet can.
-  const ended =
-    found.offer.endsAt !== null &&
-    Temporal.Instant.compare(deps.clock.now(), found.offer.endsAt) >= 0;
-  return ended ? [{ path: 'content.offer', code: 'ended' }] : [];
+  const answers = await popupOfferAnswers(deps, context, [read.value]);
+  const answer = answers.get(slideOfferKey(read.value));
+  if (answer?.status === 'missing') return [{ path: 'content.offer', code: 'not-found' }];
+  // Over for good (its end, its budget, a rejection) cannot be advertised; one that is held or has
+  // not started yet can: the popup waits for it.
+  const state = offerStateAt(answer, deps.clock.now());
+  if (state === 'unknown') return [{ path: 'content.offer', code: 'unverifiable' }];
+  if (state === 'ended') return [{ path: 'content.offer', code: 'ended' }];
+  if (read.value.kind !== 'product-special') return [];
+  // A product with no special now and one that buyers do not see both read as `waiting`: only
+  // catalog tells them apart, as for a page the popup is aimed at.
+  const product: SlideTarget = { type: 'product', id: read.value.productId };
+  const live = await deps.targets.live(context, [product]);
+  if (live === null) return [{ path: 'content.offer', code: 'unverifiable' }];
+  return live.has(targetKey(product)) ? [] : [{ path: 'content.offer', code: 'not-found' }];
 }
 
 /** The page scopes of the draft that do not point at something live in this Market (fail closed). */

@@ -3,6 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { STOREFRONT_POPUP_APPROVE } from '../../contracts/permissions';
 import { approvePopup } from '../popup-approval-flow';
 import type { PopupDetailView, PopupFailure } from '../popup-flow';
+import { withOffers } from '../popup-offer-flow';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
 /** `storefront.approve-popup`: A second platform admin approves a submitted draft (protected key; never the admin who saved or sent it). */
@@ -27,6 +28,6 @@ export class ApproveStorefrontPopup extends UseCase<
     context: CallContext,
     input: { readonly popup: unknown; readonly body: unknown },
   ) {
-    return approvePopup(this.deps, context, input);
+    return withOffers(this.deps, context, approvePopup(this.deps, context, input));
   }
 }

@@ -680,8 +680,8 @@ function SliderWarnings({ view, zone }: { readonly view: SliderView; readonly zo
           >
             {warning.code === 'no-live-slide'
               ? t('warnings.no-live-slide')
-              : warning.code === 'link-broken'
-                ? t('warnings.link-broken', { slide: nameOf(warning.slideId) })
+              : warning.code !== 'ending-soon'
+                ? t(`warnings.${warning.code}`, { slide: nameOf(warning.slideId) })
                 : t('warnings.ending-soon', {
                     slide: nameOf(warning.slideId),
                     at: shortInstantInZone(warning.endsAt, locale, zone, true),

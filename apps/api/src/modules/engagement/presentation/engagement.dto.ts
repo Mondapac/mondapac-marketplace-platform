@@ -13,6 +13,8 @@ import {
   SLIDER_DEVICES,
   SLIDER_EVENT_TYPES,
 } from '../domain/slider-count';
+import { MAX_POPUP_STATS_DAYS, POPUP_DEVICES, POPUP_EVENT_TYPES } from '../domain/popup-count';
+import type { PopupStatsView } from '../application/use-cases/view-popup-stats.use-case';
 import type { SliderStatsView } from '../application/use-cases/view-slider-stats.use-case';
 import { BEHAVIOUR_KINDS, MAX_SEARCH_QUERY_LENGTH } from '../domain/behaviour-event';
 import type { BlockStatsView } from '../application/use-cases/view-block-stats.use-case';
@@ -333,6 +335,90 @@ export const sliderStatsListBody = (view: SliderStatsView): SliderStatsListBody 
       desktop: countsBody(slide.desktop),
     })),
     days: entry.days.map((d) => ({ day: d.day.toString(), ...countsBody(d) })),
+  })),
+});
+
+export class PopupEventRequest {
+  @ApiProperty({ format: 'uuid', description: 'The popup (CMS > Popups).' })
+  popupId!: string;
+  @ApiProperty({ minimum: 1, description: 'The version the buyer saw; only the live one counts.' })
+  versionNo!: number;
+  @ApiProperty({
+    enum: POPUP_DEVICES,
+    description: 'The width class of the screen (phone: narrower than 700 px). Not a device id.',
+  })
+  device!: string;
+  @ApiProperty({
+    enum: POPUP_EVENT_TYPES,
+    description: 'shown; used: its button; closed: by the buyer, not by another panel or page.',
+  })
+  type!: string;
+}
+
+export class PopupCountsBody {
+  @ApiProperty({ description: 'Times shown.' })
+  shown!: number;
+  @ApiProperty({ description: 'Times its button was used.' })
+  used!: number;
+  @ApiProperty({ description: 'Times the buyer closed it.' })
+  closed!: number;
+}
+
+export class PopupDeviceCountsBody extends PopupCountsBody {
+  @ApiProperty({ type: PopupCountsBody })
+  phone!: PopupCountsBody;
+  @ApiProperty({ type: PopupCountsBody })
+  desktop!: PopupCountsBody;
+}
+
+export class PopupDayBody extends PopupDeviceCountsBody {
+  @ApiProperty({ format: 'date', description: 'UTC day.' })
+  day!: string;
+}
+
+export class PopupStatsBody extends PopupDeviceCountsBody {
+  @ApiProperty({ format: 'uuid' })
+  popupId!: string;
+  @ApiProperty({ type: [PopupDayBody], description: 'Only the days that have a count, in order.' })
+  days!: PopupDayBody[];
+}
+
+export class PopupStatsListBody {
+  @ApiProperty({ format: 'date' })
+  from!: string;
+  @ApiProperty({
+    format: 'date',
+    description: `At most ${MAX_POPUP_STATS_DAYS} days, both included.`,
+  })
+  to!: string;
+  @ApiProperty({
+    type: [PopupStatsBody],
+    description: 'One entry per asked popup, in the order asked; zeros when it has no count.',
+  })
+  popups!: PopupStatsBody[];
+}
+
+type PopupNumbers = PopupStatsView['popups'][number]['phone'];
+const popupCountsBody = ({ shown, used, closed }: PopupNumbers): PopupCountsBody => ({
+  shown,
+  used,
+  closed,
+});
+const popupDevicesBody = (
+  counts: PopupNumbers & { readonly phone: PopupNumbers; readonly desktop: PopupNumbers },
+): PopupDeviceCountsBody => ({
+  ...popupCountsBody(counts),
+  phone: popupCountsBody(counts.phone),
+  desktop: popupCountsBody(counts.desktop),
+});
+
+export const popupStatsListBody = (view: PopupStatsView): PopupStatsListBody => ({
+  from: view.from.toString(),
+  to: view.to.toString(),
+  popups: view.popups.map((entry) => ({
+    popupId: entry.popupId,
+    ...popupDevicesBody(entry),
+    days: entry.days.map((d) => ({ day: d.day.toString(), ...popupDevicesBody(d) })),
   })),
 });
 

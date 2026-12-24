@@ -1262,6 +1262,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // A page preview link is inserted and spent once (its time set); never deleted (PR 1.1).
     'storefront.page_previews': { table: ['INSERT', 'SELECT'], columnUpdate: ['redeemed_at'] },
+    // A popup preview link is inserted, spent once (its time set, its unsaved content cleared) and
+    // deleted by the hourly job once expired (popup upgrade PR 2.3).
+    'storefront.popup_previews': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['content', 'redeemed_at'],
+    },
     // A saved page layout is saved and may be deleted; it is never changed (PR 3.1).
     'storefront.page_layouts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     // Storefront slides: a slide is created and changed (never its kind) and never deleted; a
@@ -1678,6 +1684,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'engagement.slider_counts': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['clicks', 'impressions', 'updated_at'],
+    },
+    // Engagement (popup upgrade PR 2.1): the same kind of daily count per popup and screen class.
+    'engagement.popup_counts': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['closed', 'shown', 'updated_at', 'used'],
     },
     // Shipping, the real-time carrier (SHP-02/03): a booking is stored once the carrier confirms
     // it and only its progress moves; a carrier webhook event is taken once by its id; shipping

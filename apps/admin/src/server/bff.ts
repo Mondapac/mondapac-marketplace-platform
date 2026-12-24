@@ -88,10 +88,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The storefront popups super list (storefront; query: `view`, `q`, `kind`, `endsFrom`,
     // `endsTo`, `sort`, `direction`, `page`, `pageSize`, `paging`), the tabs' counts and the
     // export as a file. Fixed paths, so `counts` and `export` are never read as a popup id: the
-    // popup route reads a UUID only, and one popup is read by the page server.
+    // popup route reads a UUID only (see ALLOWED_WITH_ID).
     'storefront/admin/popups',
     'storefront/admin/popups/counts',
     'storefront/admin/popups/export',
+    // The offers a popup may advertise, for the editor's picker (query: `q`, `offer`: a key like
+    // `first-order` or `promotion:<id>`).
+    'storefront/admin/popups/offers',
     // The mega menus of the Market (storefront, at most 30), and the pages of the buyer site a link
     // may go to (query: `q`, `page`, `pageSize`, `use`, or `ids`: refs like `site-page:offers`).
     'storefront/admin/mega-menus',
@@ -130,6 +133,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // query: `ids`, `from`, `to`; key storefront.slide.read): the list's columns and the Performance
     // tab.
     'engagement/admin/slider-stats',
+    // How often popups were shown, used and closed per UTC day and width class (engagement; query:
+    // `ids`, `from`, `to`; key storefront.popup.read): a popup's Performance card.
+    'engagement/admin/popup-stats',
     // How often each module of one page was shown and clicked per UTC day (engagement; query:
     // `page`, `from`, `to`; key storefront.page.stats): the page editor's module rows.
     'engagement/admin/block-stats',
@@ -755,6 +761,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/slides',
     // A new storefront popup, as a draft (storefront).
     'storefront/admin/popups',
+    // A one-time preview link of a popup version, or of the form as it stands (popup upgrade 2.3).
+    // The API judges the key; nothing is saved, and the answer is no-store.
+    'storefront/admin/popups/preview',
     // A new slider: empty, a copy, or from a slider file of another Market (storefront).
     'storefront/admin/sliders',
     // A new mega menu: empty, from the category tree, or a copy (storefront).
@@ -1338,6 +1347,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   ],
   // The seller's commission rate and ledger, read from the seller review page.
   GET: [
+    // One storefront popup with its versions, read by the list's Preview (storefront).
+    'storefront/admin/popups/:id',
     // One blog tag, opened in the Tags panel from "Use Lamb instead" (blog upgrade PR 2.2).
     'blog/admin/taxonomy/tags/:id',
     // One slider with its draft, the state of its slides and its versions (storefront).
@@ -1906,6 +1917,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'direction',
   ],
   'storefront/admin/popups/counts': ['q', 'kind', 'endsFrom', 'endsTo'],
+  'storefront/admin/popups/offers': ['q', 'offer'],
   'storefront/admin/popups/export': [
     'format',
     'columns',
@@ -1977,6 +1989,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'storefront/admin/slides/order': ['position', 'scope', 'scopeId'],
   'engagement/admin/showcase-stats': ['ids', 'from', 'to'],
   'engagement/admin/slider-stats': ['ids', 'from', 'to'],
+  'engagement/admin/popup-stats': ['ids', 'from', 'to'],
   'engagement/admin/block-stats': ['page', 'from', 'to'],
   'blog/admin/media': ['page'],
   // The post editor's tag picker: the text typed and the tags already on the post.
@@ -2915,6 +2928,12 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   },
   // The sliders of the list or of one page and a span of UTC days (strict, as the showcases').
   'engagement/admin/slider-stats': {
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
+    from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+    to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
+  },
+  // The popup of the editor, or the popups of a list page, and a span of UTC days (strict).
+  'engagement/admin/popup-stats': {
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,99}$/i,
     from: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
     to: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,
@@ -4487,6 +4506,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'engagement/admin/showcase-stats:ids': 3700,
   // 100 slider ids of 36 characters and 99 commas.
   'engagement/admin/slider-stats:ids': 3700,
+  // 100 popup ids of 36 characters and 99 commas.
+  'engagement/admin/popup-stats:ids': 3700,
 };
 
 /**
@@ -4551,6 +4572,8 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'engagement/admin/showcase-stats',
   // The slider numbers: a bad id or day refuses, never reads other sliders or days.
   'engagement/admin/slider-stats',
+  // The popup numbers: a bad id or day refuses, never reads other popups or days.
+  'engagement/admin/popup-stats',
   // The reach of an activity: a bad id refuses, never counts a narrower set than the one asked.
   'catalog/admin/business-activities/reach',
   // The module numbers: a bad page id or day refuses, never reads another page or span.

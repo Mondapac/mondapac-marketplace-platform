@@ -198,6 +198,7 @@ import { ScheduleStorefrontPage } from './application/use-cases/schedule-page.us
 import { ScheduleStorefrontPageWithShowcases } from './application/use-cases/schedule-page-with-showcases.use-case';
 import { CancelStorefrontPageSchedule } from './application/use-cases/cancel-page-schedule.use-case';
 import { RunStorefrontPageSchedules } from './application/use-cases/run-page-schedules.use-case';
+import { purgeExpiredPopupPreviewsJob } from './presentation/jobs/purge-expired-popup-previews.job';
 import { runPageSchedulesJob } from './presentation/jobs/run-page-schedules.job';
 import { moveSlidesToSlidersJob } from './presentation/jobs/move-slides-to-sliders.job';
 import { checkSliderHealthJob } from './presentation/jobs/check-slider-health.job';
@@ -237,6 +238,7 @@ import { RestoreStorefrontSlideVersion } from './application/use-cases/restore-s
 import { UpdateStorefrontSlideDraft } from './application/use-cases/update-slide-draft.use-case';
 import { ViewStorefrontSlide } from './application/use-cases/view-slide.use-case';
 import { ViewLiveShowcases } from './application/use-cases/view-live-showcases.use-case';
+import { ViewLivePopup } from './application/use-cases/view-live-popup.use-case';
 import { ViewLiveSlides } from './application/use-cases/view-live-slides.use-case';
 import { ViewLiveShowcasesSystem } from './application/use-cases/view-live-showcases-system.use-case';
 import { LiveShowcasesToCheck } from './application/use-cases/live-showcases-to-check.use-case';
@@ -252,6 +254,7 @@ import { ListStorefrontPageRows } from './application/use-cases/list-page-rows.u
 import { CountStorefrontPopups } from './application/use-cases/count-popups.use-case';
 import { ExportStorefrontPopups } from './application/use-cases/export-popups.use-case';
 import { ExportStorefrontShowcases } from './application/use-cases/export-showcases.use-case';
+import { ListStorefrontPopupOffers } from './application/use-cases/list-popup-offers.use-case';
 import { ExportStorefrontSliders } from './application/use-cases/export-sliders.use-case';
 import { ListStorefrontSliderPage } from './application/use-cases/list-slider-page.use-case';
 import { CountStorefrontSliders } from './application/use-cases/count-sliders.use-case';
@@ -286,8 +289,14 @@ import { AdminSlideController } from './presentation/admin-slide.controller';
 import { AdminStorefrontController } from './presentation/admin-storefront.controller';
 import { AdminPagePreviewController } from './presentation/admin-page-preview.controller';
 import { pagePreviewProviders } from './infrastructure/page-preview-providers';
+import { popupPreviewProviders } from './infrastructure/popup-preview-providers';
+import { PurgeExpiredStorefrontPopupPreviews } from './application/use-cases/purge-expired-popup-previews.use-case';
 import { RedeemStorefrontPagePreview } from './application/use-cases/redeem-page-preview.use-case';
 import { PublicSlideImageController } from './presentation/public-slide-image.controller';
+import {
+  AdminPopupPreviewController,
+  PublicPopupPreviewController,
+} from './presentation/popup-preview.controller';
 import { PublicStorefrontController } from './presentation/public-storefront.controller';
 import { StorefrontFacadeImplementation } from './presentation/storefront.facade';
 
@@ -767,6 +776,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     AdminPageLayoutController,
     AdminSlideController,
     AdminPopupController,
+    AdminPopupPreviewController,
     AdminShowcaseController,
     AdminSlideImageController,
     AdminSiteLogoController,
@@ -784,6 +794,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     PublicSiteLogoController,
     PublicSiteLogoImageController,
     PublicStorefrontController,
+    PublicPopupPreviewController,
     PublicSlideImageController,
     AdminSeoController,
     AdminSeoImageController,
@@ -818,6 +829,12 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     },
     ...storefrontProviders,
     ...pagePreviewProviders(PORTS),
+    ...popupPreviewProviders(PORTS),
+    registerJobsFrom(
+      'storefront',
+      [PurgeExpiredStorefrontPopupPreviews],
+      (purge: PurgeExpiredStorefrontPopupPreviews) => [purgeExpiredPopupPreviewsJob(purge)],
+    ),
     ...[
       AddStorefrontModule,
       ArchiveStorefrontPage,
@@ -865,6 +882,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ViewLiveShowcases,
       ViewLiveShowcasesSystem,
       ViewLiveSlides,
+      ViewLivePopup,
       LiveShowcasesToCheck,
       RecordShowcaseHealth,
       UploadStorefrontSlideImage,
@@ -875,6 +893,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ListStorefrontPageRows,
       CountStorefrontPopups,
       CreateStorefrontPopup,
+      ListStorefrontPopupOffers,
       ListStorefrontPopups,
       PauseStorefrontPopup,
       ResumeStorefrontPopup,
@@ -1114,6 +1133,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         RecordShowcaseHealth,
         RedeemStorefrontPagePreview,
         ViewLiveSlides,
+        ViewLivePopup,
       ],
       useFactory: (
         servedPlacements: ViewServedPlacements,
@@ -1123,6 +1143,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
         recordShowcaseHealth: RecordShowcaseHealth,
         redeemPagePreview: RedeemStorefrontPagePreview,
         liveSlides: ViewLiveSlides,
+        livePopup: ViewLivePopup,
       ) =>
         new StorefrontFacadeImplementation({
           servedPlacements,
@@ -1132,6 +1153,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
           recordShowcaseHealth,
           redeemPagePreview,
           liveSlides,
+          livePopup,
         }),
     },
   ],

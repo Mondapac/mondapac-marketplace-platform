@@ -304,6 +304,24 @@ export const StorefrontPopupArchived = defineAuditAction({
   after: { wasApproved: auditField.boolean() },
 });
 
+/** The audit target type of a popup preview link (its own id; the link may show an unsaved form). */
+export const STOREFRONT_POPUP_PREVIEW_TARGET = 'storefront.popup-preview';
+
+/**
+ * An admin made a one-time preview link of a popup (popup upgrade PR 2.3), of a saved version or of
+ * the unsaved form. Neither the token nor any text of the popup is written.
+ */
+export const StorefrontPopupPreviewStarted = defineAuditAction({
+  action: 'storefront.popup.preview',
+  targetType: STOREFRONT_POPUP_PREVIEW_TARGET,
+  actors: ['authenticated'],
+  after: {
+    source: auditField.enumOf(['version', 'form'] as const),
+    format: POPUP_FORMAT,
+    lifetimeSeconds: auditField.integer(),
+  },
+});
+
 /** The audit target type of a slide library image. */
 export const STOREFRONT_SLIDE_IMAGE_TARGET = 'storefront.slide-image';
 
@@ -939,6 +957,7 @@ export const STOREFRONT_AUDIT_ACTIONS = [
   StorefrontPopupPaused,
   StorefrontPopupResumed,
   StorefrontPopupArchived,
+  StorefrontPopupPreviewStarted,
   StorefrontShowcaseCreated,
   StorefrontShowcaseDraftChanged,
   StorefrontShowcasePublished,
