@@ -121,6 +121,26 @@ describe('LineAreaChart', () => {
       labels={labels}
     />
   );
+  it('draws a second measure in its own colour, with the gap shaded and both named', () => {
+    const { container } = render(
+      <LineAreaChart
+        title="Paid and cost"
+        points={pts}
+        compare={prev}
+        compareAs="measure"
+        seriesLabel="Paid"
+        compareLabel="Cost"
+        formatValue={money}
+        labels={labels}
+      />,
+    );
+    expect(container.querySelectorAll('path.stroke-chart-cat-5')).toHaveLength(1);
+    expect(container.querySelector('.stroke-chart-compare')).toBeNull();
+    expect(container.querySelector('[data-chart-gap]')?.getAttribute('d')).toMatch(/Z$/);
+    fireEvent.keyDown(screen.getByRole('img'), { key: 'ArrowRight' });
+    expect(container.textContent).toContain('Paid: A$');
+    expect(container.textContent).toContain('Cost: A$');
+  });
   it('draws the current line and a dashed compare line with a legend', () => {
     const { container } = render(chart());
     expect(screen.getByRole('img', { name: 'GMV' })).toBeTruthy();

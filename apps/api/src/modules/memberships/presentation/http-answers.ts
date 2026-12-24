@@ -9,6 +9,7 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 export const MEMBERSHIPS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'memberships.not-found': 404,
+  'memberships.club-closed': 404,
   'memberships.conflict': 409,
   'memberships.override-open': 409,
   'memberships.override-ended': 409,

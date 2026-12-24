@@ -1,9 +1,10 @@
 import { Logger } from '@nestjs/common';
-import { err, ok, parseMinorUnits, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseMinorUnits } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { auditCode, CourierInvoiceAdded } from '../domain/audit';
 import type { CourierInvoice, CourierInvoiceMapping, KindWord } from '../domain/courier-invoice';
 import {
+  isCalendarDay,
   MAX_KIND_WORDS,
   parseInvoiceMapping,
   readInvoiceLines,
@@ -84,7 +85,7 @@ function parseHead(
     .toZonedDateTimeISO(deps.policy.timeZone(context.market))
     .toPlainDate()
     .toString();
-  if (!isDay(issuedOn) || issuedOn < '2000-01-01') {
+  if (!isCalendarDay(issuedOn) || issuedOn < '2000-01-01') {
     issues.push({ path: 'issuedOn', code: 'format' });
   } else if (issuedOn > today) issues.push({ path: 'issuedOn', code: 'future' });
 
@@ -95,15 +96,6 @@ function parseHead(
   if (issues.length > 0 || fleet === null || !digits.ok) return err(issues);
   const totalMinor = totalText.startsWith('-') ? -digits.value : digits.value;
   return ok({ fleet, number, issuedOn, totalMinor });
-}
-
-function isDay(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  try {
-    return Temporal.PlainDate.from(text, { overflow: 'reject' }).toString() === text;
-  } catch {
-    return false;
-  }
 }
 
 /** The mapping's words first, then the ones this layout knew that this file did not use. */
@@ -237,6 +229,11 @@ export async function addCourierInvoice(
         createdBy: actor.accountId,
         updatedAt: now,
         updatedBy: actor.accountId,
+        confirmedAt: null,
+        confirmedBy: null,
+        voidedAt: null,
+        voidedBy: null,
+        voidReason: null,
       };
       await deps.invoices.insert(
         market,
@@ -247,6 +244,9 @@ export async function addCourierInvoice(
           bookingId: booking?.id ?? null,
           sellerOrderId: booking?.sellerOrderId ?? null,
           decision: null,
+          decidedAt: null,
+          decidedBy: null,
+          fileKind: null,
         })),
       );
 

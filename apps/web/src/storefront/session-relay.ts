@@ -52,6 +52,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer's own store credit: balance, held and expiring soon ("You" hub PR 3). Read only;
     // the API takes the customer from the session and answers 404 while the wallet is off.
     'wallet/me',
+    // The buyer's own level in the buyer club (membership plan, PR 1.3). Read only; the API takes
+    // the buyer from the session and answers 404 while the club is off.
+    'memberships/me/club',
     // The buyer's own food preferences, kept only with consent (diet and allergen plan, DA5).
     'customers/me/food-preferences',
     // The customer's marketing email consent, for the switch in Settings.

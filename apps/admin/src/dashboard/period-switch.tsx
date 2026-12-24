@@ -228,6 +228,9 @@ export function PeriodSwitch({
   zone,
   fields,
   canExport,
+  hrefOf = selectionHref,
+  exportMenu,
+  belowTitle,
   children,
 }: {
   readonly title: string;
@@ -242,6 +245,12 @@ export function PeriodSwitch({
   readonly fields: readonly RangeField[];
   /** The session holds the three keys of the export. */
   readonly canExport: boolean;
+  /** The address of a selection; the home page's by default. */
+  readonly hrefOf?: (selection: KpiSelection) => string;
+  /** The page's own Export button, in place of the daily report's. */
+  readonly exportMenu?: ReactNode;
+  /** Between the title row and the pickers: the page's tabs. */
+  readonly belowTitle?: ReactNode;
   readonly children: ReactNode;
 }) {
   const router = useRouter();
@@ -281,7 +290,7 @@ export function PeriodSwitch({
     }
     start(() => {
       setShown('custom');
-      router.replace(selectionHref({ id: 'custom', ...range }), { scroll: false });
+      router.replace(hrefOf({ id: 'custom', ...range }), { scroll: false });
     });
   };
 
@@ -306,14 +315,16 @@ export function PeriodSwitch({
                 setProblems([]);
                 start(() => {
                   setShown(id);
-                  router.replace(selectionHref({ id }), { scroll: false });
+                  router.replace(hrefOf({ id }), { scroll: false });
                 });
               }}
             />
-            {canExport ? <ReportExport selection={selection} zone={zone} today={today} /> : null}
+            {exportMenu ??
+              (canExport ? <ReportExport selection={selection} zone={zone} today={today} /> : null)}
           </>
         }
       />
+      {belowTitle}
       {editing ? (
         <RangeForm
           {...range}

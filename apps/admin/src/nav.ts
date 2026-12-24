@@ -141,7 +141,8 @@ export const adminNav: NavConfig = {
       labelKey: 'nav.delivery-costs',
       href: '/delivery-costs',
       group: 'fulfilment',
-      anyOf: ['ordering.order.view'],
+      // The list of deliveries, or the report on its own.
+      anyOf: ['ordering.order.view', 'reporting.delivery-report.view'],
     },
     // The Transactions item goes between Shipments and Refunds when its page ships.
     {

@@ -8,6 +8,7 @@ import type {
   AdminKpis,
   KpiDelta,
   KpiResult,
+  DeliveryCostsKpis,
   MarketTargetKpis,
   SameDayShare,
 } from '../../src/dashboard/kpi-types.ts';
@@ -348,6 +349,61 @@ const phase2Thin: Partial<AdminKpis> = {
   ordersByState: { status: 'ok', kpis: { status: 'not-enough-data', paid: 3, minimum: 5 } },
   discountCost: { status: 'ok', kpis: { status: 'not-enough-data', orders: 2, minimum: 5 } },
 };
+// The reviews and delivery costs row (delivery cost report, PR 2.2).
+const deliveryKpis: DeliveryCostsKpis = {
+  deliveries: 412,
+  result: aud(-114850),
+  previousResult: aud(-87400),
+  previousDeliveries: 385,
+  buyersPaid: aud(364350),
+  courierCost: aud(479200),
+  freeDelivery: aud(144150),
+  freeDeliveries: 137,
+  averageCost: aud(1163),
+  notInResult: { waiting: 14, unknown: 3, notRecorded: 0, notCounted: 5 },
+  history: { finished: true, completeFrom: null },
+  costsToCheck: { status: 'ok', count: 2 },
+};
+const none = { waiting: 0, unknown: 0, notRecorded: 0, notCounted: 0 };
+const lastRow: Partial<AdminKpis> = {
+  reviews: {
+    status: 'ok',
+    period: {
+      current: { from: day(29), to: day(0) },
+      previous: { from: day(59), to: day(30) },
+    },
+    kpis: {
+      status: 'available',
+      reviews: 148,
+      reviewsChange: ok,
+      averageTimes100: 433,
+      averageChangeTimes100: ok,
+      histogram: [5, 7, 14, 34, 88],
+      lowStarShareBp: 811,
+      lowStarShareChange: down,
+    },
+  },
+  deliveryCosts: { status: 'ok', kpis: deliveryKpis },
+};
+const deliveryOf = (parts: Partial<DeliveryCostsKpis>): Partial<AdminKpis> => ({
+  deliveryCosts: { status: 'ok', kpis: { ...deliveryKpis, ...parts } },
+});
+/** The states of the delivery costs card (`?s=dc-…`). */
+const deliveryStates: Record<string, Partial<AdminKpis>> = {
+  'dc-empty': deliveryOf({
+    deliveries: 0,
+    averageCost: null,
+    notInResult: none,
+    costsToCheck: { status: 'ok', count: 0 },
+  }),
+  'dc-history': deliveryOf({
+    previousDeliveries: 0,
+    history: { finished: false, completeFrom: day(10) },
+    costsToCheck: { status: 'error' },
+  }),
+  'dc-failed': { deliveryCosts: { status: 'error' } },
+  'dc-alone': { reviews: null },
+};
 const phase2Failed: Partial<AdminKpis> = {
   marketTarget: { status: 'error' },
   shoppingFunnel: { status: 'error' },
@@ -371,6 +427,7 @@ const base: AdminKpis = {
   topCategories,
   health,
   ...phase2,
+  ...lastRow,
 };
 const empty: AdminKpis = {
   ...base,
@@ -448,17 +505,19 @@ const partial: AdminKpis = {
   },
 };
 const picked =
-  scenario === 'p2-thin'
-    ? { ...base, ...phase2Thin }
-    : scenario === 'p2-failed'
-      ? { ...base, ...phase2Failed }
-      : scenario === 'empty'
-        ? empty
-        : scenario === 'sparse'
-          ? sparse
-          : scenario === 'partial'
-            ? partial
-            : base;
+  scenario in deliveryStates
+    ? { ...base, ...deliveryStates[scenario] }
+    : scenario === 'p2-thin'
+      ? { ...base, ...phase2Thin }
+      : scenario === 'p2-failed'
+        ? { ...base, ...phase2Failed }
+        : scenario === 'empty'
+          ? empty
+          : scenario === 'sparse'
+            ? sparse
+            : scenario === 'partial'
+              ? partial
+              : base;
 const kpis: KpiResult =
   selection.id === 'custom' &&
   validateRange({ from: selection.from, to: selection.to, today: '2026-11-23' }).length > 0
@@ -547,6 +606,8 @@ createRoot(document.getElementById('root')!).render(
           'settings.monthly-revenue-target.view',
           'settings.monthly-revenue-target.manage',
           'promotions.promotion.manage',
+          'reviews.settings.view',
+          'reporting.delivery-report.view',
         ]}
         csrfToken="shots"
         kpis={kpis}

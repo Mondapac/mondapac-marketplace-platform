@@ -193,7 +193,8 @@
       "settings": "Settings",
       "stores": "My stores",
       "reviews": "Reviews",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "club": "Mondapac Club"
     },
     "log-out": "Log out",
     "back": {
@@ -213,7 +214,8 @@
       "stores": "My stores",
       "notifications": "Notifications",
       "credit": "Store credit",
-      "food": "Food preferences"
+      "food": "Food preferences",
+      "club": "Mondapac Club"
     },
     "auth": {
       "log-in": "Log in",
@@ -759,7 +761,8 @@
         "stores": "My stores",
         "help": "Help",
         "credit": "Credit {amount}",
-        "credit-plain": "Store credit"
+        "credit-plain": "Store credit",
+        "club": "Mondapac Club"
       },
       "in-progress-count": "{count, plural, one {# delivery or pickup in progress} other {# deliveries and pickups in progress}}",
       "previous": "Previous: {section}",
@@ -803,6 +806,56 @@
         "title": "Stores you follow",
         "all": "See all stores",
         "loading": "Loading the stores you follow"
+      }
+    },
+    "club": {
+      "name": "Mondapac Club",
+      "your-level": "Your level:",
+      "level": "Your level",
+      "checking": "Checking your club benefits…",
+      "unknown": "We could not check your club benefits.",
+      "retry": "Try again",
+      "see-benefits": "See my benefits",
+      "progress": "Your progress",
+      "progress-text": "{have} of {need}",
+      "point": "{plan} {amount}",
+      "more-spend": "{amount} more",
+      "more-orders": "{count, plural, one {# more order} other {# more orders}}",
+      "more-orders-from": "{count, plural, one {# more order} other {# more orders}} of {amount} or more",
+      "or": "or {what}",
+      "to-reach": "{what} to reach {plan}",
+      "keep-by": "{what} by {day} to keep {plan}",
+      "now": "You are {plan} now.",
+      "brings-back": "Get {plan} back with {what}",
+      "on": "You are {plan}",
+      "on-until": "You are {plan} until {day}",
+      "keeps-it": "Keep it with {what}",
+      "kept": "You have done enough to keep it.",
+      "first-order": "Your first delivered order starts your progress",
+      "next-order": "Your next delivered order starts your progress",
+      "orders": "{count, plural, one {# order} other {# orders}}",
+      "counted-days": "{have} in the last {count, plural, one {day} other {# days}}.",
+      "counted": "{have} counted so far.",
+      "kept-until": "Your {plan} level is kept until {day}.",
+      "benefits": {
+        "title": "Your benefits",
+        "free-delivery": "Free delivery from each seller",
+        "over": "over {amount}",
+        "any-amount": "for any amount",
+        "free-per-month": "{count, plural, one {Up to # free delivery a month} other {Up to # free deliveries a month}}",
+        "delivery-below": "Delivery below that",
+        "delivery": "Delivery",
+        "off": "{percent} off",
+        "member-day": "Member day, {days}",
+        "credit": "{percent} credit",
+        "credit-per-order": "Up to {amount} an order"
+      },
+      "rules": {
+        "title": "How your level is counted",
+        "what": "We count what you pay for items, after discounts, once they are delivered or collected. Delivery fees do not count.",
+        "order-from": "An order adds to your number of orders from {amount}.",
+        "refund": "A refund is taken off your progress. A mistake by a seller or the delivery never takes away a level you already have.",
+        "end": "When a level ends, we look at the {count, plural, one {last day} other {last # days}} again and your level stays, goes up or goes down."
       }
     }
   },
@@ -2489,7 +2542,8 @@
       "offline": "You are offline. Pages you opened on {store} before still work.",
       "unavailable-product": "{name} is no longer sold on {store}. See similar products from local sellers.",
       "closed-store": "{name} is not taking orders on {store} right now.",
-      "account-stores": "The stores you follow on {store}."
+      "account-stores": "The stores you follow on {store}.",
+      "account-club": "Your level in the club of {store}: what it gives you and how to reach the next one."
     }
   },
   "areas": {
@@ -2788,6 +2842,9 @@
     "starts": "Everyone starts on this plan.",
     "starts-short": "Everyone starts here",
     "no-price": "No price published yet",
+    "no-payment": "Earned, not bought",
+    "for-everyone": "Everyone",
+    "stay-same": "The same again",
     "start": {
       "buyer": "Create account",
       "seller": "Start selling"
@@ -2798,6 +2855,33 @@
       "pass": "for {months, plural, one {# month} other {# months}}",
       "fee": "{months, plural, one {a month} other {every # months}}",
       "trial": "First {days, plural, one {# day} other {# days}} free"
+    },
+    "when": {
+      "audience": {
+        "one": "Only for you if you have",
+        "any": "Only for you if you have any one of these",
+        "all": "Only for you if you have all of these"
+      },
+      "entry": {
+        "one": "Reach it with",
+        "any": "Reach it with any one of these",
+        "all": "Reach it with all of these"
+      },
+      "entry-or": {
+        "one": "Or reach it without paying, with",
+        "any": "Or reach it without paying, with any one of these",
+        "all": "Or reach it without paying, with all of these"
+      },
+      "stay": {
+        "one": "Keep it with",
+        "any": "Keep it with any one of these",
+        "all": "Keep it with all of these"
+      }
+    },
+    "condition": {
+      "spend": "{amount} spent in {days, plural, one {# day} other {# days}}",
+      "orders": "{count, plural, one {# order} other {# orders}} in {days, plural, one {# day} other {# days}}",
+      "orders-from": "{count, plural, one {# order} other {# orders}} in {days, plural, one {# day} other {# days}}, each {amount} or more"
     },
     "line": {
       "commission": "{rate} commission",
@@ -2820,6 +2904,9 @@
     "not-included": "Not included",
     "row": {
       "price": "Price",
+      "audience": "Who it is for",
+      "entry": "How to reach it",
+      "stay": "How to keep it",
       "commission": "Commission",
       "messages": "Assistant messages a month",
       "files": "Files a month for the assistant",

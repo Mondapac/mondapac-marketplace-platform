@@ -144,8 +144,10 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   condition names (a customer group, an area) are not looked up: every such condition is still
   `planned`. The PR that makes one work must add the check.
 - **Members** keep the version they hold to the end of its period; the default plan and sellers always
-  have the live version. `applyNowToMembers` gives members of older versions the new one at once, only
-  when it is worse than none that is held (`applies_to_members`).
+  have the live version. `applyNowToMembers` moves members of older versions to the new one at once
+  (`applies_to_members`). It is refused when the new version is worse in anything than a version that
+  a member still holds. A rejected review does not take the better version from them before their
+  period ends.
 - **Notice.** A change that is worse for members of a program that is on starts at least 30 calendar
   days ahead in the program's zone, when the plan is the default or has members. An unknown change
   counts as worse and as better. Nothing tells the members yet (FE-20261224-membership-change-notices).
@@ -166,6 +168,10 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   reason.
 - Limits that must fall at once for everyone (the AI spend of a Market) are not in a version: they are
   the caps of Settings › AI, enforced by the AI gateway.
+
+- **Deploy** the API and the admin panel of PR 0.4 together: the API no longer has `POST
+  plans/:plan/entitlements/:key`, which the older Settings page calls. Until both are out, a save on
+  that page fails and changes nothing.
 
 ## Members and what an admin does to them (membership plan v5.2 section 14, build PR 1.2)
 
@@ -239,14 +245,17 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   purpose: a page is prepared before its program opens. No price, value or date is in it. None
   of the three carries a member count. Off, retired, another Market or a fault: null.
 - `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
-  when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
-  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
-  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
-  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
-  `FE-20261224-plan-conditions-in-words`.
-- A benefit is public only when it works: today the two entitlement keys. When the library has states,
-  replace the key check with `state = available`. The daily AI spend cap of a seller is never
-  answered.
+  when it has no name in the asked or the Market's language (ADR-0057), or when one of its audience,
+  entry or stay conditions cannot be told: the library has it as `planned` or no longer reads its
+  value, or it names records of another module by id (a customer group).
+- A condition is answered as `{ key, value }` with its live numbers, in groups of `any` and `all`. The
+  site writes the sentence (`plans.condition.*` in `apps/web/messages/en.json`, one per key), so it is
+  translated with the rest of the site. **The PR that makes a condition `available` adds its sentence
+  and its case in `apps/web/src/storefront/plan-source.ts`**; without them the plan module says it did
+  not load, so a card never leaves a condition out.
+- A benefit is public only when the library has it as `available`, by the fields of its piece. The
+  daily AI spend cap of a seller is never answered. A new benefit with a field of our own must be
+  narrowed in `publicBenefit`, as the two of today are.
 - A plan without an offer is not the same as a free plan: the buyer site never writes "Free" from an
   empty `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as
   soon as the page is published.
@@ -289,6 +298,35 @@ Counts from the first real order, whether or not the club is on. The condition e
   the buyer's rows. An event or a walk that runs meanwhile looks at the account before and after its
   write, so it cannot bring them back.
 
+## The buyer's own club card (membership plan v5.2 section 9, build PR 1.3)
+
+`GET memberships/me/club` (use case `memberships.view-own-club`, rule `own-resources`) answers the
+signed-in buyer's own card. The account comes only from the session: the route takes no id.
+
+- 200 `{ state: 'known', club }`: the level, its last day, what is missing for the next level and to
+  keep this one, the benefits, and the higher level the buyer was on in the last 30 days.
+- 200 `{ state: 'unknown', club: null }`: a club is on but the level could not be worked out. It is
+  never a level, and never Bronze.
+- 404 `memberships.club-closed`: no club is on for this buyer, or it is paused for them. All look
+  the same.
+- 503 `memberships.unavailable`: not even that could be read.
+
+The card and its progress come from one read of the member, so its parts always agree. Only spend and
+orders are answered with numbers; any other condition is `other`, with nothing of what it asks. A next
+level that is by invitation is left out. Amounts are minor-unit strings.
+
+On the buyer site (`apps/web/src/account/club`):
+
+- `useClub()` reads the card once a minute at most for the menu, the account home and the page.
+- `ClubCard` draws a `Club` and needs no account page around it, so the plan pages can use it.
+- The menu entry, the shortcut, the badge in the account panel and the card on the account home are
+  there only for `ok` and `unknown`. A failed read shows nothing on the home.
+- `/account/club` answers a real HTTP 404 while the club is off. The route is outside
+  `app/account/(member)`: that layout draws nothing on the server before the session is read, so a
+  `notFound()` below it answers 200.
+- The words name no level in code: the name, colour and numbers come from the plan's live version. A
+  condition or benefit without words is left out. There is no countdown and no invented number.
+
 ## Deferred
 
 - FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
@@ -309,6 +347,11 @@ Counts from the first real order, whether or not the club is on. The condition e
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.
 - FE-20261224-club-counting-batch-account-check: one read for the accounts of a page, and a warning for
   orders without a recorded amount (today only a count in the job's log).
+- FE-20261224-club-page-counted-orders: which orders were counted, on the club page.
+- FE-20261224-club-page-savings: what the club saved the buyer this year.
+- FE-20261224-club-page-pass-and-coupons: the pass and its coupons on the club page (phase 3).
+- FE-20261224-club-card-free-deliveries-left: free deliveries left this month (phase 2).
+- FE-20261224-club-card-home-space: the card moves the account home when it loads.
 - FE-20261224-membership-pause-buyer-notice: tell a buyer that the club was paused or resumed.
 - FE-20261224-membership-members-sort-by-name-and-level: sort the Members list by name and level.
 - FE-20261224-membership-members-select-all-matching: move every member a filter matches, past 100.

@@ -31,6 +31,12 @@ export interface LineAreaChartProps {
   readonly points: readonly ChartPoint[];
   /** The previous period, same length and order; drawn dashed. */
   readonly compare?: readonly ChartPoint[];
+  /**
+   * What `compare` is. `previous` (default): the same measure of an earlier period, drawn thin and
+   * grey. `measure`: a second measure of the same days (cost beside income), drawn in its own colour
+   * with the gap between the two lines shaded; the tooltip and the live text then name both.
+   */
+  readonly compareAs?: 'previous' | 'measure';
   readonly seriesLabel: string;
   readonly compareLabel?: string;
   /** Formats a value for the tooltip and the table ("A$1,204"). */
@@ -69,6 +75,7 @@ export function LineAreaChart({
   title,
   points,
   compare,
+  compareAs = 'previous',
   seriesLabel,
   compareLabel,
   formatValue,
@@ -152,6 +159,8 @@ export function LineAreaChart({
   const shown = active === null ? undefined : cur[active];
   const shownLink = active === null ? null : linkOf(points[active]);
   const step = n <= 1 ? plotW : plotW / (n - 1);
+  const measure = compareAs === 'measure';
+  const compareStroke = measure ? 'stroke-chart-cat-5' : 'stroke-chart-compare';
   const shownCompare = active === null ? undefined : cmp?.[active];
   const xLabels = labelIndexes(n, Math.max(2, Math.floor(plotW / 72)));
 
@@ -165,7 +174,7 @@ export function LineAreaChart({
           </li>
           {compare === undefined || compareLabel === undefined ? null : (
             <li className="flex items-center gap-2">
-              <svg aria-hidden="true" width="20" height="2" className="stroke-chart-compare">
+              <svg aria-hidden="true" width="20" height="2" className={compareStroke}>
                 <line x1="0" y1="1" x2="20" y2="1" strokeWidth="2" strokeDasharray="4 3" />
               </svg>
               {compareLabel}
@@ -288,13 +297,26 @@ export function LineAreaChart({
                   opacity={0.5}
                 />
               ) : null}
+              {measure && cmp !== undefined && cmp.length === n && n > 1 ? (
+                // The gap between the two measures: down one line and back along the other.
+                <path
+                  data-chart-gap=""
+                  d={`${path(cur)} ${cmp
+                    .map((p, i) => `L${x(i).toFixed(1)},${y(p.value).toFixed(1)}`)
+                    .reverse()
+                    .join(' ')} Z`}
+                  className="fill-chart-cat-5"
+                  opacity={0.15}
+                />
+              ) : null}
               {compare === undefined ? null : (
                 <path
                   d={path(cmp ?? [])}
                   fill="none"
-                  strokeWidth={1.5}
+                  strokeWidth={measure ? 2 : 1.5}
                   strokeDasharray="5 4"
-                  className="stroke-chart-compare"
+                  strokeLinejoin="round"
+                  className={compareStroke}
                 />
               )}
               <path
@@ -304,6 +326,9 @@ export function LineAreaChart({
                 strokeLinejoin="round"
                 className="stroke-chart-series"
               />
+              {n === 1 && measure && cmp?.[0] !== undefined ? (
+                <circle cx={x(0)} cy={y(cmp[0].value)} r={3} className="fill-chart-cat-5" />
+              ) : null}
               {n === 1 && cur[0] !== undefined ? (
                 <circle cx={x(0)} cy={y(cur[0].value)} r={3} className="fill-chart-series" />
               ) : null}
@@ -346,6 +371,14 @@ export function LineAreaChart({
                     y2={y(0)}
                     className="stroke-chart-axis"
                   />
+                  {measure && shownCompare !== undefined ? (
+                    <circle
+                      cx={x(active)}
+                      cy={y(shownCompare.value)}
+                      r={4}
+                      className="fill-chart-cat-5"
+                    />
+                  ) : null}
                   <circle cx={x(active)} cy={y(shown.value)} r={4} className="fill-chart-series" />
                 </g>
               )}
@@ -353,7 +386,7 @@ export function LineAreaChart({
             <div role="status" className="sr-only">
               {shown === undefined
                 ? ''
-                : `${shown.label}: ${formatValue(shown.value)}${
+                : `${shown.label}: ${measure ? `${seriesLabel}: ` : ''}${formatValue(shown.value)}${
                     shownCompare === undefined || compareLabel === undefined
                       ? ''
                       : `, ${compareLabel}: ${formatValue(shownCompare.value)}`
@@ -369,9 +402,12 @@ export function LineAreaChart({
                 }}
               >
                 <div className="text-chart-tooltip-muted">{shown.label}</div>
-                <div className="font-semibold">{formatValue(shown.value)}</div>
+                <div className={measure ? 'whitespace-nowrap' : 'font-semibold'}>
+                  {measure ? `${seriesLabel}: ` : ''}
+                  {formatValue(shown.value)}
+                </div>
                 {shownCompare === undefined || compareLabel === undefined ? null : (
-                  <div className="text-chart-tooltip-muted">
+                  <div className={measure ? 'whitespace-nowrap' : 'text-chart-tooltip-muted'}>
                     {compareLabel}: {formatValue(shownCompare.value)}
                   </div>
                 )}

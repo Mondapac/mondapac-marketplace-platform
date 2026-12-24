@@ -377,7 +377,11 @@ export {
   type RangeField,
 } from './dashboard/report-range.ts';
 export { RangeForm, type RangeFormLabels } from './dashboard/range-form.tsx';
-export { ReportExportMenu, type ReportExportLabels } from './dashboard/report-export-menu.tsx';
+export {
+  ReportExportMenu,
+  type ReportExportFile,
+  type ReportExportLabels,
+} from './dashboard/report-export-menu.tsx';
 export {
   downloadReport,
   ReportDownloadError,

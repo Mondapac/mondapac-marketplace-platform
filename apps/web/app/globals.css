@@ -54,6 +54,13 @@
   --sf-ok-ink: #1b5e20;
   --sf-info-soft: #e0eef5;
   --sf-info-ink: #124a66;
+  /* The metals of the club's levels: the same in every palette. */
+  --sf-bronze-soft: #f6e5d6;
+  --sf-bronze-ink: #6b3a12;
+  --sf-silver-soft: #e4e9ee;
+  --sf-silver-ink: #35424e;
+  --sf-gold-soft: #fbecb8;
+  --sf-gold-ink: #5a4200;
   --sf-scrim: rgb(20 33 31 / 0.5);
   /* Slider: the scrim that keeps the text readable over any image (tone light: light text on a dark
      scrim; tone dark: dark text on a light scrim). Strong behind the text, clear at the far side. */
@@ -9640,6 +9647,130 @@ button.login {
   justify-self: start;
   min-height: 44px;
 }
+/* Mondapac Club (membership plan section 9): the card of the account home and its own page. */
+.club-badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-surface);
+  color: var(--sf-ink);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.club-badge.brand {
+  background: var(--sf-mist);
+}
+.club-badge.bronze {
+  background: var(--sf-bronze-soft);
+  color: var(--sf-bronze-ink);
+}
+.club-badge.silver {
+  background: var(--sf-silver-soft);
+  color: var(--sf-silver-ink);
+}
+.club-badge.gold {
+  background: var(--sf-gold-soft);
+  color: var(--sf-gold-ink);
+}
+.adn .club-badge {
+  margin-top: 4px;
+}
+.club-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.club-card:focus {
+  outline: none;
+}
+.club-card > .btn {
+  justify-self: start;
+  min-height: 44px;
+}
+.ac-card p.club-say,
+.ac-card p.club-note {
+  text-align: start;
+  hyphens: manual;
+}
+.club-say {
+  display: grid;
+  gap: 2px;
+}
+.club-say b {
+  font-size: calc(17px * var(--fs));
+  line-height: calc(24px * var(--fs));
+}
+.club-say span,
+.club-note {
+  color: var(--sf-slate);
+}
+.club-way {
+  display: grid;
+  gap: 6px;
+}
+.club-bar {
+  position: relative;
+  height: 8px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-line);
+}
+.club-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sf-teal);
+}
+.club-bar b {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 14px;
+  background: var(--sf-slate);
+}
+.club-scale {
+  display: flex;
+  gap: 8px;
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+  line-height: calc(18px * var(--fs));
+}
+.club-scale > :last-child {
+  text-align: end;
+}
+.club-benefits {
+  display: grid;
+  margin: 0;
+}
+.club-benefits > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--sf-line);
+}
+.club-benefits dd {
+  flex: none;
+  display: grid;
+  max-width: 60%;
+  margin: 0;
+  text-align: end;
+}
+.club-benefits small {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.club-rules {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-inline-start: 20px;
+}
 /* You hub, PR 2: one line for a card's item count and total; status lines take two lines' room so
    the progress bars line up across cards (Reza, PR 1 review). */
 .you-keep {
@@ -16553,6 +16684,17 @@ button.login {
 .plan-note {
   color: var(--sf-slate);
   font-size: calc(14px * var(--fs));
+}
+.plan-when p {
+  margin: 0;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+}
+.plan-when ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-inline-start: 18px;
 }
 .plan-benefits {
   display: grid;

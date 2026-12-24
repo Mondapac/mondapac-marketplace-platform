@@ -12,6 +12,15 @@ order placed before quotes were kept and an unpaid order have none). A super lis
 tabs, search, filters, sorts, paging by the Market's List paging setting, CSV/XLSX export and saved
 filters (list key `admin.ordering.delivery-costs`, shareable, generic lists routes).
 
+Since 2026-12-24 this list is the **Deliveries** tab of `/delivery-costs`; the other tab is **Report**
+(docs/modules/reporting/notes.md, "Delivery cost report: the Report tab"). Which one an address opens:
+
+- `?tab=report`, with `period=today|7d|30d|month` or `period=custom&from=&to=`: the report.
+- `?tab=deliveries`, any tab of the list (`?tab=cost-over-cap`) or `?sellerId=`: the list, so links
+  made before the report lead to the same rows.
+- Nothing, or a tab nobody knows: the report for who holds `reporting.delivery-report.view`, else the
+  list. With one of the two keys there is no tab row and only that view, whatever the address says.
+
 - **Ordering's side** (`ordering.seller_orders` over the paid-at partial index, and the page's rows of
   `ordering.refunds`): the fleet
   quoted, the fleet's price (`delivery_quote_amount`), the platform's margin

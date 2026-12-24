@@ -79,6 +79,33 @@ describe('PeriodSwitch', () => {
     });
   });
 
+  it('takes a page of its own: its address, its Export and its tabs under the title', () => {
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <PeriodSwitch
+          title="Delivery costs"
+          label="Period"
+          options={options}
+          selection={{ id: '30d' }}
+          today={TODAY}
+          zone="Australia/Brisbane"
+          fields={[]}
+          canExport
+          hrefOf={(selection) => `/report?p=${selection.id}`}
+          exportMenu={<button type="button">Own export</button>}
+          belowTitle={<nav aria-label="Pages" />}
+        >
+          <p>figures</p>
+        </PeriodSwitch>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'month' }));
+    expect(replace).toHaveBeenCalledWith('/report?p=month', { scroll: false });
+    expect(screen.getByRole('button', { name: 'Own export' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
+    expect(screen.getByRole('navigation', { name: 'Pages' })).toBeTruthy();
+  });
+
   it('shows the pickers filled for a range already in the address', () => {
     shown({ id: 'custom', from: '2026-10-01', to: '2026-10-31' });
     expect(screen.getByLabelText<HTMLInputElement>('From').value).toBe('2026-10-01');

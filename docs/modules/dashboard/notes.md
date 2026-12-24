@@ -402,7 +402,16 @@ reporting's `marketplaceDeliveryCosts`, the totals of the delivery cost report f
 deliveries are still being added). `costsToCheck` is the row "Higher courier costs to check": the open
 deliveries whose replacement courier costs more than the cap, from ordering's `costOverCap` (the Cost
 over cap tab of the Delivery costs list), as they stand now whatever the period; null without
-`ordering.order.view`, and `error` on its own when only it fails. The card is PR 2.2.
+`ordering.order.view`, and `error` on its own when only it fails.
+
+The card (PR 2.2, `apps/admin/src/dashboard/delivery-costs-card.tsx`) sits beside Reviews and follows
+the dashboard's period; a session with only this key also gets the dashboard's KPI read. It shows the
+result with the period before in the same line of words (an amount, not a percentage: the result can
+change sign), Buyers paid, Courier cost, Free delivery, the average and the costs to check. What is
+not in the amounts is said in words ("Not in the result: 14 waiting for a courier"), without
+`notCounted`, which were never deliveries. The note that older deliveries are still being added shows
+only while the period, or the one before it, starts before `completeFrom`. No delivery with a known
+cost: no figure, and a link to the last 30 days.
 
 ### Monthly target and seller goal, with the month-end forecast (dashboards v2, phase 2)
 
@@ -512,6 +521,8 @@ the list's constants), drops any other value and a backwards range, and encodes 
 | Revenue chart, GMV and Orders measures: a day (pointer column, Enter on the focused chart, table row) | `/orders?from=<day>&to=<day>` |
 | Revenue chart action "View orders" | `/orders?from=&to=` |
 | Work queue: Failed customer payments | `/orders?status=cancelled` |
+| Delivery costs: "View report" | `/delivery-costs?tab=report&period=<preset>`, or `period=custom&from=&to=` (the Report tab, PR 2.1; `deliveryReportHref` in `kpi-range.ts`) |
+| Delivery costs: Higher courier costs to check (above 0) | `/delivery-costs?tab=cost-over-cap` |
 
 How it is built: `ShareBar` (packages/ui) takes `href` and `linkLabel` per part; a linked legend
 row is an `<a>` with the same grid, so the layout does not move. `LineAreaChart` takes `href` and

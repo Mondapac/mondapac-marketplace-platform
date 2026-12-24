@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-club-page-pass-and-coupons",
+  "area": "users",
+  "title": "Gold Pass و کوپن‌ها در صفحهٔ باشگاه",
+  "desc": "نمایش پاس، تاریخ پایان آن و کوپن‌های باقی‌مانده در کارت باشگاه و صفحهٔ /account/club.",
+  "src": "docs/modules/memberships/notes.md (بخش The buyer's own club card)، طرح عضویت نسخهٔ ۵.۲ بخش ۹",
+  "date": "2026-12-24",
+  "trig": "فاز ۳ طرح عضویت که پاس را می‌سازد",
+  "prio": "پایین",
+  "status": "موکول"
+}
