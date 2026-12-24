@@ -63,6 +63,12 @@ const EDGE = 8;
 /** Below this viewport width the list is a bottom sheet. */
 const SHEET_QUERY = '(max-width: 639px)';
 
+export interface SearchSelectFixed {
+  /** The heading over them. */
+  readonly label: string;
+  readonly options: readonly SearchSelectOption[];
+}
+
 interface BaseProps {
   readonly label: string;
   /** Keep the label for screen readers only: a heading next to the field already says it. */
@@ -90,6 +96,11 @@ interface BaseProps {
    * the list opens. The options are then not filtered here.
    */
   readonly onSearch?: (query: string) => void;
+  /**
+   * Choices of another kind than the options ("No brand typed" among brands): under a heading of
+   * their own at the foot of the list, always in view and never filtered by the typed text.
+   */
+  readonly fixed?: SearchSelectFixed | undefined;
   /** Show the search box whatever the option count: for lists that grow. */
   readonly alwaysSearch?: boolean;
   readonly searchThreshold?: number;
@@ -150,6 +161,7 @@ export function SearchSelect(props: SearchSelectProps) {
     loadError,
     onRetry,
     onSearch,
+    fixed,
     alwaysSearch = false,
     searchThreshold = SEARCH_THRESHOLD,
     name,
@@ -182,7 +194,8 @@ export function SearchSelect(props: SearchSelectProps) {
   const box = useRef<HTMLDivElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   // Inside a modal `<dialog>` (top layer, rest of the page inert) the list must be a child of
-  // that dialog, or it opens behind it where it cannot be seen or clicked.
+  // that dialog, or it opens behind it where it cannot be seen or clicked. In a `Popover` it is a
+  // child of the panel, or a press in the list would count as one outside and close the panel.
   const [host, setHost] = useState<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const server = onSearch !== undefined;
@@ -199,6 +212,12 @@ export function SearchSelect(props: SearchSelectProps) {
     return multiple && !keepOrder ? pickedFirst(shown, picked) : shown;
     // `picked` is derived from props.value; the rows follow it.
   }, [options, query, server, multiple, keepOrder, props.value]);
+
+  // The keyboard goes through the found rows, then the fixed ones.
+  const reachable = useMemo(
+    () => (fixed === undefined ? rows : [...rows, ...fixed.options]),
+    [rows, fixed],
+  );
 
   const clearRow = !props.multiple && props.clearLabel !== undefined && props.value !== null;
   const atCap = props.multiple && !canPickMore(picked, max);
@@ -229,7 +248,8 @@ export function SearchSelect(props: SearchSelectProps) {
   // The first enabled row is active while the user types; the chosen row when the list opens.
   useEffect(() => {
     if (!open) return;
-    const chosen = rows.findIndex((row) => picked.some((p) => p.value === row.value));
+    // A fixed row is never active by itself: Enter after a text nobody has must not pick it.
+    const chosen = reachable.findIndex((row) => picked.some((p) => p.value === row.value));
     setActive(query === '' && chosen >= 0 && !multiple ? chosen : edgeActive(rows, 'first'));
   }, [open, query, rows.length]);
 
@@ -238,7 +258,7 @@ export function SearchSelect(props: SearchSelectProps) {
       setPlace(null);
       return undefined;
     }
-    setHost(trigger.current?.closest('dialog') ?? null);
+    setHost(trigger.current?.closest<HTMLElement>('dialog, [data-list-host]') ?? null);
     const place = () => {
       const phone = window.matchMedia(SHEET_QUERY).matches;
       setSheet(phone);
@@ -309,22 +329,22 @@ export function SearchSelect(props: SearchSelectProps) {
     }
     switch (event.key) {
       case 'ArrowDown':
-        setActive(moveActive(rows, active, 1));
+        setActive(moveActive(reachable, active, 1));
         break;
       case 'ArrowUp':
-        setActive(moveActive(rows, active, -1));
+        setActive(moveActive(reachable, active, -1));
         break;
       case 'Home':
         if (searchable) return; // the search box keeps Home and End for its caret
-        setActive(edgeActive(rows, 'first'));
+        setActive(edgeActive(reachable, 'first'));
         break;
       case 'End':
         if (searchable) return;
-        setActive(edgeActive(rows, 'last'));
+        setActive(edgeActive(reachable, 'last'));
         break;
       case 'Enter': {
         const stale = server && optionsFor !== undefined && optionsFor !== query.trim();
-        const row = stale ? undefined : rows[active];
+        const row = stale && active < rows.length ? undefined : reachable[active];
         if (row !== undefined) choose(row);
         break;
       }
@@ -366,6 +386,43 @@ export function SearchSelect(props: SearchSelectProps) {
   const detail = !props.multiple && props.detailed === true ? props.value : null;
   const activeId = open && active >= 0 ? `${id}-opt-${active}` : undefined;
 
+  const optionRow = (row: SearchSelectOption, index: number): ReactNode => {
+    const selected = picked.some((p) => p.value === row.value);
+    const blocked = row.disabled === true || (atCap && !selected);
+    return (
+      <div
+        key={row.value}
+        id={`${id}-opt-${index}`}
+        role="option"
+        aria-selected={selected}
+        aria-disabled={blocked || undefined}
+        aria-describedby={atCap && !selected ? capId : undefined}
+        onMouseDown={(event) => event.preventDefault()}
+        onMouseMove={() => {
+          if (!blocked && active !== index) setActive(index);
+        }}
+        onClick={() => {
+          if (!blocked) choose(row);
+        }}
+        className={[
+          'flex min-h-(--mp-size-control) cursor-pointer items-center gap-2 px-4 py-2 text-start text-sm',
+          blocked ? 'cursor-not-allowed text-fg-muted' : 'text-fg',
+          index === active ? 'bg-muted' : '',
+        ].join(' ')}
+      >
+        {row.image === undefined ? null : <ListThumb src={row.image} fit={row.imageFit} />}
+        <span className="min-w-0 flex-1">
+          <span className={`block ${selected ? 'font-medium' : ''}`}>{row.label}</span>
+          {row.description === undefined ? null : (
+            <span className="block text-xs text-fg-muted">{row.description}</span>
+          )}
+        </span>
+        {row.note === undefined ? null : <Badge tone="attention">{row.note}</Badge>}
+        {selected ? <Icon name="check" className="text-link" /> : null}
+      </div>
+    );
+  };
+
   const body: ReactNode = (
     <>
       {searchable ? (
@@ -396,76 +453,55 @@ export function SearchSelect(props: SearchSelectProps) {
         role="listbox"
         aria-label={label}
         aria-multiselectable={multiple || undefined}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1"
+        className="flex min-h-0 flex-1 flex-col"
       >
-        {clearRow ? (
+        <div role="presentation" className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
+          {clearRow ? (
+            <div
+              role="option"
+              aria-selected={false}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                if (!props.multiple) props.onChange(null);
+                close(true);
+              }}
+              className="flex min-h-(--mp-size-control) cursor-pointer items-center px-4 text-sm text-fg-muted hover:bg-muted"
+            >
+              {props.multiple ? null : props.clearLabel}
+            </div>
+          ) : null}
+          {loading ? (
+            <p role="status" className="px-4 py-3 text-sm text-fg-muted">
+              {labels.loading}
+            </p>
+          ) : loadError !== undefined ? (
+            <div role="alert" className="flex flex-col items-start gap-2 px-4 py-3 text-sm">
+              <span className="text-critical-fg">{loadError}</span>
+              {onRetry === undefined ? null : (
+                <button type="button" onClick={onRetry} className="text-link underline">
+                  {labels.retry}
+                </button>
+              )}
+            </div>
+          ) : rows.length === 0 ? (
+            <p role="status" className="px-4 py-3 text-sm text-fg-muted">
+              {query.trim() === '' && labels.empty !== undefined ? labels.empty : labels.noResults}
+            </p>
+          ) : (
+            rows.map(optionRow)
+          )}
+        </div>
+        {fixed === undefined ? null : (
           <div
-            role="option"
-            aria-selected={false}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              if (!props.multiple) props.onChange(null);
-              close(true);
-            }}
-            className="flex min-h-(--mp-size-control) cursor-pointer items-center px-4 text-sm text-fg-muted hover:bg-muted"
+            role="group"
+            aria-labelledby={`${id}-fixed`}
+            className="shrink-0 border-t border-line py-1"
           >
-            {props.multiple ? null : props.clearLabel}
+            <p id={`${id}-fixed`} className="m-0 px-4 pt-2 pb-1 text-xs font-medium text-fg-muted">
+              {fixed.label}
+            </p>
+            {fixed.options.map((row, index) => optionRow(row, rows.length + index))}
           </div>
-        ) : null}
-        {loading ? (
-          <p role="status" className="px-4 py-3 text-sm text-fg-muted">
-            {labels.loading}
-          </p>
-        ) : loadError !== undefined ? (
-          <div role="alert" className="flex flex-col items-start gap-2 px-4 py-3 text-sm">
-            <span className="text-critical-fg">{loadError}</span>
-            {onRetry === undefined ? null : (
-              <button type="button" onClick={onRetry} className="text-link underline">
-                {labels.retry}
-              </button>
-            )}
-          </div>
-        ) : rows.length === 0 ? (
-          <p role="status" className="px-4 py-3 text-sm text-fg-muted">
-            {query.trim() === '' && labels.empty !== undefined ? labels.empty : labels.noResults}
-          </p>
-        ) : (
-          rows.map((row, index) => {
-            const selected = picked.some((p) => p.value === row.value);
-            const blocked = row.disabled === true || (atCap && !selected);
-            return (
-              <div
-                key={row.value}
-                id={`${id}-opt-${index}`}
-                role="option"
-                aria-selected={selected}
-                aria-disabled={blocked || undefined}
-                aria-describedby={atCap && !selected ? capId : undefined}
-                onMouseDown={(event) => event.preventDefault()}
-                onMouseMove={() => {
-                  if (!blocked && active !== index) setActive(index);
-                }}
-                onClick={() => {
-                  if (!blocked) choose(row);
-                }}
-                className={[
-                  'flex min-h-(--mp-size-control) cursor-pointer items-center gap-2 px-4 py-2 text-start text-sm',
-                  blocked ? 'cursor-not-allowed text-fg-muted' : 'text-fg',
-                  index === active ? 'bg-muted' : '',
-                ].join(' ')}
-              >
-                {row.image === undefined ? null : <ListThumb src={row.image} fit={row.imageFit} />}
-                <span className="min-w-0 flex-1">
-                  <span className={`block ${selected ? 'font-medium' : ''}`}>{row.label}</span>
-                  {row.description === undefined ? null : (
-                    <span className="block text-xs text-fg-muted">{row.description}</span>
-                  )}
-                </span>
-                {row.note === undefined ? null : <Badge tone="attention">{row.note}</Badge>}
-                {selected ? <Icon name="check" className="text-link" /> : null}
-              </div>
-            );
-          })
         )}
       </div>
       {atCap && max !== undefined ? (

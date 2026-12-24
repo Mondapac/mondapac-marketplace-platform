@@ -12,8 +12,13 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../api/client.ts';
 import { toast, Toaster } from '@mondapac/ui';
 import { ProductsList } from './products-list.tsx';
-import type { SavedFilter, SavedFiltersAnswer } from './products-saved-types.ts';
-import type { ProductRow, ProductsPage } from './products-types.ts';
+import {
+  payloadOf,
+  queryOf,
+  type SavedFilter,
+  type SavedFiltersAnswer,
+} from './products-saved-types.ts';
+import { DEFAULT_QUERY, type ProductRow, type ProductsPage } from './products-types.ts';
 
 const call = vi.mocked(callApi);
 const ID = '0190a000-0000-7000-8000-000000000001';
@@ -136,7 +141,7 @@ const productCalls = () =>
     // The one-row read of the built-in tab counts is not a list read.
     .filter((path) => path.startsWith('catalog/admin/products') && !/pageSize=1(&|$)/.test(path));
 
-function mount() {
+function mount(permissionKeys: readonly string[] = ['catalog.product.view']) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <ProductsList
@@ -144,7 +149,7 @@ function mount() {
         accountId="acc-1"
         marketId="AU"
         timeZone="Australia/Brisbane"
-        permissionKeys={['catalog.product.view']}
+        permissionKeys={permissionKeys}
         csrfToken="csrf-1"
       />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
@@ -222,6 +227,50 @@ describe('saved views of the product list', () => {
     expect(
       screen.getByRole('button', { name: 'Inactive (136)' }).getAttribute('aria-pressed'),
     ).toBe('true');
+  });
+
+  it('opens a saved brand filter with the name of the brand, looked up', async () => {
+    const brandId = '0190a000-0000-7000-8000-0000000000b1';
+    saved = [
+      filter({
+        id: MINE,
+        name: 'Al Noor',
+        payload: { v: 1, view: 'all', filters: { brandId }, sort: 'updated', direction: 'desc' },
+      }),
+      filter({
+        id: SHARED,
+        name: 'To link',
+        payload: {
+          v: 1,
+          view: 'all',
+          filters: { brandState: 'unlinked' },
+          sort: 'updated',
+          direction: 'desc',
+        },
+      }),
+    ];
+    const lists = call.getMockImplementation()!;
+    call.mockImplementation(((method: string, path: string, ...rest: never[]) =>
+      path === `catalog/admin/brands?ids=${brandId}&pageSize=100`
+        ? Promise.resolve({
+            ok: true,
+            status: 200,
+            body: { items: [{ id: brandId, name: 'Al Noor Foods' }], total: 1 },
+          })
+        : lists(method as never, path, ...rest)) as never);
+    mount(['catalog.product.view', 'catalog.brand.read']);
+    fireEvent.click(await screen.findByRole('button', { name: 'Al Noor (12)' }));
+    await waitFor(() => expect(productCalls().at(-1)).toContain(`brandId=${brandId}`));
+    expect(await screen.findByText('Brand is Al Noor Foods')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^To link/ }));
+    await waitFor(() => expect(productCalls().at(-1)).toContain('brandState=unlinked'));
+    expect(screen.getByText('Brand is typed, not linked')).toBeTruthy();
+  });
+
+  it('keeps the brand condition in the saved document', () => {
+    const query = { ...DEFAULT_QUERY, filters: { brandTextKey: 'nestleco' } };
+    expect(payloadOf(query).filters).toEqual({ brandTextKey: 'nestleco' });
+    expect(queryOf(payloadOf(query)).filters).toEqual({ brandTextKey: 'nestleco' });
   });
 
   it("opens a built-in tab without the saved view's search, filters or sort", async () => {

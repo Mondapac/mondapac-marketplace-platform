@@ -1,17 +1,19 @@
 'use client';
 
-import { Banner, Button, Dialog, TextField } from '@mondapac/ui';
+import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
+import { TurnDownReason } from './turn-down-reason.tsx';
 import { API_BRANDS, type BrandRow, type BrandWrap } from './types.ts';
 import { useBrandCall } from './use-brand-call.ts';
 
-/** What the dialog asks: approve a seller's proposal, turn it down, or archive a live brand. */
-export type ConfirmKind = 'approve' | 'reject' | 'archive';
+/** What the dialog asks: approve a seller's proposal, or turn it down. */
+export type ConfirmKind = 'approve' | 'reject';
 
 /**
- * One yes for approve, reject (archive of a proposal) and archive. The words are under
- * `brands.confirm.<kind>`; reject and archive are the destructive ones.
+ * One yes for approve and reject (archive of a proposal). The words are under
+ * `brands.confirm.<kind>`; reject is the destructive one. Archive of a live brand asks about its
+ * products first and has its own dialog (`BrandArchiveDialog`).
  */
 export function BrandConfirmDialog({
   kind,
@@ -31,20 +33,24 @@ export function BrandConfirmDialog({
   const t = useTranslations(`brands.confirm.${kind}`);
   const tr = useTranslations();
   const call = useBrandCall(csrfToken);
-  // Level 2: a dialog that archives or turns down opens with focus on the safe choice.
+  // Level 2: a dialog that turns a proposal down opens with focus on the safe choice.
   const cancelRef = useRef<HTMLButtonElement>(null);
   const path = `${API_BRANDS}/${brand.id}/${kind === 'approve' ? 'approve' : 'archive'}`;
 
-  // Turning a proposal down or archiving a brand may carry a short reason (one line, up to 500).
+  // Turning a proposal down may carry a short reason (one line, up to 500).
   const asksReason = kind !== 'approve';
   const [reason, setReason] = useState('');
 
   async function confirm() {
     const note = reason.trim();
-    const body =
-      asksReason && note !== ''
-        ? { version: brand.version, reason: note }
-        : { version: brand.version };
+    // Its products are left without a brand, as the words of the dialog say.
+    const body = asksReason
+      ? {
+          version: brand.version,
+          products: 'unlink',
+          ...(note === '' ? {} : { reason: note }),
+        }
+      : { version: brand.version };
     const answer = await call.run<BrandWrap>('POST', path, body);
     if (answer.ok) onDone(answer.body.brand);
   }
@@ -80,14 +86,15 @@ export function BrandConfirmDialog({
         {problem === null ? null : <Banner tone="critical">{tr(problem.key)}</Banner>}
         <p>{t('body', { name: brand.name })}</p>
         {asksReason ? (
-          <TextField
-            label={tr('brands.confirm.reason.label')}
-            optionalLabel={tr('brands.confirm.reason.optional')}
-            help={tr('brands.confirm.reason.help')}
-            maxLength={500}
+          <TurnDownReason
             value={reason}
+            help={tr(
+              brand.proposedBySellerId === null
+                ? 'brands.confirm.reason.help'
+                : 'brands.confirm.reason.help-seller',
+            )}
             disabled={call.pending}
-            onChange={(event) => setReason(event.target.value.replace(/[\r\n]+/g, ' '))}
+            onChange={setReason}
           />
         ) : null}
       </div>

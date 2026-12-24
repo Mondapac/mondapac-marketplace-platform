@@ -29,6 +29,7 @@ import { AddLanguage } from './use-cases/add-language.use-case';
 import { PublishLanguage } from './use-cases/publish-language.use-case';
 import type { ReadMailCatalogue } from './use-cases/read-mail-catalogue.use-case';
 import type { ReadTranslationCatalogue } from './use-cases/read-translation-catalogue.use-case';
+import { ReadContentLanguages } from './use-cases/read-content-languages.use-case';
 import { ReadMarketLanguages } from './use-cases/read-market-languages.use-case';
 import { RemoveLanguage } from './use-cases/remove-language.use-case';
 import { TurnOffLanguage } from './use-cases/turn-off-language.use-case';
@@ -349,6 +350,50 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
     expect(await turnOff('en', 1, 'reason')).toEqual({
       ok: false,
       error: { code: 'languages.not-found' },
+    });
+  });
+
+  it('names every language of the Market for an admin page, and never a shorter list', async () => {
+    await add('ar');
+    await publish('ar', 1);
+    await turnOff('ar', 2, 'Not ready');
+    const writable = [defaultLanguage, 'fa'];
+    const read = (context = admin(), unitOfWork = deps.unitOfWork) =>
+      new ReadContentLanguages(gate, {
+        ...deps,
+        unitOfWork,
+        locales: { writable: () => writable },
+      }).execute(context);
+    const answer = await read();
+    if (!answer.ok) throw new Error(answer.error.code);
+    expect(answer.value.map(({ code: language, state }) => [language, state])).toEqual([
+      [defaultLanguage, 'published'],
+      // Listed by the Market file only: no row yet, so a Draft.
+      ['fa', 'draft'],
+      ['ar', 'turned-off'],
+    ]);
+    expect(answer.value[1]).toEqual({
+      code: 'fa',
+      nativeName: 'فارسی',
+      englishName: 'Persian',
+      direction: 'rtl',
+      state: 'draft',
+      isDefault: false,
+      writable: true,
+    });
+    expect(answer.value[2]).toMatchObject({ direction: 'rtl', writable: false });
+    for (const population of ['seller', 'customer'] as const) {
+      expect(await read(admin(population))).toEqual({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
+    }
+    const broken = {
+      run: () => Promise.reject(new Error('down')),
+    } as unknown as LanguagesDependencies['unitOfWork'];
+    expect(await read(admin(), broken)).toEqual({
+      ok: false,
+      error: { code: 'access.unavailable' },
     });
   });
 

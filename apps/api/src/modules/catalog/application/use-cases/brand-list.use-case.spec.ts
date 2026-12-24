@@ -7,7 +7,11 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { brandState, MemoryBrands } from '../../../../../test/support/catalog-brand-fakes';
+import {
+  brandLocales,
+  brandState,
+  MemoryBrands,
+} from '../../../../../test/support/catalog-brand-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -15,6 +19,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { BrandListQuery, BrandPageFilter, BrandPageQuery } from '../ports/brand.reader';
+import { brandSourceFingerprint } from '../brands/brand-texts';
 import { BrandList, type BrandListInput } from './brand-list.use-case';
 
 // `brand.list` filters in memory, on both Market fixtures: origin country (exact), the creation
@@ -94,6 +99,7 @@ describe.each(['AU', 'ZZ'] as const)('brand list filters in market %s', (code) =
     const useCase = new BrandList(createUseCaseGate(markets, check), {
       unitOfWork,
       brandReader: brands,
+      policy: brandLocales(),
       brandEditProbe: { execute: () => Promise.resolve({ ok: true }) },
       sellerNames: {
         storeNames: (_context, ids) =>
@@ -119,6 +125,40 @@ describe.each(['AU', 'ZZ'] as const)('brand list filters in market %s', (code) =
       createdTo: null,
     });
     expect(seen.pages[0]).toMatchObject({ originCountry: 'NZ' });
+  });
+
+  it('counts the translations of each brand and filters by a missing language', async () => {
+    const { useCase, brands, seen } = setup();
+    const brand = [...brands.brands.values()].find((row) => row.name === 'Acme Tea')!;
+    const text = {
+      summary: 'x',
+      updatedAt: at('2026-12-01T00:00:00Z'),
+      updatedBy: brandId(90) as unknown as Id<'Account'>,
+    };
+    await brands.saveText(market, brand.id, {
+      ...text,
+      locale: 'fa',
+      sourceFingerprint: brandSourceFingerprint(brand),
+    });
+    await brands.saveText(market, brand.id, {
+      ...text,
+      locale: 'ar',
+      sourceFingerprint: 'an older source text',
+    });
+    const all = await useCase.execute(admin(), {});
+    if (!all.ok) throw new Error(all.error.code);
+    expect(
+      Object.fromEntries(all.value.items.map((item) => [item.name, item.translations])),
+    ).toMatchObject({ 'Acme Tea': { done: 1, total: 2 }, 'Kiwi Kitchen': { done: 0, total: 2 } });
+    // One that needs an update is not missing.
+    for (const missingLocale of ['fa', 'ar']) {
+      expect(namesOf(await useCase.execute(admin(), { missingLocale }))).not.toContain('Acme Tea');
+    }
+    expect(seen.counts.at(-1)).toMatchObject({ missingLocale: 'ar' });
+    expect(await useCase.execute(admin(), { missingLocale: 'Farsi!' })).toMatchObject({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'missingLocale', code: 'format' }] },
+    });
   });
 
   it('looks brands up by their ids, whatever their status, on both reads', async () => {
@@ -234,6 +274,37 @@ describe.each(['AU', 'ZZ'] as const)('brand list filters in market %s', (code) =
       ok: false,
       error: { code: 'validation.failed', fields: [{ path: 'onlyWithoutLogo', code: 'type' }] },
     });
+  });
+
+  it('names the nearest active brand of each proposal, from one read for the page', async () => {
+    const { useCase, brands } = setup();
+    const spellings = jest.spyOn(brands, 'activeSpellings');
+    brands.seed(brandState(brandId(5), 'Draft Brands'));
+    brands.seed(brandState(brandId(6), 'Draft Brand Foods'));
+    brands.seed(brandState(brandId(7), 'Draft Brando', { status: 'archived' }));
+    brands.seed(brandState(brandId(8), 'Bondi Food', { status: 'draft' }));
+    brands.seed(brandState(brandId(9), 'Zebra', { status: 'draft' }));
+
+    for (const input of [{}, { limit: 50 }]) {
+      spellings.mockClear();
+      const result = await useCase.execute(admin(), input);
+      if (!result.ok) throw new Error(JSON.stringify(result.error));
+      const similar = Object.fromEntries(
+        result.value.items.map((item) => [item.name, item.similar]),
+      );
+      expect(similar).toMatchObject({
+        'Draft Brand': { id: brandId(5), name: 'Draft Brands', others: 1 },
+        'Bondi Food': { id: brandId(2), name: 'Bondi Foods', others: 0 },
+        Zebra: null,
+        // Only a proposal is compared.
+        'Draft Brands': null,
+        'Draft Brando': null,
+      });
+      expect(spellings).toHaveBeenCalledTimes(1);
+    }
+    spellings.mockClear();
+    await useCase.execute(admin(), { status: 'active' });
+    expect(spellings).not.toHaveBeenCalled();
   });
 
   it('treats empty values as no filter', async () => {

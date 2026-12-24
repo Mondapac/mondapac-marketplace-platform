@@ -38,6 +38,9 @@ const DETAIL_KEYS = [
   'missing',
   // The later merge to undo first (brands upgrade PR 2.1): `{ mergeId, brandId }`.
   'later',
+  // What an archive would leave without a brand (brands upgrade PR 2.3).
+  'products',
+  'sellers',
 ] as const;
 
 /**

@@ -315,6 +315,13 @@ export const FIELD_TABLES: Readonly<Record<string, Readonly<Record<string, Field
 export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   Record<string, { readonly table: string } | { readonly noCustomerText: string }>
 > = {
+  BrandContentItem: {
+    noCustomerText:
+      'the id of a slider or showcase and the internal name admins gave it; read for the merge impact box of the admin panel, never stored by catalog or shown to a customer',
+  },
+  BrandContentUse: { noCustomerText: 'lists of BrandContentItem and a flag' },
+  BrandContentUses: { noCustomerText: 'a port (one read function); no data' },
+  BrandContentUsesRegistry: { noCustomerText: 'the binding of the port BrandContentUses; no data' },
   SellUnitState: {
     noCustomerText:
       'a variant id, a printable-ASCII SKU (1 to 64, no space) and a flag; no free text',
@@ -595,6 +602,18 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
     noCustomerText: 'admin-approved brand text, outside the claim-text control (brand package)',
   },
   BrandContent: { noCustomerText: 'the editable text of a brand; see BrandState' },
+  BrandSeo: { noCustomerText: 'the search texts of a brand; see BrandState' },
+  BrandFocus: { noCustomerText: 'two percentages of the header picture' },
+  BrandTextInput: { noCustomerText: 'one translation of the brand summary; see BrandState' },
+  BrandSpellings: {
+    noCustomerText: 'an active brand as a proposal is compared with; see BrandState',
+  },
+  BrandSimilarityIndex: {
+    noCustomerText: 'the comparison over BrandSpellings; holds no text of its own',
+  },
+  SimilarBrand: {
+    noCustomerText: 'a hint for the admin who decides on a proposal; see BrandState',
+  },
   BrandFieldProblem: { noCustomerText: 'field path and a problem code' },
   ActivityFieldProblem: { noCustomerText: 'field path and a problem code' },
   CultureFieldProblem: { noCustomerText: 'field path and a problem code' },

@@ -164,7 +164,7 @@ export class UnlinkedBrandNameLink extends UseCase<
           const now = this.deps.clock.now();
           let brand = found;
           if (added.length > 0) {
-            const next = found.aliasesChanged({ now });
+            const next = found.besideChanged({ now });
             if (!next.ok) return err(next.error);
             const addedNow = await brands.addAliases(market, id.value, added, now);
             // Another save took one of the spellings between the check and the insert.

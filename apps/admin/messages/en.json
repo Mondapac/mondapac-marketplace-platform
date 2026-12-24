@@ -9754,7 +9754,9 @@
           "scope": "Scope",
           "categoryId": "Category",
           "photo": "Photo status",
-          "brandId": "Brand"
+          "brandId": "Brand",
+          "brandState": "Brand",
+          "brandTextKey": "Brand"
         }
       },
       "sort": {
@@ -10028,6 +10030,18 @@
           "resume": "{name} activated.",
           "delete": "{name} deleted."
         }
+      },
+      "brand": {
+        "without": "Without a brand",
+        "option": {
+          "none": "No brand typed",
+          "unlinked": "Typed, not linked"
+        },
+        "chip": {
+          "none": "not typed",
+          "unlinked": "typed, not linked"
+        },
+        "typed": "“{name}”, not linked"
       }
     },
     "import": {
@@ -17783,7 +17797,16 @@
       "csrf": "Your session needs a refresh. Reload the page and try again.",
       "unavailable": "The service is unavailable. Nothing was saved. Try again in a moment.",
       "unknown": "Something went wrong. Nothing was saved.",
-      "alias-limit": "A brand has at most 20 other spellings. Remove one first."
+      "alias-limit": "A brand has at most 20 other spellings. Remove one first.",
+      "language-off": "A language was turned off in Settings › Languages, so its text was not saved and is back as it was. Save again to save the rest.",
+      "products-choice": "This brand has products now. Choose what happens to them.",
+      "restore-merged": "This brand was merged. Undo its merge to bring it back.",
+      "proposal-limit": "This seller already has 5 proposals waiting. Decide one of them first.",
+      "merge-gone": "This merge no longer exists.",
+      "merge-undone": "This merge was already undone.",
+      "undo-expired": "The 30 days to undo this merge are over.",
+      "later-merge": "Undo the later merge first: the brand that took these products was merged into another one since.",
+      "merge-not-current": "The brand changed since this merge, so it cannot be undone."
     },
     "more": "Load more",
     "more-error": "More brands could not be loaded. Try again.",
@@ -17827,8 +17850,7 @@
       "saved": "{name} was saved.",
       "approve": "{name} is approved and live.",
       "reject": "The proposal {name} was turned down.",
-      "archive": "{name} was archived.",
-      "merged": "{count, plural, one {# brand was} other {# brands were}} merged into {name}. {moved, plural, one {# product moved.} other {# products moved.}}"
+      "archive": "{count, plural, one {{name} was archived.} other {# brands were archived.}}"
     },
     "form": {
       "name": "Name",
@@ -17852,7 +17874,9 @@
         "alt-required": "Describe the logo.",
         "alt-long": "The description is too long (200 characters at most).",
         "refused": "The server did not accept this value.",
-        "blocked-term": "This text has a word that is not allowed. Change the wording."
+        "blocked-term": "This text has a word that is not allowed. Change the wording.",
+        "seo-long": "The text is too long for a search result.",
+        "english-only": "Write this in English letters only."
       },
       "reload": "Reload"
     },
@@ -17865,20 +17889,30 @@
       },
       "reject": {
         "title": "Turn down {name}?",
-        "body": "The proposal is archived and its page stays off the site. Products keep the brand they have.",
+        "body": "The proposal is archived and its page stays off the site. Any products that point at it are left without a brand.",
         "yes": "Turn down proposal",
-        "cancel": "Cancel"
-      },
-      "archive": {
-        "title": "Archive {name}?",
-        "body": "The brand page stops answering. Products keep their brand. To fold it into another brand, merge instead.",
-        "yes": "Archive brand",
         "cancel": "Cancel"
       },
       "reason": {
         "label": "Reason",
         "optional": "optional",
-        "help": "One line, up to 500 characters. It is kept with the brand."
+        "help": "One line, up to 500 characters. It is kept with the brand.",
+        "help-seller": "Up to 500 characters. The seller reads it in the email and beside the proposal.",
+        "presets": {
+          "label": "Ready reasons",
+          "already-listed": {
+            "name": "Already listed",
+            "text": "This brand is already in the brand list, perhaps with a slightly different spelling."
+          },
+          "not-a-brand": {
+            "name": "Not a brand name",
+            "text": "It looks like a product name or a description. The brand list holds only names that a maker puts on its products."
+          },
+          "not-enough-detail": {
+            "name": "Not enough detail",
+            "text": "We could not confirm this brand from the details given. Please propose it again with the full brand name, the origin country and a short summary."
+          }
+        }
       }
     },
     "queue": {
@@ -17888,25 +17922,17 @@
       "intro": "These brand values look like one brand:",
       "products": "{count, plural, one {# product} other {# products}}",
       "view-only": "Your role can read this list but not merge brands.",
-      "target": "Merge into",
-      "merge": "Merge {count} into {name}",
+      "merge": "Merge…",
       "keep-apart": "Not the same",
       "alias-note": "The old values are kept as other spellings so search still finds them.",
-      "merged": "{count, plural, one {# value was} other {# values were}} merged into {name}. {moved, plural, one {# product moved.} other {# products moved.}}",
       "kept": "These brands will stay apart.",
-      "cancel": "Cancel",
-      "confirm-title": "Merge into {name}?",
-      "confirm-yes": "{count, plural, one {Merge # value} other {Merge # values}}",
-      "confirm-body": "{count, plural, one {# other value is} other {# other values are}} archived and {moved, plural, one {# product moves} other {# products move}} to {name}. The old names stay as other spellings.",
       "sellers": "{count, plural, one {# seller} other {# sellers}}",
-      "logo-alt": "Logo of {name}",
-      "target-help": "Usually the live brand of this group with the most products. Any live brand can be picked."
+      "logo-alt": "Logo of {name}"
     },
     "bulk": {
       "reason": {
         "label": "Reason",
-        "optional": "optional",
-        "help": "One line, up to 500 characters. It is kept with each brand."
+        "optional": "optional"
       },
       "approve": {
         "title": "{count, plural, one {Approve {name}?} other {Approve # brands?}}",
@@ -17915,20 +17941,17 @@
       },
       "turn-down": {
         "title": "{count, plural, one {Turn down {name}?} other {Turn down # proposals?}}",
-        "body": "The proposals are archived and their pages stay off the site. Products keep the brand they have. Only proposals are turned down; live brands are skipped.",
-        "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}"
-      },
-      "archive": {
-        "title": "{count, plural, one {Archive {name}?} other {Archive # brands?}}",
-        "body": "The brand pages stop answering. Products keep their brand. To fold a brand into another one, merge instead.",
-        "confirm": "{count, plural, one {Archive brand} other {Archive # brands}}"
+        "body": "The proposals are archived and their pages stay off the site. Any products that point at them are left without a brand. Only proposals are turned down; live brands are skipped.",
+        "confirm": "{count, plural, one {Turn down proposal} other {Turn down # proposals}}",
+        "reason-help": "Up to 500 characters. The sellers who proposed these brands read it in the email and beside the proposal."
       },
       "merge": {
-        "title": "{count, plural, one {Merge {name} into another brand?} other {Merge # brands into one?}}",
-        "body": "{count, plural, one {{name} is archived, its products move to the brand you pick, and its name stays as another spelling so search still finds it.} other {The ticked brands are archived, their products move to the brand you pick, and their names stay as other spellings so search still finds them.}}",
-        "confirm": "{count, plural, one {Merge brand} other {Merge # brands}}",
-        "target": "Merge into",
-        "help": "A live brand. Type its name or another spelling."
+        "title": "{count, plural, =0 {Merge brands} one {Merge {name} into another brand?} other {Merge # brands into one?}}",
+        "body": "{count, plural, =0 {Pick the brand to keep.} one {{name} is archived and its products move to the brand you keep.} other {These brands are archived and their products move to the brand you keep.}}",
+        "confirm": "{count, plural, =0 {Merge brand} one {Merge brand} other {Merge # brands}}",
+        "target": "Brand to keep",
+        "help": "A live brand. Type its name or another spelling.",
+        "too-many": "Choose up to {max} brands at a time."
       },
       "set-origin": {
         "title": "{count, plural, one {Set the origin country of {name}?} other {Set the origin country of # brands?}}",
@@ -17942,7 +17965,8 @@
         "not-draft": "{count, plural, one {# brand is not a proposal and was left as it is.} other {# brands are not proposals and were left as they are.}}",
         "archived": "{count, plural, one {# brand is already archived.} other {# brands are already archived.}}",
         "itself": "A brand cannot be merged into itself.",
-        "alias-taken": "{count, plural, one {# brand could not be merged because a name it carries belongs to another brand.} other {# brands could not be merged because a name they carry belongs to another brand.}}"
+        "alias-taken": "{count, plural, one {# brand could not be merged because a name it carries belongs to another brand.} other {# brands could not be merged because a name they carry belongs to another brand.}}",
+        "products-choice": "{count, plural, one {# brand got products meanwhile and was left as it is. Archive it again to choose what happens to them.} other {# brands got products meanwhile and were left as they are. Archive them again to choose what happens to them.}}"
       }
     },
     "not-set": "Not set",
@@ -17966,13 +17990,15 @@
           "onlyWithoutLogo": "Logo",
           "onlyWithoutProducts": "Products",
           "onlyProposedBySellers": "Proposed by",
-          "created": "Created"
+          "created": "Created",
+          "missingLocale": "Missing text in"
         },
         "value": {
           "onlyWithoutLogo": "Missing",
           "onlyWithoutProducts": "None published",
           "onlyProposedBySellers": "A seller"
-        }
+        },
+        "turned-off": "{language} (turned off)"
       },
       "sort": {
         "by": "Sort by",
@@ -18000,9 +18026,11 @@
       "sorted": "Sorted by {field}, {order}",
       "col": {
         "brand": "Brand",
+        "similar": "Similar",
         "products": "Products",
         "sellers": "Sellers",
         "aliases": "Other spellings",
+        "translations": "Translations",
         "origin": "Origin",
         "status": "Status",
         "updated": "Updated"
@@ -18045,7 +18073,8 @@
         "approve": "Approve…",
         "merge": "Merge into…",
         "archive": "Archive…",
-        "reject": "Turn down…"
+        "reject": "Turn down…",
+        "restore": "Restore…"
       },
       "bulk": {
         "button": "Bulk action",
@@ -18071,6 +18100,7 @@
         "pending": "Preparing the file",
         "done": "File downloaded",
         "too-large": "More than {max} brands match. Narrow the filter and export again.",
+        "too-large-similar": "The file was not made: {total, number} proposals match, and the Similar column can be exported for at most {max, number} at a time. Narrow the filter, or hide the Similar column and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
       },
       "no-logo": "No logo",
@@ -18079,6 +18109,12 @@
         "onlyWithoutLogo": "Without logo",
         "onlyWithoutProducts": "No products",
         "onlyProposedBySellers": "From sellers"
+      },
+      "translations": "{done} of {total}",
+      "similar": {
+        "none": "No similar brand",
+        "others": "+{count, number}",
+        "others-label": "and {count, number} more"
       }
     },
     "page": {
@@ -18145,12 +18181,12 @@
         "title": "Status",
         "status": "Status",
         "created": "Created",
+        "merged-into": "Merged into",
         "updated": "Last changed"
       },
       "archived": "This brand is archived. It cannot be changed.",
-      "merged": "This brand was merged into {name}. It cannot be changed.",
+      "merged": "This brand was merged into <link>{name}</link>. Its page on the site forwards there.",
       "reload": "Show the latest version",
-      "created-spellings-left": "The brand was created. Its other spellings are not saved yet: fix them and save again.",
       "tabs": "Brand page sections",
       "tab": {
         "details": "Details",
@@ -18163,12 +18199,65 @@
       "tab-unsaved": ", unsaved changes",
       "tab-errors": "{count, plural, one {, # mistake} other {, # mistakes}}",
       "translations": {
-        "source-language": "English",
-        "source": "Source",
-        "help": "The site shows this text in every language."
+        "help": "Languages come from Settings › Languages. A new language shows here as Missing.",
+        "languages-failed": "Languages could not be loaded",
+        "languages-failed-help": "You can read the saved translations here, by language code, but not change them. The source text and the other sections can still be edited.",
+        "languages-loading": "Loading…",
+        "search": "Search languages",
+        "filters": "Show only",
+        "filter-count": "{status} ({count})",
+        "table": "Short description by language",
+        "col": {
+          "language": "Language",
+          "text": "Short description",
+          "status": "Status",
+          "changed": "Changed",
+          "action": "Action"
+        },
+        "status": {
+          "source": "Source",
+          "translated": "Translated",
+          "missing": "Missing",
+          "needs-update": "Needs update"
+        },
+        "default": "Default",
+        "draft-language": "Draft language",
+        "source-text": "Source text",
+        "no-text": "No text yet",
+        "has-mistake": "Has a mistake",
+        "no-match": "No language matches.",
+        "turned-off": "Turned off ({count})",
+        "turned-off-help": "This language is turned off in Settings › Languages. Its text is kept and cannot be changed.",
+        "edit": "Edit",
+        "add": "Add",
+        "view": "View",
+        "edit-name": "Edit {language}",
+        "add-name": "Add {language}",
+        "view-name": "View {language}",
+        "will-need-update": "{count, plural, one {# translation} other {# translations}} will need an update.",
+        "editor": "Short description",
+        "close": "Close",
+        "source-of": "Source text ({language})",
+        "changed": "Changed",
+        "no-source": "No text yet.",
+        "source-changed": "The {language} text changed after this translation was made.",
+        "source-unsaved": "The {language} text has unsaved changes. Save the page first, then you can keep this translation as it is.",
+        "source-help": "The other languages are translated from this text.",
+        "field": "Short description in {language}",
+        "counter": "{count} / {max}",
+        "still-correct": "Still correct",
+        "confirmed": "Marked as correct. Save the page to keep it.",
+        "done": "Done",
+        "done-next": "Done and next missing"
       },
       "seo": {
-        "automatic": "The site makes the search title and description from the brand name and its short description. Roughly how a search result looks:",
+        "help": "In English only: the site has one address for every language. Leave a field empty for the automatic text.",
+        "title": "Search title",
+        "description": "Search description",
+        "noindex": "Hide from search engines",
+        "noindex-help": "Buyers still find the brand on the site. Google and others are asked to leave its page out.",
+        "preview": "Preview in Google",
+        "preview-hidden": "Hidden: the page will not show in search results.",
         "no-name": "Brand name",
         "no-description": "No short description yet."
       },
@@ -18180,16 +18269,19 @@
         "count": "{done} of {total} done",
         "short": "Ready: {done} of {total}",
         "see-missing": "See what’s missing",
-        "search-auto": "Search text: automatic",
         "done": {
           "logo": "Logo",
           "header": "Header image",
-          "description": "English description"
+          "description": "{known, select, yes {{language} description} other {Short description}}",
+          "translations": "Translations: {done} of {total}",
+          "search": "Search title"
         },
         "missing": {
           "logo": "No logo yet",
           "header": "No header image yet",
-          "description": "No English description yet"
+          "description": "{known, select, yes {No {language} description yet} other {No short description yet}}",
+          "translations": "Translations: {done} of {total}",
+          "search": "Search title not set (automatic text used)"
         }
       },
       "header": {
@@ -18199,6 +18291,42 @@
         "copy-link": "Copy link to brand page",
         "copied": "Link copied.",
         "copy-failed": "The link could not be copied."
+      },
+      "created-rest-left": "The brand was created. The rest of the page is not saved yet: fix it and save again.",
+      "tab-translations": "Translations {done} of {total}",
+      "focus": {
+        "label": "Point that stays in view",
+        "help": "Click the picture, or focus the ring and use the arrow keys (Shift moves it further). Solid frame: computer. Dashed frame: phone.",
+        "frames": "Solid frame: computer. Dashed frame: phone.",
+        "x": "From the left (%)",
+        "y": "From the top (%)",
+        "preview": {
+          "computer": "On a computer",
+          "phone": "On a phone"
+        }
+      },
+      "merged-proposal": "This proposal was merged into <link>{name}</link>.",
+      "another-brand": "another brand",
+      "archived-restore": "This brand is archived. Restore it to change it.",
+      "similar": {
+        "title": "Similar brands ({count, number})",
+        "title-plain": "Similar brands",
+        "help": "Live brands with a name like this one. If the seller means one of them, use it instead of approving a second brand.",
+        "none": "No live brand has a name like this one.",
+        "loading": "Looking for similar brands",
+        "failed": "The similar brands could not be read.",
+        "products": "{count, plural, =0 {No published products} one {# published product} other {# published products}}",
+        "why": {
+          "same-name": "same name",
+          "close-spelling": "{letters, plural, one {one letter apart} other {# letters apart}}",
+          "one-word": "one word more or less",
+          "same-start": "similar start"
+        },
+        "alias": "other spelling “{alias}”",
+        "use": "Use this brand…",
+        "use-label": "Use this brand… {name}",
+        "more": "{count, plural, one {# more live brand is similar.} other {# more live brands are similar.}}",
+        "save-first": "Save or discard your changes first."
       }
     },
     "unlinked": {
@@ -18290,6 +18418,7 @@
           "for": "Actions for {name}",
           "link": "Link to brand…",
           "create": "Create brand…",
+          "products": "View products",
           "open-closest": "Open {name}",
           "ignore": "Ignore",
           "unignore": "Stop ignoring"
@@ -18352,7 +18481,8 @@
         "aliases-changed": "Spellings changed",
         "merge-dismissed": "Not a duplicate",
         "merged-into": "Merged into another brand",
-        "merge-undone": "Merge undone"
+        "merge-undone": "Merge undone",
+        "restored": "Restored"
       },
       "summary": {
         "created": "New brand",
@@ -18368,6 +18498,8 @@
         "merged-into": "Merged into another brand and archived",
         "merge-undone-source": "The merge that archived this brand was undone",
         "merge-undone-target": "A brand merged into this one was taken out again",
+        "restored": "Back from the archive",
+        "restored-draft": "Back under review",
         "kept-apart": "Kept apart from {others, plural, one {# similar brand} other {# similar brands}}"
       },
       "part": {
@@ -18375,7 +18507,10 @@
         "slug": "Page address",
         "summary": "Short description",
         "originCountry": "Country of origin",
-        "pictures": "Logo or header"
+        "pictures": "Logo or header",
+        "headerFocus": "Header focus point",
+        "seo": "Search text",
+        "translations": "Translations"
       },
       "fact": {
         "status": "Status",
@@ -18388,6 +18523,9 @@
         "products-linked": "Products linked",
         "products-back": "Products back",
         "products-kept": "Products not moved back",
+        "products-unlinked": "Products left without a brand",
+        "spellings-freed": "Spellings set free",
+        "spellings-back": "Spellings back",
         "group-size": "Brands in the group",
         "time": "Time"
       },
@@ -18403,10 +18541,102 @@
       "failed": "The history could not be loaded.",
       "retry": "Try again",
       "load-more": "Show older",
-      "more-failed": "Older changes could not be loaded. Try again."
+      "more-failed": "Older changes could not be loaded. Try again.",
+      "merge": {
+        "into": "Merged into <link>{name}</link>.",
+        "from": "<link>{name}</link> was merged into this brand.",
+        "undone": "Undone on {date}.",
+        "blocked": "Undo the later merge of {name} first."
+      }
     },
     "new-short": "New",
-    "more-pages": "More brand pages"
+    "more-pages": "More brand pages",
+    "impact": {
+      "title": "What happens",
+      "loading": "Working out what would change",
+      "failed": "What this merge would change could not be read. Nothing was merged.",
+      "retry": "Try again",
+      "products": "{products, plural, one {# product} other {# products}} from {sellers, plural, one {# seller} other {# sellers}} in this Market {products, plural, one {moves} other {move}} to {name}.",
+      "no-products": "No products in this Market move.",
+      "spellings": "{count, plural, one {{names} is kept as another spelling, so search still finds it.} other {{names} are kept as other spellings, so search still finds them.}}",
+      "and-more": "{names} and {count, number} more",
+      "duplicates": "{count, plural, one {# entry in Duplicates is closed.} other {# entries in Duplicates are closed.}}",
+      "content": "On the site, {parts} will show {name}.",
+      "sliders": "{count, plural, one {# slider} other {# sliders}}",
+      "showcases": "{count, plural, one {# showcase} other {# showcases}}",
+      "menu": "the brand page’s own menu",
+      "content-unknown": "The sliders, showcases and menus that name these brands could not be read. Any that do will show {name}.",
+      "forward": "{from} forwards to {to}.",
+      "forward-many": "{count, plural, one {# brand page forwards} other {# brand pages forward}} to {to}.",
+      "repeat": "{names}: merged already in another Market. Only this Market’s products move now.",
+      "undo": "You can undo this for {days, plural, one {# day} other {# days}}.",
+      "skipped": "{count, plural, one {{names} is already archived and is left out.} other {{names} are already archived and are left out.}}",
+      "proposal-products": "Published products with no brand that name {names} are linked to {name}."
+    },
+    "undo": {
+      "action": "Undo",
+      "merged": "{count, plural, one {Merged into {name}} other {# brands merged into {name}}} · {moved, plural, one {# product moved} other {# products moved}}",
+      "running": "{count, plural, one {Undoing the merge…} other {Undoing # merges…}}",
+      "done": "Merge undone. {name} has {back, plural, one {# product} other {# products}} back.",
+      "done-kept": "{kept, plural, one {# product stays} other {# products stay}} with {target}.",
+      "done-other-market": "{name} stays archived until the other Market undoes the merge too.",
+      "done-many": "{count, number} merges undone. {back, plural, one {# product is} other {# products are}} back.",
+      "some-failed": "{done, number} of {count, number} merges undone",
+      "open": "Undo merge…",
+      "open-for": "Undo merge of {name}…",
+      "open-later": "Open the later merge",
+      "title": "Undo the merge of {source} into {target}?",
+      "body": "{source} comes back as it was before the merge, with its name, spellings and page address. The sliders, showcases and menus that changed name it again.",
+      "returnable": "{back, number} of {total, plural, one {# product} other {# products}} can come back.",
+      "returnable-kept": "{kept, plural, one {# was published again since and stays with {target}.} other {# were published again since and stay with {target}.}}",
+      "returnable-none": "No products moved with this merge.",
+      "returnable-unknown": "Its products come back, except any that were published again since: those stay with {target}.",
+      "until": "Undo until {date}.",
+      "yes": "Undo merge",
+      "cancel": "Cancel",
+      "merged-by": "Merged by {name}, {date}",
+      "merged-in": "Merged into this brand",
+      "more-in-history": "{count, plural, one {# more in History.} other {# more in History.}}",
+      "load-failed": "The details of the merge could not be loaded.",
+      "no-record": "This merge is older than Undo, so it cannot be undone.",
+      "blocked": "Undo the later merge first: <link>{name}</link> was merged into another brand since.",
+      "expired": "The 30 days to undo this merge are over.",
+      "not-here": "This merge moved no products in this Market, so there is nothing to undo here.",
+      "undone-here": "This Market’s part is undone. The brand stays archived until the other Market undoes its part too."
+    },
+    "restore": {
+      "title": "Restore {name}?",
+      "body": "{name} will be active again and its page comes back to the site, with the spellings it had.",
+      "body-proposed": "{name} was never approved, so it goes back to Proposed and waits for a decision.",
+      "products": "Products left without a brand do not come back by themselves. Their typed names wait in Unlinked names.",
+      "yes": "Restore brand",
+      "cancel": "Cancel",
+      "refused": "Can’t restore",
+      "taken-spelling": "“{taken}” is now a spelling of <link>{other}</link>. Remove it there first, then restore this brand.",
+      "taken-name": "“{taken}” is now the name of <link>{other}</link>. This brand can’t come back while that brand has the name.",
+      "done": "{name} restored.",
+      "done-proposed": "{name} is back under Proposed.",
+      "done-names": "{count, plural, one {# typed name waits} other {# typed names wait}} in Unlinked names.",
+      "open": "Open"
+    },
+    "archive": {
+      "title": "{count, plural, =0 {Archive brands?} one {Archive {name}?} other {Archive # brands?}}",
+      "body": "{count, plural, one {It has no products in this Market. Its page leaves the site.} other {They have no products in this Market. Their pages leave the site.}}",
+      "body-products": "{count, plural, one {It has} other {They have}} {products, plural, one {# product} other {# products}} from {sellers, plural, one {# seller} other {# sellers}} in this Market. {count, plural, one {Its page leaves the site.} other {Their pages leave the site.}}",
+      "body-page": "{count, plural, one {Its page leaves the site.} other {Their pages leave the site.}}",
+      "nothing": "The ticked brands are archived already.",
+      "question": "What happens to the products?",
+      "move": "Move them to another brand…",
+      "move-help": "Opens Merge. You can undo for 30 days.",
+      "leave": "Leave them without a brand",
+      "leave-help": "Their typed names show in Unlinked names, ready to link again.",
+      "reason-help": "{count, plural, one {One line, up to 500 characters. It is kept with the brand.} other {One line, up to 500 characters. It is kept with each brand.}}",
+      "choose": "Choose a brand…",
+      "confirm": "{count, plural, =0 {Archive brand} one {Archive brand} other {Archive # brands}}",
+      "loading": "Counting the products",
+      "failed": "The products could not be counted. Nothing was archived.",
+      "retry": "Try again"
+    }
   },
   "reviews-moderation": {
     "title": "Reviews",
@@ -26586,7 +26816,11 @@
       "catalog-brands": {
         "title": "Brands",
         "about": "Brands are shared by all Markets. Products link to a brand instead of typing its name. Tick brands to approve, turn down, archive, merge or set their origin country in one go.",
-        "good": ["The Products column counts published products in this Market."],
+        "good": [
+          "The Products column counts published products in this Market.",
+          "A merge can be undone for 30 days, from the message after it or from either brand’s page.",
+          "Archive asks what happens to the brand’s products. An archived brand can be restored."
+        ],
         "related": [
           {
             "label": "Products",
@@ -26601,7 +26835,7 @@
       "catalog-brands-duplicates": {
         "title": "Duplicate brands",
         "about": "Brand values that look like one brand. Merge them so products point to one, or mark them as different brands.",
-        "good": [],
+        "good": ["Merge shows what changes before you confirm, and can be undone for 30 days."],
         "related": [
           {
             "label": "Brands",
@@ -26615,7 +26849,8 @@
         "good": [
           "The page address of a live brand does not change, so links keep working.",
           "Adding a spelling links published products whose brand was typed that way.",
-          "The logo needs a short description for screen readers."
+          "The logo needs a short description for screen readers.",
+          "The Status card and History offer Undo for a merge while there is time."
         ],
         "related": [
           {
@@ -31631,7 +31866,8 @@
       "choose": "Choose a brand…",
       "search": "Search brands by name",
       "no-results": "No brands found.",
-      "unnamed": "Brand {id}"
+      "unnamed": "Brand {id}",
+      "published": "{count, number} published"
     },
     "store": {
       "add": "Add stores…",

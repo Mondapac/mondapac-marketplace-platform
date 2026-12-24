@@ -73,6 +73,26 @@ describe('the product list’s saved document', () => {
     expect(list.parsePayload(full)).toEqual({ ok: true, value: full });
   });
 
+  it('keeps the filters for products without a brand, and refuses them beside a brand', () => {
+    const filters = { brandState: 'unlinked', brandTextKey: 'fujifoods' };
+    const saved = list.parsePayload({ ...valid, filters });
+    expect(saved).toEqual({ ok: true, value: { ...valid, filters } });
+    if (!saved.ok) return;
+    expect(list.countFilter(saved.value, 'en-AU')).toMatchObject(filters);
+    expect(
+      list.parsePayload({
+        ...valid,
+        filters: { brandState: 'none', brandId: '0190a000-0000-7000-8000-000000000001' },
+      }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: 'validation.failed',
+        fields: [{ path: 'payload.filters.brandState', code: 'conflict' }],
+      },
+    });
+  });
+
   it('requires the tab, sort and direction', () => {
     for (const key of ['view', 'sort', 'direction']) {
       const rest: Record<string, unknown> = { ...valid };

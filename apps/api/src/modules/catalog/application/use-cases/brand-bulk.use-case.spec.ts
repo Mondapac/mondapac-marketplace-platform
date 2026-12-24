@@ -90,7 +90,7 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
       unitOfWork,
       brandReader: brands,
       brandApprove: new BrandApprove(gate, base),
-      brandArchive: new BrandArchive(gate, base),
+      brandArchive: new BrandArchive(gate, { ...base, merges: new MemoryBrandMerges(brands) }),
       brandEdit: new BrandEdit(gate, base),
       brandMerge: new BrandMerge(gate, {
         ...base,
@@ -142,6 +142,35 @@ describe.each(['AU', 'ZZ'] as const)('brand bulk in market %s', (code) => {
       archiveReason: 'Looks like an existing brand',
     });
     expect(brands.brands.get(id(1))!.status).toBe('active');
+  });
+
+  it('skips an archive of a brand with products until the request says to unlink them', async () => {
+    brands.productCounts.set(`${code}:${id(1)}`, 4);
+    const asked = await build().execute(context(), { action: 'archive', items: items(1, 2) });
+    expect(outcomes(asked)).toEqual({ [id(1)]: 'skipped', [id(2)]: 'done' });
+    expect(asked.ok && asked.value.results[0]).toMatchObject({
+      reason: 'brand.products-choice-required',
+    });
+    expect(brands.brands.get(id(1))!.status).toBe('active');
+
+    const told = await build().execute(context(), {
+      action: 'archive',
+      items: items(1),
+      products: 'unlink',
+    });
+    expect(outcomes(told)).toEqual({ [id(1)]: 'done' });
+    expect(brands.productCounts.get(`${code}:${id(1)}`)).toBeUndefined();
+
+    for (const [action, products] of [
+      ['archive', 'move'],
+      ['approve', 'unlink'],
+    ]) {
+      const refused = await build().execute(context(), { action, items: items(3), products });
+      expect(!refused.ok && refused.error).toMatchObject({
+        code: 'validation.failed',
+        fields: [{ path: 'products', code: 'unknown' }],
+      });
+    }
   });
 
   it('archives any brand that is not archived yet', async () => {

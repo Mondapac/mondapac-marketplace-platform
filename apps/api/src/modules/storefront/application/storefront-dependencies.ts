@@ -38,6 +38,7 @@ import type { SiteBlockedWords } from './ports/site-blocked-words';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
 import type { SliderStore } from './ports/slider.store';
+import type { BrandReferenceStore } from './ports/brand-reference.store';
 import type { BrandTargets } from './ports/brand-targets';
 import type { SeoEnvironment, SeoManageProbe } from './ports/seo-environment';
 import type { SeoSettingsRepository } from './ports/seo-settings.repository';
@@ -176,6 +177,15 @@ export interface MegaMenuDependencies extends Pick<
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
   readonly menuTargets: MenuTargets;
+}
+
+/** What following catalog's brand merges needs: the content that names a brand by its id (PR 2.2). */
+export interface BrandReferenceDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'ids' | 'outbox' | 'sliders' | 'showcases'
+> {
+  readonly menuSettings: MegaMenuSettingsStore;
+  readonly brandReferences: BrandReferenceStore;
 }
 
 /** What the page picker of the menu editors needs. */

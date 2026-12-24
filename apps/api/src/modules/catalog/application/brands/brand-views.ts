@@ -1,8 +1,9 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { parseInstantRange } from '../../../../platform/list-query';
-import type { BrandState } from '../../domain/brand';
+import type { BrandFocus, BrandSeo, BrandState } from '../../domain/brand';
 import { BRAND_STATUSES, type BrandStatus } from '../../domain/brand';
+import { brandSourceFingerprint } from './brand-texts';
 
 /** The default and largest page of the admin brand list. */
 export const BRAND_PAGE_DEFAULT = 25;
@@ -39,6 +40,14 @@ export interface BrandView {
   readonly slug: string;
   readonly name: string;
   readonly summary: string | null;
+  /** The language `summary` is written in: the source of every translation. */
+  readonly summaryLocale: string;
+  /** When `summary` last changed; null when it never did since this is recorded. */
+  readonly summaryChangedAt: string | null;
+  /** Which source text a translation is made from (made by the server, opaque to the panel). */
+  readonly sourceFingerprint: string;
+  readonly seo: BrandSeo;
+  readonly headerFocus: BrandFocus;
   readonly originCountry: string | null;
   readonly logoImageId: string | null;
   readonly logoAlt: string | null;
@@ -59,6 +68,11 @@ export function viewOf(state: BrandState): BrandView {
     slug: state.slug,
     name: state.name,
     summary: state.summary,
+    summaryLocale: state.summaryLocale,
+    summaryChangedAt: state.summaryChangedAt?.toString() ?? null,
+    sourceFingerprint: brandSourceFingerprint(state),
+    seo: { ...state.seo },
+    headerFocus: { ...state.headerFocus },
     originCountry: state.originCountry,
     logoImageId: state.logoImageId,
     logoAlt: state.logoAlt,
@@ -108,6 +122,7 @@ export const BRAND_FILTER_KEYS = [
   'onlyWithoutLogo',
   'onlyWithoutProducts',
   'onlyProposedBySellers',
+  'missingLocale',
 ] as const;
 
 /** The filter of the admin Brands list (and its export), as {@link brandListFilterOf} reads it. */
@@ -125,6 +140,8 @@ export interface BrandListFilter {
   readonly onlyWithoutProducts: boolean;
   /** Only brands a seller proposed. */
   readonly onlyProposedBySellers: boolean;
+  /** Only brands with no short description in this language (one that needs an update has one). */
+  readonly missingLocale: string | null;
 }
 
 /** A switch filter: absent or empty is off; true, false, "true", "false", "1" and "0" are read. */
@@ -140,6 +157,7 @@ function switchOf(
 }
 
 const COUNTRY_CODE = /^[A-Z]{2}$/;
+const LOCALE_CODE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 const absentValue = (value: unknown): boolean =>
   value === undefined || value === null || value === '';
 
@@ -149,7 +167,8 @@ const absentValue = (value: unknown): boolean =>
  * control character included, is `format`), and `createdFrom` / `createdTo`, ISO 8601 instants with
  * an offset or `Z` (the panel turns the admin's days into instants in the admin's zone, ADR-0005);
  * `createdFrom` is inclusive, `createdTo` exclusive, and a range that ends at or before it starts is
- * `range`. Absent or empty values do not filter.
+ * `range`. `missingLocale` is a language code; one the Market does not have matches every brand that
+ * lacks it, so a saved filter outlives a language that is turned off. Absent or empty values do not filter.
  */
 export function brandListFilterOf(
   record: Readonly<Record<string, unknown>>,
@@ -169,6 +188,15 @@ export function brandListFilterOf(
   if (!onlyWithoutProducts.ok) return onlyWithoutProducts;
   const onlyProposedBySellers = switchOf(record, 'onlyProposedBySellers');
   if (!onlyProposedBySellers.ok) return onlyProposedBySellers;
+  let missingLocale: string | null = null;
+  const rawLocale = record['missingLocale'];
+  if (!absentValue(rawLocale)) {
+    if (typeof rawLocale !== 'string') return invalid('missingLocale', 'type');
+    if (rawLocale.length > 35 || !LOCALE_CODE.test(rawLocale)) {
+      return invalid('missingLocale', 'format');
+    }
+    missingLocale = rawLocale;
+  }
   const range = parseInstantRange({ from: record['createdFrom'], to: record['createdTo'] }, '');
   if (!range.ok) {
     return invalidFields(
@@ -186,6 +214,7 @@ export function brandListFilterOf(
     onlyWithoutLogo: onlyWithoutLogo.value,
     onlyWithoutProducts: onlyWithoutProducts.value,
     onlyProposedBySellers: onlyProposedBySellers.value,
+    missingLocale,
   });
 }
 

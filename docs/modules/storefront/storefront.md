@@ -1578,6 +1578,40 @@ still accepts them).
 Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
 Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the navigation page's routes went in PR 3.3.
 
+## Brand references follow a merge (Brands upgrade PR 2.2, 24 Dec 2026)
+
+Content names a brand by its id in four kinds of place: a slide's link and a slider's "See all"; a showcase's source,
+filter, fallback and hand-picked list; and the mega menu chosen for a brand's page. When catalog merges that brand,
+the place names the target; when the merge is undone, it names the source again. Popups, site menus, the footer and
+page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of the buyer site, PR 2.4).
+
+- `storefront.move-brand-references` (rule `system`) handles `catalog.brand-merged.v1` and
+  `catalog.brand-merge-undone.v1` in one unit. It locks the mega menu settings row first, then sliders and showcases
+  in id order, so two events of a Market never work at once.
+- What buyers see changes only by a new published version (`published` slider version; new showcase version and a
+  higher state counter), so older versions stay as they were. The editor in the history is the "no person" account of
+  the slides move. A slider's draft is written again after it, still a draft, and still submitted if it was. A
+  showcase's draft is changed in place and keeps the time and author of its last save, so a page schedule that pins
+  it still publishes it. A paused slider or showcase stays paused.
+- `storefront.brand_reference_places` keeps, for each changed place, the brand the admin chose (`base`) and the one
+  written (`written`). The value is always `base` followed through the merges that are open
+  (`storefront.brand_reference_merges`). So merges and Undos may be delivered late, twice or in any order, also for a
+  chain (A into B, B into C), and end the same. Migration `20261225020210_storefront_brand_references`.
+- A place whose value is no longer `written` was changed by an admin and is left alone. For a hand-picked list the
+  whole list is the place: a list edited after the merge keeps the target after an Undo.
+- A hand-picked list that holds both brands keeps the target once; an Undo gives back the same list and order. Brands
+  a "bestselling brands" showcase leaves out are not moved: leaving out the source did not mean leaving out the target.
+- A brand page menu goes to the target's page only when that page has no choice of its own.
+- Audit `storefront.brand-references.moved` (target: the merge run) with counts. `skippedCount`: sliders and showcases
+  at their 500 version limit, or with a draft that cannot be read; they keep the old brand, and the log warns.
+  The admin panel shows no warning yet (register: FE-20261223-storefront-brand-references-skipped-warning).
+- `storefront.view-brand-content-uses` (key `catalog.brand.read`) answers the merge impact box through catalog's
+  registry: ids and the names admins gave.
+
+Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges made before the events),
+FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
+FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
+
 ## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
 
 - `product/variant-picker.tsx` draws one choice per variant type of the API (`variantTypes`), in the API's order: `buttons` and `swatches` are radio groups, `dropdown` is a labelled select. A swatch always has its name beside the dot; an option without a colour shows its name only. A colour is checked again (`#RRGGBB`) before it reaches a style. The site never sorts options.

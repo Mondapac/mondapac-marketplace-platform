@@ -1586,11 +1586,21 @@ export interface BrandIndex {
 export interface Brand {
   readonly slug: string;
   readonly name: string;
+  /** The short description in the buyer's language, else the text it was written in. */
   readonly summary?: string;
+  /** The language `summary` is in; absent when the answer does not say. */
+  readonly summaryLocale?: string;
+  /** The admin's search texts, English only; an absent text is the automatic one. */
+  readonly seo?: {
+    readonly title?: string;
+    readonly description?: string;
+    readonly noindex: boolean;
+  };
   /** ISO 3166-1 alpha-2, upper case. */
   readonly originCountry?: string;
   readonly logo?: BrandImage & { readonly alt: string };
-  readonly header?: BrandImage;
+  /** `focus`: what stays in view when the header is cut, in percent; absent: the centre. */
+  readonly header?: BrandImage & { readonly focus?: { readonly x: number; readonly y: number } };
   /** Products of the brand live in the buyer's Market. */
   readonly productCount: number;
 }

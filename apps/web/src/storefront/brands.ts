@@ -1,4 +1,5 @@
 import { searchCardsOf, isObject, textOf } from './home-source.ts';
+import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import type { PhotoUrl } from './photos.ts';
 import type {
   Brand,
@@ -121,15 +122,68 @@ export function brandIndexOf(
   return { sections, truncated: body.truncated };
 }
 
-/** The brand of the page's answer, or null when the body is not a brand. */
-export function brandOf(body: unknown, images: BrandImageSource = NO_BRAND_IMAGES): Brand | null {
+/** A language code as the languages registry writes one (`fa`, `zh-Hant`). */
+const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u;
+const languageOf = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.length <= 35 && LANGUAGE.test(value) ? value : undefined;
+
+/**
+ * The short description for a buyer who reads `locale` (brands upgrade PR 3.3): the translation in
+ * that language, else the source text in its own language. The answer holds every published
+ * language, so the shared read (./page-read-cache.ts) is the same for every buyer.
+ */
+function summaryOf(
+  body: Record<string, unknown>,
+  locale: string,
+): Pick<Brand, 'summary' | 'summaryLocale'> {
+  const source = languageOf(body.summaryLocale);
+  if (source !== locale && Array.isArray(body.texts)) {
+    for (const row of body.texts as unknown[]) {
+      if (!isObject(row) || row.locale !== locale) continue;
+      const summary = textOf(row.summary, 1000);
+      if (summary !== undefined) return { summary, summaryLocale: locale };
+    }
+  }
+  const summary = textOf(body.summary, 1000);
+  if (summary === undefined) return {};
+  return { summary, ...(source === undefined ? {} : { summaryLocale: source }) };
+}
+
+/** The admin's search texts; undefined when the answer has none. */
+function seoOf(value: unknown): Brand['seo'] {
+  if (!isObject(value)) return undefined;
+  const title = textOf(value.title, 60);
+  const description = textOf(value.description, 160);
+  return {
+    ...(title === undefined ? {} : { title }),
+    ...(description === undefined ? {} : { description }),
+    noindex: value.noindex === true,
+  };
+}
+
+const isPercent = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
+
+/** The header's focus point: two whole percents, or undefined (the centre). */
+function focusOf(value: unknown): { readonly x: number; readonly y: number } | undefined {
+  if (!isObject(value) || !isPercent(value.x) || !isPercent(value.y)) return undefined;
+  return { x: value.x, y: value.y };
+}
+
+/** The brand of the page's answer for a buyer who reads `locale`, or null when it is not a brand. */
+export function brandOf(
+  body: unknown,
+  images: BrandImageSource = NO_BRAND_IMAGES,
+  locale: string = DEFAULT_LOCALE,
+): Brand | null {
   if (!isObject(body)) return null;
   const name = textOf(body.name, 120);
   const { productCount } = body;
   if (!isBrandSlug(body.slug) || name === undefined) return null;
   if (typeof productCount !== 'number' || !Number.isSafeInteger(productCount) || productCount < 0)
     return null;
-  const summary = textOf(body.summary, 1000);
+  const seo = seoOf(body.seo);
+  const focus = focusOf(body.headerFocus);
   const country =
     typeof body.originCountry === 'string' && /^[A-Z]{2}$/u.test(body.originCountry)
       ? body.originCountry
@@ -142,10 +196,13 @@ export function brandOf(body: unknown, images: BrandImageSource = NO_BRAND_IMAGE
   return {
     slug: body.slug,
     name,
-    ...(summary === undefined ? {} : { summary }),
+    ...summaryOf(body, locale),
+    ...(seo === undefined ? {} : { seo }),
     ...(country === undefined ? {} : { originCountry: country }),
     ...(logo === undefined ? {} : { logo }),
-    ...(header === undefined ? {} : { header }),
+    ...(header === undefined
+      ? {}
+      : { header: { ...header, ...(focus === undefined ? {} : { focus }) } }),
     productCount,
   };
 }

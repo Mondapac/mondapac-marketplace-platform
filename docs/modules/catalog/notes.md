@@ -118,6 +118,129 @@ reads it; a merge never sets it. It is not in the brand answers yet: the notice 
 Any panel that shows the archive reason (the seller's notice, an admin view) must render it as plain
 text, never as HTML: no `dangerouslySetInnerHTML`, no Markdown, no auto-linking.
 
+## Brands upgrade: archive with products and Restore (PR 2.3, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 2.3»). Products that
+point at an archived brand (orphans: no brand on the site, and not under Unlinked names) are
+released by the hourly job `catalog.release-archived-brand-products`; its first run after the deploy
+releases the old ones and logs `released` per Market. To count them beforehand:
+
+```sql
+SELECT p.market_id, count(*) AS orphans, count(DISTINCT p.brand_id) AS brands
+  FROM catalog.products p JOIN catalog.brands b ON b.id = p.brand_id
+ WHERE b.status = 'archived' AND b.merged_into_id IS NULL
+ GROUP BY p.market_id;
+```
+
+Deferred: merging an archived brand (not merged before) into the brand that took its name; today the
+admin removes the spelling there and restores, `FE-20261223-brands-merge-archived`.
+
+## Brands upgrade: texts per language and one page save (PR 3.1, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 3.1»). For the code:
+
+- `application/brands/brand-texts.ts` makes the source fingerprint. Changing what goes into it marks
+  every stored translation as «needs update», so do not change it without a data step.
+- `summary_locale` has no UPDATE grant: the source language of a brand is fixed at insert.
+- `brand-alias-change.ts`, `brand-name-check.ts` and `brand-changes.ts` hold the rules that
+  `brand.edit`, `brand.aliases-set` and `brand.page-save` share.
+- The languages come from the platform tokens `CONTENT_LANGUAGES` (names, direction, state; for the
+  page) and the catalogue's Market policy (`locales`; what may be written now).
+- A saved Brands filter now also keeps the switches Without logo, No products and From sellers;
+  before this PR they were dropped when a filter was saved.
+
+Not built, with their items: search texts per language (`FE-20261223-brands-seo-per-language`) and
+a brand name per language (`FE-20261219-brands-translated-names`).
+
+## Brands upgrade: admin texts, search texts and focus point (PR 3.2, Dec 2026)
+
+Admin only, on the API of PR 3.1. In `apps/admin/src/brands`:
+
+- The brand page saves with one request, `PUT …/{id}/page`, with only the parts that changed
+  (`pageBodyOf` in `brand-form.ts`). A new brand is created with its content first and then saved
+  the same way; a refused second step keeps the page open and never creates the brand twice.
+- Translations tab (`brand-page-translations.tsx`, editor `brand-text-editor.tsx`): one row per
+  language of Settings › Languages, no language is written in the code. When they cannot be read
+  the stored texts show by code, read only, and the source text can still be changed.
+- `brand-texts.ts` keeps for each typed text the source text it was made from, and turns that into
+  the server's fingerprint at save. A text made from a source text of the same save goes without
+  one. «Still correct» is not offered while the source text has unsaved changes, because the API
+  can only name the saved one.
+- A language turned off while the page is open is refused as `not-writable`: the page reads the
+  languages again, puts that text back as stored and says so.
+- Search (SEO) tab: title, description, «Hide from search engines», in English letters; an empty
+  field means the automatic text. The header's focus point uses the slider's `FocusField`; the
+  frames (6:1 computer, 15:7 phone) follow the header's height on the site (`.br-cover` in
+  `apps/web`), so change `FRAMES` in `brand-header-focus.tsx` with it.
+- The list has the column Translations and the filter «Missing text in». A text that needs an
+  update is not missing, so the column and the filter can differ.
+
+## Brands upgrade: merge preview, Undo, Archive and Restore in the admin panel (PR 2.5, Dec 2026)
+
+- One merge dialog, `apps/admin/src/brands/brand-merge-dialog.tsx`, serves the row menu, the ticked
+  rows, the brand page, the Archive dialog and the Duplicates page. It reads
+  `merge-impact` for the brand to keep and draws «What happens» (`brand-merge-impact.tsx`); Merge
+  stays off until that answer is there. Site content that could not be read (`content: null`) is
+  told as unknown, never as zero, and the counts come from the totals, because the name lists are
+  empty for a caller without the storefront keys. A brand the server would refuse is named and left
+  out. Every merge goes through the bulk route, also for one brand; its answer has `mergeIds` and
+  (new here) `productsMoved`.
+- The toast after a merge has one Undo for all its merges (`brand-undo.ts`, the last merge first).
+  For 30 days the brand page has the same Undo in its header (the merged brand), the Status card and
+  the History cards of both brands. All read `GET …/merges` once (`use-brand-merges.ts`). The history
+  has no merge ids, so `mergesByEntry` pairs a merge with the entry of its kind written nearest to it.
+- Archive (`brand-archive-dialog.tsx`) reads `archive-impact`. With products it asks once for all the
+  brands: move them (opens the merge dialog) or leave them without a brand (`products: "unlink"`).
+  With none it sends no choice, so a brand that got products meanwhile is skipped and named.
+- Restore… is on the page and the row menu of an archived brand that was not merged. When another
+  brand has the name or a spelling, the refusal names that brand and links to it. The design's «or
+  merge this brand into it» is not offered: an archived brand cannot be a source yet
+  (`FE-20261223-brands-merge-archived`).
+
+## Brands upgrade: similar brands in the review of a proposal (PR 4.2, Dec 2026)
+
+Admin only, on the API of PR 4.1. In `apps/admin/src/brands`:
+
+- A proposal's Details tab starts with the card Similar brands (`brand-page-similar.tsx`,
+  `GET …/{id}/similar`): the logo, the published products and why each brand is similar. «Use this
+  brand…» opens the one merge dialog with that brand picked (`initialTargetId`); it waits while the
+  page has unsaved changes. A reader sees the brands without the button.
+- The merge preview (`merge-impact`) does not count the products without a brand that a proposal's
+  merge links (`linkUnbranded`), so for a proposal «What happens» says so in words, in place of «No
+  products in this Market move».
+- Turn down, single and bulk, has three ready reasons (`turn-down-reason.tsx`). The reason goes to
+  the seller word for word, in the decision mail (`domain/brand-proposal-mail.ts`) and beside the
+  proposal in the seller panel, so the ready texts are written to the seller.
+- The list has the column Similar on the Proposed view only. `columnTabs` of the shared paged list
+  (`packages/ui`) ties a column to views; the column picker offers it only there and keeps the
+  admin's choice on the others.
+- The export of that view asks for `columns=similar` while the column is on show (`exportColumns` of
+  the paged list). Past 200 proposals the API makes no file; the toast says so, with the number, and
+  how to go on.
+
+## Brands upgrade: similar brands and products without a brand (PR 4.1, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 4.1»). For the code:
+
+- `domain/brand-similarity.ts` is pure: `BrandSimilarityIndex` folds the active brands once and
+  answers a whole page of names. `application/brands/brand-similar.ts` does the one read; the list,
+  the export and `brand.similar` all go through it.
+- `brandNameKey` still decides Duplicates and Unlinked names. The similarity folds more (accents,
+  Arabic vowel marks, Arabic and Persian yeh and kaf), so a `same-name` pair may have two keys; do not use one for the other.
+- Near-duplicates among active brands (the Duplicates page) stay with
+  `FE-20261219-brands-fuzzy-duplicates`.
+
+## Brands upgrade: the brand page of the buyer site (PR 3.3, Dec 2026)
+
+The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 3.3»). For the code:
+
+- `PublicBrandQuery` filters the translations with the platform token `MARKET_LOCALES` (`published`),
+  not with the catalogue's Market policy: `locales` there includes Draft languages.
+- The site picks the language in `brandOf` (`apps/web/src/storefront/brands.ts`). Do not add the
+  language to the path: the proxy asks the same path for the redirect and the two share the answer.
+- The focus point is `object-position` on `.br-cover img`; it is physical, so it does not flip in a
+  right-to-left page.
+
 ## Brands upgrade: admin brand page and list (PR 1.1, Dec 2026)
 
 Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgrade-fa.html`);
@@ -174,6 +297,24 @@ Design: brands upgrade v3 (project file `design/admin/brands-upgrade/brands-upgr
 - Deferred: `FE-20261223-brands-merged-slug-search-filter` (`?brands=old-slug` in site search) and
   `FE-20261223-brands-not-found-status` (an unknown brand's page is a 404 page sent with status
   200, for the same `loading.tsx` reason; as before this PR).
+
+## Brands upgrade: products without a brand in the admin (PR 4.3, Dec 2026)
+
+- The Products filter panel has a Brand field: the shared brand picker (live brands by name, with
+  their logo and published products) and, always under the results, the fixed choices «No brand
+  typed» (`brandState=none`) and «Typed, not linked» (`brandState=unlinked`). One brand condition
+  holds at a time, as the API asks. A session without `catalog.brand.read` gets the fixed choices
+  only.
+- Unlinked names has View products in the row menu: `/catalog/products?brandTextKey=<nameKey>&
+  brandName=<name>`, opened on the All tab. Its total can be higher than the row's Products count,
+  which counts published products only. A saved filter keeps the key, not the name, so its chip
+  shows the key (`FE-20261224-products-saved-unlinked-name-label`); a saved brand's name is looked up.
+- The bulk selector and the export now carry every filter of the list (`definedFilters`). Before,
+  they left out `brandId`: «Select all N products in this filter» on a brand's products acted on
+  the whole tab.
+- Kit: `SearchSelect` has `fixed` choices (never filtered, never picked by Enter unless the arrows
+  went there), `ListFilterField` a `control` of its own, and a `Popover` hosts the lists of the
+  search selects in it, so a press in one no longer closes the panel.
 
 ## Saved filters of the phase 2 lists
 

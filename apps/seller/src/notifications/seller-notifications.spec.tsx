@@ -537,6 +537,12 @@ describe('SellerNotifications drawer', () => {
       '/products',
     ],
     [
+      'a brand proposal back under review',
+      { kind: 'seller.brand-proposal-reopened', params: { brandId: VARIANT } },
+      /Your brand proposal is back under review/,
+      '/products',
+    ],
+    [
       'a tag suspended',
       {
         kind: 'seller.offer-tag-changed',

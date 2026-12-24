@@ -21,6 +21,7 @@ import type { BrandPage } from '../src/storefront/types.ts';
 const reads = vi.hoisted(() => ({
   answers: new Map<string, ApiRead<unknown>>(),
   paths: [] as string[],
+  locale: 'en',
 }));
 
 vi.mock('../src/storefront/api.ts', () => ({
@@ -32,7 +33,7 @@ vi.mock('../src/storefront/api.ts', () => ({
 vi.mock('next-intl/server', () => ({
   getTranslations: () =>
     Promise.resolve(Object.assign((code: string) => code, { has: () => true })),
-  getLocale: () => Promise.resolve('en'),
+  getLocale: () => Promise.resolve(reads.locale),
 }));
 // The request's picture source as `brandImageBuilder('https://img.example', 'AU')` builds it (the
 // builder itself is tested below; importing it here would load the module this mock replaces).
@@ -80,6 +81,7 @@ const loadPage = async (...args: Parameters<typeof loadBrand>): Promise<BrandPag
 beforeEach(() => {
   reads.answers = new Map();
   reads.paths = [];
+  reads.locale = 'en';
 });
 
 describe('brand slugs and paging in the URL', () => {
@@ -211,6 +213,65 @@ describe('the brand answer', () => {
       brandBody({ productCount: '3' }),
     ])
       expect(brandOf(bad)).toBeNull();
+  });
+});
+
+describe('the brand answer: languages, search texts and focus point (PR 3.3)', () => {
+  const FA = 'آسیاب ادویهٔ خانوادگی، ادویه\u200cهای تازه.';
+  const body = (over: Record<string, unknown> = {}) =>
+    brandBody({ summaryLocale: 'en', texts: [{ locale: 'fa', summary: FA }], ...over });
+  const text = (locale: string, over?: Record<string, unknown>) => {
+    const brand = brandOf(body(over), undefined, locale);
+    return [brand?.summary, brand?.summaryLocale];
+  };
+
+  it("shows the buyer's language, else the text the brand was written in", () => {
+    expect(text('fa')).toEqual([FA, 'fa']);
+    expect(text('en')).toEqual(['Family spice mill.', 'en']);
+    expect(text('ar')).toEqual(['Family spice mill.', 'en']);
+    expect(text('fa', { summary: null })).toEqual([FA, 'fa']);
+    expect(text('en', { summary: null })).toEqual([undefined, undefined]);
+  });
+
+  it('falls back on a translation that is no text, and on an answer without languages', () => {
+    for (const texts of [
+      null,
+      'x',
+      [null, { locale: 'fa' }],
+      [{ locale: 'fa', summary: '  ' }],
+      [{ locale: 'FA', summary: FA }],
+    ])
+      expect(text('fa', { texts })).toEqual(['Family spice mill.', 'en']);
+    expect(text('fa', { summaryLocale: '"><b', texts: [] })).toEqual([
+      'Family spice mill.',
+      undefined,
+    ]);
+  });
+
+  it('reads the search texts and drops what is not one', () => {
+    const seo = (value: unknown) => brandOf(body({ seo: value }))?.seo;
+    expect(seo({ title: 'Spices', description: 'Fresh spices', noindex: true })).toEqual({
+      title: 'Spices',
+      description: 'Fresh spices',
+      noindex: true,
+    });
+    expect(seo({ title: null, description: ' ', noindex: 'yes' })).toEqual({ noindex: false });
+    expect(seo('x')).toBeUndefined();
+  });
+
+  it('takes the focus point of the header only as two whole percents', () => {
+    const header = (headerFocus: unknown) => brandOf(body({ headerFocus }), () => IMAGE)?.header;
+    expect(header({ x: 0, y: 100 })).toEqual({ ...IMAGE, focus: { x: 0, y: 100 } });
+    for (const bad of [null, {}, { x: 50 }, { x: -1, y: 0 }, { x: 101, y: 0 }, { x: '1', y: 2 }])
+      expect(header(bad)).toEqual(IMAGE);
+  });
+
+  it("asks the same path in every language and picks the request's", async () => {
+    reads.answers.set('catalog/brands/saffron-co', { kind: 'ok', body: body() });
+    reads.locale = 'fa';
+    expect((await loadPage('saffron-co'))?.brand.summary).toBe(FA);
+    // The proxy's redirect read shares this answer, so it must not depend on the language.
+    expect(reads.paths).toContain('catalog/brands/saffron-co');
   });
 });
 

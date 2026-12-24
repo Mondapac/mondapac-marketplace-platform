@@ -4,9 +4,12 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PRODUCT_VIEW } from '../../contracts/permissions';
 import { PRODUCT_SCOPES, type ProductScope } from '../../domain/product';
+import { nameKeyOf } from '../brands/unlinked-names';
 import {
+  ADMIN_PRODUCT_BRAND_STATES,
   ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_SORTS,
+  type AdminProductBrandState,
   type AdminProductPhotoFilter,
   type AdminProductSort,
   type AdminProductStatus,
@@ -36,7 +39,7 @@ import {
   CATALOG_PRODUCT_PAUSE,
 } from '../../contracts/permissions';
 
-export { ADMIN_PRODUCT_PHOTO_FILTERS, ADMIN_PRODUCT_SORTS };
+export { ADMIN_PRODUCT_BRAND_STATES, ADMIN_PRODUCT_PHOTO_FILTERS, ADMIN_PRODUCT_SORTS };
 
 /** The tabs of the list: what each shows, by product status (catalog design 9.2). */
 export const ADMIN_PRODUCT_VIEWS = ['active', 'all', 'inactive'] as const;
@@ -88,6 +91,10 @@ export interface AdminProductsListInput {
   readonly sellerId?: unknown;
   /** A brand id: only products whose brand is this brand. */
   readonly brandId?: unknown;
+  /** `none`: no brand and none typed; `unlinked`: a brand typed that names no brand. */
+  readonly brandState?: unknown;
+  /** The `nameKey` of an Unlinked names row: only the products that typed that name. */
+  readonly brandTextKey?: unknown;
   /** `needs-attention`: published products whose shop photos carry a quality warning (photo studio 3d). */
   readonly photo?: unknown;
   /** Product ids, comma separated: only these products (at most 100). */
@@ -209,6 +216,8 @@ const KEYS = new Set<string>([
   'typeCode',
   'sellerId',
   'brandId',
+  'brandState',
+  'brandTextKey',
   'photo',
   'ids',
   'sort',
@@ -231,6 +240,8 @@ export interface ProductSelector {
   readonly typeCode: string | null;
   readonly sellerId: Id<'Seller'> | null;
   readonly brandId: Id<'Brand'> | null;
+  readonly brandState: AdminProductBrandState | null;
+  readonly brandTextKey: string | null;
   readonly photo: AdminProductPhotoFilter | null;
 }
 
@@ -275,7 +286,9 @@ function idOf<K extends string>(
 /**
  * The selector part of a closed record: `view`, `q`, `scope`, `status`, `categoryId`,
  * `includeSubcategories` (`true` or `false`, only with `categoryId`), `typeCode`, `sellerId`,
- * `brandId` and `photo`, each checked as the list checks it. Keys of the record that are not selector
+ * `brandId`, `brandState`, `brandTextKey` and `photo`, each checked as the list checks it. A product
+ * has one brand condition: `brandId` goes with neither of the other two, and `brandTextKey` (the
+ * products of one unlinked name) not with `brandState` `none`; those are `conflict`. Keys of the record that are not selector
  * keys are ignored here (the caller owns them).
  */
 export function parseSelector(
@@ -310,6 +323,24 @@ export function parseSelector(
   if (!sellerId.ok) return sellerId;
   const brandId = idOf<'Brand'>(at('brandId'), record['brandId']);
   if (!brandId.ok) return brandId;
+  const brandState = oneOf(
+    at('brandState'),
+    record['brandState'],
+    ADMIN_PRODUCT_BRAND_STATES,
+    null,
+  );
+  if (!brandState.ok) return brandState;
+  if (brandState.value !== null && brandId.value !== null) {
+    return invalid(at('brandState'), 'conflict');
+  }
+  let brandTextKey: string | null = null;
+  if (!absent(record['brandTextKey'])) {
+    brandTextKey = nameKeyOf(record['brandTextKey']);
+    if (brandTextKey === null) return invalid(at('brandTextKey'), 'format');
+    if (brandId.value !== null || brandState.value === 'none') {
+      return invalid(at('brandTextKey'), 'conflict');
+    }
+  }
   const photo = oneOf(at('photo'), record['photo'], ADMIN_PRODUCT_PHOTO_FILTERS, null);
   if (!photo.ok) return photo;
   let text: string | null = null;
@@ -338,6 +369,8 @@ export function parseSelector(
     typeCode,
     sellerId: sellerId.value,
     brandId: brandId.value,
+    brandState: brandState.value,
+    brandTextKey,
     photo: photo.value,
   });
 }
@@ -358,6 +391,8 @@ export function filterOfSelector(
     typeCode: selector.typeCode,
     sellerId: selector.sellerId,
     brandId: selector.brandId,
+    brandState: selector.brandState,
+    brandTextKey: selector.brandTextKey,
     photo: selector.photo,
     text: selector.text,
     locale,
@@ -393,7 +428,8 @@ function parse(input: unknown): Result<Parsed, ValidationFailure> {
  * and SELLER scope, for the admin Catalogue page. A tab (`view`) narrows by state (`active` is
  * published and not paused, `inactive` is unpublished, withdrawn and paused, `all` every status
  * but draft and discarded); free text matches the name in the Market's default locale or the product code;
- * filters narrow by scope, status, category, product type, owner seller and photo warnings; `ids`
+ * filters narrow by scope, status, category, product type, owner seller, brand (or the lack of one)
+ * and photo warnings; `ids`
  * reads the products a panel already holds the ids of (their name, code and photo); paged by `page` and
  * `pageSize`. The answer carries the three tab counts for the same search and filters. Rule: the
  * key `catalog.product.view` and the admin population; the Market comes from the context, so

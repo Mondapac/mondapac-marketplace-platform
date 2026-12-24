@@ -50,7 +50,7 @@ describe('the brand History card', () => {
         items: [
           entry(6, {
             action: 'edited',
-            changed: ['name', 'pictures'],
+            changed: ['name', 'pictures', 'headerFocus', 'seo', 'translations'],
             status: { before: 'active', after: 'active' },
           }),
           entry(5, {
@@ -82,7 +82,9 @@ describe('the brand History card', () => {
     const list = await screen.findByRole('list', { name: 'Changes to this brand' });
     expect(call).toHaveBeenCalledWith('GET', `catalog/admin/brands/${BRAND}/history?limit=10`);
     const text = list.textContent ?? '';
-    expect(text).toContain('Name · Logo or header changed');
+    expect(text).toContain(
+      'Name · Logo or header · Header focus point · Search text · Translations changed',
+    );
     // An unchanged status is not a fact of an edit.
     expect(text).not.toContain('Status');
     expect(text).toContain('2 brands merged into this one');
@@ -100,10 +102,26 @@ describe('the brand History card', () => {
     expect(within(approved as HTMLElement).getByText('Proposed → Active')).toBeTruthy();
   });
 
-  it('words a merge on the merged brand and its Undo on both sides', async () => {
+  it('words a merge on the merged brand, its Undo, an archive with products and a Restore', async () => {
     call.mockResolvedValueOnce(
       ok({
         items: [
+          entry(6, {
+            action: 'restored',
+            status: { before: 'archived', after: 'draft' },
+            counts: { spellingsBack: 2 },
+          }),
+          entry(5, {
+            action: 'restored',
+            status: { before: 'archived', after: 'active' },
+            counts: { spellingsBack: 0 },
+          }),
+          entry(4, {
+            action: 'archived',
+            status: { before: 'active', after: 'archived' },
+            counts: { productsUnlinked: 14, spellingsFreed: 2 },
+            reasonGiven: false,
+          }),
           entry(3, {
             action: 'merge-undone',
             counts: { productsBack: 9, productsKept: 2 },
@@ -127,12 +145,19 @@ describe('the brand History card', () => {
     const list = await screen.findByRole('list', { name: 'Changes to this brand' });
     const text = list.textContent ?? '';
     for (const words of [
+      'Back under review',
+      'Back from the archive',
+      'Taken off the site',
       'The merge that archived this brand was undone',
       'A brand merged into this one was taken out again',
       'Merged into another brand and archived',
     ]) {
       expect(text).toContain(words);
     }
+    const archived = within(list).getByText('Archived').closest('li') as HTMLElement;
+    fireEvent.click(within(archived).getByRole('button'));
+    expect(archived.textContent).toContain('Products left without a brand14');
+    expect(archived.textContent).toContain('Spellings set free2');
     const merged = within(list).getByText('Merged into another brand').closest('li') as HTMLElement;
     fireEvent.click(within(merged).getByRole('button'));
     expect(merged.textContent).toContain('Products moved11');

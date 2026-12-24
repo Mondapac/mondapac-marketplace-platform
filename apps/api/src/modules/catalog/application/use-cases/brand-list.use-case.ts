@@ -15,6 +15,15 @@ import {
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT, CATALOG_BRAND_READ } from '../../contracts/permissions';
 import type { BrandState } from '../../domain/brand';
+import type { BrandSpellings } from '../../domain/brand-similarity';
+import {
+  proposalsAmong,
+  similarBrandsAmong,
+  similarSummaryOf,
+  spellingsToCompare,
+  type BrandSimilarSummary,
+} from '../brands/brand-similar';
+import { brandTranslationCounts, type BrandTranslationCounts } from '../brands/brand-texts';
 import {
   BRAND_FILTER_KEYS,
   BRAND_PAGE_DEFAULT,
@@ -29,7 +38,13 @@ import {
 } from '../brands/brand-views';
 import { readCatalogListInput } from '../lists/catalog-list-input';
 import { lookupIdsOf } from '../lists/lookup-ids';
-import { BRAND_SORTS, type BrandReader, type BrandRowStats } from '../ports/brand.reader';
+import {
+  BRAND_SORTS,
+  type BrandReader,
+  type BrandRowStats,
+  type BrandTextMark,
+} from '../ports/brand.reader';
+import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 
 /** The highest page number: 100 pages of 100 stay within the paged rows cap. */
 export const BRAND_MAX_PAGE = 100;
@@ -37,9 +52,12 @@ export const BRAND_MAX_PAGE = 100;
 /**
  * What each row action needs (the plan's table, row 8): `edit`, `merge` and `deactivate` (the
  * archive route) all decide with `catalog.brand.edit`; an archived brand cannot be edited; a merge takes an active
- * brand, a deactivate any brand not archived yet.
+ * brand, a deactivate any brand not archived yet, and a restore (brands upgrade PR 2.3) an archived
+ * brand that was not merged.
  */
-export const BRAND_ACTION_RULES: readonly RowActionRule<Pick<BrandState, 'status'>>[] = [
+export const BRAND_ACTION_RULES: readonly RowActionRule<
+  Pick<BrandState, 'status' | 'mergedIntoId'>
+>[] = [
   {
     id: 'edit',
     permission: CATALOG_BRAND_EDIT.key,
@@ -50,6 +68,11 @@ export const BRAND_ACTION_RULES: readonly RowActionRule<Pick<BrandState, 'status
     id: 'deactivate',
     permission: CATALOG_BRAND_EDIT.key,
     when: (row) => row.status !== 'archived',
+  },
+  {
+    id: 'restore',
+    permission: CATALOG_BRAND_EDIT.key,
+    when: (row) => row.status === 'archived' && row.mergedIntoId === null,
   },
 ];
 
@@ -77,6 +100,8 @@ export interface BrandListInput {
   readonly onlyWithoutLogo?: unknown;
   readonly onlyWithoutProducts?: unknown;
   readonly onlyProposedBySellers?: unknown;
+  /** A language code: only brands with no short description in it. */
+  readonly missingLocale?: unknown;
 }
 
 export interface BrandListItem extends BrandView {
@@ -85,6 +110,13 @@ export interface BrandListItem extends BrandView {
   /** Distinct sellers who own those products. */
   readonly sellerCount: number;
   readonly aliasCount: number;
+  /** How many of the Market's further languages have an up-to-date translation. */
+  readonly translations: BrandTranslationCounts;
+  /**
+   * For a brand that waits for a decision (`draft`): the active brand nearest to its name and how
+   * many more are similar. Null when none is, and for a brand of any other status.
+   */
+  readonly similar: BrandSimilarSummary | null;
   /** The proposing seller's store name; null for an admin brand or when the name is unknown. */
   readonly proposedBySellerName: string | null;
   /** The brand a merge moved this one into; null when it was not merged. */
@@ -108,6 +140,8 @@ export interface BrandListOutput {
 interface BrandPageRead {
   readonly rows: readonly BrandState[];
   readonly stats: ReadonlyMap<Id<'Brand'>, BrandRowStats>;
+  readonly texts: ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>;
+  readonly spellings: readonly BrandSpellings[];
   readonly mergeTargets: ReadonlyMap<string, string>;
   readonly nextAfterId: string | null;
   readonly total: number | null;
@@ -125,6 +159,7 @@ export interface BrandListDependencies {
   readonly brandReader: BrandReader;
   readonly brandEditProbe: PermissionProbe;
   readonly sellerNames: SellerNamesReader;
+  readonly policy: Pick<CatalogMarketPolicy, 'locales'>;
 }
 
 /**
@@ -207,9 +242,14 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
       market,
       async (): Promise<Result<BrandPageRead, never>> => {
         const extras = async (rows: readonly BrandState[]) => {
-          const stats = await this.deps.brandReader.rowStats(
+          const ids = rows.map((row) => row.id);
+          const stats = await this.deps.brandReader.rowStats(market, ids);
+          const texts = await this.deps.brandReader.textMarks(market, ids);
+          // One read of the active brands for the whole page, and none without a proposal on it.
+          const spellings = await spellingsToCompare(
+            this.deps.brandReader,
             market,
-            rows.map((row) => row.id),
+            proposalsAmong(rows),
           );
           const targetIds = [
             ...new Set(
@@ -219,6 +259,8 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           const targets = await this.deps.brandReader.byIds(market, targetIds);
           return {
             stats,
+            texts,
+            spellings,
             mergeTargets: new Map(targets.map((row) => [row.id as string, row.name])),
           };
         };
@@ -274,7 +316,9 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     );
     if (!unit.ok) return err({ code: 'access.unavailable' });
     const granted = await heldKeys(context, { [CATALOG_BRAND_EDIT.key]: this.deps.brandEditProbe });
-    const { rows, stats, mergeTargets, ...rest } = unit.value;
+    const { rows, stats, texts, spellings, mergeTargets, ...rest } = unit.value;
+    const similar = await similarBrandsAmong(spellings, proposalsAmong(rows));
+    if (similar.capped) this.#logger.warn({ msg: 'catalog.similar-brands-capped' });
     const sellerIds = [
       ...new Set(
         rows.flatMap((row) => (row.proposedBySellerId === null ? [] : [row.proposedBySellerId])),
@@ -287,6 +331,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
         : await this.deps.sellerNames
             .storeNames(context, sellerIds)
             .catch(() => new Map<Id<'Seller'>, string>());
+    const writable = this.deps.policy.locales(market).supported;
     return ok({
       items: rows.map((state) => {
         const row = stats.get(state.id);
@@ -295,6 +340,8 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           productCount: row?.productCount ?? 0,
           sellerCount: row?.sellerCount ?? 0,
           aliasCount: row?.aliasCount ?? 0,
+          translations: brandTranslationCounts(state, texts.get(state.id) ?? [], writable),
+          similar: similarSummaryOf(similar.byBrand.get(state.id)),
           proposedBySellerName:
             state.proposedBySellerId === null
               ? null
