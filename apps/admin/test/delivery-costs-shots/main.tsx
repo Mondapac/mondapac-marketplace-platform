@@ -4,7 +4,11 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { DeliveryCostsList } from '../../src/sales/delivery-costs/delivery-costs-list.tsx';
-import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
+import {
+  EMPTY_REPORT,
+  INVOICED_REPORT,
+  REPORT,
+} from '../../src/sales/delivery-costs/report/report.fixture.ts';
 import { ReportTab } from '../../src/sales/delivery-costs/report/report-tab.tsx';
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 
@@ -136,6 +140,7 @@ const report = params.get('report');
 const REPORTS: Record<string, ReportSource> = {
   full: { kind: 'ok', value: REPORT },
   empty: { kind: 'ok', value: EMPTY_REPORT },
+  invoiced: { kind: 'ok', value: INVOICED_REPORT },
   adding: {
     kind: 'ok',
     value: { ...REPORT, history: { finished: false, completeFrom: '2026-12-01' } },

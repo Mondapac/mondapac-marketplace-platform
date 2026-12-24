@@ -72,6 +72,9 @@ export const REPORT: DeliveryReport = {
     creditedByMistake: '0',
     freeDeliveries: 137,
     resultWithoutFreeDelivery: String(RESULT + 144150),
+    otherInvoiceCharges: '0',
+    confirmedDeliveries: 0,
+    estimatedDeliveries: 412,
   },
   previous: {
     deliveries: 380,
@@ -88,6 +91,7 @@ export const REPORT: DeliveryReport = {
     freeDelivery: change(2230),
   },
   notInResult: { waiting: 14, unknown: 3, notRecorded: 0, notCounted: 5 },
+  billedNotCounted: { charges: 0, amount: '0' },
   history: { finished: true, completeFrom: '2025-11-23' },
   daily: PAID.map((paid, i) => ({
     day: day(i),
@@ -157,3 +161,20 @@ export const EMPTY_REPORT: DeliveryReport = {
 };
 /** No delivery in the period before. */
 export const FIRST_REPORT: DeliveryReport = { ...REPORT, previous: NONE };
+/** Two courier invoices confirmed: most costs are billed, some charges are in dispute. */
+export const INVOICED_REPORT: DeliveryReport = {
+  ...REPORT,
+  totals: { ...REPORT.totals, confirmedDeliveries: 268, estimatedDeliveries: 144 },
+  billedNotCounted: { charges: 3, amount: '3840' },
+  bridge: REPORT.bridge.flatMap((item) =>
+    item.row === 'courier-changed'
+      ? [
+          { row: item.row, amount: '-15760' },
+          { row: 'invoice-difference', amount: '-1240' },
+        ]
+      : [item],
+  ),
+  biggestLosses: REPORT.biggestLosses.map((row, i) =>
+    i === 0 ? { ...row, reasons: ['free-delivery', 'invoice-difference'] } : row,
+  ),
+};

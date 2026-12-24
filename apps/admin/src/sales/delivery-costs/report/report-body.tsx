@@ -37,6 +37,7 @@ const LOSS_REASONS = [
   'refunded',
   'courier-changed',
   'courier-fees',
+  'invoice-difference',
   'credited-to-stores',
   'price-below-quote',
 ] as const;
@@ -53,9 +54,20 @@ function Help({ title, text }: { readonly title: string; readonly text: string }
   return <DefinitionHint label={t('what', { name: title })} definition={text} />;
 }
 
-/** What is not in the figures, and that courier costs are estimates. */
+/** Charges the courier billed that are in dispute, so in no figure; null when there are none. */
+function useBilledNotCounted({ billedNotCounted, currency }: DeliveryReport): string | null {
+  const t = useTranslations('delivery-costs.report');
+  const locale = useLocale();
+  const { charges, amount } = billedNotCounted;
+  if (charges === 0) return null;
+  return t('billed-not-counted', { count: charges, amount: kpiMinor(amount, currency, locale) });
+}
+
+/** What is not in the figures, and how many courier costs are confirmed or still an estimate. */
 function ResultNote({ report }: { readonly report: DeliveryReport }) {
   const t = useTranslations('delivery-costs.report.note');
+  const billed = useBilledNotCounted(report);
+  const { deliveries, confirmedDeliveries, estimatedDeliveries } = report.totals;
   const parts = NOT_IN_RESULT.filter(([field]) => report.notInResult[field] > 0).map(
     ([field, key]) => t(key, { count: report.notInResult[field] }),
   );
@@ -68,7 +80,11 @@ function ResultNote({ report }: { readonly report: DeliveryReport }) {
             .{' '}
           </>
         )}
-        {t('estimates')}
+        {confirmedDeliveries === 0
+          ? t('estimates')
+          : t('confirmed', { confirmed: confirmedDeliveries, estimated: estimatedDeliveries })}
+        {/* With deliveries, the bridge card says this under the result. */}
+        {deliveries > 0 || billed === null ? null : ` ${billed}`}
       </p>
     </Banner>
   );
@@ -239,6 +255,7 @@ function BridgeCard({
   const kpi = useTranslations('delivery-costs.report.kpi');
   const locale = useLocale();
   const { currency } = report;
+  const billed = useBilledNotCounted(report);
   return (
     <DashboardCard
       id="delivery-report-bridge"
@@ -267,6 +284,7 @@ function BridgeCard({
           label: kpi('result.label'),
           display: signedMinor(report.totals.result, currency, locale),
         }}
+        note={billed}
       />
     </DashboardCard>
   );
@@ -327,7 +345,7 @@ function LossesCard({
       .map((code) => t(`reason.${LOSS_REASONS.find((known) => known === code) ?? 'other'}`))
       .map((text, i) => (i === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1)))
       .join(', ');
-  const figure = `${CARD_TABLE.labelled} tabular-nums lg:text-end`;
+  const figure = `${CARD_TABLE.labelled} whitespace-nowrap tabular-nums lg:text-end`;
   const heads = ['order', 'store', 'reason', 'buyer-paid', 'cost', 'result'] as const;
   return (
     <DashboardCard
@@ -451,12 +469,13 @@ export function ReportBody({
   const locale = useLocale();
   const { waiting, unknown, notRecorded } = report.notInResult;
   const none = report.totals.deliveries === 0;
+  const leftOut = waiting + unknown + notRecorded + report.billedNotCounted.charges;
   const range = rangeLabel(report.period.current, locale, (from, to) => t('range', { from, to }));
   const scope = t('scope', { range });
   return (
     <div className="flex flex-col gap-4">
       <HistoryNote report={report} />
-      {none && waiting + unknown + notRecorded === 0 ? null : <ResultNote report={report} />}
+      {none && leftOut === 0 ? null : <ResultNote report={report} />}
       {none ? (
         <NoDeliveries report={report} selection={selection} />
       ) : (

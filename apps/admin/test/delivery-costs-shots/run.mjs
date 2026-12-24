@@ -58,6 +58,7 @@ const hover = async (page) => {
 const reports = [
   ['report', '?report=full', hover],
   ['report-table-and-stores', '?report=full', async (page) => (await table(page), stores(page))],
+  ['report-invoiced', '?report=invoiced', async () => {}],
   ['report-empty', '?report=empty', async () => {}],
   ['report-adding', '?report=adding', async () => {}],
   ['report-error', '?report=error', async () => {}],

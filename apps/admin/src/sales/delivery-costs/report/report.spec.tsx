@@ -13,7 +13,7 @@ vi.mock('next/navigation', () => ({
 import type { KpiSelection } from '../../../dashboard/kpi-range.ts';
 import { axisMajor, rangeLabel, signedMinor } from './report-format.ts';
 import { deliveriesHref, reportHref, viewOf } from './report-href.ts';
-import { EMPTY_REPORT, FIRST_REPORT, REPORT } from './report.fixture.ts';
+import { EMPTY_REPORT, FIRST_REPORT, INVOICED_REPORT, REPORT } from './report.fixture.ts';
 import { ReportTab } from './report-tab.tsx';
 import type { DeliveryReport, ReportSource } from './report-types.ts';
 
@@ -137,6 +137,29 @@ describe('Delivery cost report', () => {
     );
   });
 
+  it('shows what confirmed courier invoices changed, and what they billed that is in dispute', () => {
+    show(ok(INVOICED_REPORT));
+    const note = screen.getByText(/Not in the result/).closest('[role="status"]')!;
+    expect(textOf(note)).toContain(
+      "Courier costs: 268 confirmed by courier invoice, 144 estimated from the courier's quote.",
+    );
+    expect(textOf(note)).not.toContain('Billed, not counted');
+    const bridge = card('Where the result comes from');
+    expect(textOf(bridge)).toContain('Billed, not counted: $38.40 in 3 disputed charges.');
+    const rows = within(bridge).getAllByRole('listitem').map(textOf);
+    expect(rows).toContain(
+      'Invoice differs from estimate−$12.40Couriers billed more than the estimate',
+    );
+    expect(textOf(card('Biggest losses'))).toContain(
+      'Free delivery, invoice differs from estimate',
+    );
+  });
+
+  it('names disputed charges also when no delivery has a result', () => {
+    show(ok({ ...EMPTY_REPORT, billedNotCounted: { charges: 1, amount: '1380' } }));
+    expect(screen.getByText(/Billed, not counted: \$13\.80 in 1 disputed charge\./)).toBeTruthy();
+  });
+
   it('says there was nothing before in place of a zero to compare with', () => {
     const { container } = show(ok(FIRST_REPORT));
     const cards = [...container.querySelectorAll('[data-kpi-card]')].map(textOf);
@@ -173,7 +196,7 @@ describe('Delivery cost report', () => {
         bridge: [
           { row: 'margin', amount: '-500' },
           { row: 'courier-changed', amount: '300' },
-          { row: 'invoice-difference', amount: '-100' },
+          { row: 'a-later-row', amount: '-100' },
         ],
       }),
     );
