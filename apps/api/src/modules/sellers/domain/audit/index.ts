@@ -147,6 +147,22 @@ export const PickupDetailsReadForCarrier = defineAuditAction({
 });
 
 /**
+ * A buyer opened the page of a paid pickup order and was shown the shop's operating address
+ * (seller panel upgrade 0.2). One row per read, in a unit of the read; a refused row means nothing
+ * is returned. Ids only, never the address: `revisionId` names the approved revision read,
+ * `sellerOrderId` the buyer's own seller order. The actor is that buyer.
+ */
+export const PickupAddressReadByBuyer = defineAuditAction({
+  action: 'sellers.pickup-address.read-by-buyer',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    revisionId: auditField.id(),
+    sellerOrderId: auditField.id(),
+  },
+});
+
+/**
  * An admin switched a seller's blog access on or off (blog package 1). `unpublishLive`: the admin
  * also asked for the seller's live posts to be taken off the site (only when switching off).
  */

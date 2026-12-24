@@ -504,6 +504,13 @@
         "renew-gone": "This part has no code to renew any more. It may have been collected or cancelled. Reload the page to see where it is.",
         "renew-failed": "We couldn't get a new code. Try again in a moment."
       },
+      "pickup-address": {
+        "title": "Pick up from {seller}",
+        "wait": "Wait for the \"ready for pickup\" email before you go.",
+        "directions": "Get directions",
+        "directions-new-tab": "(opens Google Maps in a new tab)",
+        "unavailable": "We can't show the pickup address right now. Reload the page in a moment."
+      },
       "unnamed-item": "Item no longer listed",
       "unnamed-seller": "Seller"
     },
