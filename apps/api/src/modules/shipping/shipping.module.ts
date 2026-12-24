@@ -16,7 +16,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
-import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import { SellersModule } from '../sellers';
 import {
   createSystemChangeRegistrar,
@@ -45,6 +45,10 @@ import { FLEET_SELECTION_REPOSITORY } from './application/ports/fleet-selection.
 import { CARRIER_POLICY } from './application/ports/carrier-policy';
 import { CARRIER_WEBHOOK_SIGNATURE } from './application/ports/carrier-webhook-signature';
 import { DELIVERY_QUOTE_REPOSITORY } from './application/ports/delivery-quote.repository';
+import {
+  DELIVERY_CHANGES_READER,
+  type DeliveryChangesReader,
+} from './application/ports/delivery-changes.reader';
 import { FLEET_LEDGER_REPOSITORY } from './application/ports/fleet-ledger.repository';
 import {
   FAKE_TEST_WEBHOOK_SIGNATURE,
@@ -93,6 +97,7 @@ import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail
 import { CarrierProgressOf } from './application/use-cases/carrier-progress-of.use-case';
 import { DeliveryCostsOf } from './application/use-cases/delivery-costs-of.use-case';
 import { DeliveryRegionsQuery } from './application/use-cases/delivery-regions.use-case';
+import { DeliveriesChangedQuery } from './application/use-cases/deliveries-changed.use-case';
 import { DeliveryReportCostsQuery } from './application/use-cases/delivery-report-costs.use-case';
 import { CarrierShipmentQuery } from './application/use-cases/carrier-shipment.use-case';
 import { DeliveryArea } from './application/use-cases/delivery-area.use-case';
@@ -397,12 +402,21 @@ function invoiceUseCaseProvider<U>(
           fee,
         }),
     },
+    {
+      provide: DeliveriesChangedQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_CHANGES_READER],
+      useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, changes: DeliveryChangesReader) =>
+        new DeliveriesChangedQuery(gate, { unitOfWork, changes }),
+    },
     // What reporting reads: region codes and what fleets cost, never a postcode or a reference.
     {
       provide: SHIPPING_REPORTING_FACADE,
-      inject: [DeliveryRegionsQuery, DeliveryReportCostsQuery],
-      useFactory: (regions: DeliveryRegionsQuery, costs: DeliveryReportCostsQuery) =>
-        new ShippingReportingFacadeImplementation(regions, costs),
+      inject: [DeliveryRegionsQuery, DeliveryReportCostsQuery, DeliveriesChangedQuery],
+      useFactory: (
+        regions: DeliveryRegionsQuery,
+        costs: DeliveryReportCostsQuery,
+        changes: DeliveriesChangedQuery,
+      ) => new ShippingReportingFacadeImplementation(regions, costs, changes),
     },
   ],
   exports: [

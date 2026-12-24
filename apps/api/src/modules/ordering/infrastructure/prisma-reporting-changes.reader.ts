@@ -39,10 +39,17 @@ export class PrismaReportingChangesReader implements ReportingChangesReader {
         ...(after === null ? {} : { id: { gt: after } }),
         OR: [
           { paidAt: within },
+          { acceptedAt: within },
           { readyAt: within },
+          { courierBookedAt: within },
           { shippedAt: within },
           { deliveredAt: within },
+          { cancelledAt: within },
           { order: { marketId: market.marketId, cancelledAt: within } },
+          // A refund that failed gives its money back, so a part refunded in full is open again.
+          {
+            refunds: { some: { marketId: market.marketId, state: 'failed', settledAt: within } },
+          },
         ],
       },
       orderBy: { id: 'asc' },
