@@ -94,6 +94,7 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'PRODUCT_PAIRS');
   await createCopy(name, 'PROMOTIONS_CORE');
   await createCopy(name, 'PROMOTIONS_REDEMPTIONS');
+  await createCopy(name, 'NET_REVENUE_SYNC');
 }
 
 /**
@@ -202,6 +203,8 @@ export default async function globalSetup(): Promise<void> {
  *   that price. An automatic discount another file started between the two changed the price, so both
  *   of two racing orders were answered `promotions.quote-changed` and none took the single-use code
  *   (the right answer to a buyer). No other file's promotion is live there.
+ * - `net_revenue_sync`: reporting-net-revenue-sync.db-spec.ts checks every unsettled order of a Market
+ *   and moves the Market's one backfill progress row per kind, so no other file's live there.
  * Copied before any test connects, since a template must have no other session.
  */
 async function createCopy(
@@ -251,7 +254,8 @@ async function createCopy(
     | 'FEATURE_SET_CREATE'
     | 'PRODUCT_PAIRS'
     | 'PROMOTIONS_CORE'
-    | 'PROMOTIONS_REDEMPTIONS',
+    | 'PROMOTIONS_REDEMPTIONS'
+    | 'NET_REVENUE_SYNC',
 ): Promise<void> {
   const name = `${template}_${kind.toLowerCase()}`;
   const admin = new Client({ connectionString: migrationDatabaseUrl() });

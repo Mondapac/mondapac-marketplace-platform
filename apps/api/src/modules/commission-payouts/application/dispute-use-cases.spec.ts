@@ -338,7 +338,18 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       const last = await decide(SO_B, 'seller', '100');
       expect(last).toMatchObject({ ok: true, value: { holdsReleased: true, bucket: 'closed' } });
       expect(activeHolds()).toHaveLength(0);
-      expect(outbox.events).toHaveLength(2);
+      // Two holds, then every decision, also the one that writes no ledger row.
+      expect(outbox.events.slice(2).map((e) => [e.type, e.payload])).toEqual(
+        [SO_A, SO_B].map((sellerOrderId) => [
+          'commission-payouts.seller-order-dispute-decided.v1',
+          {
+            decisionId: expect.any(String) as unknown,
+            disputeId: DISPUTE,
+            orderId: ORDER,
+            sellerOrderId,
+          },
+        ]),
+      );
     });
 
     it("takes the sellers' cursor locks, in sellerId order, before it places the holds", async () => {
