@@ -8,6 +8,8 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import { SendLinkMail } from '../src/modules/identity/application/use-cases/send-link-mail.use-case';
 import { OrderAlertsRead } from '../src/modules/sellers/application/use-cases/order-alerts-read.use-case';
 import { OrderAlertsSave } from '../src/modules/sellers/application/use-cases/order-alerts-save.use-case';
+import { StoreHoursRead } from '../src/modules/sellers/application/use-cases/store-hours-read.use-case';
+import { StoreHoursSave } from '../src/modules/sellers/application/use-cases/store-hours-save.use-case';
 import { StoreSettingsMinimumOrderHistory } from '../src/modules/sellers/application/use-cases/store-settings-minimum-order-history.use-case';
 import { StoreSettingsRead } from '../src/modules/sellers/application/use-cases/store-settings-read.use-case';
 import { StoreSettingsSaveMinimumOrder } from '../src/modules/sellers/application/use-cases/store-settings-save-minimum-order.use-case';
@@ -55,6 +57,8 @@ describe('the seller store settings over HTTP (integration)', () => {
     allergens: new Stub(),
     alertsRead: new Stub(),
     alertsSave: new Stub(),
+    hoursRead: new Stub(),
+    hoursSave: new Stub(),
   };
   const http = () => request(app.getHttpServer());
 
@@ -78,6 +82,10 @@ describe('the seller store settings over HTTP (integration)', () => {
               .useValue(stubs.alertsRead)
               .overrideProvider(OrderAlertsSave)
               .useValue(stubs.alertsSave)
+              .overrideProvider(StoreHoursRead)
+              .useValue(stubs.hoursRead)
+              .overrideProvider(StoreHoursSave)
+              .useValue(stubs.hoursSave)
           : faked;
       },
     }));
@@ -340,6 +348,88 @@ describe('the seller store settings over HTTP (integration)', () => {
 
         expect(unknown.status).toBe(400);
         expect(stale.status).toBe(409);
+      });
+
+      describe('the opening hours of the store (ADR-0064)', () => {
+        const PATH = '/sellers/store-hours';
+        const week = [{ startDay: 1, startMinute: 540, lengthMinutes: 480 }];
+        const special = { date: '2027-03-20', periods: [], label: 'Eid' };
+        const choice = { expectedVersion: 2, week, specialDays: [special] };
+        const limits = {
+          periodsPerDayMax: 4,
+          specialDaysMax: 60,
+          daysAheadMax: 400,
+          pauseMaxMinutes: 4320,
+          busyStepsMinutes: [15, 30],
+          closedDaysMax: 30,
+        };
+        const hours = { version: 3, zone: 'Asia/Tokyo', week, marketWeek: week, limits };
+        const putHours = (headers: Record<string, string>, body: unknown) =>
+          http()
+            .put(PATH)
+            .set(headers)
+            .send(body as object);
+
+        it('reads and saves for the seller of the session: CSRF required, no-store', async () => {
+          await boot(true);
+          const session = await signedIn(code);
+          const next = {
+            ok: true as const,
+            value: {
+              ...hours,
+              specialDays: [{ ...special, date: Temporal.PlainDate.from(special.date) }],
+            },
+          };
+          stubs.hoursRead.next = next;
+          stubs.hoursSave.next = next;
+
+          const read = await http().get(PATH).set(session.headers);
+          const noToken = await putHours({ ...session.headers, 'x-csrf-token': '' }, choice);
+          const saved = await putHours(session.headers, choice);
+
+          for (const answer of [read, saved]) {
+            expect(answer.status).toBe(200);
+            expect(answer.body).toEqual({ ...hours, specialDays: [special] });
+            expect(answer.headers['cache-control']).toBe('no-store');
+          }
+          expect(noToken.body).toEqual({ statusCode: 403, code: 'request.csrf' });
+          expect(stubs.hoursSave.calls.map((call) => call.input)).toEqual([choice]);
+          expect(stubs.hoursSave.calls[0]!.context.market.marketId).toBe(code);
+        });
+
+        it.each([
+          ['a seller id', { ...choice, sellerId: 'x' }, 'sellerId', 'unknown-field'],
+          ['no week at all', { expectedVersion: 2, specialDays: [] }, 'week', 'required'],
+          ['an array body', [], '', 'type'],
+        ])('refuses %s without calling the use case', async (_n, body, path, fieldCode) => {
+          await boot(true);
+          const session = await signedIn(code);
+
+          const response = await putHours(session.headers, body);
+
+          expect(response.status).toBe(400);
+          expect(response.body).toMatchObject({
+            code: 'validation.failed',
+            details: { fields: expect.arrayContaining([{ path, code: fieldCode }]) as unknown },
+          });
+          expect(stubs.hoursSave.calls).toHaveLength(0);
+        });
+
+        it('refuses a visitor with 401 and a seller waiting for approval with 403 (real use cases)', async () => {
+          await boot(false);
+          const session = await signedIn(code);
+          const visitor = { 'x-market-id': code, ...panelHeaders(code, 'seller') };
+          const all = async (headers: Record<string, string>) => [
+            (await http().get(PATH).set(headers)).status,
+            (await putHours(headers, choice)).status,
+          ];
+
+          expect(await all(visitor)).toEqual([401, 401]);
+          // ZZ approves at once, so its seller passes the gate; see the last test of this file.
+          const seller = await all(session.headers);
+          if (code === 'AU') expect(seller).toEqual([403, 403]);
+          else for (const status of seller) expect([401, 403]).not.toContain(status);
+        });
       });
 
       it('refuses a body that is not JSON with 415', async () => {

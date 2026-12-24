@@ -24,6 +24,8 @@ import type { OperatingZones } from '../application/use-cases/operating-zones.us
 import type { PickupPostcodes } from '../application/use-cases/pickup-postcodes.use-case';
 import type { PickupPostcodesSystem } from '../application/use-cases/pickup-postcodes-system.use-case';
 import type { OperatingZonesSystem } from '../application/use-cases/operating-zones-system.use-case';
+import type { StoreSchedulesSystem } from '../application/use-cases/store-schedules-system.use-case';
+import type { StoreSchedules } from '../application/use-cases/store-schedules.use-case';
 import type { PublishedStoreSellerId } from '../application/use-cases/published-store-seller-id.use-case';
 import type { PublishedStoreCards } from '../application/use-cases/published-store-cards.use-case';
 import type { PublishedStoreDirectory } from '../application/use-cases/published-store-directory.use-case';
@@ -57,6 +59,7 @@ import type {
   SellersFacade,
   SignupCulturesAttached,
   SellingEligibilityMap,
+  StoreSchedulesMap,
   SellersUnavailable,
   SellersValidationFailed,
 } from '../contracts/sellers.facade';
@@ -111,6 +114,8 @@ export interface SellersFacadeUseCases {
   readonly pickupPostcodesSystem: PickupPostcodesSystem;
   readonly operatingZones: OperatingZones;
   readonly operatingZonesSystem: OperatingZonesSystem;
+  readonly storeSchedules: StoreSchedules;
+  readonly storeSchedulesSystem: StoreSchedulesSystem;
   readonly applySignupCultures: ApplySignupCultures;
   readonly cultureApprovedMembers: CultureApprovedMembers;
   readonly sellerApprovedCultures: SellerApprovedCultures;
@@ -434,6 +439,19 @@ export class SellersFacadeImplementation implements SellersFacade {
       context.actor.kind === 'system'
         ? this.useCases.operatingZonesSystem
         : this.useCases.operatingZones;
+    return useCase.execute(context, { sellerIds });
+  }
+
+  storeSchedulesOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<StoreSchedulesMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
+  > {
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.storeSchedulesSystem
+        : this.useCases.storeSchedules;
     return useCase.execute(context, { sellerIds });
   }
 

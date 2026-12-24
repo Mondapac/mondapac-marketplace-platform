@@ -541,6 +541,32 @@ At most one row per seller, primary key `(market_id, seller_id)`, FK to `seller_
 The history of the page comes from the audit log. The file purge of slice 18 must delete this row
 before its file.
 
+### 3.15 `sellers.store_hours` and its hours (ADR-0064; seller panel upgrade PR 1.1)
+
+A store's weekly hours and special days; behaviour in `docs/modules/sellers/notes.md`. All four tables
+start with `(market_id, tenant_id, seller_id)`, every key starts with `(market_id, seller_id)`, and every
+FK is RESTRICT. A store that never saved has no row and follows the Market's hours.
+
+| Table and column | Type | Null | Notes |
+|---|---|---|---|
+| `store_hours`: PK `(market_id, seller_id)`, FK to `seller_files` | | | The store's row lock: every save updates it first |
+| `version` | `integer` | no | Rises with every change of the hours or the status; CHECK `>= hours_version` |
+| `hours_version` | `integer` | no | What a save of the hours names; CHECK `>= 0` |
+| `updated_at`, `updated_by_account_id` | `timestamptz(6)`, `uuid` | no | Plain id, no FK (C4) |
+| `store_hours_periods`: PK plus `(start_day, start_minute)` | | | No row: the store follows the Market's week |
+| `start_day`, `start_minute`, `length_minutes` | `smallint` | no | CHECK 1 to 7, 0 to 1439, 1 to 1440; a period past midnight stays with its start day |
+| `store_special_days`: PK plus `(local_date)` | | | Replaces the week's entry of that date |
+| `local_date` | `date` | no | A date in the store's own zone, never an instant |
+| `closed` | `boolean` | no | True: no period below it |
+| `label` | `text` | yes | Public; CHECK 1 to 60 characters |
+| `store_special_day_periods`: PK plus `(local_date, start_minute)`, FK to `store_special_days` | | | `start_minute`, `length_minutes` as above |
+
+- Overlap spans rows, midnight and the turn of the week, so no constraint holds it: the save checks it
+  under the row lock of `store_hours`.
+- A save deletes and inserts the hours whole; the row counts are small (`sellers.storeHours` limits).
+  Yesterday's special day stays one more day, because its evening may still run.
+- The file purge of slice 18 must delete these rows before their file, children first.
+
 ## 4. Encryption at rest and the keyed index
 
 ### 4.1 What is clear, what is encrypted (D 8.1, T2 option B)
@@ -740,6 +766,8 @@ rows) and arrives with the slice that first deletes from the table.
 | `store_profile_revisions` | `SELECT, INSERT` | 18 | Insert-only (3.8) |
 | `contact_detail_history` | `SELECT, INSERT` | 18 | V4 append-only |
 | `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
+| `store_hours` | `SELECT, INSERT`, `UPDATE (version, hours_version, updated_at, updated_by_account_id)` | 18 | The lock row of a store; never deleted by the app |
+| `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the hours whole; no row is updated |
 | `rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | 2 | Counters; `UPDATE` also serves the guarded release of the two `reviewer-notice` kinds (3.11); purged after 48 hours |
 
 Column-level `UPDATE` on four tables, under the four conditions of platform.md 10.2: none of these

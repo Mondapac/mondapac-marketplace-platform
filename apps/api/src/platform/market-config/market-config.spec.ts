@@ -1561,6 +1561,14 @@ describe('loadMarketConfigs', () => {
     const SELLERS = {
       approvalRequired: true,
       minimumOrderMax: 100000,
+      storeHours: {
+        periodsPerDayMax: 4,
+        specialDaysMax: 60,
+        daysAheadMax: 400,
+        pauseMaxMinutes: 4320,
+        busyStepsMinutes: [15, 30, 45],
+        closedDaysMax: 30,
+      },
       address: {
         fields: [
           { key: 'line1', labelKey: 'k.line1', required: true, maxLength: 120 },
@@ -1933,6 +1941,26 @@ describe('loadMarketConfigs', () => {
         'no minimum-order maximum: a Market never defaults it',
         (c: typeof SELLERS) => void delete (c as { minimumOrderMax?: number }).minimumOrderMax,
         /minimumOrderMax/,
+      ],
+      [
+        'no store hours limits: a Market never defaults them',
+        (c: typeof SELLERS) => void delete (c as { storeHours?: object }).storeHours,
+        /storeHours/,
+      ],
+      [
+        'a closing limit too close to the schedule walk',
+        (c: typeof SELLERS) => void (c.storeHours.closedDaysMax = 47),
+        /closedDaysMax/,
+      ],
+      [
+        'busy steps that do not rise',
+        (c: typeof SELLERS) => void (c.storeHours.busyStepsMinutes = [30, 15]),
+        /ascending/,
+      ],
+      [
+        'more special periods than an audit row holds',
+        (c: typeof SELLERS) => void (c.storeHours.specialDaysMax = 65),
+        /256/,
       ],
       [
         'a zero minimum-order maximum',

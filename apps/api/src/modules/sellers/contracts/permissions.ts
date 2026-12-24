@@ -235,6 +235,28 @@ export const SELLERS_SELLER_ACTIVITY_VIEW = definePermission('sellers', {
   protected: true,
 });
 
+/**
+ * Read the store's opening hours and special days (ADR-0064; seller panel upgrade PR 1.1). Seller
+ * scope, not protected; the Seller Owner holds every seller key. Approved sellers only. The hours
+ * are public; the key hides the page from a member who has no use for it.
+ */
+export const SELLERS_STORE_HOURS_VIEW = definePermission('sellers', {
+  key: 'sellers.store-hours.view',
+  scope: 'seller',
+  protected: false,
+});
+
+/**
+ * Change the store's opening hours and special days (ADR-0064). They decide when buyers get their
+ * orders, so the key is apart from the other store settings. Seller scope, not protected. Approved
+ * sellers only; every change is audited and no admin approves it.
+ */
+export const SELLERS_STORE_HOURS_MANAGE = definePermission('sellers', {
+  key: 'sellers.store-hours.manage',
+  scope: 'seller',
+  protected: false,
+});
+
 export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_BLOG_ACCESS_EDIT,
   SELLERS_BUSINESS_ACTIVITY_MANAGE,
@@ -252,6 +274,8 @@ export const SELLERS_PERMISSIONS = declarePermissions('sellers', [
   SELLERS_SELLER_VIEW,
   SELLERS_SERVICE_AREA_EDIT,
   SELLERS_SERVICE_AREA_MANAGE,
+  SELLERS_STORE_HOURS_MANAGE,
+  SELLERS_STORE_HOURS_VIEW,
   SELLERS_STORE_PROFILE_EDIT,
   SELLERS_STORE_PROFILE_VIEW,
   SELLERS_STORE_SETTINGS_EDIT,

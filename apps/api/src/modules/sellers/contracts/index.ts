@@ -34,10 +34,30 @@ export {
   SELLERS_SELLER_FILE_REVIEW,
   SELLERS_SELLER_SETTINGS_EDIT,
   SELLERS_SELLER_VIEW,
+  SELLERS_STORE_HOURS_MANAGE,
+  SELLERS_STORE_HOURS_VIEW,
 } from './permissions';
 // The approved-seller-zones contract file (reader interface and token) is deliberately not
 // exported: only certification's application layer imports it by path (dependency-cruiser).
 export type { ApprovedSellerZonesMap } from './approved-seller-zones.contract';
+// ADR-0064: when a store is open. Readers get schedules from the facade and ask these functions;
+// no module copies the rules.
+export {
+  addOpenMinutes,
+  isStoreOpenAt,
+  nextOpeningAt,
+  openSpans,
+  storeStateAt,
+  weekOfBusinessHours,
+  type OpenPeriod,
+  type OpenSpan,
+  type SpecialDay,
+  type StoreSchedule,
+  type StoreState,
+  type StoreStatus,
+  type WeeklyPeriod,
+} from '../domain/store-schedule';
+export type { StoreScheduleAnswer } from '../domain/store-schedule-answer';
 export {
   SELLERS_FACADE,
   type AllowedProductTypesOf,
@@ -55,6 +75,7 @@ export {
   type SellersUnavailable,
   type SellersValidationFailed,
   type SellingEligibilityMap,
+  type StoreSchedulesMap,
 } from './sellers.facade';
 export {
   SELLERS_WORK_QUEUE_FACADE,

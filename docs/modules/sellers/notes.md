@@ -67,3 +67,25 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
 - **Deploy order.** API first, then web: an older API refuses the `locale` query with 400. Without the
   field the web shows no tab.
 - **Later.** FE-20261223-storefront-store-certificate-details: certifier and expiry on this tab.
+
+## Opening hours and special days (ADR-0064; seller panel upgrade PR 1.1a, 2026-12-24)
+
+- **HTTP.** `GET /sellers/store-hours` (`sellers.store-hours.view`) and `PUT /sellers/store-hours`
+  (`sellers.store-hours.manage`): `{ expectedVersion, week | null, specialDays }`, whole. `week: null`
+  follows the Market's hours; an empty week is refused. The answer carries the Market's week and the limits.
+- **What a save refuses.** Periods that overlap (also over midnight, from Sunday into Monday, and a
+  special day against its neighbours), closed special days in a row over `closedDaysMax` (weekly days off
+  between them count), and hours in which the Market's acceptance minutes do not fit into the 60-day
+  walk from every possible payment time. A label passes the claim check and the content filter.
+- **For other modules.** `SellersFacade.storeSchedulesOf(context, sellerIds)`, up to 100 ids: each id has
+  a schedule, `unreadable` or `no-approved-seller`. Read a schedule only with the functions the contract
+  exports: `isStoreOpenAt`, `nextOpeningAt`, `addOpenMinutes`, `openSpans`, `storeStateAt`. On the Market's
+  week they answer exactly as ordering's own functions do (tested).
+- **Status.** `closedDays` and `shortStatus` are in the contract and in the rules; both are null until
+  PR 1.1b adds busy, pause and closing for days.
+- **No effect on orders yet.** Nothing reads the schedule until ordering's Market switch (PR 1.2).
+- **Limits** are `sellers.storeHours` of the Market file until the admin settings of PR 1.7.
+- **Audit.** `sellers.store-hours.changed` holds the hours as numbers and only says that a label changed.
+- **Not built here.** The panel page (PR 1.4) and a change history for it
+  (FE-20261224-store-hours-history); default roles do not hold the new keys yet, only the Seller Owner
+  (FE-20261224-store-hours-default-roles).

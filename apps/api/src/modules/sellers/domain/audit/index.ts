@@ -86,6 +86,33 @@ export const OrderAlertsChanged = defineAuditAction({
   },
 });
 
+/** At most seven days of the most periods a Market may allow, and the most special days of one. */
+const WEEK_PERIODS_MAX = 84;
+const SPECIAL_ENTRIES_MAX = 256;
+const storeHoursFields = {
+  /** True: the store has no hours of its own and `week` is empty. */
+  followsMarket: auditField.boolean(),
+  /** One number per period: the ISO weekday, then four digits each of start minute and length. */
+  week: auditField.listOf(auditField.integer(), WEEK_PERIODS_MAX),
+  /** Closed special days, as yyyymmdd. */
+  closedDates: auditField.listOf(auditField.integer(), SPECIAL_ENTRIES_MAX),
+  /** One number per period of an open special day: yyyymmdd, start minute, length. */
+  specialPeriods: auditField.listOf(auditField.integer(), SPECIAL_ENTRIES_MAX),
+};
+
+/**
+ * A seller changed the store's opening hours or special days (ADR-0064 decision 9). Public data;
+ * the numbers read as they are written: 105400480 is Monday, minute 540 (09:00), 480 minutes. The
+ * names of special days are free text, so the row only says that one changed.
+ */
+export const StoreHoursChanged = defineAuditAction({
+  action: 'sellers.store-hours.changed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: storeHoursFields,
+  after: { ...storeHoursFields, labelsChanged: auditField.boolean() },
+});
+
 /**
  * A seller changed the allergens handled on site (diet and allergen plan, decision P2): the codes
  * before and after, in the shared list's order. Public safety data, not personal.
@@ -454,6 +481,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   MinimumOrderChanged,
   HandledAllergensChanged,
   OrderAlertsChanged,
+  StoreHoursChanged,
   SellerActivityExported,
   StoreProfileSaved,
   StoreImageChanged,

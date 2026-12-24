@@ -189,6 +189,14 @@ import { OfferReviewFlags } from './application/use-cases/offer-review-flags.use
 import { ViewOfferReviewFlagsUseCase } from './application/use-cases/view-offer-review-flags.use-case';
 import { SellerOfferReviewFlagsController } from './presentation/offer-review-flags.controller';
 import { SettingsModule } from '../settings';
+import { MARKET_HOURS_SOURCE } from './application/ports/market-hours';
+import { STORE_HOURS_LIMITS_POLICY } from './application/ports/store-hours-limits-policy';
+import { STORE_HOURS_REPOSITORY } from './application/ports/store-hours.repository';
+import { StoreHoursRead } from './application/use-cases/store-hours-read.use-case';
+import { StoreHoursSave } from './application/use-cases/store-hours-save.use-case';
+import { StoreSchedulesSystem } from './application/use-cases/store-schedules-system.use-case';
+import { StoreSchedules } from './application/use-cases/store-schedules.use-case';
+import { StoreHoursController } from './presentation/store-hours.controller';
 import { ORDER_ALERTS_REPOSITORY } from './application/ports/order-alerts.repository';
 import { PLATFORM_ORDER_ALERTS } from './application/ports/platform-order-alerts';
 import { OrderAlertsHistory } from './application/use-cases/order-alerts-history.use-case';
@@ -416,6 +424,9 @@ const PORT = {
   aiAccessSetting: AI_ACCESS_SETTING_REPOSITORY,
   orderAlerts: ORDER_ALERTS_REPOSITORY,
   platformOrderAlerts: PLATFORM_ORDER_ALERTS,
+  storeHours: STORE_HOURS_REPOSITORY,
+  storeHoursLimits: STORE_HOURS_LIMITS_POLICY,
+  marketHours: MARKET_HOURS_SOURCE,
   contacts: SELLER_OWNER_CONTACT,
   transport: MAIL_TRANSPORT,
   mailPolicy: SELLER_MAIL_POLICY,
@@ -555,13 +566,22 @@ const PUBLISHED_STORE_PORTS = {
   areas: true,
 } as const;
 
-/** The ports every use case of the seller's own store profile reads with (slice 12 part 2). */
 const ORDER_ALERTS_READ_PORTS = {
   unitOfWork: true,
   orderAlerts: true,
   platformOrderAlerts: true,
 } as const;
 
+/** What reads a store's hours (ADR-0064): its rows, its approved zone and the Market's hours. */
+const STORE_SCHEDULE_PORTS = {
+  unitOfWork: true,
+  storeHours: true,
+  marketHours: true,
+  revisions: true,
+  clock: true,
+} as const;
+
+/** The ports every use case of the seller's own store profile reads with (slice 12 part 2). */
 const STORE_PROFILE_READ_PORTS = {
   unitOfWork: true,
   storeProfiles: true,
@@ -630,6 +650,7 @@ const REVIEW_DECISION_PORTS = {
     OwnSellerHealthController,
     StoreSettingsController,
     OrderAlertsController,
+    StoreHoursController,
     OwnZoneController,
     PublicStoreController,
     PublicStoreImageController,
@@ -849,6 +870,21 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(OrderAlertsHistory, { trail: true }),
+    // ADR-0064 (seller panel upgrade PR 1.1): the store's hours, over HTTP through
+    // StoreHoursController, and the read pair behind the facade's `storeSchedulesOf`.
+    useCaseProvider(StoreHoursRead, { ...STORE_SCHEDULE_PORTS, storeHoursLimits: true }),
+    useCaseProvider(StoreHoursSave, {
+      ...STORE_SCHEDULE_PORTS,
+      storeHoursLimits: true,
+      audit: true,
+      counters: true,
+      counterKeys: true,
+      claimCheck: true,
+      contentFilter: true,
+      localesPolicy: true,
+    }),
+    useCaseProvider(StoreSchedules, STORE_SCHEDULE_PORTS),
+    useCaseProvider(StoreSchedulesSystem, STORE_SCHEDULE_PORTS),
     // Web Push: the read pair behind the facade's `phoneNotificationsOn`.
     useCaseProvider(PhoneNotificationsOn, ORDER_ALERTS_READ_PORTS),
     useCaseProvider(PhoneNotificationsOnSystem, ORDER_ALERTS_READ_PORTS),
@@ -1600,6 +1636,8 @@ const REVIEW_DECISION_PORTS = {
         PickupPostcodesSystem,
         OperatingZones,
         OperatingZonesSystem,
+        StoreSchedules,
+        StoreSchedulesSystem,
         ApplySignupCultures,
         CultureApprovedMembers,
         SellerApprovedCultures,
@@ -1647,6 +1685,8 @@ const REVIEW_DECISION_PORTS = {
         pickupPostcodesSystem: PickupPostcodesSystem,
         operatingZones: OperatingZones,
         operatingZonesSystem: OperatingZonesSystem,
+        storeSchedules: StoreSchedules,
+        storeSchedulesSystem: StoreSchedulesSystem,
         applySignupCultures: ApplySignupCultures,
         cultureApprovedMembers: CultureApprovedMembers,
         sellerApprovedCultures: SellerApprovedCultures,
@@ -1694,6 +1734,8 @@ const REVIEW_DECISION_PORTS = {
           pickupPostcodesSystem,
           operatingZones,
           operatingZonesSystem,
+          storeSchedules,
+          storeSchedulesSystem,
           applySignupCultures,
           cultureApprovedMembers,
           sellerApprovedCultures,

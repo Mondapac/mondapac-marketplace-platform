@@ -304,6 +304,14 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
+    "storeHours": {
+      "periodsPerDayMax": 4,
+      "specialDaysMax": 60,
+      "daysAheadMax": 400,
+      "pauseMaxMinutes": 1440,
+      "busyStepsMinutes": [10, 20],
+      "closedDaysMax": 14
+    },
     "approvalRequired": false,
     "businessIdentifier": {
       "scheme": "zz-corp-no",

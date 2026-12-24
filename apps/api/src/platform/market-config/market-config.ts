@@ -1208,6 +1208,36 @@ const registerLookupSchema = z.strictObject({
 });
 
 /**
+ * The limits of a store's opening hours and status (ADR-0064 decision 10). They are the Market's
+ * starting values: the admin settings of these limits come with the seller panel upgrade, PR 1.7.
+ */
+const storeHoursLimitsSchema = z
+  .strictObject({
+    periodsPerDayMax: z.number().int().min(1).max(12),
+    specialDaysMax: z.number().int().min(1).max(100),
+    /** How far ahead a special day or a closing may lie. */
+    daysAheadMax: z.number().int().min(30).max(800),
+    /** The longest busy time or pause. */
+    pauseMaxMinutes: z.number().int().min(30).max(10_080),
+    /** The extra preparation minutes a busy store may choose from, ascending. */
+    busyStepsMinutes: z
+      .array(z.number().int().min(5).max(240))
+      .min(1)
+      .max(6)
+      .refine(
+        (steps) => steps.every((step, i) => i === 0 || step > steps[i - 1]!),
+        'must be ascending without a repeat',
+      ),
+    /** At least 14 days under the 60-day walk of the schedule (ADR-0064 decision 7). */
+    closedDaysMax: z.number().int().min(1).max(46),
+  })
+  .refine((limits) => limits.periodsPerDayMax * limits.specialDaysMax <= 256, {
+    // The audit row of a save lists every special period, and holds at most 256.
+    message: 'periodsPerDayMax times specialDaysMax must not pass 256',
+    path: ['specialDaysMax'],
+  });
+
+/**
  * The `sellers` section of a Market file. It starts with what slice 2 (complete details) needs;
  * later slices add the rest of design 4.1 here, each with its own readiness gate (ADR-0013).
  */
@@ -1233,6 +1263,8 @@ const sellersSchema = z
      * it is checked in the use case, never a database CHECK (the bound depends on the currency).
      */
     minimumOrderMax: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    /** Required: a Market never defaults its limits of store hours (ADR-0064 decision 10). */
+    storeHours: storeHoursLimitsSchema,
   })
   .superRefine((sellers, context) => {
     const known = new Set<string>();

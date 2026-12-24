@@ -134,6 +134,18 @@ import {
   PLATFORM_ORDER_ALERTS,
   type PlatformOrderAlertsSource,
 } from '../application/ports/platform-order-alerts';
+import { MARKET_HOURS_SOURCE, type MarketHoursSource } from '../application/ports/market-hours';
+import {
+  STORE_HOURS_LIMITS_POLICY,
+  type StoreHoursLimitsPolicy,
+} from '../application/ports/store-hours-limits-policy';
+import {
+  STORE_HOURS_REPOSITORY,
+  type StoreHoursRepository,
+} from '../application/ports/store-hours.repository';
+import { MarketConfigStoreHoursLimits } from './market-config-store-hours-limits';
+import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
+import { SettingsMarketHours } from './settings-market-hours';
 import { PrismaOrderAlertsRepository } from './prisma-order-alerts.repository';
 import { SettingsPlatformOrderAlerts } from './settings-platform-order-alerts';
 import { PrismaCategoryProposalsSettingRepository } from './prisma-category-proposals-setting.repository';
@@ -646,6 +658,24 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OrderAlertsRepository =>
       new PrismaOrderAlertsRepository(prisma),
+  },
+  {
+    provide: STORE_HOURS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): StoreHoursRepository =>
+      new PrismaStoreHoursRepository(prisma),
+  },
+  {
+    provide: STORE_HOURS_LIMITS_POLICY,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): StoreHoursLimitsPolicy =>
+      new MarketConfigStoreHoursLimits(markets),
+  },
+  {
+    // The Market's business hours and acceptance minutes of the admin Settings (ADR-0064).
+    provide: MARKET_HOURS_SOURCE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): MarketHoursSource => new SettingsMarketHours(settings),
   },
   {
     // The Market's Order alerts of the admin Settings (panel sound phase 1).

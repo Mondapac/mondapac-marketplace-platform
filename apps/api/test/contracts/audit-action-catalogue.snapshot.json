@@ -7076,6 +7076,25 @@
     }
   },
   {
+    "action": "sellers.store-hours.changed",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "followsMarket": "boolean",
+      "week": "listOf(integer, max 84)",
+      "closedDates": "listOf(integer, max 256)",
+      "specialPeriods": "listOf(integer, max 256)"
+    },
+    "after": {
+      "followsMarket": "boolean",
+      "week": "listOf(integer, max 84)",
+      "closedDates": "listOf(integer, max 256)",
+      "specialPeriods": "listOf(integer, max 256)",
+      "labelsChanged": "boolean"
+    }
+  },
+  {
     "action": "settings.admin-alerts-urgent.changed",
     "targetType": "settings.market-setting",
     "targetId": "enumOf(admin-alerts-urgent)",

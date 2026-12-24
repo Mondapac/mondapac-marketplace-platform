@@ -437,6 +437,14 @@
   },
   "sellers": {
     "minimumOrderMax": 100000,
+    "storeHours": {
+      "periodsPerDayMax": 4,
+      "specialDaysMax": 60,
+      "daysAheadMax": 400,
+      "pauseMaxMinutes": 4320,
+      "busyStepsMinutes": [15, 30, 45],
+      "closedDaysMax": 30
+    },
     "approvalRequired": true,
     "businessIdentifier": {
       "scheme": "abn",
