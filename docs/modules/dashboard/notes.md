@@ -412,8 +412,8 @@ reporting's notes, "Analytics > Marketing". For the panel (PR 0.9):
 - `sales: null` is "Not known"; `salesIncomplete` is a note under the figure.
 
 Work queue: `promotions.budgets-near-limit` (level today) and `promotions.reviews` (level review,
-overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached. The panel
-leaves a key it has no words for out, so they appear with PR 0.9.
+overdue past the queue's age limit), both with `promotions.promotion.manage`, both cached.
+The first opens `/promotions?budget=warning`, the second `/review?type=promotion`.
 
 ### Delivery costs (delivery cost report, PR 1.4)
 
