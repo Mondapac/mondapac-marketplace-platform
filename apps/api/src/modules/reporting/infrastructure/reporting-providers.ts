@@ -24,6 +24,12 @@ import { RegistryMarketZone } from './registry-market-zone';
 import { LedgerRecorder } from '../application/ledger-recorder';
 import { LEDGER_FACT_STORE, type LedgerFactStore } from '../application/ports/ledger-fact-store';
 import { LEDGER_KPI_READER, type LedgerKpiReader } from '../application/ports/ledger-kpi-reader';
+import { DeliveryCostRecorder } from '../application/delivery-cost-recorder';
+import {
+  DELIVERY_COST_STORE,
+  type DeliveryCostStore,
+} from '../application/ports/delivery-cost-store';
+import { PrismaDeliveryCostStore } from './prisma-delivery-cost-store';
 import { PrismaLedgerFactStore } from './prisma-ledger-fact-store';
 import { PrismaLedgerKpiReader } from './prisma-ledger-kpi-reader';
 import { ENGAGEMENT_STORE, type EngagementStore } from '../application/ports/engagement-store';
@@ -49,6 +55,18 @@ export const reportingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, CLOCK],
     useFactory: (prisma: PrismaService, clock: Clock): RollupStore =>
       new PrismaRollupStore(prisma, () => clock.now()),
+  },
+  {
+    provide: DELIVERY_COST_STORE,
+    inject: [PrismaService, CLOCK],
+    useFactory: (prisma: PrismaService, clock: Clock): DeliveryCostStore =>
+      new PrismaDeliveryCostStore(prisma, () => clock.now()),
+  },
+  {
+    provide: DeliveryCostRecorder,
+    inject: [DELIVERY_COST_STORE, MARKET_ZONE],
+    useFactory: (store: DeliveryCostStore, zone: MarketZone) =>
+      new DeliveryCostRecorder({ store, zone }),
   },
   {
     provide: ADMIN_KPI_READER,

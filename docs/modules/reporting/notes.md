@@ -105,7 +105,8 @@ All rule `system`, not exposed over HTTP; ids and money only (no name, address, 
   included) per seller-order call, one of the refunds and one of their orders per refund call
   (Mojtaba, PR 10 finding 2).
 - The changes scans walk `seller_orders` and `refunds` by `(market_id, id)` and filter each row: no
-  index answers an OR of five instants, one of them on the order. Correct for the backfill and cheap
+  index answers an OR of nine instants, one on the order and one on the refunds (acceptance, courier
+  booking, the seller order's own cancellation and a failed refund joined for the delivery costs, PR 1.3). Correct for the backfill and cheap
   at launch volume. Trigger: when `ordering.seller_orders` passes about 200k rows of a Market, or a
   nightly run takes more than 2 s, run one keyset query per instant (cancellations by the ids of the
   orders cancelled in the window), merge them in memory, and add the partial indexes
@@ -116,14 +117,16 @@ All rule `system`, not exposed over HTTP; ids and money only (no name, address, 
 
 ### Delivery cost report: the owners' reads (PR 1.2)
 
-Three more reads for the coming `reporting.delivery_costs` table, all rule `system`, at most 100
+The reads behind the `reporting.delivery_costs` table, all rule `system`, at most 100
 seller orders a call, two or three statements a batch, no HTTP. Ids, codes and money (tax included)
 only: no buyer, address, order reference, carrier reference, tracking link or raw carrier status.
 
-- `ORDERING_REPORTING_FACADE.deliveryReportFacts`: paid seller orders with a stored courier quote
-  only (a pickup, an unpaid order and one from before quotes are absent). Price before its discount,
-  discount (free delivery), delivery part of the SUCCEEDED refunds, quote, margin, quoted fleet,
-  stage, fulfilment, delivery attention, cancelled and first courier booked times. Buyer paid =
+- `ORDERING_REPORTING_FACADE.deliveryReportFacts`: paid courier seller orders only (a pickup and an
+  unpaid order are absent; one from before quotes has a null `quote`, PR 1.3). Price before its
+  discount, discount (free delivery) and its reason (`threshold`, `offer`, `both`; null with a
+  discount = older than the reason), delivery part of the SUCCEEDED refunds, the quote (fleet,
+  amount, margin), stage, fulfilment, refunded in full, delivery attention, cancelled and first
+  courier booked times. Buyer paid =
   price - discount - refunded. Fulfilment and attention are there for the net: the report must use
   the rule of the Delivery costs list (`deliveryNet`), or the two would differ on a delivery whose
   courier cost is unknown, or that closed before pickup.
@@ -135,9 +138,60 @@ only: no buyer, address, order reference, carrier reference, tracking link or ra
   summed per seller order. Ask only for courier orders: the ledger cannot tell them from others.
   Like the facade's other reads it takes 1 to 100 ids: an empty list is refused, not answered empty
   as ordering and shipping do, so skip the call when a batch has no courier order.
-- For the worker (PR 1.3): `sellerOrdersChanged` does not see a seller order's own cancellation
-  (`seller_orders.cancelled_at`; it reads the order's), nor `courier_booked_at`, a rebook or a fleet
-  fee. The delivery reconcile needs its own change window or those events.
+- `SHIPPING_REPORTING_FACADE.deliveriesChanged` (PR 1.3): the seller orders with a booking, a
+  fallback or a fleet fee written in a window, by id, at most 500 a page. Ordering does not see a
+  rebook, a fallback price or a fee.
+
+### Delivery cost report: the facts (PR 1.3)
+
+`reporting.delivery_costs`: one row per paid courier seller order (a pickup has none). Table, CHECKs
+and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or reference.
+
+- **The rule** is one pure function, `deliveryCostOf` (`domain/delivery-cost.ts`); the figures of the
+  Delivery costs list (`deliveryNet`, PR 2221) follow the same one, and a change goes in both until
+  the list reads from here (PR 2.3).
+  - Buyer paid = price - discount - succeeded refunds. Cost = courier price + fleet fees. Result =
+    buyer paid - cost - delivery money credited to the store by mistake and not taken back. Tax is
+    included: a gross margin before tax, not a profit.
+  - Courier price = the booked price of a fallback (also when cheaper), else the quote; 0 when the
+    courier was cancelled and the part is closed, so its fees are the cost.
+- **`cost_status`**: `estimate` (the only one with a cost and a result), `unknown` (a fallback price
+  nobody could read, or a fleet that never answered a booking or a cancel), `waiting` (no courier
+  yet, or the last one cancelled on an open part), `not-counted` (closed before a courier was booked,
+  also with only a partial refund: there was no delivery), `not-recorded` (older than quotes).
+  Without a cost the three figures are NULL, never 0. `confirmed` comes with the invoices (PR 3.3).
+- Two points where this is more exact than the list: shipping's live booking wins over ordering's
+  note of a problem (a rebooked order has a courier again), and it proves a booking ordering failed
+  to note.
+- **Day**: everything belongs to the payment day in the Market's zone; a later refund, fee or courier
+  change alters that day.
+- **Worker**: `reporting.record-delivery-costs`, nine subscriptions of its own
+  (`presentation/subscribers/delivery-costs.subscriptions.ts`): paid, accepted, ready, shipped,
+  delivered, cancelled (order and seller order), refund succeeded, and shipping's
+  `carrier-delivery-progressed` (booked, rebooked, cancelled, moved on). Events carry ids; the facts
+  are read again before the unit. An order's cancellation re-reads the parts already recorded.
+  Not subscribed on purpose: `ledger-recorded` (delivery credits exist on old orders only; the
+  refund event and the reconcile cover them). A fleet fee has no event
+  (FE-20261224-delivery-costs-fleet-fee-event).
+- **Older reads never win**: `read_at` is taken before the first owner is asked, and a write leaves a
+  row with a later `read_at` alone. There is no rollup, so the units are READ COMMITTED. `read_at`
+  is the clock of the process: between two worker instances whose clocks differ, an older read can
+  win by that difference, until the next event or the reconcile.
+- **A refund that fails** has no event, and it opens a part again that a pending full refund had
+  closed. Ordering's change window names that seller order, so the reconcile corrects the row.
+- **Region**: shipping removes a quote (and its postcode) after a day, so a known region is kept, and
+  an unknown one is filled from `reporting.seller_orders`. An older delivery can stay unknown.
+- **Reconcile**: `reporting.reconcile-delivery-costs` (daily): what ordering, shipping and the refunds
+  changed in seven days, then every `unknown` or `waiting` row whatever its age (a problem an admin
+  closed has no event). Same batches, retries and `reporting.fact-write-failed` log as the others.
+- **Backfill**: `reporting.backfill-delivery-costs` (every 5 minutes and at worker start, 20 pages of
+  100 or 60 s a run), progress kind `delivery-costs` with a window end of its own. To run it again,
+  delete that Market's `delivery-costs` row of `reporting.backfill_progress` as the migration role.
+  The report is complete for the past once `finished_at` is set.
+- `buyer_paid_amount` has no floor on purpose: a refund above what was paid is wrong data at its
+  owner, and it must show here instead of being cut to 0.
+- A delivery in another currency than the Market's, a negative amount or a changed identity is
+  refused, logged by id and passed over by the reconcile and the backfill.
 
 ## Event worker and nightly reconcile (PR 10b)
 

@@ -28,6 +28,9 @@ export interface ApiFailure {
     /** `brand-merge.later-merge-first`: the merge to undo first, and the brand it went into. */
     readonly later?: { readonly mergeId: string; readonly brandId: string };
     readonly total?: number;
+    /** `memberships.grant-limit`: the members one admin may give a plan in a day, and today's. */
+    readonly limit?: number;
+    readonly used?: number;
     /** `retire.count-changed`: the Offers on the products now, to confirm again. */
     readonly currentCount?: number;
     /** The platform import's file refusals: the column keys, the row count and the limits. */

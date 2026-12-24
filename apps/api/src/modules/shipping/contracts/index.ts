@@ -66,9 +66,12 @@ export {
 } from './shipping.facade';
 export {
   MAX_REPORT_DELIVERIES,
+  MAX_REPORT_DELIVERY_CHANGES,
   MAX_REPORT_REGIONS,
   SHIPPING_REPORTING_FACADE,
   type DeliveryRegions,
+  type DeliveryChangesPage,
+  type DeliveryChangesWindow,
   type DeliveryReportCosts,
   type ShippingReportingFacade,
   type ShippingReportingFailure,

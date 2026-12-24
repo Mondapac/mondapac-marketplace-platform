@@ -3,7 +3,11 @@ import type { SalesBackfillKind } from '../report-facts-sync';
 
 /** The kind of the ledger history backfill (dashboards v2, phase 1, PR 4). */
 export const LEDGER_BACKFILL_KIND = 'ledger';
-export type BackfillKind = SalesBackfillKind | typeof LEDGER_BACKFILL_KIND;
+/** The kind of the delivery cost backfill (delivery cost report, PR 1.3). */
+export const DELIVERY_COSTS_BACKFILL_KIND = 'delivery-costs';
+/** The backfills that start when they are deployed, each with its own row and window end. */
+export type OwnBackfillKind = typeof LEDGER_BACKFILL_KIND | typeof DELIVERY_COSTS_BACKFILL_KIND;
+export type BackfillKind = SalesBackfillKind | OwnBackfillKind;
 
 /** Where the history backfill of one kind of fact stands in one Market. */
 export interface BackfillProgress<K extends BackfillKind = SalesBackfillKind> {
@@ -41,14 +45,15 @@ export interface BackfillProgressStore {
    */
   startAll(market: MarketContext, until: Temporal.Instant): Promise<readonly BackfillProgress[]>;
   /**
-   * The progress of the ledger backfill, started with `until` when it has none (a concurrent start
-   * keeps the first). Its window end is its own: the ledger backfill starts when it is deployed,
+   * The progress of a backfill with a row of its own, started with `until` when it has none (a
+   * concurrent start keeps the first). Its window end is its own: it starts when it is deployed,
    * not with the sales backfill.
    */
-  startLedger(
+  startOwn<K extends OwnBackfillKind>(
     market: MarketContext,
+    kind: K,
     until: Temporal.Instant,
-  ): Promise<BackfillProgress<typeof LEDGER_BACKFILL_KIND>>;
+  ): Promise<BackfillProgress<K>>;
   /**
    * Moves the progress on from `from` to `to`, only while it is still at `from` and unfinished: a
    * late overlapping run that wrote the same page finds it moved and stops. Null when it had moved.

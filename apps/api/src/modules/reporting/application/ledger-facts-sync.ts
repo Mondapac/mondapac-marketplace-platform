@@ -189,7 +189,7 @@ export async function backfillLedger(
   const market = context.market;
   const startedAt = deps.clock.now();
   const started = await deps.unitOfWork.run(market, async () =>
-    ok(await deps.progress.startLedger(market, startedAt)),
+    ok(await deps.progress.startOwn(market, LEDGER_BACKFILL_KIND, startedAt)),
   );
   if (!started.ok) return started;
   let progress: BackfillProgress<typeof LEDGER_BACKFILL_KIND> = started.value;

@@ -1,4 +1,4 @@
-import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { CarrierProgress } from '../domain/carrier-booking';
 
@@ -7,6 +7,9 @@ export const MAX_REPORT_REGIONS = 100;
 
 /** The most seller orders one delivery costs call answers; more is refused. */
 export const MAX_REPORT_DELIVERIES = 100;
+
+/** The most seller orders one page of changed deliveries holds. */
+export const MAX_REPORT_DELIVERY_CHANGES = 500;
 
 export type ShippingReportingFailure =
   AccessDenied | { readonly code: 'validation.failed' } | { readonly code: 'shipping.unavailable' };
@@ -37,6 +40,18 @@ export interface DeliveryReportCosts {
   readonly fallback: { readonly fleet: string; readonly price: Money | null } | null;
   /** The sum of the fees fleets reported (cancel, waiting, return, other); null when none. */
   readonly fees: Money | null;
+}
+
+/** A half-open window `[from, to)`. */
+export interface DeliveryChangesWindow {
+  readonly from: Temporal.Instant;
+  readonly to: Temporal.Instant;
+}
+
+export interface DeliveryChangesPage {
+  readonly items: readonly Id<'SellerOrder'>[];
+  /** The id to pass as `after` for the next page; null on the last page. */
+  readonly next: string | null;
 }
 
 /**
@@ -70,6 +85,21 @@ export interface ShippingReportingFacade {
     context: CallContext,
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ): Promise<Result<ReadonlyMap<Id<'SellerOrder'>, DeliveryReportCosts>, ShippingReportingFailure>>;
+
+  /**
+   * The seller orders whose courier side changed in the window: a booking made, moved on, cancelled
+   * or replaced, a fallback recorded or rewritten, a fleet fee recorded. By seller order id after
+   * `after`, at most `limit` (1 to {@link MAX_REPORT_DELIVERY_CHANGES}), each once. For reporting's
+   * nightly reconcile: ordering does not see most of these changes, and a fee has no event.
+   */
+  deliveriesChanged(
+    context: CallContext,
+    request: {
+      readonly window: DeliveryChangesWindow;
+      readonly after: string | null;
+      readonly limit: number;
+    },
+  ): Promise<Result<DeliveryChangesPage, ShippingReportingFailure>>;
 }
 
 /** Nest token of the {@link ShippingReportingFacade}, provided and exported by `ShippingModule`. */

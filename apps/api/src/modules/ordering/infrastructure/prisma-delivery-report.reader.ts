@@ -5,7 +5,7 @@ import type { DeliveryReportReader } from '../application/ports/delivery-report.
 import type { DeliveryReportFacts } from '../contracts/ordering-reporting.facade';
 import type { DeliveryAttention } from '../domain/delivery-method';
 import { fulfilmentStage } from '../domain/fulfilment-stage';
-import type { Fulfilment } from '../domain/order';
+import type { FreeDeliveryReason, Fulfilment } from '../domain/order';
 
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -31,10 +31,34 @@ const SELECT = {
   deliveryMarginAmount: true,
   shippingAmount: true,
   shippingDiscountAmount: true,
+  freeDeliveryReason: true,
   shippingTaxAmount: true,
   shippingTaxInclusive: true,
   order: { select: { currency: true } },
 } as const;
+
+/** The quote frozen on the seller order: all of its columns or none (CHECK). */
+function quoteOf(row: {
+  readonly deliveryQuoteId: string | null;
+  readonly deliveryQuoteFleet: string | null;
+  readonly deliveryQuoteAmount: bigint | null;
+  readonly deliveryMarginAmount: bigint | null;
+}): DeliveryReportFacts['quote'] {
+  if (row.deliveryQuoteId === null) return null;
+  if (
+    row.deliveryQuoteFleet === null ||
+    row.deliveryQuoteAmount === null ||
+    row.deliveryMarginAmount === null
+  ) {
+    throw new Error('ordering: a delivery fact with half a quote');
+  }
+  return {
+    quoteId: row.deliveryQuoteId,
+    fleet: row.deliveryQuoteFleet,
+    amount: row.deliveryQuoteAmount,
+    margin: row.deliveryMarginAmount,
+  };
+}
 
 /**
  * {@link DeliveryReportReader} on `ordering.seller_orders` (by primary key) and the succeeded
@@ -57,7 +81,7 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
           marketId: market.marketId,
           id: { in: ids },
           paidAt: { not: null },
-          deliveryQuoteId: { not: null },
+          deliveryMethod: { not: 'pickup' },
         },
         select: SELECT,
         orderBy: { id: 'asc' },
@@ -72,16 +96,8 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
       refunds.map((row) => [row.sellerOrderId, row._sum.shippingGrossAmount ?? 0n] as const),
     );
     return rows.map((row) => {
-      if (
-        row.paidAt === null ||
-        row.deliveryQuoteId === null ||
-        row.deliveryQuoteFleet === null ||
-        row.deliveryQuoteAmount === null ||
-        row.deliveryMarginAmount === null
-      ) {
-        // The WHERE and the quote CHECK keep paid, quoted seller orders only.
-        throw new Error('ordering: a delivery fact without its payment time or quote');
-      }
+      // The WHERE keeps paid seller orders only.
+      if (row.paidAt === null) throw new Error('ordering: a delivery fact without a payment time');
       const fulfilment = row.fulfilment as Fulfilment;
       return {
         orderId: row.orderId as Id<'Order'>,
@@ -89,23 +105,23 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
         sellerId: row.sellerId as Id<'Seller'>,
         currency: row.order.currency,
         paidAt: toInstant(row.paidAt),
-        // A pickup has no quote (CHECK), and the method is one of the closed list (CHECK).
+        // The method is one of the closed list (CHECK), and the WHERE leaves pickup out.
         deliveryMethod: row.deliveryMethod as DeliveryReportFacts['deliveryMethod'],
         stage: fulfilmentStage({ ...row, fulfilment }),
         fulfilment,
+        // The CHECKs hold the attention and the discount's reason to their closed lists.
         attention: row.deliveryAttention as DeliveryAttention | null,
         cancelledAt: orNull(row.cancelledAt),
+        refundedInFull: row.refundedInFull,
         courierBookedAt: orNull(row.courierBookedAt),
-        quoteId: row.deliveryQuoteId,
-        quotedFleet: row.deliveryQuoteFleet,
-        quote: row.deliveryQuoteAmount,
-        margin: row.deliveryMarginAmount,
+        quote: quoteOf(row),
         // A tax on top of the price is part of what the buyer is charged for delivery.
         price:
           row.shippingTaxInclusive === false
             ? row.shippingAmount + (row.shippingTaxAmount ?? 0n)
             : row.shippingAmount,
         discount: row.shippingDiscountAmount,
+        freeDeliveryReason: row.freeDeliveryReason as FreeDeliveryReason | null,
         refunded: refunded.get(row.id) ?? 0n,
       };
     });

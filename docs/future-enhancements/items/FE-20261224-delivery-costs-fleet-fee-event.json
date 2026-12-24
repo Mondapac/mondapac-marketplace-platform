@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-costs-fleet-fee-event",
+  "area": "orders",
+  "title": "Delivery costs: an event when a fleet fee is recorded",
+  "desc": "No fleet adapter reports fees yet, so shipping.fleet_fees stays empty and reporting would read a fee only in its nightly reconcile (shipping.deliveriesChanged). Shipping would publish an ids-only event when a fee is recorded and reporting would subscribe to it, as to the courier events.",
+  "src": "Delivery cost report PR 1.3 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "The first fleet adapter that reports fees",
+  "prio": "پایین",
+  "status": "موکول"
+}

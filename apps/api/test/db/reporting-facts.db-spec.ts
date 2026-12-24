@@ -524,10 +524,11 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
     });
 
     it('holds no customer or account id anywhere in reporting', async () => {
+      // The named exceptions are two flags and a money amount; every other such column is refused.
       const columns = await owner.query<{ table_name: string; column_name: string }>(
         `SELECT table_name, column_name FROM information_schema.columns
           WHERE table_schema = 'reporting'
-            AND (column_name ~ '(account|customer|buyer|shopper)' AND column_name NOT IN ('buyer_first_order', 'buyer_first_with_seller'))`,
+            AND (column_name ~ '(account|customer|buyer|shopper)' AND column_name NOT IN ('buyer_first_order', 'buyer_first_with_seller', 'buyer_paid_amount'))`,
       );
       expect(columns.rows).toEqual([]);
     });
