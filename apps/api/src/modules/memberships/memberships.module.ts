@@ -2,6 +2,7 @@ import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/commo
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
+  LIVE_ADMIN_CHECK,
   registerPermissions,
   registerStepUpActions,
   STEP_UP_CONSUMER,
@@ -24,7 +25,10 @@ import { ChangeSellerPlan } from './application/use-cases/change-seller-plan.use
 import { EndOverride } from './application/use-cases/end-override.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './application/use-cases/list-open-overrides.use-case';
+import { ListProgramChoices } from './application/use-cases/list-program-choices.use-case';
 import { ReadOwnEntitlements } from './application/use-cases/read-own-entitlements.use-case';
+import { ReadPreviewProgram } from './application/use-cases/read-preview-program.use-case';
+import { ReadPublicProgram } from './application/use-cases/read-public-program.use-case';
 import { ReadSellerEntitlements } from './application/use-cases/read-seller-entitlements.use-case';
 import { SeedSellerPlans } from './application/use-cases/seed-seller-plans.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
@@ -48,6 +52,7 @@ const PORTS: readonly [keyof MembershipsDependencies, InjectionToken][] = [
   ['sellers', SELLER_DIRECTORY],
   ['audit', AUDIT_WRITER],
   ['stepUp', STEP_UP_CONSUMER],
+  ['liveAdmin', LIVE_ADMIN_CHECK],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -73,7 +78,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * three seller plans of M1 are moved to it per Market by a worker job, and today's admin page writes
  * both sets of tables. The plan an admin put a seller on and the admin overrides are rows, each
  * change audited. Other modules ask {@link MEMBERSHIPS_FACADE} "what is this seller entitled to";
- * the answer fails closed. memberships imports sellers only (store names). It publishes no events
+ * the answer fails closed. The store's pages read the public parts of a program there too (build PR
+ * 1.4). memberships imports sellers only (store names). It publishes no events
  * yet: nothing consumes a plan change in M1. Stripe billing, prices and commission by plan are M3.
  */
 @Module({
@@ -95,6 +101,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       EndOverride,
       ReadOwnEntitlements,
       ReadSellerEntitlements,
+      ReadPublicProgram,
+      ReadPreviewProgram,
+      ListProgramChoices,
       SeedSellerPlans,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     registerJobsFrom('memberships', [SeedSellerPlans], (seed: SeedSellerPlans) => [
@@ -102,9 +111,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ]),
     {
       provide: MEMBERSHIPS_FACADE,
-      inject: [ReadOwnEntitlements, ReadSellerEntitlements],
-      useFactory: (own: ReadOwnEntitlements, ofSeller: ReadSellerEntitlements) =>
-        new MembershipsFacadeImplementation(own, ofSeller),
+      inject: [
+        ReadOwnEntitlements,
+        ReadSellerEntitlements,
+        ReadPublicProgram,
+        ReadPreviewProgram,
+        ListProgramChoices,
+      ],
+      useFactory: (...useCases: ConstructorParameters<typeof MembershipsFacadeImplementation>) =>
+        new MembershipsFacadeImplementation(...useCases),
     },
   ],
   exports: [MEMBERSHIPS_FACADE],

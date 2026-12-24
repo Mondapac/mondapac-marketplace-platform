@@ -7,6 +7,9 @@ import { LINK_TARGETS, type LinkTargets } from '../application/ports/link-target
 import { PAGE_TRANSLATIONS, type PageTranslations } from '../application/ports/page-translations';
 import { LANGUAGES_FACADE, type LanguagesFacade } from '../../languages';
 import { FacadePageTranslations } from './facade-page-translations';
+import { MEMBERSHIPS_FACADE, type MembershipsFacade } from '../../memberships';
+import { PLAN_PROGRAMS, type PlanPrograms } from '../application/ports/plan-programs';
+import { FacadePlanPrograms } from './facade-plan-programs';
 import { PAGE_SEEDS, type PageSeeds } from '../application/ports/page-seeds';
 import { FilePageSeeds } from './seed/file-page-seeds';
 import { FileFooterDefaults } from './seed/file-footer-defaults';
@@ -325,6 +328,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     inject: [LANGUAGES_FACADE],
     useFactory: (languages: LanguagesFacade): PageTranslations =>
       new FacadePageTranslations(languages),
+  },
+  {
+    provide: PLAN_PROGRAMS,
+    inject: [MEMBERSHIPS_FACADE],
+    useFactory: (memberships: MembershipsFacade): PlanPrograms =>
+      new FacadePlanPrograms(memberships),
   },
   { provide: PAGE_SEEDS, inject: [], useFactory: (): PageSeeds => new FilePageSeeds() },
   {

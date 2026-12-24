@@ -1,6 +1,6 @@
 {
   "market": "AU",
-  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin.",
+  "note": "Starting texts of the AU storefront system pages. Legal pages (terms, privacy, seller-terms; footer pages phase 1, 8 Dec 2026): a second admin publishes them, and publishing is refused while a {{...}} gap is left; a lawyer must approve each text first. Help pages (help, help-delivery, help-returns, help-contact; phase 2): ready to publish as written; Returns follows Terms section 8. About, Certificate labels and Seller guidelines (help-certificates, about, seller-guidelines; phase 3): ready to publish as written, one admin. Plan pages (club, sell-plans; membership PR 1.4): the admin picks a program for each plan module and fills the {{...}} answers before publishing; no price or rate is ever written here.",
   "pages": {
     "terms": {
       "body": [
@@ -1676,6 +1676,159 @@
                 "spans": [
                   {
                     "text": "Mondapac charges a commission on each sale; your rate is shown in your seller panel. Payouts are sent to your bank account through our payment provider."
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "club": {
+      "top": [
+        {
+          "module": "banner",
+          "config": {
+            "title": "Shop more, pay less for delivery",
+            "image": {
+              "ref": "campaign-default",
+              "alt": "Shop more, pay less for delivery"
+            }
+          }
+        }
+      ],
+      "main": [
+        {
+          "module": "my-membership",
+          "config": {
+            "signedOutText": "Sign in or create an account to see your level.",
+            "signedInText": "Your level and what brings you to the next one."
+          }
+        },
+        {
+          "module": "plan-cards",
+          "config": {}
+        },
+        {
+          "module": "plan-comparison",
+          "config": {
+            "title": "Compare all benefits",
+            "show": "all"
+          }
+        },
+        {
+          "module": "plan-calculator",
+          "config": {
+            "title": "Is Gold Pass worth it for me?"
+          }
+        },
+        {
+          "module": "faq",
+          "config": {
+            "title": "Questions",
+            "items": [
+              {
+                "question": "How do I reach the next level?",
+                "answer": [
+                  {
+                    "text": "{{Answer: how orders count}}"
+                  }
+                ]
+              },
+              {
+                "question": "What happens if an order is refunded?",
+                "answer": [
+                  {
+                    "text": "{{Answer: refunds and levels}}"
+                  }
+                ]
+              },
+              {
+                "question": "How do I cancel?",
+                "answer": [
+                  {
+                    "text": "{{Answer: leaving the club or a pass}}"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "sell-plans": {
+      "top": [
+        {
+          "module": "banner",
+          "config": {
+            "title": "Choose how you sell on Mondapac",
+            "image": {
+              "ref": "campaign-default",
+              "alt": "Choose how you sell on Mondapac"
+            }
+          }
+        }
+      ],
+      "main": [
+        {
+          "module": "plan-cards",
+          "config": {}
+        },
+        {
+          "module": "plan-calculator",
+          "config": {
+            "title": "Which plan costs me least?"
+          }
+        },
+        {
+          "module": "text-block",
+          "config": {
+            "blocks": [
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "Start selling",
+                    "href": "/sell"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "module": "plan-comparison",
+          "config": {
+            "title": "Compare all features",
+            "show": "all"
+          }
+        },
+        {
+          "module": "faq",
+          "config": {
+            "title": "Questions",
+            "items": [
+              {
+                "question": "Can I change my plan later?",
+                "answer": [
+                  {
+                    "text": "{{Answer: changing plans}}"
+                  }
+                ]
+              },
+              {
+                "question": "How do I pay for a plan?",
+                "answer": [
+                  {
+                    "text": "{{Answer: how the fee is taken}}"
+                  }
+                ]
+              },
+              {
+                "question": "What happens if I stop paying?",
+                "answer": [
+                  {
+                    "text": "{{Answer: after an unpaid fee}}"
                   }
                 ]
               }

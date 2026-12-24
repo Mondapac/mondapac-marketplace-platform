@@ -70,6 +70,25 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
   status, retiring a plan and changing its rank need their own column grants and audit actions.
 
+## Plans on the pages of the store (build PR 1.4)
+
+- The facade gives storefront three reads (`application/page-programs-flow.ts`): `publicProgram`
+  (anyone; the program is on, live versions only), `previewProgram` (drafts and programs that are off,
+  only for an admin session that holds `memberships.plan.view` now; anyone else gets the public
+  answer) and `programChoices` (admins; names only). None carries a member count. Off, retired,
+  another Market or a fault: null.
+- `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
+  when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
+  entry or stay condition: this module has no words for a condition until the library of PR 0.1 part
+  two. Part two should answer the conditions in words there and drop that rule, **before the buyer
+  club opens**: every plan of the club has a condition.
+- A benefit is public only when it works: today the two entitlement keys. When the library has states,
+  replace the key check with `state = available`. The daily AI spend cap of a seller is never
+  answered.
+- A plan without an offer is not the same as a free plan: PR 1.5 must not write "Free" from an empty
+  `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as soon as
+  the page is published and drawn.
+
 ## Deferred
 
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.

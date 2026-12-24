@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { ProgramAudience, ProgramStatus } from '../../domain/programs';
+import type { PlanOffer } from '../../domain/public-plans';
 import type { BenefitUse, VersionContent } from '../../domain/version-content';
 
 export interface ProgramRecord {
@@ -43,6 +44,20 @@ export interface LivePlan extends Pick<PlanRecord, 'id' | 'key' | 'isDefault'> {
   readonly version: LiveVersion;
 }
 
+/** A version of a plan that a page of the store may show, with its offers in order. */
+export interface PageVersion {
+  readonly content: VersionContent;
+  readonly offers: readonly PlanOffer[];
+}
+
+/** A plan that is not retired, for the pages of the store. */
+export interface PagePlan extends Pick<PlanRecord, 'id' | 'programId' | 'key' | 'isDefault'> {
+  /** The live version; null: never published. */
+  readonly live: PageVersion | null;
+  /** The open draft, only when asked for. */
+  readonly draft: PageVersion | null;
+}
+
 export interface NewPublishedVersion {
   readonly id: Id<'MembershipPlanVersion'>;
   readonly planId: Id<'MembershipPlan'>;
@@ -68,6 +83,17 @@ export interface PlanBuilderRepository {
   ): Promise<readonly LivePlan[]>;
   /** Every plan of the program with a published version, lowest rank first. */
   allLivePlans(market: MarketContext, programKey: string): Promise<readonly LivePlan[]>;
+  /** The programs that are not retired, oldest first; with an id, that one or none. */
+  programsForPages(
+    market: MarketContext,
+    programId?: Id<'MembershipProgram'>,
+  ): Promise<readonly ProgramRecord[]>;
+  /** The plans of these programs that are not retired, lowest rank first. */
+  plansForPages(
+    market: MarketContext,
+    programIds: readonly Id<'MembershipProgram'>[],
+    drafts: boolean,
+  ): Promise<readonly PagePlan[]>;
   /**
    * Holds the plan until the unit ends, so publishes of one plan follow one another: read the live
    * version after it. False when there is no such plan.

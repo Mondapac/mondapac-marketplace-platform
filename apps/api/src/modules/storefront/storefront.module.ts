@@ -8,6 +8,7 @@ import {
   IdentityModule,
 } from '../identity';
 import { LanguagesModule } from '../languages';
+import { MembershipsModule } from '../memberships';
 import { ListsModule, registerLists } from '../lists';
 import { SellersModule } from '../sellers';
 import { STOREFRONT_LISTS } from './application/saved-filters/list-definitions';
@@ -124,6 +125,7 @@ import { SyncStorefrontSiteMenuTexts } from './application/use-cases/sync-site-m
 import { ViewPublicStorefrontSiteMenus } from './application/use-cases/view-public-site-menus.use-case';
 import { PublicSiteMenusController } from './presentation/public-site-menus.controller';
 import { BRAND_TARGETS } from './application/ports/brand-targets';
+import { PLAN_PROGRAMS } from './application/ports/plan-programs';
 import { SLIDER_STORE } from './application/ports/slider.store';
 import { ListStorefrontSliders } from './application/use-cases/list-sliders.use-case';
 import { ViewStorefrontSlider } from './application/use-cases/view-slider.use-case';
@@ -192,6 +194,7 @@ import type {
 import { AddStorefrontModule } from './application/use-cases/add-module.use-case';
 import { ArchiveStorefrontPage } from './application/use-cases/archive-page.use-case';
 import { CreateStorefrontPage } from './application/use-cases/create-page.use-case';
+import { ListStorefrontPlanPrograms } from './application/use-cases/list-plan-programs.use-case';
 import { ListStorefrontPages } from './application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from './application/use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from './application/use-cases/publish-page-with-showcases.use-case';
@@ -315,6 +318,7 @@ const PORTS: readonly [keyof StorefrontDependencies, InjectionToken][] = [
   ['popups', POPUP_REPOSITORY],
   ['showcases', SHOWCASE_REPOSITORY],
   ['sliders', SLIDER_STORE],
+  ['planPrograms', PLAN_PROGRAMS],
   ['siteTargets', SITE_TARGETS],
   ['brands', BRAND_TARGETS],
   ['claimTerms', SHOWCASE_CLAIM_TERMS],
@@ -776,6 +780,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     IdentityModule,
     ListsModule,
     LanguagesModule,
+    MembershipsModule,
   ],
   controllers: [
     AdminStorefrontController,
@@ -851,6 +856,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       SaveStorefrontPageLayout,
       DeleteStorefrontPageLayout,
       ListStorefrontPages,
+      ListStorefrontPlanPrograms,
       PublishStorefrontPage,
       PublishStorefrontPageWithShowcases,
       ScheduleStorefrontPage,

@@ -28,6 +28,7 @@ import {
   type PageDetailView,
   type PageFailure,
 } from './page-flow';
+import { knownPrograms } from './page-programs';
 import type { PageWithShowcasesFailure } from './publish-page-with-showcases-flow';
 import type { Stamp } from './ports/page.repository';
 import type { ScheduleRecord } from './ports/page-schedule.repository';
@@ -171,6 +172,7 @@ export async function schedulePage(
   const revertAt =
     revert === null ? null : (revert as { readonly instant: Temporal.Instant }).instant;
   const stamp: Stamp = { at: now, by: admin.accountId };
+  const programs = await knownPrograms(deps, context);
 
   return deps.unitOfWork.run<PageDetailView, PageWithShowcasesFailure>(context.market, async () => {
     const locked = await lockForChange(deps, context, ref, stamp, false);
@@ -192,7 +194,7 @@ export async function schedulePage(
         fields: [{ path: 'revertAt', code: 'nothing-to-return-to' }],
       } as const);
     }
-    const checked = await checkedContent(deps, context, page, draft);
+    const checked = await checkedContent(deps, context, page, draft, programs);
     if (checked.problems.length > 0) {
       return err({ code: 'validation.failed', fields: checked.problems } as const);
     }

@@ -24,6 +24,7 @@ import {
   scheduleWithShowcasesPath,
   type PageDetail,
 } from './page-types.ts';
+import { PriceWarning } from './price-warning.tsx';
 import { publishChangesOf, type ModuleChange, type SectionChange } from './publish-changes.ts';
 import { usePublishShowcases, type PublishShowcaseRow } from './publish-showcases.ts';
 import { sliderIdOf, useSliderInfo, type SliderRowInfo } from './slider-info.ts';
@@ -75,6 +76,8 @@ export function PublishDialog({
   const router = useRouter();
   const problemText = useProblemText();
   const slots = useTranslations('content.pages.editor.slot');
+  const names = useTranslations('content.pages.editor.module');
+  const fields = useTranslations('content.pages.editor.field');
   const command = usePageCommand(csrfToken);
   const rows = usePublishShowcases(page, true, access.read);
   const sliders = useSliderInfo(page, access.sliders === true);
@@ -191,6 +194,15 @@ export function PublishDialog({
             )}
           </Banner>
         )}
+        <PriceWarning
+          fields={page.priceFields}
+          placeOf={(field) =>
+            p('module-named', {
+              module: names.has(field.module) ? names(field.module) : field.module,
+              name: fields.has(field.path) ? fields(field.path) : field.path,
+            })
+          }
+        />
         <ChangesSection page={page} rows={rows} sliders={sliders} />
         {hiddenSliders.map((slider, index) => (
           <Banner key={index} tone="info">
@@ -554,6 +566,13 @@ const SHOWCASE_REASONS = new Set([
   'storefront.showcase-archived',
 ]);
 
+const PLAN_PROBLEMS = new Set([
+  'needs-program',
+  'needs-buyer-program',
+  'programs-unavailable',
+  'too-many-programs',
+]);
+
 function publishProblemText(
   problem: PageProblem,
   fallback: (problem: PageProblem) => string,
@@ -594,5 +613,11 @@ function publishProblemText(
   });
   if (empty.length > 0) return p('error-empty-sections', { sections: empty.join(', ') });
   if (problem.fields.some((field) => field.code === 'placeholder')) return t('error-placeholder');
+  // A plan module without its program, or naming one that is gone (membership PR 1.4).
+  const plans = problem.fields.find((field) => PLAN_PROBLEMS.has(field.code))?.code;
+  if (plans !== undefined) return p(`error-${plans}`);
+  if (problem.fields.some((field) => /\.(?:programId|planIds)$/u.test(field.path))) {
+    return p('error-plan-gone');
+  }
   return fallback(problem);
 }

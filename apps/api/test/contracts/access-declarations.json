@@ -871,10 +871,17 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "memberships.list-program-choices",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "memberships.read-own-entitlements",
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "memberships.read-preview-program", "rule": "anonymous" },
+  { "name": "memberships.read-public-program", "rule": "anonymous" },
   { "name": "memberships.read-seller-entitlements", "rule": "system" },
   { "name": "memberships.seed-seller-plans", "rule": "system" },
   {

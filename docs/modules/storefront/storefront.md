@@ -21,7 +21,8 @@ go live only after a platform admin approves them.
   and `bought-together` can be added only on `system.product` or a template linkable to a
   product, and such a page publishes it only once it is linked to a product; the buyer app
   draws these three shelves from package 1d-4 on), info-strip,
-  text-block, image-text, faq, brand-header, product-spotlight, nav-link, nav-category. Every
+  text-block, image-text, faq, brand-header, product-spotlight, nav-link, nav-category, and the later showcase, slider, tiles
+  and plan modules (sections below). Every
   module checks its settings; texts are plain text (no control or format characters, no HTML),
   rich text is data (heading level 2 or 3, paragraph, list), links are site paths or `https:`
   URLs, images are ready-made image keys with required alt text until catalog media exists.
@@ -1127,6 +1128,44 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Upload: the admin form posts to the existing `POST storefront/admin/slide-images` (permission `storefront.slide.edit`) through a new BFF relay entry and body cap; no new API route. Tall pictures send the same file as desktop and mobile.
 - Security note (for حسن): library pictures are public by unguessable id even while a page is a draft (existing slide-library behaviour). "See all" links stay internal paths only, no query, no `//host`.
 - Register: `FE-20261222-page-editor-uploaded-picture-preview`, `-change-one-banner-picture`, `-tile-picture-min-width`, `-tile-picture-alt`, `-faq-columns-narrow`.
+
+## Plan pages and plan modules (membership build PR 1.4, 24 Dec 2026)
+
+- **Pages**: system pages `club` (`/club`, buyers) and `sell-plans` (`/sell/plans`, sellers) on the
+  template `system.membership` (slots `top`: banner, slider; `main`: the plan modules and the usual
+  text and picture modules). Buyers get `storefront.page-not-found` until the page is published and at
+  least one program it shows is live, never the template defaults. A menu or footer cannot link to
+  them yet.
+- **Modules** `plan-cards`, `plan-comparison`, `my-membership` and `plan-calculator`, also allowed in
+  `main` of `campaign-landing`. A module stores a program id and display settings only
+  (`domain/modules.ts`); a price, a rate or a benefit value has no field and is refused.
+- **Checks** (`domain/plan-modules.ts`): saving a module with a program checks that the program is not
+  retired, that its plans are the program's own, and that `my-membership` has a buyer program.
+  Publishing and scheduling check every switched-on plan module again, need a program in each
+  (`needs-program`) and take at most 4 programs a page. A program that is off may be placed. The
+  programs are read from memberships before the page's unit (units do not nest); when they cannot be
+  read, nothing that names one is saved or published. The schedule worker does not ask again: the
+  buyer read hides what is not live.
+- **Buyer read**: `programs` beside `slots` holds the plans, offers and benefits in force
+  (`MEMBERSHIPS_FACADE.publicProgram`; the port `PlanPrograms`). A plan module whose program is off,
+  retired or has no public plan is left out of `slots` and `layout`, at once, with no new page
+  version. The settings of a module never carry a number of a plan.
+- **Preview**: the page as its draft has it, with every plan module. `programs` then comes from
+  `previewProgram`: the draft plans when the admin who opened the link may read the plans
+  (`draft: true`), else what buyers see.
+- **Price warning**: `priceFields` of the page detail names the draft texts with a price or a
+  percentage (any script's digits) on a page that shows plans. The editor and the Publish dialog say
+  where; nothing is refused.
+- **Admin**: `GET storefront/admin/plan-programs` (`storefront.page.read`) lists programs, plans and
+  benefit keys by name. `apps/admin/src/content/pages/plan-fields.tsx` draws the fields.
+- **Starting pages** (`config/storefront-page-seeds/AU.json`): the arrangement of the design, no
+  program and no number; the FAQ answers are `{{...}}` gaps.
+- **Not drawn yet**: the buyer site draws these pages and modules from PR 1.5. Until then
+  `registry.json` lists them under `notDrawnYet`: Add module offers them on the plan pages only, and
+  the plan pages have no Preview button. PR 1.5 removes the entries together with its renderers (a web
+  test fails when a drawn module is still listed), adds `system.membership` to `canPreviewPage`, and
+  opens the menu and footer links.
+- Register: `FE-20261224-plan-pages-create-from-program`.
 
 ## Page versions: names, changes, restore of settings, Discard draft (page editor PR 4.2, 22 Dec 2026)
 

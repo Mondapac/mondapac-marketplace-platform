@@ -78,7 +78,8 @@ export function framesIn(url: string, frameOrigin: string | null): boolean {
 /**
  * The pages the buyer site's preview route draws (the API decides too): landing pages, the home
  * page and the information pages. Other system pages draw a list (a category, search) and have no
- * preview yet.
+ * preview yet; the plan pages get theirs with their drawing (registry `notDrawnYet`, membership PR
+ * 1.5): their link would open an error on the site today.
  */
 export const canPreviewPage = (page: PageDetail): boolean =>
   page.status !== 'archived' &&

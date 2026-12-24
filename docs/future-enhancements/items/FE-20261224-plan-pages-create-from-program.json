@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-plan-pages-create-from-program",
+  "area": "admin",
+  "title": "Create a page from a membership program",
+  "desc": "The membership design (section 13) has a Create page button on each program: a landing page at /l/ with the four plan modules already set to that program. The modules are allowed on landing pages and the arrangements of new pages exist (domain/page-starts.ts); the button, an arrangement with plan modules and passing the program id are missing.",
+  "src": "Membership plan pages, build PR 1.4 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "after the program pages of the plan builder are in the admin panel and the buyer site draws the plan modules (PR 1.5)",
+  "prio": "پایین",
+  "status": "موکول"
+}

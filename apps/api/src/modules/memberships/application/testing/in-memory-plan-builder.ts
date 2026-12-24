@@ -2,6 +2,8 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   LivePlan,
   NewPublishedVersion,
+  PagePlan,
+  PageVersion,
   PlanBuilderRepository,
   PlanRecord,
   ProgramRecord,
@@ -16,6 +18,9 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
   readonly versions: InMarket<NewPublishedVersion>[] = [];
   /** Version ids that have an offer. */
   readonly withOffers = new Set<string>();
+  /** The open draft of a plan, and the offers of a published version, by id. */
+  readonly drafts = new Map<string, PageVersion>();
+  readonly offers = new Map<string, PageVersion['offers']>();
 
   allLivePlans(market: MarketContext, programKey: string): Promise<readonly LivePlan[]> {
     const program = this.programs.find(
@@ -50,6 +55,50 @@ export class InMemoryPlanBuilder implements PlanBuilderRepository {
   async livePlans(market: MarketContext, programKey: string, planKey: string | null) {
     const plans = await this.allLivePlans(market, programKey);
     return plans.filter((plan) => plan.isDefault || plan.key === planKey);
+  }
+
+  programsForPages(market: MarketContext, programId?: Id<'MembershipProgram'>) {
+    return Promise.resolve(
+      this.programs.filter(
+        (p) =>
+          p.marketId === market.marketId &&
+          p.status !== 'retired' &&
+          (programId === undefined || p.id === programId),
+      ),
+    );
+  }
+
+  plansForPages(
+    market: MarketContext,
+    programIds: readonly Id<'MembershipProgram'>[],
+    drafts: boolean,
+  ): Promise<readonly PagePlan[]> {
+    return Promise.resolve(
+      this.plans
+        .filter(
+          (plan) =>
+            plan.marketId === market.marketId &&
+            programIds.includes(plan.programId) &&
+            plan.retiredAt === null,
+        )
+        .sort((a, b) => a.rank - b.rank)
+        .map((plan) => {
+          const live = this.versions
+            .filter((v) => v.planId === plan.id)
+            .sort((a, b) => b.number - a.number)[0];
+          return {
+            id: plan.id,
+            programId: plan.programId,
+            key: plan.key,
+            isDefault: plan.isDefault,
+            live:
+              live === undefined
+                ? null
+                : { content: live.content, offers: this.offers.get(live.id) ?? [] },
+            draft: drafts ? (this.drafts.get(plan.id) ?? null) : null,
+          };
+        }),
+    );
   }
 
   lockPlan(market: MarketContext, planId: Id<'MembershipPlan'>) {

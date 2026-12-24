@@ -12,6 +12,7 @@ import {
   type PageDetailView,
   type PageFailure,
 } from './page-flow';
+import { knownPrograms } from './page-programs';
 import type { Stamp } from './ports/page.repository';
 import {
   prepareShowcasePublish,
@@ -159,11 +160,13 @@ export async function publishPageWithShowcases(
     prepared.push(one.value);
   }
 
+  const programs = await knownPrograms(deps, context);
   const stamp: Stamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PageDetailView, PageWithShowcasesFailure>(context.market, async () => {
     const published = await publishPageInUnit(deps, context, {
       ref,
       reviewed,
+      programs,
       stamp,
       navigation: false,
     });
