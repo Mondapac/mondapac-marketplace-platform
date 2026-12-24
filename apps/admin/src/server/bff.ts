@@ -4807,6 +4807,9 @@ function pageRouteOf(method: string, path: readonly string[]): string | undefine
   });
 }
 
+/** The sizes the editors show: a wide picture, and a slide's phone picture (4:5). */
+const LIBRARY_PICTURE_SIZES: ReadonlySet<string> = new Set(['desktop-small', 'mobile-small']);
+
 /** A picture of the slide library, small, as buyers get it: only of the Market of this host. */
 const isLibraryPicture = (path: readonly string[], marketId: string): boolean =>
   path.length === 5 &&
@@ -4814,7 +4817,7 @@ const isLibraryPicture = (path: readonly string[], marketId: string): boolean =>
   path[1] === 'slide-images' &&
   path[2] === marketId &&
   UUID.test(path[3] ?? '') &&
-  path[4] === 'desktop-small';
+  LIBRARY_PICTURE_SIZES.has(path[4] ?? '');
 
 function isAllowed(method: string, path: readonly string[], marketId: string): boolean {
   if (ALLOWED[method]?.has(path.join('/')) === true) return true;
