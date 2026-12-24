@@ -160,7 +160,7 @@ The rules are in `docs/design/domain/catalog.md` («Admin Brands upgrade, PR 4.1
   answers a whole page of names. `application/brands/brand-similar.ts` does the one read; the list,
   the export and `brand.similar` all go through it.
 - `brandNameKey` still decides Duplicates and Unlinked names. The similarity folds more (accents,
-  Arabic vowel marks), so a `same-name` pair may have two keys; do not use one for the other.
+  Arabic vowel marks, Arabic and Persian yeh and kaf), so a `same-name` pair may have two keys; do not use one for the other.
 - Near-duplicates among active brands (the Duplicates page) stay with
   `FE-20261219-brands-fuzzy-duplicates`.
 

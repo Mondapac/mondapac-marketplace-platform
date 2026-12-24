@@ -63,6 +63,7 @@ interface Folded {
   readonly mask: number;
 }
 
+/** The Arabic yeh and kaf are read as the Persian ones: keyboards write either. */
 function fold(name: string): Folded | null {
   const words = name
     .normalize('NFKD')
@@ -70,6 +71,8 @@ function fold(name: string): Folded | null {
     .normalize('NFC')
     .replace(IN_WORD, '')
     .toLowerCase()
+    .replace(/[\u0649\u064a]/gu, '\u06cc')
+    .replace(/\u0643/gu, '\u06a9')
     .replace(/&/gu, ' and ')
     .split(BETWEEN_WORDS)
     .filter((word) => word !== '');

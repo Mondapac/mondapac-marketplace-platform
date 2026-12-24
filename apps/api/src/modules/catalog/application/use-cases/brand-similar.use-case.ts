@@ -5,7 +5,11 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_READ } from '../../contracts/permissions';
 import type { BrandSimilarity } from '../../domain/brand-similarity';
-import { SIMILAR_BRANDS_SHOWN, similarBrandsOf } from '../brands/brand-similar';
+import {
+  SIMILAR_BRANDS_SHOWN,
+  similarBrandsAmong,
+  spellingsToCompare,
+} from '../brands/brand-similar';
 import { adminAccountOf, brandIdOf } from '../brands/brand-views';
 import type { BrandReader } from '../ports/brand.reader';
 
@@ -97,7 +101,10 @@ export class BrandSimilar extends UseCase<
       async () => {
         const brand = (await brandReader.byIds(market, [id.value]))[0];
         if (brand === undefined) return ok(null);
-        const { byBrand, capped } = await similarBrandsOf(brandReader, market, [brand]);
+        const { byBrand, capped } = await similarBrandsAmong(
+          await spellingsToCompare(brandReader, market, [brand]),
+          [brand],
+        );
         const similar = byBrand.get(brand.id) ?? [];
         const shown = similar.slice(0, SIMILAR_BRANDS_SHOWN);
         const ids = shown.map((row) => row.id);
