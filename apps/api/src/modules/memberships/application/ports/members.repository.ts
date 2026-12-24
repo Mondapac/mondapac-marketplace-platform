@@ -89,6 +89,17 @@ export interface MembersRepository {
     after: MemberKey | null,
     limit: number,
   ): Promise<readonly MemberKey[]>;
+  /**
+   * How many members have the plan now, and the versions that open ways in to it hold (a way in that
+   * follows the live version is not among them).
+   */
+  onPlan(
+    market: MarketContext,
+    planId: Id<'MembershipPlan'>,
+  ): Promise<{
+    readonly members: number;
+    readonly versionIds: readonly Id<'MembershipPlanVersion'>[];
+  }>;
   /** Every row of the member: sources, plans and history (account erasure). */
   removeAllOf(market: MarketContext, memberId: MemberId): Promise<number>;
 }

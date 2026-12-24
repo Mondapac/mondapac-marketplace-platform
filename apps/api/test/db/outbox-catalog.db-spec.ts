@@ -390,6 +390,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'memberships.overrides_market_id_ends_at_open_idx':
     'CREATE INDEX overrides_market_id_ends_at_open_idx ON memberships.overrides USING btree (market_id, ends_at) WHERE (ended_at IS NULL)',
   // The plan builder (ADR-0063): one draft per plan and one live default plan per program.
+  'memberships.plan_schedules_one_open_idx':
+    "CREATE UNIQUE INDEX plan_schedules_one_open_idx ON memberships.plan_schedules USING btree (market_id, plan_id) WHERE ((state)::text <> 'closed'::text)",
   'memberships.plan_versions_one_draft_idx':
     "CREATE UNIQUE INDEX plan_versions_one_draft_idx ON memberships.plan_versions USING btree (market_id, plan_id) WHERE ((state)::text = 'draft'::text)",
   'memberships.plans_one_live_default_idx':

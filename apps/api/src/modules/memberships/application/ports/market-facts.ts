@@ -9,6 +9,11 @@ export interface MarketFacts {
     readonly currency: string;
     /** The language a text falls back to (ADR-0057). */
     readonly defaultLocale: string;
+    /**
+     * Whether the tax adviser confirmed the GST treatment of what the platform pays for a buyer. Until
+     * then no program may give buyers a benefit the platform pays (fixed decision 2 of the plan).
+     */
+    readonly gstRulingConfirmed: boolean;
   };
 }
 

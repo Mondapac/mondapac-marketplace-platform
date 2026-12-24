@@ -33,7 +33,7 @@ place would change what a member already has, without a record of what it was.
    the table owner too. Going back to an older version publishes a copy of it.
 4. **Publishing a version and turning a program on are two steps.** A program can be turned on only
    when each of its benefits is `available`, and one the platform pays for also waits for the GST
-   ruling. A new program is off. (The checks come with the publish build, PR 0.4.)
+   ruling. A new program is off. (`publish-conflicts.ts`, build PR 0.4.)
 5. **Every publish of a plan holds the plan's row**, then reads the live version and adds the next
    number, so two publishes follow one another; `UNIQUE (market, plan, number)` is the backstop.
 6. **Expand, then contract.** `plan_entitlements`, `seller_plans` and `overrides` stay. The worker job
@@ -54,6 +54,17 @@ place would change what a member already has, without a record of what it was.
    the plan is computed from them by one pure evaluator, used for every read and every write. What it
    cannot know is `unknown`, which never gives and never takes a plan. `seller_plans` is written
    together with the seller's way in until the contract step.
+10. **Saving a draft asks no two-step code; publishing does** (build PR 0.4). A draft reaches no member
+   and needs `memberships.plan.draft`. Publishing, scheduling and turning a program on or off need
+   `memberships.plan.manage` and a fresh code spent in the same unit. The approval of a schedule covers
+   its automatic return, which brings back a version that was already approved.
+11. **Members keep the version they hold** to the end of its period. A change that is worse for them
+   starts 30 calendar days ahead at the earliest; the server refuses an earlier start. A change that
+   gives more, or changes a price or a rate, takes effect and is then reviewed by a second person in
+   System requests, who can take it back.
+12. **An optional field of a piece is sent as null, never left out,** so a stored value always says what
+   the admin chose. An offer is not limited by the audience of its program: which kinds make sense is
+   the admin form's choice, and none can be sold until its billing is built.
 
 ## Consequences
 - What a member had on any date can be read from the version live on that date.
