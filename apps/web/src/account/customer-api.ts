@@ -391,6 +391,27 @@ export function giveMarketingConsent(): Promise<ApiResult<true>> {
   );
 }
 
+const marketingOf = (json: Record<string, unknown>): boolean | undefined =>
+  typeof json.marketing === 'boolean' ? json.marketing : undefined;
+
+/** `GET customers/me/email-preferences`: whether the customer agreed to marketing email. */
+export function readMarketingConsent(): Promise<ApiResult<boolean>> {
+  return call('GET', 'customers/me/email-preferences', undefined, marketingOf);
+}
+
+/**
+ * `PUT customers/me/email-preferences`: gives or withdraws the consent in Settings (source
+ * `account`). The answer is what the API holds after the save.
+ */
+export function saveMarketingConsent(marketing: boolean): Promise<ApiResult<boolean>> {
+  return call(
+    'PUT',
+    'customers/me/email-preferences',
+    { marketing, source: 'account' },
+    marketingOf,
+  );
+}
+
 /** The Market's password length rule, for the Create account form (`GET identity/customer/password-rules`). */
 export interface PasswordRules {
   readonly minLength: number;

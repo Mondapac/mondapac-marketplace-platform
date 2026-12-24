@@ -567,6 +567,26 @@ describe('home source: sellers near you', () => {
     expect(store?.minimumOrder).toBe('NZ$25 minimum order');
   });
 
+  it("carries a store's logo from this site's own address, and none when it is missing or odd", () => {
+    const id = '01990000-0000-7000-8000-00000000c001';
+    const logos = [{ id, width: 512, height: 512 }, null, undefined, { id: '../x' }, 'logo'];
+    const stores = storesOf({
+      items: logos.map((logo, i) => ({ slug: `s${i}`, name: `Store ${i}`, logo })),
+    });
+    expect(stores).toHaveLength(5);
+    expect(stores[0]?.logoImage).toMatchObject({
+      src: `/s/s0/images/${id}/small`,
+      width: 128,
+      height: 128,
+    });
+    expect(stores.slice(1).map((s) => s.logoImage)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('leaves the section out when the list is empty or fails', async () => {
     serve({ ...REAL, 'sellers/stores': { items: [], total: 0, page: 1, pageSize: 8 } });
     expect((await loadWith()).sections.map((s) => s.kind)).not.toContain('sellers');

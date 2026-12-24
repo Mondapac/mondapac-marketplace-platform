@@ -11,6 +11,7 @@ import { formatMoney } from '../format/money.ts';
 import { useAreaCheck } from '../delivery/area-check.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { useSupportEmail } from '../shell/support-email.tsx';
 import type {
   CheckoutSource,
   Money,
@@ -670,7 +671,7 @@ function measureSide(node: HTMLDivElement | null) {
 /** "Need help?": email and the delivery and returns answers (no chat or phone: not decided). */
 function HelpCard() {
   const t = useTranslations('checkout');
-  const email = useTranslations('footer')('email');
+  const email = useSupportEmail();
   return (
     <div className="ckhelp">
       <h2>{t('help-title')}</h2>
