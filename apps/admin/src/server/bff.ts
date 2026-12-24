@@ -416,6 +416,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Export; query: `period`, `from`, `to`, `format`; keys settlement.view, order.view and
     // reporting.marketplace-report.export, judged by the API).
     'reporting/admin/daily/export',
+    // The delivery cost report and its file (reporting; query: `period`, `from`, `to`, and for the
+    // file `breakdown` and `format`; key reporting.delivery-report.view, the file also
+    // reporting.marketplace-report.export, judged by the API).
+    'reporting/admin/delivery-report',
+    'reporting/admin/delivery-report/export',
     // The Brands list as a file (CSV or XLSX): the list's own filter (`status`, `q`).
     'catalog/admin/brands/export',
     // The report of published products missing a required detail (catalog, attributes A4;
@@ -2451,6 +2456,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   'catalog/admin/saved-filters': ['listKey'],
   'catalog/admin/category-tree/export': ['format', 'status', 'q'],
   'reporting/admin/daily/export': ['period', 'from', 'to', 'format'],
+  'reporting/admin/delivery-report': ['period', 'from', 'to'],
+  'reporting/admin/delivery-report/export': ['breakdown', 'period', 'from', 'to', 'format'],
   'catalog/admin/products/export': [
     'format',
     'columns',
@@ -3936,6 +3943,18 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     to: /^\d{4}-\d{2}-\d{2}$/,
     format: /^(csv|xlsx)$/,
   },
+  'reporting/admin/delivery-report': {
+    period: /^(today|7d|30d|month|custom)$/,
+    from: /^\d{4}-\d{2}-\d{2}$/,
+    to: /^\d{4}-\d{2}-\d{2}$/,
+  },
+  'reporting/admin/delivery-report/export': {
+    breakdown: /^(day|courier|state|method|store)$/,
+    period: /^(today|7d|30d|month|custom)$/,
+    from: /^\d{4}-\d{2}-\d{2}$/,
+    to: /^\d{4}-\d{2}-\d{2}$/,
+    format: /^(csv|xlsx)$/,
+  },
   'catalog/admin/category-tree/export': {
     format: /^(csv|xlsx)$/,
     status: /^(active|hidden|merged|archived)(,(active|hidden|merged|archived)){0,3}$/,
@@ -4675,6 +4694,9 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'engagement/admin/block-stats',
   // A bad period or day refuses: the file is never the default period when a range was asked.
   'reporting/admin/daily/export',
+  // The same for the delivery cost report and its file.
+  'reporting/admin/delivery-report',
+  'reporting/admin/delivery-report/export',
   'payments/admin/connected-accounts/export',
   'security/admin/alerts/export',
   'certification/admin/issuer-requests/export',

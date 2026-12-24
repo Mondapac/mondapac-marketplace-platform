@@ -29,6 +29,11 @@ import {
   DELIVERY_COST_STORE,
   type DeliveryCostStore,
 } from '../application/ports/delivery-cost-store';
+import {
+  DELIVERY_REPORT_READER,
+  type DeliveryReportReader,
+} from '../application/ports/delivery-report-reader';
+import { PrismaDeliveryReportReader } from './prisma-delivery-report-reader';
 import { PrismaDeliveryCostStore } from './prisma-delivery-cost-store';
 import { PrismaLedgerFactStore } from './prisma-ledger-fact-store';
 import { PrismaLedgerKpiReader } from './prisma-ledger-kpi-reader';
@@ -61,6 +66,12 @@ export const reportingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, CLOCK],
     useFactory: (prisma: PrismaService, clock: Clock): DeliveryCostStore =>
       new PrismaDeliveryCostStore(prisma, () => clock.now()),
+  },
+  {
+    provide: DELIVERY_REPORT_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DeliveryReportReader =>
+      new PrismaDeliveryReportReader(prisma),
   },
   {
     provide: DeliveryCostRecorder,

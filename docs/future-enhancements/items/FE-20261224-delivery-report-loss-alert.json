@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-report-loss-alert",
+  "area": "orders",
+  "title": "Delivery cost report: an alert when the month's loss passes a limit",
+  "desc": "A Market setting for the largest delivery loss of a month, and an alert to the admins who hold reporting.delivery-report.view when it is passed.",
+  "src": "Delivery cost report PR 1.4 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "After a month of real use of the report",
+  "prio": "پایین",
+  "status": "موکول"
+}

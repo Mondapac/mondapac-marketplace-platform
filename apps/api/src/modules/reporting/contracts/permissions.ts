@@ -3,17 +3,30 @@ import { declarePermissions, definePermission } from '../../../platform/authz';
 // The permission catalogue of reporting (dashboards v2, PR 5). Reading the dashboards needs the
 // owners' keys (orders, the ledger's finance key); taking the figures out of the panel as a file
 // is a key of its own, like every list export, and every export is audited. The files hold
-// sums per Market day only: no customer, address or order.
+// sums per Market day, or per courier, state, method or store: no customer, address or order.
 
 /**
  * Download the marketplace's daily figures (GMV, refunds, order counts) for a range as a CSV or
- * XLSX file. Also needs `commission-payouts.settlement.view` and `ordering.order.view`. Not
+ * XLSX file. Also needs `commission-payouts.settlement.view` and `ordering.order.view`. The
+ * delivery cost report's file needs it too, beside {@link REPORTING_DELIVERY_REPORT_VIEW}. Not
  * protected; no default role lists it, so the Platform Administrator holds it and grants it.
  */
 export const REPORTING_MARKETPLACE_REPORT_EXPORT = definePermission('reporting', {
   key: 'reporting.marketplace-report.export',
   scope: 'platform',
   protected: false,
+});
+
+/**
+ * See the delivery cost report (PR 1.4): what courier deliveries brought in and cost the platform,
+ * its page and the dashboard card. Protected, because the Viewer role is given every key ending in
+ * `.view` that is not, and it must not see the platform's delivery profit and loss (owner decision
+ * 2026-12-24). Only the Platform Administrator holds it, and only they can put it in another role.
+ */
+export const REPORTING_DELIVERY_REPORT_VIEW = definePermission('reporting', {
+  key: 'reporting.delivery-report.view',
+  scope: 'platform',
+  protected: true,
 });
 
 /**
@@ -39,6 +52,7 @@ export const REPORTING_SELLER_GOAL_MANAGE = definePermission('reporting', {
 });
 
 export const REPORTING_PERMISSIONS = declarePermissions('reporting', [
+  REPORTING_DELIVERY_REPORT_VIEW,
   REPORTING_MARKETPLACE_REPORT_EXPORT,
   REPORTING_SELLER_GOAL_MANAGE,
   REPORTING_SELLER_REPORT_EXPORT,

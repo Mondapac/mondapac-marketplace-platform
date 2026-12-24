@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-report-one-snapshot",
+  "area": "orders",
+  "title": "Delivery cost report: read every part from one snapshot",
+  "desc": "The report is eight statements in one read-only unit without a transaction, so a delivery written between two of them can be in the totals and not yet in a breakdown for one load. A read-only REPEATABLE READ unit removes it.",
+  "src": "Delivery cost report PR 1.4 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "An admin reports totals that differ from a breakdown, or the platform gets a read-only snapshot unit",
+  "prio": "پایین",
+  "status": "موکول"
+}

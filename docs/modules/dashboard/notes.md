@@ -392,6 +392,18 @@ platform-funded part without GST. Top promotions by cost and the seller's own di
 deferred (FE-20261125-dashboards-top-promotions-by-cost, FE-20261125-dashboards-seller-discount-cost).
 The card is built in the phase 2 cards PR.
 
+### Delivery costs (delivery cost report, PR 1.4)
+
+`GET dashboard/admin/kpis` gains the section `deliveryCosts` (key `reporting.delivery-report.view`,
+protected, so the default Viewer gets null; `status: error` when it fails or takes over 1.5 s):
+reporting's `marketplaceDeliveryCosts`, the totals of the delivery cost report for the same period.
+`result` with `previousResult` (`previousDeliveries` 0: show n/a), `buyersPaid`, `courierCost`,
+`freeDelivery` and `freeDeliveries`, `averageCost`, `notInResult` and `history` (not finished: older
+deliveries are still being added). `costsToCheck` is the row "Higher courier costs to check": the open
+deliveries whose replacement courier costs more than the cap, from ordering's `costOverCap` (the Cost
+over cap tab of the Delivery costs list), as they stand now whatever the period; null without
+`ordering.order.view`, and `error` on its own when only it fails. The card is PR 2.2.
+
 ### Monthly target and seller goal, with the month-end forecast (dashboards v2, phase 2)
 
 API only; the cards come in the phase 2 cards PR.

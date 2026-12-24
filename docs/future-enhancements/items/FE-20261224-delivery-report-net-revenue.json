@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-report-net-revenue",
+  "area": "orders",
+  "title": "Dashboard net revenue: include the delivery result",
+  "desc": "Add the delivery result to Mondapac's net revenue without taking free delivery off twice: it is already in the platform-funded discounts.",
+  "src": "Delivery cost report PR 1.4 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "After PR 3.3 (confirmed courier costs) and the GST status of courier costs",
+  "prio": "پایین",
+  "status": "موکول"
+}

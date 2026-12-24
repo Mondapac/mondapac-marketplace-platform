@@ -54,6 +54,8 @@ describe('the bound work-queue sources', () => {
       awaitingAcceptance: record('ordering.awaitingAcceptance'),
       pickupsUncollected: record('ordering.pickupsUncollected'),
       deliveryProblems: record('ordering.deliveryProblems'),
+      // The dashboard's delivery costs card, not a queue.
+      costOverCap: () => Promise.reject(new Error('not a queue')),
     },
     catalog: {
       claimsWithoutCertificate: record('catalog.claimsWithoutCertificate'),

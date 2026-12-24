@@ -17,6 +17,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type {
+  DeliveryCostsAnswer,
   DiscountCostAnswer,
   FinanceAnswer,
   OperationsAnswer,
@@ -53,6 +54,7 @@ const ORDERS = 'ordering.order.view' as PermissionKey;
 const MONEY = 'commission-payouts.settlement.view' as PermissionKey;
 const REVIEWS = 'reviews.settings.view' as PermissionKey;
 const PROMO_MANAGE = 'promotions.promotion.manage' as PermissionKey;
+const DELIVERY = 'reporting.delivery-report.view' as PermissionKey;
 const TARGET = 'settings.monthly-revenue-target.view' as PermissionKey;
 
 const operations = { period: { id: '7d' }, sellersWithOrders: 3 } as unknown as OperationsAnswer;
@@ -290,6 +292,42 @@ const abandonedCarts = {
   },
 } as unknown as AbandonedCartsAnswer;
 
+const NO_CHANGE = { value: 0, direction: 'flat', state: 'na' } as const;
+const deliveryCosts = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  summary: {
+    tally: {
+      figures: {
+        deliveries: 412,
+        price: 518200n,
+        freeDelivery: 144150n,
+        refunded: 9700n,
+        buyersPaid: 364350n,
+        quoted: 456400n,
+        courierPrice: 473400n,
+        fees: 5800n,
+        courierCost: 479200n,
+        creditedByMistake: 0n,
+        result: -114850n,
+      },
+      notInResult: { waiting: 14, unknown: 3, notRecorded: 0, notCounted: 9 },
+    },
+    resultWithoutFreeDelivery: 29300n,
+    averageCost: 1163n,
+    freeDeliveries: 137,
+    previous: { deliveries: 390, result: -87400n },
+    changes: {
+      deliveries: NO_CHANGE,
+      buyersPaid: NO_CHANGE,
+      courierCost: NO_CHANGE,
+      freeDelivery: NO_CHANGE,
+    },
+    history: { finished: false, completeFrom: '2026-11-20' },
+  },
+} as unknown as DeliveryCostsAnswer;
+
 const orderStatus: OrderStatusAnswer = {
   period: finance.period,
   timezone: 'Australia/Brisbane',
@@ -328,6 +366,7 @@ const queues = (
     expiring?: () => Promise<unknown>;
     holds?: () => Promise<unknown>;
     disputes?: () => Promise<unknown>;
+    overCap?: () => Promise<unknown>;
   } = {},
 ): AdminKpisDependencies['queues'] =>
   ({
@@ -337,6 +376,7 @@ const queues = (
     sellers: {
       unhealthySellers: overrides.unhealthy ?? (() => Promise.resolve(queueCount(14))),
     },
+    ordering: { costOverCap: overrides.overCap ?? (() => Promise.resolve(queueCount(2))) },
     search: {
       liveListings:
         overrides.listings ?? (() => Promise.resolve(ok({ active: 8_412, outOfStock: 261 }))),
@@ -445,6 +485,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       marketplaceAbandonedCarts: () => {
         asked.push('abandoned-carts');
         return Promise.resolve(ok(abandonedCarts));
+      },
+      marketplaceDeliveryCosts: () => {
+        asked.push('delivery-costs');
+        return Promise.resolve(ok(deliveryCosts));
       },
       marketplaceDiscountCost: () => {
         asked.push('discount-cost');
@@ -785,6 +829,51 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     facade.marketplaceDiscountCost = () => Promise.resolve(err({ code: 'access.denied' }));
     const refused = await build([MONEY, PROMO_MANAGE]).execute(admin, { period: '7d' });
     expect(refused.ok && refused.value.discountCost).toBeNull();
+  });
+
+  it('maps the delivery-costs section, and leaves it out for a viewer with every key but its own', async () => {
+    const full = await build([DELIVERY, ORDERS]).execute(admin, { period: '7d' });
+    if (!full.ok) throw new Error('expected an answer');
+    const money = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
+    const kpis = {
+      deliveries: 412,
+      result: money('-114850'),
+      previousResult: money('-87400'),
+      previousDeliveries: 390,
+      buyersPaid: money('364350'),
+      courierCost: money('479200'),
+      freeDelivery: money('144150'),
+      freeDeliveries: 137,
+      averageCost: money('1163'),
+      notInResult: { waiting: 14, unknown: 3, notRecorded: 0, notCounted: 9 },
+      history: { finished: false, completeFrom: '2026-11-20' },
+      costsToCheck: { status: 'ok', count: 2 },
+    };
+    const base = { ...full.value, operations: null };
+    expect(adminKpisBody(base).deliveryCosts).toEqual({ status: 'ok', kpis });
+    // The count to check is about orders, so it needs their key too.
+    const alone = await build([DELIVERY]).execute(admin, { period: '7d' });
+    if (!alone.ok) throw new Error('expected an answer');
+    expect(adminKpisBody(alone.value)).toMatchObject({
+      deliveryCosts: { status: 'ok', kpis: { ...kpis, costsToCheck: null } },
+      period: { id: '7d' },
+    });
+    asked.length = 0;
+    const none = await build([ORDERS, MONEY, PROMO_MANAGE, REVIEWS, TARGET]).execute(admin, {
+      period: '7d',
+    });
+    expect(none.ok && [none.value.deliveryCosts, none.value.deliveryCostsToCheck]).toEqual([
+      null,
+      null,
+    ]);
+    expect(asked).not.toContain('delivery-costs');
+    facade.marketplaceDeliveryCosts = () => Promise.reject(new TypeError('boom'));
+    const failed = await build([DELIVERY, ORDERS]).execute(admin, { period: '7d' });
+    if (!failed.ok) throw new Error('expected an answer');
+    expect(adminKpisBody({ ...failed.value, operations: null }).deliveryCosts).toEqual({
+      status: 'error',
+    });
+    expect(failed.value.ordersByState?.status).toBe('ok');
   });
 
   it('maps the abandoned-carts section: approximate value as a string, not-enough-data, error, and null without the key', async () => {

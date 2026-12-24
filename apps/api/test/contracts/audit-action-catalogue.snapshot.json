@@ -4265,6 +4265,22 @@
     }
   },
   {
+    "action": "reporting.delivery-report.exported",
+    "targetType": "reporting.marketplace-report",
+    "targetId": "enumOf(delivery-costs)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "breakdown": "enumOf(day|courier|state|method|store)",
+      "days": "integer",
+      "format": "enumOf(csv|xlsx)",
+      "period": "enumOf(today|last-7-days|last-30-days|month-to-date|custom)",
+      "rangeEnd": "instant",
+      "rangeStart": "instant",
+      "rowCount": "integer"
+    }
+  },
+  {
     "action": "reporting.marketplace-daily.exported",
     "targetType": "reporting.marketplace-report",
     "targetId": "enumOf(marketplace-daily)",

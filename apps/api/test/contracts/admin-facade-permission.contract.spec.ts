@@ -7,6 +7,13 @@ import {
 } from '../../src/modules/promotions/contracts/permissions';
 import { SumDiscountCost } from '../../src/modules/promotions/application/use-cases/sum-discount-cost.use-case';
 import { ViewMarketplaceDiscountCost } from '../../src/modules/reporting/application/use-cases/view-marketplace-discount-cost.use-case';
+import { ExportDeliveryReport } from '../../src/modules/reporting/application/use-cases/export-delivery-report.use-case';
+import { ViewDeliveryReport } from '../../src/modules/reporting/application/use-cases/view-delivery-report.use-case';
+import { ViewMarketplaceDeliveryCosts } from '../../src/modules/reporting/application/use-cases/view-marketplace-delivery-costs.use-case';
+import {
+  REPORTING_DELIVERY_REPORT_VIEW,
+  REPORTING_MARKETPLACE_REPORT_EXPORT,
+} from '../../src/modules/reporting/contracts/permissions';
 import { AdminEndCustomerSessions } from '../../src/modules/identity/application/use-cases/admin-end-customer-sessions.use-case';
 import { AdminOpenObligationsOfQuery } from '../../src/modules/ordering/application/use-cases/admin-open-obligations-of.use-case';
 import { ORDERING_ORDER_DELIVERY_REBOOK } from '../../src/modules/ordering/contracts/permissions';
@@ -465,5 +472,35 @@ describe('the discount cost of the admin dashboard and its owner’s facade read
     expect(latest).toContain(COMMISSION_PAYOUTS_SETTLEMENT_VIEW.key);
     expect(latest).toContain(PROMOTIONS_PROMOTION_VIEW.key);
     expect(BOTH.every((key) => latest.includes(key))).toBe(false);
+  });
+});
+
+// Delivery cost report, PR 1.4: the Viewer role must not see the platform's delivery profit and
+// loss (owner decision of 24 December 2026). The Viewer is given every unprotected `.view` key, so
+// the report's key is protected, and every read of the totals asks for it.
+describe('the delivery cost report', () => {
+  it('asks for its own protected key on every read, and the export key for the file', () => {
+    expect(REPORTING_DELIVERY_REPORT_VIEW).toMatchObject({
+      key: 'reporting.delivery-report.view',
+      scope: 'platform',
+      protected: true,
+    });
+    const view = { kind: 'permissions', allOf: [REPORTING_DELIVERY_REPORT_VIEW.key] };
+    expect(ViewDeliveryReport.access.rule).toEqual(view);
+    expect(ViewMarketplaceDeliveryCosts.access.rule).toEqual(view);
+    expect(ExportDeliveryReport.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [REPORTING_DELIVERY_REPORT_VIEW.key, REPORTING_MARKETPLACE_REPORT_EXPORT.key],
+    });
+  });
+
+  it('is in no version of any default role', () => {
+    const seeds = JSON.parse(
+      readFileSync(path.join(__dirname, 'role-seed.snapshot.json'), 'utf8'),
+    ) as { entry: string; permissionKeys: string[] }[];
+    expect(seeds.some((seed) => seed.entry.startsWith('platform:viewer@'))).toBe(true);
+    expect(
+      seeds.filter((seed) => seed.permissionKeys.includes(REPORTING_DELIVERY_REPORT_VIEW.key)),
+    ).toEqual([]);
   });
 });

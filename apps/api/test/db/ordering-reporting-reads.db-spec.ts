@@ -1,6 +1,6 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
 import { testAreas, testAcceptance } from '../support/ordering-policy';
-import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -17,6 +17,7 @@ import type {
   OrderState,
 } from '../../src/modules/ordering/domain/order';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
+import { SellerOrderReferencesQuery } from '../../src/modules/ordering/application/use-cases/seller-order-references.use-case';
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
 import { RefundsSucceededQuery } from '../../src/modules/ordering/application/use-cases/refunds-succeeded.use-case';
@@ -555,6 +556,35 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       refundedInFull: true,
       cancelledAt: null,
     });
+  });
+
+  it('names seller orders by their reference for a platform admin only (delivery cost report)', async () => {
+    const references = new SellerOrderReferencesQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      deliveries: new PrismaDeliveryReportReader(db.service),
+    });
+    expect(SellerOrderReferencesQuery.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: ['ordering.order.view'],
+    });
+    const { orderId, sellerOrderId } = await paidOrder(ids.next<'Seller'>());
+    const order = await db.unitOfWork.run(
+      market,
+      async () => ok(await deps.orders.findById(market, orderId)),
+      { readOnly: true },
+    );
+    const code = (order.ok && order.value?.reference) as string;
+    expect(
+      await references.execute(admin, {
+        sellerOrderIds: [sellerOrderId, sellerOrderId, ids.next<'SellerOrder'>()],
+      }),
+    ).toEqual(ok([{ sellerOrderId, reference: `MP-${code.slice(0, 4)}-${code.slice(4)}-1` }]));
+    expect(await references.execute(admin, { sellerOrderIds: ['nope'] })).toEqual(
+      err({ code: 'validation.failed' }),
+    );
+    expect(await references.execute(system, { sellerOrderIds: [sellerOrderId] })).toEqual(
+      err({ code: 'access.denied' }),
+    );
   });
 
   it('refuses a malformed or oversized delivery facts request, and every human actor', async () => {
