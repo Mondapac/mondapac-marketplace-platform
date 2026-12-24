@@ -76,7 +76,7 @@ All behind `shipping.courier-invoice.view`, super lists with the shared query (`
 
 ## The admin panel
 
-`apps/admin/src/sales/delivery-costs/invoices/`, under Sales, Delivery costs. The tab and the check page need `shipping.courier-invoice.view`; Add, the decisions, Confirm and Void need `manage`.
+`apps/admin/src/sales/delivery-costs/invoices/`, under Fulfilment, Deliveries. The tab and the check page need `shipping.courier-invoice.view`; Add, the decisions, Confirm and Void need `manage`.
 
 - `/delivery-costs?tab=invoices`: the list. The state of an open invoice is worked out in the panel: "Total does not match" before "n to decide" before "Ready to confirm".
 - `/delivery-costs/invoices/new`: the details and the file, then the columns. The file stays in the browser between the steps and is sent again. A total written as a number is turned into minor units without rounding; more decimals than the currency has are refused. Rows the platform left out are named before the check page opens.

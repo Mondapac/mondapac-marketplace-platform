@@ -48,7 +48,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The export of the Shipments list as a CSV or XLSX file (ordering): the list's own filter,
     // the visible columns, the chosen ids and the zone (see QUERY_KEYS).
     'ordering/admin/shipments/export',
-    // The Market's delivery costs (ordering, Fulfilment > Delivery costs), read-only: the list
+    // The Market's delivery costs (ordering, Fulfilment > Deliveries), read-only: the list
     // (query: the tab, search, filters and paging; see QUERY_KEYS) and its export.
     'ordering/admin/delivery-costs',
     'ordering/admin/delivery-costs/export',

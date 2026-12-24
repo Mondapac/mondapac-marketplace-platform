@@ -1,4 +1,4 @@
-import { BackLink, Tabs } from '@mondapac/ui';
+import { BackLink, PageHeader, Tabs } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
@@ -22,7 +22,7 @@ import {
 } from '../../src/sales/delivery-costs/invoices/invoice.fixture.ts';
 import type { InvoiceDetail } from '../../src/sales/delivery-costs/invoices/invoice-types.ts';
 import { InvoicesTab } from '../../src/sales/delivery-costs/invoices/invoices-tab.tsx';
-import { ReportTab } from '../../src/sales/delivery-costs/report/report-tab.tsx';
+import { ReportView } from '../../src/sales/delivery-costs/report/report-view.tsx';
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -248,12 +248,26 @@ const invoices = params.get('invoices');
 const tabs = (
   <Tabs
     label={TAB.label}
-    activeId={invoices !== null ? 'invoices' : report === null ? 'deliveries' : 'report'}
+    activeId={invoices !== null ? 'invoices' : 'deliveries'}
     items={[
-      { id: 'report', label: TAB.report, href: '?report=full' },
       { id: 'deliveries', label: TAB.deliveries, href: '?tab=all' },
       { id: 'invoices', label: TAB.invoices, href: '?invoices=list' },
     ]}
+  />
+);
+
+const header = (
+  <PageHeader
+    title={TITLE}
+    className="mb-4"
+    actions={
+      <a
+        className="inline-flex min-h-11 items-center text-sm font-medium text-link underline lg:min-h-0"
+        href="?report=full"
+      >
+        {messages['delivery-costs']['view-report']}
+      </a>
+    }
   />
 );
 
@@ -281,7 +295,7 @@ const invoiceScreen =
     </>
   ) : (
     <>
-      <h1 className="mb-4 text-2xl font-semibold">{TITLE}</h1>
+      {header}
       <div className="mb-4">{tabs}</div>
       <InvoicesTab {...who} />
     </>
@@ -294,7 +308,7 @@ createRoot(document.getElementById('root')!).render(
         invoiceScreen
       ) : report === null ? (
         <>
-          <h1 className="mb-4 text-2xl font-semibold">{TITLE}</h1>
+          {header}
           <div className="mb-4">{tabs}</div>
           <DeliveryCostsList
             paging="pages"
@@ -308,8 +322,8 @@ createRoot(document.getElementById('root')!).render(
           />
         </>
       ) : (
-        <ReportTab
-          title={TITLE}
+        <ReportView
+          title={messages.nav.analytics['delivery-costs']}
           source={REPORTS[report] ?? null}
           selection={{ id: report === 'empty' ? 'today' : '30d' }}
           today="2026-12-23"
@@ -317,7 +331,6 @@ createRoot(document.getElementById('root')!).render(
           canExport
           canOpenOrders
           canOpenRows
-          tabs={tabs}
         />
       )}
     </main>
