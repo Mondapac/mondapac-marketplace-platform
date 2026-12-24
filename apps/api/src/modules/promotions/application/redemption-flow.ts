@@ -28,6 +28,7 @@ import {
   loadCart,
   priceCart,
   readCustomerFacts,
+  recordsInPlay,
   type LoadedCart,
 } from './quote-flow';
 
@@ -36,11 +37,11 @@ import {
 //   1. ordering quoted the cart and stored the order with exactly those discounts;
 //   2. `redeem` locks the usage rows of the promotions the order took (in id order), reads the facts
 //      again under the locks, runs the same calculation and compares it with what the order holds.
-//      Equal: the redemption rows are written RESERVED, the counters move and a single-use code is
-//      claimed, all in one unit. Different (a budget, a limit or a code was taken meanwhile): nothing
+//      Equal: the redemption rows are written RESERVED, the counters move and a use of a generated
+//      code is taken, all in one unit. Different (a budget, a limit or a code was taken meanwhile): nothing
 //      is written and the fresh quote is the answer, so the buyer confirms the new total;
 //   3. `ordering.order-paid.v1` confirms the rows; `ordering.order-cancelled.v1` releases them and
-//      gives back what they took (counters, budget, the code).
+//      gives back what they took (counters, budget, the use of the code).
 // The redemption is idempotent per order: a repeat finds its rows and answers `already-redeemed`.
 
 const logger = new Logger('PromotionsRedemption');
@@ -136,7 +137,13 @@ export async function redeem(
     { readOnly: true },
   );
   if (!preview.ok) return err({ code: 'promotions.unavailable' });
-  const customer = await readCustomerFacts(deps, context, request, preview.value.records, now);
+  const customer = await readCustomerFacts(
+    deps,
+    context,
+    request,
+    recordsInPlay(preview.value, code),
+    now,
+  );
 
   // Only promotions that are live now are locked: an expected one that is gone fails the
   // comparison below (quote changed) and has no counters to take.
@@ -250,8 +257,8 @@ async function write(
   const now = deps.clock.now();
   const recordOf = new Map(args.loaded.records.map((record) => [record.id as string, record]));
   const lines = cartLinesOf(args.request);
-  // A single-use code the order took is claimed in one statement: of two orders racing for it,
-  // the second matches no row and gets the quote without the code.
+  // The use of a generated code is taken under the lock of the code's row: of two orders racing for
+  // its last use, the second finds none left and gets the quote without the code.
   let codeHash: string | null = null;
   const found = args.loaded.found;
   if (
@@ -260,9 +267,15 @@ async function write(
     args.priced.applied.some((applied) => applied.promotionId === found.promotionId)
   ) {
     codeHash = deps.codeCrypto.hash(args.code);
-    const claimed = await deps.redemptions.claimCode(context.market, codeHash, args.orderId, now);
+    const claimed = await deps.redemptions.claimCode(
+      context.market,
+      codeHash,
+      args.orderId,
+      args.accountId,
+      now,
+    );
     if (!claimed) {
-      const without = args.recalc({ ...args.loaded, found: { ...found, usedAt: now } });
+      const without = args.recalc({ ...args.loaded, found: { ...found, uses: found.maxUses } });
       return without.ok ? err({ code: 'promotions.quote-changed', quote: without.value }) : without;
     }
   }
@@ -368,16 +381,28 @@ export async function confirmRedemptions(
   if (orderId === null) return err({ code: 'validation.failed' });
   const now = deps.clock.now();
   const marked = await deps.unitOfWork.runOnce(context.market, input.delivery, async () =>
-    ok(await deps.redemptions.confirm(context.market, orderId, now)),
+    ok(await confirmInUnit(deps, context, orderId, now)),
   );
   if (!marked.ok) return err({ code: 'promotions.try-again' });
   if (!marked.value.handled) return ok({ outcome: 'already-handled' });
   return ok({ outcome: marked.value.value > 0 ? 'confirmed' : 'nothing' });
 }
 
+/** Inside the caller's unit: the order's rows, and its use of a code, are final. How many rows moved. */
+async function confirmInUnit(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  orderId: Id<'Order'>,
+  now: Temporal.Instant,
+): Promise<number> {
+  const moved = await deps.redemptions.confirm(context.market, orderId, now);
+  await deps.redemptions.confirmCodeUse(context.market, orderId, now);
+  return moved;
+}
+
 /**
  * Releases an order's redemptions and gives back what they took: the usage counters (uses, spend,
- * shares), the first-order money (by leaving the rows' sum) and a single-use code. A row released
+ * shares), the first-order money (by leaving the rows' sum) and the use of a generated code. A row released
  * before is not given back twice (it moves only from the status it was read in).
  */
 export async function releaseRedemptions(
@@ -437,7 +462,7 @@ async function releaseInUnit(
   await deps.redemptions.addUsage(context.market, deltas, now);
   for (const row of released) {
     if (row.codeHash !== null) {
-      await deps.redemptions.unclaimCode(context.market, row.codeHash, orderId);
+      await deps.redemptions.unclaimCode(context.market, row.codeHash, orderId, now);
     }
   }
   return released.filter((row) => row.kind !== 'ORDER').length;
@@ -510,7 +535,7 @@ export async function settleRedemptions(
   const done = await deps.unitOfWork.run(context.market, async () =>
     ok(
       outcome === 'paid'
-        ? await deps.redemptions.confirm(context.market, orderId, now)
+        ? await confirmInUnit(deps, context, orderId, now)
         : await releaseInUnit(deps, context, orderId, 'ORDER_CANCELLED', now),
     ),
   );

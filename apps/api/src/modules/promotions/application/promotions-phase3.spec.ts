@@ -584,6 +584,23 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
         ).toBe(0n);
       });
 
+      it('never asks about the group of a code that nobody entered', async () => {
+        await adminCreate(
+          group({
+            type: 'CART_CODE',
+            code: 'STAFFONLY',
+            segment: { kind: 'MANUAL_GROUP', groupId: GROUP },
+            reward: { kind: 'PERCENT', bps: 500 },
+          }),
+        );
+        p3.groupMembership.members.set(GROUP, new Set([REFERRER]));
+        expect((await quote(cart())).totals.goodsDiscount).toBe(0n);
+        expect(p3.groupMembership.reads).toBe(0);
+        const entered = request([line(1, 10000n, 1)], { code: 'staffonly' });
+        expect((await quote(entered)).totals.goodsDiscount).toBe(500n);
+        expect(p3.groupMembership.reads).toBe(1);
+      });
+
       it('needs a well-formed group id, and takes no days or zones', async () => {
         expect(
           fields(

@@ -591,7 +591,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
         expect(hash).toMatch(/^[0-9a-f]{64}$/);
         expect(out.codes).not.toContain(hash);
         expect(row.promotionId).toBe(p.id);
-        expect(row.usedAt).toBeNull();
+        // Left out, the limits are one order for each code: what every code meant before them.
+        expect(row).toMatchObject({ maxUses: 1, maxUsesPerAccount: 1, uses: 0 });
         expect(row.batchId).toBe(out.batchId);
       }
       expect(batchCodes.rows.has(real.hash(out.codes[0]!))).toBe(true);
@@ -642,6 +643,46 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
         error: { code: 'validation.failed', fields: [{ path: 'count', code: 'too-many' }] },
       });
       expect(batchCodes.rows.size).toBe(batch.maxPerPromotion);
+    });
+
+    it('stores how often each code may be used, audits it, and refuses limits out of range', async () => {
+      const p = await adminCreate(batchPromotion());
+      const run = (maxUses: unknown, maxUsesPerAccount?: unknown) =>
+        make(GenerateBatchCodes).execute(admin(), {
+          promotionId: p.id,
+          count: 2,
+          maxUses,
+          maxUsesPerAccount,
+        });
+      for (const [uses, own, path, problem] of [
+        [0, 1, 'maxUses', 'value'],
+        [1.5, 1, 'maxUses', 'value'],
+        ['5', 1, 'maxUses', 'value'],
+        [null, 1, 'maxUses', 'value'],
+        [1001, 1, 'maxUses', 'too-many'],
+        [5, 0, 'maxUsesPerAccount', 'value'],
+        [5, 6, 'maxUsesPerAccount', 'too-many'],
+        [undefined, 2, 'maxUsesPerAccount', 'too-many'],
+      ] as const) {
+        expect(await run(uses, own)).toEqual({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path, code: problem }] },
+        });
+      }
+      expect(batchCodes.rows.size).toBe(0);
+      expect((await run(5, 2)).ok).toBe(true);
+      expect(audit.entries.at(-1)!.after).toMatchObject({
+        count: 2,
+        maxUses: 5,
+        maxUsesPerAccount: 2,
+      });
+      for (const row of batchCodes.rows.values()) {
+        expect(row).toMatchObject({ maxUses: 5, maxUsesPerAccount: 2, uses: 0 });
+      }
+      expect((await run(1000)).ok).toBe(true);
+      expect(
+        await make(ViewBatchCodeSummary).execute(admin(), { promotionId: p.id }),
+      ).toMatchObject({ ok: true, value: { total: 4, used: 0, uses: 0, maxUses: 2010 } });
     });
 
     it('is for admins only, outside an acting-as session', async () => {
@@ -812,7 +853,14 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       const summary = await make(ViewBatchCodeSummary).execute(admin(), { promotionId: p.id });
       expect(summary).toEqual({
         ok: true,
-        value: { promotionId: p.id, total: 4, used: 1, maxPerPromotion: batch.maxPerPromotion },
+        value: {
+          promotionId: p.id,
+          total: 4,
+          used: 1,
+          uses: 1,
+          maxUses: 4,
+          maxPerPromotion: batch.maxPerPromotion,
+        },
       });
       expect(
         await make(ViewBatchCodeSummary).execute(seller(), { promotionId: p.id }),

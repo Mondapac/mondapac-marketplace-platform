@@ -59,6 +59,11 @@ export type CreatableType = (typeof CREATABLE_TYPES)[number];
 /** A creatable type that is a discount (everything but the credit types). */
 export type DiscountType = Exclude<CreatableType, CreditType>;
 
+/** The types a buyer gets by entering a code: one public text, or a batch of generated codes. */
+export const CODE_TYPES: readonly CreatableType[] = ['CART_CODE', 'BATCH_CODE'];
+/** The most orders one generated code may be used by. */
+export const MAX_USES_PER_CODE = 1000;
+
 export const REWARD_KINDS = ['PERCENT', 'FIXED'] as const;
 export const PAUSED_BY = ['ADMIN', 'SELLER'] as const;
 export type PausedBy = (typeof PAUSED_BY)[number];
@@ -165,12 +170,15 @@ export interface PromotionDraft {
   /** FLASH_SALE: the IANA zone of the owning party, in which the window was written. */
   readonly flashTimeZone: string | null;
   // Phase 3 parameters, set for their type only (checkDraft).
-  /** CUSTOMER_GROUP: the segment. DELIVERY_ZONE uses `zones`. */
+  /**
+   * CUSTOMER_GROUP: the segment. DELIVERY_ZONE uses `zones`. A platform's CART_CODE or BATCH_CODE:
+   * MANUAL_GROUP for a code that only the members of the group may use, else null.
+   */
   readonly segmentKind: SegmentKind | null;
   /** CUSTOMER_GROUP / RETURNING_CUSTOMER: whole days since the customer's last order. */
   readonly segmentMinDays: number | null;
   /**
-   * CUSTOMER_GROUP / MANUAL_GROUP: the id of one of the Market's manual customer groups (owned by
+   * MANUAL_GROUP: the id of one of the Market's manual customer groups (owned by
    * `customers`). Only an id: whether a customer is in it is asked at the quote, fail closed.
    */
   readonly segmentGroupId: string | null;
@@ -769,11 +777,11 @@ function checkTypeFields(
     const types = typeof type === 'string' ? [type] : type;
     if (present && !types.includes(draft.type)) bad(path, 'not-allowed');
   };
-  // A segment belongs to a customer-group discount, and (exclusive customers only) to a seller's
-  // own cashback (customers phase 4c).
+  // A segment belongs to a customer-group discount, to a code for one group (below), and (exclusive
+  // customers only) to a seller's own cashback (customers phase 4c).
   only(
     draft.segmentKind !== null || draft.segmentMinDays !== null || draft.segmentGroupId !== null,
-    ['CUSTOMER_GROUP', 'CASHBACK'],
+    ['CUSTOMER_GROUP', 'CASHBACK', ...CODE_TYPES],
     'segment',
   );
   only(draft.refereeRewardMinor !== null, 'REFERRAL', 'refereeRewardMinor');
@@ -856,6 +864,20 @@ function checkTypeFields(
         if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
         if (draft.zones.length > 0) bad('zones', 'not-allowed');
       }
+      break;
+    case 'CART_CODE':
+    case 'BATCH_CODE':
+      // A code for the members of one manual group; no other segment goes with a code.
+      if (draft.segmentKind !== null && draft.segmentKind !== 'MANUAL_GROUP') {
+        bad('segment.kind', 'not-allowed');
+      }
+      if (draft.segmentKind === 'MANUAL_GROUP' && draft.segmentGroupId === null) {
+        bad('segment.groupId', 'required');
+      }
+      if (draft.segmentKind !== 'MANUAL_GROUP' && draft.segmentGroupId !== null) {
+        bad('segment.groupId', 'not-allowed');
+      }
+      if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
       break;
     case 'STORE_FOLLOWER':
       // A seller's own store: it needs no target; any of its products qualify.
@@ -964,6 +986,9 @@ export function checkDraft(
       if (!exclusiveSegment) bad('segment.kind', 'required');
     } else if (ADMIN_ONLY_TYPES.includes(draft.type)) {
       bad('type', 'not-allowed');
+    } else if (CODE_TYPES.includes(draft.type) && draft.segmentKind !== null) {
+      // The manual groups are the platform's: a seller cannot aim its own code at one.
+      bad('segment.kind', 'not-allowed');
     }
     if (draft.funding !== 'SELLER') bad('funding', 'seller-money-only');
     if (draft.specialCampaign) bad('specialCampaign', 'not-allowed');

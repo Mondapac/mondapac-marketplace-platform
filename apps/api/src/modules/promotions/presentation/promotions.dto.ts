@@ -134,7 +134,9 @@ class PromotionCommonBody {
   @ApiProperty({
     nullable: true,
     type: SegmentBody,
-    description: 'CUSTOMER_GROUP: the segment; a DELIVERY_ZONE segment uses `zones`.',
+    description:
+      'CUSTOMER_GROUP: the segment; a DELIVERY_ZONE segment uses `zones`. CART_CODE and ' +
+      'BATCH_CODE: a MANUAL_GROUP whose members alone may use the code, or null for everybody.',
   })
   segment!: SegmentBody | null;
   @ApiProperty({
@@ -337,12 +339,27 @@ export class PromotionRequest {
 export class GenerateBatchCodesRequest {
   @ApiProperty({ description: "How many codes to make; at most the Market's `maxPerBatch`." })
   count!: number;
+  @ApiProperty({
+    required: false,
+    default: 1,
+    maximum: 1000,
+    description: 'How many orders may use each code.',
+  })
+  maxUses?: number;
+  @ApiProperty({
+    required: false,
+    default: 1,
+    description: 'How many of them one account may place; at most `maxUses`.',
+  })
+  maxUsesPerAccount?: number;
 }
 
 export class BatchCodeSummaryBody {
   @ApiProperty({ format: 'uuid' }) promotionId!: string;
   @ApiProperty() total!: number;
-  @ApiProperty() used!: number;
+  @ApiProperty({ description: 'Codes that at least one order holds.' }) used!: number;
+  @ApiProperty({ description: 'The uses that hold, over all the codes.' }) uses!: number;
+  @ApiProperty({ description: 'The most uses all the codes together allow.' }) maxUses!: number;
   @ApiProperty({ description: 'The most codes the Market lets one promotion hold.' })
   maxPerPromotion!: number;
 }

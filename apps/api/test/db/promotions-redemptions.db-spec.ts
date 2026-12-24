@@ -86,11 +86,12 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const system = testCallContext(market, 'system', 'redeem-db-system-1');
+  const authors = [ids.next<'Account'>(), ids.next<'Account'>()] as const;
   const admin = testCallContext(
     market,
     testAuthenticatedActor(market, {
       population: 'admin',
-      accountId: ids.next<'Account'>(),
+      accountId: authors[0],
       sessionId: ids.next<'Session'>(),
       sellerId: null,
     }),
@@ -101,7 +102,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     market,
     testAuthenticatedActor(market, {
       population: 'seller',
-      accountId: ids.next<'Account'>(),
+      accountId: authors[1],
       sessionId: ids.next<'Session'>(),
       sellerId,
     }),
@@ -141,9 +142,15 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
         return ok({ handled: true, value: done.value });
       },
     };
+    // The other spec files share the Market, and an automatic discount one of them starts between a
+    // quote and its redemption would change the price here: only this file's promotions are live.
+    const promotions = new PrismaPromotionRepository(db.service);
+    const listLive = promotions.listLive.bind(promotions);
+    promotions.listLive = async (...args) =>
+      (await listLive(...args)).filter((record) => authors.includes(record.createdByAccountId));
     deps = {
       unitOfWork,
-      promotions: new PrismaPromotionRepository(db.service),
+      promotions,
       optIns: new PrismaOptInRepository(db.service),
       reviews: new PrismaReviewQueueRepository(db.service),
       settings: new PrismaMarketSettingRepository(db.service),
@@ -226,9 +233,8 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     ...extra,
   });
   /** Quotes for a new order and returns its redemption, to be run later (or in parallel). */
-  const pricedOrder = async (req: QuoteRequest) => {
+  const pricedOrder = async (req: QuoteRequest, customerAccountId = ids.next<'Account'>()) => {
     const orderId = ids.next<'Order'>();
-    const customerAccountId = ids.next<'Account'>();
     const withCustomer = { ...req, customerAccountId };
     const quoted = await facade().quote(system, withCustomer);
     if (!quoted.ok) throw new Error('quote failed');
@@ -242,6 +248,45 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
           request: withCustomer,
           expected: summaryOf(quoted.value),
         }),
+    };
+  };
+  /** A promotion with one generated code of these limits. */
+  const codeFor = async (limits: { maxUses?: number; maxUsesPerAccount?: number }) => {
+    const p = await created(
+      make(CreatePromotion).execute(admin, {
+        type: 'BATCH_CODE',
+        name: 'Several uses',
+        funding: 'PLATFORM',
+        startsAt: startsAt(),
+        budgetMinor: '100000',
+        testMode: !rules.gstRulingConfirmed,
+        reward: { kind: 'FIXED', amountMinor: '500' },
+      }),
+    );
+    const generated = await make(GenerateBatchCodes).execute(admin, {
+      promotionId: p.id,
+      count: 1,
+      ...limits,
+    });
+    if (!generated.ok) throw new Error('generate failed');
+    const text = generated.value.codes[0]!;
+    return { promotionId: p.id, code: text, hash: deps.codeCrypto.hash(text) };
+  };
+  /** The counter of a code, and the state of the use of each order that took it. */
+  const usesOf = async (hash: string) => {
+    const key = [market.marketId, hash];
+    const [codeRow] = await rows(
+      `SELECT uses FROM promotions.promotion_batch_codes WHERE market_id = $1 AND code_hash = $2`,
+      key,
+    );
+    const orders = await rows(
+      `SELECT order_id, status FROM promotions.promotion_code_uses
+        WHERE market_id = $1 AND code_hash = $2 `,
+      key,
+    );
+    return {
+      uses: codeRow!.uses,
+      orders: Object.fromEntries(orders.map((row) => [row.order_id, row.status])),
     };
   };
   const usage = async (promotionId: string) =>
@@ -284,13 +329,8 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(lost).toHaveLength(1);
     expect(lost[0]).toMatchObject({ ok: false, error: { code: 'promotions.quote-changed' } });
     const hash = deps.codeCrypto.hash(only!);
-    const code = await rows(
-      `SELECT redeemed_order_id, used_at FROM promotions.promotion_batch_codes
-        WHERE market_id = $1 AND code_hash = $2`,
-      [market.marketId, hash],
-    );
     const winner = results[0].ok ? a.orderId : b.orderId;
-    expect(code[0]).toMatchObject({ redeemed_order_id: winner });
+    expect(await usesOf(hash)).toEqual({ uses: 1, orders: { [winner]: 'RESERVED' } });
     expect(await usage(p.id)).toEqual({ uses_count: 1, spent: '500' });
 
     // The winner is cancelled: the code and the counters come back.
@@ -299,13 +339,79 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       orderId: winner,
     });
     expect(released).toEqual({ ok: true, value: { outcome: 'released' } });
-    const after = await rows(
-      `SELECT redeemed_order_id, used_at FROM promotions.promotion_batch_codes
-        WHERE market_id = $1 AND code_hash = $2`,
-      [market.marketId, hash],
-    );
-    expect(after[0]).toEqual({ redeemed_order_id: null, used_at: null });
+    expect(await usesOf(hash)).toEqual({ uses: 0, orders: { [winner]: 'RELEASED' } });
     expect(await usage(p.id)).toEqual({ uses_count: 0, spent: '0' });
+  });
+
+  it('never lets a code for several uses go past its last use, however orders race', async () => {
+    const { promotionId, code: shared, hash } = await codeFor({ maxUses: 3 });
+    const cart = request(ids.next<'Product'>(), 5000n, 1, { code: shared });
+    const orders = [];
+    for (let n = 0; n < 6; n += 1) orders.push(await pricedOrder(cart));
+    for (const o of orders) expect(o.quoted.code).toBe('APPLIED');
+    // Two uses go first; then the other orders ask for the last one at once.
+    for (const o of orders.slice(0, 2)) expect((await o.redeem()).ok).toBe(true);
+    const results = await Promise.all(orders.slice(2).map((o) => o.redeem()));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    for (const r of results.filter((one) => !one.ok)) {
+      expect(r).toMatchObject({ error: { code: 'promotions.quote-changed' } });
+    }
+    expect((await usesOf(hash)).uses).toBe(3);
+    expect(Object.keys((await usesOf(hash)).orders)).toHaveLength(3);
+    expect(await usage(promotionId)).toEqual({ uses_count: 3, spent: '1500' });
+    expect((await pricedOrder(cart)).quoted.code).toBe('NOT_APPLIED');
+  });
+
+  it('holds one account to its own limit when its orders race, and leaves the rest to others', async () => {
+    const { code: card, hash } = await codeFor({ maxUses: 5, maxUsesPerAccount: 2 });
+    const cart = request(ids.next<'Product'>(), 5000n, 1, { code: card });
+    const account = ids.next<'Account'>();
+    const orders = [];
+    for (let n = 0; n < 4; n += 1) orders.push(await pricedOrder(cart, account));
+    const results = await Promise.all(orders.map((o) => o.redeem()));
+    expect(results.filter((r) => r.ok)).toHaveLength(2);
+    expect((await usesOf(hash)).uses).toBe(2);
+    expect((await pricedOrder(cart, account)).quoted.code).toBe('NOT_APPLIED');
+    const other = await pricedOrder(cart);
+    expect(other.quoted.code).toBe('APPLIED');
+    expect((await other.redeem()).ok).toBe(true);
+    expect((await usesOf(hash)).uses).toBe(3);
+  });
+
+  it('makes a use final when its order is paid, and gives it back once however often it is cancelled', async () => {
+    const { code: shared, hash } = await codeFor({ maxUses: 2 });
+    const cart = request(ids.next<'Product'>(), 5000n, 1, { code: shared });
+    const [a, b] = [await pricedOrder(cart), await pricedOrder(cart)];
+    for (const o of [a, b]) {
+      expect((await o.redeem()).ok).toBe(true);
+      // Asked again (Pay retried): the order still holds one use.
+      expect(await o.redeem()).toEqual({ ok: true, value: { outcome: 'already-redeemed' } });
+    }
+    const paid = await make(ConfirmRedemptions).execute(system, {
+      delivery: delivery(),
+      orderId: a.orderId,
+    });
+    expect(paid.ok).toBe(true);
+    expect(await usesOf(hash)).toEqual({
+      uses: 2,
+      orders: { [a.orderId]: 'CONFIRMED', [b.orderId]: 'RESERVED' },
+    });
+    // Two cancellations of one order (two events) at once give back one use.
+    for (const o of [a, b]) {
+      const results = await Promise.all(
+        [0, 1].map(() =>
+          make(ReleaseCancelledRedemptions).execute(system, {
+            delivery: delivery(),
+            orderId: o.orderId,
+          }),
+        ),
+      );
+      expect(results.every((r) => r.ok)).toBe(true);
+    }
+    expect(await usesOf(hash)).toEqual({
+      uses: 0,
+      orders: { [a.orderId]: 'RELEASED', [b.orderId]: 'RELEASED' },
+    });
   });
 
   it('never sells more units of a flash sale than its limit, however orders race', async () => {
@@ -744,59 +850,78 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(await usage(copy)).toEqual({ uses_count: 2, spent: '1000' });
   });
 
-  it('keeps a single-use code to one order at a time in the database too', async () => {
-    const p = await created(
-      make(CreatePromotion).execute(admin, {
-        type: 'BATCH_CODE',
-        name: 'Guard',
-        funding: 'PLATFORM',
-        startsAt: startsAt(),
-        budgetMinor: '100000',
-        testMode: !rules.gstRulingConfirmed,
-        reward: { kind: 'FIXED', amountMinor: '500' },
-      }),
+  it('guards the uses of a code in the database too: one per order, and only forward', async () => {
+    const { promotionId, hash } = await codeFor({ maxUses: 2 });
+    const orderId = ids.next<'Order'>();
+    const insert = (over: Record<string, unknown> = {}) => {
+      const row = {
+        market_id: market.marketId,
+        tenant_id: 'default',
+        order_id: orderId,
+        code_hash: hash,
+        customer_account_id: ids.next<'Account'>(),
+        status: 'RESERVED',
+        reserved_at: '2026-10-25T10:00:00Z',
+        ...over,
+      };
+      const keys = Object.keys(row);
+      return state(
+        sql.query(
+          `INSERT INTO promotions.promotion_code_uses (${keys.join(', ')})
+           VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')})`,
+          Object.values(row),
+        ),
+      );
+    };
+    const set = (change: string, client = sql) =>
+      state(
+        client.query(
+          `UPDATE promotions.promotion_code_uses SET ${change} WHERE market_id = $1 AND order_id = $2`,
+          [market.marketId, orderId],
+        ),
+      );
+    expect(await insert({ status: 'CONFIRMED', confirmed_at: '2026-10-25T10:00:00Z' })).toBe(
+      RESTRICT,
     );
-    const generated = await make(GenerateBatchCodes).execute(admin, {
-      promotionId: p.id,
-      count: 1,
-    });
-    if (!generated.ok) throw new Error('generate failed');
-    const hash = deps.codeCrypto.hash(generated.value.codes[0]!);
-    // A use without the order (or the order without the use) is refused.
+    expect(await insert({ code_hash: 'f'.repeat(64) })).toBe('23503');
+    expect(await insert({ tenant_id: 'Bad Tenant' })).toBe(CHECK);
+    expect(await insert()).toBe('allowed');
+    // One code per order, so never a second use, of this code or another.
+    expect(await insert()).toBe(UNIQUE);
+    expect(await set(`status = 'CONFIRMED'`)).toBe(CHECK);
+    expect(await set(`status = 'RELEASED', released_at = '2026-10-25T09:00:00Z'`)).toBe(CHECK);
+    expect(await set(`customer_account_id = order_id`)).toBe(NO_PRIVILEGE);
     expect(
-      await state(
-        sql.query(
-          `UPDATE promotions.promotion_batch_codes SET used_at = now() WHERE market_id = $1 AND code_hash = $2`,
-          [market.marketId, hash],
-        ),
-      ),
-    ).toBe(CHECK);
-    expect(
-      await state(
-        sql.query(
-          `UPDATE promotions.promotion_batch_codes SET used_at = now(), redeemed_order_id = $3
-            WHERE market_id = $1 AND code_hash = $2`,
-          [market.marketId, hash, ids.next<'Order'>()],
-        ),
-      ),
-    ).toBe('allowed');
-    // Moving a used code straight to another order is refused (it must be given back first).
-    expect(
-      await state(
-        sql.query(
-          `UPDATE promotions.promotion_batch_codes SET redeemed_order_id = $3
-            WHERE market_id = $1 AND code_hash = $2`,
-          [market.marketId, hash, ids.next<'Order'>()],
-        ),
+      await set(
+        `customer_account_id = order_id, status = 'CONFIRMED', confirmed_at = '2026-10-25T11:00:00Z'`,
+        owner,
       ),
     ).toBe(RESTRICT);
+    expect(await set(`status = 'CONFIRMED', confirmed_at = '2026-10-25T11:00:00Z'`)).toBe(
+      'allowed',
+    );
+    expect(await set(`status = 'RESERVED', confirmed_at = NULL`)).toBe(RESTRICT);
+    expect(await set(`status = 'RELEASED', released_at = '2026-10-25T12:00:00Z'`)).toBe('allowed');
+    expect(await set(`status = 'RESERVED', confirmed_at = NULL, released_at = NULL`)).toBe(
+      RESTRICT,
+    );
+    for (const [client, answer] of [
+      [sql, NO_PRIVILEGE],
+      [owner, RESTRICT],
+    ] as const) {
+      expect(
+        await state(
+          client.query(`DELETE FROM promotions.promotion_code_uses WHERE order_id = $1`, [orderId]),
+        ),
+      ).toBe(answer);
+    }
     // The usage counters never go below zero.
     expect(
       await state(
         sql.query(
           `UPDATE promotions.promotion_usage SET uses_count = uses_count - 1
             WHERE market_id = $1 AND promotion_id = $2`,
-          [market.marketId, p.id],
+          [market.marketId, promotionId],
         ),
       ),
     ).toBe(CHECK);
