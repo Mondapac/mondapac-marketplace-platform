@@ -1,0 +1,29 @@
+import type { StepUpActionDeclaration } from '../../../platform/authz';
+
+/** Confirming a courier's invoice: its accepted charges become the confirmed cost of the deliveries. */
+export const SHIPPING_COURIER_INVOICE_CONFIRM_STEP_UP = 'shipping.courier-invoice.confirm';
+
+/**
+ * Voiding a confirmed courier invoice: its costs go back to the estimate. An invoice that was never
+ * confirmed counts for nothing, so voiding it asks for no code.
+ */
+export const SHIPPING_COURIER_INVOICE_VOID_STEP_UP = 'shipping.courier-invoice.void';
+
+/**
+ * The step-up actions shipping owns: admin actions, always required, locked. Each code is spent in
+ * the unit of the change (ADR-0018).
+ */
+export const SHIPPING_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
+  {
+    key: SHIPPING_COURIER_INVOICE_CONFIRM_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  {
+    key: SHIPPING_COURIER_INVOICE_VOID_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+];

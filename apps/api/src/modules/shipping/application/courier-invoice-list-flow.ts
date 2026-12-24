@@ -44,6 +44,7 @@ import {
   INVOICE_SORTS,
   INVOICE_VIEWS,
   lineViewCounts,
+  openDisputes,
   type InvoiceLineFilter,
   type InvoiceLineSort,
   type InvoiceLineView,
@@ -131,7 +132,7 @@ export function parseInvoiceFilter(query: InvoiceQuery, issues: FieldIssue[]): I
   };
 }
 
-/** The view, search and filters of an invoice's lines. */
+/** The view, search and filters of an invoice's lines, for the list, its export and a bulk decision. */
 export const parseInvoiceLineFilter = (
   query: InvoiceQuery,
   issues: FieldIssue[],
@@ -249,6 +250,8 @@ export interface CourierInvoiceDetail {
   readonly counts: Readonly<Record<InvoiceLineView, number>>;
   /** The problem lines with a decision. */
   readonly decidedCount: number;
+  /** The disputed lines nobody settled yet, before and after Confirm. */
+  readonly disputedCount: number;
   /**
    * Live deliveries of this fleet booked in the invoice's days that no invoice bills; null when the
    * days are not known or the invoice is voided.
@@ -273,6 +276,7 @@ export function viewCourierInvoice(
         invoice,
         counts: lineViewCounts(tallies),
         decidedCount: decidedProblems(tallies),
+        disputedCount: openDisputes(tallies),
         notOnInvoiceCount: await unbilled(deps, market, invoice),
       });
     },

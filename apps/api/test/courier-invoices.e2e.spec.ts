@@ -7,6 +7,9 @@ import request from 'supertest';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { ConfirmCourierInvoice } from '../src/modules/shipping/application/use-cases/confirm-courier-invoice.use-case';
+import { DecideCourierInvoiceLines } from '../src/modules/shipping/application/use-cases/decide-courier-invoice-lines.use-case';
+import { VoidCourierInvoice } from '../src/modules/shipping/application/use-cases/void-courier-invoice.use-case';
 import { AddCourierInvoice } from '../src/modules/shipping/application/use-cases/add-courier-invoice.use-case';
 import { ExportCourierInvoiceLines } from '../src/modules/shipping/application/use-cases/export-courier-invoice-lines.use-case';
 import { ExportCourierInvoices } from '../src/modules/shipping/application/use-cases/export-courier-invoices.use-case';
@@ -65,6 +68,12 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
           .overrideProvider(ReadCourierInvoiceFile)
           .useValue(stub)
           .overrideProvider(AddCourierInvoice)
+          .useValue(stub)
+          .overrideProvider(DecideCourierInvoiceLines)
+          .useValue(stub)
+          .overrideProvider(ConfirmCourierInvoice)
+          .useValue(stub)
+          .overrideProvider(VoidCourierInvoice)
           .useValue(stub)
           .overrideProvider(ListCourierInvoices)
           .useValue(stub)
@@ -238,6 +247,89 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
     });
   });
 
+  describe('deciding, confirming and voiding', () => {
+    const state = { id: ADMIN, status: 'open', undecidedCount: 0, version: 2 };
+    const at = (path: string) => `${ROUTE}/${ADMIN}/${path}`;
+
+    it('hands each use case the invoice of the path with its body, never cached', async () => {
+      const decided = { ...state, changedCount: 1, skipped: [{ code: 'matched', count: 2 }] };
+      next = ok(decided);
+      const body = { action: 'set-kind', kind: 'waiting', ids: [ADMIN] };
+      const res = await send(body, session(), at('lines/decisions'));
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual(decided);
+      next = ok(state);
+      const voided = await send({ version: 2, reason: 'Sent twice' }, session(), at('void'));
+      expect(voided.body).toEqual(state);
+      expect(inputs).toEqual([
+        { ...body, invoiceId: ADMIN },
+        { version: 2, reason: 'Sent twice', invoiceId: ADMIN },
+      ]);
+    });
+
+    it('asks for a two-step code before Confirm reaches the use case', async () => {
+      const res = await send({ version: 2 }, session(), at('confirm'));
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: expect.stringMatching(/^second-factor\./) as unknown,
+        details: { actionKey: 'shipping.courier-invoice.confirm' },
+      });
+      expect(inputs).toEqual([]);
+    });
+
+    it.each(['lines/decisions', 'confirm', 'void'])(
+      '%s needs the CSRF token, and refuses a field it does not know',
+      async (path) => {
+        const { cookie } = session();
+        expect((await send({}, { cookie }, at(path))).status).toBe(403);
+        if (path !== 'confirm') {
+          expect((await send({ invoiceId: ADMIN }, session(), at(path))).status).toBe(400);
+        }
+        expect(inputs).toEqual([]);
+      },
+    );
+
+    it.each([
+      [{ code: 'shipping.courier-invoice-not-found' }, 404, undefined],
+      [{ code: 'shipping.courier-invoice-line-not-found' }, 404, undefined],
+      [{ code: 'shipping.courier-invoice-confirmed' }, 409, undefined],
+      [{ code: 'shipping.courier-invoice-not-confirmed' }, 409, undefined],
+      [{ code: 'shipping.courier-invoice-voided' }, 409, undefined],
+      [{ code: 'shipping.courier-invoice-conflict' }, 409, undefined],
+      [{ code: 'shipping.courier-invoice-total-mismatch' }, 409, undefined],
+      [
+        { code: 'shipping.courier-invoice-undecided', undecidedCount: 3 },
+        409,
+        { undecidedCount: 3 },
+      ],
+      [
+        {
+          code: 'shipping.courier-invoice-charge-taken',
+          rows: [{ rowNumber: 4, code: 'charge-taken' }],
+          rowCount: 1,
+        },
+        409,
+        { rows: [{ rowNumber: 4, code: 'charge-taken' }], rowCount: 1 },
+      ],
+      [
+        { code: 'second-factor.required', actionKey: 'shipping.courier-invoice.void' },
+        403,
+        { actionKey: 'shipping.courier-invoice.void' },
+      ],
+      [{ code: 'access.unavailable' }, 503, undefined],
+    ])('answers %j as %i', async (error, status, details) => {
+      next = err(error);
+      const res = await send({ version: 1, reason: 'x' }, session(), at('void'));
+      expect(res.status).toBe(status);
+      expect(res.body).toEqual({
+        statusCode: status,
+        code: error.code,
+        ...(details && { details }),
+      });
+    });
+  });
+
   describe('the lists', () => {
     const at = START.toString();
     const invoice = {
@@ -262,6 +354,11 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
       createdBy: ADMIN,
       updatedAt: START,
       updatedBy: ADMIN,
+      confirmedAt: START,
+      confirmedBy: ADMIN,
+      voidedAt: null,
+      voidedBy: null,
+      voidReason: null,
     };
     const shownLine = {
       id: ADMIN,
@@ -277,6 +374,9 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
       sellerOrderReference: null,
       estimateMinor: null,
       decision: null,
+      decidedAt: null,
+      decidedBy: null,
+      fileKind: null,
     };
     // The booking's own id is never answered.
     const line = { ...shownLine, bookingId: null };
@@ -299,9 +399,15 @@ describe.each(TEST_MARKETS)('courier invoice file over HTTP in market %s', (code
     });
 
     it('answers the header and the lines of one invoice; unknown stays null', async () => {
-      next = ok({ invoice, counts: { all: 1 }, decidedCount: 0, notOnInvoiceCount: null });
+      const counted = { counts: { all: 1 }, decidedCount: 0, disputedCount: 0 };
+      next = ok({ invoice, ...counted, notOnInvoiceCount: null });
       const header = await get(`/${ADMIN}`);
-      expect(header.body).toMatchObject({ number: 'INV-7', notOnInvoiceCount: null });
+      expect(header.body).toMatchObject({
+        number: 'INV-7',
+        notOnInvoiceCount: null,
+        confirmedAt: at,
+        voidReason: null,
+      });
       next = ok({ ...page, currency: 'AUD', items: [line], counts: { all: 1 } });
       const lines = await get(`/${ADMIN}/lines?page=x`);
       expect(inputs).toEqual([ADMIN, { invoiceId: ADMIN, query: { page: 'x' } }]);

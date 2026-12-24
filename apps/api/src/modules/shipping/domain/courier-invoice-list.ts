@@ -41,7 +41,7 @@ export type InvoiceLineView = (typeof INVOICE_LINE_VIEWS)[number];
 export const INVOICE_LINE_SORTS = ['row', 'billed', 'estimate', 'charged'] as const;
 export type InvoiceLineSort = (typeof INVOICE_LINE_SORTS)[number];
 
-export const INVOICE_LINE_DECISIONS = ['none', 'accepted', 'disputed'] as const;
+export const INVOICE_LINE_DECISIONS = ['none', 'accepted', 'disputed', 'closed'] as const;
 export type InvoiceLineDecisionFilter = (typeof INVOICE_LINE_DECISIONS)[number];
 
 export interface InvoiceLineFilter {
@@ -73,6 +73,12 @@ export function lineViewCounts(
     ]),
   ) as Record<InvoiceLineView, number>;
 }
+
+/** The disputed lines nobody settled yet: after Confirm they wait for the courier's answer. */
+export const openDisputes = (tallies: readonly InvoiceLineTally[]): number =>
+  tallies
+    .filter(({ decision }) => decision === 'disputed')
+    .reduce((total, { lines }) => total + lines, 0);
 
 /** The problem lines an admin decided on already. */
 export const decidedProblems = (tallies: readonly InvoiceLineTally[]): number =>

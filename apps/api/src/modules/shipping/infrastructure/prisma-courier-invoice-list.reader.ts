@@ -52,6 +52,11 @@ const toInvoice = (row: InvoiceRow): CourierInvoice => ({
   createdBy: row.createdBy as Id<'Account'>,
   updatedAt: instantOf(row.updatedAt),
   updatedBy: row.updatedBy as Id<'Account'>,
+  confirmedAt: row.confirmedAt === null ? null : instantOf(row.confirmedAt),
+  confirmedBy: row.confirmedBy as Id<'Account'> | null,
+  voidedAt: row.voidedAt === null ? null : instantOf(row.voidedAt),
+  voidedBy: row.voidedBy as Id<'Account'> | null,
+  voidReason: row.voidReason,
 });
 
 const toLine = (row: LineRow): CourierInvoiceLine => ({
@@ -69,6 +74,9 @@ const toLine = (row: LineRow): CourierInvoiceLine => ({
   sellerOrderReference: row.sellerOrderReference,
   estimateMinor: row.estimateMinor,
   decision: row.decision as CourierInvoiceLine['decision'],
+  decidedAt: row.decidedAt === null ? null : instantOf(row.decidedAt),
+  decidedBy: row.decidedBy as Id<'Account'> | null,
+  fileKind: row.fileKind as CourierInvoiceLine['fileKind'],
 });
 
 const STATUS_OF = { 'not-finished': 'open', confirmed: 'confirmed', voided: 'voided' } as const;

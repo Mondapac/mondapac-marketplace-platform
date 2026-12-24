@@ -126,6 +126,11 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
       createdBy: ids.next<'Account'>(),
       updatedAt: NOW,
       updatedBy: ids.next<'Account'>(),
+      confirmedAt: null,
+      confirmedBy: null,
+      ...(fields.status === 'voided'
+        ? { voidedAt: NOW, voidedBy: ids.next<'Account'>(), voidReason: 'Sent twice' }
+        : { voidedAt: null, voidedBy: null, voidReason: null }),
       ...fields,
     };
     const stored = lineFields.map((line, index): CourierInvoiceLine => ({
@@ -143,6 +148,9 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
       sellerOrderReference: null,
       estimateMinor: null,
       decision: null,
+      decidedAt: line.decision ? NOW : null,
+      decidedBy: line.decision ? ids.next<'Account'>() : null,
+      fileKind: null,
       ...line,
     }));
     await write(m, () => invoices().insert(m, invoice, stored));
@@ -233,7 +241,7 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
   const mixed: readonly LineFields[] = [
     { courierReference: 'del_a', chargedOn: '2026-12-02' },
     { courierReference: null, orderReference: 'MP-AAAA_AAAA', kind: 'waiting', billedMinor: 50n },
-    { kind: 'adjustment', billedMinor: -200n, decision: 'accepted' },
+    { kind: 'adjustment', billedMinor: -200n, decision: 'closed' },
     { result: 'not-found', billedMinor: 3000n, gstMinor: 273n, decision: 'disputed' },
   ];
 
@@ -267,6 +275,7 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
     expect(await rows({ kind: 'waiting' })).toEqual([3]);
     expect(await rows({ decision: 'none' })).toEqual([2, 3]);
     expect(await rows({ decision: 'disputed' })).toEqual([5]);
+    expect(await rows({ decision: 'closed' })).toEqual([4]);
     expect(await rows({ q: 'DEL_A' })).toEqual([2]);
     expect(await rows({ q: 'aaaa_' })).toEqual([3]);
     expect(await rows({ view: 'all', q: '7k3d' })).toEqual([6]);
@@ -326,6 +335,7 @@ describe.each(TEST_MARKETS)('courier invoice lists in market %s (database)', (co
       invoice,
       counts: expect.objectContaining({ all: 5, problems: 5, 'extra-charge': 1 }) as unknown,
       decidedCount: 2,
+      disputedCount: 1,
       // The voided one, the first second and the last second.
       notOnInvoiceCount: 3,
     });
