@@ -270,6 +270,11 @@ export class CampaignContentItemBody {
 export class CampaignContentBody {
   @ApiProperty({ description: 'How many of those that were read are not ready.' })
   notReady!: number;
+  @ApiProperty({
+    description:
+      'The Market shows popups, slides and showcases only while a planned campaign that holds them runs.',
+  })
+  byCampaignDates!: boolean;
   @ApiProperty({ type: [CampaignContentItemBody] }) items!: CampaignContentItemBody[];
 }
 export class CampaignDetailsBody extends CampaignBody {
@@ -343,7 +348,11 @@ export function campaignDetailsBody(details: CampaignDetails): CampaignDetailsBo
             notReady: null,
             items: [],
           },
-    content: { notReady: content.notReady, items: content.items.map(contentItemBody) },
+    content: {
+      notReady: content.notReady,
+      byCampaignDates: content.byCampaignDates,
+      items: content.items.map(contentItemBody),
+    },
   };
 }
 

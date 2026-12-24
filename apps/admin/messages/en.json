@@ -35625,6 +35625,13 @@
     "content": {
       "title": "Pages, popups, slides and showcases",
       "help": "What buyers see on the site for this campaign. Each keeps its own dates and approval. Adding one here does not publish it.",
+      "help-dates": "What buyers see on the site for this campaign. Popups, slides and showcases show only while a scheduled campaign they are in is running. They still need their own approval and dates. Pages do not wait for the campaign.",
+      "take-out": {
+        "open": "Take all content out…",
+        "title": "Take the site content out of “{name}”?",
+        "body": "{count, plural, one {The item leaves} other {The # items leave}} the campaign. A popup, slide or showcase that is in no other scheduled campaign then shows by its own dates again, so check those first.",
+        "action": "Take all content out"
+      },
       "help-local": "Only popups can be limited to delivery areas. Pages, slides and showcases show in every area.",
       "not-ready": "{count, plural, one {# item is not ready.} other {# items are not ready.}} The table says why. This does not stop the campaign.",
       "choose": "Choose site content…",
@@ -35661,6 +35668,7 @@
         "outside-zones": "It also shows outside the delivery areas of this campaign."
       },
       "dialog-title": "Site content of “{name}”",
+      "dialog-dates": "A popup, slide or showcase you add to a scheduled campaign leaves the site until the campaign starts. One in several campaigns shows while any of them runs.",
       "dialog-help": "The same item can be in more than one campaign.",
       "total": "{count} of {max} items",
       "chosen": "{count, number} chosen",

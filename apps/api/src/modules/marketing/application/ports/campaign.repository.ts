@@ -47,6 +47,12 @@ export interface WatchedCampaign {
   readonly links: readonly CampaignLink[];
 }
 
+/** The time of a planned campaign. */
+export interface PlannedTime {
+  readonly start: Temporal.Instant;
+  readonly end: Temporal.Instant;
+}
+
 /**
  * The campaigns of a Market and the promotions linked to them. A change names the version it was
  * decided on: `false` means another change was faster and nothing was written.
@@ -108,6 +114,15 @@ export interface CampaignRepository {
       readonly by: Id<'Account'>;
     },
   ): Promise<void>;
+
+  /**
+   * The times of the planned campaigns that hold each piece, over or not, by `contentKey`. A piece
+   * none holds is absent.
+   */
+  plannedTimesOf(
+    market: MarketContext,
+    refs: readonly ContentRef[],
+  ): Promise<ReadonlyMap<string, readonly PlannedTime[]>>;
 
   /** Planned campaigns that started and end after `endsAfter`, by id, after the id `after`. */
   watched(

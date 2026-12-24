@@ -9,6 +9,8 @@ export interface MarketingSettings {
   /** A campaign budget above this, in minor units, needs a fresh two-step code. */
   readonly budgetStepUpMinor: bigint;
   readonly occasions: readonly Occasion[];
+  /** Linked popups, slides and showcases show only while a planned campaign that holds them runs. */
+  readonly campaignDisplay: boolean;
 }
 
 export interface MarketingPolicy {

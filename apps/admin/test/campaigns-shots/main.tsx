@@ -189,11 +189,17 @@ const detail = (
 ): CampaignDetail => ({
   ...from,
   offers: { state: 'read', count: items.length, notReady, items },
-  content: { notReady: site.filter((one) => one.issues.length > 0).length, items: site },
+  content: {
+    notReady: site.filter((one) => one.issues.length > 0).length,
+    byCampaignDates: scenario.startsWith('dates'),
+    items: site,
+  },
 });
 const PAGES: Readonly<Record<string, CampaignDetail>> = {
   page: detail(running, PARTS, 2, SITE),
   refused: detail(running, PARTS, 2, SITE),
+  dates: detail(running, PARTS, 2, SITE),
+  'dates-ended': detail(ROWS[3]!, PARTS.slice(0, 1), 0, SITE.slice(1, 3)),
   draft: detail(ROWS[2]!, [], 0, DRAFT_SITE),
   local: detail(
     { ...ROWS[3]!, state: 'DRAFT', budgetLevel: 'OK', spentMinor: '0' },

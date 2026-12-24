@@ -19,7 +19,7 @@ import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
-import { StorefrontModule } from '../storefront';
+import { CAMPAIGN_DISPLAY, StorefrontModule, type CampaignDisplayRegistry } from '../storefront';
 import type { BudgetCheckDependencies } from './application/budget-check-flow';
 import type { MarketingDependencies } from './application/marketing-dependencies';
 import { CAMPAIGN_CONTENT } from './application/ports/campaign-content';
@@ -45,6 +45,8 @@ import { SetCampaignPromotions } from './application/use-cases/set-campaign-prom
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
+import { ViewContentTimesSystem } from './application/use-cases/view-content-times-system.use-case';
+import { ViewContentTimes } from './application/use-cases/view-content-times.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { MARKETING_PERMISSIONS } from './contracts/permissions';
 import { MARKETING_STEP_UP_ACTIONS } from './contracts/step-up';
@@ -54,6 +56,7 @@ import { marketingProviders } from './infrastructure/marketing-providers';
 import { AdminCampaignListController } from './presentation/admin-campaign-list.controller';
 import { AdminCampaignsController } from './presentation/admin-campaigns.controller';
 import { AdminMarketingCalendarController } from './presentation/admin-marketing-calendar.controller';
+import { StorefrontCampaignTimes } from './presentation/storefront-campaign-times';
 import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budgets.job';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MarketingDependencies) => U;
@@ -72,6 +75,9 @@ const PORTS: readonly [keyof MarketingDependencies, InjectionToken][] = [
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
+
+/** Marks that marketing registered itself as the source of storefront's campaign display. */
+const CAMPAIGN_DISPLAY_REGISTRATION = Symbol('MARKETING_CAMPAIGN_DISPLAY_REGISTRATION');
 
 /** Every marketing use case shares one dependency object, built from the same ports. */
 function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
@@ -93,8 +99,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * goal and budget over some of the platform's promotions, and the occasion calendar. It reads
  * promotions through their campaign facade as the caller and never prices or starts one; only the
  * budget check stops them, as the system, when the campaign's budget is used up. The pages, popups,
- * slides and showcases of a campaign (PR 4.2) are read from storefront the same way. No buyer or
- * seller sees anything of it.
+ * slides and showcases of a campaign (PR 4.2) are read from storefront the same way. Buyers see
+ * nothing of it but this: where the Market switches it on, storefront shows those popups, slides and
+ * showcases only while a planned campaign that holds them runs.
  */
 @Module({
   imports: [IdentityModule, ListsModule, PromotionsModule, StorefrontModule],
@@ -128,6 +135,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       DeleteCampaign,
       SetCampaignPromotions,
       SetCampaignContent,
+      ViewContentTimes,
+      ViewContentTimesSystem,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     {
       provide: CheckCampaignBudgets,
@@ -149,6 +158,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ids: BudgetCheckDependencies['ids'],
         clock: BudgetCheckDependencies['clock'],
       ) => new CheckCampaignBudgets(gate, { unitOfWork, campaigns, spend, outbox, ids, clock }),
+    },
+    {
+      provide: CAMPAIGN_DISPLAY_REGISTRATION,
+      inject: [CAMPAIGN_DISPLAY, ViewContentTimes, ViewContentTimesSystem],
+      useFactory: (
+        registry: CampaignDisplayRegistry,
+        view: ViewContentTimes,
+        viewSystem: ViewContentTimesSystem,
+      ) => {
+        registry.register(new StorefrontCampaignTimes(view, viewSystem));
+        return true;
+      },
     },
     registerJobsFrom('marketing', [CheckCampaignBudgets], (check: CheckCampaignBudgets) => [
       checkCampaignBudgetsJob(check),

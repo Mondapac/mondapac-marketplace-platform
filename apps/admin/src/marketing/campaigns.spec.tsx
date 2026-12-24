@@ -127,7 +127,7 @@ const SITE: readonly CampaignContentItem[] = [
 const detail = (patch: Partial<CampaignDetail> = {}): CampaignDetail => ({
   ...row('a1', { name: 'Ramadan 2027' }),
   offers: { state: 'read', count: 2, notReady: 1, items: PARTS },
-  content: { notReady: 1, items: SITE },
+  content: { notReady: 1, byCampaignDates: false, items: SITE },
   ...patch,
 });
 const OPTIONS: CampaignOptions = {
@@ -398,7 +398,13 @@ describe('the site content of a campaign', () => {
       { ...SITE[1]!, kind: 'POPUP', slideId: null, state: 'denied', content: null, issues: [] },
     ];
     answers(() => ({ defaultLanguage: 'en', areas: [] }));
-    page(detail({ kind: 'LOCAL', zones: ['north'], content: { notReady: 1, items } }));
+    page(
+      detail({
+        kind: 'LOCAL',
+        zones: ['north'],
+        content: { notReady: 1, byCampaignDates: false, items },
+      }),
+    );
     expect(screen.getByText('It can’t be found any more.')).toBeTruthy();
     expect(screen.getByText('You need permission to see this')).toBeTruthy();
     expect(screen.getByText(/Only popups can be limited to delivery areas/)).toBeTruthy();
@@ -494,6 +500,30 @@ describe('the site content of a campaign', () => {
       if (before === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
       else Object.defineProperty(Element.prototype, 'scrollIntoView', before);
     }
+  });
+
+  it('says that the dates of the campaign decide, and gives the content of an ended one back', async () => {
+    answers(() => detail());
+    const dated = { notReady: 1, byCampaignDates: true, items: SITE };
+    page(detail({ state: 'ENDED', content: dated }));
+    expect(screen.getByText(/show only while a scheduled campaign they are in/)).toBeTruthy();
+    press('Take all content out…');
+    const text = dialog().getByText(/The 2 items leave the campaign/).textContent;
+    expect(text).toContain('shows by its own dates again');
+    fireEvent.click(dialog().getByRole('button', { name: 'Take all content out' }));
+    await waitFor(() =>
+      expect(commands()).toEqual([
+        ['PUT', `${path('a1')}/content`, { expectedVersion: 3, content: [] }],
+      ]),
+    );
+    cleanup();
+    page(detail({ state: 'ENDED', content: dated }), {
+      manage: false,
+      promotions: true,
+      zones: true,
+      content: ALL_CONTENT,
+    });
+    expect(screen.queryByRole('button', { name: 'Take all content out…' })).toBeNull();
   });
 
   it('gives no choice to a viewer, without a key to read content, and after the end', () => {

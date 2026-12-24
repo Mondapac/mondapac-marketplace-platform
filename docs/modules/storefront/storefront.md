@@ -1769,3 +1769,11 @@ its approved version, a published slide for its published one. `GET storefront/a
 (`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
 that follows an offer is judged by its slider and switch alone
 (FE-20261224-marketing-slide-offer-state).
+
+### Shown by the campaign's dates (part 2)
+
+`CAMPAIGN_DISPLAY` is a registry like `SITE_OFFERS`: marketing registers a `CampaignDisplaySource`,
+storefront imports nothing of marketing. `application/campaign-display.ts` holds the rule and is asked
+outside any unit by the public popup read, the slides of a page, `liveShowcases`, `liveSlides` and
+`livePopup`. A slide outside its campaign counts as switched off, so the fallback slide takes its
+place. The rule itself and its switch: `docs/modules/marketing/notes.md`.

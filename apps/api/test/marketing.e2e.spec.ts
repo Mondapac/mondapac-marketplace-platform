@@ -337,6 +337,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
         { ...gone, state: 'denied', content: null, issues: [] },
       ],
       notReady: 1,
+      byCampaignDates: true,
     };
     next = ok({ ...details, parts: read, content });
     const shown = await call('get', ONE);
@@ -359,6 +360,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       },
       content: {
         notReady: 1,
+        byCampaignDates: true,
         items: [
           {
             ...PAGE,

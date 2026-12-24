@@ -84,6 +84,8 @@ model MarketingCampaignContent {
   campaign         MarketingCampaign @relation(fields: [marketId, campaignId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 
   @@id([marketId, campaignId, kind, contentId])
+  /// The campaigns that hold a piece of content, for the buyer site.
+  @@index([marketId, contentId])
   @@map("campaign_contents")
   @@schema("marketing")
 }

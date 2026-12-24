@@ -883,6 +883,8 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
+  { "name": "marketing.view-content-times", "rule": "anonymous" },
+  { "name": "marketing.view-content-times-system", "rule": "system" },
   { "name": "memberships.count-club-order", "rule": "system" },
   { "name": "memberships.evaluate-buyer", "rule": "system" },
   { "name": "memberships.forget-club-buyer", "rule": "system" },

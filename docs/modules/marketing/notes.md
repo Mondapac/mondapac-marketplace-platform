@@ -2,17 +2,15 @@
 
 Speed mode (CLAUDE.md): no G1/G2 document. Source: section 6 and phase 4 of the owner's marketing
 plan (in the Project, outside the repo); the owner said «ساخت» on 24 Dec 2026. This note covers PR
-4.1 and the site content of a campaign (4.2, part 1). Showing that content by the campaign's dates
-(4.2, part 2), the links and partner codes (4.3), results (4.4) and messages (phase 5) come
+4.1 and the site content of a campaign (4.2). The links and partner codes (4.3), results (4.4) and messages (phase 5) come
 later.
 
 ## What a campaign is
 
 One name, one time, one goal and one budget over some of the platform's promotions. Linking a
 promotion does not start, stop, price or change it: promotions keep their own dates, budgets and
-rules; the one exception is the budget check below, which pauses them. Nothing here is shown to a
-buyer or a seller, so there is no Market switch yet; it comes with the first part that is (4.2,
-part 2).
+rules; the one exception is the budget check below, which pauses them. Buyers and sellers see nothing
+of a campaign itself; with `marketing.campaignDisplay` on, it decides when its site content shows.
 
 - **Kind**: PLATFORM, CO_FUNDED (shared with sellers) or LOCAL (1 to 50 delivery zones). A seasonal
   campaign is one of these made from an occasion template. A seller's own campaign is not built.
@@ -47,8 +45,8 @@ campaigns: a yearly page is used again.
 
 - **Linking changes nothing** about the content: its own editor keeps its words, dates, approval and
   place. `PUT /:id/content` replaces the set, needs `marketing.campaign.manage`, names the version
-  seen and is audited with ids only (`marketing.campaign.content-changed`). An ended campaign keeps
-  its content as it was.
+  seen and is audited with ids only (`marketing.campaign.content-changed`). An ended campaign takes
+  nothing new; what it holds can be taken out.
 - **Read as the caller** through `STOREFRONT_CAMPAIGN_FACADE`, outside marketing's unit. Each kind
   needs its own storefront read key: without it (or in an outage) the rows of that kind say why and
   the rest is shown. Adding a piece needs its key; taking one out does not.
@@ -58,6 +56,25 @@ campaigns: a yearly page is used again.
   It never blocks planning.
 - **Only popups can be limited to delivery zones.** Pages, slides and showcases of a LOCAL campaign
   show everywhere, and the campaign's page says so.
+
+## Content by the campaign's dates (PR 4.2, part 2)
+
+Owner, 24 Dec 2026: linked popups, slides and showcases show by the campaign's dates. Market config
+`marketing.campaignDisplay` turns it on; it is **off** in every Market, and off reads nothing.
+
+- **A campaign only takes away.** The piece still needs its own approval, switch and dates. Held by one
+  or more PLANNED campaigns, it shows while at least one of them runs. Held by none, or only by
+  drafts, it is not touched. A landing page never waits for a campaign.
+- **After the end it stays hidden** until it is in a campaign that runs, or is taken out: the page of
+  an ended campaign has "Take all content out…". Back to draft lets it show by its own dates at once.
+- **How**: storefront owns the port `CAMPAIGN_DISPLAY`; marketing registers itself and answers only
+  the times of planned campaigns, by ids storefront already holds (`marketing.view-content-times`,
+  rule `anonymous`, and its `-system` twin). Storefront compares them with the clock on every
+  request, so a start or an end acts at once; a changed campaign acts within 20
+  seconds, plus the minute a browser may keep a popup answer.
+- **Where**: the public popup, the slides of a page, live showcases, and what engagement counts. The
+  admin's previews and the showcase health job ignore it: they look at content before it shows.
+- **A failed read hides** every popup, slide and showcase of that answer, which is then not cached.
 
 ## The budget check
 
@@ -128,6 +145,6 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 
 - FE-20261224-marketing-occasion-twice-a-year: a moving occasion can start twice in one year.
 - FE-20261224-marketing-slide-offer-state: a slide that follows an offer is judged without the offer.
-- PR 4.2, part 2 (owner, 24 Dec 2026): a linked popup, slide or showcase shows only while a planned
-  campaign that holds it runs, behind a Market switch that starts off.
+- FE-20261224-marketing-campaign-dates-in-editors: the popup, slider and showcase editors do not say
+  yet that a campaign decides. Do it before `marketing.campaignDisplay` is switched on.
 - The "running campaigns" line of the Analytics marketing cards comes with the cards themselves.
