@@ -33,6 +33,8 @@ import type {
 //   the engine compares "all combinable promotions together" with "each non-combinable one alone"
 //   and takes whichever gives the buyer most (ties: the stack, then the smaller id).
 // - The first-order discount does not stack with a platform code: the larger of the two applies.
+// - One promotion pays for a delivery, and the choice is the one that leaves the buyer the least to
+//   pay after every offer's cap and budget (see choosePayers).
 // - All discounts together take at most `lineDiscountCapBps` of a line's price, never more than
 //   what is left of the line (never below zero).
 // - The platform's share of the goods discounts of one order is capped at that order's
@@ -522,6 +524,105 @@ function applyCartLayer(
   return state;
 }
 
+/**
+ * The most partial choices {@link choosePayers} keeps after each charge. An order needs more only
+ * when several offers run into their limits over many deliveries of different prices.
+ */
+const MAX_PAYER_CHOICES = 500;
+
+/** The charges decided so far: what they give the buyer, what the limits have left, who pays. */
+interface PayerChoice {
+  readonly total: bigint;
+  /** What each limited promotion may still give, in the order of the limited promotions. */
+  readonly left: readonly bigint[];
+  /** The promotion that pays each charge decided so far (null for none), in charge order. */
+  readonly payers: readonly (CalculationPromotion | null)[];
+}
+
+/**
+ * Picks the promotion that pays for each delivery, one each, so that all of them together give the
+ * buyer the most AFTER every promotion's own limit (cap, per-order limit, budget). A limit holds
+ * for the whole order, so the deliveries are not decided one by one: an offer that is worth the
+ * full price on each of two deliveries may have money for one only. Answers, per promotion, the
+ * amount before its limit for each charge it pays; the caller holds the sum to the limit.
+ *
+ * A promotion whose limit covers everything it could give in this order counts as unlimited, and
+ * of those only the best per charge matters (ties: {@link byFundingThenId}). A limited one is
+ * considered for a charge only when it can give more there, so on a tie the free delivery amount
+ * pays and the offer keeps its budget. The answer is exact up to {@link MAX_PAYER_CHOICES} partial
+ * choices; past that the ones that give most are kept, which still never gives the buyer less than
+ * the unlimited promotions alone.
+ */
+function choosePayers(
+  charges: readonly ShippingCharge[],
+  promotions: readonly CalculationPromotion[],
+  amountOf: (promotion: CalculationPromotion, charge: ShippingCharge) => bigint,
+  limits: ReadonlyMap<string, bigint | null>,
+): Map<string, Map<string, bigint>> {
+  const unlimited: CalculationPromotion[] = [];
+  const limited: { readonly promotion: CalculationPromotion; readonly limit: bigint }[] = [];
+  for (const promotion of [...promotions].sort(byFundingThenId)) {
+    const limit = limits.get(promotion.id) ?? null;
+    const wanted = charges.reduce((sum, charge) => sum + amountOf(promotion, charge), 0n);
+    if (limit === null || wanted <= limit) unlimited.push(promotion);
+    else limited.push({ promotion, limit });
+  }
+  let choices: PayerChoice[] = [{ total: 0n, left: limited.map((l) => l.limit), payers: [] }];
+  for (const charge of charges) {
+    let best: { amount: bigint; promotion: CalculationPromotion } | null = null;
+    for (const promotion of unlimited) {
+      const amount = amountOf(promotion, charge);
+      if (amount > 0n && better(amount, promotion, best)) best = { amount, promotion };
+    }
+    const sure = best?.amount ?? 0n;
+    const contenders = limited
+      .map(({ promotion, limit }, index) => ({
+        promotion,
+        index,
+        limit,
+        amount: amountOf(promotion, charge),
+      }))
+      .filter(({ amount, limit }) => min(amount, limit) > sure);
+    // Two choices that leave the limits the same differ only in what they gave: the better stays.
+    const next = new Map<string, PayerChoice>();
+    const keep = (choice: PayerChoice) => {
+      const key = choice.left.join('/');
+      const known = next.get(key);
+      if (known === undefined || choice.total > known.total) next.set(key, choice);
+    };
+    for (const { total, left, payers } of choices) {
+      if (best !== null || contenders.length === 0) {
+        keep({ total: total + sure, left, payers: [...payers, best?.promotion ?? null] });
+      }
+      for (const { promotion, index, amount } of contenders) {
+        // Nothing more once the offer is spent. The delivery may still be the offer's: with no other
+        // payer it shares the limit with the offer's other deliveries (see trim).
+        const given = min(amount, left[index]!);
+        keep({
+          total: total + given,
+          left: left.map((value, i) => (i === index ? value - given : value)),
+          payers: [...payers, promotion],
+        });
+      }
+    }
+    choices = [...next.values()];
+    if (choices.length > MAX_PAYER_CHOICES) {
+      choices.sort((a, b) => (a.total === b.total ? 0 : a.total > b.total ? -1 : 1));
+      choices = choices.slice(0, MAX_PAYER_CHOICES);
+    }
+  }
+  const won = choices.reduce((a, b) => (b.total > a.total ? b : a));
+  const chosen = new Map<string, Map<string, bigint>>();
+  charges.forEach((charge, index) => {
+    const promotion = won.payers[index] ?? null;
+    if (promotion === null) return;
+    const perCharge = chosen.get(promotion.id) ?? new Map<string, bigint>();
+    perCharge.set(charge.id, amountOf(promotion, charge));
+    chosen.set(promotion.id, perCharge);
+  });
+  return chosen;
+}
+
 function applyShippingLayer(
   state: State,
   lines: readonly CartLine[],
@@ -564,19 +665,12 @@ function applyShippingLayer(
         : promotion.reward.amount;
     return min(wanted, charge.amount);
   };
-  const chosen = new Map<string, Map<string, bigint>>();
-  for (const charge of charges) {
-    let best: { amount: bigint; promotion: CalculationPromotion } | null = null;
-    for (const promotion of promotions) {
-      const amount = amountOf(promotion, charge);
-      if (amount > 0n && better(amount, promotion, best)) best = { amount, promotion };
-    }
-    if (best !== null) {
-      const perCharge = chosen.get(best.promotion.id) ?? new Map<string, bigint>();
-      perCharge.set(charge.id, best.amount);
-      chosen.set(best.promotion.id, perCharge);
-    }
-  }
+  const chosen = choosePayers(
+    charges,
+    promotions,
+    amountOf,
+    new Map(promotions.map((promotion) => [promotion.id, limitOf(promotion, state, true)])),
+  );
   for (const promotion of [...promotions].sort(byFundingThenId)) {
     const perCharge = chosen.get(promotion.id);
     if (perCharge === undefined) continue;

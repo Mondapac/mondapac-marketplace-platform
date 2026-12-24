@@ -511,6 +511,13 @@ total covers what is left); the cancel reason `discount-changed`. Existing rows 
   label for reports: it changes no amount, is not part of the redemption's comparison, and no API answers it yet.
   Free delivery of a membership adds its value to `FREE_DELIVERY_REASONS`, ordering's `FreeDeliveryReason` and the CHECK.
   A report names `offer` "offer or code", since it covers both.
+- **Which promotion pays for a delivery** (2026-12-24, FE-20261224-free-delivery-capped-offer-tie): one per
+  delivery, chosen so that the order's deliveries together cost the buyer the least AFTER every offer's cap,
+  per-order limit and budget (`choosePayers` in the engine). Before, offers were compared before their limits, so an
+  offer capped at 5.00 could take the place of free delivery on an 8.00 delivery and the buyer paid 3.00. A limit
+  holds for the whole order, so the deliveries of several sellers are decided together. On a tie an offer whose
+  limit binds in this order loses, so it keeps its budget; other ties go by funding, then id. The stored reason
+  follows the promotion that pays.
 - **Redeem** runs after the order is stored, up to 3 times on `conflict.retry`. Any other failure cancels the
   order with `discount-changed` (stock released, `OrderCancelled` emitted): a changed quote or a released order
   re-prices and answers `ordering.price-changed` with the new total; nothing is charged.
