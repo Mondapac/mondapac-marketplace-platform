@@ -2796,6 +2796,7 @@
           "admin": " by an admin",
           "seed": " by seed"
         },
+        "seed-note": "Added from an official list of bodies recognised for export. Being on that list doesn't approve an issuer here, so get an expert's approval before you activate it.",
         "name-note": "Customers see this name on badges. Check it before activating: an active issuer can't be renamed.",
         "reactivation-waiting": "A reactivation is waiting for a second admin.",
         "view-only": "Your role can't change issuers.",
