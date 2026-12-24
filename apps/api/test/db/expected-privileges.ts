@@ -1159,12 +1159,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'buyer_paid_amount',
         'cost_amount',
         'cost_status',
+        'courier_estimate_amount',
         'courier_price_amount',
         'credited_by_mistake_amount',
         'delivery_state',
         'discount_amount',
+        'disputed_amount',
+        'disputed_charges',
         'fees_amount',
         'free_delivery_reason',
+        'invoice_other_amount',
         'margin_amount',
         'price_amount',
         'quote_amount',
@@ -1173,6 +1177,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'refunded_amount',
         'result_amount',
         'stage',
+      ],
+    },
+    // Delivery cost report, PR 3.3: an invoice's identity is written once; its open charges and how
+    // far its deliveries were read again change.
+    'reporting.courier_invoices': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'read_at',
+        'sync_after',
+        'sync_failed_facts',
+        'sync_finished_at',
+        'sync_requested_at',
+        'unplaced_amount',
+        'unplaced_charges',
       ],
     },
     // Dashboards v2, phase 2: a seller's own monthly goal, changed in place, never deleted.

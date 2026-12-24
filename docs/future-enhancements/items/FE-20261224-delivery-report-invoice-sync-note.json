@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-delivery-report-invoice-sync-note",
+  "area": "orders",
+  "title": "Say in the delivery cost report that an invoice is still being counted",
+  "desc": "After Confirm or Void the report follows within a minute or two, while a job reads the deliveries on the invoice again. A line in the report could say so while reporting.courier_invoices has a row with no sync_finished_at.",
+  "src": "Delivery cost report PR 3.3 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-24",
+  "trig": "An admin is confused by figures that change just after Confirm, or invoices grow past some thousand lines",
+  "prio": "پایین",
+  "status": "موکول"
+}

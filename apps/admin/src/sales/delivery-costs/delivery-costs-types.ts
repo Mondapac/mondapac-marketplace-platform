@@ -39,7 +39,10 @@ export type Fleet = (typeof FLEETS)[number];
 /** Asks for the rows without the value: an unknown courier or state, a discount without a reason. */
 export const NOT_RECORDED = 'not-recorded';
 export const FREE_DELIVERY = ['threshold', 'offer', 'both', NOT_RECORDED] as const;
+/** `known` is confirmed or estimate: the deliveries in the amounts of the report. */
 export const COST_STATUSES = [
+  'known',
+  'confirmed',
   'estimate',
   'waiting',
   'unknown',
@@ -80,7 +83,7 @@ export const ROW_ACTIONS = ['view-order'] as const;
 
 /** What the platform paid for one delivery. */
 export interface DeliveryCosts {
-  /** Only `estimate` has a courier cost and a result. */
+  /** Only `confirmed` and `estimate` have a courier cost and a result. */
   readonly status: string;
   /** The booked courier, else the quoted one. */
   readonly courier: string | null;
@@ -95,7 +98,11 @@ export interface DeliveryCosts {
   } | null;
   readonly fees: Money;
   readonly creditedByMistake: Money;
-  /** Null: not known, never zero. */
+  /** The price that counts: billed on a confirmed courier invoice, else the estimate. */
+  readonly courierPrice: Money | null;
+  /** Adjustments and a replaced courier on confirmed invoices; negative is money back. */
+  readonly otherInvoiceCharges: Money;
+  /** The price, the fees and the other charges. Null: not known, never zero. */
   readonly courierCost: Money | null;
   /** Buyer paid less the courier's cost; below zero for a loss. */
   readonly result: Money | null;

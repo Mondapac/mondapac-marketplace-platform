@@ -155,11 +155,12 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
     included: a gross margin before tax, not a profit.
   - Courier price = the booked price of a fallback (also when cheaper), else the quote; 0 when the
     courier was cancelled and the part is closed, so its fees are the cost.
-- **`cost_status`**: `estimate` (the only one with a cost and a result), `unknown` (a fallback price
+- **`cost_status`**: `estimate` (has a cost and a result), `unknown` (a fallback price
   nobody could read, or a fleet that never answered a booking or a cancel), `waiting` (no courier
   yet, or the last one cancelled on an open part), `not-counted` (closed before a courier was booked,
   also with only a partial refund: there was no delivery), `not-recorded` (older than quotes).
-  Without a cost the three figures are NULL, never 0. `confirmed` comes with the invoices (PR 3.3).
+  Without a cost the figures are NULL, never 0. Since PR 3.3 also `confirmed`, with a cost and a
+  result too (see "The confirmed cost" below).
 - Two points where this is more exact than the list: shipping's live booking wins over ordering's
   note of a problem (a rebooked order has a courier again), and it proves a booking ordering failed
   to note.
@@ -203,12 +204,12 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   per Market day, the bridge, the breakdowns (courier, state, method, the ten stores with the highest
   cost and the others together), free delivery by reason and the ten biggest losses. Amounts are
   strings of minor units, GST included.
-- **Only `estimate` rows are in an amount.** The others are counted in `notInResult` (`waiting`,
+- **Only `confirmed` and `estimate` rows are in an amount.** The others are counted in `notInResult` (`waiting`,
   `unknown`, `notRecorded`, `notCounted`), never as zero.
 - **The bridge** adds up to the result exactly; a zero row is left out: `margin` (price - quote),
   `free-delivery`, `refunded`, `courier-changed` (booked price against the quote), `courier-cancelled`
   (the quote of a booked courier that was cancelled: a gain that offsets the refund), `courier-fees`,
-  `credited-to-stores`. PR 3.3 adds the invoice difference.
+  `credited-to-stores`. PR 3.3 adds `invoice-difference`.
 - **Courier** of a row: the fleet booked last, else the quoted one. `key: null` = not known.
 - **Loss reasons**: what took money off, the largest amount first; `price-below-quote` when the buyer's
   price did not cover the quote.
@@ -280,8 +281,7 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - **The chart** is `LineAreaChart` with `compareAs="measure"`: two measures of the same days, the gap
   shaded, "View as table" for the same figures.
 - **A code the panel does not know** (a new bridge row, courier or loss reason) shows as "Other" or as
-  the code, so the rows still add up. PR 3.3 adds the words of the invoice difference
-  (`delivery-costs.report.bridge.row`).
+  the code, so the rows still add up.
 - **Export** downloads the breakdown chosen on the page, or one row for each day.
 - **While the backfill runs** a note names the first complete day, and only when the shown days or the
   ones compared with start before it.
@@ -292,8 +292,7 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   costs key only "View deliveries" is a link, to the same days. "Other stores" and a code the panel
   does not know have no filter, so no link.
 - **`IN_RESULT`** (`report-href.ts`) is the filter of the rows that are in the amounts, today
-  `costStatus=estimate`. When `confirmed` joins the amounts (PR 3.3), the links must ask for both,
-  else they open fewer rows than the figure counts.
+  `costStatus=known`: confirmed or an estimate, the rows in the amounts.
 
 ### Delivery cost report: the Deliveries tab (PR 2.4)
 
@@ -311,6 +310,51 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   and a saved choice of columns shows Result where it had Net.
 - **A link is only a start** (`list-link.ts`): what the admin changes leaves the address, so a reload
   does not bring it back. `period`, `from` and `to` are the report's and stay for the way back.
+
+### Delivery cost report: the confirmed cost (PR 3.3)
+
+- **What a confirmed courier invoice changes.** Shipping's `deliveryReportCosts` answers `invoiced`
+  for a delivery: the trip billed by its last courier (`price`), whether that courier billed a cancel
+  (`cancelBilled`), the other counted charges (`other`: adjustments, money given back, the trip of a
+  courier that was replaced) and the charges in dispute. Only lines with `counts = true` are a cost;
+  how they add up is `courier-invoice-cost.ts` in shipping.
+- **Fees are never added twice.** `fees` is what the fleet reported (`fleet_fees`) until a confirmed
+  invoice counts a charge of the same fleet and reason (waiting, return, cancel, other); then it is
+  the billed amount. A disputed charge replaces nothing. The match is by seller order, fleet and
+  reason, because a reported fee does not name its booking (FE-20261224-fleet-fee-booking).
+- **`confirmed`**: the trip is billed, or the courier is gone, the part is closed and its cancel is
+  billed. The billed price replaces the estimate, also where the cost was `unknown`. Other charges
+  are added to an estimate too, which stays an estimate until the trip is billed. `waiting`,
+  `not-counted` and `not-recorded` do not change.
+- **Columns**: `courier_estimate_amount` (what was expected, kept so the difference can be shown),
+  `courier_price_amount` (what counts), `invoice_other_amount` (signed), `disputed_charges` and
+  `disputed_amount` (any status). `cost = courier_price + fees + invoice_other`.
+- **Report**: `courier-changed` now compares the quote with the estimate, and the new row and loss
+  reason `invoice-difference` holds the billed price against the estimate and the other charges; a
+  billed fee is in `courier-fees`. `totals` has `confirmedDeliveries`, `estimatedDeliveries` and
+  `otherInvoiceCharges`; the export has the same columns and two for what is billed, not counted.
+- **Billed, not counted** (`billedNotCounted`): charges in dispute, left out of every amount. One for
+  a delivery counts on the day that order was paid. One for a delivery the platform does not know
+  counts on the day of its invoice (`reporting.courier_invoices.unplaced_*`); the export by store
+  gives those a row of their own, "No known delivery". A charge that was closed is in neither.
+- **Worker**: `reporting.record-courier-invoice` takes shipping's three invoice events (confirmed,
+  voided, dispute settled), records the invoice and asks for its deliveries. An invoice can bill
+  thousands of deliveries, more than a handler's 20 s, so the job `reporting.sync-courier-invoices`
+  (every minute and at worker start, 20 pages of 100 or 60 s a run) reads them again page by page
+  with a cursor on the invoice row. A later event starts the invoice again; a run that was already
+  going cannot move the new cursor. An invoice that fails is passed over until the next run, so it
+  never holds the others up. So the figures follow a Confirm or a Void within a minute or two
+  (FE-20261224-delivery-report-invoice-sync-note).
+- No charge can fall between the two: a line names a booking and its seller order, or neither (the
+  CHECK `courier_invoice_lines_booking_check` in shipping), and one with neither never counts.
+- **Void** returns each delivery to its estimate: the same read, with no charge left.
+- **Reconcile**: shipping's change list also names the deliveries of invoices confirmed, voided or
+  settled in the seven days, and the invoices themselves are recorded again.
+- **Deliveries list**: the filters `costStatus=confirmed` and `known` (confirmed or estimate), and each row and the file show how a cost is
+  made up: `courierPrice` + `fees` + `otherInvoiceCharges` = `courierCost`.
+- **Report tab**: the note at the top says how many costs are confirmed and how many are estimates,
+  and the bridge card names the charges in dispute under the result ("Billed, not counted"). With no
+  delivery in the result, the note names them.
 
 ## Event worker and nightly reconcile (PR 10b)
 
@@ -382,7 +426,6 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - Follow-up (Hassan, PR 12 L3): `isFactRefusal` treats any `RangeError` or `TypeError` as a
   refusal; a reporting-owned refusal error class would keep a future programming error from being
   passed over (FE register, «خطای ردّ ویژهٔ reporting»).
-
 
 ## Delivery method and state (dashboards v2, phase 1, PR 3)
 
@@ -783,7 +826,6 @@ new/returning card, phase 2 cards PR):
   5,000 checkouts a day (FE-20261125-reporting-funnel-checkouts-paging), the tenant in the key and
   the reads (FE-20261125-reporting-funnel-tenant-scope), and the product owner's check that the
   privacy policy covers aggregate statistics (FE-20261125-legal-privacy-policy-aggregate-statistics).
-
 
 ### Reviews card (dashboards v2, phase 2)
 

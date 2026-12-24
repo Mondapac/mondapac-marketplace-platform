@@ -27,7 +27,9 @@ export const OPTIONAL_COLUMNS = [
   'margin',
   'fallback',
   'absorbed',
+  'courier-price',
   'fees',
+  'other-invoice-charges',
   'credited-by-mistake',
   'seller-order',
 ] as const;
@@ -55,7 +57,9 @@ export const MONEY_COLUMNS: readonly OptionalColumn[] = [
   'fleet-price',
   'margin',
   'absorbed',
+  'courier-price',
   'fees',
+  'other-invoice-charges',
   'credited-by-mistake',
 ];
 
@@ -76,6 +80,8 @@ const EXPORT_IDS: Readonly<Partial<Record<OptionalColumn, string>>> = {
   'free-delivery-reason': 'freeDeliveryReason',
   'buyer-paid': 'buyerPaid',
   'courier-cost': 'courierCost',
+  'courier-price': 'courierPrice',
+  'other-invoice-charges': 'otherInvoiceCharges',
   'fleet-price': 'fleetPrice',
   'credited-by-mistake': 'creditedByMistake',
   'seller-order': 'sellerOrderId',
@@ -100,6 +106,8 @@ export const COST_COLUMNS: readonly OptionalColumn[] = [
   'margin',
   'fallback',
   'absorbed',
+  'courier-price',
   'fees',
+  'other-invoice-charges',
   'credited-by-mistake',
 ];

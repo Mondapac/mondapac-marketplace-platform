@@ -260,17 +260,26 @@ model ReportingDeliveryCost {
   marginAmount            BigInt?  @map("margin_amount")
   /// The booked price of a fallback fleet; null without a fallback, or when it could not be read.
   bookedPriceAmount       BigInt?  @map("booked_price_amount")
-  /// The courier's price that counts: the booked price, else the quote, 0 when the courier was
-  /// cancelled. Null unless the cost is told.
+  /// The courier's price expected before its invoice: the booked price, else the quote, 0 when the
+  /// courier was cancelled. Null unless the cost is told.
+  courierEstimateAmount   BigInt?  @map("courier_estimate_amount")
+  /// The courier's price that counts: what a confirmed invoice billed for the trip, else the
+  /// estimate. Null unless the cost is told.
   courierPriceAmount      BigInt?  @map("courier_price_amount")
-  /// The fees fleets reported.
+  /// The courier fees, each once: as fleets reported them, or as a confirmed invoice billed them.
   feesAmount              BigInt   @map("fees_amount")
+  /// The other counted charges of confirmed invoices (adjustments, the trip of a replaced courier);
+  /// below zero for money the fleet gave back.
+  invoiceOtherAmount      BigInt   @default(0) @map("invoice_other_amount")
+  /// The charges of confirmed invoices that are in dispute: billed, and in no cost.
+  disputedCharges         Int      @default(0) @map("disputed_charges")
+  disputedAmount          BigInt   @default(0) @map("disputed_amount")
   /// Delivery money the seller ledger credited to the store by mistake and still holds.
   creditedByMistakeAmount BigInt   @map("credited_by_mistake_amount")
-  /// estimate | unknown | waiting | not-counted | not-recorded (CHECK). Only an estimate has a
-  /// courier price, a cost and a result.
+  /// confirmed | estimate | unknown | waiting | not-counted | not-recorded (CHECK). Only the first
+  /// two have a courier price, a cost and a result.
   costStatus              String   @map("cost_status") @db.VarChar(16)
-  /// courier price + fees (CHECK).
+  /// courier price + fees + other invoice charges (CHECK).
   costAmount              BigInt?  @map("cost_amount")
   /// buyer paid - cost - credited by mistake (CHECK): negative when the platform lost money.
   resultAmount            BigInt?  @map("result_amount")
@@ -283,6 +292,37 @@ model ReportingDeliveryCost {
   @@index([marketId, sellerId, paidDay])
   @@index([marketId, orderId])
   @@map("delivery_costs")
+  @@schema("reporting")
+}
+
+/// A courier invoice that was confirmed (delivery cost report, PR 3.3), as shipping's reporting facade
+/// reports it: its charges in dispute that belong to no known delivery, on the invoice's own day, and
+/// how far the deliveries on it were read again since its last event. A voided invoice stays, with no
+/// charge. No invoice number, reference or line.
+model ReportingCourierInvoice {
+  marketId         String    @map("market_id") @db.VarChar(8)
+  tenantId         String    @map("tenant_id")
+  /// Shipping's id (plain, no foreign key across schemas).
+  invoiceId        String    @map("invoice_id") @db.Uuid
+  fleet            String    @db.VarChar(32)
+  currency         String    @db.Char(3)
+  issuedOn         DateTime  @map("issued_on") @db.Date
+  /// Minor units of `currency`, tax included.
+  unplacedCharges  Int       @map("unplaced_charges")
+  unplacedAmount   BigInt    @map("unplaced_amount")
+  /// When the read behind the figures began; a write with an earlier one is left out.
+  readAt           DateTime  @map("read_at") @db.Timestamptz(6)
+  /// The last event that asked for its deliveries, the last seller order read since, the ones that
+  /// could not be written, and when the last one was read (null: still to do).
+  syncRequestedAt  DateTime  @map("sync_requested_at") @db.Timestamptz(6)
+  syncAfter        String?   @map("sync_after") @db.Uuid
+  syncFailedFacts  Int       @map("sync_failed_facts")
+  syncFinishedAt   DateTime? @map("sync_finished_at") @db.Timestamptz(6)
+  recordedAt       DateTime  @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, invoiceId])
+  @@index([marketId, issuedOn])
+  @@map("courier_invoices")
   @@schema("reporting")
 }
 

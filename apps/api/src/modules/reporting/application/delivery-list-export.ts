@@ -121,6 +121,8 @@ const COLUMNS = {
     'Credited to the store by mistake',
     (row) => row.costs?.creditedByMistake,
   ),
+  courierPrice: money('Courier price', (row) => row.costs?.courierPrice),
+  otherInvoiceCharges: money('Other invoice charges', (row) => row.costs?.otherInvoiceCharges),
   courierCost: money('Courier cost', (row) => row.costs?.courierCost),
   costStatus: text('Cost status', (row) => row.costs?.status),
   result: money('Result (buyer paid less courier cost)', (row) => row.costs?.result),

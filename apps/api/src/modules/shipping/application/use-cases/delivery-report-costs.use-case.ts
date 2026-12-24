@@ -6,8 +6,17 @@ import {
   type DeliveryReportCosts,
   type ShippingReportingFailure,
 } from '../../contracts/shipping-reporting.facade';
+import { courierFeesOf, invoicedDeliveryOf } from '../../domain/courier-invoice-cost';
+import type { CourierInvoiceReportReader } from '../ports/courier-invoice-report.reader';
 import { reportIdsOf } from '../report-ids';
 import type { ShippingDependencies } from '../shipping-dependencies';
+
+export interface DeliveryReportCostsDependencies extends Pick<
+  ShippingDependencies,
+  'unitOfWork' | 'bookings' | 'ledger'
+> {
+  readonly invoiceReports: CourierInvoiceReportReader;
+}
 
 interface Input {
   readonly sellerOrderIds: unknown;
@@ -16,9 +25,10 @@ interface Input {
 type Answer = ReadonlyMap<Id<'SellerOrder'>, DeliveryReportCosts>;
 
 /**
- * `shipping.delivery-report-costs`: the live courier booking, the fallback booking's price and the
- * fleet fees of some seller orders, for reporting's delivery cost report. Rule `system`. Fleets,
- * progress and money only; the request is checked whole before any read.
+ * `shipping.delivery-report-costs`: the live courier booking, the fallback booking's price, the
+ * fleet fees and what confirmed courier invoices billed, of some seller orders, for reporting's
+ * delivery cost report. Rule `system`. Fleets, progress and money only; the request is checked whole
+ * before any read.
  */
 export class DeliveryReportCostsQuery extends UseCase<Input, Answer, ShippingReportingFailure> {
   static override readonly access: AccessDeclaration = {
@@ -28,7 +38,7 @@ export class DeliveryReportCostsQuery extends UseCase<Input, Answer, ShippingRep
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: Pick<ShippingDependencies, 'unitOfWork' | 'bookings' | 'ledger'>,
+    private readonly deps: DeliveryReportCostsDependencies,
   ) {
     super(gate);
   }
@@ -44,17 +54,20 @@ export class DeliveryReportCostsQuery extends UseCase<Input, Answer, ShippingRep
     const read = await this.deps.unitOfWork.run<Answer, ShippingReportingFailure>(
       market,
       async () => {
-        const [bookings, { fallbacks, fees }] = await Promise.all([
+        const [bookings, { fallbacks, feesByReason }, charges] = await Promise.all([
           this.deps.bookings.progressOfSellerOrders(market, ids),
           this.deps.ledger.costsOf(market, ids),
+          this.deps.invoiceReports.chargesOf(market, ids),
         ]);
         const bookingOf = new Map(bookings.map((row) => [row.sellerOrderId, row] as const));
         const costs = new Map<Id<'SellerOrder'>, DeliveryReportCosts>();
         for (const id of ids) {
           const booking = bookingOf.get(id);
           const fallback = fallbacks.get(id);
-          const feesPaid = fees.get(id) ?? null;
-          if (booking === undefined && fallback === undefined && feesPaid === null) continue;
+          const billed = charges.get(id) ?? [];
+          const feesPaid = courierFeesOf(feesByReason.get(id) ?? [], billed);
+          const invoiced = invoicedDeliveryOf(billed);
+          if (!booking && !fallback && feesPaid === null && invoiced === null) continue;
           costs.set(id, {
             booking:
               booking === undefined ? null : { fleet: booking.fleet, progress: booking.progress },
@@ -65,6 +78,7 @@ export class DeliveryReportCostsQuery extends UseCase<Input, Answer, ShippingRep
                 ? null
                 : { fleet: fallback.bookedFleet, price: fallback.bookedPrice },
             fees: feesPaid,
+            invoiced,
           });
         }
         return ok(costs);

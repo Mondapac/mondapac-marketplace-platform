@@ -5,7 +5,11 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { DeliveryCostsList } from '../../src/sales/delivery-costs/delivery-costs-list.tsx';
 import { linkOf } from '../../src/sales/delivery-costs/list-link.ts';
-import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
+import {
+  EMPTY_REPORT,
+  INVOICED_REPORT,
+  REPORT,
+} from '../../src/sales/delivery-costs/report/report.fixture.ts';
 import { AddInvoice } from '../../src/sales/delivery-costs/invoices/add-invoice.tsx';
 import { InvoiceCheck } from '../../src/sales/delivery-costs/invoices/invoice-check.tsx';
 import {
@@ -59,12 +63,15 @@ const costs = (n: number, over: Record<string, unknown>) => ({
   fallback: null,
   fees: money('0'),
   creditedByMistake: money('0'),
+  courierPrice: money('900'),
+  otherInvoiceCharges: money('0'),
   courierCost: money('900'),
   result: money('255'),
   wentOverCap: false,
   ...over,
 });
-const none = (n: number, status: string) => costs(n, { status, courierCost: null, result: null });
+const none = (n: number, status: string) =>
+  costs(n, { status, courierPrice: null, courierCost: null, result: null });
 const over = (n: number, booked: string, fees: string, cost: string, result: string) =>
   delivery(n, {
     costOverCap: true,
@@ -73,6 +80,7 @@ const over = (n: number, booked: string, fees: string, cost: string, result: str
       courier: FLEETS[(n + 1) % 4],
       fallback: { fleet: FLEETS[(n + 1) % 4], price: money(booked), absorbed: money('600') },
       fees: money(fees),
+      courierPrice: money(booked),
       courierCost: money(cost),
       result: money(result),
       wentOverCap: true,
@@ -100,7 +108,7 @@ const BY_TAB: Record<string, Record<string, unknown>[]> = {
       stage: 'delivered',
       refunded: money('300'),
       buyerPaid: money('855'),
-      costs: costs(6, { result: money('-45') }),
+      costs: costs(6, { status: 'confirmed', result: money('-45') }),
     }),
     delivery(7, {
       stage: 'delivered',
@@ -228,6 +236,7 @@ const report = params.get('report');
 const REPORTS: Record<string, ReportSource> = {
   full: { kind: 'ok', value: REPORT },
   empty: { kind: 'ok', value: EMPTY_REPORT },
+  invoiced: { kind: 'ok', value: INVOICED_REPORT },
   adding: {
     kind: 'ok',
     value: { ...REPORT, history: { finished: false, completeFrom: '2026-12-01' } },

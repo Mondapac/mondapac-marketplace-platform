@@ -34,7 +34,8 @@ export interface DeliveryCostSources {
   ): Promise<Result<readonly DeliveryCostSource[], SourceUnavailable>>;
   /**
    * The seller orders that changed in the window on one owner's side: `orders` (paid, accepted,
-   * ready, booked, shipped, delivered, cancelled), `couriers` (a booking, a fallback, a fleet fee)
+   * ready, booked, shipped, delivered, cancelled), `couriers` (a booking, a fallback, a fleet fee, a
+   * confirmed courier invoice)
    * or `refunds` (a refund succeeded). A page may name one seller order twice (`refunds`).
    */
   changed(

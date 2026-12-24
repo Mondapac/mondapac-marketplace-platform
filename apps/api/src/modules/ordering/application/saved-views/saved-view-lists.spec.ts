@@ -183,6 +183,7 @@ describe('the admin Sales lists that keep saved filters', () => {
       expect(parse({ v: 1, filters: { state: 'not-recorded', courier: 'not-recorded' } }).ok).toBe(
         true,
       );
+      expect(parse({ v: 1, filters: { costStatus: 'confirmed' } }).ok).toBe(true);
       // A range of days is not kept with the filter.
       expect(parse({ v: 1, filters: { from: '2026-12-01' } })).toEqual(
         refused('payload.filters.from', 'unknown'),

@@ -43,7 +43,8 @@ export const DELIVERY_COST_SUBSCRIBERS = {
  * cancelled or moved on: ordering has no event for the first three. A refusal throws, so the
  * delivery of the event is retried and, after its last attempt, dead-lettered with an alert.
  *
- * A fleet fee has no event yet: the nightly reconcile reads it.
+ * A fleet fee has no event yet: the nightly reconcile reads it. A courier invoice has its own
+ * subscriptions (`courier-invoices.subscriptions.ts`).
  */
 export function deliveryCostsSubscriptions(record: RecordDeliveryCosts): RegisteredSubscription[] {
   const run = async (

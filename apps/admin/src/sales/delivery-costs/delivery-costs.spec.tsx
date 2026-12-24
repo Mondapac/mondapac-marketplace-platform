@@ -45,13 +45,16 @@ const costs = (over: Partial<DeliveryCosts> = {}): DeliveryCosts => ({
   fallback: { fleet: 'uber_direct', price: money('1400'), absorbed: money('500') },
   fees: money('0'),
   creditedByMistake: money('0'),
+  courierPrice: money('1400'),
+  otherInvoiceCharges: money('0'),
   courierCost: money('1400'),
   result: money('-245'),
   wentOverCap: true,
   ...over,
 });
 /** A row whose courier cost is not known, for the reason `status`. */
-const noCost = (status: string) => costs({ status, courierCost: null, result: null });
+const noCost = (status: string) =>
+  costs({ status, courierPrice: null, courierCost: null, result: null });
 const row = (over: Partial<DeliveryCostRow> = {}): DeliveryCostRow => ({
   sellerOrderId: '0190a000-0000-7000-8000-0000000000d1',
   orderId: '0190a000-0000-7000-8000-000000000001',
@@ -227,7 +230,9 @@ describe('Delivery costs columns', () => {
       'margin',
       'fallback',
       'absorbed',
+      'courierPrice',
       'fees',
+      'otherInvoiceCharges',
       'creditedByMistake',
       'sellerOrderId',
     ]);
@@ -291,6 +296,14 @@ describe('Delivery costs list', () => {
     ]);
     for (const text of ['Uber Direct', '$16.50', '$4.95', 'None', '$11.55', '$14.00', 'Estimate'])
       expect(screen.getAllByText(text).length, text).toBeGreaterThan(0);
+  });
+
+  it('says a cost is confirmed by the invoice, not an estimate', async () => {
+    serve(() => pageOf([row({ costs: costs({ status: 'confirmed' }) })]));
+    mount();
+    await screen.findByText('Cedar Lane Halal Meats');
+    expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Estimate')).toBeNull();
   });
 
   it('flags a Cost over cap row in its stage cell', async () => {

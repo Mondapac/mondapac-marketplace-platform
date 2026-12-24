@@ -67,12 +67,16 @@ export {
 export {
   MAX_REPORT_DELIVERIES,
   MAX_REPORT_DELIVERY_CHANGES,
+  MAX_REPORT_INVOICES,
   MAX_REPORT_REGIONS,
   SHIPPING_REPORTING_FACADE,
+  type CourierInvoiceReport,
+  type CourierInvoicesPage,
   type DeliveryRegions,
   type DeliveryChangesPage,
   type DeliveryChangesWindow,
   type DeliveryReportCosts,
+  type InvoicedDelivery,
   type ShippingReportingFacade,
   type ShippingReportingFailure,
 } from './shipping-reporting.facade';

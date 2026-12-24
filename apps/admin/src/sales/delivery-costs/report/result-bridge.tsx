@@ -17,10 +17,13 @@ export function ResultBridge({
   label,
   items,
   total,
+  note = null,
 }: {
   readonly label: string;
   readonly items: readonly BridgeItem[];
   readonly total: { readonly label: string; readonly display: string };
+  /** What is left out of the result, under it. */
+  readonly note?: string | null;
 }) {
   const values = items.map((item) => item.value).filter(Number.isFinite);
   const cost = Math.max(0, ...values.map((value) => -value));
@@ -68,6 +71,7 @@ export function ResultBridge({
         <span>{total.label}</span>
         <span className="tabular-nums">{total.display}</span>
       </p>
+      {note === null ? null : <p className="text-xs text-fg-muted">{note}</p>}
     </div>
   );
 }

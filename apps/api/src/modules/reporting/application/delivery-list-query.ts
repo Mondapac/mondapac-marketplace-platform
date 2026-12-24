@@ -1,8 +1,8 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import { MAX_PAGED_ROWS } from '../../../platform/list-query';
-import { DELIVERY_COST_STATUSES } from '../domain/delivery-cost';
 import {
+  COST_STATUS_FILTERS,
   DELIVERY_LIST_METHODS,
   DELIVERY_SORT_KEYS,
   DELIVERY_TABS,
@@ -161,7 +161,7 @@ export function parseDeliverySelection(
       courier: fields.matching('courier', FLEET),
       state: fields.matching('state', STATE),
       freeDelivery: fields.oneOf('freeDelivery', FREE_DELIVERY_FILTERS),
-      costStatus: fields.oneOf('costStatus', DELIVERY_COST_STATUSES),
+      costStatus: fields.oneOf('costStatus', COST_STATUS_FILTERS),
       sellerId: fields.read('sellerId', 'format', (value): Id<'Seller'> | null => {
         const parsed = typeof value === 'string' ? parseId<'Seller'>(value) : null;
         return parsed !== null && parsed.ok ? parsed.value : null;

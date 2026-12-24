@@ -56,6 +56,7 @@ const FREE: DeliveryFigures = {
   price: 2400n,
   freeDelivery: 2400n,
   quoted: 2000n,
+  courierEstimate: 2000n,
   courierPrice: 2000n,
   courierCost: 2000n,
   result: -2000n,
@@ -89,8 +90,13 @@ describe.each(TEST_MARKETS)('the delivery cost report over HTTP in market %s', (
   const currency = CURRENCY[code] as string;
 
   const groups = <K>(key: K) => [
-    { key, status: 'estimate' as const, figures: FREE },
-    { key, status: 'waiting' as const, figures: { ...NO_FIGURES, deliveries: 1, price: 777n } },
+    { key, status: 'confirmed' as const, figures: FREE, disputed: { charges: 1, amount: 300n } },
+    {
+      key,
+      status: 'waiting' as const,
+      figures: { ...NO_FIGURES, deliveries: 1, price: 777n },
+      disputed: { charges: 0, amount: 0n },
+    },
   ];
   const seen = <T>(scope: DeliveryScope, answer: T): Promise<T> => {
     reads.push(scope);
@@ -113,6 +119,14 @@ describe.each(TEST_MARKETS)('the delivery cost report over HTTP in market %s', (
     freeDelivery: (_m, scope) =>
       seen(scope, [{ reason: 'threshold' as const, deliveries: 2, amount: 2400n }]),
     cancelledQuotes: (_m, scope) => seen(scope, 0n),
+    unplacedCharges: (_m, scope) =>
+      seen(scope, [
+        {
+          issuedOn: '2026-11-23' as MarketDay,
+          fleet: 'zoom2u',
+          billed: { charges: 2, amount: 700n },
+        },
+      ]),
     biggestLosses: (_m, scope) =>
       seen(scope, [
         {
@@ -125,8 +139,10 @@ describe.each(TEST_MARKETS)('the delivery cost report over HTTP in market %s', (
           refunded: 0n,
           buyerPaid: 0n,
           quoted: 1000n,
+          courierEstimate: 1000n,
           courierPrice: 1000n,
           fees: 0n,
+          invoiceOther: 0n,
           courierCost: 1000n,
           creditedByMistake: 0n,
           result: -1000n,
@@ -274,7 +290,16 @@ describe.each(TEST_MARKETS)('the delivery cost report over HTTP in market %s', (
     expect(reply.body).toMatchObject({
       currency,
       period: { id: '30d', current: { from: '2026-10-26', to: '2026-11-24' }, days: 30 },
-      totals: { deliveries: 2, result: '-2000', freeDeliveries: 2, averageCost: '1000' },
+      totals: {
+        deliveries: 2,
+        confirmedDeliveries: 2,
+        estimatedDeliveries: 0,
+        otherInvoiceCharges: '0',
+        result: '-2000',
+        freeDeliveries: 2,
+        averageCost: '1000',
+      },
+      billedNotCounted: { charges: 3, amount: '1000' },
       previous: { deliveries: 0, averageCost: null },
       changes: { buyersPaid: { state: 'na' } },
       notInResult: { waiting: 1, unknown: 0, notRecorded: 0, notCounted: 0 },
@@ -352,14 +377,21 @@ describe.each(TEST_MARKETS)('the delivery cost report over HTTP in market %s', (
       'attachment; filename="delivery-costs-by-store-2026-11-01-2026-11-23.csv"',
     );
     const [header, ...lines] = reply.text.split('\r\n');
-    expect(header).toContain('Seller ID,Store,Currency,Deliveries,Delivery price (minor units)');
-    const amounts = `${currency},2,2400,2400,0,0,2000,0,2000,0,-2000,1,0,0,0`;
-    expect(lines).toEqual([`${STORE},'=1+1,${amounts}`, `${NAMELESS},,${amounts}`, '']);
+    expect(header).toContain(
+      'Seller ID,Store,Currency,Deliveries,Deliveries with a confirmed cost,Delivery price',
+    );
+    const amounts = `${currency},2,2,2400,2400,0,0,2000,0,0,2000,0,-2000,1,0,0,0,1,300`;
+    expect(lines).toEqual([
+      `${STORE},'=1+1,${amounts}`,
+      `${NAMELESS},,${amounts}`,
+      `,No known delivery,${currency},0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,700`,
+      '',
+    ]);
     expect(audit.rows).toMatchObject([
       {
         action: 'reporting.delivery-report.exported',
         targetId: 'delivery-costs',
-        after: { period: 'custom', days: 23, format: 'csv', rowCount: 2, breakdown: 'store' },
+        after: { period: 'custom', days: 23, format: 'csv', rowCount: 3, breakdown: 'store' },
       },
     ]);
     // The audit row names the range and the count, never a figure or a store.

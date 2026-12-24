@@ -300,7 +300,7 @@
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
         "funnel": "Signed-in shoppers with personalization on. Each step counts customer-days: each day counts distinct shoppers, and a shopper who comes back on another day counts again. Each step is the shoppers of the step before who went on. A step with fewer than 5 is hidden in each answer, and so is every step after it; it is never shown as 0. Today is counted tomorrow.",
         "reviews": "Reviews published in the last 30 days, whatever period the page shows, against the 30 days before. The average is of the stars given (1 to 5). Only counts: no text, author or product. A review hidden or removed later stops counting. Nothing is shown below 5 reviews.",
-        "delivery": "What buyers paid for courier delivery, after free delivery and refunds, minus what couriers cost. A negative result is a loss. Courier costs are estimates: the courier's quote, or the price booked when the courier changed, plus courier fees. Only deliveries with a known cost are in the amounts; store pickup is not included. Amounts include GST, so this is a gross margin before tax, not profit. A delivery belongs to the day its order was paid, so later refunds and courier changes alter past days.",
+        "delivery": "What buyers paid for courier delivery, after free delivery and refunds, minus what couriers cost. A negative result is a loss. Courier costs are what a confirmed courier invoice billed. Until then they are estimates: the courier's quote, or the price booked when the courier changed, plus courier fees. Only deliveries with a known cost are in the amounts; store pickup is not included. Amounts include GST, so this is a gross margin before tax, not profit. A delivery belongs to the day its order was paid, so later refunds and courier changes alter past days.",
         "carts": "Active carts with items, not turned into a paid order and untouched for 24 hours or more at the end of the latest counted day. A level on that day, not a total of the period. The value is about: items at the price when they were added or last changed.",
         "searches": "Texts shoppers searched that found nothing. Searches are counted on the days a text found nothing at least once, including that day's searches of it that did find something. A text is shown only on days at least 10 signed-in shoppers searched it. Texts are shown exactly as typed, folded to lower case.",
         "by-state": "Seller orders paid in the period, by the state of the delivery address; a pickup counts in the store's state. Cancelled orders are included. Orders placed before delivery states were kept are counted as not recorded, never folded into a state.",
@@ -26366,8 +26366,8 @@
     "not-available": "Unavailable",
     "not-available-title": "This value could not be read.",
     "not-recorded": "Not recorded",
-    "estimate": "Estimate",
     "estimate-title": "From the courier's quote, plus its fees.",
+    "confirmed-title": "Billed on a confirmed courier invoice.",
     "free-reason": {
       "threshold": "Order amount",
       "offer": "Code or offer",
@@ -26375,6 +26375,8 @@
       "not-recorded": "Not recorded"
     },
     "cost-status": {
+      "known": "Confirmed or estimate",
+      "confirmed": "Confirmed",
       "estimate": "Estimate",
       "waiting": "No courier yet",
       "unknown": "Unknown",
@@ -26477,7 +26479,9 @@
       "margin": "Margin",
       "fallback": "Fallback fleet",
       "absorbed": "Absorbed by platform",
+      "courier-price": "Courier price",
       "fees": "Courier fees",
+      "other-invoice-charges": "Other invoice charges",
       "credited-by-mistake": "Paid to store by mistake",
       "seller-order": "Seller order ID"
     },
@@ -26549,13 +26553,15 @@
       "loading": "Loading the delivery cost report",
       "range": "{from} to {to}",
       "scope": "{range} · Incl. GST",
+      "billed-not-counted": "Billed, not counted: {amount} in {count, plural, one {# disputed charge} other {# disputed charges}}.",
       "scope-daily": "{range} · Incl. GST, by payment day",
       "note": {
         "not-in-result": "Not in the result:",
         "waiting": "{count, number} waiting for a courier",
         "unknown": "{count, number} with an unknown cost",
         "not-recorded": "{count, number} from before courier prices were kept",
-        "estimates": "All courier costs are estimates from the courier's quote."
+        "estimates": "All courier costs are estimates from the courier's quote.",
+        "confirmed": "Courier costs: {confirmed, number} confirmed by courier invoice, {estimated, number} estimated from the courier's quote."
       },
       "history": {
         "title": "Older deliveries are still being added",
@@ -26575,7 +26581,7 @@
         },
         "courier-cost": {
           "label": "Courier cost",
-          "help": "The price of the courier that was booked, plus its fees. It is an estimate from the courier's quote.",
+          "help": "The price of the courier that was booked, plus its fees. It is an estimate from the courier's quote until a courier invoice confirms it.",
           "scope": "{amount} for each delivery"
         },
         "free-delivery": {
@@ -26616,6 +26622,7 @@
           "courier-changed": "Courier changed",
           "courier-cancelled": "Courier cancelled",
           "courier-fees": "Courier fees",
+          "invoice-difference": "Invoice differs from estimate",
           "credited-to-stores": "Paid to stores by mistake",
           "other": "Other"
         },
@@ -26639,6 +26646,10 @@
           },
           "courier-fees": {
             "any": "Waiting, return and cancel fees"
+          },
+          "invoice-difference": {
+            "cost": "Couriers billed more than the estimate",
+            "gain": "Couriers billed less than the estimate"
           },
           "credited-to-stores": {
             "any": "Delivery money paid to stores by mistake"
@@ -26707,6 +26718,7 @@
           "refunded": "Delivery refunded",
           "courier-changed": "Courier changed",
           "courier-fees": "Courier fees",
+          "invoice-difference": "Invoice differs from estimate",
           "credited-to-stores": "Paid to the store by mistake",
           "price-below-quote": "Price below the quote",
           "other": "Another reason"
@@ -30373,7 +30385,7 @@
               "The delivery result is what buyers paid less what couriers cost. Below zero, delivery cost Mondapac money.",
               "A delivery counts on the Market day its order was paid. A later refund, fee or courier change goes back to that day, so past days can change.",
               "Deliveries that wait for a courier or have an unknown cost are left out of every amount and counted at the top.",
-              "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote.",
+              "Amounts include GST, so the result is a gross margin before tax, not profit. Courier costs are estimates from the courier's quote until a courier invoice confirms them. Charges you dispute are shown as Billed, not counted.",
               "Select a number of deliveries, a free delivery reason or a day in the chart to see its deliveries. This needs access to delivery costs.",
               "The exported file has the period and the breakdown you see, or one row for each day."
             ],
