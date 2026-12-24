@@ -621,9 +621,7 @@ export async function acceptSellerOrderAsSeller(
     };
     const refused = (
       code:
-        | 'ordering.seller-order-refunded'
-        | 'ordering.fulfilment-conflict'
-        | 'access.unavailable',
+        'ordering.seller-order-refunded' | 'ordering.fulfilment-conflict' | 'access.unavailable',
     ) => {
       outcome = code;
       return err({ code } as const);

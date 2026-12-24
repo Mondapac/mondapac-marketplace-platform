@@ -64,7 +64,8 @@ export async function acceptanceByStoreHours(
   let hours: ReadonlyMap<Id<'Seller'>, StoreHoursAnswer> | null;
   const zones = new Map<string, string>();
   try {
-    hours = sellerIds.length === 0 ? new Map() : await deps.storeSchedules.hoursOf(context, sellerIds);
+    hours =
+      sellerIds.length === 0 ? new Map() : await deps.storeSchedules.hoursOf(context, sellerIds);
     if (hours === null) return 'unreadable';
     for (const sellerId of sellerIds) {
       const answer = hours.get(sellerId) ?? 'no-approved-seller';
@@ -170,10 +171,7 @@ function storedReadyDeadline(
   rules: AcceptanceRules,
 ): Temporal.Instant {
   return answer === 'no-approved-seller'
-    ? readyDeadlineOf(
-        { ...sellerOrder, acceptedAt, readyDeadlineAt: null },
-        rules.readyGraceHours,
-      )!
+    ? readyDeadlineOf({ ...sellerOrder, acceptedAt, readyDeadlineAt: null }, rules.readyGraceHours)!
     : readyDeadlineBy(answer, sellerOrder, acceptedAt, rules.readyGraceHours);
 }
 

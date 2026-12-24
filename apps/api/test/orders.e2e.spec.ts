@@ -1751,7 +1751,6 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         fulfilment: 'to-ship',
         acceptedAt: START,
         readyAt: null,
-        collectDeadlineAt: null,
         cancelledAt: null,
         deliveredAt: null,
         fleet: 'uber_direct',

@@ -1321,7 +1321,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         storeSchedules: StoreSchedules,
         clock: Clock,
       ) =>
-        new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, settings, zones, storeSchedules, clock }),
+        new SellerViewWaitingOrders(gate, {
+          unitOfWork,
+          orders,
+          policy,
+          settings,
+          zones,
+          storeSchedules,
+          clock,
+        }),
     },
     {
       provide: SellerViewCounterOrders,

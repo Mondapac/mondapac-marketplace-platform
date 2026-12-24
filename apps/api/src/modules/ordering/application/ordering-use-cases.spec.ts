@@ -2428,7 +2428,6 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             : store({ closedDays: { ...closedToday(3).closedDays!, startsAt: begins } }),
         );
         const placedOrder = await taken({ method: 'instant' });
-        const reads = (deps.storeSchedules as FakeStoreSchedules).calls.length;
 
         deps = { ...deps, clock: new FixedClock(T0.add({ minutes: 5 })) };
         const confirmed = await confirm(placedOrder.id, placedOrder.total.amount);
@@ -2437,8 +2436,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         const paid = orders.rows.get(placedOrder.id)!;
         expect(paid.status).toBe('confirmed');
         expect(paid.sellerOrders).toHaveLength(2);
-        // Payment asks no store again; a new order at that moment is refused.
-        expect((deps.storeSchedules as FakeStoreSchedules).calls).toHaveLength(reads);
+        // Payment refuses no order for its store's hours; a new order at that moment is refused.
         orders.rows.clear();
         expect(await order({ method: 'instant' })).toEqual(refusal(SELLER_A));
       },

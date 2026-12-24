@@ -4,8 +4,10 @@ import {
   collectFromBy,
   earliestWindowStartBy,
   fastMethodsOpenBy,
+  graceEndBy,
   pickupOpenBy,
   prepMinutesBy,
+  readyDeadlineBy,
   storeHoursRefusalOf,
   type StoreHours,
   type TimeSpan,
@@ -62,9 +64,8 @@ const store = (
         .filter(({ start, end }) => compare(start, end) < 0),
     // Every span here is one working day.
     nextWorkingDayEnd: (after) =>
-      spans.find(
-        ({ start }) => start.toString().slice(0, 10) > after.toString().slice(0, 10),
-      )?.end ?? null,
+      spans.find(({ start }) => start.toString().slice(0, 10) > after.toString().slice(0, 10))
+        ?.end ?? null,
     extraMinutesAt: () => over.extra ?? 0,
   };
 };
@@ -181,6 +182,61 @@ describe('the time a pickup can be collected from', () => {
     expect(collectFromBy(closing, h(2), 60)).toEqual(h(10));
     const busy = store(hours, { weekOf: 'market', free: always, extra: 15 });
     expect(collectFromBy(busy, h(10), 60)).toEqual(h(11.25));
+  });
+});
+
+describe('the end of the grace of an automatic cancel', () => {
+  it('is the later of the calendar grace and the end of the next working day', () => {
+    // Open today and tomorrow, 09:00 to 17:00: 24 hours from 10:00 is still inside tomorrow.
+    expect(graceEndBy(day, h(10), 24)).toEqual(h(41));
+    expect(graceEndBy(day, h(10), 48)).toEqual(h(58));
+    expect(graceEndBy(day, h(10), 0)).toEqual(h(41));
+    // Closed until day 3.
+    expect(
+      graceEndBy(
+        store([
+          [9, 17],
+          [81, 89],
+        ]),
+        h(10),
+        24,
+      ),
+    ).toEqual(h(89));
+  });
+
+  it('is the calendar grace when no working day is found', () => {
+    expect(graceEndBy(store([]), h(10), 24)).toEqual(h(34));
+  });
+
+  it("stays the calendar grace on the Market's week, unless the store closed in it", () => {
+    const hours = [
+      [9, 17],
+      [57, 65],
+    ] as const;
+    expect(graceEndBy(store(hours, { weekOf: 'market', free: always }), h(10), 24)).toEqual(h(34));
+    const closed = store(hours, {
+      weekOf: 'market',
+      free: [
+        [-1000, 24],
+        [48, 1000],
+      ],
+    });
+    expect(graceEndBy(closed, h(10), 24)).toEqual(h(65));
+    // The closing begins only after the grace has ended.
+    expect(graceEndBy(closed, h(0), 23)).toEqual(h(23));
+  });
+
+  it('starts from the ready promise', () => {
+    const instant = { deliveryMethod: 'instant' as const, deliveryWindow: null };
+    const long = store([]);
+    expect(readyDeadlineBy(long, { ...instant, readyPrepMinutes: 90 }, h(10), 24)).toEqual(h(35.5));
+    expect(readyDeadlineBy(long, { ...instant, readyPrepMinutes: null }, h(10), 24)).toEqual(h(34));
+    const scheduled = {
+      deliveryMethod: 'scheduled' as const,
+      deliveryWindow: { start: h(30) },
+      readyPrepMinutes: 90,
+    };
+    expect(readyDeadlineBy(long, scheduled, h(10), 24)).toEqual(h(54));
   });
 });
 

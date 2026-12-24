@@ -228,6 +228,8 @@ describe.each([
         amount: money(3000n, currency.toUpperCase()),
         // Read from Stripe, so a card swapped after the first token is seen by ordering.
         card: { methodType: 'card', brand: 'visa' },
+        captured: false,
+        attempt: 1,
       });
       expect(inbox.get(code, 'evt_pi_0001')).toMatchObject({ outcome: 'confirmed' });
     });
@@ -267,6 +269,9 @@ describe.each([
         orderId: ORDER,
         paymentIntentId: 'pi_test_0001',
         amount: money(3000n, currency.toUpperCase()),
+        // Ordering then never lets the order go for want of a deadline (ADR-0064 decision 7).
+        captured: true,
+        attempt: 2,
       });
       expect(inbox.get(code, 'evt_pi_0001')).toMatchObject({ outcome: 'confirmed', attempts: 2 });
     });

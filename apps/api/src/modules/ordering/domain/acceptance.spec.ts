@@ -200,6 +200,13 @@ describe('readyDeadlineOf (phase 2, decision Q4)', () => {
     );
   });
 
+  it('keeps the deadline stored at the acceptance, whatever the grace is now (ADR-0064)', () => {
+    const readyDeadlineAt = accepted.add({ hours: 70 });
+    for (const grace of [1, 500]) {
+      expect(readyDeadlineOf(order({ readyDeadlineAt }), grace)).toEqual(readyDeadlineAt);
+    }
+  });
+
   it('has no deadline before the order is accepted', () => {
     expect(readyDeadlineOf(order({ acceptedAt: null }), 24)).toBeNull();
   });
@@ -262,6 +269,12 @@ describe('collectDeadlineOf (phase 2, part B2)', () => {
       );
     },
   );
+
+  it('keeps the deadline stored at the ready mark, only while it waits (ADR-0064)', () => {
+    const collectDeadlineAt = ready.add({ hours: 70 });
+    expect(collectDeadlineOf(pickup({ collectDeadlineAt }), 1)).toEqual(collectDeadlineAt);
+    expect(collectDeadlineOf(pickup({ collectDeadlineAt, fulfilment: 'delivered' }), 1)).toBeNull();
+  });
 
   it('has no deadline for anything not waiting for its buyer', () => {
     expect(collectDeadlineOf(pickup({ readyAt: null }), 24)).toBeNull();
