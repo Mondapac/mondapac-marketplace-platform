@@ -152,7 +152,7 @@ const invalid = (...fields: ValueIssue[]): MembershipsFailure => ({
   fields,
 });
 
-function stepUpFailure(refusal: StepUpRefusal): MembershipsFailure {
+export function stepUpFailure(refusal: StepUpRefusal): MembershipsFailure {
   if (
     refusal.code === 'second-factor.required' ||
     refusal.code === 'second-factor.enrolment-required'

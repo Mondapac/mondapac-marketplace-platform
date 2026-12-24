@@ -11,6 +11,9 @@ import type {
   PlanDetail,
   PlanRecord,
   ProgramRecord,
+  PublishFacts,
+  StoredVersion,
+  VersionSummary,
 } from '../application/ports/plan-builder.repository';
 import type { PlanOffer, VersionContent } from '../domain/version-content';
 
@@ -50,6 +53,15 @@ const contentColumns = (content: VersionContent) => ({
   stayConditions: json(content.stayConditions),
   benefits: json(content.benefits),
   lifeCycle: json(content.lifeCycle),
+});
+
+const publishColumns = (facts: PublishFacts) => ({
+  state: 'published',
+  number: facts.number,
+  publishedAt: toDate(facts.publishedAt),
+  publishedByAccountId: facts.publishedBy,
+  reason: facts.reason,
+  appliesToMembers: facts.appliesToMembers,
 });
 
 const offersOf = (row: VersionRow): readonly PlanOffer[] =>
@@ -215,6 +227,10 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
 
   async addPublishedVersion(market: MarketContext, version: NewPublishedVersion): Promise<boolean> {
     const at = toDate(version.publishedAt);
+    const facts = publishColumns(version);
+    // The offers of a published version cannot be added any more: it is written as `scheduled`, given
+    // its offers and published, all in the caller's unit.
+    const staged = version.offers.length > 0;
     const inserted = await this.prisma.tx(market).membershipsPlanVersion.createMany({
       data: [
         {
@@ -222,8 +238,7 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
           marketId: market.marketId,
           tenantId: market.tenantId,
           planId: version.planId,
-          number: version.number,
-          state: 'published',
+          state: 'scheduled',
           revision: 1,
           basedOnNumber: version.number === 1 ? null : version.number - 1,
           ...contentColumns(version.content),
@@ -231,14 +246,158 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
           createdByAccountId: version.publishedBy,
           updatedAt: at,
           updatedByAccountId: version.publishedBy,
-          publishedAt: at,
-          publishedByAccountId: version.publishedBy,
-          reason: null,
+          ...(staged ? {} : facts),
         },
       ],
       skipDuplicates: true,
     });
-    return inserted.count === 1;
+    if (inserted.count !== 1) return false;
+    if (!staged) return true;
+    await this.addOffers(market, version);
+    return this.publishVersion(
+      market,
+      { id: version.id, state: 'scheduled', revision: null },
+      version,
+    );
+  }
+
+  async versionsOf(
+    market: MarketContext,
+    planId: Id<'MembershipPlan'>,
+    limit: number,
+  ): Promise<readonly VersionSummary[]> {
+    const rows = await this.prisma.tx(market).membershipsPlanVersion.findMany({
+      where: { marketId: market.marketId, planId, state: 'published' },
+      orderBy: { number: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        number: true,
+        publishedAt: true,
+        publishedByAccountId: true,
+        reason: true,
+        appliesToMembers: true,
+      },
+    });
+    return rows.flatMap((row) =>
+      row.number === null || row.publishedAt === null
+        ? []
+        : [
+            {
+              id: row.id as Id<'MembershipPlanVersion'>,
+              number: row.number,
+              publishedAt: toInstant(row.publishedAt),
+              publishedBy: row.publishedByAccountId as Id<'Account'> | null,
+              reason: row.reason,
+              appliesToMembers: row.appliesToMembers,
+            },
+          ],
+    );
+  }
+
+  async version(
+    market: MarketContext,
+    id: Id<'MembershipPlanVersion'>,
+  ): Promise<StoredVersion | null> {
+    const row = await this.prisma.tx(market).membershipsPlanVersion.findFirst({
+      where: { marketId: market.marketId, id, state: { not: 'discarded' } },
+      include: OFFERS,
+    });
+    return row === null
+      ? null
+      : {
+          id: row.id as Id<'MembershipPlanVersion'>,
+          planId: row.planId as Id<'MembershipPlan'>,
+          state: row.state as StoredVersion['state'],
+          number: row.number,
+          content: contentOf(row),
+          offers: offersOf(row),
+        };
+  }
+
+  async publishedNumber(market: MarketContext, planId: Id<'MembershipPlan'>, number: number) {
+    const row = await this.prisma.tx(market).membershipsPlanVersion.findFirst({
+      where: { marketId: market.marketId, planId, number, state: 'published' },
+      include: OFFERS,
+    });
+    return liveVersionOf(row ?? undefined);
+  }
+
+  async versionsForMembers(market: MarketContext, planIds: readonly Id<'MembershipPlan'>[]) {
+    const found = new Map<Id<'MembershipPlan'>, LiveVersion>();
+    if (planIds.length === 0) return found;
+    const rows = await this.prisma.tx(market).membershipsPlanVersion.findMany({
+      where: {
+        marketId: market.marketId,
+        planId: { in: [...planIds] },
+        state: 'published',
+        appliesToMembers: true,
+      },
+      orderBy: { number: 'desc' },
+      distinct: ['planId'],
+      include: OFFERS,
+    });
+    for (const row of rows) {
+      const version = liveVersionOf(row);
+      if (version !== null) found.set(row.planId as Id<'MembershipPlan'>, version);
+    }
+    return found;
+  }
+
+  async publishVersion(
+    market: MarketContext,
+    { id, state, revision }: Parameters<PlanBuilderRepository['publishVersion']>[1],
+    facts: PublishFacts,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).membershipsPlanVersion.updateMany({
+      where: {
+        marketId: market.marketId,
+        id,
+        state,
+        ...(revision === null ? {} : { revision }),
+      },
+      data: publishColumns(facts),
+    });
+    return updated.count === 1;
+  }
+
+  async freezeDraft(market: MarketContext, id: Id<'MembershipPlanVersion'>, revision: number) {
+    const updated = await this.prisma.tx(market).membershipsPlanVersion.updateMany({
+      where: { marketId: market.marketId, id, state: 'draft', revision },
+      data: { state: 'scheduled' },
+    });
+    return updated.count === 1;
+  }
+
+  async releaseVersion(
+    market: MarketContext,
+    id: Id<'MembershipPlanVersion'>,
+    to: 'draft' | 'discarded',
+  ): Promise<void> {
+    const updated = await this.prisma.tx(market).membershipsPlanVersion.updateMany({
+      where: { marketId: market.marketId, id, state: 'scheduled' },
+      data: { state: to },
+    });
+    if (updated.count !== 1) throw new Error('memberships: the version is not scheduled');
+  }
+
+  async setProgramStatus(
+    market: MarketContext,
+    program: Pick<ProgramRecord, 'id' | 'status' | 'version'>,
+    by: Id<'Account'>,
+    at: Temporal.Instant,
+    expected: number,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).membershipsProgram.updateMany({
+      where: { marketId: market.marketId, id: program.id, version: expected },
+      data: {
+        status: program.status,
+        version: program.version,
+        updatedAt: toDate(at),
+        updatedByAccountId: by,
+      },
+    });
+    return updated.count === 1;
   }
 
   async listPrograms(market: MarketContext, limit: number): Promise<readonly ProgramRecord[]> {
@@ -339,6 +498,7 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
       where: { marketId: market.marketId, id: draft.id, state: 'draft', revision: expected },
       data: {
         revision: draft.revision,
+        basedOnNumber: draft.basedOnNumber,
         ...contentColumns(draft.content),
         updatedAt: toDate(draft.updatedAt),
         updatedByAccountId: draft.updatedBy,
@@ -352,7 +512,10 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
     return true;
   }
 
-  private async addOffers(market: MarketContext, draft: DraftRecord): Promise<void> {
+  private async addOffers(
+    market: MarketContext,
+    draft: Pick<DraftRecord, 'id' | 'offers'>,
+  ): Promise<void> {
     if (draft.offers.length === 0) return;
     await this.prisma.tx(market).membershipsPlanOffer.createMany({
       data: draft.offers.map((offer, index) => ({

@@ -256,14 +256,12 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
     expect(pro.version).toBe(2);
     // Nothing is left for the hourly run.
     expect(await w.seed()).toEqual({ ok: true, value: { seeded: 0, caughtUp: 0 } });
-    // A live version with offers cannot be replaced from today's page.
-    w.builder.offers.set(versions[1]!.id, [
-      { kind: 'invite', price: null, months: 1, trialDays: 0, capacity: null },
-    ]);
-    expect(await change(1, { ...PHOTO, cutoutsPerMonth: 78 })).toEqual({
-      ok: false,
-      error: { code: 'memberships.conflict' },
-    });
+    // The offers of the live version go on in the next one.
+    const offer = { kind: 'invite', price: null, months: 1, trialDays: 0, capacity: null } as const;
+    const index = w.builder.versions.findIndex((v) => v.id === versions[1]!.id);
+    w.builder.versions[index] = { ...versions[1]!, offers: [offer] };
+    expect(await change(1, { ...PHOTO, cutoutsPerMonth: 78 })).toMatchObject({ ok: true });
+    expect(w.builder.versions.at(-1)).toMatchObject({ number: 3, offers: [offer] });
   });
 
   it('publishes what an older release wrote since, once, and only when it differs', async () => {
@@ -319,6 +317,9 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
       content: plainContent('Wholesale', [{ key: 'assistant.seller', value: ASSISTANT }]),
       publishedAt: T0,
       publishedBy: ADMIN,
+      offers: [],
+      reason: null,
+      appliesToMembers: false,
     });
     expect(await w.read()).toEqual({
       sellerId: SELLER,

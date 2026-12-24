@@ -39,17 +39,45 @@ export interface LiveVersion {
   readonly offers: readonly PlanOffer[];
 }
 
+/** A published version in the list of a plan's versions. */
+export interface VersionSummary extends Pick<LiveVersion, 'id' | 'number' | 'publishedAt'> {
+  /** Null when the seed published it. */
+  readonly publishedBy: Id<'Account'> | null;
+  /** Null for the seed and for versions of before publishing asked for one. */
+  readonly reason: string | null;
+  readonly appliesToMembers: boolean;
+}
+
+/** A version of any state but `discarded`, with all it holds. */
+export interface StoredVersion {
+  readonly id: Id<'MembershipPlanVersion'>;
+  readonly planId: Id<'MembershipPlan'>;
+  readonly state: 'draft' | 'scheduled' | 'published';
+  /** Null until it is published. */
+  readonly number: number | null;
+  readonly content: VersionContent;
+  readonly offers: readonly PlanOffer[];
+}
+
+/** The facts of a publish. */
+export interface PublishFacts {
+  readonly number: number;
+  readonly publishedAt: Temporal.Instant;
+  readonly publishedBy: Id<'Account'> | null;
+  /** 1 to 500 characters; null for the seed and today's plans page. */
+  readonly reason: string | null;
+  readonly appliesToMembers: boolean;
+}
+
 export interface LivePlan extends Pick<PlanRecord, 'id' | 'key' | 'isDefault'> {
   readonly version: LiveVersion;
 }
 
-export interface NewPublishedVersion {
+export interface NewPublishedVersion extends PublishFacts {
   readonly id: Id<'MembershipPlanVersion'>;
   readonly planId: Id<'MembershipPlan'>;
-  readonly number: number;
   readonly content: VersionContent;
-  readonly publishedAt: Temporal.Instant;
-  readonly publishedBy: Id<'Account'> | null;
+  readonly offers: readonly PlanOffer[];
 }
 
 /** The one draft of a plan. */
@@ -114,8 +142,59 @@ export interface PlanBuilderRepository {
   addPublishedVersion(market: MarketContext, version: NewPublishedVersion): Promise<boolean>;
   /** False when the plan has a draft already. */
   addDraft(market: MarketContext, draft: DraftRecord): Promise<boolean>;
-  /** Replaces the draft's content and offers; false when its revision is no longer `expected`. */
+  /** Replaces the draft's content, offers and base number; false when its revision is no longer `expected`. */
   saveDraft(market: MarketContext, draft: DraftRecord, expected: number): Promise<boolean>;
+  /** The newest published versions of a plan, newest first, without content. */
+  versionsOf(
+    market: MarketContext,
+    planId: Id<'MembershipPlan'>,
+    limit: number,
+  ): Promise<readonly VersionSummary[]>;
+  /** Null also for a discarded version. */
+  version(market: MarketContext, id: Id<'MembershipPlanVersion'>): Promise<StoredVersion | null>;
+  publishedNumber(
+    market: MarketContext,
+    planId: Id<'MembershipPlan'>,
+    number: number,
+  ): Promise<LiveVersion | null>;
+  /**
+   * Of each plan, the newest version that also applies to the members of older ones. Null entries are
+   * left out.
+   */
+  versionsForMembers(
+    market: MarketContext,
+    planIds: readonly Id<'MembershipPlan'>[],
+  ): Promise<ReadonlyMap<Id<'MembershipPlan'>, LiveVersion>>;
+  /** Publishes a draft at `revision` or a scheduled version; false when it is no longer that. */
+  publishVersion(
+    market: MarketContext,
+    from: {
+      readonly id: Id<'MembershipPlanVersion'>;
+      readonly state: 'draft' | 'scheduled';
+      readonly revision: number | null;
+    },
+    facts: PublishFacts,
+  ): Promise<boolean>;
+  /** Freezes a draft for its schedule; false when its revision is no longer `revision`. */
+  freezeDraft(
+    market: MarketContext,
+    id: Id<'MembershipPlanVersion'>,
+    revision: number,
+  ): Promise<boolean>;
+  /** Makes a scheduled version the plan's draft again, or sets it aside when the plan has one. */
+  releaseVersion(
+    market: MarketContext,
+    id: Id<'MembershipPlanVersion'>,
+    to: 'draft' | 'discarded',
+  ): Promise<void>;
+  /** False when the program's version is no longer `expected`. */
+  setProgramStatus(
+    market: MarketContext,
+    program: Pick<ProgramRecord, 'id' | 'status' | 'version'>,
+    by: Id<'Account'>,
+    at: Temporal.Instant,
+    expected: number,
+  ): Promise<boolean>;
 }
 
 export const PLAN_BUILDER_REPOSITORY = Symbol('PLAN_BUILDER_REPOSITORY');
