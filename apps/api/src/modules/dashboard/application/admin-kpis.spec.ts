@@ -32,8 +32,13 @@ import type {
   TopCategoriesAnswer,
   TopSellersAnswer,
 } from '../../reporting';
+import { ADMIN_KPI_SECTION_KEYS, type AdminKpiSectionName } from './admin-kpi-sections';
 import type { DashboardViewer } from './ports/viewer-permissions';
-import { ViewAdminKpis, type AdminKpisDependencies } from './use-cases/view-admin-kpis.use-case';
+import {
+  ViewAdminKpis,
+  type AdminKpisAnswer,
+  type AdminKpisDependencies,
+} from './use-cases/view-admin-kpis.use-case';
 import { adminKpisBody } from '../presentation/dashboard.dto';
 
 // The admin KPI composer (dashboards upgrade phase 5): each section is asked only when the viewer
@@ -418,11 +423,15 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
   let asked: string[];
   let facade: ReportingKpiFacade;
   let inputs: unknown[] = [];
-  const build = (keys: readonly PermissionKey[], timeoutMs = 50): ViewAdminKpis => {
+  const build = (
+    keys: readonly PermissionKey[],
+    timeoutMs = 50,
+    owners: AdminKpisDependencies['queues'] = queues(),
+  ): ViewAdminKpis => {
     const deps: AdminKpisDependencies = {
       viewer: { describe: () => Promise.resolve(ok(viewer(keys))) },
       reporting: facade,
-      queues: queues(),
+      queues: owners,
       catalog: {
         categoryTree: () =>
           Promise.resolve(
@@ -533,6 +542,125 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       error: { code: 'validation.failed', fields: [{ path: 'to', code: 'future' }] },
     });
     expect(asked).toEqual([]);
+  });
+
+  describe('with sections named (analytics section, PR 1)', () => {
+    /** Each name's place in the answer, and the owner reads it needs. */
+    const SECTIONS: Record<
+      AdminKpiSectionName,
+      { readonly at: (answer: AdminKpisAnswer) => unknown; readonly reads: readonly string[] }
+    > = {
+      operations: { at: (a) => a.operations, reads: ['operations'] },
+      finance: { at: (a) => a.finance, reads: ['finance'] },
+      'orders-by-status': { at: (a) => a.ordersByStatus, reads: ['orders-by-status'] },
+      'orders-by-state': { at: (a) => a.ordersByState, reads: ['orders-by-state'] },
+      'market-target': { at: (a) => a.marketTarget, reads: ['market-target'] },
+      'shopping-funnel': { at: (a) => a.shoppingFunnel, reads: ['shopping-funnel'] },
+      'zero-result-searches': { at: (a) => a.zeroResultSearches, reads: ['zero-result-searches'] },
+      'discount-cost': { at: (a) => a.discountCost, reads: ['discount-cost'] },
+      'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
+      'abandoned-carts': { at: (a) => a.abandonedCarts, reads: ['abandoned-carts'] },
+      reviews: { at: (a) => a.reviews, reads: ['reviews'] },
+      'top-sellers': { at: (a) => a.topSellers, reads: ['top-sellers'] },
+      'top-categories': { at: (a) => a.topCategories, reads: ['top-categories'] },
+      'uncertified-listings': { at: (a) => a.health?.uncertifiedListings, reads: ['claims'] },
+      'sellers-at-risk': { at: (a) => a.health?.sellersAtRisk, reads: ['unhealthy'] },
+      listings: { at: (a) => a.health?.listings, reads: ['listings'] },
+      'certificates-expiring': { at: (a) => a.health?.certificatesExpiring, reads: ['expiring'] },
+      'payouts-on-hold': { at: (a) => a.health?.payoutsOnHold, reads: ['holds'] },
+      // Its denominator is read for it, and stays out of the answer.
+      'dispute-rate': { at: (a) => a.health?.disputeRate, reads: ['disputes', 'orders-by-status'] },
+    };
+    const NAMES = Object.keys(SECTIONS) as AdminKpiSectionName[];
+    const EVERY_KEY = [...new Set(Object.values(ADMIN_KPI_SECTION_KEYS).flat())];
+    const tracked = () => {
+      const note = (name: string, answer: unknown) => () => {
+        asked.push(name);
+        return Promise.resolve(answer);
+      };
+      return queues({
+        claims: note('claims', queueCount(2)),
+        unhealthy: note('unhealthy', queueCount(14)),
+        listings: note('listings', ok({ active: 10, outOfStock: 1 })),
+        expiring: note('expiring', ok({ count: 6, withinDays: 30 })),
+        holds: note('holds', queueCount(5)),
+        disputes: note('disputes', ok({ count: 2 })),
+        overCap: note('cost-over-cap', queueCount(2)),
+      });
+    };
+    const read = async (
+      keys: readonly PermissionKey[],
+      sections: readonly AdminKpiSectionName[] | null,
+      timeoutMs?: number,
+    ) => {
+      const out = await build(keys, timeoutMs, tracked()).execute(admin, {
+        period: '7d',
+        sections: sections === null ? null : new Set(sections),
+      });
+      if (!out.ok) throw new Error('expected an answer');
+      return out.value;
+    };
+
+    it('reads every section when none is named', async () => {
+      const answer = await read(EVERY_KEY, null);
+      expect([...asked].sort()).toEqual(
+        [...new Set(NAMES.flatMap((n) => SECTIONS[n].reads))].sort(),
+      );
+      for (const name of NAMES) expect(SECTIONS[name].at(answer)).toMatchObject({ status: 'ok' });
+    });
+
+    it.each(NAMES)('reads and answers only %s when it is the one asked for', async (name) => {
+      const answer = await read(EVERY_KEY, [name]);
+      expect([...asked].sort()).toEqual(SECTIONS[name].reads);
+      for (const other of NAMES) {
+        const value = SECTIONS[other].at(answer) ?? null;
+        if (other === name) expect(value).toMatchObject({ status: 'ok' });
+        else expect(value).toBeNull();
+      }
+    });
+
+    it.each(NAMES.flatMap((name) => ADMIN_KPI_SECTION_KEYS[name].map((key) => ({ name, key }))))(
+      'leaves $name out, unread, for a viewer without $key, also when asked by name',
+      async ({ name, key }) => {
+        const answer = await read(
+          EVERY_KEY.filter((held) => held !== key),
+          [name],
+        );
+        expect(asked).toEqual([]);
+        expect(SECTIONS[name].at(answer) ?? null).toBeNull();
+        expect(answer.health).toBeNull();
+      },
+    );
+
+    it('answers a viewer with one key its own sections of a mixed list, and nothing else', async () => {
+      const answer = await read([SELLERS_VIEW], NAMES);
+      expect(asked).toEqual(['unhealthy']);
+      expect(answer.health).toEqual({
+        ...NO_HEALTH,
+        sellersAtRisk: { status: 'ok', count: 14 },
+      });
+      expect(answer.finance).toBeNull();
+    });
+
+    it('reads orders by status once for the card and the dispute rate', async () => {
+      const answer = await read(EVERY_KEY, ['orders-by-status', 'dispute-rate']);
+      expect([...asked].sort()).toEqual(['disputes', 'orders-by-status']);
+      expect(answer.ordersByStatus).toEqual({ status: 'ok', value: orderStatus });
+    });
+
+    it('leaves the count to check out of the delivery costs without the orders key', async () => {
+      const answer = await read([DELIVERY], ['delivery-costs']);
+      expect(asked).toEqual(['delivery-costs']);
+      expect(answer.deliveryCosts?.status).toBe('ok');
+      expect(answer.deliveryCostsToCheck).toBeNull();
+    });
+
+    it('fails a slow section alone', async () => {
+      facade.marketplaceFinance = () => new Promise(() => undefined);
+      const answer = await read(EVERY_KEY, ['finance', 'top-sellers'], 20);
+      expect(answer.finance).toEqual({ status: 'error' });
+      expect(answer.topSellers?.status).toBe('ok');
+    });
   });
 
   it('asks only the sections whose keys the viewer holds', async () => {

@@ -503,6 +503,27 @@ new-versus-returning and product funnel cards have no API yet and are not built.
 under speed mode (FE-20261125-dashboards-phase2-cards-figma-backport). Screenshots:
 `apps/admin/test/dashboard-shots`, `apps/seller/test/dashboard-shots` (not part of CI).
 
+## KPI sections by name (analytics section, PR 1a)
+
+`GET dashboard/admin/kpis?sections=finance,dispute-rate` reads only the named sections; the other
+fields of the answer are null. Without `sections` nothing changes: every section, as the dashboard
+asks. The closed set and the keys of each name are one table, `ADMIN_KPI_SECTION_KEYS`
+(`application/admin-kpi-sections.ts`); the panel's copy of the names is `KpiSectionName`
+(`apps/admin/src/dashboard/kpi-types.ts`), passed to `startAdminKpis`.
+
+- Names: `operations`, `finance`, `orders-by-status`, `orders-by-state`, `market-target`,
+  `shopping-funnel`, `zero-result-searches`, `discount-cost`, `delivery-costs`, `abandoned-carts`,
+  `reviews`, `top-sellers`, `top-categories`, and the numbers of `health` one by one:
+  `uncertified-listings`, `sellers-at-risk`, `listings`, `certificates-expiring`,
+  `payouts-on-hold`, `dispute-rate`.
+- An unknown (`enum`), repeated (`duplicate`) or empty (`required`) name, or the parameter given
+  twice (`format`), is 400 `validation.failed` on `sections`.
+- A section without its key stays null, unread, also when asked by name; the owner's use case checks
+  the key again. Null therefore means "not asked for" or "no key", never a failure (`error`).
+- `dispute-rate` reads the orders by status for its denominator and does not return them.
+  `delivery-costs` brings `costsToCheck` with it, which also needs the orders key.
+- A new section (the marketing plan's cards) adds its name and keys to the table.
+
 ## Drill-down (dashboards v2, phase 2)
 
 A click on an admin dashboard figure opens the Orders list on the matching filter (the URL
