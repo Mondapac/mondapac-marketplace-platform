@@ -294,7 +294,7 @@ images; admin session and CSRF). The shared image pipeline (`platform/images`) c
 content, bounds the decode, applies orientation and drops all metadata. Desktop pictures (at least
 960x360) are written as `desktop` (1920x720) and `desktop-small` (960x360); an optional mobile picture
 (at least 400x500) as `mobile` (800x1000) and `mobile-small` (400x500), all `cover`. The answer is the
-new image id. A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
+new image id. Since popup upgrade PR 3.7 it also takes one popup or one tall picture alone (see there). A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
 and draft change refuse a UUID that is not an image of this Market (`content.image.ref: not-found`).
 The public slider read gives such an image `desktopUrl`, `desktopSmallUrl` and, when a mobile picture
 exists, `mobileUrl` and `mobileSmallUrl`: site paths built by code, with the Market in the path (an `<img>` cannot send `x-market-id`).
@@ -693,7 +693,7 @@ Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
 - Rollback: safe; copies and restored versions are ordinary versions.
 - Not here: Duplicate in the list's row menu (added by whichever of this PR and PR 3.6 merges
   second), "Send back with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in
-  the start dialog (PR 3.7).
+  the start dialog (built in PR 3.7).
 
 ## Popup upgrade PR 3.3: pictures (23 Dec 2026)
 
@@ -706,8 +706,8 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - A change of a draft with a picture must name `phone` (`content.image.phone: required`), as with
   `offer`, so an older form cannot take it away silently. It is stored only when there is one.
 - It is a **wide** (8:3) library picture, not the tall 4:5 one: the phone sheet shows a strip of at
-  most 96px high (none on a phone under 700px high, or with large text). The tall shape comes with
-  the picture-only popup (PR 3.7).
+  most 96px high (none on a phone under 700px high, or with large text). The tall shape is for the
+  picture-only popup (PR 3.7, below).
 - Public answer: `image.phone` has the fields of `image` without the words (`key`, `desktopUrl`, ...).
   When its library row is gone it is left out and phones show the main picture.
 - Site: `PhoneFirstPicture` puts the phone picture in `<source media="(max-width: 699.98px)">`, the
@@ -729,6 +729,46 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - Future: names, search and deleting in the library (`FE-20261223-slide-library-names-search`); the
   library window in the mega menu, slider and page editors
   (`FE-20261223-storefront-mega-menu-picture-library`).
+
+## Popup upgrade PR 3.7: the picture-only popup (24 Dec 2026)
+
+Design: popup-upgrade v3, section 5.9 (owner's request of 23 Dec). One designed picture is the whole
+popup window and, if wanted, its link. One migration (two sizes of the slide library); no new key.
+
+- **Content**: `content.layout` is `card` (left out of stored content) or `picture`. With `picture`,
+  `content.picture` is `{ desktop: { ref }, phone: { ref } | null, description, linkPath | null }` and
+  every field of a card (`eyebrow`, `headline`, `body`, `ctaLabel`, `ctaPath`, `image`) must be null
+  (`not-allowed-here`). `dismissLabel` ("Not now") and `offer` are as before. A top bar cannot have it
+  (`content.layout: not-allowed-here`).
+- `description` (250) is required for every save, so no draft without it can be sent for approval. It
+  is checked for blocked words (`content.picture.description`). `linkPath` follows the button's rules.
+- A change of a draft must name `picture.phone` and `picture.linkPath` (`required`), so a form that
+  does not know them cannot take them away.
+- **Pictures** are uploads only. The desktop one must have the `popup` size and the phone one the tall
+  4:5 `mobile` size; a ready-made key or an upload without that size is `shape`, a missing one
+  `not-found`.
+- **Upload**: `POST storefront/admin/slide-images` also takes `{ popup }` alone (1:1 to 4:3, at least
+  800px wide) and `{ mobile }` alone (at least 640 by 800). The wide sizes are then cut from that one
+  picture, so every library picture can be shown everywhere. `popup` (at most 1200px) and
+  `popup-small` (at most 600px) are never cropped.
+- **Library list**: `?shape=popup|mobile` answers only the pictures with that size; items have
+  `hasPopup`.
+- **Public answer**: `layout`, and `picture: { key, popupUrl, popupSmallUrl, width, height, phone?,
+  description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
+  is not served; one whose phone picture is gone shows the desktop one on phones.
+- **Site** (`PosterDialog` in `promo-popup.tsx`): at most 480px wide and 80% of the screen high; on
+  phones centred, never a sheet, at most 70% high. The description is the name of the dialog and the
+  text of the picture. The close button is first in focus, Tab goes on to the link. With an offer only
+  its terms are written, under the picture (the amount is the designer's); "Not now" shows only when it
+  has words. A press on the picture counts as used.
+- **Editor**: the start window has "Picture only"; the crop window has the popup's shape (a picture
+  between 1:1 and 4:3 keeps its own). Without a phone picture a warning says that text may be too small
+  on phones. The review shows both pictures large.
+- **Rollback**: an older API cannot read a stored picture-only popup and does not serve it; an older
+  site drops it and shows the others. Pause such popups before rolling back. `down.sql` deletes the
+  rows of the two popup sizes.
+- Not here: a picture per language (phase 4), and the description in the popup list
+  (`FE-20261224-popup-list-picture-words`).
 
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
