@@ -1,7 +1,9 @@
 // The admin Customers super list (customers management phase 1, B2): the API's answer, the
 // page's query and the conversions between the query, the request body and a saved filter.
 
+import { MEMBER_VIEW_PERMISSION } from '../memberships/members/types.ts';
 import type { GroupRef } from './groups-types.ts';
+import { WALLET_VIEW } from './page-types.ts';
 
 export const LIST_PERMISSION = 'customers.customers.view';
 export const EXPORT_PERMISSION = 'customers.customers.export';
@@ -54,6 +56,10 @@ export interface Filters {
   readonly group?: string;
   /** A seller's id (phase 3): only the customers who follow that store. */
   readonly follows?: string;
+  /** A club level's id (memberships): only the customers on it. */
+  readonly club?: string;
+  /** Whether the customer has money in the wallet. */
+  readonly credit?: 'yes' | 'no';
 }
 export const FILTER_KEYS = [
   'status',
@@ -68,6 +74,8 @@ export const FILTER_KEYS = [
   'spentMax',
   'group',
   'follows',
+  'club',
+  'credit',
 ] as const satisfies readonly (keyof Filters)[];
 export type FilterKey = (typeof FILTER_KEYS)[number];
 
@@ -130,6 +138,8 @@ export function apiFilters(f: Filters): Record<string, string | number | boolean
   }
   if (f.group !== undefined) filters['group'] = f.group;
   if (f.follows !== undefined) filters['followsSellerId'] = f.follows;
+  if (f.club !== undefined) filters['club'] = f.club;
+  if (f.credit !== undefined) filters['credit'] = f.credit === 'yes';
   return filters;
 }
 
@@ -153,6 +163,9 @@ export function filtersOfApi(raw: Readonly<Record<string, unknown>> | undefined)
   if (typeof group === 'string' && UUID.test(group)) out['group'] = group.toLowerCase();
   const follows = raw['followsSellerId'];
   if (typeof follows === 'string' && UUID.test(follows)) out['follows'] = follows.toLowerCase();
+  const club = raw['club'];
+  if (typeof club === 'string' && UUID.test(club)) out['club'] = club.toLowerCase();
+  if (typeof raw['credit'] === 'boolean') out['credit'] = raw['credit'] ? 'yes' : 'no';
   return out;
 }
 
@@ -182,6 +195,32 @@ export interface CustomerRow {
   readonly refundCount: number;
   /** The manual groups the customer is in (phase 2a; absent from an older API). */
   readonly groups?: readonly GroupRef[];
+  /** The club level in each program that knows the customer; null when the club can't be shown. */
+  readonly clubs?:
+    | readonly {
+        readonly programId: string;
+        /** Null: no level in the program. */
+        readonly plan: { readonly id: string; readonly name: string } | null;
+        readonly paused: boolean;
+      }[]
+    | null;
+  /** What the customer can spend from the wallet, in minor units of `credit.currency`; null when it can't be shown. */
+  readonly creditMinor?: string | null;
+}
+
+/** Whether the club levels can be shown, and the levels to filter by (absent from an older API). */
+export interface ClubStanding {
+  readonly state: 'shown' | 'hidden' | 'none' | 'unavailable';
+  readonly programs: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly status: 'on' | 'off' | 'retired';
+    readonly plans: readonly { readonly id: string; readonly name: string }[];
+  }[];
+}
+export interface CreditStanding {
+  readonly state: 'shown' | 'hidden' | 'off' | 'unavailable';
+  readonly currency: string | null;
 }
 
 export interface CustomersPage {
@@ -194,6 +233,8 @@ export interface CustomersPage {
     readonly maxRows: number;
   } | null;
   readonly nextCursor: string | null;
+  readonly club?: ClubStanding;
+  readonly credit?: CreditStanding;
 }
 
 /** The customer's name as a title: the display name, or the email when there is none. */
@@ -209,6 +250,8 @@ export const OPTIONAL_COLUMNS = [
   'verified',
   'refunds',
   'groups',
+  'club',
+  'credit',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
@@ -217,7 +260,25 @@ export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
   'orders',
   'spent',
   'last-order',
+  'club',
+  'credit',
 ];
+
+/** The key each of these columns needs beside the list's own: its owner answers only to that. */
+const COLUMN_PERMISSION: Partial<Record<OptionalColumn, string>> = {
+  club: MEMBER_VIEW_PERMISSION,
+  credit: WALLET_VIEW,
+};
+
+/** The columns this admin may choose. The points balance joins them with the points ledger. */
+export const columnsFor = (
+  columns: readonly OptionalColumn[],
+  permissionKeys: readonly string[],
+): readonly OptionalColumn[] =>
+  columns.filter((column) => {
+    const key = COLUMN_PERMISSION[column];
+    return key === undefined || permissionKeys.includes(key);
+  });
 
 /** A stored column choice, with unknown ids dropped; nothing stored means the defaults. */
 export function cleanColumns(

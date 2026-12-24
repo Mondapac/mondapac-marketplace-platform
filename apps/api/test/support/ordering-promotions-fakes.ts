@@ -5,11 +5,13 @@ import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type {
   FreeDeliveryReason,
   FreeDeliveryTerms,
+  BuyerDiscount,
+  CartQuote,
+  CodeRefusal,
   PromotionsFacade,
   PromotionsFacadeFailure,
   QuoteLine,
   QuoteRequest,
-  QuoteResult,
   QuoteShipping,
   RedeemFacadeFailure,
   RedeemRequest,
@@ -60,13 +62,17 @@ export class FakePromotions implements PromotionsFacade {
   /** Why the fake discounts a delivery (only asked when it does). */
   shippingReason: (charge: QuoteShipping) => FreeDeliveryReason = () => 'threshold';
   readonly codes = new Set<string>();
+  /** Why a code that does not apply is refused; one that is missing is `not-usable`. */
+  readonly refusals = new Map<string, CodeRefusal>();
+  /** The Market switch, as the quote answers it. */
+  enabled = true;
   quoteFailure: PromotionsFacadeFailure | null = null;
   readonly redeemAnswers: Result<RedeemResult, RedeemFacadeFailure>[] = [];
 
   quote(
     context: CallContext,
     request: QuoteRequest,
-  ): Promise<Result<QuoteResult, PromotionsFacadeFailure>> {
+  ): Promise<Result<CartQuote, PromotionsFacadeFailure>> {
     this.quotes.push({ context, request });
     if (this.quoteFailure !== null) return Promise.resolve(err(this.quoteFailure));
     return Promise.resolve(ok(this.calculate(request)));
@@ -174,7 +180,7 @@ export class FakePromotions implements PromotionsFacade {
   }
 
   /** The discounted cart, as promotions would answer it. */
-  calculate(request: QuoteRequest): QuoteResult {
+  calculate(request: QuoteRequest): CartQuote {
     const currency = request.orderCommission.currency;
     const codeApplies = request.code !== null && this.codes.has(request.code);
     let platformLeft = request.orderCommission.amount;
@@ -279,7 +285,16 @@ export class FakePromotions implements PromotionsFacade {
         shippingNet: shippingGross - shippingDiscount,
         payable: goodsGross - goodsDiscount + shippingGross - shippingDiscount,
       },
-      enabled: true,
+      enabled: this.enabled,
+      codeRefusal:
+        request.code === null || codeApplies
+          ? null
+          : (this.refusals.get(request.code) ?? { reason: 'not-usable', remaining: null }),
+      discounts: applied.map((a): BuyerDiscount => ({
+        kind: a.layer === 'SHIPPING' ? 'delivery' : codeApplies ? 'code' : 'offer',
+        sellerId: null,
+        amount: a.amount,
+      })),
     };
   }
 }

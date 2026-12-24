@@ -637,6 +637,30 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
       );
     });
 
+    it('finds a promotion by its code whatever its status, in its own Market only', async () => {
+      await make(SetPromotionsStatus).execute(admin, { status: 'active' });
+      const text = `FIND-${run}`;
+      const made = await make(CreatePromotion).execute(
+        admin,
+        platformCart({ type: 'CART_CODE', code: text, name: 'Find me' }),
+      );
+      if (!made.ok) throw new Error('create failed');
+      await make(PausePromotion).execute(admin, { promotionId: made.value.id });
+      const repository = new PrismaPromotionRepository(db.service);
+      const find = (codeText: string, where = market) =>
+        db.unitOfWork.run(where, async () => ok(await repository.findByCode(where, codeText)), {
+          readOnly: true,
+        });
+
+      expect(await find(text)).toMatchObject({
+        ok: true,
+        value: { id: made.value.id, status: 'PAUSED', code: text },
+      });
+      expect(await find(`${text}X`)).toEqual(ok(null));
+      const other = marketOf(TEST_MARKETS.find((m) => m !== code)!);
+      expect(await find(text, other)).toEqual(ok(null));
+    });
+
     it('lets only one of two parallel creates take a code', async () => {
       await make(SetPromotionsStatus).execute(admin, { status: 'active' });
       const body = platformCart({ type: 'CART_CODE', code: `RACE-${run}`, name: 'Race' });
@@ -1204,6 +1228,45 @@ describe.each(TEST_MARKETS)('promotions in market %s (database)', (code) => {
         ),
       );
       expect(hidden.ok && hidden.value.records.map((r) => r.id)).toContain(spent);
+      // The super list's parts: the Status filter beside the tab, chosen ids and running budgets.
+      const listed = await inUnit(async () => {
+        const base = {
+          text: tag,
+          types: [],
+          owner: null,
+          funding: null,
+          hideBudget: false,
+          criterion: null,
+          reviewPromotionIds: [],
+          sort: 'CREATED' as const,
+          descending: true,
+          offset: 0,
+          limit: 10,
+        };
+        const found = async (search: object) =>
+          (await deps.promotions.search(market, { ...base, ...search }, clock.now())).records.map(
+            (r) => r.id,
+          );
+        return {
+          both: await found({ criterion: 'PAUSED', shown: 'BUDGET_USED_UP' }),
+          shown: await found({ shown: 'BUDGET_USED_UP' }),
+          chosen: await found({ onlyIds: [ended, paused], shown: 'PAUSED' }),
+          none: await found({ onlyIds: [] }),
+          counts: await deps.promotions.countByCriterion(
+            market,
+            { ...base, shown: 'PAUSED' },
+            clock.now(),
+          ),
+          budgets: await deps.promotions.runningBudgets(market, clock.now()),
+        };
+      });
+      if (!listed.ok) throw new Error('super list reads');
+      expect(listed.value).toMatchObject({ both: [], shown: [spent], chosen: [paused], none: [] });
+      expect(listed.value.counts.get('ALL')).toBe(1);
+      expect(listed.value.counts.get('ACTIVE')).toBe(0);
+      const budgets = new Map(listed.value.budgets.map((one) => [one.id, one]));
+      expect(budgets.get(spent)).toMatchObject({ budgetMinor: 5000n, spentMinor: 5000n });
+      for (const gone of [scheduled, ended, paused]) expect(budgets.has(gone)).toBe(false);
       const open = await make(CountPromotionReviews).execute(admin, {});
       expect(open.ok && open.value.open).toBeGreaterThanOrEqual(0);
     });

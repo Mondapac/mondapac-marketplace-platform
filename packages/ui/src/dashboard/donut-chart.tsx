@@ -22,6 +22,13 @@ export interface DonutChartProps {
    * the rest are summed into "Other". Give each a `colorKey` so a category keeps its colour.
    */
   readonly segments: readonly DonutSegment[];
+  /** The sum of the categories that are not in `segments`; added to "Other", whatever its size. */
+  readonly outside?: number;
+  /**
+   * False draws the donut alone, for a card whose own table beside it prints every figure: no
+   * legend and no table toggle. The slices keep their names, focus and centre text.
+   */
+  readonly legend?: boolean;
   /** Formats a value for the legend, the centre and the table ("A$1,204"). */
   readonly formatValue: (value: number) => string;
   /** Formats the total in the centre; defaults to `formatValue`. Use a compact format for big figures. */
@@ -92,6 +99,8 @@ function arc(cx: number, cy: number, r: number, from: number, to: number): strin
 export function DonutChart({
   title,
   segments,
+  outside = 0,
+  legend = true,
   formatValue,
   formatCentre,
   formatShare = defaultShare,
@@ -106,7 +115,7 @@ export function DonutChart({
   const [table, setTable] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const tableId = useId();
-  const { slices, dropped } = bucketCategories(segments, otherLabel);
+  const { slices, dropped } = bucketCategories(segments, otherLabel, outside);
   if (state !== undefined || slices.length === 0)
     return <ChartEmpty message={chartStateMessage(state ?? 'empty', emptyLabels)} height={size} />;
 
@@ -313,35 +322,37 @@ export function DonutChart({
                   : `${shown.label}: ${formatValue(shown.value)}, ${formatShare(shown.share)}`}
               </div>
             </div>
-            <div className="flex min-w-60 max-w-md flex-1 flex-col gap-2">
-              <div className="flex justify-end">{toggle}</div>
-              <ul className="flex flex-col text-sm" onPointerLeave={() => setActive(null)}>
-                {slices.map((s, i) => (
-                  <li
-                    key={s.id}
-                    data-legend={s.id}
-                    onPointerEnter={() => setActive(i)}
-                    className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 rounded-md px-2 py-1 ${
-                      active === i ? 'bg-muted' : ''
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`size-3 shrink-0 rounded-sm ${colorClasses(s.colorKey).bg}`}
-                    />
-                    <span className="min-w-0 break-words text-fg-secondary" title={s.label}>
-                      {s.label}
-                    </span>
-                    <span className="min-w-20 text-end font-medium text-fg tabular-nums">
-                      {formatValue(s.value)}
-                    </span>
-                    <span className="w-14 text-end text-fg-muted tabular-nums">
-                      {formatShare(s.share)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {legend ? (
+              <div className="flex min-w-60 max-w-md flex-1 flex-col gap-2">
+                <div className="flex justify-end">{toggle}</div>
+                <ul className="flex flex-col text-sm" onPointerLeave={() => setActive(null)}>
+                  {slices.map((s, i) => (
+                    <li
+                      key={s.id}
+                      data-legend={s.id}
+                      onPointerEnter={() => setActive(i)}
+                      className={`grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 rounded-md px-2 py-1 ${
+                        active === i ? 'bg-muted' : ''
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-3 shrink-0 rounded-sm ${colorClasses(s.colorKey).bg}`}
+                      />
+                      <span className="min-w-0 break-words text-fg-secondary" title={s.label}>
+                        {s.label}
+                      </span>
+                      <span className="min-w-20 text-end font-medium text-fg tabular-nums">
+                        {formatValue(s.value)}
+                      </span>
+                      <span className="w-14 text-end text-fg-muted tabular-nums">
+                        {formatShare(s.share)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         )}
       </div>

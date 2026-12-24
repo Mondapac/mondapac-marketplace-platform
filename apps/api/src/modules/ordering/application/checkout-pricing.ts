@@ -2,6 +2,8 @@ import { err, money, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { lineCommission, type CommissionRateMap } from '../../commission-payouts';
 import type {
+  BuyerDiscount,
+  CodeRefusal,
   DiscountSummary,
   FreeDeliveryReason,
   PromotionsFacade,
@@ -82,6 +84,12 @@ export interface OrderDiscounts {
   readonly shippingReasons: ReadonlyMap<Id<'Seller'>, FreeDeliveryReason>;
   /** Whether the code the buyer typed gave a discount (false without a code). */
   readonly codeApplied: boolean;
+  /** Why the code gave nothing, as the buyer may be told; null without one or when it applied. */
+  readonly codeRefusal: CodeRefusal | null;
+  /** The discounts as the buyer's summary names them; they add up to every discount above. */
+  readonly named: readonly BuyerDiscount[];
+  /** Whether the Market's promotions are on, so whether a code can give anything at all. */
+  readonly codesOn: boolean;
 }
 
 /** Whether the order took any discount (nothing to redeem otherwise). */
@@ -208,6 +216,9 @@ export async function quoteDiscounts(
         shipping: read.shipping,
         shippingReasons: read.shippingReasons,
         codeApplied: quoted.value.code === 'APPLIED',
+        codeRefusal: quoted.value.codeRefusal,
+        named: quoted.value.discounts,
+        codesOn: quoted.value.enabled,
       });
     }
     commission = next;

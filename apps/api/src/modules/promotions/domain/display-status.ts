@@ -51,6 +51,26 @@ export function budgetUsedUp(facts: Pick<DisplayFacts, 'type' | 'budgetMinor' | 
   );
 }
 
+/** From this share of its budget a promotion asks for attention (marketing plan R3), in percent. */
+export const BUDGET_WARNING_PERCENT = 80;
+
+export const BUDGET_LEVELS = ['ok', 'warning', 'used-up'] as const;
+export type BudgetLevel = (typeof BUDGET_LEVELS)[number];
+
+export interface BudgetUse {
+  /** Whole percent of the budget spent, rounded down, never above 100. */
+  readonly percent: number;
+  readonly level: BudgetLevel;
+}
+
+/** How far the budget of a promotion is spent; null when it has no budget. */
+export function budgetUseOf(budgetMinor: bigint | null, spentMinor: bigint): BudgetUse | null {
+  if (budgetMinor === null || budgetMinor <= 0n) return null;
+  if (spentMinor >= budgetMinor) return { percent: 100, level: 'used-up' };
+  const percent = Number((spentMinor * 100n) / budgetMinor);
+  return { percent, level: percent >= BUDGET_WARNING_PERCENT ? 'warning' : 'ok' };
+}
+
 /**
  * A rejected or waiting promotion shows its stored status. Otherwise a promotion whose end has
  * passed is `ENDED` (live or paused), a paused one is `PAUSED`, and a live one is `SCHEDULED`

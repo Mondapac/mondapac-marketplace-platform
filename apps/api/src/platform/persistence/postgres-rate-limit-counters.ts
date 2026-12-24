@@ -45,7 +45,7 @@ export class PostgresRateLimitCounters implements RateLimitCounters, OnModuleDes
 
   constructor(
     private readonly root: PrismaRoot,
-    clock: Clock,
+    private readonly clock: Clock,
   ) {
     const storeClient = {
       query: async ({ text, values }: StoreQuery) => {
@@ -88,6 +88,15 @@ export class PostgresRateLimitCounters implements RateLimitCounters, OnModuleDes
   async consume(limitClass: CountedClass, key: string): Promise<RateLimitCount> {
     const counted = await this.#limiters[limitClass].consume(key);
     return { count: counted.consumedPoints, msBeforeNext: counted.msBeforeNext };
+  }
+
+  // Not the package's `reward`: it inserts a row of -1 points first, which the table's
+  // `points >= 0` check refuses before the conflict is seen. The key is the package's own
+  // (`<class>:<hash>`), and `expire` is the wall clock, as for the purge.
+  async giveBack(limitClass: SubjectLimitClass, key: string): Promise<void> {
+    await this.root.$executeRaw`
+      UPDATE "platform"."rate_limit_counters" SET "points" = "points" - 1
+       WHERE "key" = ${`${limitClass}:${key}`} AND "points" > 0 AND "expire" > ${this.clock.now().epochMilliseconds}`;
   }
 
   /** Deletes the windows that ended before `before` (epoch milliseconds); answers how many. */

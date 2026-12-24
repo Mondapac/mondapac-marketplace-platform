@@ -1,4 +1,5 @@
 import type { NavConfig } from '@mondapac/ui';
+import { ANALYTICS_GROUP, analyticsNavItems } from './analytics/pages.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
 import { ADMIN_QUEUES } from './work-queue/queues.ts';
 
@@ -13,6 +14,14 @@ export const adminNav: NavConfig = {
   groups: [
     // Daily triage first: every queue that waits on an admin decision (john, 15 Nov 2026).
     { id: 'inbox', labelKey: 'nav.group.inbox', icon: 'inbox', compact: true },
+    // Platform totals for a period, one page for each topic (analytics/pages.ts). Always a group, so
+    // its Sales is never mistaken for the Sales group below.
+    {
+      id: ANALYTICS_GROUP,
+      labelKey: 'nav.group.analytics',
+      icon: 'chart',
+      alwaysGroup: true,
+    },
     { id: 'sales', labelKey: 'nav.group.sales', icon: 'clipboard' },
     // Delivery work under Sales' orders (john, 4 Dec 2026): Shipments and Pickups now; Delivery
     // costs joins in phase 5. Always a group, even while it holds one item.
@@ -20,7 +29,7 @@ export const adminNav: NavConfig = {
     { id: 'catalogue', labelKey: 'nav.group.catalogue', icon: 'package' },
     { id: 'sellers', labelKey: 'nav.group.sellers', icon: 'store' },
     { id: 'customers', labelKey: 'nav.group.customers', icon: 'users' },
-    // Marketing holds Promotions once its list page ships (PF2); the group has no item until then.
+    // Marketing: a page per subject (marketing plan), Promotions first.
     { id: 'marketing', labelKey: 'nav.group.marketing', icon: 'tag' },
     { id: 'accounting', labelKey: 'nav.group.accounting', icon: 'wallet' },
     // The plan builder (membership plan phase 0): the buyer club and the seller plans.
@@ -107,6 +116,8 @@ export const adminNav: NavConfig = {
       keywordsKey: 'palette.page.system-requests-words',
       badgeSource: 'system-requests',
     },
+    // Built from the section's own page list, so its pages never disagree with their own check.
+    ...analyticsNavItems(),
     {
       id: 'orders',
       icon: 'receipt',
@@ -280,6 +291,15 @@ export const adminNav: NavConfig = {
       href: '/reviews/moderation',
       group: 'customers',
       anyOf: ['reviews.moderation.queue'],
+    },
+    {
+      // Marketing plan PR 0.3. Coupons, referrals and campaigns follow as pages of their own.
+      id: 'promotions',
+      icon: 'tag',
+      labelKey: 'nav.promotions',
+      href: '/promotions',
+      group: 'marketing',
+      anyOf: ['promotions.promotion.view'],
     },
     {
       id: 'payouts',

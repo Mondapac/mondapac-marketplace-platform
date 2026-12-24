@@ -1,3 +1,5 @@
+import { RecordingModuleOutbox } from '../../../../test/support/recording-module-outbox';
+import { WALLET_EVENTS } from '../domain/events';
 import { unusedChangeTrail } from '../../../../test/support/change-trail-fakes';
 import { RecordingReview } from '../../../../test/support/system-request-fakes';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
@@ -99,6 +101,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
   let wallet: MemoryWallet;
   let setting: MemoryMarketSetting;
   let credits: MemoryAdminCredits;
+  let outbox: RecordingModuleOutbox;
   let customers: FakeCustomerDirectory;
   let audit: RecordingAudit;
   let deps: AdminCreditDependencies;
@@ -140,6 +143,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       version: 1,
     };
     credits = new MemoryAdminCredits();
+    outbox = new RecordingModuleOutbox(WALLET_EVENTS);
     customers = new FakeCustomerDirectory();
     customers.add(CUSTOMER, market.marketId);
     customers.add(SELLER_ACCOUNT, market.marketId, 'seller');
@@ -160,6 +164,7 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       ids: new SequenceIdGenerator(clock),
       clock,
       credits,
+      outbox,
       trail: unusedChangeTrail,
       identity: customers,
       stepUp: {
@@ -346,6 +351,42 @@ describe.each([['AU'], ['ZZ']] as const)('admin credit issuance in market %s', (
       expect(await issue(1n)).toEqual({ ok: false, error: { code: 'wallet.cap-exceeded' } });
       expect(stepUpAsked).toEqual([]);
       expect(credits.rows.size).toBe(0);
+    });
+  });
+
+  describe('the event of a credit that was given (Net revenue PR 1.2)', () => {
+    const given = (requestId: string) => ({
+      type: 'wallet.admin-credit-given.v1',
+      aggregateType: 'admin-credit-request',
+      aggregateId: requestId,
+      aggregateVersion: 1,
+      payload: { creditId: requestId },
+    });
+
+    it('publishes once when granted at once, with the id only, and not on a replay', async () => {
+      const first = await issue(10n, { idempotencyKey: 'event-key-01', note: 'parcel lost' });
+      await issue(10n, { idempotencyKey: 'event-key-01', note: 'parcel lost' });
+      if (!first.ok) throw new Error(first.error.code);
+      expect(outbox.events).toHaveLength(1);
+      expect(outbox.events[0]).toMatchObject(given(first.value.id));
+      expect(outbox.events[0]!.payload).toEqual({ creditId: first.value.id });
+    });
+
+    it('publishes nothing for a pending or a rejected request, and once at the approval', async () => {
+      const rejected = await pendingOf(issueCap + 1n);
+      const approved = await pendingOf(issueCap + 1n);
+      expect((await reject(rejected.id)).ok).toBe(true);
+      expect(outbox.events).toEqual([]);
+      expect((await approve(approved.id)).ok).toBe(true);
+      expect((await approve(approved.id)).ok).toBe(false);
+      expect(outbox.events).toHaveLength(1);
+      expect(outbox.events[0]).toMatchObject(given(approved.id));
+    });
+
+    it('publishes nothing when the grant is refused', async () => {
+      stepUpAnswer = { ok: false, error: { code: 'second-factor.required', actionKey: ISSUE } };
+      expect((await issue(10n)).ok).toBe(false);
+      expect(outbox.events).toEqual([]);
     });
   });
 

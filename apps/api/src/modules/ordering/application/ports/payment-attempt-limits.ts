@@ -12,6 +12,8 @@ export interface PaymentAttemptCount {
  */
 export interface PaymentAttemptLimits {
   count(subject: string): Promise<PaymentAttemptCount>;
+  /** Takes one counted attempt back out of its running window (a discount code that was right). */
+  giveBack(subject: string): Promise<void>;
 }
 
 export const PAYMENT_ATTEMPT_LIMITS = Symbol('PAYMENT_ATTEMPT_LIMITS');

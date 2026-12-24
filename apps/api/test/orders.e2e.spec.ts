@@ -931,6 +931,66 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(promotions.redeems).toEqual([]);
     });
 
+    it('says what became of a code, and names each discount and nothing of who pays for it', async () => {
+      promotions.lineDiscount = () => ({ sellerShare: 100n, platformShare: 0n });
+      promotions.codes.add('SPRING10');
+
+      const applied = await summary(customer(), { addressId: ADDRESS, code: 'SPRING10' });
+
+      expect(applied.status).toBe(200);
+      const { itemDiscount } = applied.body as { itemDiscount: object };
+      expect(applied.body).toMatchObject({
+        code: { status: 'applied', reason: null, remaining: null, retryAfterSeconds: null },
+        discounts: [{ kind: 'code', sellerId: null, amount: itemDiscount }],
+        discountCodes: true,
+      });
+      expect(JSON.stringify(applied.body)).not.toMatch(/promotion-1|platformShare|sellerShare/);
+
+      promotions.lineDiscount = () => null;
+      promotions.refusals.set('SPEND50', { reason: 'minimum-spend', remaining: 1250n });
+      const refused = await summary(customer(), { addressId: ADDRESS, code: 'SPEND50' });
+      expect(refused.status).toBe(200);
+      expect(refused.body).toMatchObject({
+        code: {
+          status: 'refused',
+          reason: 'minimum-spend',
+          remaining: { amount: '1250', currency },
+          retryAfterSeconds: null,
+        },
+        discounts: [],
+        total: { amount: '3500', currency },
+      });
+      const paid = await checkout(customer(), { addressId: ADDRESS, code: 'SPEND50' });
+      expect(paid.status).toBe(422);
+      expect(paid.body).toMatchObject({
+        code: 'ordering.discount-code-not-applied',
+        details: { reason: 'minimum-spend', remaining: { amount: '1250', currency } },
+      });
+    });
+
+    it('answers a wrong code the same way until the shared limit, then only that it must wait', async () => {
+      for (let n = 0; n < 10; n += 1) {
+        const res = await summary(customer(), { code: `GUESS${n}` });
+        expect(res.body).toMatchObject({
+          code: { status: 'refused', reason: 'not-usable', remaining: null },
+        });
+      }
+      promotions.codes.add('REAL');
+
+      const over = await summary(customer(), { code: 'REAL' });
+      expect(over.status).toBe(200);
+      expect(over.body).toMatchObject({
+        code: {
+          status: 'refused',
+          reason: 'too-many-attempts',
+          retryAfterSeconds: expect.any(Number) as number,
+        },
+      });
+      const paid = await checkout(customer(), { addressId: ADDRESS, code: 'REAL' });
+      expect(paid.status).toBe(429);
+      expect(Number(paid.headers['retry-after'])).toBeGreaterThan(0);
+    });
+
     it('prices the goods only for the cart when no address is sent', async () => {
       promotions.lineDiscount = () => ({ sellerShare: 100n, platformShare: 0n });
 

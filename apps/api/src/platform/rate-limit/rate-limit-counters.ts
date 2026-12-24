@@ -55,6 +55,12 @@ export interface RateLimitCount {
  */
 export interface RateLimitCounters {
   consume(limitClass: CountedClass, key: string): Promise<RateLimitCount>;
+  /**
+   * Takes one counted request of a subject back out of its running window: for a limit on failures
+   * that counts first, so that requests at the same moment cannot pass it, and gives back what was
+   * not a failure. A window that ended meanwhile is left alone, and a count never goes below zero.
+   */
+  giveBack(limitClass: SubjectLimitClass, key: string): Promise<void>;
 }
 
 /** Nest token of the {@link RateLimitCounters} (the routed counters, ADR-0054). */

@@ -282,8 +282,8 @@ pages are package 2b.
   validation. The ledger key is derived on the server
   (`wallet:admin-credit:<requestId>`), never the client's key.
 - Audit rows: `wallet.admin-credit.issued`, `.requested`, `.approved`, `.rejected` (each naming
-  the step-up session and its verification time) and `.expired` (system). There is no outbox
-  event: the wallet module has no outbox yet, so `wallet.credit-granted` is not emitted.
+  the step-up session and its verification time) and `.expired` (system). Event:
+  `wallet.admin-credit-given.v1` when the money is given (see "What reporting reads" below).
 - Worker job `wallet.expire-admin-credit-requests` (every 5 minutes) expires pending requests
   past `expires_at`, one unit each, under the row lock.
 
@@ -358,6 +358,26 @@ without one). The answer adds `request: {id, number}`. A rejected or withdrawn r
 by `WalletStatusReverter`, audited as `wallet.market-status.reverted` (part of the switch's
 history); going back to `off` once the Market has journals is refused as `changed-since`.
 
+## What reporting reads (Net revenue PR 1.2, 2026-12-24)
+
+`WALLET_REPORTING_FACADE` (contracts/wallet-reporting.facade.ts) answers the credits admins gave,
+rule `system`, in read-only units: `adminCredits` by id (1 to 100) and `adminCreditsGiven` by a window
+of the instant given (`[from, to)`, by id after a cursor, at most 500 a page).
+
+- Only `granted` and `approved` requests. The instant given is `requested_at` when granted at once
+  and `decided_at` when approved. Id, amount, currency and instant only: never the customer, an
+  admin, the note, the reason or the journal.
+- Admin credits only. A promotion's cashback or referral reward is also a `grant-promo` journal here;
+  it is read from promotions, so it is never counted twice. Refund credit is not a cost and is not
+  answered.
+- The Market's wallet switch does not matter: money already given stays given.
+- `wallet.admin-credit-given.v1` (payload `{ creditId }`, aggregate = the request, version 1) goes to
+  the new `wallet.outbox` in the unit that writes the journal: once, at the grant or at the approval.
+  A pending, rejected or expired request publishes nothing. An admin credit cannot fail or be taken
+  back after it was given, so there is no other event. If a reversal is ever built, it needs one.
+- No subscriber yet: reporting subscribes in Net revenue phase 2.
+- Migration `20261225105000_promotions_wallet_outbox` (with promotions' outbox).
+
 ## Clawback of a promo grant (customers phase 4c-2)
 
 `wallet.claw-back-credit` (system) takes back up to the asked amount from the unused remainder of
@@ -375,3 +395,10 @@ saved filters through `lists` (`application/saved-filters/list-definitions.ts`).
 is saved as `me`, so it means whoever opens the filter. Sharing one needs the new unprotected key
 `wallet.saved-filter.share` (with the protected view key); no role is seeded with it. See
 docs/modules/lists/notes.md.
+
+## Balances of many customers for the admin Customers list (24 Dec 2026)
+
+- `WalletFacade.adminCustomerCredits` (at most 500 accounts) and `adminCustomersWithCredit` (who has
+  money to spend, up to the caller's limit, with `more`) answer an admin with `wallet.credit.view`.
+  Both answer `wallet.disabled` while the Market's wallet is off. A customer without a wallet account
+  has 0. Only the balance leaves the module, never an entry.

@@ -236,6 +236,26 @@ describe.each(TEST_MARKETS)('admin customers list in market %s (database)', (cod
     ).toEqual(['bilal']);
   });
 
+  it('matches the accounts the owners of the club and the wallet named, and refuses to guess', async () => {
+    const named = [accounts.bilal, accounts.dana, ids.next<'Account'>()];
+    expect(await emails({ accountIds: named })).toEqual(['bilal', 'dana']);
+    expect(await emails({ exceptAccountIds: named })).toEqual(['amina', 'carim']);
+    expect(await emails({ exceptAccountIds: [] })).toHaveLength(4);
+    expect(await emails({ accountIds: named, exceptAccountIds: [accounts.dana] })).toEqual([
+      'bilal',
+    ]);
+    // The most ids a filter may name: more bind values than one page ever needs.
+    const many = Array.from({ length: 10_000 }, () => ids.next<'Account'>());
+    expect(await emails({ exceptAccountIds: [...many, accounts.amina] })).toEqual([
+      'bilal',
+      'carim',
+      'dana',
+    ]);
+    expect(await emails({ accountIds: [...many, accounts.amina] })).toEqual(['amina']);
+    await expect(emails({ credit: false })).rejects.toThrow('was not resolved');
+    await expect(emails({ club: ids.next() })).rejects.toThrow('was not resolved');
+  });
+
   it('reads the day filters in the zone it is given (ADR-0005), not in UTC', async () => {
     // Amina signed up at 2026-11-10T12:00Z: the 10th in UTC, already the 11th at UTC+14.
     const rows = async (over: Partial<CustomerSelector>, zone: string) =>

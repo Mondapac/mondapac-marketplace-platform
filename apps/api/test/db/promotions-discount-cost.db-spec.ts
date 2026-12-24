@@ -61,6 +61,10 @@ describe.each(TEST_MARKETS)('promotions discount cost in market %s (database)', 
     repository = new PrismaRedemptionRepository(db.service);
     facade = new PromotionsReportingFacadeImplementation(
       new SumDiscountCost(gate, { unitOfWork: db.unitOfWork, redemptions: repository }),
+      // The credit reads have a spec of their own (promotions-credit-report.db-spec.ts).
+      null as never,
+      null as never,
+      null as never,
     );
   });
   afterAll(async () => {

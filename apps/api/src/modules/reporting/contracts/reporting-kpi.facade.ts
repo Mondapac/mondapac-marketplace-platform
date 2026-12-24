@@ -37,6 +37,7 @@ import type { FinanceNet } from '../application/use-cases/view-marketplace-finan
 export type {
   FinanceKpis,
   OperationsKpis,
+  OtherCategories,
   TopCategoryRow,
   TopSellerRow,
 } from '../domain/admin-kpi';
@@ -248,7 +249,10 @@ export interface ReportingKpiFacade {
     input: KpiPeriodInput,
   ): Promise<Result<TopSellersAnswer, KpiFailure>>;
 
-  /** The five categories with the most goods sold in the period (money: the finance key). */
+  /**
+   * The five categories with the most goods sold in the period, each beside its own sales in the
+   * period before, and every other category together (money: the finance key).
+   */
   marketplaceTopCategories(
     context: CallContext,
     input: KpiPeriodInput,

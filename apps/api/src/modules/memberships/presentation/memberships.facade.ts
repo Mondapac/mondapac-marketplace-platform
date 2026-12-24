@@ -6,6 +6,8 @@ import type { ReadPublicProgram } from '../application/use-cases/read-public-pro
 import type { ReadSellerEntitlements } from '../application/use-cases/read-seller-entitlements.use-case';
 import type { ReadBuyerLevel } from '../application/use-cases/read-buyer-level.use-case';
 import type { ReadMemberBenefits } from '../application/use-cases/read-member-benefits.use-case';
+import type { ReadBuyerPlans } from '../application/use-cases/read-buyer-plans.use-case';
+import type { ReadBuyersOnPlan } from '../application/use-cases/read-buyers-on-plan.use-case';
 import type { ReadOwnBuyerLevel } from '../application/use-cases/read-own-buyer-level.use-case';
 import type { ReadOwnMemberBenefits } from '../application/use-cases/read-own-member-benefits.use-case';
 import {
@@ -30,12 +32,14 @@ export interface MembershipsReads {
   readonly program: ReadPublicProgram;
   readonly preview: ReadPreviewProgram;
   readonly choices: ListProgramChoices;
+  readonly buyerPlans: ReadBuyerPlans;
+  readonly buyersOnPlan: ReadBuyersOnPlan;
 }
 
 /**
  * {@link MembershipsFacade} over the read use cases. A refused call answers like an unreadable store:
  * the default plan and no entitlement (own: null for a caller that is not a seller), `unknown`,
- * or no program.
+ * or no program. The two admin reads of the Customers list pass the refusal on.
  */
 export class MembershipsFacadeImplementation implements MembershipsFacade {
   constructor(private readonly reads: MembershipsReads) {}
@@ -91,5 +95,13 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
   async programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null> {
     const result = await this.reads.choices.execute(context, {});
     return result.ok ? result.value : null;
+  }
+
+  adminBuyerPlans(context: CallContext, accountIds: readonly Id<'Account'>[]) {
+    return this.reads.buyerPlans.execute(context, { accountIds });
+  }
+
+  adminBuyersOnPlan(context: CallContext, planId: Id<'MembershipPlan'>, limit: number) {
+    return this.reads.buyersOnPlan.execute(context, { planId, limit });
   }
 }

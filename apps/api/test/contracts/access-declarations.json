@@ -1089,6 +1089,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "promotions.cashback-of-orders", "rule": "system" },
   { "name": "promotions.cashback-on-delivery", "rule": "system" },
   { "name": "promotions.check-was-price", "rule": "anonymous" },
   { "name": "promotions.claw-back-on-refund", "rule": "system" },
@@ -1112,6 +1113,8 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "promotions.referral-credits", "rule": "system" },
+  { "name": "promotions.referral-credits-given", "rule": "system" },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.view-free-shipping-threshold", "rule": "anonymous" },
@@ -1505,6 +1508,8 @@
   { "name": "tax.included-tax-preview", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },
+  { "name": "wallet.admin-credits-by-id", "rule": "system" },
+  { "name": "wallet.admin-credits-given", "rule": "system" },
   { "name": "wallet.balance-of", "rule": "system" },
   { "name": "wallet.capture-hold", "rule": "system" },
   { "name": "wallet.claw-back-credit", "rule": "system" },

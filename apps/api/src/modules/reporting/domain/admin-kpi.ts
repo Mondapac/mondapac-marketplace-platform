@@ -176,19 +176,62 @@ export function topSellerRowOf(seller: {
 export interface TopCategoryRow {
   readonly categoryId: string;
   readonly salesWithTax: bigint;
+  /** The same category in the period before (0 with no sale), wherever it ranked then. */
+  readonly previousSalesWithTax: bigint;
   readonly orders: number;
 }
 
-/** Goods sold in a category are not netted against refunds: the figure is gross, like GMV. */
-export function topCategoryRowOf(category: {
+/** Every category that is not one of the rows, added up, in the period and the one before. */
+export interface OtherCategories {
+  readonly salesWithTax: bigint;
+  readonly previousSalesWithTax: bigint;
+}
+
+interface CategorySales {
   readonly categoryId: string;
   readonly orders: number;
   readonly salesAmount: bigint;
-}): TopCategoryRow {
-  return {
+}
+
+/**
+ * The top categories against the period before. The rows keep the ranking of the current period and
+ * each is compared with ITSELF, so a category that climbed into the list shows its real rise; what
+ * is left of both totals is `other` (null when neither period sold anything outside the rows).
+ * Goods sold are not netted against refunds: every figure is gross, like GMV.
+ */
+export function topCategoriesOf(input: {
+  readonly top: readonly CategorySales[];
+  readonly total: bigint;
+  /** The categories of `top` in the period before; one with no sale then has no entry. */
+  readonly previousOfTop: readonly CategorySales[];
+  readonly previousTotal: bigint;
+}): { readonly rows: readonly TopCategoryRow[]; readonly other: OtherCategories | null } {
+  const before = new Map(input.previousOfTop.map((row) => [row.categoryId, row.salesAmount]));
+  const rows = input.top.map((category) => ({
     categoryId: category.categoryId,
     salesWithTax: category.salesAmount,
+    previousSalesWithTax: before.get(category.categoryId) ?? 0n,
     orders: category.orders,
+  }));
+  // The statements of a read-only unit share no snapshot (ADR-0025): a day rebuilt between two of
+  // them can leave a remainder below zero, which is no sale.
+  const rest = (total: bigint, named: readonly bigint[]): bigint => {
+    const left = named.reduce((sum, amount) => sum - amount, total);
+    return left > 0n ? left : 0n;
+  };
+  const other = {
+    salesWithTax: rest(
+      input.total,
+      rows.map((row) => row.salesWithTax),
+    ),
+    previousSalesWithTax: rest(
+      input.previousTotal,
+      rows.map((row) => row.previousSalesWithTax),
+    ),
+  };
+  return {
+    rows,
+    other: other.salesWithTax > 0n || other.previousSalesWithTax > 0n ? other : null,
   };
 }
 

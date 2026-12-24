@@ -780,12 +780,31 @@ export class TopCategoryBody {
   name!: string | null;
   @ApiProperty({ type: MoneyBody, description: 'Goods sold with GST (gross of refunds).' })
   salesWithTax!: MoneyBody;
+  @ApiProperty({
+    type: MoneyBody,
+    description: 'The same category in the period before, wherever it ranked then; 0 with no sale.',
+  })
+  previousSalesWithTax!: MoneyBody;
   @ApiProperty({ description: 'Seller orders with goods of the category.' }) orders!: number;
+}
+
+export class OtherCategoriesBody {
+  @ApiProperty({ type: MoneyBody, description: 'Goods sold with GST (gross of refunds).' })
+  salesWithTax!: MoneyBody;
+  @ApiProperty({ type: MoneyBody, description: 'The same in the period before.' })
+  previousSalesWithTax!: MoneyBody;
 }
 
 export class TopCategoriesKpiBody {
   @ApiProperty({ type: [TopCategoryBody], description: 'Biggest sales first, at most five.' })
   rows!: TopCategoryBody[];
+  @ApiProperty({
+    type: OtherCategoriesBody,
+    nullable: true,
+    description:
+      'Every category that is not in `rows`, together. Null when neither period sold any of them.',
+  })
+  other!: OtherCategoriesBody | null;
 }
 
 export class TopCategoriesSectionBody {
@@ -1443,8 +1462,16 @@ function topCategoriesSection(
         categoryId: row.categoryId,
         name: row.name,
         salesWithTax: money(row.salesWithTax, value.currency),
+        previousSalesWithTax: money(row.previousSalesWithTax, value.currency),
         orders: row.orders,
       })),
+      other:
+        value.other === null
+          ? null
+          : {
+              salesWithTax: money(value.other.salesWithTax, value.currency),
+              previousSalesWithTax: money(value.other.previousSalesWithTax, value.currency),
+            },
     },
   };
 }

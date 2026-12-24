@@ -59,7 +59,7 @@ export class RateLimitGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly markets: MarketRegistry,
-    @Inject(RATE_LIMIT_COUNTERS) private readonly counters: RateLimitCounters,
+    @Inject(RATE_LIMIT_COUNTERS) private readonly counters: Pick<RateLimitCounters, 'consume'>,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
     this.#originKeys = new RateLimitOriginKeys(localRateLimitSecret(config));

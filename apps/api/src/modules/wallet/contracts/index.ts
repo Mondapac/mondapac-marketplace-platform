@@ -11,6 +11,8 @@ export { WALLET_PERMISSIONS, WALLET_SETTINGS_MANAGE, WALLET_SETTINGS_VIEW } from
 export { WALLET_SETTINGS_CHANGE_STEP_UP, WALLET_STEP_UP_ACTIONS } from './step-up';
 export {
   WALLET_FACADE,
+  type AdminCustomerCredits,
+  type AdminCustomersWithCredit,
   type ClawBackCreditRequest,
   type ClawBackCreditResult,
   type GrantCreditRequest,
@@ -23,3 +25,13 @@ export {
   type WalletFacade,
   type WalletFailure,
 } from './wallet.facade';
+export {
+  MAX_ADMIN_CREDIT_REPORT_IDS,
+  MAX_ADMIN_CREDIT_REPORT_PAGE,
+  WALLET_REPORTING_FACADE,
+  type AdminCreditReportFailure,
+  type AdminCreditReportPage,
+  type AdminCreditReportRow,
+  type AdminCreditReportWindow,
+  type WalletReportingFacade,
+} from './wallet-reporting.facade';

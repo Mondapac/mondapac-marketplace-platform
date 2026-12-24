@@ -47,10 +47,23 @@ export interface PromotionSearch {
    * for anyone who may not read budgets.
    */
   readonly hideBudget: boolean;
+  /** The Status filter beside the tab (`criterion`): a row must match both. */
+  readonly shown?: DisplayStatus | null;
+  /** Only these promotions (the budget warning, or the chosen rows of a file). */
+  readonly onlyIds?: readonly Id<'Promotion'>[] | null;
   readonly sort: PromotionSort;
   readonly descending: boolean;
   readonly offset: number;
   readonly limit: number;
+}
+
+/** A running promotion that has a budget, with its spend by the usage counters. */
+export interface RunningBudget {
+  readonly id: Id<'Promotion'>;
+  readonly type: CreatableType;
+  readonly budgetMinor: bigint;
+  /** 0 for the wallet-credit types: their spend is in the credits. */
+  readonly spentMinor: bigint;
 }
 
 export interface PromotionSearchPage {
@@ -91,6 +104,8 @@ export interface PromotionRepository {
   /** Which of these (normalised) codes a promotion of the Market already has, in one lookup. */
   existingCodes(market: MarketContext, codes: readonly string[]): Promise<ReadonlySet<string>>;
   find(market: MarketContext, id: Id<'Promotion'>): Promise<PromotionRecord | null>;
+  /** The promotion with this (normalised) public code, whatever its status; null for none. */
+  findByCode(market: MarketContext, code: string): Promise<PromotionRecord | null>;
   /**
    * The promotion with its row locked until the unit ends, so two changes of one promotion run
    * one after the other and the second decides on what the first left (a budget raise cannot slip
@@ -115,6 +130,8 @@ export interface PromotionRepository {
     search: PromotionSearch,
     now: Temporal.Instant,
   ): Promise<CriterionCounts>;
+  /** The ACTIVE promotions with a budget that have started and not ended at `now`. */
+  runningBudgets(market: MarketContext, now: Temporal.Instant): Promise<readonly RunningBudget[]>;
   /**
    * ACTIVE promotions that have started and not ended at `now` and that can apply to a cart with
    * these sellers and products: the platform's promotions and the promotions of a seller in the

@@ -897,7 +897,10 @@ function validate(input: CalculationInput): CalculationError | null {
  * Whether the customer is in the audience of the promotion. Fail closed: a fact that is unknown
  * (no customer, no read, a customer who never ordered) never lets an audience promotion apply.
  */
-function audienceAllows(promotion: CalculationPromotion, input: CalculationInput): boolean {
+export function audienceAllows(
+  promotion: Pick<CalculationPromotion, 'audience' | 'sellerId'>,
+  input: Pick<CalculationInput, 'customer' | 'shipping'>,
+): boolean {
   const audience = promotion.audience ?? null;
   if (audience === null) return true;
   switch (audience.kind) {

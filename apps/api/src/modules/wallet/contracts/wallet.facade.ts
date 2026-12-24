@@ -167,6 +167,38 @@ export interface WalletFacade {
    * deletion. Reads work in every state.
    */
   ownBalanceOf(context: CallContext): Promise<Result<WalletBalanceView, WalletFailure>>;
+
+  /**
+   * The credit these customers (at most 500) can spend, for the admin Customers list and its export.
+   * Rule `permissions [wallet.credit.view]`, a platform admin that is not acting as a seller, with
+   * the caller's own context. `wallet.disabled` while the Market's wallet is off, as on the
+   * customer page. A customer who was never granted credit holds zero.
+   */
+  adminCustomerCredits(
+    context: CallContext,
+    customerAccountIds: readonly Id<'Account'>[],
+  ): Promise<Result<AdminCustomerCredits, WalletFailure>>;
+
+  /**
+   * The customers with credit to spend, at most `limit`, for the credit filter of that list. The
+   * same rule and refusals as {@link adminCustomerCredits}.
+   */
+  adminCustomersWithCredit(
+    context: CallContext,
+    limit: number,
+  ): Promise<Result<AdminCustomersWithCredit, WalletFailure>>;
+}
+
+export interface AdminCustomerCredits {
+  readonly currency: string;
+  /** Minor units a customer can spend now, by account: one entry for each customer asked for. */
+  readonly availableMinor: ReadonlyMap<string, bigint>;
+}
+
+export interface AdminCustomersWithCredit {
+  readonly customerAccountIds: readonly Id<'Account'>[];
+  /** There are more than the limit asked for. */
+  readonly more: boolean;
 }
 
 /** Nest token of the {@link WalletFacade}, provided by `WalletModule`. */

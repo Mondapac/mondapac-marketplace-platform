@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { cartKey, viewCart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
+import { codeForPay, codeToSend } from '../cart/discount-code.ts';
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
@@ -100,6 +101,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     limitLines,
     setStockChanges,
     clearCart,
+    noteCodeAnswer,
     setPlacedOrder,
     live,
     refreshCart,
@@ -149,7 +151,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     now,
     viewCart(cart, cartSource)?.total.currency ?? 'AUD',
   );
-  const priced = viewCart(cart, cartSource, discount, choices);
+  const priced = viewCart(cart, cartSource, live ? null : discount, choices);
   // Live, the server prices what Pay would charge once the address and every delivery are chosen
   // (BUG-054): its discounts and total are shown, and its total is the one Pay sends.
   const summaryOrder =
@@ -161,12 +163,21 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
           {
             address: { kind: 'saved', id: saved.id },
             delivery: payDelivery(choices),
-            discountCode: discount?.code ?? null,
+            discountCode: codeToSend(discount),
           },
           {},
         )
       : null;
   const summary = useCheckoutSummary(summaryOrder, cartKey(cart), api.readCheckoutSummary);
+  const answered = summary.state.kind === 'ready' ? summary.state.summary : null;
+  const sentCode = summaryOrder?.code ?? null;
+  useEffect(() => {
+    if (answered !== null) noteCodeAnswer(sentCode, answered);
+  }, [answered, sentCode, noteCodeAnswer]);
+  // The code this order is paid with; the confirmation names it.
+  const paidCode = live
+    ? codeForPay(discount, answered !== null, answered?.code ?? null)
+    : (discount?.code ?? null);
   const view =
     priced && summary.state.kind === 'ready' ? withSummary(priced, summary.state.summary) : priced;
   const [cardName, setCardName] = useState('');
@@ -273,7 +284,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         orderId: answer.orderId,
         view,
         address: addressLine,
-        discountCode: discount?.code ?? null,
+        discountCode: paidCode,
         notes,
       });
       clearCart();
@@ -321,6 +332,11 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       // A price moved on the server: the cart shows the prices of now, and the server's summary
       // is asked again, so the next Pay sends the total of now (BUG-054).
       void refreshCart();
+      summary.reload();
+      setNotice(answer);
+    } else if (answer.kind === 'refused' && answer.reason === 'discount') {
+      // The code gives nothing any more: the summary is asked again, so the box says why and the
+      // next Pay goes without it at the total shown.
       summary.reload();
       setNotice(answer);
     } else if (answer.kind === 'already-ordered') {
@@ -372,7 +388,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
         address: quoteAddress,
         lines: Object.fromEntries(Object.entries(cart).map(([id, line]) => [id, line.quantity])),
         delivery: payDelivery(choices),
-        discountCode: discount?.code ?? null,
+        discountCode: paidCode,
         total: view.total,
       };
       const answer = live
@@ -478,7 +494,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       )}
       <SummaryDisclosure view={view} />
       <div className="ckdc" inert={paying}>
-        <DiscountBox startOpen />
+        <DiscountBox startOpen answer={answered?.code ?? null} />
       </div>
       <div className="cgrid">
         <div className="cklist">
@@ -527,7 +543,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             </div>
             <ItemList view={view} />
             <div className="ckwait" inert={paying}>
-              <DiscountBox startOpen />
+              <DiscountBox startOpen answer={answered?.code ?? null} />
             </div>
             <SummaryTotals view={view} deliveryLoading={ready === 'loading'} progress />
             <PayButton

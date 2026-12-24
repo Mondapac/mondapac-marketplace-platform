@@ -30,7 +30,21 @@ export {
   PROMOTIONS_SETTINGS_VIEW,
 } from './permissions';
 export {
+  CODE_TRIES_PER_ACCOUNT,
+  CODE_TRIES_PER_ORIGIN,
+  openCodeTry,
+  type CodeTry,
+  type CodeTryCounters,
+} from './code-tries';
+export {
+  BUYER_DISCOUNT_KINDS,
+  CODE_REFUSAL_REASONS,
   PROMOTIONS_FACADE,
+  type BuyerDiscount,
+  type BuyerDiscountKind,
+  type CartQuote,
+  type CodeRefusal,
+  type CodeRefusalReason,
   type PromotionsFacade,
   type FreeDeliveryTerms,
   type OfferAudience,
@@ -55,8 +69,16 @@ export {
 export { PROMOTIONS_PLATFORM_FUNDING_STEP_UP, PROMOTIONS_STEP_UP_ACTIONS } from './step-up';
 export {
   DISCOUNT_COST_KINDS,
+  MAX_CREDIT_REPORT_IDS,
+  MAX_CREDIT_REPORT_PAGE,
   MAX_DISCOUNT_COST_WINDOW_DAYS,
   PROMOTIONS_REPORTING_FACADE,
+  REPORTED_CREDIT_KINDS,
+  type CreditReportFailure,
+  type CreditReportPage,
+  type CreditReportRow,
+  type CreditReportState,
+  type CreditReportWindow,
   type DiscountCostAmounts,
   type DiscountCostByKind,
   type DiscountCostFailure,
@@ -64,4 +86,5 @@ export {
   type DiscountCostRequest,
   type DiscountCostTotals,
   type PromotionsReportingFacade,
+  type ReportedCreditKind,
 } from './promotions-reporting.facade';

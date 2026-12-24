@@ -3,9 +3,10 @@ import type {
   CartItem,
   CartSource,
   DeliveryMethod,
+  DiscountLine,
   FreeDelivery,
-  SellerFreeDelivery,
   Money,
+  SellerFreeDelivery,
   SellerTerms,
 } from '../storefront/types.ts';
 
@@ -129,6 +130,8 @@ export interface CartView {
   readonly items: Money;
   /** Off the items only, never off delivery; zero without a code. */
   readonly discount: Money;
+  /** Each discount by name as the server gives them; empty shows `discount` as one line. */
+  readonly discountLines: readonly DiscountLine[];
   /** The delivery chosen so far, GST included; zero while none is chosen. */
   readonly delivery: Money;
   /** True while a seller has no delivery chosen: the total is then without that delivery. */
@@ -223,6 +226,7 @@ export function viewCart(
     count: groups.reduce((sum, g) => sum + g.count, 0),
     items: { amount: items, currency },
     discount: { amount: off, currency },
+    discountLines: [],
     delivery: { amount: fees, currency },
     deliveryPending: groups.some((g) => g.delivery === null),
     total: { amount: items - off + fees, currency },
