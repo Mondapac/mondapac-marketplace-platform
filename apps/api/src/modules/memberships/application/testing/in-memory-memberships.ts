@@ -10,7 +10,7 @@ import type {
 /** {@link MembershipsRepository} in memory, keyed by Market, for the use-case tests. */
 export class InMemoryMemberships implements MembershipsRepository {
   readonly plans: (PlanEntitlementRecord & { readonly marketId: string })[] = [];
-  readonly sellerPlans: (SellerPlanRecord & { readonly marketId: string })[] = [];
+  readonly onPlans: (SellerPlanRecord & { readonly marketId: string })[] = [];
   readonly overrides: (OverrideRecord & { readonly marketId: string })[] = [];
   /** Set to make every read throw (an unreadable store). */
   broken = false;
@@ -56,23 +56,32 @@ export class InMemoryMemberships implements MembershipsRepository {
   sellerPlan(market: MarketContext, sellerId: Id<'Seller'>) {
     this.check();
     return Promise.resolve(
-      this.sellerPlans.find((r) => r.marketId === market.marketId && r.sellerId === sellerId) ??
-        null,
+      this.onPlans.find((r) => r.marketId === market.marketId && r.sellerId === sellerId) ?? null,
+    );
+  }
+
+  sellerPlans(market: MarketContext, after: Id<'Seller'> | null, limit: number) {
+    this.check();
+    return Promise.resolve(
+      this.onPlans
+        .filter((r) => r.marketId === market.marketId && (after === null || r.sellerId > after))
+        .sort((a, b) => (a.sellerId < b.sellerId ? -1 : 1))
+        .slice(0, limit),
     );
   }
 
   async addSellerPlan(market: MarketContext, record: SellerPlanRecord) {
     if ((await this.sellerPlan(market, record.sellerId)) !== null) return false;
-    this.sellerPlans.push({ ...record, marketId: market.marketId });
+    this.onPlans.push({ ...record, marketId: market.marketId });
     return true;
   }
 
   changeSellerPlan(market: MarketContext, record: SellerPlanRecord, expected: number) {
-    const index = this.sellerPlans.findIndex(
+    const index = this.onPlans.findIndex(
       (r) => r.marketId === market.marketId && r.id === record.id && r.version === expected,
     );
     if (index === -1) return Promise.resolve(false);
-    this.sellerPlans[index] = { ...record, marketId: market.marketId };
+    this.onPlans[index] = { ...record, marketId: market.marketId };
     return Promise.resolve(true);
   }
 

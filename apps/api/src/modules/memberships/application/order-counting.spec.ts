@@ -2,6 +2,7 @@ import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
+  SequenceIdGenerator,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -11,11 +12,16 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { buyerClubPlans } from '../domain/buyer-club';
 import type { DeliveredPurchase } from '../domain/counting/counted-order';
+import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
+import { CountedPurchaseFacts } from './counting/counted-purchase-facts';
 import type { CountingDependencies } from './counting/counting-dependencies';
 import { readPurchaseTotals, SWEEP_LOOKBACK_DAYS, SWEEP_PAGE } from './counting/counting-flow';
 import type { DeliveredPurchases } from './ports/delivered-purchases';
 import { InMemoryCountedOrders } from './testing/in-memory-counted-orders';
+import { InMemoryMembers } from './testing/in-memory-members';
+import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { CountClubOrder } from './use-cases/count-club-order.use-case';
 import { ForgetClubBuyer } from './use-cases/forget-club-buyer.use-case';
 import { ReconcileClubOrders } from './use-cases/reconcile-club-orders.use-case';
@@ -95,6 +101,8 @@ describe.each(TEST_MARKET_IDS)('buyer club order counting in market %s', (code) 
   let erased: Set<string>;
   let accountsDown: boolean;
   let deps: CountingDependencies;
+  let members: InMemoryMembers;
+  let builder: InMemoryPlanBuilder;
 
   beforeEach(() => {
     clock = new FixedClock(T0);
@@ -102,9 +110,18 @@ describe.each(TEST_MARKET_IDS)('buyer club order counting in market %s', (code) 
     counted = new InMemoryCountedOrders();
     erased = new Set();
     accountsDown = false;
+    members = new InMemoryMembers();
+    builder = new InMemoryPlanBuilder();
+    const unitOfWork = new FakeUnitOfWork();
+    const marketFacts = new ConfigMarketFacts(markets);
     deps = {
-      unitOfWork: new FakeUnitOfWork(),
+      unitOfWork,
       counted,
+      members,
+      planBuilder: builder,
+      marketFacts,
+      purchases: new CountedPurchaseFacts({ unitOfWork, counted }, marketFacts),
+      ids: new SequenceIdGenerator(clock),
       peers: {
         purchases: orders,
         accounts: {
@@ -256,6 +273,7 @@ describe.each(TEST_MARKET_IDS)('buyer club order counting in market %s', (code) 
         raised: 1,
         mismatched: 0,
         uncountable: 0,
+        unevaluated: 0,
       }),
     );
     const rows = stored();
@@ -301,6 +319,95 @@ describe.each(TEST_MARKET_IDS)('buyer club order counting in market %s', (code) 
     expect(
       await readPurchaseTotals(deps, market, BUYER, window, money(3000n, currency)),
     ).toMatchObject({ earned: { spend: 1000n, orders: 1 } });
+  });
+
+  describe('with a club that is on', () => {
+    /** The seeded club's plans, published, in a program that is on. */
+    async function openClub() {
+      const programId = id<'MembershipProgram'>(0xc0);
+      const zone = markets.get(market.marketId).timezone;
+      const made = { version: 1, createdAt: T0, createdBy: null };
+      const program = { id: programId, key: 'club', name: 'Club', audience: 'buyer' as const };
+      await builder.addProgram(market, { ...program, timeZone: zone, status: 'on', ...made });
+      for (const [index, { key, draft }] of buyerClubPlans(currency).entries()) {
+        const planId = id<'MembershipPlan'>(0xd0 + index);
+        const plan = { id: planId, programId, key, rank: index + 1, isDefault: index === 0 };
+        await builder.addPlan(market, { ...plan, retiredAt: null, ...made });
+        await builder.addPublishedVersion(market, {
+          id: id<'MembershipPlanVersion'>(0xe0 + index),
+          planId,
+          number: 1,
+          content: draft,
+          publishedAt: T0,
+          publishedBy: null,
+        });
+      }
+    }
+    const planOf = (accountId = BUYER) => {
+      const row = members.members.find((member) => member.memberId === accountId);
+      return builder.plans.find((plan) => plan.id === row?.plan?.id)?.key ?? null;
+    };
+    const unit = currency === 'JPY' ? 1n : 100n;
+
+    it('a delivery reaches a level, a refund of it ends it, one for a fault does not', async () => {
+      await openClub();
+      const purchase = deliver({ paidGoods: 250n * unit });
+      await count(purchase);
+      expect(planOf()).toBe('silver');
+      refund(purchase, 100n * unit, 'fault');
+      await count(purchase);
+      expect(planOf()).toBe('silver');
+      refund(purchase, 1n * unit, 'other');
+      await count(purchase);
+      expect(planOf()).toBe('bronze');
+    });
+
+    it('counts orders from the smallest order of the plan', async () => {
+      await openClub();
+      for (let i = 0; i < 4; i += 1) await count(deliver({ paidGoods: 30n * unit }));
+      await count(deliver({ paidGoods: 29n * unit }));
+      expect(planOf()).toBe('bronze');
+      await count(deliver({ paidGoods: 30n * unit }));
+      expect(planOf()).toBe('silver');
+    });
+
+    it('the daily walk puts everyone with orders on a plan after the club opens', async () => {
+      await count(deliver({ paidGoods: 500n * unit }));
+      await count(deliver({ accountId: OTHER, paidGoods: 10n * unit }));
+      expect(members.members).toEqual([]);
+      await openClub();
+      expect(await reconcile()).toMatchObject({ value: { state: 'finished', unevaluated: 0 } });
+      expect([planOf(), planOf(OTHER)]).toEqual(['gold', 'bronze']);
+    });
+
+    it('retries an event whose evaluation failed, and a walk goes past it', async () => {
+      await openClub();
+      const purchase = deliver({ paidGoods: 250n * unit });
+      const fail = () => {
+        throw new Error('store down');
+      };
+      members.beforeSave = fail;
+      expect(await count(purchase)).toEqual(err({ code: 'memberships.unavailable' }));
+      expect(stored()).toHaveLength(1);
+      expect(await count(purchase)).toEqual(ok({ outcome: 'counted' }));
+      expect(planOf()).toBe('silver');
+      members.beforeSave = fail;
+      expect(await reconcile()).toMatchObject({ value: { state: 'finished', unevaluated: 1 } });
+    });
+
+    it('an erased buyer keeps no plan, also when the erasure runs during the evaluation', async () => {
+      await openClub();
+      await count(deliver({ paidGoods: 250n * unit }));
+      await new ForgetClubBuyer(gate, deps).execute(system, { accountId: BUYER });
+      expect([members.members, members.sources, members.changes]).toEqual([[], [], []]);
+      members.beforeSave = async () => {
+        erased.add(BUYER);
+        await new ForgetClubBuyer(gate, deps).execute(system, { accountId: BUYER });
+      };
+      await count(deliver({ paidGoods: 250n * unit }));
+      expect([members.members, members.sources, members.changes]).toEqual([[], [], []]);
+      expect(stored()).toEqual([]);
+    });
   });
 
   it('only the system may call the use cases', async () => {

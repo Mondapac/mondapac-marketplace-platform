@@ -2,7 +2,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { MEMBERSHIPS_PLAN_DRAFT } from '../../contracts/permissions';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import type { MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
 import type { PlanDetail } from '../ports/plan-builder.repository';
 import { createPlan, type CreatePlanInput } from '../plan-builder-flow';
 

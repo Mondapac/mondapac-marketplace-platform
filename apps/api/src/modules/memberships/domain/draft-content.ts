@@ -295,6 +295,18 @@ function offers(raw: unknown, context: PieceContext, issues: Issues): readonly P
   return out;
 }
 
+/** A stored condition tree, or null when the library no longer reads it. */
+export function parseConditionTree(
+  raw: unknown,
+  path: string,
+  audience: ProgramAudience,
+  context: PieceContext,
+): ConditionTree | null {
+  const issues: Issues = [];
+  const tree = conditionTree(raw, path, audience, context, issues);
+  return issues.length > 0 ? null : tree;
+}
+
 /** Parses a draft of a plan for `audience`: a closed object with every part. */
 export function parseDraftContent(
   raw: unknown,

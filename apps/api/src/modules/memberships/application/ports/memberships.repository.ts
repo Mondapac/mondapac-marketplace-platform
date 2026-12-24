@@ -59,6 +59,12 @@ export interface MembershipsRepository {
   ): Promise<boolean>;
 
   sellerPlan(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPlanRecord | null>;
+  /** The rows of the Market in seller order, after the seller `after` (null: from the start). */
+  sellerPlans(
+    market: MarketContext,
+    after: Id<'Seller'> | null,
+    limit: number,
+  ): Promise<readonly SellerPlanRecord[]>;
   /** Inserts version 1; false when the seller already has a row. */
   addSellerPlan(market: MarketContext, record: SellerPlanRecord): Promise<boolean>;
   changeSellerPlan(

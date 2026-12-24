@@ -4,8 +4,15 @@ import type { ReadOwnEntitlements } from '../application/use-cases/read-own-enti
 import type { ReadPreviewProgram } from '../application/use-cases/read-preview-program.use-case';
 import type { ReadPublicProgram } from '../application/use-cases/read-public-program.use-case';
 import type { ReadSellerEntitlements } from '../application/use-cases/read-seller-entitlements.use-case';
+import type { ReadBuyerLevel } from '../application/use-cases/read-buyer-level.use-case';
+import type { ReadMemberBenefits } from '../application/use-cases/read-member-benefits.use-case';
+import type { ReadOwnBuyerLevel } from '../application/use-cases/read-own-buyer-level.use-case';
+import type { ReadOwnMemberBenefits } from '../application/use-cases/read-own-member-benefits.use-case';
 import {
   emptyEntitlements,
+  type BuyerLevel,
+  type MemberBenefits,
+  type MemberSubject,
   type MembershipsFacade,
   type PreviewProgram,
   type ProgramChoice,
@@ -13,22 +20,28 @@ import {
   type SellerEntitlements,
 } from '../contracts/memberships.facade';
 
+export interface MembershipsReads {
+  readonly own: ReadOwnEntitlements;
+  readonly ofSeller: ReadSellerEntitlements;
+  readonly ownLevel: ReadOwnBuyerLevel;
+  readonly levelOf: ReadBuyerLevel;
+  readonly ownBenefits: ReadOwnMemberBenefits;
+  readonly benefitsOf: ReadMemberBenefits;
+  readonly program: ReadPublicProgram;
+  readonly preview: ReadPreviewProgram;
+  readonly choices: ListProgramChoices;
+}
+
 /**
- * {@link MembershipsFacade} over `memberships.read-own-entitlements` and
- * `memberships.read-seller-entitlements`. A refused call answers like an unreadable store: the
- * default plan and no entitlement (own: null for a caller that is not a seller), and no program.
+ * {@link MembershipsFacade} over the read use cases. A refused call answers like an unreadable store:
+ * the default plan and no entitlement (own: null for a caller that is not a seller), `unknown`,
+ * or no program.
  */
 export class MembershipsFacadeImplementation implements MembershipsFacade {
-  constructor(
-    private readonly own: ReadOwnEntitlements,
-    private readonly ofSeller: ReadSellerEntitlements,
-    private readonly program: ReadPublicProgram,
-    private readonly preview: ReadPreviewProgram,
-    private readonly choices: ListProgramChoices,
-  ) {}
+  constructor(private readonly reads: MembershipsReads) {}
 
   async ownEntitlements(context: CallContext): Promise<SellerEntitlements | null> {
-    const result = await this.own.execute(context, {});
+    const result = await this.reads.own.execute(context, {});
     if (result.ok) return result.value;
     const actor = context.actor;
     return actor.kind === 'authenticated' && actor.sellerId !== null
@@ -40,8 +53,20 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
     context: CallContext,
     sellerId: Id<'Seller'>,
   ): Promise<SellerEntitlements> {
-    const result = await this.ofSeller.execute(context, { sellerId });
+    const result = await this.reads.ofSeller.execute(context, { sellerId });
     return result.ok ? result.value : emptyEntitlements(sellerId);
+  }
+
+  async buyerLevel(context: CallContext, accountId: Id<'Account'>): Promise<BuyerLevel> {
+    const read = context.actor.kind === 'system' ? this.reads.levelOf : this.reads.ownLevel;
+    const result = await read.execute(context, { accountId });
+    return result.ok ? result.value : { state: 'unknown' };
+  }
+
+  async memberBenefits(context: CallContext, subject: MemberSubject): Promise<MemberBenefits> {
+    const read = context.actor.kind === 'system' ? this.reads.benefitsOf : this.reads.ownBenefits;
+    const result = await read.execute(context, { subject });
+    return result.ok ? result.value : { state: 'unknown' };
   }
 
   async publicProgram(
@@ -49,7 +74,7 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
     programId: string,
     language: string | null,
   ): Promise<PublicProgram | null> {
-    const result = await this.program.execute(context, { programId, language });
+    const result = await this.reads.program.execute(context, { programId, language });
     return result.ok ? result.value : null;
   }
 
@@ -59,12 +84,12 @@ export class MembershipsFacadeImplementation implements MembershipsFacade {
     programId: string,
     language: string | null,
   ): Promise<PreviewProgram | null> {
-    const result = await this.preview.execute(context, { admin, programId, language });
+    const result = await this.reads.preview.execute(context, { admin, programId, language });
     return result.ok ? result.value : null;
   }
 
   async programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null> {
-    const result = await this.choices.execute(context, {});
+    const result = await this.reads.choices.execute(context, {});
     return result.ok ? result.value : null;
   }
 }

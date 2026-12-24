@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-membership-conditions-without-data",
+  "area": "users",
+  "title": "Connect the remaining conditions of the plan builder to their data",
+  "desc": "The evaluator reads only spend and number of orders. Different stores, refund rate, account age, customer group, area, and for sellers health score, sales, business activity and store age are in the library as planned: a plan that uses one cannot go live. Each needs a port in memberships that its owner module answers, then its state set to available.",
+  "src": "Membership condition evaluator, build PR 0.2 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "when an admin wants to use one of these conditions in a plan",
+  "prio": "متوسط",
+  "status": "موکول"
+}

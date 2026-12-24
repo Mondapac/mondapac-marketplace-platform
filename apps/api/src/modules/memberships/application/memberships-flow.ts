@@ -41,7 +41,9 @@ import {
 } from '../domain/plans';
 import { parseReason } from '../domain/reason';
 import { livePlanFor, planRefOf, publishEntitlement } from './live-plans';
+import { putSellerOnPlan, sellerProgram, snapshotOf } from './member-evaluation';
 import type { MembershipsDependencies } from './memberships-dependencies';
+import type { MembershipsFailure } from './memberships-failure';
 import type {
   OverrideRecord,
   PlanEntitlementRecord,
@@ -56,25 +58,6 @@ import type {
 // unit. Nothing here calls a model.
 
 const logger = new Logger('MembershipsFlow');
-
-export type MembershipsFailure =
-  | { readonly code: 'access.denied' }
-  | { readonly code: 'validation.failed'; readonly fields: readonly ValueIssue[] }
-  /** No such seller in the Market, or no such override. */
-  | { readonly code: 'memberships.not-found' }
-  /** Another admin changed it first; the page reloads. */
-  | { readonly code: 'memberships.conflict' }
-  /** The seller already has an open override of the key: end it first. */
-  | { readonly code: 'memberships.override-open' }
-  /** The override has already ended (early or at its end date). */
-  | { readonly code: 'memberships.override-ended' }
-  /** sellers could not answer; nothing was written. */
-  | { readonly code: 'memberships.unavailable' }
-  | {
-      readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
-      readonly actionKey: string;
-    }
-  | { readonly code: 'access.unavailable' };
 
 /** The shortest and the longest override, from the moment it is granted. */
 export const OVERRIDE_MIN_HOURS = 1;
@@ -549,7 +532,9 @@ export interface ChangeSellerPlanInput {
 
 /**
  * A senior admin puts a seller on a plan, with a reason (`expectedVersion` 0 when the seller has
- * no row). Putting a seller on the plan it is already on is refused as `validation.failed`.
+ * no row). Putting a seller on the plan it is already on is refused as `validation.failed`. The same
+ * unit writes the grant among the seller's ways in (build PR 0.2), so both tables say the same; while
+ * the Market's plans are not seeded there is nowhere to put it, and the seed job copies the row.
  */
 export async function changeSellerPlan(
   deps: MembershipsDependencies,
@@ -597,6 +582,12 @@ export async function changeSellerPlan(
         ? await deps.memberships.addSellerPlan(context.market, next)
         : await deps.memberships.changeSellerPlan(context.market, next, seen);
     if (!written) return err({ code: 'memberships.conflict' });
+    const program = await sellerProgram(deps, context.market);
+    if (program !== null) {
+      const member = await snapshotOf(deps, context.market, program, sellerId, now);
+      const put = await putSellerOnPlan(deps, context.market, member, next);
+      if (put === 'conflict') return err({ code: 'memberships.conflict' });
+    }
     await deps.audit.record(
       context,
       SellerPlanChanged.entry(sellerId, {
