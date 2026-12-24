@@ -197,6 +197,20 @@ describe.each([['AU'], ['ZZ']] as const)('the Members list in market %s', (code)
     expect(h.audit).toHaveLength(audited);
   });
 
+  it('refuses an export without its names before the code is spent, and breaks off a later one', async () => {
+    const [spent, audited] = [h.codes.length, h.audit.length];
+    h.directory = 'unavailable';
+    expect(await file({})).toEqual(err({ code: 'memberships.unavailable' }));
+    const rowIds = [`${h.programId()}:${ids.plain}`];
+    expect(await file({ rowIds })).toEqual(err({ code: 'memberships.unavailable' }));
+    expect([h.codes.length, h.audit.length]).toEqual([spent, audited]);
+    h.directory = 'open';
+    const answer = await file({});
+    h.directory = 'unavailable';
+    if (!answer.ok) throw new Error(answer.error.code);
+    await expect(textOf(answer.value)).rejects.toThrow('names unavailable');
+  });
+
   it('saves a filter the list accepts, and none with a search in it', () => {
     const [definition] = MEMBERSHIPS_LISTS;
     const parse = (payload: object) =>

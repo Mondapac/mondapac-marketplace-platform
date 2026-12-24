@@ -327,7 +327,14 @@ describe.each([['AU'], ['ZZ']] as const)(
         return result.ok ? ok({ ...result.value, actingAs: { sellerId: id(77) } }) : result;
       });
       try {
-        for (const path of [`/${ALI}/grant`, '/bulk-move', '/export']) {
+        for (const path of [
+          `/${ALI}/grant`,
+          `/${ALI}/pause`,
+          '/bulk-move/preview',
+          '/bulk-move',
+          `/bulk-moves/${id(5)}/undo`,
+          '/export',
+        ]) {
           const refused = await post(path, root, gift());
           expect([path, refused.status]).toEqual([path, 401]);
         }

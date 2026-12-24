@@ -46,7 +46,7 @@ import type { MembersDependencies } from './members-dependencies';
 import type { MembershipsFailure } from './memberships-failure';
 import { adminAccountId, stepUpFailure } from './memberships-flow';
 import type { MoveItem, MoveRecord } from './ports/member-moves.repository';
-import type { MemberId, SourceRecord } from './ports/members.repository';
+import type { MemberId, MemberKey, SourceRecord } from './ports/members.repository';
 import type { PlanDetail } from './ports/plan-builder.repository';
 
 // What an admin does to members (membership plan v5.2 section 14; build PR 1.2): give a buyer a plan
@@ -83,6 +83,28 @@ function logOutcome(
     marketId: context.market.marketId,
     correlationId: context.correlationId,
   });
+}
+
+/**
+ * Works out the level of a member after a change that is already written. A failure is logged and
+ * left to the review job: the change stands.
+ */
+async function reviewAfter(
+  deps: MembersDependencies,
+  context: CallContext,
+  key: MemberKey,
+): Promise<void> {
+  try {
+    await evaluateMember(deps, context.market, key);
+  } catch (error) {
+    logger.warn({
+      msg: 'memberships.review-after-change',
+      outcome: 'failed',
+      error: error instanceof Error ? error.name : 'unknown',
+      marketId: context.market.marketId,
+      correlationId: context.correlationId,
+    });
+  }
 }
 
 function idOf<T extends string>(raw: unknown): Id<T> | null {
@@ -703,7 +725,7 @@ export async function undoMove(
   if (!result.ok) return result;
   const { keys, ...outcome } = result.value;
   // The purchases were not read above: a buyer may have a level by them, or the plan everyone has.
-  for (const key of keys) await evaluateMember(deps, market, key).catch(() => null);
+  for (const key of keys) await reviewAfter(deps, context, key);
   return ok(outcome);
 }
 
@@ -788,7 +810,7 @@ export async function pauseMember(
   );
   logOutcome(context, 'pause-member', result);
   if (result.ok && !result.value.paused) {
-    await evaluateMember(deps, market, { programId, memberId }).catch(() => null);
+    await reviewAfter(deps, context, { programId, memberId });
   }
   return result;
 }

@@ -303,6 +303,8 @@ export interface MemberNames {
   readonly buyers: ReadonlyMap<string, BuyerName>;
   readonly stores: ReadonlyMap<string, string | null>;
   readonly hidden: boolean;
+  /** identity or sellers did not answer: the names they own are missing. */
+  readonly unavailable: boolean;
 }
 
 /** The names of the members, each from its owner; one that cannot answer leaves them out. */
@@ -328,6 +330,7 @@ export async function namesOfMembers(
     buyers: typeof buyers === 'string' ? new Map() : buyers,
     stores: typeof stores === 'string' ? new Map() : stores,
     hidden: buyers === 'denied',
+    unavailable: buyers === 'unavailable' || stores === 'unavailable',
   };
 }
 
@@ -654,7 +657,8 @@ function parseRowIds(raw: unknown): Result<readonly MemberKey[] | null, Membersh
  * The members of the list as a CSV or XLSX file: the chosen rows (at most 200; one that is not there
  * any more is left out) or what the filter matches, at most 10,000. The code is spent in the unit
  * that fixes the rows and writes the audit row, which holds the count, never the filter. Names and
- * addresses are read again for each chunk, by the admin's own rights.
+ * addresses are read again for each chunk, by the admin's own rights; when their owner cannot answer
+ * the export is refused before the code is spent.
  */
 export async function exportMembers(
   deps: MembersDependencies,
@@ -693,6 +697,29 @@ export async function exportMembers(
     { ...selector.filter, memberIds: searched.value.memberIds },
     now,
   );
+  const sort = { key: query.value.sort, direction: query.value.direction };
+  // A file without its names is no use, so their owners must answer before the code is spent.
+  const first = await deps.unitOfWork.run<
+    { readonly members: readonly MemberRecord[]; readonly programs: readonly ProgramPlans[] },
+    MembershipsFailure
+  >(
+    market,
+    async () => {
+      const size = { offset: 0, limit: EXPORT_CHUNK };
+      let members: readonly MemberRecord[] = [];
+      if (chosen.value !== null) members = await deps.list.byKeys(market, chosen.value);
+      else if (filter !== null) members = await deps.list.page(market, filter, sort, size);
+      return ok({ members, programs: await allPrograms(deps, market) });
+    },
+    { readOnly: true },
+  );
+  if (!first.ok) return first;
+  const known = await namesOfMembers(
+    deps,
+    context,
+    withAudience(first.value.members, first.value.programs),
+  );
+  if (known.unavailable) return err({ code: 'memberships.unavailable' });
   const picked = await deps.unitOfWork.run<
     { readonly keys: readonly MemberKey[]; readonly programs: readonly ProgramPlans[] },
     MembershipsFailure
@@ -706,12 +733,10 @@ export async function exportMembers(
         (key) => found.find((member) => rowIdOf(member) === rowIdOf(key)) ?? [],
       );
     } else if (filter !== null) {
-      rows = await deps.list.page(
-        market,
-        filter,
-        { key: query.value.sort, direction: query.value.direction },
-        { offset: 0, limit: LIST_EXPORT_MAX_ROWS + 1 },
-      );
+      rows = await deps.list.page(market, filter, sort, {
+        offset: 0,
+        limit: LIST_EXPORT_MAX_ROWS + 1,
+      });
       if (rows.length > LIST_EXPORT_MAX_ROWS) {
         const size = checkExportSize(rows.length, await deps.list.count(market, filter));
         if (!size.ok) return size;
@@ -751,6 +776,18 @@ export async function exportMembers(
   );
 }
 
+/** The members with what their programs are for: it says who owns the name. */
+function withAudience(
+  members: readonly MemberRecord[],
+  programs: readonly ProgramPlans[],
+): readonly { readonly memberId: string; readonly audience: ProgramAudience }[] {
+  const audienceOf = new Map(programs.map(({ program }) => [program.id, program.audience]));
+  return members.map(({ memberId, programId }) => ({
+    memberId,
+    audience: audienceOf.get(programId) ?? 'buyer',
+  }));
+}
+
 async function* exportRows(
   deps: MembersDependencies,
   context: CallContext,
@@ -760,7 +797,6 @@ async function* exportRows(
 ): AsyncGenerator<readonly (readonly ExportCell[])[]> {
   const { market } = context;
   yield [['Member', 'Type', 'Level', ...columns.flatMap((column) => HEADERS[column])]];
-  const audienceOf = new Map(programs.map(({ program }) => [program.id, program.audience]));
   for (let start = 0; start < keys.length; start += EXPORT_CHUNK) {
     const chunk = keys.slice(start, start + EXPORT_CHUNK);
     const read = await deps.unitOfWork.run<readonly MemberRecord[], never>(
@@ -772,14 +808,9 @@ async function* exportRows(
     const byId = new Map(read.value.map((member) => [rowIdOf(member), member]));
     // In the order fixed above, whatever order the read answers.
     const members = chunk.flatMap((key) => byId.get(rowIdOf(key)) ?? []);
-    const names = await namesOfMembers(
-      deps,
-      context,
-      members.map(({ memberId, programId }) => ({
-        memberId,
-        audience: audienceOf.get(programId) ?? 'buyer',
-      })),
-    );
+    const names = await namesOfMembers(deps, context, withAudience(members, programs));
+    // The download breaks off: a file that lost its names halfway must not look whole.
+    if (names.unavailable) throw new Error('memberships.export-members: names unavailable');
     yield rowsOf(deps, market, members, programs, names, new Set()).map((row) => [
       row.name ?? row.memberId,
       row.audience === 'buyer' ? 'Buyer' : 'Seller',
