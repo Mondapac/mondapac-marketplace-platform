@@ -35,9 +35,16 @@ const steps = [
   ['opens-on-cost-over-cap', '', async () => {}],
   ['all', '?tab=all', async () => {}],
   ['costs-not-available', '?tab=all&costs=off', async () => {}],
+  ['loss', '?tab=loss&sort=result&direction=asc', async () => {}],
+  ['costs-denied', '?tab=loss&costs=off', async () => {}],
+  [
+    'from-report',
+    '?tab=all&courier=zoom2u&costStatus=estimate&paidFrom=2026-11-24&paidTo=2026-12-23&adding',
+    async () => {},
+  ],
   [
     'filter',
-    '?tab=all',
+    '?tab=all&state=QLD&paidFrom=2026-11-24&paidTo=2026-12-23',
     async (page) => {
       await page.getByRole('button', { name: /^Filter/ }).click();
       await page.getByRole('dialog', { name: 'Filter' }).waitFor();
@@ -80,7 +87,7 @@ for (const [step, query, act] of [...steps, ...reports]) {
         scheme,
       );
       await page.getByRole('heading', { name: 'Delivery costs' }).waitFor();
-      if (!report) {
+      if (!report && step !== 'costs-denied') {
         await page
           .getByText(/MP-7K3D-9Q\d+-1/)
           .locator('visible=true')

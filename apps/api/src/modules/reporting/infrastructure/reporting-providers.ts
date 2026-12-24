@@ -10,7 +10,12 @@ import {
   type BackfillProgressStore,
 } from '../application/ports/backfill-progress-store';
 import { FACT_STORE, type FactStore } from '../application/ports/fact-store';
-import { MARKET_ZONE, type MarketZone } from '../application/ports/market-zone';
+import {
+  MARKET_REGIONS,
+  MARKET_ZONE,
+  type MarketRegions,
+  type MarketZone,
+} from '../application/ports/market-zone';
 import { ROLLUP_STORE, type RollupStore } from '../application/ports/rollup-store';
 import { PrismaBackfillProgressStore } from './prisma-backfill-progress-store';
 import { PrismaAdminKpiReader } from './prisma-admin-kpi-reader';
@@ -114,6 +119,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: MARKET_ZONE,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): MarketZone => new RegistryMarketZone(markets),
+  },
+  {
+    provide: MARKET_REGIONS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): MarketRegions => new RegistryMarketZone(markets),
   },
   {
     provide: FactRecorder,

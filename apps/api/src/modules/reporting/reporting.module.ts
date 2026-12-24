@@ -141,7 +141,12 @@ import {
   type BackfillProgressStore,
 } from './application/ports/backfill-progress-store';
 import { FACT_STORE, type FactStore } from './application/ports/fact-store';
-import { MARKET_ZONE, type MarketZone } from './application/ports/market-zone';
+import {
+  MARKET_REGIONS,
+  MARKET_ZONE,
+  type MarketRegions,
+  type MarketZone,
+} from './application/ports/market-zone';
 import { REPORT_SOURCES, type ReportSources } from './application/ports/report-sources';
 import type { ReportFactsDependencies } from './application/report-facts-sync';
 import { ViewMarketplaceFinanceKpis } from './application/use-cases/view-marketplace-finance-kpis.use-case';
@@ -531,6 +536,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         USE_CASE_GATE,
         DELIVERY_REPORT_DEPENDENCIES,
         DELIVERY_LIST_READER,
+        MARKET_REGIONS,
         DELIVERY_REPORT_LABELS,
         DeliveryCostsViewProbe,
         SHEET_WRITER,
@@ -539,6 +545,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         gate: UseCaseGate,
         { unitOfWork, reader: report, zone, clock }: DeliveryReportDependencies,
         reader: DeliveryListReader,
+        regions: MarketRegions,
         labels: DeliveryListLabels,
         costsProbe: DeliveryCostsViewProbe,
         sheetWriter: SheetWriter,
@@ -547,6 +554,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           unitOfWork,
           report,
           zone,
+          regions,
           clock,
           reader,
           labels,

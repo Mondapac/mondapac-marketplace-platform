@@ -278,9 +278,32 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - **Export** downloads the breakdown chosen on the page, or one row for each day.
 - **While the backfill runs** a note names the first complete day, and only when the shown days or the
   ones compared with start before it.
-- Deferred to PR 2.4, when the list has the filters: links from "waiting for a courier", "unknown cost"
-  and the breakdown rows to their deliveries, and "View deliveries" opening the same days
-  (FE-20261224-delivery-report-drill-down).
+- **Figures open their deliveries** (PR 2.4), for who holds `ordering.order.view` and
+  `shipping.carrier-delivery.view`: the counts that are not in the result, the Deliveries number of a
+  breakdown row, a free delivery reason, a day of the chart, and "View deliveries" of the losses (tab
+  Loss, largest first). All keep the days of the report (`rowsHref` in `report-href.ts`). Without the
+  costs key only "View deliveries" is a link, to the same days. "Other stores" and a code the panel
+  does not know have no filter, so no link.
+- **`IN_RESULT`** (`report-href.ts`) is the filter of the rows that are in the amounts, today
+  `costStatus=estimate`. When `confirmed` joins the amounts (PR 3.3), the links must ask for both,
+  else they open fewer rows than the figure counts.
+
+### Delivery cost report: the Deliveries tab (PR 2.4)
+
+- **Where**: `apps/admin/src/sales/delivery-costs/`, on `GET reporting/admin/deliveries` and `/export`.
+  The columns, filters and addresses are in docs/design/domain/ordering-admin-delivery-costs.md.
+- **`states`** was added to the body: the region codes of the Market's address settings, for the state
+  filter, so the panel names no country's states.
+- **Without the costs key** (`canSeeCosts`): the cost columns, the tab Loss, the filters Courier and
+  Courier cost, and the cost sorts are not offered. A link or a shared saved filter that needs them
+  makes no request (the API would answer 403): the list says so and offers itself without them.
+- **Paid** is in Market days, as in the report, so a link and its figure agree. The times in the rows
+  stay in the viewer's zone. A custom range works on the list and in a link, not in a saved filter
+  (FE-20261224-deliveries-saved-custom-range).
+- **Saved before this version**: a saved filter opens as it was (the sort by buyer paid works again),
+  and a saved choice of columns shows Result where it had Net.
+- **A link is only a start** (`list-link.ts`): what the admin changes leaves the address, so a reload
+  does not bring it back. `period`, `from` and `to` are the report's and stay for the way back.
 
 ## Event worker and nightly reconcile (PR 10b)
 

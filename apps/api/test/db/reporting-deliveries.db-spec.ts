@@ -175,6 +175,7 @@ describe.each(TEST_MARKETS)('the deliveries list in market %s (database)', (code
       report: new PrismaDeliveryReportReader(db.service),
       labels,
       zone,
+      regions: { regionsOf: () => ['QLD', 'NSW'] },
       clock,
       sheetWriter: new ExceljsSheetWriter(),
       costsProbe: {

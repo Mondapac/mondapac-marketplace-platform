@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { DeliveryCostsList } from '../../src/sales/delivery-costs/delivery-costs-list.tsx';
+import { linkOf } from '../../src/sales/delivery-costs/list-link.ts';
 import { EMPTY_REPORT, REPORT } from '../../src/sales/delivery-costs/report/report.fixture.ts';
 import { ReportTab } from '../../src/sales/delivery-costs/report/report-tab.tsx';
 import type { ReportSource } from '../../src/sales/delivery-costs/report/report-types.ts';
@@ -25,71 +26,82 @@ const delivery = (n: number, over: Record<string, unknown>) => ({
   customer: { displayName: 'Amira Haddad', email: `c${n}@example.com` },
   paidAt: ago(300 + n * 40),
   deliveryMethod: n % 2 === 0 ? 'instant' : 'same_day',
+  state: n % 3 === 0 ? 'NSW' : 'QLD',
   stage: 'shipped',
   fleet: FLEETS[n % 4],
-  fleetPrice: money('900'),
-  margin: money('150'),
+  deliveryPrice: money('1155'),
+  freeDelivery: money('0'),
+  freeDeliveryReason: null,
+  refunded: money('0'),
   buyerPaid: money('1155'),
   costOverCap: false,
-  extra: {
-    fallbackFleet: null,
-    bookedPrice: null,
-    absorbed: null,
-    capMinor: 800,
-    overCap: false,
-    feesPaid: null,
-  },
-  net: money('255'),
-  netStatus: 'known',
+  costs: costs(n, {}),
   actions: ['view-order'],
   ...over,
 });
-const over = (n: number, booked: string, absorbed: string, fees: string | null, net: string) =>
+const costs = (n: number, over: Record<string, unknown>) => ({
+  status: 'estimate',
+  courier: FLEETS[n % 4],
+  fleetPrice: money('900'),
+  margin: money('255'),
+  fallback: null,
+  fees: money('0'),
+  creditedByMistake: money('0'),
+  courierCost: money('900'),
+  result: money('255'),
+  wentOverCap: false,
+  ...over,
+});
+const none = (n: number, status: string) => costs(n, { status, courierCost: null, result: null });
+const over = (n: number, booked: string, fees: string, cost: string, result: string) =>
   delivery(n, {
     costOverCap: true,
     stage: 'ready',
-    extra: {
-      fallbackFleet: FLEETS[(n + 1) % 4],
-      bookedPrice: money(booked),
-      absorbed: money(absorbed),
-      capMinor: 800,
-      overCap: true,
-      feesPaid: fees === null ? null : money(fees),
-    },
-    net: money(net),
-    netStatus: 'known',
-  });
-const BY_TAB: Record<string, Record<string, unknown>[]> = {
-  'cost-over-cap': [over(1, '1700', '800', null, '-545'), over(2, '1500', '600', '200', '-545')],
-  'in-progress': [
-    over(1, '1700', '800', null, '-545'),
-    over(2, '1500', '600', '200', '-545'),
-    delivery(3, { stage: 'ready' }),
-    delivery(4, { stage: 'to-prepare', net: null, netStatus: 'waiting' }),
-    delivery(5, { stage: 'shipped' }),
-  ],
-  delivered: [6, 7, 8].map((n) =>
-    delivery(n, {
-      stage: 'delivered',
-      extra: {
-        fallbackFleet: n === 7 ? 'auspost' : null,
-        bookedPrice: n === 7 ? money('1050') : null,
-        absorbed: n === 7 ? money('150') : null,
-        capMinor: 800,
-        overCap: false,
-        feesPaid: null,
-      },
-      // The last one had free delivery.
-      buyerPaid: n === 8 ? money('0') : money('1155'),
-      net: n === 7 ? money('105') : n === 8 ? money('-900') : money('255'),
+    costs: costs(n, {
+      courier: FLEETS[(n + 1) % 4],
+      fallback: { fleet: FLEETS[(n + 1) % 4], price: money(booked), absorbed: money('600') },
+      fees: money(fees),
+      courierCost: money(cost),
+      result: money(result),
+      wentOverCap: true,
     }),
-  ),
+  });
+const free = delivery(8, {
+  stage: 'delivered',
+  freeDelivery: money('1155'),
+  freeDeliveryReason: 'threshold',
+  buyerPaid: money('0'),
+  costs: costs(8, { result: money('-900') }),
+});
+const overCap = [over(1, '1700', '0', '1700', '-545'), over(2, '1500', '200', '1700', '-545')];
+const BY_TAB: Record<string, Record<string, unknown>[]> = {
+  loss: [free, ...overCap],
+  'cost-over-cap': overCap,
+  'in-progress': [
+    ...overCap,
+    delivery(3, { stage: 'ready' }),
+    delivery(4, { stage: 'to-prepare', costs: none(4, 'waiting') }),
+    delivery(5, { stage: 'shipped', costs: none(5, 'unknown') }),
+  ],
+  delivered: [
+    delivery(6, {
+      stage: 'delivered',
+      refunded: money('300'),
+      buyerPaid: money('855'),
+      costs: costs(6, { result: money('-45') }),
+    }),
+    delivery(7, {
+      stage: 'delivered',
+      costs: { ...none(7, 'not-recorded'), courier: null, fleetPrice: null, margin: null },
+    }),
+    free,
+  ],
   cancelled: [
     delivery(9, {
       stage: 'cancelled',
+      refunded: money('1155'),
       buyerPaid: money('0'),
-      net: null,
-      netStatus: 'not-counted',
+      costs: none(9, 'not-counted'),
     }),
   ],
 };
@@ -99,9 +111,8 @@ BY_TAB['all'] = Object.values(BY_TAB)
     (row, i, all) =>
       all.findIndex((other) => other['sellerOrderId'] === row['sellerOrderId']) === i,
   );
-const COUNTS = { all: 9, costOverCap: 2, inProgress: 5, delivered: 3, cancelled: 1 };
+const COUNTS = { all: 9, loss: 4, costOverCap: 2, inProgress: 5, delivered: 3, cancelled: 1 };
 const params = new URLSearchParams(location.search);
-const start = params.get('tab');
 const unavailable = params.get('costs') === 'off';
 window.fetch = ((input: string) => {
   const url = new URL(input, 'http://x');
@@ -110,13 +121,11 @@ window.fetch = ((input: string) => {
     return Promise.resolve(new Response('{}', { status: 404 }));
   }
   const rows = (BY_TAB[url.searchParams.get('tab') ?? 'all'] ?? []).map((row) =>
-    unavailable
-      ? { ...row, extra: null, net: null, netStatus: null, fleetPrice: null, margin: null }
-      : row,
+    unavailable ? { ...row, costs: null } : row,
   );
   const body = {
-    deliveryCosts: rows,
-    counts: COUNTS,
+    deliveries: rows,
+    counts: unavailable ? { ...COUNTS, loss: null } : COUNTS,
     total: rows.length,
     page: 1,
     pageSize: 25,
@@ -124,6 +133,8 @@ window.fetch = ((input: string) => {
     searchCapped: false,
     searchScope: null,
     costsAvailable: !unavailable,
+    states: ['ACT', 'NSW', 'NT', 'QLD', 'SA', 'TAS', 'VIC', 'WA'],
+    history: { finished: !params.has('adding'), completeFrom: '2026-12-01' },
   };
   return Promise.resolve(
     new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }),
@@ -167,7 +178,9 @@ createRoot(document.getElementById('root')!).render(
             marketId="AU"
             csrfToken="tok"
             zone="Australia/Brisbane"
-            tab={(start as never) ?? null}
+            marketZone="Australia/Brisbane"
+            canSeeCosts={!unavailable}
+            link={linkOf(Object.fromEntries(params))}
           />
         </>
       ) : (
@@ -179,6 +192,7 @@ createRoot(document.getElementById('root')!).render(
           zone="Australia/Brisbane"
           canExport
           canOpenOrders
+          canOpenRows
           tabs={tabs}
         />
       )}

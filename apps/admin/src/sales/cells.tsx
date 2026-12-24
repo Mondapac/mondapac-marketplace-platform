@@ -17,12 +17,15 @@ export function OrderLink({
   orderId,
   reference,
   href,
+  short = false,
 }: {
   readonly orderId: string;
   /** The reference people read out (`MP-7K3D-9QXA`); it is the link text. */
   readonly reference: string;
   /** Where the link goes; the order page by default. */
   readonly href?: string;
+  /** The reference alone, for a wide table whose column header already says Order. */
+  readonly short?: boolean;
 }) {
   const t = useTranslations('orders');
   return (
@@ -31,7 +34,7 @@ export function OrderLink({
       href={href ?? `/orders/${encodeURIComponent(orderId)}`}
       title={orderId}
     >
-      {t('reference', { id: reference })}
+      {short ? reference : t('reference', { id: reference })}
     </a>
   );
 }

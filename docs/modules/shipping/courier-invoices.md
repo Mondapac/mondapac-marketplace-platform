@@ -60,7 +60,7 @@ All need `shipping.courier-invoice.manage`, CSRF, and an admin who acts as thems
 - Audit: `shipping.courier-invoice.lines-decided`, `.confirmed`, `.voided`; ids and counts, never a line's content or the reason.
 - Events, each `{ invoiceId }` only: `shipping.courier-invoice-confirmed.v1`, `shipping.courier-invoice-voided.v1` (only when it had been confirmed) and `shipping.courier-invoice-dispute-settled.v1` (a dispute accepted or closed after Confirm). No consumer yet: reporting takes all three in PR 3.3 and reads the lines through a facade it adds here.
 
-Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute).
+Later: reopening a closed dispute (FE-20261224-courier-invoice-reopen-dispute). From the review of the panel pages: a label such as "Column 6" for a file column without a name (FE-20261224-courier-invoice-unnamed-column), and an error when the header of the check page cannot be read again (FE-20261224-courier-invoice-header-refresh-error).
 
 ## The lists
 
