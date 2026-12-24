@@ -31,6 +31,7 @@ import {
   MemoryThresholds,
   MemoryFreeShipping,
   phase3Fakes,
+  type FakeGoodsGroups,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -3190,6 +3191,52 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       const usage = promotions.usage.get(id)!;
       promotions.usage.set(id, { ...usage, usesCount: 2 });
       expect(await priceOf()).toBeNull();
+    });
+
+    describe('of a category, a brand or a collection (PR 2.1)', () => {
+      const CATEGORY = unit(81).offerId as string as Id<'Category'>;
+      const BRAND = unit(82).offerId as string as Id<'Brand'>;
+      const COLLECTION = unit(83).offerId as string as Id<'StorefrontShowcase'>;
+      const groups = () => deps.goodsGroups as FakeGoodsGroups;
+      const listed = async () =>
+        [...(await ask([priced(1), priced(2), priced(3)])).entries()].map(([key, found]) => [
+          key,
+          found.price.amount,
+        ]);
+      const keyOf = (n: number) => `${unit(n).offerId}/${unit(n).variantId}`;
+      beforeEach(() => {
+        groups().products.set(product(1), { categoryIds: [CATEGORY], brandIds: [] });
+        groups().products.set(product(2), { categoryIds: [], brandIds: [BRAND] });
+        groups().lists.set(COLLECTION, [product(3)]);
+      });
+
+      it.each([
+        ['category', { categoryIds: [CATEGORY] }, 1],
+        ['brand', { brandIds: [BRAND] }, 2],
+      ])('is shown on the products of the %s only', async (_kind, target, n) => {
+        await own({ productIds: [], ...target });
+        expect(await listed()).toEqual([[keyOf(n), 900n]]);
+      });
+
+      it('is shown on the products of the collection only', async () => {
+        const id = await own();
+        change(id, { productIds: [], collectionIds: [COLLECTION] });
+        expect(await listed()).toEqual([[keyOf(3), 900n]]);
+      });
+
+      it('is not shown when the products of the group cannot be read', async () => {
+        await own({ productIds: [], categoryIds: [CATEGORY] });
+        groups().broken = true;
+        expect(await listed()).toEqual([]);
+        groups().throws = true;
+        expect(await listed()).toEqual([]);
+      });
+
+      it('asks nothing of the groups when no sale names one', async () => {
+        await own();
+        await ask();
+        expect([groups().catalogReads, groups().collectionReads]).toEqual([0, 0]);
+      });
     });
 
     it.each([

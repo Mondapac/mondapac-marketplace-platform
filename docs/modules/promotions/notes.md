@@ -904,5 +904,6 @@ only an admin starts them again). Nothing else here changes a promotion.
   cards. Before, only a signed-in buyer saw a discount in the cart. Pay prices the order itself.
 - The line "buyers see the discount in the cart only" is gone from the admin form, the seller form,
   the seller's discount page and the help text; the help says which discounts show in the cart.
-- **Targets by category, brand or collection (PR 2.1):** `promotionsForCart` without its `goods` facts
-  covers nothing for such a promotion, so no sale price is shown until `salePrices` passes them.
+- **Sales of a category, a brand or a collection (PR 2.1)** are shown on the products that are in it
+  now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
+  price such a sale counts for every product of the seller: what was in the group earlier is not kept.

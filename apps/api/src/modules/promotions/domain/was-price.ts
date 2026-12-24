@@ -41,7 +41,8 @@ export type SaleRun = Pick<
  * product. A record tells only what is true since its last change: from then on its status, times
  * and products are exact. What it was before (other products, a pause) is not kept, so a changed
  * sale counts as running for everything from its creation to that change. A part day is a whole
- * one, and a product that is not known counts as covered. Never too few: the answer is only ever
+ * one, and a product that is not known counts as covered. So does every
+ * product for a sale of a category, a brand or a collection: what was in it earlier is not kept. Never too few: the answer is only ever
  * taken off the days a price was sold at.
  */
 export function daysOnSaleAtMost(

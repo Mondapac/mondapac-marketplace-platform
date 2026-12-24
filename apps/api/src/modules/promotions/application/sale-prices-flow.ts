@@ -12,6 +12,7 @@ import type { CalculationPromotion } from '../domain/calculation/types';
 import type { PromotionRecord } from '../domain/promotion';
 import { UNIT_SALE_TYPES } from '../domain/was-price';
 import type { PromotionsFailure } from './failures';
+import { readGoodsFacts } from './goods-facts';
 import { activeSettings } from './market-switch';
 import type { UsageRecord } from './ports/promotion.repository';
 import type { PromotionsSettings } from './ports/promotions-policy';
@@ -179,6 +180,13 @@ export async function salePrices(
     if (count === undefined || record.flashUnitLimit === null) continue;
     flashRemaining.set(record.id, Math.max(0, record.flashUnitLimit - count));
   }
+  // A sale of a category, a brand or a collection covers the products that are in it now.
+  const goods = await readGoodsFacts(
+    deps,
+    context,
+    asked.map((unit) => unit.productId),
+    records,
+  );
   const promotions = promotionsForCart({
     records,
     usage,
@@ -189,6 +197,7 @@ export async function salePrices(
     zones: [],
     testMode: false,
     flashRemaining,
+    goods,
   });
   const byId = new Map<string, PromotionRecord>(records.map((record) => [record.id, record]));
   const out = new Map<string, SalePrice>();

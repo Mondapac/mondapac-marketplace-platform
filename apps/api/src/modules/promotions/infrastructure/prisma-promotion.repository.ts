@@ -636,11 +636,34 @@ export class PrismaPromotionRepository implements PromotionRepository {
           { OR: [{ type: { not: 'CO_FUNDED_CAMPAIGN' } }, { optIns: { some: { sellerId } } }] },
         ],
       },
-      include: WITH_CHILDREN,
+      select: {
+        status: true,
+        testMode: true,
+        startsAt: true,
+        endsAt: true,
+        createdAt: true,
+        updatedAt: true,
+        targets: {
+          where: { kind: { in: ['PRODUCT', 'SELLER'] } },
+          select: { kind: true, value: true },
+        },
+      },
       orderBy: { id: 'asc' },
       take: limit,
     });
-    return rows.map(toRecord);
+    return rows.map(({ targets, ...row }) => {
+      const named = (kind: string) => targets.filter((t) => t.kind === kind).map((t) => t.value);
+      return {
+        status: row.status as PromotionStatus,
+        testMode: row.testMode,
+        startsAt: fromDate(row.startsAt),
+        endsAt: row.endsAt === null ? null : fromDate(row.endsAt),
+        createdAt: fromDate(row.createdAt),
+        updatedAt: fromDate(row.updatedAt),
+        productIds: named('PRODUCT') as Id<'Product'>[],
+        sellerIds: named('SELLER') as Id<'Seller'>[],
+      };
+    });
   }
 
   async listLiveOfTypes(
