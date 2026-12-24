@@ -85,8 +85,10 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 - The facade gives storefront three reads (`application/page-programs-flow.ts`): `publicProgram`
   (anyone; the program is on, live versions only), `previewProgram` (drafts and programs that are off,
   only for an admin session that holds `memberships.plan.view` now; anyone else gets the public
-  answer) and `programChoices` (admins; names only). None carries a member count. Off, retired,
-  another Market or a fault: null.
+  answer) and `programChoices` (admins; names only). An admin who edits pages without
+  `memberships.plan.view` therefore sees the names of programs that are off and of draft plans, on
+  purpose: a page is prepared before its program opens. No price, value or date is in it. None
+  of the three carries a member count. Off, retired, another Market or a fault: null.
 - `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
   when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
   entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two

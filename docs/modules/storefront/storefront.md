@@ -1361,7 +1361,9 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - **Buyer read**: `programs` beside `slots` holds the plans, offers and benefits in force
   (`MEMBERSHIPS_FACADE.publicProgram`; the port `PlanPrograms`). A plan module whose program is off,
   retired or has no public plan is left out of `slots` and `layout`, at once, with no new page
-  version. The settings of a module never carry a number of a plan.
+  version. The settings of a module never carry a number of a plan. A plan id in `planIds` or
+  `featuredPlanId` that `programs` does not hold (retired, or not public) stays in the settings: PR
+  1.5 draws only the plans that `programs` holds.
 - **Preview**: the page as its draft has it, with every plan module. `programs` then comes from
   `previewProgram`: the draft plans when the admin who opened the link may read the plans
   (`draft: true`), else what buyers see.
