@@ -44,6 +44,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     lists: ['USAGE'],
     memberships: ['USAGE'],
     agents: ['USAGE'],
+    marketing: ['USAGE'],
     settings: ['USAGE'],
     promotions: ['USAGE'],
     reporting: ['USAGE'],
@@ -1778,6 +1779,33 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'updated_at',
         'version',
       ],
+    },
+    // marketing (marketing plan PR 4.1): a campaign's Market, currency, creator and creation time
+    // never change; a link is added or removed; confirmed occasion dates are only corrected.
+    'marketing.campaigns': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'budget_minor',
+        'ends_at',
+        'goal',
+        'kind',
+        'name',
+        'occasion_key',
+        'occasion_year',
+        'starts_at',
+        'status',
+        'updated_at',
+        'version',
+        'zones',
+      ],
+    },
+    'marketing.campaign_promotions': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'marketing.occasion_dates': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['confirmed_at', 'confirmed_by_account_id', 'ends_on', 'starts_on'],
     },
     'agents.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Legal (personalization 1b): the current marketing consent changes (granted, source, time)

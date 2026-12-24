@@ -2312,6 +2312,38 @@ const marketSchema = z
       })
       .optional(),
     /**
+     * Marketing campaigns (marketing plan PR 4.1), owned by `marketing`; without this section
+     * campaigns are unavailable (fail closed). `budgetStepUpMinor`: planning a campaign with a
+     * budget above this, or with no limit, needs a fresh two-step code (AU A$2,000). `occasions`:
+     * the ready templates of the occasion calendar. `when` says in words when the occasion usually
+     * falls; the dates of each year are confirmed by an admin and never computed. `leadWeeks`: how
+     * long before the first day the work should start. `categories` and `suggestedText` only fill
+     * in a new campaign, for the admin to change; a text here never makes a certification claim.
+     */
+    marketing: z
+      .strictObject({
+        budgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+        occasions: z
+          .array(
+            z.strictObject({
+              key: z
+                .string()
+                .regex(/^[a-z][a-z0-9-]{0,39}$/, 'lower-case letters, digits, hyphens'),
+              name: z.string().min(1).max(60),
+              when: z.string().min(1).max(120),
+              categories: z.array(z.string().min(1).max(60)).min(1).max(12),
+              leadWeeks: z.number().int().min(0).max(26),
+              suggestedText: z.string().min(1).max(200),
+            }),
+          )
+          .max(40)
+          .refine(
+            (list) => new Set(list.map((one) => one.key)).size === list.length,
+            'each occasion key once',
+          ),
+      })
+      .optional(),
+    /**
      * Tax settings, owned by `tax`. `defaultRateBps`: the tax rate of the built-in strategy used
      * while an admin has not activated a strategy of their own (AU GST 1000 = 10 %). Without this
      * section the Market has no built-in strategy and tax calculation fails closed.
