@@ -2983,6 +2983,10 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
       ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
+      [
+        'storefront/admin/popups/calendar',
+        'from=2026-12-19T14%3A00%3A00.000Z&to=2027-01-02T14%3A00%3A00.000Z',
+      ],
       ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
     ] as const) {
       const upstream = upstreamOk();
@@ -2995,6 +2999,20 @@ describe('relay of the storefront popups', () => {
       expect(response.status).toBe(200);
       expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
     }
+  });
+
+  it('refuses a calendar span that is not two instants', async () => {
+    const path = 'storefront/admin/popups/calendar';
+    const upstream = upstreamOk();
+    const query = 'from=today&to=2027-01-02T14%3A00%3A00.000Z';
+    const response = await relay(
+      config,
+      request('GET', `${path}?${query}`),
+      path.split('/'),
+      upstream,
+    );
+    expect(response.status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
   });
 
   it('creates, changes and moves a popup through its approval side', async () => {

@@ -400,8 +400,46 @@ popup upgrade PR 2.2, a product on special (`content.offer`: `{kind: 'first-orde
 - Rollback: code from before this PR cannot read a stored `product-special` offer and does not serve
   that popup. Pause or change such popups before rolling back.
 - Future: the button of a product-special popup is set by hand
-  (`FE-20261223-popup-special-button-path`); a live popup whose offer has ended for good is not in
-  Needs attention yet (`FE-20261223-popup-ended-offer-attention`, for popup upgrade PR 3.6).
+  (`FE-20261223-popup-special-button-path`).
+
+### New list and calendar (popup upgrade PR 3.6, 23 Dec 2026)
+
+Design: popup-upgrade v3, section 4. No migration and no new permission key.
+
+- A row of the list also carries `where` (each page with the name of its target, a category after its
+  ancestors, and `state` `ok`, `gone` or `unknown`), `devices`, `offer` (`PopupOfferView`) and `views`
+  (`{shown, used}` of the last 7 UTC days, today included). They describe the live version, or the
+  draft of a popup never approved. `application/popup-list-rows.ts` reads our rows in one unit, then
+  asks every other owner once for all rows, outside the unit.
+- **Unknown is never "gone", "ended" or 0.** An owner that does not answer gives `state: 'unknown'`,
+  an offer `unavailable` or `views: null`, and adds no attention reason. The panel reads "Unknown".
+- Attention reasons (`POPUP_ATTENTION`), for a live version not archived and not over:
+  `target-not-served` (PR 1.4), `target-gone` (a category or product), `offer-missing`,
+  `offer-ended`, `offer-not-running` (the popup is live, its offer is on hold, not started or without
+  a special now), `not-seen` (live for 7 days, 0 shown in the last 7, and no other reason explains
+  it) and `ends-soon` (under 3 days). A popup's own page and the command answers carry only
+  `target-not-served` and the `offer-*` reasons; the other three are told by the list and the calendar.
+- Views come from engagement, which storefront cannot import (a module cycle). Storefront owns the
+  port `POPUP_STATS` and exports it; `EngagementModule` registers itself with `ViewPopupStats`, so the
+  admin's own key and Market apply. Approximate numbers: they flag a popup, and never pick one.
+- The list sorts by `views`, and the export has the columns `where`, `offer`, `views`, `rate` and
+  `attention`.
+- `GET storefront/admin/popups/calendar?from&to` (use case `storefront.view-popup-calendar`, popup
+  read key; two instants, at most 31 days apart) answers the popups whose window touches the span,
+  archived ones left out, and up to 20 `overlaps`: pairs that are draft, waiting, scheduled or live
+  and could meet a buyer on the same page, screen and time, with the one offered first
+  (`servedOrder`, the order of the buyer read). `complete: false`: the category tree did not answer.
+  `domain/popup-overlap.ts` is pure, for the "Display order" window of PR 3.4 as well.
+- Panel: columns Where, Offer, Live window, Views, Click rate, Status and Attention (Format moved
+  under the name; Format, Priority and Last updated stay in the column picker), and List | Calendar
+  in the title row (`?show=calendar`). The calendar draws 14 days on the Market's clock; a phone gets
+  the days on which something starts or ends. Today, or the first day of a span without today, also
+  names the popups that run through it and the overlaps that began earlier.
+- With the PRs merged before it: the row menu has Duplicate (3.5; the copy opens), the warning bar and
+  Settings (2.4) stand above both List and Calendar, and `offer-extended` (3.4) is one of the reasons.
+  It hides nothing, so it can stand beside another reason and does not silence `not-seen`.
+- Belongs to other PRs of the upgrade: "no translation" (4.3). Future: `FE-20261223-popup-not-seen-after-resume`,
+  `FE-20261223-popup-list-reasons-in-editor`, `FE-20261223-popup-card-attention-first`.
 
 ### Lock on targets the buyer site does not show (popup upgrade PR 1.4, 23 Dec 2026)
 
@@ -695,9 +733,9 @@ Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
   shows the end approval would set now (`draftToApprove`), so an extended offer reads as a change.
 - The Performance card now ends yesterday: 14 finished UTC days against the 14 before them.
 - Rollback: safe; copies and restored versions are ordinary versions.
-- Not here: Duplicate in the list's row menu (added by whichever of this PR and PR 3.6 merges
-  second), "Send back with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in
-  the start dialog (PR 3.7).
+- Duplicate is in the list's row menu too (added with PR 3.6). Not here: "Send back
+  with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in the start dialog
+  (PR 3.7).
 
 ## Popup upgrade PR 3.3: pictures (23 Dec 2026)
 

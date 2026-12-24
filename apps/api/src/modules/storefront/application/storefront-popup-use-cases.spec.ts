@@ -52,6 +52,10 @@ import { ResumeStorefrontPopup } from './use-cases/resume-popup.use-case';
 import { SubmitStorefrontPopup } from './use-cases/submit-popup.use-case';
 import { UpdateStorefrontPopupDraft } from './use-cases/update-popup-draft.use-case';
 import { ViewPublishedStorefrontPopup } from './use-cases/view-published-popup.use-case';
+import {
+  ViewStorefrontPopupCalendar,
+  type PopupCalendar,
+} from './use-cases/view-popup-calendar.use-case';
 import { ViewStorefrontPopup } from './use-cases/view-popup.use-case';
 import {
   ViewStorefrontPopupOverlaps,
@@ -77,6 +81,7 @@ const PAUSER = id<'Account'>(0xfa);
 const ADMIN = id<'Account'>(0xad);
 const ADMIN2 = id<'Account'>(0xae);
 const CATEGORY = id<'Category'>(0xca).toString();
+const MEAT = id<'Category'>(0xcb).toString();
 const SELLER = id<'Seller'>(0x51).toString();
 const ACTIONS = new Set<string>(STOREFRONT_AUDIT_ACTIONS.map((a) => a.action));
 const APPROVER_KEYS = [
@@ -210,7 +215,19 @@ describe.each([
   let popupSettings: MemoryPopupSettingsStore;
   let deps: PublishedPopupDependencies;
   let blockedTerms: readonly string[];
+  /** What the owners of a popup's targets and numbers answer; null: they do not. */
+  let tree: { id: string; parentId: string | null; slug: string; name: string }[] | null;
+  let products: Map<string, { name: string }> | null;
+  let counted: Map<string, { shown: number; used: number }> | null;
+  let statsAsked: [readonly string[], string][];
   beforeEach(() => {
+    tree = [
+      { id: MEAT, parentId: null, slug: 'meat', name: 'Meat' },
+      { id: CATEGORY, parentId: MEAT, slug: 'lamb', name: 'Lamb' },
+    ];
+    products = new Map();
+    counted = new Map();
+    statsAsked = [];
     blockedTerms = [];
     clock.set(T0);
     popups = new MemoryPopups();
@@ -227,7 +244,22 @@ describe.each([
       popupSettings,
       showcases: new InMemoryShowcases(),
       sliders: undefined as never,
-      siteTargets: undefined as never,
+      siteTargets: {
+        categories: () => Promise.resolve(tree),
+        products: (_context: CallContext, ids: readonly string[]) =>
+          Promise.resolve(
+            products === null ? null : new Map([...products].filter(([key]) => ids.includes(key))),
+          ),
+      } as never,
+      menuTargets: {
+        sellers: () => Promise.resolve(new Map([[SELLER, { name: 'Al-Noor', slug: 'al-noor' }]])),
+      } as never,
+      popupStats: {
+        countsOf: (_context: CallContext, ids: readonly string[], from, to) => {
+          statsAsked.push([ids, `${from.toString()}/${to.toString()}`]);
+          return Promise.resolve(counted);
+        },
+      },
       brands: undefined as never,
       claimTerms: undefined as never,
       stepUp: undefined as never,
@@ -593,6 +625,15 @@ describe.each([
         expect(await attention()).toEqual(['offer-extended']);
         // Nothing moves by itself: a new draft and its approval do.
         expect(String((await view(popup.id)).endsAt)).toBe(String(at(12)));
+        // On hold as well: the reason that hides it first (popup upgrade 3.6).
+        offers.standings.set(PROMOTION, { standing: 'held', heldBy: 'paused' });
+        expect(await attention()).toEqual(['offer-not-running', 'offer-extended']);
+        offers.standings.delete(PROMOTION);
+        // An extended offer hides nothing, so it does not explain why nobody saw the popup.
+        clock.set(at(9));
+        const [row] = (await value<PopupListPage>(run(ListStorefrontPopups, reader, {}))).items;
+        expect(row?.attention).toEqual(['not-seen', 'offer-extended']);
+        clock.set(T0);
         await value(
           run(UpdateStorefrontPopupDraft, editor, { popup: popup.id, body: body(ending()) }),
         );
@@ -741,7 +782,7 @@ describe.each([
       });
     });
 
-    it('flags a live popup whose offer is gone, not one that is held or cannot be read', async () => {
+    it('flags a live popup its offer hides, and never one whose offer cannot be read', async () => {
       offers.offers.set(PROMOTION, reward);
       const popup = await live(linked({ kind: 'promotion', id: PROMOTION }));
       await live({ internalName: 'Fine' });
@@ -759,8 +800,14 @@ describe.each([
       offers.down = true;
       expect(await flags()).toEqual([]);
       offers.down = false;
-      offers.standings.set(PROMOTION, { standing: 'held', heldBy: 'paused' });
-      expect(await flags()).toEqual([]);
+      for (const standing of ['held', 'waiting'] as const) {
+        offers.standings.set(PROMOTION, { standing });
+        expect(await flags()).toEqual(['offer-not-running']);
+      }
+      offers.standings.set(PROMOTION, { startsAt: T0.add({ hours: 1 }) });
+      expect(await flags()).toEqual(['offer-not-running']);
+      offers.standings.set(PROMOTION, { endsAt: T0 });
+      expect(await flags()).toEqual(['offer-ended']);
       offers.standings.clear();
       offers.offers.delete(PROMOTION);
       expect(await flags()).toEqual(['offer-missing']);
@@ -1655,6 +1702,210 @@ describe.each([
       });
       expect(missing).toMatchObject({ ok: false, error: NOT_FOUND });
       expect(await exporter.execute(buyer, { query: {} })).toMatchObject({ ok: false });
+    });
+  });
+
+  describe('what a row says beside the status (popup upgrade 3.6)', () => {
+    const rowOf = async (popup: { readonly id: string }) => {
+      const page = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
+      return page.items.find((row) => row.id === popup.id)!;
+    };
+    const flagsOf = async (popup: { readonly id: string }) => {
+      const { attention } = await rowOf(popup);
+      const counts = await value<Record<string, number>>(run(CountStorefrontPopups, reader, {}));
+      expect(counts['attention']).toBe(attention.length > 0 ? 1 : 0);
+      return attention;
+    };
+    const DAY = 24;
+
+    it('names where it is shown, a category after its parents, also for a draft', async () => {
+      const popup = await made(editor, {
+        targeting: {
+          devices: 'mobile',
+          pages: [
+            { scope: 'home' },
+            { scope: 'category', scopeId: CATEGORY, includeSubcategories: true },
+            { scope: 'seller', scopeId: SELLER },
+          ],
+        },
+      });
+      const row = await rowOf(popup);
+      expect(row.devices).toBe('mobile');
+      expect(row.where).toEqual([
+        { scope: 'home', scopeId: null, includeSubcategories: false, names: [], state: 'ok' },
+        {
+          scope: 'category',
+          scopeId: CATEGORY,
+          includeSubcategories: true,
+          names: ['Meat', 'Lamb'],
+          state: 'ok',
+        },
+        {
+          scope: 'seller',
+          scopeId: SELLER,
+          includeSubcategories: false,
+          names: ['Al-Noor'],
+          state: 'ok',
+        },
+      ]);
+      expect(row.views).toEqual({ shown: 0, used: 0 });
+      expect(statsAsked).toEqual([]);
+    });
+
+    it('flags a target that is gone, never one whose owner does not answer', async () => {
+      const popup = await live();
+      expect(await flagsOf(popup)).toEqual([]);
+      tree = null;
+      expect(await flagsOf(popup)).toEqual([]);
+      expect((await rowOf(popup)).where?.[1]?.state).toBe('unknown');
+      tree = [];
+      expect(await flagsOf(popup)).toEqual(['target-gone']);
+      expect((await rowOf(popup)).where?.[1]?.state).toBe('gone');
+    });
+
+    it('reads the views of the last 7 days once for all rows, and sorts by them', async () => {
+      const quiet = await live({ internalName: 'Quiet' });
+      const busy = await live({ internalName: 'Busy' });
+      await made();
+      counted = new Map([[busy.id, { shown: 40, used: 3 }]]);
+      const page = await value<PopupListPage>(
+        run(ListStorefrontPopups, reader, { query: { sort: 'views' } }),
+      );
+      expect(page.items[0]).toMatchObject({ id: busy.id, views: { shown: 40, used: 3 } });
+      expect(statsAsked.length).toBe(1);
+      expect([...statsAsked[0]![0]].sort()).toEqual([quiet.id, busy.id].sort());
+      expect(statsAsked[0]![1]).toBe('2026-11-27/2026-12-03');
+    });
+
+    it('flags a popup live for 7 days that nobody was shown, only when that is known', async () => {
+      const popup = await live();
+      clock.set(T0.add({ hours: 7 * DAY - 1 }));
+      expect(await flagsOf(popup)).toEqual([]);
+      clock.set(T0.add({ hours: 7 * DAY }));
+      expect(await flagsOf(popup)).toEqual(['not-seen']);
+      counted = null;
+      expect(await flagsOf(popup)).toEqual([]);
+      expect((await rowOf(popup)).views).toBeNull();
+      counted = new Map([[popup.id, { shown: 1, used: 0 }]]);
+      expect(await flagsOf(popup)).toEqual([]);
+      // A reason that hides it explains why it was not seen: said once.
+      counted = new Map();
+      tree = [];
+      expect(await flagsOf(popup)).toEqual(['target-gone']);
+    });
+
+    it('flags a live popup with less than 3 days left', async () => {
+      const popup = await live({ endsAt: T0.add({ hours: 4 * DAY }).toString() });
+      clock.set(T0.add({ hours: DAY }));
+      expect(await flagsOf(popup)).toEqual([]);
+      clock.set(T0.add({ hours: DAY + 1 }));
+      expect(await flagsOf(popup)).toEqual(['ends-soon']);
+      clock.set(T0.add({ hours: 4 * DAY }));
+      expect(await flagsOf(popup)).toEqual([]);
+    });
+
+    it('exports the new columns, Unknown where an owner did not answer', async () => {
+      await live();
+      const exporter = new ExportStorefrontPopups(gate, {
+        ...deps,
+        sheetWriter: undefined as never,
+      });
+      const text = async () => {
+        const answer = await exporter.execute(reader, {
+          query: { columns: 'where,offer,views,rate,attention' },
+        });
+        if (!answer.ok) throw new Error('refused');
+        let out = '';
+        for await (const chunk of answer.value.chunks) {
+          out += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
+        }
+        return out;
+      };
+      expect(await text()).toContain('Home; Category: Meat > Lamb,,0,,');
+      tree = null;
+      counted = null;
+      expect(await text()).toContain('Home; Category: Unknown,,Unknown,Unknown,');
+    });
+  });
+
+  describe('the calendar (popup upgrade 3.6)', () => {
+    const hours = (n: number) => T0.add({ hours: n }).toString();
+    const calendar = (from = 0, to = 14 * 24) =>
+      value<PopupCalendar>(
+        run(ViewStorefrontPopupCalendar, reader, { query: { from: hours(from), to: hours(to) } }),
+      );
+    const only = (...pages: object[]) => ({ targeting: { pages } });
+
+    it('shows the popups of the span and who comes first where two meet', async () => {
+      const first = await live({
+        internalName: 'New year',
+        priority: 80,
+        startsAt: hours(48),
+        endsAt: hours(96),
+        ...only({ scope: 'all' }),
+      });
+      const second = await live({ internalName: 'Welcome', ...only({ scope: 'home' }) });
+      await made(editor, {
+        internalName: 'Later',
+        startsAt: hours(15 * 24),
+        endsAt: hours(16 * 24),
+      });
+      const archived = await made(editor, { internalName: 'Archived' });
+      await value(run(ArchiveStorefrontPopup, editor, { popup: archived.id }));
+      const answer = await calendar();
+      expect(answer.popups.map((row) => row.internalName)).toEqual(['Welcome', 'New year']);
+      expect(answer).toMatchObject({ moreOverlaps: false, complete: true });
+      expect(answer.overlaps).toMatchObject([
+        {
+          first: { id: first.id, internalName: 'New year' },
+          second: { id: second.id, internalName: 'Welcome' },
+          pages: [{ scope: 'home', state: 'ok' }],
+        },
+      ]);
+      expect(answer.overlaps[0]!.startsAt.toString()).toBe(hours(48));
+      expect(answer.overlaps[0]!.endsAt.toString()).toBe(hours(96));
+    });
+
+    it('leaves a paused popup out of the overlaps and says when the tree is missing', async () => {
+      const wide = { scope: 'category', scopeId: MEAT, includeSubcategories: true };
+      const popup = await planted({ pages: [wide] }, { internalName: 'All meat' });
+      await live({ internalName: 'Lamb', ...only({ scope: 'category', scopeId: CATEGORY }) });
+      expect((await calendar()).overlaps[0]?.pages).toMatchObject([{ names: ['Meat', 'Lamb'] }]);
+      tree = null;
+      expect(await calendar()).toMatchObject({ overlaps: [], complete: false });
+      tree = [{ id: MEAT, parentId: null, slug: 'meat', name: 'Meat' }];
+      await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
+      const paused = await calendar();
+      expect(paused.popups.length).toBe(2);
+      expect(paused.overlaps).toEqual([]);
+    });
+
+    it('caps the overlaps and says there are more', async () => {
+      for (let n = 0; n < 8; n += 1) await made(editor, only({ scope: 'home' }));
+      const answer = await calendar();
+      expect(answer.overlaps.length).toBe(20);
+      expect(answer.moreOverlaps).toBe(true);
+    });
+
+    it('refuses a bad span and a caller without the key', async () => {
+      const refusal = async (query: object) =>
+        errorOf(run(ViewStorefrontPopupCalendar, reader, { query }));
+      const failed = (path: string, code: string) => ({
+        code: 'validation.failed',
+        fields: [{ path, code }],
+      });
+      expect(await refusal({ from: hours(0) })).toEqual(failed('to', 'required'));
+      expect(await refusal({ from: 'soon', to: hours(1) })).toEqual(failed('from', 'format'));
+      expect(await refusal({ from: hours(1), to: hours(1) })).toEqual(failed('to', 'before-start'));
+      expect(await refusal({ from: hours(0), to: hours(32 * 24) })).toEqual(
+        failed('to', 'too-long'),
+      );
+      expect(await refusal({ from: hours(0), to: hours(1), q: 'x' })).toEqual(
+        failed('query', 'unknown-field'),
+      );
+      expect(await errorOf(run(ViewStorefrontPopupCalendar, seller, { query: {} }))).toEqual(
+        DENIED,
+      );
     });
   });
 
