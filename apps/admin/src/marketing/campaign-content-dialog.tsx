@@ -213,7 +213,10 @@ function NamedField({ of, linked, ...field }: FieldProps & { readonly of: 'popup
     search: (text) => {
       const query = new URLSearchParams({ pageSize: String(SEARCH_SIZE) });
       if (text !== '') query.set('q', text);
-      return callApi<PageAnswer<NamedRow>>('GET', `storefront/admin/${of}s?${query.toString()}`);
+      // Each path in full: the relay allowlist's spec reads the literal paths.
+      return of === 'popup'
+        ? callApi<PageAnswer<NamedRow>>('GET', `storefront/admin/popups?${query.toString()}`)
+        : callApi<PageAnswer<NamedRow>>('GET', `storefront/admin/showcases?${query.toString()}`);
     },
   };
   const rows = useRowSource(field.ids, reads);
