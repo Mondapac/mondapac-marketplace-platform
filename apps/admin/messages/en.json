@@ -35350,7 +35350,8 @@
       "kind-help": {
         "PLATFORM": "The platform pays.",
         "CO_FUNDED": "The platform and the sellers who join pay together.",
-        "LOCAL": "For some delivery areas only."
+        "LOCAL": "For some delivery areas only.",
+        "LOCAL-no-access": "For some delivery areas only. You need permission to see sellers to choose them."
       },
       "kind-locked": "The type cannot change once the campaign is scheduled. Take it back to draft first.",
       "zones-help": "Where the campaign runs.",

@@ -208,7 +208,12 @@ export function CampaignFormPage({
             options={KINDS.map((value) => ({
               value,
               label: t(`kind.${value}`),
-              help: tf(`kind-help.${value}`),
+              // Without the key of the delivery areas nobody could choose the zones it needs.
+              disabled: value === 'LOCAL' && !canReadZones && form.zones.length === 0,
+              help:
+                value === 'LOCAL' && !canReadZones
+                  ? tf('kind-help.LOCAL-no-access')
+                  : tf(`kind-help.${value}`),
             }))}
             onChange={(next) =>
               change({ kind: KINDS.find((kind) => kind === next) ?? form.kind }, 'zones')

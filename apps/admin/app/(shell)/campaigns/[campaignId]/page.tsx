@@ -6,6 +6,7 @@ import {
   CAMPAIGNS_MANAGE,
   CAMPAIGNS_VIEW,
   campaignPath,
+  isCampaignId,
   type CampaignDetail,
 } from '../../../../src/marketing/types.ts';
 import { SELLERS_VIEW } from '../../../../src/promotions-settings/types.ts';
@@ -27,6 +28,7 @@ export default async function CampaignDetailPage({
   readonly params: Promise<{ readonly campaignId: string }>;
 }) {
   const { campaignId } = await params;
+  if (!isCampaignId(campaignId)) notFound();
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {

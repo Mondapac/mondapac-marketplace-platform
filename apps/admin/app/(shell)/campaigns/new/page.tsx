@@ -12,6 +12,7 @@ import {
   CAMPAIGN_OPTIONS_PATH,
   calendarPath,
   campaignPath,
+  isCampaignId,
   yearOf,
   type CampaignDetail,
   type CampaignOptions,
@@ -50,6 +51,7 @@ export default async function NewCampaignPage({
   const denied = <p className="text-fg-muted">{t('campaigns.form.no-access')}</p>;
   if (!permissionKeys.includes(CAMPAIGNS_MANAGE)) return shell(denied);
   const source = typeof from === 'string' ? from : null;
+  if (source !== null && !isCampaignId(source)) notFound();
   const year = yearOf(yearText);
   const [options, copied, calendar] = await Promise.all([
     serverGet<CampaignOptions>(CAMPAIGN_OPTIONS_PATH),

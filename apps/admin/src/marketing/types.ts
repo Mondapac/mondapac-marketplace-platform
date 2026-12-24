@@ -13,6 +13,9 @@ export const CAMPAIGNS_WRITE_PATH = 'marketing/admin/campaigns';
 export const CAMPAIGN_OPTIONS_PATH = 'marketing/admin/campaigns/form-options';
 /** The key of the list's saved filters in the shared registry. */
 export const CAMPAIGNS_SAVED_KEY = 'admin.marketing.campaigns';
+/** An id of the address bar is read only when it is one: the other routes are beside `/:id`. */
+export const isCampaignId = (text: string): boolean =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(text);
 export const campaignPath = (id: string): string =>
   `${CAMPAIGNS_WRITE_PATH}/${encodeURIComponent(id)}`;
 export const calendarPath = (year: number): string =>

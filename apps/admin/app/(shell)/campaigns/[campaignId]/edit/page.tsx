@@ -7,6 +7,7 @@ import {
   CAMPAIGNS_MANAGE,
   CAMPAIGN_OPTIONS_PATH,
   campaignPath,
+  isCampaignId,
   canEditCampaign,
   type CampaignDetail,
   type CampaignOptions,
@@ -28,6 +29,7 @@ export default async function EditCampaignPage({
   readonly params: Promise<{ readonly campaignId: string }>;
 }) {
   const { campaignId } = await params;
+  if (!isCampaignId(campaignId)) notFound();
   const gate = await requireSession();
   const t = await getTranslations();
   if (gate.kind === 'unavailable') {

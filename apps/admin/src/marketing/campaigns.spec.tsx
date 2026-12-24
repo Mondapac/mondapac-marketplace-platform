@@ -20,6 +20,7 @@ import { emptyCampaign, campaignFormOf } from './campaign-form.ts';
 import { CampaignFormPage } from './campaign-form-page.tsx';
 import { CampaignPage } from './campaign-page.tsx';
 import { CampaignsView } from './campaigns-view.tsx';
+import { isCampaignId } from './types.ts';
 import type {
   CampaignDetail,
   CampaignOptions,
@@ -169,6 +170,12 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 afterEach(cleanup);
+
+it('takes only an id as the id of a campaign', () => {
+  expect(isCampaignId(id('a1'))).toBe(true);
+  expect(isCampaignId('form-options')).toBe(false);
+  expect(isCampaignId(`${id('a1')}/end`)).toBe(false);
+});
 
 describe('the Campaigns list', () => {
   it('shows each campaign with its state, occasion, time and budget', async () => {
@@ -388,6 +395,21 @@ describe('the form of a campaign', () => {
     expect(screen.queryByText(/Saving this larger budget/)).toBeNull();
     type(/^Total budget \(AUD\)/, '2500');
     expect(screen.getByText(/Saving this larger budget/)).toBeTruthy();
+  });
+
+  it('offers no local campaign to an admin who cannot choose its delivery areas', () => {
+    wrap(
+      <CampaignFormPage
+        initial={emptyCampaign(OPTIONS, '2026-12-24T00:00:00Z')}
+        saved={null}
+        options={OPTIONS}
+        canReadZones={false}
+        csrfToken="csrf-1"
+      />,
+    );
+    const local = screen.getByRole<HTMLInputElement>('radio', { name: /^Local campaign/ });
+    expect(local.disabled).toBe(true);
+    expect(screen.getByText(/You need permission to see sellers to choose them/)).toBeTruthy();
   });
 
   it('puts what the API found at its field, and offers a reload after a change', async () => {

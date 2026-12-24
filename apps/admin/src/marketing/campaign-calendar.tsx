@@ -94,18 +94,33 @@ export function CampaignCalendar({
       new Date(Date.UTC(year, month, 1)),
     ),
   );
+  const letters = (className: string) => (
+    <div
+      aria-hidden
+      className={`grid-cols-12 text-center text-sm text-fg-muted ${className}`}
+      dir="ltr"
+    >
+      {months.map((name, index) => (
+        <span key={index}>{name}</span>
+      ))}
+    </div>
+  );
   const track = (bars: ReactNode) => (
-    <div aria-hidden className="relative h-6 overflow-hidden rounded-sm bg-muted" dir="ltr">
-      {months.map((_, index) =>
-        index === 0 ? null : (
-          <span
-            key={index}
-            className="absolute inset-y-0 border-s border-line"
-            style={{ left: `${(index * 100) / 12}%` }}
-          />
-        ),
-      )}
-      {bars}
+    <div className="min-w-0">
+      {/* Below `lg` the bars stand under their names, so each has the months of its own. */}
+      {letters('grid lg:hidden')}
+      <div aria-hidden className="relative h-6 overflow-hidden rounded-sm bg-muted" dir="ltr">
+        {months.map((_, index) =>
+          index === 0 ? null : (
+            <span
+              key={index}
+              className="absolute inset-y-0 border-s border-line"
+              style={{ left: `${(index * 100) / 12}%` }}
+            />
+          ),
+        )}
+        {bars}
+      </div>
     </div>
   );
   const bar = (startsAt: string, endsAt: string, look: string) => {
@@ -121,11 +136,7 @@ export function CampaignCalendar({
   const scale = (
     <div aria-hidden className="hidden lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-4">
       <span />
-      <div className="grid grid-cols-12 text-center text-sm text-fg-muted" dir="ltr">
-        {months.map((name, index) => (
-          <span key={index}>{name}</span>
-        ))}
-      </div>
+      {letters('grid')}
     </div>
   );
   const confirmed = calendar.occasions.filter((one) => one.startsOn !== null);
