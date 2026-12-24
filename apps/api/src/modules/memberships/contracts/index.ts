@@ -6,6 +6,7 @@ export {
   type EntitlementGrant,
   type EntitlementSource,
   type MembershipsFacade,
+  type PlanRef,
   type SellerEntitlements,
 } from './memberships.facade';
 export {

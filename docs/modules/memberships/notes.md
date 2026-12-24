@@ -8,8 +8,9 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 
 ## What the code does
 
-- The seller plans are a registry in code (`SELLER_PLANS`): Starter (the default), Pro, Business.
-  Names and order are the same in every Market. Prices, billing and commission by plan are M3.
+- The seller plans of M1 are a registry in code (`SELLER_PLANS`): Starter (the default), Pro,
+  Business. The plan builder (next section) holds them as data; the registry is what its seed starts
+  from and what today's admin page lists.
 - `memberships.plan_entitlements`: what a plan gives per entitlement key in a Market (today only
   `assistant.seller`). No row: the plan has no such entitlement (off). The value is a JSON object
   checked in code (`parseAssistantSeller`): `enabled`, messages per month for the whole seller team,
@@ -48,8 +49,31 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 - memberships imports sellers only (store names and whether a seller exists). It publishes no
   events yet: nothing consumes a plan change in M1.
 
+## Plan builder (ADR-0063, membership design v5.2, build PR 0.1)
+
+- Tables: `programs`, `plans`, `plan_versions` (one draft per plan; a published version never
+  changes) and `plan_offers`. The live version of a plan is its published version with the highest
+  number. The content types are in `domain/version-content.ts`.
+- `memberships.seed-seller-plans` (worker start, then hourly; `SeedSellerPlans`, rule `system`) moves
+  a Market's three seller plans: program `seller-plans` (on), version 1 of each plan with exactly what
+  the plan gives at that moment. Later runs write nothing, except a version for a value that an older
+  release wrote into `plan_entitlements` after the live version. Audited as
+  `memberships.seller-plans.seeded` and `memberships.plan-version.caught-up`. Nobody has to run it.
+- The facade answers from the live version of the seller's plan (`application/live-plans.ts`); while a
+  Market is not seeded, from `plan_entitlements` as in M1. `planRef` names the true plan; `plan` stays
+  the code of the three old plans (`starter` for any other). A retired plan still answers for the
+  sellers on it. `seller-plans-move.spec.ts` checks that the move changes no answer.
+- A change on Settings › Membership plans writes `plan_entitlements` and publishes the plan's next
+  version in one serializable unit. An open draft of the plan is not touched, so it may be based on
+  an older version (`based_on_number`): the publish step must say so.
+- Rules for the next builds: publish only after `lockPlan`; a new path that publishes a seller plan
+  also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
+  status, retiring a plan and changing its rank need their own column grants and audit actions.
+
 ## Deferred
 
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
-- FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel.
+- FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
+  built: design v5.2, phase 0).
+- FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and stop writing it.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.

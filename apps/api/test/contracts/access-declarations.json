@@ -876,6 +876,7 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "memberships.read-seller-entitlements", "rule": "system" },
+  { "name": "memberships.seed-seller-plans", "rule": "system" },
   {
     "name": "notifications.count-own-unread-notices",
     "rule": "own-resources",

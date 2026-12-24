@@ -12,16 +12,27 @@ export interface EntitlementGrant<V> {
   readonly source: EntitlementSource;
 }
 
+/** The plan a member is on, as data: its id, its key in the program and its name for a panel. */
+export interface PlanRef {
+  readonly id: Id<'MembershipPlan'>;
+  readonly key: string;
+  readonly name: string;
+}
+
 /**
  * The single answer to "what is this seller entitled to" (membership plan section 9 row M1). Every
  * module that gates on a membership asks this, never a plan code. `assistantSeller` is null when
  * the seller has no `assistant.seller` entitlement, or one with `enabled: false`. `photoStudio` is
  * the seller's background removal (`catalog.photo-studio`): an override, else the plan's row, else
  * the plan's default; null only when it cannot be read (fail closed: no background removal).
+ * `plan` knows only the three plans of M1: a seller on any other plan reads `starter` there, while
+ * `planRef` names the true plan and the entitlements are that plan's own (ADR-0063 decision 7).
+ * `planRef` is null while the Market's plans are not seeded, and in the fail-closed answer.
  */
 export interface SellerEntitlements {
   readonly sellerId: Id<'Seller'>;
   readonly plan: SellerPlanCode;
+  readonly planRef: PlanRef | null;
   readonly assistantSeller: EntitlementGrant<AssistantSellerEntitlement> | null;
   readonly photoStudio: EntitlementGrant<PhotoStudioEntitlement> | null;
 }
@@ -46,6 +57,7 @@ export interface MembershipsFacade {
 export const emptyEntitlements = (sellerId: Id<'Seller'>): SellerEntitlements => ({
   sellerId,
   plan: DEFAULT_SELLER_PLAN,
+  planRef: null,
   assistantSeller: null,
   photoStudio: null,
 });

@@ -384,6 +384,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Memberships M1: the open overrides of a Market, by when they end.
   'memberships.overrides_market_id_ends_at_open_idx':
     'CREATE INDEX overrides_market_id_ends_at_open_idx ON memberships.overrides USING btree (market_id, ends_at) WHERE (ended_at IS NULL)',
+  // The plan builder (ADR-0063): one draft per plan and one live default plan per program.
+  'memberships.plan_versions_one_draft_idx':
+    "CREATE UNIQUE INDEX plan_versions_one_draft_idx ON memberships.plan_versions USING btree (market_id, plan_id) WHERE ((state)::text = 'draft'::text)",
+  'memberships.plans_one_live_default_idx':
+    'CREATE UNIQUE INDEX plans_one_live_default_idx ON memberships.plans USING btree (market_id, program_id) WHERE (is_default AND (retired_at IS NULL))',
   // Notifications (offer queue backlog alert): at most one open alert per Market.
   'notifications.offer_queue_backlog_alerts_one_open_idx':
     'CREATE UNIQUE INDEX offer_queue_backlog_alerts_one_open_idx ON notifications.offer_queue_backlog_alerts USING btree (market_id) WHERE (cleared_at IS NULL)',
