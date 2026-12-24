@@ -2386,6 +2386,25 @@ Design: `design/admin/brands/brands-v2-design-fa.html` (project files); five pha
 - A merge leaves the source's translations with the archived source and copies none to the target; its Undo has nothing to put back.
 - The public brand answer is unchanged: the site reads the language, the search texts and the focus point in PR 3.3. The Translations and SEO tabs, the focus point and the list's column and filter are PR 3.2 (admin only; notes in `docs/modules/catalog/notes.md`).
 
+## Admin Brands upgrade, PR 4.1: similar brands, products without a brand (24 Dec 2026)
+
+- Spec: the brands upgrade design v3, sections 7 and 8. No migration, no new permission key, no `pg_trgm`. The admin screens are PR 4.2 (similar) and 4.3 (Products filter); the admin relay (`apps/admin/src/server/bff.ts`) lets the new route and query keys through only then.
+- What is similar (`domain/brand-similarity.ts`): the name of the brand against the name and the other spellings of every active brand, the brand itself left out. Four reasons, the nearest first:
+  - `same-name`: the same letters and digits apart from case, accents, Arabic vowel marks, spaces and punctuation ("&" reads as "and");
+  - `close-spelling`: one or two letters added, left out, changed or swapped (`lettersApart` 1 or 2; none under 4 letters, one from 4, two from 8, by the shorter of the two);
+  - `one-word`: the same words with one more or one less ("Al Noor Foods" for "Noor Foods");
+  - `same-start`: the same first word of 4 letters or more, or one name begins with the other ("Fuji Mart" for "Fuji Food").
+  Within a reason: the fewest letters apart (or the nearest length), then by name. A brand counts once, for its nearest spelling; `matchedAlias` names that spelling when it is not the name. It is a hint: nothing is merged, refused or linked by it.
+- `GET /catalog/admin/brands/{id}/similar` (`catalog.brand.read`, admin; use case `catalog.brand-similar`): `{ items, total }`; `items` at most 5, each `{ id, slug, name, logoImageId, logoAlt, productCount, similarity, lettersApart, matchedAlias }`. `productCount` counts the published products of the request's Market, as the Brands list does. The brand may have any status; an unknown or malformed id is `brand.not-found` (404). `lettersApart` is null except for `close-spelling`.
+- The Brands list row has `similar`: for a `draft` brand its nearest active brand `{ id, name, others }`, where `others` is how many more are similar (the panel shows "Fuji Foods +1"); null when none is, and for any other status. The active brands are read once for the whole page, and not at all when the page has no draft. The export has the optional column `similar` ("Fuji Foods +1"). There is no filter and no sort by it.
+- One comparison reads at most 20,000 active brands, the oldest first; past that the server logs `catalog.similar-brands-capped`.
+- The Products list (`GET /catalog/admin/products`) takes `brandState` and `brandTextKey`, and so do its export (CSV and XLSX), the bulk selector and the saved filters:
+  - `brandState=none`: no brand is linked and none was typed. `brandState=unlinked`: a name was typed and no brand is linked. No product is in both.
+  - `brandTextKey`: the `nameKey` of an Unlinked names row; only the products with no brand that typed that name, in any of its spellings. It may go with `brandState=unlinked` and changes nothing there.
+  - Refused as `validation.failed`: `value` for another `brandState`, `format` for a key that is not one, `conflict` (on `brandState`, or on `brandTextKey`) for either together with `brandId`, and for `brandTextKey` with `brandState=none`.
+- Both read `products.brand_text_key`, written at publish, so a name typed in a revision that is not published yet does not count, and a text that cannot be a brand name (no letter or digit, over 120 characters) counts as none. A product on an archived or merged brand has a brand here until the release job or the merge clears it.
+- The Unlinked names page counts published products, paused ones included; the Products list applies its own tab and status. To show every product of a name, open it with `view=all`: a product that was unpublished or withdrawn since shows there too, so the total can be higher than the row's.
+
 ## Admin Brands management v2, phase 5: the brand History card (19 Dec 2026)
 
 - `GET /catalog/admin/brands/{id}/history` (`catalog.brand.read`, admin; use case `catalog.brand-history`): the brand's changes in the request's Market, newest first, read through catalog's own audit reader (`PersistenceModule.auditTrailReaderFor('catalog')`) from the eight brand actions (created, proposed, edited, approved, archived, merged, aliases-changed, merge-dismissed). Keyset paged: `after` = the last row id (`next`), `limit` 1 to 50 (default 20); an unknown cursor is `validation.failed` (`after`, `unknown`).

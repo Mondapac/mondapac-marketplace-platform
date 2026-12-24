@@ -15,6 +15,13 @@ import {
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT, CATALOG_BRAND_READ } from '../../contracts/permissions';
 import type { BrandState } from '../../domain/brand';
+import {
+  proposalsAmong,
+  similarBrandsOf,
+  similarSummaryOf,
+  type BrandSimilarSummary,
+  type SimilarBrandsRead,
+} from '../brands/brand-similar';
 import { brandTranslationCounts, type BrandTranslationCounts } from '../brands/brand-texts';
 import {
   BRAND_FILTER_KEYS,
@@ -104,6 +111,11 @@ export interface BrandListItem extends BrandView {
   readonly aliasCount: number;
   /** How many of the Market's further languages have an up-to-date translation. */
   readonly translations: BrandTranslationCounts;
+  /**
+   * For a brand that waits for a decision (`draft`): the active brand nearest to its name and how
+   * many more are similar. Null when none is, and for a brand of any other status.
+   */
+  readonly similar: BrandSimilarSummary | null;
   /** The proposing seller's store name; null for an admin brand or when the name is unknown. */
   readonly proposedBySellerName: string | null;
   /** The brand a merge moved this one into; null when it was not merged. */
@@ -128,6 +140,7 @@ interface BrandPageRead {
   readonly rows: readonly BrandState[];
   readonly stats: ReadonlyMap<Id<'Brand'>, BrandRowStats>;
   readonly texts: ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>;
+  readonly similar: SimilarBrandsRead;
   readonly mergeTargets: ReadonlyMap<string, string>;
   readonly nextAfterId: string | null;
   readonly total: number | null;
@@ -231,6 +244,12 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           const ids = rows.map((row) => row.id);
           const stats = await this.deps.brandReader.rowStats(market, ids);
           const texts = await this.deps.brandReader.textMarks(market, ids);
+          // One read of the active brands for the whole page, and none without a proposal on it.
+          const similar = await similarBrandsOf(
+            this.deps.brandReader,
+            market,
+            proposalsAmong(rows),
+          );
           const targetIds = [
             ...new Set(
               rows.flatMap((row) => (row.mergedIntoId === null ? [] : [row.mergedIntoId])),
@@ -240,6 +259,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           return {
             stats,
             texts,
+            similar,
             mergeTargets: new Map(targets.map((row) => [row.id as string, row.name])),
           };
         };
@@ -295,7 +315,8 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     );
     if (!unit.ok) return err({ code: 'access.unavailable' });
     const granted = await heldKeys(context, { [CATALOG_BRAND_EDIT.key]: this.deps.brandEditProbe });
-    const { rows, stats, texts, mergeTargets, ...rest } = unit.value;
+    const { rows, stats, texts, similar, mergeTargets, ...rest } = unit.value;
+    if (similar.capped) this.#logger.warn({ msg: 'catalog.similar-brands-capped' });
     const sellerIds = [
       ...new Set(
         rows.flatMap((row) => (row.proposedBySellerId === null ? [] : [row.proposedBySellerId])),
@@ -318,6 +339,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           sellerCount: row?.sellerCount ?? 0,
           aliasCount: row?.aliasCount ?? 0,
           translations: brandTranslationCounts(state, texts.get(state.id) ?? [], writable),
+          similar: similarSummaryOf(similar.byBrand.get(state.id)),
           proposedBySellerName:
             state.proposedBySellerId === null
               ? null

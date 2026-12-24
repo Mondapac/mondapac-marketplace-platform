@@ -17,6 +17,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import {
+  ADMIN_PRODUCT_BRAND_STATES,
   ADMIN_PRODUCT_PHOTO_FILTERS,
   ADMIN_PRODUCT_SORTS,
   ADMIN_PRODUCT_VIEWS,
@@ -69,7 +70,7 @@ export class AdminProductListController {
       'Needs catalog.product.view. `view` is a tab: active (published), inactive (unpublished ' +
       'and withdrawn) or all (every status but draft and discarded); default active. `q` matches ' +
       'a part of the name (Market default locale) or of the product code. Filters: scope, ' +
-      'status, categoryId (with includeSubcategories), typeCode, sellerId, brandId. `sort` is name, updated or created (default ' +
+      'status, categoryId (with includeSubcategories), typeCode, sellerId, brandId, brandState, brandTextKey. `sort` is name, updated or created (default ' +
       'updated), `direction` asc or desc (default asc for name, desc otherwise). `page` is 1 to ' +
       '1000 and `pageSize` 1 to 100 (default 25). `counts` holds the three tab counts for the ' +
       'same search and filters. Sorting by name over more than 5000 matches is refused with ' +
@@ -94,6 +95,21 @@ export class AdminProductListController {
     name: 'brandId',
     required: false,
     description: 'The brand id (products of this brand).',
+  })
+  @ApiQuery({
+    name: 'brandState',
+    required: false,
+    enum: ADMIN_PRODUCT_BRAND_STATES,
+    description:
+      'Products without a brand: none (no brand name typed) or unlinked (a typed name that is ' +
+      'linked to no brand). Not together with brandId (conflict).',
+  })
+  @ApiQuery({
+    name: 'brandTextKey',
+    required: false,
+    description:
+      'The nameKey of an Unlinked names row: only the products without a brand that typed that ' +
+      'name. Not together with brandId or brandState=none (conflict).',
   })
   @ApiQuery({
     name: 'photo',

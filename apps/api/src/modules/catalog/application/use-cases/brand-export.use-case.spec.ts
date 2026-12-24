@@ -189,6 +189,21 @@ describe.each(['AU', 'ZZ'] as const)('brand export in market %s', (code) => {
     expect(row).toMatch(/,0 of 2$/);
   });
 
+  it('adds the similar brands of a proposal when the column is asked for', async () => {
+    const { useCase, brands } = setup();
+    brands.seed(brandState(brandId(5), 'Draft Brands'));
+    brands.seed(brandState(brandId(6), 'Draft Brand Foods'));
+    const result = await useCase.execute(contextOf('admin'), {
+      ids: `${brandId(3)},${brandId(1)}`,
+      columns: 'similar',
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    const [header, draft, active] = (await text(result.value.chunks)).trimEnd().split('\r\n');
+    expect(header).toMatch(/,Similar$/);
+    expect(draft).toMatch(/,Draft Brands \+1$/);
+    expect(active).toMatch(/,$/);
+  });
+
   it('exports only the brands of the origin country and creation window the list filter names', async () => {
     const { useCase, pages } = setup();
     const from = '2026-10-28T10:00:00+10:00';

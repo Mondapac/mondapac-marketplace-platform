@@ -605,6 +605,15 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   BrandSeo: { noCustomerText: 'the search texts of a brand; see BrandState' },
   BrandFocus: { noCustomerText: 'two percentages of the header picture' },
   BrandTextInput: { noCustomerText: 'one translation of the brand summary; see BrandState' },
+  BrandSpellings: {
+    noCustomerText: 'an active brand as a proposal is compared with; see BrandState',
+  },
+  BrandSimilarityIndex: {
+    noCustomerText: 'the comparison over BrandSpellings; holds no text of its own',
+  },
+  SimilarBrand: {
+    noCustomerText: 'a hint for the admin who decides on a proposal; see BrandState',
+  },
   BrandFieldProblem: { noCustomerText: 'field path and a problem code' },
   ActivityFieldProblem: { noCustomerText: 'field path and a problem code' },
   CultureFieldProblem: { noCustomerText: 'field path and a problem code' },

@@ -627,6 +627,7 @@ import { BrandExport } from './application/use-cases/brand-export.use-case';
 import { BrandMerge } from './application/use-cases/brand-merge.use-case';
 import { BrandArchiveImpact } from './application/use-cases/brand-archive-impact.use-case';
 import { BrandRestore } from './application/use-cases/brand-restore.use-case';
+import { BrandSimilar } from './application/use-cases/brand-similar.use-case';
 import { ReleaseArchivedBrandProducts } from './application/use-cases/release-archived-brand-products.use-case';
 import { BrandMergeUndo } from './application/use-cases/brand-merge-undo.use-case';
 import { BRAND_CONTENT_USES } from './contracts/brand-content-uses';
@@ -2959,6 +2960,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       outbox: true,
     }),
     useCaseProvider(BrandArchiveImpact, { unitOfWork: true, merges: true }),
+    useCaseProvider(BrandSimilar, { unitOfWork: true, brandReader: true }),
     useCaseProvider(ReleaseArchivedBrandProducts, { unitOfWork: true, brands: true }),
     useCaseProvider(BrandMergeImpact, {
       unitOfWork: true,

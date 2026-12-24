@@ -19,6 +19,7 @@ import type {
   NewBrandImage,
   StoredBrandRendition,
 } from '../../src/modules/catalog/application/ports/brand-image.store';
+import type { BrandSpellings } from '../../src/modules/catalog/domain/brand-similarity';
 import type { BrandRepository } from '../../src/modules/catalog/application/ports/brand.repository';
 import type {
   BrandMergeRecord,
@@ -538,6 +539,15 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
           return state === undefined ? [] : [state];
         })
         .reverse(),
+    );
+  }
+
+  activeSpellings(_market: MarketContext, limit: number): Promise<readonly BrandSpellings[]> {
+    return Promise.resolve(
+      [...this.brands.values()]
+        .filter((row) => row.status === 'active')
+        .slice(0, limit)
+        .map((row) => ({ id: row.id, name: row.name, aliases: this.#aliasesOf(row.id) })),
     );
   }
 
