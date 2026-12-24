@@ -38,6 +38,8 @@ describe('brands similar to a name', () => {
     ['Cafe Rosa', 'Café Rosa'],
     ["Ali's Kitchen", 'Ali’s kitchen'],
     ['نُور', 'نور'],
+    ['\u0643\u064a\u0643', '\u06a9\u06cc\u06a9'],
+    ['\u0645\u0635\u0637\u0641\u0649', '\u0645\u0635\u0637\u0641\u06cc'],
   ])('reads %s and %s as the same name', (typed, name) => {
     expect(find(typed, name)).toEqual([`${name}: same-name`]);
   });

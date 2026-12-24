@@ -15,12 +15,13 @@ import {
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT, CATALOG_BRAND_READ } from '../../contracts/permissions';
 import type { BrandState } from '../../domain/brand';
+import type { BrandSpellings } from '../../domain/brand-similarity';
 import {
   proposalsAmong,
-  similarBrandsOf,
+  similarBrandsAmong,
   similarSummaryOf,
+  spellingsToCompare,
   type BrandSimilarSummary,
-  type SimilarBrandsRead,
 } from '../brands/brand-similar';
 import { brandTranslationCounts, type BrandTranslationCounts } from '../brands/brand-texts';
 import {
@@ -140,7 +141,7 @@ interface BrandPageRead {
   readonly rows: readonly BrandState[];
   readonly stats: ReadonlyMap<Id<'Brand'>, BrandRowStats>;
   readonly texts: ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>;
-  readonly similar: SimilarBrandsRead;
+  readonly spellings: readonly BrandSpellings[];
   readonly mergeTargets: ReadonlyMap<string, string>;
   readonly nextAfterId: string | null;
   readonly total: number | null;
@@ -245,7 +246,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           const stats = await this.deps.brandReader.rowStats(market, ids);
           const texts = await this.deps.brandReader.textMarks(market, ids);
           // One read of the active brands for the whole page, and none without a proposal on it.
-          const similar = await similarBrandsOf(
+          const spellings = await spellingsToCompare(
             this.deps.brandReader,
             market,
             proposalsAmong(rows),
@@ -259,7 +260,7 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
           return {
             stats,
             texts,
-            similar,
+            spellings,
             mergeTargets: new Map(targets.map((row) => [row.id as string, row.name])),
           };
         };
@@ -315,7 +316,8 @@ export class BrandList extends UseCase<BrandListInput, BrandListOutput, BrandLis
     );
     if (!unit.ok) return err({ code: 'access.unavailable' });
     const granted = await heldKeys(context, { [CATALOG_BRAND_EDIT.key]: this.deps.brandEditProbe });
-    const { rows, stats, texts, similar, mergeTargets, ...rest } = unit.value;
+    const { rows, stats, texts, spellings, mergeTargets, ...rest } = unit.value;
+    const similar = await similarBrandsAmong(spellings, proposalsAmong(rows));
     if (similar.capped) this.#logger.warn({ msg: 'catalog.similar-brands-capped' });
     const sellerIds = [
       ...new Set(

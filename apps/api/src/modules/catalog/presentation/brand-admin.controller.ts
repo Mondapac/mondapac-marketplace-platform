@@ -52,6 +52,7 @@ import { BrandEdit } from '../application/use-cases/brand-edit.use-case';
 import {
   BRAND_EXPORT_COLUMNS,
   BRAND_EXPORT_MAX_IDS,
+  BRAND_EXPORT_MAX_PROPOSALS,
   BRAND_EXPORT_MAX_ROWS,
   BrandExport,
   EXPORT_FORMATS,
@@ -557,7 +558,9 @@ export class BrandAdminController {
       'every brand the list filter matches (`status`, `originCountry`, `createdFrom`, ' +
       '`createdTo`, `q` or its older name `search`, `sort`, `direction`; read as the list reads ' +
       `them), at most ${BRAND_EXPORT_MAX_ROWS}; more is batch.too-large with ` +
-      '`details.total`. The file streams as an attachment. CSV: a text cell that starts with = + - @ ' +
+      '`details.total`. With the column `similar` at most ' +
+      `${BRAND_EXPORT_MAX_PROPOSALS} of them may be proposals; more is batch.too-large with that ` +
+      '`details.max`. The file streams as an attachment. CSV: a text cell that starts with = + - @ ' +
       'is written with a leading quote. XLSX: every cell is a string value, never a formula.',
   })
   @ApiQuery({ name: 'format', required: false, enum: EXPORT_FORMATS })
