@@ -69,8 +69,10 @@ import {
 } from '../application/ports/review-queue.repository';
 import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/seller-activity';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
+import { PRODUCT_NAMES, type ProductNames } from '../application/ports/product-names';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
 import { FacadeGoodsGroups } from './facade-goods-groups';
+import { FacadeProductNames } from './facade-product-names';
 import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
 import { GOODS_GROUPS, type GoodsGroups } from '../application/ports/goods-groups';
@@ -200,6 +202,11 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: SELLER_NAMES,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerNames => new FacadeSellerNames(sellers),
+  },
+  {
+    provide: PRODUCT_NAMES,
+    inject: [CATALOG_FACADE],
+    useFactory: (catalog: CatalogFacade): ProductNames => new FacadeProductNames(catalog),
   },
   {
     provide: PRICE_HISTORY,

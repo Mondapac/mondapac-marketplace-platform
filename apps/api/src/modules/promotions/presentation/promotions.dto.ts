@@ -9,6 +9,7 @@ import type { UsagePage } from '../application/use-cases/list-customer-promotion
 import { REDEMPTION_STATUSES, RELEASE_REASONS } from '../domain/redemption';
 import type { AppliedReferral } from '../application/use-cases/apply-referral-code.use-case';
 import type { MyReferralView } from '../application/use-cases/view-my-referral.use-case';
+import { REJECTION_NOTE_MAX, REJECTION_REASONS } from '../domain/review-rejection';
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
 import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES } from '../domain/promotion';
@@ -206,6 +207,12 @@ export class OwnPromotionBody extends PromotionCommonBody {
   @ApiProperty({ nullable: true, type: String }) budgetMinor!: string | null;
   @ApiProperty() usesCount!: number;
   @ApiProperty({ type: String }) spentMinor!: string;
+  @ApiProperty({
+    nullable: true,
+    type: () => ReviewRejectionBody,
+    description: 'Why Mondapac rejected it, with the note to the seller; null when it was not.',
+  })
+  rejection!: ReviewRejectionBody | null;
 }
 
 export class PromotionRowBody extends PromotionBody {
@@ -231,6 +238,19 @@ export class PromotionDetailBody extends PromotionRowBody {
     description: "Null: the platform's own.",
   })
   seller!: PromotionOwnerBody | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'The entry of the review queue that waits for a decision on it.',
+  })
+  openReviewId!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: () => ReviewRejectionBody,
+    description: 'Why an admin rejected it; null when it was not.',
+  })
+  rejection!: ReviewRejectionBody | null;
 }
 
 export class PromotionUsageRowBody extends PromotionUsageBody {
@@ -511,6 +531,12 @@ export class OptInBody {
   @ApiProperty() optedIn!: boolean;
 }
 
+export class ReviewRejectionBody {
+  @ApiProperty({ enum: [...REJECTION_REASONS] }) reason!: string;
+  @ApiProperty({ nullable: true, type: String, description: "The admin's words to the seller." })
+  note!: string | null;
+}
+
 export class ReviewDecisionRequest {
   @ApiProperty({ enum: ['APPROVE', 'REJECT'] }) decision!: string;
   @ApiProperty({
@@ -519,6 +545,18 @@ export class ReviewDecisionRequest {
       'The `updatedAt` of the promotion in the queue item the admin looked at. A promotion changed since answers promotions.invalid-state (409).',
   })
   promotionVersion!: string;
+  @ApiProperty({
+    required: false,
+    enum: [...REJECTION_REASONS],
+    description: 'Required with REJECT, refused with APPROVE.',
+  })
+  rejectionReason?: string;
+  @ApiProperty({
+    required: false,
+    maxLength: REJECTION_NOTE_MAX,
+    description: 'A note the seller reads; only with REJECT, and required with OTHER.',
+  })
+  rejectionNote?: string;
 }
 
 export class ReviewEntryBody {
@@ -529,6 +567,12 @@ export class ReviewEntryBody {
   @ApiProperty({ enum: ['OPEN', 'APPROVED', 'REJECTED'] }) status!: string;
   @ApiProperty({ format: 'date-time' }) openedAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) decidedAt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: ReviewRejectionBody,
+    description: 'Null unless it was rejected with a reason.',
+  })
+  rejection!: ReviewRejectionBody | null;
 }
 
 export class ReviewItemBody {
@@ -815,6 +859,8 @@ export const promotionDetailBody = (view: PromotionDetailView): PromotionDetailB
   ...promotionBody(view),
   displayStatus: view.displayStatus,
   seller: view.seller,
+  openReviewId: view.openReviewId,
+  rejection: view.rejection,
 });
 
 export const ownBody = (view: OwnPromotionView): OwnPromotionBody => ({
@@ -825,6 +871,7 @@ export const ownBody = (view: OwnPromotionView): OwnPromotionBody => ({
   budgetMinor: minorOrNull(view.budgetMinor),
   usesCount: view.usesCount,
   spentMinor: minor(view.spentMinor),
+  rejection: view.rejection,
 });
 
 export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody => ({
@@ -882,6 +929,7 @@ export const reviewItemBody = (item: ReviewItem): ReviewItemBody => ({
     status: item.review.status,
     openedAt: iso(item.review.openedAt),
     decidedAt: isoOrNull(item.review.decidedAt),
+    rejection: item.review.rejection,
   },
   promotion: promotionBody(item.promotion),
 });
@@ -1213,7 +1261,9 @@ export class ActivityChangeBody {
 export class ActivityItemBody {
   @ApiProperty({ format: 'uuid', description: 'Also the cursor of the next page.' }) id!: string;
   @ApiProperty({ format: 'date-time' }) at!: string;
-  @ApiProperty({ enum: ['created', 'edited', 'paused', 'resumed', 'budget-changed'] })
+  @ApiProperty({
+    enum: ['created', 'edited', 'paused', 'stopped-for-budget', 'resumed', 'budget-changed'],
+  })
   kind!: string;
   @ApiProperty({ nullable: true, type: String }) byDisplayName!: string | null;
   @ApiProperty({ enum: ['member', 'platform', 'system'] }) byKind!: string;

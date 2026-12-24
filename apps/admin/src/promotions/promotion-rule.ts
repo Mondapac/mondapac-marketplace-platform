@@ -1,4 +1,4 @@
-import { GOODS_FIELDS, goodsKindOf, type PromotionDetail, type Reward } from './types.ts';
+import { GOODS_FIELDS, goodsKindOf, type PromotionTerms, type Reward } from './types.ts';
 
 /** What the words need: the translator of `promotions.rule`, and how money and percents read. */
 export interface RuleWords {
@@ -24,7 +24,7 @@ function off(reward: Reward, words: RuleWords): string {
  * What a promotion does, in plain words: one sentence, or one per tier. The limits and who it is
  * for are the rows under it ({@link ruleRows}).
  */
-export function ruleSentences(promotion: PromotionDetail, words: RuleWords): readonly string[] {
+export function ruleSentences(promotion: PromotionTerms, words: RuleWords): readonly string[] {
   const { t, money, percent } = words;
   const { reward } = promotion;
   const discount = off(reward, words);
@@ -87,7 +87,7 @@ export interface RuleRow {
 }
 
 /** Who a promotion is for and its limits, as label and value; only the ones that say something. */
-export function ruleRows(promotion: PromotionDetail, words: RuleWords): readonly RuleRow[] {
+export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly RuleRow[] {
   const { t, money, percent } = words;
   const rows: RuleRow[] = [];
   const add = (key: string, value: string) => rows.push({ key, value });

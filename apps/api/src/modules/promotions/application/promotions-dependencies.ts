@@ -30,6 +30,7 @@ import type { PromotionsPolicy } from './ports/promotions-policy';
 import type { ReviewQueueRepository } from './ports/review-queue.repository';
 import type { SellerActivity } from './ports/seller-activity';
 import type { SellerCatalogue } from './ports/seller-catalogue';
+import type { ProductNames } from './ports/product-names';
 import type { SellerNames } from './ports/seller-names';
 import type { SheetWriter } from '../../../platform/list-export';
 import type { PermissionProbe } from '../../../platform/list-query';
@@ -98,6 +99,8 @@ export interface PromotionsDependencies {
 export interface PromotionListDependencies extends PromotionsDependencies {
   /** The store names of the sellers that own a promotion. */
   readonly sellerNames: SellerNames;
+  /** The names of the products a promotion under review covers. */
+  readonly productNames: ProductNames;
   /** Whether the caller holds `promotions.promotion.manage`: without it no money and no queue. */
   readonly manageProbe: PermissionProbe;
   readonly sheetWriter: SheetWriter;

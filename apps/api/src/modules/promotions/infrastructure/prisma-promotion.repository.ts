@@ -290,6 +290,7 @@ function restrictionsOf(search: PromotionSearch): Where[] {
   if (search.types.length > 0) and.push({ type: { in: [...search.types] } });
   if (search.owner === 'PLATFORM') and.push({ ownerSellerId: null });
   if (search.owner === 'SELLER') and.push({ ownerSellerId: { not: null } });
+  if (search.ownerSellerId !== undefined) and.push({ ownerSellerId: search.ownerSellerId });
   if (search.funding !== null) and.push({ funding: search.funding });
   if (search.onlyIds != null) and.push({ id: { in: [...search.onlyIds] } });
   return and;
@@ -554,6 +555,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
   async runningBudgets(
     market: MarketContext,
     now: Temporal.Instant,
+    ownerSellerId?: Id<'Seller'>,
   ): Promise<readonly RunningBudget[]> {
     const at = toDate(now);
     const rows = await this.prisma.tx(market).promotionsPromotion.findMany({
@@ -561,6 +563,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
         marketId: market.marketId,
         status: 'ACTIVE',
         budgetMinor: { not: null },
+        ...(ownerSellerId === undefined ? {} : { ownerSellerId }),
         startsAt: { lte: at },
         OR: [{ endsAt: null }, { endsAt: { gt: at } }],
       },

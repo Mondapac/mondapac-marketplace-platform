@@ -526,6 +526,8 @@ export function previewDetail(
     funding: form.type === 'CO_FUNDED_CAMPAIGN' ? 'CO_FUNDED' : 'PLATFORM',
     platformSplitBps: body.platformSplitBps ?? null,
     seller: null,
+    openReviewId: null,
+    rejection: null,
     combinable: form.combinable,
     startsAt: '',
     endsAt: null,

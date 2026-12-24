@@ -96,6 +96,8 @@ const saved: PromotionDetail = {
   funding: 'PLATFORM',
   platformSplitBps: null,
   seller: null,
+  openReviewId: null,
+  rejection: null,
   combinable: true,
   startsAt: NOW,
   endsAt: null,

@@ -63,6 +63,8 @@ const saved = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   funding: 'PLATFORM',
   platformSplitBps: null,
   seller: null,
+  openReviewId: null,
+  rejection: null,
   combinable: true,
   startsAt: '2026-11-01T00:00:30Z',
   endsAt: '2026-11-30T00:00:00Z',
