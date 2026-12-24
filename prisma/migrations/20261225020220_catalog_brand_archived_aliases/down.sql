@@ -1,4 +1,4 @@
--- Reverses 20261225020120_catalog_brand_archived_aliases (docs/design/data/catalog.md 8.3).
+-- Reverses 20261225020220_catalog_brand_archived_aliases (docs/design/data/catalog.md 8.3).
 -- Development and CI only: the spellings go back to their archived brands; one that another brand
 -- took since stays with that brand and is lost for the archived one.
 INSERT INTO "catalog"."brand_aliases" ("id", "brand_id", "alias", "created_at")
