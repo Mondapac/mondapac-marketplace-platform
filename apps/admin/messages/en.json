@@ -202,7 +202,7 @@
     "no-access": "You don't have access to these figures.",
     "back-home": "Back to dashboard",
     "orders": {
-      "too-few": "Shown from {count} paid orders.",
+      "too-few": "Shown once {count} or more orders were paid.",
       "on-time": {
         "label": "Shipped on time",
         "definition": "Seller orders shipped in the period by the delivery promise, of all shipped in the period. An order that is late and still not shipped is not counted yet.",
@@ -27913,6 +27913,7 @@
           "Cancelled and Refunded at the top count what happened in the period. Orders by status follows the orders paid in the period to where they are now, so the counts can differ.",
           "A rise in Cancelled or Refunded is shown as worse.",
           "Select a status to open the orders placed in the same days.",
+          "The link on Cancelled opens orders placed in those days that are now cancelled. The card counts cancellations made in those days, so the list can be longer or shorter.",
           "Orders by state uses the delivery address. A pickup counts in the store's state."
         ],
         "related": [

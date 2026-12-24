@@ -275,6 +275,19 @@ describe('Analytics > Sellers', () => {
     expect(region(STATES)).toBeNull();
   });
 
+  it('rounds GMV per seller half up: 5 cents over 2 sellers is 3 cents', () => {
+    const { finance } = kpis;
+    if (finance?.status !== 'ok') throw new Error('no finance figures');
+    const current = { ...money, gmvWithTax: aud('5') };
+    page(
+      answer({
+        operations: operations(2),
+        finance: { ...finance, kpis: { ...finance.kpis, current } },
+      }),
+    );
+    expect(card('GMV per seller').getByText('$0.03')).toBeTruthy();
+  });
+
   it('shows the figures of the period while the sellers list still loads', async () => {
     let answerCounts: (widget: Widget<SellerCounts>) => void = () => undefined;
     const slow = new Promise<Widget<SellerCounts>>((resolve) => (answerCounts = resolve));

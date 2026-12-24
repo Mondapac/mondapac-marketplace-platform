@@ -194,7 +194,7 @@ describe('Analytics > Orders', () => {
     expect(
       card('Shipped on time').getByText('No orders were shipped in this period.'),
     ).toBeTruthy();
-    expect(card('Cancelled').getByText('Shown from 5 paid orders.')).toBeTruthy();
+    expect(card('Cancelled').getByText('Shown once 5 or more orders were paid.')).toBeTruthy();
     expect(card('Cancelled').getByText('1 cancelled · 4 paid')).toBeTruthy();
     expect(card('Refunded').getByText('1 refund · 4 paid')).toBeTruthy();
     expect(document.body.textContent).not.toContain('25%');
