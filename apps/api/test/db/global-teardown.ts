@@ -46,6 +46,7 @@ export default async function globalTeardown(): Promise<void> {
     process.env.TEST_ABANDONED_CARTS_DATABASE_NAME,
     process.env.TEST_FEATURE_SET_CREATE_DATABASE_NAME,
     process.env.TEST_PRODUCT_PAIRS_DATABASE_NAME,
+    process.env.TEST_NET_REVENUE_SYNC_DATABASE_NAME,
     process.env.TEST_DATABASE_NAME,
   ].filter((name): name is string => name !== undefined && name !== '');
   if (names.length === 0) return;
