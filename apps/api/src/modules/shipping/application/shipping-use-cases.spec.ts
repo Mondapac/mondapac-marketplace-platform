@@ -47,10 +47,15 @@ describe.each([['AU'], ['ZZ']] as const)('shipping delivery area in market %s', 
     // open areas with seven-digit and letter postcodes.
     const inside = code === 'AU' ? '4031' : ' zz1 9aa ';
     expect(await ask(inside)).toEqual(
-      ok({ delivers: code === 'ZZ', region: code === 'AU' ? 'QLD' : null }),
+      ok({
+        delivers: code === 'ZZ',
+        region: code === 'AU' ? 'QLD' : null,
+        // An area that is not open is not named.
+        area: code === 'AU' ? null : 'zz-central',
+      }),
     );
     expect(await ask(code === 'AU' ? '2000' : '3000000')).toEqual(
-      ok({ delivers: false, region: code === 'AU' ? 'NSW' : 'ZA' }),
+      ok({ delivers: false, region: code === 'AU' ? 'NSW' : 'ZA', area: null }),
     );
     for (const bad of ['', '   ', 'x'.repeat(17), 'ä', 4031, null, undefined]) {
       expect(await ask(bad)).toMatchObject({ ok: false, error: { code: 'validation.failed' } });

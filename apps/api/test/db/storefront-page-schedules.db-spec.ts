@@ -79,6 +79,7 @@ describe.each(TEST_MARKETS)('page schedules in market %s (database)', (code) => 
       slides: undefined as never,
       popups: undefined as never,
       targets: undefined as never,
+      areas: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
       links: undefined as never,

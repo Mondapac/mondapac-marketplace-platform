@@ -167,6 +167,7 @@ describe.each([
           Promise.resolve(m.marketId === market.marketId ? (pageIds.get(pageId) ?? null) : null),
       } as never,
       targets,
+      areas: undefined as never,
       slides,
       links: undefined as never,
       slideImages: new MemorySlideImageStore(),

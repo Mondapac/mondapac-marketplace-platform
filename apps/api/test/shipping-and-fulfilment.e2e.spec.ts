@@ -1091,8 +1091,14 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
       expect(inside.body).toEqual({
         delivers: code === 'ZZ',
         region: code === 'AU' ? 'QLD' : 'ZA',
+        // An area that is not open for delivery is not named.
+        area: code === 'AU' ? null : 'zz-central',
       });
-      expect(outside.body).toEqual({ delivers: false, region: code === 'AU' ? 'NSW' : 'ZA' });
+      expect(outside.body).toEqual({
+        delivers: false,
+        region: code === 'AU' ? 'NSW' : 'ZA',
+        area: null,
+      });
       expect(bad.status).toBe(400);
       expect(bad.body).toMatchObject({ code: 'validation.failed' });
     });

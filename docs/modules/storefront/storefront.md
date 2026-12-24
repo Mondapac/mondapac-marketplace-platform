@@ -258,7 +258,8 @@ The buyer site holds no delivery area of its own. With `API_BASE_URL` set:
   web process; only a successful answer is kept), in the buyer's language with English as the fallback, joined in one phrase
   ("Greater Brisbane and Gold Coast"). They stand in the header, the footer, the deliver dialog, the address book, the checkout
   and the `/sell` lead. When the read fails or names nothing, the text names no place; it never shows the sample's.
-- **A postcode** is asked with `GET shipping/delivery-area?postcode=`, which answers `{ delivers, region }`. `region` is the state
+- **A postcode** is asked with `GET shipping/delivery-area?postcode=`, which answers `{ delivers, region, area }`. `area` is the code of the
+  area that delivers there (null when none does); only the popups use it. `region` is the state
   code from the Market's `shipping.postcodeRegions`, inside or outside the area, and null for a postcode in none of its ranges.
   When the areas cannot be read the API answers 503 `shipping.unavailable`, not `delivers: false`.
 - **A check that failed is not a "no"**: the address book, the checkout and the deliver dialog say "We could not check". Checkout
@@ -506,8 +507,8 @@ delivery area (`apps/web/src/popup/popup-page.ts`), so a popup aimed at a seller
 - Editor: the Seller store and Landing page choices are disabled with "(not on the site yet)" and a
   note under a row that still holds one; the Delivery areas field is off with the reason, and stays
   open only to clear areas an old draft holds.
-- PR 4.1 took seller stores and landing pages out of the lock (section "Popup upgrade PR 4.1"); only
-  delivery areas are left (`FE-20261204-popup-area-targeting-web`, PR 4.2).
+- Since PRs 4.1 and 4.2 every page kind and delivery areas are shown, so the points above are history:
+  `AREAS_SERVED` is gone, and the lock only holds an area saved as a UUID (section "Popup upgrade PR 4.2").
 
 ### Pages super list (page editor PR 3.2, 22 Dec 2026)
 
@@ -548,8 +549,8 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
   the page is inert while a modal is open; reduced motion removes the animation; the assistant
   bubble hides while a popup is open.
-- Not here (registered in `docs/future-enhancements`): delivery-area
-  targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
+- Delivery areas: section "Popup upgrade PR 4.2".
+- Not here (registered in `docs/future-enhancements`): top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
 
 ## Popup upgrade PR 1.2: offer, terms and ranked popups (23 Dec 2026)
 
@@ -697,10 +698,7 @@ Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API cha
 - A wider choice (every page, every category page) takes the single ones it covers out; undoing it
   before the page is left gives them back.
 - Stores and landing pages got their pickers in PR 4.1 (below).
-- **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
-  `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
-  and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
-  `popup-form.ts`) to codes when it turns areas on.
+- **Delivery areas** are picked by name since PR 4.2 (below).
 - **Summary sentence** (`PopupWhereSummary`): where buyers see the popup, on which devices and in which
   areas, or why they would not see it. It names only pages the site serves.
 - **Button opens**: a page, a category, a product, or a typed address of this site. Only the path is
@@ -865,7 +863,7 @@ popup window and, if wanted, its link. One migration (two sizes of the slide lib
   too, so such a popup starts to show there; one approved for a store or a landing page before the
   lock starts to show as it was aimed. Neither needs a new approval.
 - **Lock**: `UNSERVED_PAGE_SCOPES` is empty, so approve, resume and `target-not-served` only look at
-  delivery areas (PR 4.2). Approval still checks that the store sells now and the page is not archived.
+  delivery areas (turned on by PR 4.2, below). Approval still checks that the store sells now and the page is not archived.
 - **List and calendar**: `target-gone` also tells of a store that is not open to buyers now and of an
   archived landing page, in the tab count too; overlaps count both kinds of page.
 - **Admin**: Stores and Landing pages are picked by name in Where, one by one: there is no "every
@@ -915,6 +913,39 @@ English, with a warning in the list. No migration.
 - Rollback: safe. The keys stay in the store unread; an older site ignores `offer`.
 - Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the short delay
   between a save and the window (as for showcases, `FE-20261222-showcase-translation-sync-lag`).
+
+## Popup upgrade PR 4.2: popups for delivery areas (24 Dec 2026)
+
+- **Areas are named by code.** A ServiceArea has no UUID, so `targeting.areas` and the `area` of
+  `GET storefront/popup` take its code (`greater-brisbane`). `AREAS_SERVED` is removed on both sides.
+- **An area saved as a UUID** (before codes) matches no buyer: approve and resume refuse it
+  (`storefront.popup-target-not-served` on `targeting.areas[i]`), the popup keeps the
+  `target-not-served` attention, and it is not counted in the Order card.
+- **Approval** checks that every area exists in the Market, through the ServiceArea reader of
+  `sellers`: `storefront.popup-target-invalid` with `not-found`, or `unverifiable` when the areas
+  cannot be read (fail closed). An area that is not open for delivery passes, so a popup can be ready
+  before the opening; the picker says "No delivery now", and no buyer sees it until then.
+- **Site**: the first read names no area. Its answer has `byArea: true` when an area-aimed popup could
+  show on this page and device. Only then, and only when the buyer has chosen a place, does the
+  server turn that postcode into an area code (`GET shipping/delivery-area`) and read again with
+  `area`. A buyer without a place, outside every area, or whose place could not be checked sees only
+  the popups for every area. `byArea` tells that such a popup exists, not which area.
+- **Privacy** (a postcode is personal data): it is read on the server, only from the Deliver to cookie
+  `sf-deliver-to`; never the guess from the network address, and never the address book. It is not in
+  the browser's request, not in the answer, and not logged or cached by the popup code. It leaves
+  the web server once, in the query of the internal `shipping/delivery-area` read that the address
+  book, the checkout and Deliver to use as well, so infrastructure logs must not keep that query.
+  The popup read and its cache only know the area code.
+- A place chosen on a page counts from the next page view.
+- **Admin**: Delivery areas are picked by name in Where; the summary counts them (an area saved as a UUID
+  does not count, and alone it reads as not shown) and the Review dialog
+  names them. The names come from `GET sellers/admin/service-areas`, which asks `sellers.seller.view`:
+  without that key they do not load (`FE-20261223-popup-button-pages-key`).
+- Deferred: an area archived after the approval gives no `target-gone` attention
+  (`FE-20261224-popup-archived-area-attention`).
+- No migration, no new permission key.
+- Rollback: older code refuses to save or approve codes, never sends an area, and so does not show a popup
+  aimed at an area; it lists such a popup in Needs attention.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 

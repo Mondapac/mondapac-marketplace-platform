@@ -96,6 +96,7 @@ function storefront(marketId: string) {
         slides: new PrismaSlideRepository(db.service),
         popups: undefined as never,
         targets: { live: (_c, targets) => Promise.resolve(new Set(targets.map(targetKey))) },
+        areas: undefined as never,
         offers: undefined as never,
         siteOffers: undefined as never,
         terms: undefined as never,

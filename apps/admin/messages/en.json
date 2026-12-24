@@ -6125,7 +6125,8 @@
           "target-invalid": "A page this popup is aimed at is not live in this Market any more, so nothing was approved. Change the pages and send it again.",
           "invalid": "The dates or pages saved with this draft are not valid. Ask the editor to fix them.",
           "generic": "This could not be done. Nothing was changed; try again.",
-          "target-not-served": "This popup is aimed at delivery areas, which the buyer site does not use yet, so nothing was changed. Remove the areas and send it again.",
+          "area-invalid": "A delivery area of this popup was removed, or the areas could not be checked now, so nothing was approved. Check the delivery areas and send it again.",
+          "target-not-served": "This popup is aimed at a delivery area saved in an old form, which the buyer site cannot use, so nothing was changed. Remove that area, pick it again by name and send the popup again.",
           "offer-invalid": "The offer this popup advertises no longer exists, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-ended": "The offer this popup advertises has ended, so nothing was approved. Pick another offer or choose None, and send it again.",
           "offer-unverifiable": "The offer or a page of this popup could not be checked now, so nothing was approved. Try again in a minute."
@@ -6327,7 +6328,7 @@
         },
         "audience-note": "Everyone sees it. Narrowing it to first-time or returning customers is planned.",
         "areas": "Delivery areas",
-        "areas-help": "Leave empty for every area.",
+        "areas-help": "Leave empty for every area. Otherwise only buyers whose Deliver to postcode is in a chosen area see it.",
         "pages": "Pages",
         "pages-help": "Never on the cart, checkout, sign-in, account or legal pages.",
         "subcategories": "Include subcategories",
@@ -6415,10 +6416,8 @@
           "link-path": "Choose what the picture opens: a page of this site, such as /offers. Or turn the link off."
         },
         "preview": "Preview",
-        "areas-not-served": "The buyer site does not use delivery areas yet, so this is off: the popup shows in every area.",
-        "areas-not-served-clear": "The buyer site does not use delivery areas yet, so a popup with areas cannot be approved. Remove them.",
         "not-served-title": "Buyers do not see this popup everywhere it is aimed",
-        "not-served-body": "The live version is aimed at delivery areas, which the buyer site does not use yet, so it is not seen. It cannot be resumed after a pause, and a new version must leave them out to be approved.",
+        "not-served-body": "The live version is aimed at a delivery area saved in an old form, which the buyer site cannot use. It cannot be resumed after a pause. Pick the area again by name and send a new version for approval.",
         "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
         "offer-missing-body": "Pick another offer or choose None, then send the new version for approval.",
         "sections": "Parts of this popup",
@@ -6510,8 +6509,6 @@
           "product": "Product",
           "address": "Address on this site"
         },
-        "area-unnamed": "Area {id}",
-        "not-on-site": "Not on the site yet",
         "pages-option": {
           "every": "Every page",
           "chosen": "Chosen pages"
@@ -6532,6 +6529,7 @@
         "categories-help": "A category you add includes its subcategories until you turn that off.",
         "summary": {
           "shown": "Shows on {pages}, on {devices}, {areas}.",
+          "old-areas": "Buyers do not see this popup: its delivery area was saved in an old form. Remove it and pick the area again by name.",
           "page": {
             "home": "the home page",
             "every-category": "every category page",
@@ -6550,8 +6548,7 @@
             "mobile": "phones only"
           },
           "areas": "{count, plural, =0 {in every area} one {in # delivery area} other {in # delivery areas}}",
-          "none": "No page is chosen yet, so buyers would not see this popup.",
-          "areas-not-served": "Buyers would not see this popup while it holds delivery areas. Remove them above."
+          "none": "No page is chosen yet, so buyers would not see this popup."
         },
         "picture": {
           "optional": "(optional)",

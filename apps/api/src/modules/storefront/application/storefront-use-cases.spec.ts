@@ -501,6 +501,7 @@ describe.each([['AU'], ['ZZ']] as const)('storefront pages in market %s', (code)
       terms: undefined as never,
       blockedWords: { termsFor: () => blockedTerms },
       targets: new MemoryTargets(),
+      areas: undefined as never,
       menuTargets: {
         categories: () => Promise.resolve([]),
         publishedProducts: () => Promise.resolve(null),

@@ -68,12 +68,12 @@ export type PopupFailure =
   /** Pause of a popup that is not approved, or has ended. */
   | { readonly code: 'storefront.popup-not-live' }
   | { readonly code: 'storefront.popup-not-paused' }
-  /** Approve of a draft whose page scope points at something that is not live in this Market. */
+  /** Approve of a draft whose page scope is not live in this Market, or whose area it does not have. */
   | { readonly code: 'storefront.popup-target-invalid'; readonly fields: Problems }
   /**
-   * Approve or resume of a version aimed at a page kind or at delivery areas the buyer site does
-   * not show yet (popup upgrade Y5): it would be live and not seen there (partly or at all). One
-   * field per refused part.
+   * Approve or resume of a version aimed at a page kind the buyer site does not show yet, or at an
+   * area saved before areas were named by code (popup upgrade Y5): it would be live and not seen
+   * there (partly or at all). One field per refused part.
    */
   | { readonly code: 'storefront.popup-target-not-served'; readonly fields: Problems };
 
@@ -82,7 +82,8 @@ export type PopupFailure =
  * that is neither archived nor over, and a source that does not answer never adds one.
  *
  * - `target-not-served`: approved before the lock of popup upgrade PR 1.4, it is aimed (in part or
- *   in whole) at delivery areas, which the buyer site does not use yet.
+ *   in whole) at a target the buyer site cannot show (`unservedTargets`): since popup upgrade PR
+ *   4.2 only a delivery area saved as a UUID, before areas were named by their code.
  * - `offer-missing`: the offer it advertises cannot be advertised any more, so it is hidden.
  * - `offer-ended`: its offer is over, so it is hidden.
  * - `offer-not-running`: it is live, but its offer is on hold, has not started or (a product) has no

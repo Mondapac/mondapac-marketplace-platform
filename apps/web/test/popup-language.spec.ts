@@ -121,12 +121,12 @@ beforeEach(() => {
 describe('the popup of a page', () => {
   it('is asked for in the language of the page, and in English without one', async () => {
     const { loadPopups } = await import('../src/popup/popup-source.ts');
-    const english = await loadPopups('/', 'desktop');
+    const english = await loadPopups('/', 'desktop', null);
     site.locale = FA;
-    const persian = await loadPopups('/', 'desktop');
+    const persian = await loadPopups('/', 'desktop', null);
     // A tag the API does not take is English, never a refused read.
     site.locale = 'zh-Hant';
-    await loadPopups('/', 'desktop');
+    await loadPopups('/', 'desktop', null);
     expect(site.paths).toEqual([
       'storefront/popup?page=home&device=desktop',
       'storefront/popup?page=home&device=desktop&language=fa',
@@ -139,6 +139,20 @@ describe('the popup of a page', () => {
     expect(plain(persian.popups[0]!.terms!)).toMatch(
       /^First order only · حداقل خرید A\$35 · تا .*\b31\b.*2026.*\.$/u,
     );
+  });
+
+  it('asks for the popups of the delivery area in the same language', async () => {
+    const { loadPopups } = await import('../src/popup/popup-source.ts');
+    site.locale = FA;
+    // One body for every read: it says an area matters, and names the area.
+    site.body = { ...site.body, byArea: true, area: 'greater-brisbane' };
+    const persian = await loadPopups('/', 'desktop', '4031');
+    expect(site.paths).toEqual([
+      'storefront/popup?page=home&device=desktop&language=fa',
+      'shipping/delivery-area?postcode=4031',
+      'storefront/popup?page=home&device=desktop&language=fa&area=greater-brisbane',
+    ]);
+    expect(persian.popups[0]?.offerText).not.toBe(popup.offerText);
   });
 
   it.each([

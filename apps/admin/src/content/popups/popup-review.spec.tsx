@@ -11,7 +11,10 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import { SELLER_LIST_PATH } from '../../sellers/types.ts';
 import { popupChanges, type ChangeWords } from './popup-changes.ts';
+import { PopupReviewChanges } from './popup-review-changes.tsx';
+import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
 import { PopupEditor } from './popup-editor.tsx';
+import { AREAS_PATH } from '../../service-area-names/types.ts';
 import type { PopupDetail, PopupVersion } from './popup-types.ts';
 
 // The Review window, Duplicate and Restore version (popup upgrade PR 3.5).
@@ -321,6 +324,25 @@ describe('the Review window', () => {
     expect(call.mock.calls.filter(([, path]) => path === 'catalog/categories')).toHaveLength(1);
   });
 
+  it('keeps working when the draft goes away while it is on the page', () => {
+    const categories: SiteCategories = {
+      state: 'ready',
+      rows: [],
+      rowOf: () => null,
+      pathOf: () => [],
+      retry: () => undefined,
+    };
+    const changes = (detail: PopupDetail) => (
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <PopupReviewChanges popup={detail} zone="UTC" categories={categories} csrfToken="tok" />
+      </NextIntlClientProvider>
+    );
+    const { container, rerender } = render(changes(popup()));
+    expect(container.textContent).not.toBe('');
+    rerender(changes(popup({ draft: null, hasDraft: false, pending: false, status: 'live' })));
+    expect(container.textContent).toBe('');
+  });
+
   it('names the store and the landing page a draft is aimed at', async () => {
     const answerOf = call.getMockImplementation()!;
     const items = (...rows: object[]) =>
@@ -354,6 +376,24 @@ describe('the Review window', () => {
           'v4A seller’s store: Halal FieldsA landing page: Weekend barbecue',
         ],
       ]),
+    );
+  });
+
+  it('names the delivery areas, and shows the code of one it does not know', async () => {
+    const answerOf = call.getMockImplementation()!;
+    const names = { en: { name: 'Greater Brisbane', configuredName: null, edited: false } };
+    const body = { defaultLanguage: 'en', areas: [{ code: 'greater-brisbane', names }] };
+    call.mockImplementation((method, path, ...rest) =>
+      path === AREAS_PATH
+        ? Promise.resolve({ ok: true, status: 200, body } as never)
+        : answerOf(method, path, ...rest),
+    );
+    const areas = ['greater-brisbane', 'old-area'];
+    mount(popup({ draft: version(4, { targeting: { ...LIVE.targeting!, areas } }) }), {
+      review: true,
+    });
+    await waitFor(() =>
+      expect(rows()).toEqual([['Delivery areas', 'v3Every area', 'v4Greater Brisbaneold-area']]),
     );
   });
 
