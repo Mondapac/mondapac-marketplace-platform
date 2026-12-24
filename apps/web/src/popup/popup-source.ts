@@ -2,7 +2,7 @@ import 'server-only';
 import { apiGet } from '../storefront/api.ts';
 import { storefrontApiConfig } from '../storefront/config.ts';
 import { findInTree, treeOf } from '../storefront/category-tree.ts';
-import { popupsOf, type PopupView } from './popup-answer.ts';
+import { NO_POPUPS, popupAnswerOf, type PopupAnswer } from './popup-answer.ts';
 import { popupPageOf } from './popup-page.ts';
 
 // The server side of the popup read (`GET /api/popup?path=&device=`): the browser sends its path
@@ -29,17 +29,17 @@ async function askOf(path: string, device: PopupDevice): Promise<string | null> 
   return found === undefined ? null : `page=category&id=${found.node.id}&device=${device}`;
 }
 
-/** The ranked popups for a path and device, best first; none on a failure. Sample data has none. */
-export async function loadPopups(path: string, device: PopupDevice): Promise<PopupView[]> {
+/** The ranked popups for a path and device and the Market's rules; none on a failure or sample data. */
+export async function loadPopups(path: string, device: PopupDevice): Promise<PopupAnswer> {
   const config = storefrontApiConfig();
-  if (config === null) return [];
+  if (config === null) return NO_POPUPS;
   try {
     const query = await askOf(path, device);
-    if (query === null) return [];
+    if (query === null) return NO_POPUPS;
     const answer = await apiGet<unknown>(`storefront/popup?${query}`, { timeoutMs: 1500 });
-    if (answer.kind !== 'ok') return [];
-    return popupsOf(answer.body, config.imageOrigin ?? null);
+    if (answer.kind !== 'ok') return NO_POPUPS;
+    return popupAnswerOf(answer.body, config.imageOrigin ?? null);
   } catch {
-    return [];
+    return NO_POPUPS;
   }
 }

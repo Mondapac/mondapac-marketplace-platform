@@ -25,6 +25,7 @@ import {
   popupOfferAnswers,
   popupOfferView,
   withOfferAttention,
+  type LiveOffer,
   type PopupOfferAnswers,
 } from './popup-offer-flow';
 import type { PopupRecord, PopupVersionRecord } from './ports/popup.repository';
@@ -84,6 +85,8 @@ interface Stored {
   readonly summary: PopupSummaryView;
   readonly targeting: PopupTargeting | null;
   readonly offer: PopupOfferRef | null;
+  /** The live version with its offer, for the `offer-*` reasons; null: no offer, or not {@link active}. */
+  readonly liveOffer: LiveOffer | null;
   /** The shown version is the live one of a popup not archived and not over. */
   readonly active: boolean;
 }
@@ -231,7 +234,8 @@ function listReasons(
   const offerUnknown =
     row.offer !== null && offerStateAt(offers.get(slideOfferKey(row.offer)), now) === 'unknown';
   if (
-    told.length === 0 &&
+    // A popup that only stops before its offer does is still shown.
+    told.every((reason) => reason === 'offer-extended') &&
     reasons.length === 0 &&
     !offerUnknown &&
     views?.shown === 0 &&
@@ -276,13 +280,16 @@ export async function readPopupRows(
       return ok(
         popups.map((popup) => {
           const shown = versions.get(popup.liveVersionId ?? popup.draftVersionId ?? '') ?? null;
+          const offer = shown === null ? null : (readContent(shown.content)?.offer ?? null);
+          const active = shown !== null && isActive(popup);
           return {
             popup,
             shown,
             summary: summaryOf(popup, now, popup.liveVersionId === null ? null : shown),
             targeting: shown === null ? null : readTargeting(shown.targeting),
-            offer: shown === null ? null : (readContent(shown.content)?.offer ?? null),
-            active: shown !== null && isActive(popup),
+            offer,
+            liveOffer: active && offer !== null ? { ...shown, offer } : null,
+            active,
           };
         }),
       );
@@ -324,9 +331,7 @@ export async function readPopupRows(
         : counts === null
           ? null
           : (counts.get(row.popup.id) ?? { shown: 0, used: 0 });
-    const summary = row.active
-      ? withOfferAttention(row.summary, row.offer, offers, now)
-      : row.summary;
+    const summary = withOfferAttention(row.summary, row.liveOffer, offers, now);
     const reasons = row.active
       ? [
           ...summary.attention,

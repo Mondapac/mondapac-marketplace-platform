@@ -53,14 +53,15 @@ const period = (rows: ReadonlyMap<string, PopupStatsDay>, first: number): PopupP
 };
 
 /**
- * A popup's last {@link PERFORMANCE_DAYS} UTC days, today's included, and as many before them, in
- * one read; null when the read failed.
+ * A popup's last {@link PERFORMANCE_DAYS} finished UTC days (up to yesterday: a day that still runs
+ * would always look worse than a whole one) and as many before them, in one read; null when the
+ * read failed.
  */
 export async function readPopupPerformance(
   popupId: string,
   now: Date = new Date(),
 ): Promise<PopupPerformanceNumbers | null> {
-  const span = statsSpan(PERFORMANCE_DAYS * 2, now);
+  const span = statsSpan(PERFORMANCE_DAYS * 2, new Date(now.getTime() - DAY_MS));
   const params = new URLSearchParams({ ids: popupId, ...span });
   const result = await callApi<StatsAnswer>('GET', `${POPUP_STATS_API_PATH}?${params}`);
   if (!result.ok) return null;

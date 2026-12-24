@@ -361,7 +361,8 @@ stays: it does not scroll.
 - Versions stored before 2.2 are read with the focus in the centre and no phone picture (`readStoredSlider`); the
   editor must send both keys. The public answer gives `image.focus` and `image.phone` (`{ ref, alt, focus }` with
   its paths). The phone picture is kept in `slider_images` like the others.
-- The admin preview draws the focus and, on Phone, the phone picture. Screens: `test/sliders-shots` (`#phone`,
+- The admin preview draws the focus and, on Phone, the phone picture. A ready-made picture is cut there as on the
+  site, and has its important point too. Screens: `test/sliders-shots` (`#phone`,
   `crop`, `crop-phone`, `crop-small`, `panel-focus`).
 
 ## Translations, warnings and copy to another Market (4.2)
@@ -384,7 +385,11 @@ the text side and the autoplay direction flip with `dir="rtl"`.
 answers, the offers' states (1.5) and the clock: `no-live-slide` (a published page shows the slider with
 its module on, and no slide is live; never while an owner is unanswered), `link-broken` (a slide that is on
 and not ended has a link that no longer opens), `ending-soon` (a live slide whose own end date is within
-72 hours). A draft or a paused slider has none. The editor shows them in a banner and the list counts them
+72 hours), `no-phone-picture` (Hero and Peek: a slide phones show has a picture, but no phone picture and no
+tall size in its own upload; a ready-made picture has none either). The last one also counts a slide that
+waits its turn (scheduled, between weekly hours, the fallback, an offer not yet on), so it neither comes late nor
+rings every week; not one that is off, over or has a broken link, nor a Cards slider, whose cards draw the
+wide picture on phones too. A draft or a paused slider has none. The editor shows them in a banner and the list counts them
 ("Needs attention"); both read them live on every request.
 
 **The bell.** Job `storefront.check-slider-health` runs hourly (system rule): for each published slider whose
@@ -409,8 +414,7 @@ a language picture it does not have), keeps the links (checked live in this Mark
 `storefront.slider.created` with `start: 'file'`. The admin BFF lets POST `storefront/admin/sliders` carry
 the document body limit (60 KiB).
 
-**Left for later**: the no phone picture warning (2.2 merged its phone picture into this branch late; it
-needs the library's tall-size facts), an offer slide's offer ending soon, copying uploaded
+**Left for later**: an offer slide's offer ending soon, copying uploaded
 pictures between Markets (see Deferred).
 
 ## Statistics (4.1)
@@ -472,9 +476,9 @@ Schedule (see Deferred).
 ## Notes for the later PRs
 
 - **3.1** (super list): the two stats columns of 4.1 become sortable and exported there.
-- **After 2.2 and 4.2**: add the "no phone picture" warning (FE-20261223-storefront-slider-no-phone-picture-warning): append
-  its code at the END of `SLIDER_ALERTS` (the event enum and the notice params follow it), with its notice
-  text, the editor banner line and the snapshot.
+- A new warning goes at the END of `SLIDER_ALERTS` (the event enum and the notice params follow it), with its
+  notice text, the editor banner line and the snapshot. `slider_health` keeps 61 keys: two kinds per slide at one
+  time; a third needs a migration.
 
 ## Deferred (register: docs/future-enhancements)
 
@@ -508,7 +512,6 @@ Schedule (see Deferred).
   FE-20261212-slider-mobile-picture, done here for sliders).
 - FE-20261223-storefront-slider-copy-pictures: copy uploaded pictures with a slider file to another Market.
 - FE-20261223-storefront-slider-offer-ending-soon: warn before the offer of an offer slide ends.
-- FE-20261223-storefront-slider-no-phone-picture-warning: the "no phone picture" warning (with PR 2.2).
 - FE-20261223-storefront-slider-texts-first-sync: send the words of sliders published before 4.2 once, without a
   publish.
 - FE-20261223-storefront-slider-unchanged-reminder: remind about a slider on a page unchanged for 90 days (3.1).

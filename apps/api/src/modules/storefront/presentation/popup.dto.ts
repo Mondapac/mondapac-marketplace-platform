@@ -13,6 +13,7 @@ import type {
   PopupDetailView,
   PopupVersionView,
 } from '../application/use-cases/view-popup.use-case';
+import type { PopupOverlaps } from '../application/use-cases/view-popup-overlaps.use-case';
 import type { PublishedPopupAnswer } from '../application/use-cases/view-published-popup.use-case';
 
 // Bodies of the popup routes. Popup content is data (plain texts, an allow-listed site path, ids,
@@ -43,13 +44,15 @@ export class PopupSummaryBody {
       'offer-ended',
       'offer-not-running',
       'not-seen',
+      'offer-extended',
       'ends-soon',
     ],
     description:
       'Why the popup needs a person, beside its status (empty: nothing). target-not-served: its ' +
       'live version is aimed, in part or in whole, at a page kind or delivery areas the buyer ' +
       'site does not show yet. offer-missing, offer-ended, offer-not-running: its offer is gone, ' +
-      'over, or on hold, not started or without a special now, so it is hidden. Only in the list ' +
+      'over, or on hold, not started or without a special now, so it is hidden. ' +
+      'offer-extended: it ends with its offer, which now ends later. Only in the list ' +
       'and the calendar: target-gone (a category or product it is aimed at is not on the site any ' +
       'more), not-seen (live for 7 days, not shown in the last 7) and ends-soon (under 3 days). A ' +
       'source that does not answer adds no reason.',
@@ -141,7 +144,7 @@ export class PopupListBody {
   @ApiProperty() hasNext!: boolean;
 }
 
-export class PopupOverlapBody {
+export class PopupCalendarOverlapBody {
   @ApiProperty({ type: Object, description: '{ id, internalName }: offered to a buyer first.' })
   first!: object;
   @ApiProperty({ type: Object, description: '{ id, internalName }' }) second!: object;
@@ -155,10 +158,10 @@ export class PopupCalendarBody {
   @ApiProperty({ type: [PopupRowBody], description: 'In the order they start.' })
   popups!: PopupRowBody[];
   @ApiProperty({
-    type: [PopupOverlapBody],
+    type: [PopupCalendarOverlapBody],
     description: 'Popups a buyer could meet on the same page at the same time, soonest first.',
   })
-  overlaps!: PopupOverlapBody[];
+  overlaps!: PopupCalendarOverlapBody[];
   @ApiProperty({ description: 'There are more overlaps than were named.' }) moreOverlaps!: boolean;
   @ApiProperty({
     description: 'False: the category tree did not answer, so an overlap may be missing.',
@@ -183,7 +186,7 @@ export class PopupVersionBody {
     type: Object,
     nullable: true,
     description:
-      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId } }',
+      '{ eyebrow, headline, body, ctaLabel, ctaPath, dismissLabel, image: { ref, alt, decorative } | null, offer?: { kind: "first-order" } | { kind: "promotion", id } | { kind: "product-special", productId }, alignment: "center" | "start" }',
   })
   content!: object | null;
   @ApiProperty({
@@ -202,6 +205,10 @@ export class PopupVersionBody {
   @ApiProperty() priority!: number;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({
+    description: 'Approval sets the end from the offer; `endsAt` of a draft is the expected end.',
+  })
+  endsWithOffer!: boolean;
   @ApiProperty({ format: 'date-time' }) createdAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) approvedAt!: string | null;
 }
@@ -237,8 +244,21 @@ export class PopupDetailBody extends PopupSummaryBody {
   })
   offers!: Record<string, PopupOfferBody>;
   @ApiProperty({
+    type: Object,
+    nullable: true,
+    description:
+      'Who sent the draft for approval: { displayName } (null when the admin cannot be named); null when it is not waiting.',
+  })
+  submittedBy!: { displayName: string | null } | null;
+  @ApiProperty({
+    description:
+      'The draft waits for approval and the caller wrote or sent it, so a second admin must approve it.',
+  })
+  ownDraft!: boolean;
+  @ApiProperty({
     type: [Object],
-    description: 'Newest first: { id, versionNo, createdAt, approvedAt }',
+    description:
+      'Newest first: { id, versionNo, endsAt, createdAt, createdBy: { displayName }, approvedAt }',
   })
   versions!: object[];
 }
@@ -259,6 +279,59 @@ export class PopupRequest {
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time', description: 'Required; at most 90 days after startsAt.' })
   endsAt!: string;
+  @ApiPropertyOptional({
+    description:
+      "End with the linked offer: approval sets the end to the offer's, at most 90 days after " +
+      'startsAt. Default false; required on a draft change with an offer. Never with first-order.',
+  })
+  endsWithOffer?: boolean;
+}
+
+export class PopupOverlapBody {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty() internalName!: string;
+  @ApiProperty({ enum: ['live', 'scheduled'] }) status!: string;
+  @ApiProperty({ enum: ['modal', 'top-bar'] }) format!: string;
+  @ApiProperty() priority!: number;
+  @ApiProperty({ enum: ['all', 'desktop', 'mobile'], description: 'Where both are shown.' })
+  devices!: string;
+  @ApiProperty({
+    type: [Object],
+    description: 'Where they meet: { scope, scopeId, includeSubcategories, name | null }',
+  })
+  pages!: object[];
+  @ApiProperty({ format: 'date-time', description: 'From when both are shown, never before now.' })
+  startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'The priority that puts the asked popup just before this one; null: none left.',
+  })
+  before!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: Number,
+    description: 'The priority that puts the asked popup just after this one; null: none left.',
+  })
+  after!: number | null;
+}
+
+export class PopupOverlapsBody {
+  @ApiProperty({ description: 'The version compared: the draft, else the live one.' })
+  versionNo!: number;
+  @ApiProperty() priority!: number;
+  @ApiProperty({ type: [PopupOverlapBody], description: 'The one shown first comes first.' })
+  items!: PopupOverlapBody[];
+  @ApiProperty({
+    description: 'False: some may be missing (categories did not answer, or too many popups).',
+  })
+  complete!: boolean;
+}
+
+export class PopupRestoreRequest {
+  @ApiProperty({ description: 'The number of the version to copy into the draft.' })
+  versionNo!: number;
 }
 
 export class PopupApproveRequest {
@@ -281,6 +354,7 @@ export function popupVersionBody(version: PopupVersionView): PopupVersionBody {
     priority: version.priority,
     startsAt: version.startsAt.toString(),
     endsAt: version.endsAt.toString(),
+    endsWithOffer: version.endsWithOffer,
     createdAt: version.createdAt.toString(),
     approvedAt: iso(version.approvedAt),
   };
@@ -356,6 +430,20 @@ export function popupOfferChoicesBody(view: PopupOfferChoices): PopupOfferChoice
   };
 }
 
+export function popupOverlapsBody(view: PopupOverlaps): PopupOverlapsBody {
+  return {
+    versionNo: view.versionNo,
+    priority: view.priority,
+    items: view.items.map((item) => ({
+      ...item,
+      pages: item.pages.map((page) => ({ ...page })),
+      startsAt: item.startsAt.toString(),
+      endsAt: item.endsAt.toString(),
+    })),
+    complete: view.complete,
+  };
+}
+
 export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
   return {
     ...popupSummaryBody(view),
@@ -366,10 +454,14 @@ export function popupDetailBody(view: PopupDetailView): PopupDetailBody {
     offers: Object.fromEntries(
       Object.entries(view.offers).map(([key, offer]) => [key, popupOfferBody(offer)]),
     ),
+    submittedBy: view.submittedBy === null ? null : { displayName: view.submittedBy.displayName },
+    ownDraft: view.ownDraft,
     versions: view.versions.map((v) => ({
       id: v.id,
       versionNo: v.versionNo,
+      endsAt: v.endsAt.toString(),
       createdAt: v.createdAt.toString(),
+      createdBy: { displayName: v.createdBy.displayName },
       approvedAt: iso(v.approvedAt),
     })),
   };
@@ -401,6 +493,11 @@ export class PublishedPopupBody {
   @ApiProperty() ctaLabel!: string;
   @ApiProperty({ description: 'A site path, never a URL.' }) href!: string;
   @ApiProperty({ nullable: true, type: String }) dismissLabel!: string | null;
+  @ApiProperty({
+    enum: ['center', 'start'],
+    description: 'Where the text of a top bar stands; always center for a modal.',
+  })
+  alignment!: string;
   @ApiProperty({ nullable: true, type: PublishedPopupImageBody })
   image!: PublishedPopupImageBody | null;
   @ApiProperty({ enum: ['delay', 'scroll', 'second-page', 'exit-intent'] }) trigger!: string;
@@ -442,11 +539,17 @@ export class PublishedPopupAnswerBody {
     description: 'The first of `popups`, or null; kept for a buyer site that predates the list.',
   })
   popup!: PublishedPopupBody | null;
+  @ApiProperty({ description: 'Days without any popup after a close, 0 to 30 (Market setting).' })
+  globalRestDays!: number;
+  @ApiProperty({ description: 'Popups wait while the cart has items (Market setting).' })
+  holdWithCart!: boolean;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) nextChangeAt!: string | null;
 }
 
 export const publishedPopupBody = (answer: PublishedPopupAnswer): PublishedPopupAnswerBody => ({
   popups: answer.popups.map((popup) => ({ ...popup })),
   popup: answer.popup === null ? null : { ...answer.popup },
+  globalRestDays: answer.globalRestDays,
+  holdWithCart: answer.holdWithCart,
   nextChangeAt: answer.nextChangeAt === null ? null : answer.nextChangeAt.toString(),
 });

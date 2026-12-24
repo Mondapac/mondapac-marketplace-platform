@@ -13,6 +13,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
 const store = vi.hoisted(() => ({
   state: {
     layers: {} as OpenLayers,
+    cart: {},
+    cartReady: true,
     setDialogOpen: vi.fn(),
   },
 }));
@@ -59,6 +61,8 @@ beforeEach(() => {
   window.sessionStorage.clear();
   store.state.setDialogOpen.mockClear();
   store.state.layers = only(null);
+  store.state.cart = {};
+  store.state.cartReady = true;
   window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia;
 });
 afterEach(() => {
@@ -96,6 +100,51 @@ describe('the promotion popup', () => {
     await shown();
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it("rests as many days after any close as the Market's setting says", async () => {
+    const closedAt = Date.now() - 3 * 24 * 60 * 60 * 1000;
+    window.localStorage.setItem(REST_KEY, JSON.stringify({ closedAt }));
+    vi.stubGlobal('fetch', answer({ popups: [popup], globalRestDays: 5 }));
+    view();
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+    vi.stubGlobal('fetch', answer({ popups: [popup], globalRestDays: 2 }));
+    view();
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('waits for an empty cart only where the Market says so, and stays when one is filled', async () => {
+    const page = () => (
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <PromoPopup consentPending={false} />
+      </NextIntlClientProvider>
+    );
+    vi.stubGlobal('fetch', answer({ popups: [popup], holdWithCart: true }));
+    store.state.cartReady = false;
+    const result = render(page());
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    store.state.cartReady = true;
+    store.state.cart = { rice: { quantity: 1 } };
+    result.rerender(page());
+    await settle();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    store.state.cart = {};
+    result.rerender(page());
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    store.state.cart = { rice: { quantity: 1 } };
+    result.rerender(page());
+    await settle();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    cleanup();
+    window.sessionStorage.clear();
+    window.localStorage.clear();
+    await shown();
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('waits while a mega menu panel is open, but stays when one opens later', async () => {
@@ -232,11 +281,19 @@ describe('the promotion popup', () => {
     view();
     await settle();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('region', { name: 'Offer' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Offer' }).dataset.align).toBe('center');
     expect(document.documentElement.dataset.popupBar).toBe('open');
     fireEvent.click(screen.getByRole('button', { name: 'Close offer' }));
     expect(document.documentElement.dataset.popupBar).toBeUndefined();
     expect(store.state.setDialogOpen).not.toHaveBeenCalled();
+  });
+
+  it('stands at the start of the line when the admin chose so', async () => {
+    const bar = { ...popup, format: 'top-bar', alignment: 'start' };
+    vi.stubGlobal('fetch', answer({ popups: [bar] }));
+    view();
+    await settle();
+    expect(screen.getByRole('region', { name: 'Offer' }).dataset.align).toBe('start');
   });
 
   const OTHER = '1f8fad5b-d9cb-469f-a165-70867728950e';

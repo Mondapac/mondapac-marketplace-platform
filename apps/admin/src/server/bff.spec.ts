@@ -3018,12 +3018,19 @@ describe('relay of the storefront popups', () => {
     for (const [method, path] of [
       ['POST', 'storefront/admin/popups'],
       ['POST', 'storefront/admin/popups/preview'],
+      ['GET', 'storefront/admin/popup-settings'],
+      ['PUT', 'storefront/admin/popup-settings'],
+      ['POST', 'storefront/admin/popup-settings/turn-on'],
+      ['POST', 'storefront/admin/popup-settings/turn-off'],
       ['GET', base],
+      ['GET', `${base}/overlaps`],
       ['PUT', base],
       ['POST', `${base}/submit`],
       ['POST', `${base}/approve`],
       ['POST', `${base}/pause`],
       ['POST', `${base}/resume`],
+      ['POST', `${base}/duplicate`],
+      ['POST', `${base}/restore`],
       ['POST', `${base}/archive`],
     ] as const) {
       const ok = upstreamOk();
@@ -3036,6 +3043,10 @@ describe('relay of the storefront popups', () => {
       ['PUT', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/not-an-id'],
       ['GET', 'storefront/admin/popups/preview'],
+      ['GET', 'storefront/admin/popups/not-an-id/overlaps'],
+      ['POST', `storefront/admin/popups/${id}/overlaps`],
+      ['POST', 'storefront/admin/popup-settings'],
+      ['GET', 'storefront/admin/popup-settings/turn-off'],
       ['POST', `storefront/admin/popups/${id}/delete`],
     ] as const) {
       const ok = upstreamOk();

@@ -2,10 +2,11 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Problems } from '../domain/fields';
 import { popupFactsOf, type PopupOfferView } from './popup-offer-facts';
-import type { PopupOfferRef } from '../domain/popups';
+import { offerEndAt, type PopupOfferRef } from '../domain/popups';
 import { offerStateAt, UNAVAILABLE_OFFER, type SiteOfferAnswer } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
 import { adminOf } from './page-flow';
+import { withStaff } from './popup-staff';
 import type { PopupAttention, PopupDetailView, PopupFailure, PopupSummaryView } from './popup-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
@@ -73,6 +74,13 @@ export function popupOfferView(
   };
 }
 
+/** What the attention of a popup needs of its live version. */
+export interface LiveOffer {
+  readonly offer: PopupOfferRef;
+  readonly startsAt: Temporal.Instant;
+  readonly endsWithOffer: boolean;
+}
+
 /**
  * Why the offer of a popup's live version hides the popup (see {@link PopupAttention}); null: it
  * does not, or nobody knows (`unknown`: its owner is silent, which is never "ended").
@@ -97,25 +105,46 @@ export function offerReasonOf(
 }
 
 /**
- * A popup row that also says when its live version's offer hides it. Not once the popup is archived
- * or over.
+ * A popup row that also says when its live version's offer hides it and, when the popup ends with the
+ * offer, that the offer now ends later than the end approval fixed (`offer-extended`). An offer that
+ * ends sooner needs no new end: the site hides the popup with it. Not once the popup is archived or
+ * over.
  */
 export function withOfferAttention<T extends PopupSummaryView>(
   row: T,
-  liveOffer: PopupOfferRef | null,
+  live: LiveOffer | null,
   answers: PopupOfferAnswers,
   now: Temporal.Instant,
 ): T {
   const over = row.status === 'archived' || Temporal.Instant.compare(now, row.endsAt) >= 0;
-  if (liveOffer === null || over) return row;
-  const reason = offerReasonOf(answers.get(slideOfferKey(liveOffer)), row.status === 'live', now);
-  return reason === null ? row : { ...row, attention: [...row.attention, reason] };
+  if (live === null || over) return row;
+  const answer = answers.get(slideOfferKey(live.offer));
+  const hides = offerReasonOf(answer, row.status === 'live', now);
+  const reasons: PopupAttention[] = [
+    ...(hides === null ? [] : [hides]),
+    ...(isExtended(row.endsAt, live, answer, now) ? ['offer-extended' as const] : []),
+  ];
+  return reasons.length === 0 ? row : { ...row, attention: [...row.attention, ...reasons] };
+}
+
+/** Whether a popup that ends with its offer now stops before it. */
+function isExtended(
+  endsAt: Temporal.Instant,
+  live: LiveOffer,
+  answer: SiteOfferAnswer | undefined,
+  now: Temporal.Instant,
+): boolean {
+  if (answer?.status !== 'found' || !live.endsWithOffer) return false;
+  // Over for good, or a product with no special now: nothing to follow.
+  const state = offerStateAt(answer, now);
+  if (state === 'ended' || state === 'waiting') return false;
+  return Temporal.Instant.compare(offerEndAt(live.startsAt, answer.offer.endsAt), endsAt) > 0;
 }
 
 /**
- * The answer of a popup read or command with its offers as they stand now, read after the unit
- * closed. The command has been done by then, so a silent owner never fails it: the offer is then
- * `unavailable`.
+ * The answer of a popup read or command with its offers as they stand now and the names of its
+ * admins, read after the unit closed. The command has been done by then, so a silent owner never
+ * fails it: the offer is then `unavailable`, and an admin unnamed.
  */
 export async function withOffers(
   deps: StorefrontDependencies,
@@ -124,7 +153,8 @@ export async function withOffers(
 ): Promise<Result<PopupDetailView, PopupFailure>> {
   const result = await answer;
   if (!result.ok) return result;
-  const liveOffer = result.value.live?.content?.offer ?? null;
+  const { live } = result.value;
+  const liveOffer = live?.content?.offer ?? null;
   const refs = [result.value.draft?.content?.offer ?? null, liveOffer];
   const answers = await popupOfferAnswers(deps, context, refs);
   const now = deps.clock.now();
@@ -137,7 +167,9 @@ export async function withOffers(
       ];
     }),
   );
-  return ok({ ...withOfferAttention(result.value, liveOffer, answers, now), offers });
+  const linked = live === null || liveOffer === null ? null : { ...live, offer: liveOffer };
+  const named = await withStaff(deps, context, result.value);
+  return ok({ ...withOfferAttention(named, linked, answers, now), offers });
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;

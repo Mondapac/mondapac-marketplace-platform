@@ -1,0 +1,196 @@
+'use client';
+
+import { Banner, Button, CheckboxRow, Dialog } from '@mondapac/ui';
+import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useId, useState } from 'react';
+import { shortInstantInZone } from '../../shared/format.ts';
+import type { SiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import { draftToApprove } from './popup-changes.ts';
+import { usePopupCommand } from './popup-commands.ts';
+import { CommandProblemView } from './popup-dialogs.tsx';
+import { PopupOfferState } from './popup-offer.tsx';
+import { savedSubject } from './popup-preview-subject.ts';
+import { PopupPreviewWindow } from './popup-preview-window.tsx';
+import { PopupReviewChanges } from './popup-review-changes.tsx';
+import { popupOfferKey, type PopupDetail } from './popup-types.ts';
+
+/**
+ * Review the draft an editor sent (storefront.popup.approve): who sent it, what it changes against
+ * the approved version, its preview and what the system checks, then Approve. An admin who saved a
+ * version since the last approval or sent the draft can read it all; Approve is then off with the
+ * reason, as the API refuses it. A finding of the checks comes back as the answer to the approval
+ * and the draft stays unapproved. `versionNo` goes with the request: if the editor changed the draft
+ * meanwhile, it is refused.
+ */
+export function PopupReviewDialog({
+  open,
+  popup,
+  zone,
+  categories,
+  csrfToken,
+  onClose,
+  onDone,
+  onStale,
+}: {
+  readonly open: boolean;
+  readonly popup: PopupDetail;
+  readonly zone: string;
+  /** The buyer site's tree, held by the editor: the names of the categories a page names. */
+  readonly categories: SiteCategories;
+  readonly csrfToken: string;
+  readonly onClose: () => void;
+  readonly onDone: (detail: PopupDetail) => void;
+  readonly onStale: () => void;
+}) {
+  const t = useTranslations('content.popups.dialog.approve');
+  const td = useTranslations('content.popups.dialog');
+  const locale = useLocale();
+  const command = usePopupCommand(csrfToken);
+  const { reset } = command;
+  const [sure, setSure] = useState(false);
+  const [sureError, setSureError] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const checksId = useId();
+  const sureErrorId = useId();
+  const ownId = useId();
+  const own = popup.ownDraft;
+  const draft = draftToApprove(popup);
+  const draftRef = draft?.content?.offer ?? null;
+  const draftOffer = draftRef === null ? undefined : popup.offers[popupOfferKey(draftRef)];
+
+  useEffect(() => {
+    if (!open) {
+      reset();
+      setSure(false);
+      setSureError(false);
+      setPreviewing(false);
+    }
+  }, [open, reset]);
+
+  const stale = command.problem?.stale === true;
+  function close() {
+    if (command.pending) return;
+    onClose();
+    if (stale) onStale();
+  }
+
+  async function approve() {
+    if (draft === null) return;
+    if (!sure) {
+      setSureError(true);
+      return;
+    }
+    const detail = await command.run(popup.id, 'approve', { versionNo: draft.versionNo });
+    if (detail !== null) onDone(detail);
+  }
+
+  return (
+    <>
+      <Dialog
+        open={open}
+        size="form"
+        title={t('title', { name: popup.internalName })}
+        onClose={close}
+        actions={
+          stale ? (
+            <Button onClick={close}>{td('close')}</Button>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={close} disabled={command.pending}>
+                {td('cancel')}
+              </Button>
+              <Button
+                loading={command.pending}
+                softDisabled={own || draft === null}
+                aria-describedby={own ? ownId : undefined}
+                onClick={() => void approve()}
+              >
+                {t('action')}
+              </Button>
+            </>
+          )
+        }
+        actionsNote={own && !stale ? <span id={ownId}>{t('own')}</span> : null}
+      >
+        {draft === null ? (
+          <Banner tone="info">{t('no-draft')}</Banner>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <p className="text-sm">
+              {t('sent', {
+                version: draft.versionNo,
+                named: popup.submittedBy?.displayName == null ? 'no' : 'yes',
+                name: popup.submittedBy?.displayName ?? '',
+                when: shortInstantInZone(draft.createdAt, locale, zone),
+              })}
+            </p>
+            <p className="text-sm">
+              {t('window', {
+                from: shortInstantInZone(draft.startsAt, locale, zone),
+                to: shortInstantInZone(draft.endsAt, locale, zone),
+                zone,
+              })}{' '}
+              {draft.endsWithOffer ? t('ends-with-offer') : null}
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-3">
+              <div className="min-w-0 text-sm wrap-anywhere">
+                <p dir="auto" className="font-medium text-fg">
+                  {draft.content?.headline ?? popup.internalName}
+                </p>
+                {draftOffer?.offerText == null ? null : (
+                  <p dir="auto" className="text-fg">
+                    {draftOffer.offerText}
+                  </p>
+                )}
+                {draftOffer?.terms == null ? null : (
+                  <p dir="auto" className="text-fg-muted">
+                    {draftOffer.terms}
+                  </p>
+                )}
+              </div>
+              <Button variant="secondary" onClick={() => setPreviewing(true)}>
+                {t('preview')}
+              </Button>
+            </div>
+            <PopupReviewChanges popup={popup} zone={zone} categories={categories} />
+            {draftOffer === undefined ? null : <PopupOfferState view={draftOffer} zone={zone} />}
+            <section aria-labelledby={checksId} className="flex flex-col gap-2">
+              <h3 id={checksId} className="text-sm font-semibold text-fg">
+                {t('checks')}
+              </h3>
+              <p className="text-sm">{t('checks-body')}</p>
+            </section>
+            {own ? null : (
+              <div className="flex flex-col gap-1">
+                <CheckboxRow
+                  label={t('confirm')}
+                  checked={sure}
+                  aria-invalid={sureError && !sure ? true : undefined}
+                  aria-describedby={sureError && !sure ? sureErrorId : undefined}
+                  onChange={(event) => {
+                    setSure(event.target.checked);
+                    setSureError(false);
+                  }}
+                />
+                {sureError && !sure ? (
+                  <p id={sureErrorId} role="alert" className="ps-7 text-sm text-critical-fg">
+                    {t('confirm-needed')}
+                  </p>
+                ) : null}
+              </div>
+            )}
+            {command.problem === null ? null : <CommandProblemView problem={command.problem} />}
+          </div>
+        )}
+      </Dialog>
+      {open && previewing ? (
+        <PopupPreviewWindow
+          name={popup.internalName}
+          subject={savedSubject(popup)}
+          csrfToken={csrfToken}
+          onClose={() => setPreviewing(false)}
+        />
+      ) : null}
+    </>
+  );
+}

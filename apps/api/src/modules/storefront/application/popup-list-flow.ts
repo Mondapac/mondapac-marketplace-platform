@@ -352,6 +352,7 @@ const ATTENTION_LABELS: Readonly<Record<PopupAttention, string>> = {
   'offer-ended': 'Offer ended',
   'offer-not-running': 'Offer not running',
   'not-seen': 'Not seen for 7 days',
+  'offer-extended': 'Offer extended',
   'ends-soon': 'Ends soon',
 };
 

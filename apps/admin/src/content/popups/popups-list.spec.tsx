@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -21,6 +21,7 @@ import {
   type PopupWhere,
 } from './popup-types.ts';
 import { PopupsList } from './popups-list.tsx';
+import { PopupsView } from './popups-view.tsx';
 
 const call = vi.mocked(callApi);
 
@@ -113,6 +114,13 @@ function mount(keys: string[]) {
 }
 
 beforeEach(() => {
+  // jsdom has no dialog.
+  HTMLDialogElement.prototype.showModal = function open(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.open = false;
+  };
   vi.clearAllMocks();
   call.mockImplementation((_method, path) =>
     Promise.resolve(
@@ -219,5 +227,65 @@ describe('popups list', () => {
     await screen.findAllByText('Live one');
     expect(cellsOf('Live one')).toContain('0');
     expect(cellsOf('Draft one')).not.toContain('0');
+  });
+});
+
+describe('popups page', () => {
+  const page = (off: boolean, keys = ['storefront.popup.read']) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <PopupsView
+          permissionKeys={keys}
+          csrfToken="csrf-1"
+          paging="pages"
+          off={off}
+          accountId="acc-1"
+          marketId="AU"
+          zone="Australia/Brisbane"
+        />
+      </NextIntlClientProvider>,
+    );
+
+  it('warns above the list only while popups are off, and always links to the settings', async () => {
+    page(true);
+    expect(screen.getByText(/Live rows are not shown to buyers/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open popup settings' }).getAttribute('href')).toBe(
+      '/content/popups/settings',
+    );
+    cleanup();
+    page(false);
+    await screen.findAllByText('Summer offer');
+    expect(screen.queryByText(/Live rows are not shown to buyers/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe(
+      '/content/popups/settings',
+    );
+  });
+
+  it('keeps the warning and the settings link above the calendar', async () => {
+    page(true);
+    fireEvent.click(await screen.findByRole('radio', { name: 'Calendar' }));
+    expect(screen.getByText(/Live rows are not shown to buyers/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Settings' })).toBeTruthy();
+  });
+
+  it('duplicates from the row menu and opens the copy, only for an editor', async () => {
+    const menu = async () => {
+      await screen.findAllByText('Summer offer');
+      fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Summer offer' })[0]!);
+      return screen.findByRole('menu');
+    };
+    page(false);
+    expect(within(await menu()).queryByRole('menuitem', { name: 'Duplicate…' })).toBeNull();
+    cleanup();
+    page(false, ['storefront.popup.read', POPUP_EDIT_PERMISSION]);
+    fireEvent.click(within(await menu()).getByRole('menuitem', { name: 'Duplicate…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Duplicate “Summer offer”?' });
+    const copy = '0190a000-0000-7000-8000-0000000000b1';
+    call.mockResolvedValue({ ok: true, status: 201, body: { id: copy } } as never);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/content/popups/${copy}`));
+    expect(call.mock.calls.filter(([method]) => method === 'POST').map(([, path]) => path)).toEqual(
+      [`storefront/admin/popups/${items[0]!.id}/duplicate`],
+    );
   });
 });

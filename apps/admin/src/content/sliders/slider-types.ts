@@ -291,7 +291,8 @@ export interface SliderView {
 export type SliderWarning =
   | { readonly code: 'no-live-slide' }
   | { readonly code: 'link-broken'; readonly slideId: string }
-  | { readonly code: 'ending-soon'; readonly slideId: string; readonly endsAt: string };
+  | { readonly code: 'ending-soon'; readonly slideId: string; readonly endsAt: string }
+  | { readonly code: 'no-phone-picture'; readonly slideId: string };
 
 export interface SliderRow {
   readonly id: string;

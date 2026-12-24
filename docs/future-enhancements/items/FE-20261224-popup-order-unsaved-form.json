@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-order-unsaved-form",
+  "area": "storefront",
+  "title": "Order card for pages and dates not saved yet",
+  "desc": "The Order card compares the saved draft; after a change of pages, devices or dates it asks to save first, and a new popup has no order until its first save. Let the overlaps route take the form as it stands, as the preview does.",
+  "src": "Popup upgrade PR 3.4, 24 Dec 2026; docs/modules/storefront/storefront.md",
+  "date": "2026-12-24",
+  "trig": "When admins say they need the order before the first save",
+  "prio": "پایین",
+  "status": "موکول"
+}

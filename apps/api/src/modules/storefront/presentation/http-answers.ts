@@ -88,6 +88,8 @@ export const STOREFRONT_STATUS: Readonly<Record<string, number>> = Object.freeze
   'storefront.popup-not-found': 404,
   'storefront.popup-archived': 409,
   'storefront.popup-version-limit': 409,
+  'storefront.popup-version-not-found': 404,
+  'storefront.popup-version-unreadable': 409,
   'storefront.popup-no-draft': 409,
   'storefront.popup-draft-changed': 409,
   'storefront.popup-not-submitted': 409,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { popupOf, popupsOf } from '../src/popup/popup-answer.ts';
+import { popupAnswerOf, popupOf, popupsOf } from '../src/popup/popup-answer.ts';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const base = {
@@ -34,6 +34,23 @@ describe('the popup answer', () => {
     expect(popupsOf({ popups: [] }, null)).toEqual([]);
     expect(popupsOf(null, null)).toEqual([]);
     expect(popupsOf({ popups: 'x' }, null)).toEqual([]);
+  });
+
+  it("reads the Market's rules, each falling back to its default when it is not valid", () => {
+    const rules = (over: object) => {
+      const { globalRestDays, holdWithCart } = popupAnswerOf({ popups: [], ...over }, null);
+      return [globalRestDays, holdWithCart];
+    };
+    expect(rules({ globalRestDays: 0, holdWithCart: true })).toEqual([0, true]);
+    expect(rules({ globalRestDays: 30, holdWithCart: false })).toEqual([30, false]);
+    for (const bad of [undefined, null, '5', 1.5, -1, 31]) {
+      expect(rules({ globalRestDays: bad, holdWithCart: 'true' })).toEqual([2, false]);
+    }
+    expect(popupAnswerOf(null, null)).toEqual({
+      popups: [],
+      globalRestDays: 2,
+      holdWithCart: false,
+    });
   });
 
   it('reads up to three ranked popups, drops a bad one alone and a repeated id', () => {
@@ -91,6 +108,15 @@ describe('the popup answer', () => {
     ['a bad id', { id: 'x' }],
   ])('drops a popup with %s', (_name, over) => {
     expect(popupOf(answer(over), null)).toBeNull();
+  });
+
+  it('reads where a top bar stands; anything else is the middle, and a modal has no choice', () => {
+    const alignmentOf = (patch: object) => popupOf({ ...base, ...patch }, null)?.alignment;
+    expect(alignmentOf({ format: 'top-bar', alignment: 'start' })).toBe('start');
+    expect(alignmentOf({ format: 'top-bar', alignment: 'center' })).toBeUndefined();
+    expect(alignmentOf({ format: 'top-bar' })).toBeUndefined();
+    expect(alignmentOf({ format: 'modal', alignment: 'start' })).toBeUndefined();
+    expect(popupOf({ ...base, format: 'top-bar', alignment: 'left' }, null)).not.toBeNull();
   });
 
   it('keeps "never again" (rest null) and refuses an image off the media origin', () => {

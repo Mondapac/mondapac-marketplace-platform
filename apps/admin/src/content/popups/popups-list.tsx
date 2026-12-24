@@ -31,7 +31,7 @@ import {
 
 export type PopupDialog =
   | { readonly kind: 'preview'; readonly popup: PopupSummary }
-  | { readonly kind: 'pause' | 'resume' | 'archive'; readonly popup: PopupSummary }
+  | { readonly kind: 'pause' | 'resume' | 'duplicate' | 'archive'; readonly popup: PopupSummary }
   | { readonly kind: 'bulk-pause' | 'bulk-archive'; readonly popups: readonly PopupSummary[] };
 
 /** A cell with nothing to say. */
@@ -132,6 +132,13 @@ export function PopupsList({
           id: 'resume',
           label: tl('actions.resume'),
           onSelect: () => onOpen({ kind: 'resume', popup: row }),
+        });
+      }
+      if (gates.edit) {
+        items.push({
+          id: 'duplicate',
+          label: tl('actions.duplicate'),
+          onSelect: () => onOpen({ kind: 'duplicate', popup: row }),
         });
       }
       if (gates.edit && !archived) {
