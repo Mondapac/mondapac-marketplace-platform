@@ -8,7 +8,8 @@ import { ownSaleSplit } from '../domain/seller-payout';
 import { wasPriceEligible } from '../domain/was-price';
 import { sellerCaller } from './caller';
 import type { FieldIssue, PromotionsFailure } from './failures';
-import { factsInside } from './goods-facts';
+import { factsInside, readGoodsFacts } from './goods-facts';
+import type { OptInRecord } from './ports/opt-in.repository';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { promotionsForCart } from './quote-flow';
@@ -16,6 +17,9 @@ import { promotionsForCart } from './quote-flow';
 // A seller's view of the co-funded campaigns it may join, and the preview of what it gets from a
 // sale. The seller comes from the session, never from the request. The seller sees its own share
 // of a discount and the platform's share as a percentage, never the platform's budget or spend.
+
+/** How many of the campaign's products the seller sells are named; `count` says how many there are. */
+const MAX_ELIGIBLE_IDS = 100;
 
 /** A campaign a seller may join, as the seller sees it. */
 export interface SellerCampaignView {
@@ -33,18 +37,27 @@ export interface SellerCampaignView {
   readonly sellerPaysBps: number | null;
   readonly platformPaysBps: number | null;
   readonly minSpendMinor: bigint | null;
+  /** The most the discount can be on one order: of a percentage, and of the whole campaign. */
+  readonly capMinor: bigint | null;
+  readonly maxPerOrderMinor: bigint | null;
+  readonly combinable: boolean;
   readonly currency: string;
+  /** The version of the terms: a join names it, so nobody joins terms they did not see. */
+  readonly updatedAt: Temporal.Instant;
   readonly optedIn: boolean;
   readonly optedInAt: Temporal.Instant | null;
+  /** When the seller was last taken out: it left, or an admin changed the terms. Null when it is in. */
+  readonly leftAt: Temporal.Instant | null;
   /**
    * Which of the seller's products the campaign covers: `ALL` (no product is excluded; `count` is
-   * null), `LISTED` (the campaign names products; `count` is how many of them the seller sells,
-   * null when that could not be read), or `CATEGORIES` / `BRANDS` (the seller's products in the
-   * ones of `groupIds`, now and later; `count` is null).
+   * null), `LISTED` (the campaign names products; `count` is how many of them the seller sells, null
+   * when that could not be read, and `productIds` are those, at most 100), or `CATEGORIES` / `BRANDS`
+   * (the seller's products in the ones of `groupIds`, now and later; `count` is null).
    */
   readonly eligible: {
     readonly scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
     readonly count: number | null;
+    readonly productIds: readonly Id<'Product'>[];
     readonly groupIds: readonly string[];
   };
 }
@@ -52,9 +65,10 @@ export interface SellerCampaignView {
 function campaignView(
   record: PromotionRecord,
   now: Temporal.Instant,
-  optedInAt: Temporal.Instant | null,
-  soldCount: number | null,
+  optIn: OptInRecord | null,
+  sold: readonly Id<'Product'>[] | null,
 ): SellerCampaignView {
+  const optedIn = optIn !== null && optIn.withdrawnAt === null;
   const share = platformShareBps(record.funding, record.platformSplitBps);
   const percent = record.reward.kind === 'PERCENT' ? record.reward.bps : null;
   const platformPays = percent === null ? null : Number(floorShare(BigInt(percent), share));
@@ -70,26 +84,36 @@ function campaignView(
     sellerPaysBps: percent === null || platformPays === null ? null : percent - platformPays,
     platformPaysBps: platformPays,
     minSpendMinor: record.minSpendMinor,
+    capMinor: record.capMinor,
+    maxPerOrderMinor: record.maxPerOrderMinor,
+    combinable: record.combinable,
     currency: record.currency,
-    optedIn: optedInAt !== null,
-    optedInAt,
-    eligible: eligibleOf(record, soldCount),
+    updatedAt: record.updatedAt,
+    optedIn,
+    optedInAt: optedIn ? optIn.optedInAt : null,
+    leftAt: optIn?.withdrawnAt ?? null,
+    eligible: eligibleOf(record, sold),
   };
 }
 
 function eligibleOf(
   record: PromotionRecord,
-  soldCount: number | null,
+  sold: readonly Id<'Product'>[] | null,
 ): SellerCampaignView['eligible'] {
+  const unlisted = { count: null, productIds: [] };
   if (record.categoryIds.length > 0) {
-    return { scope: 'CATEGORIES', count: null, groupIds: record.categoryIds };
+    return { scope: 'CATEGORIES', ...unlisted, groupIds: record.categoryIds };
   }
   if (record.brandIds.length > 0) {
-    return { scope: 'BRANDS', count: null, groupIds: record.brandIds };
+    return { scope: 'BRANDS', ...unlisted, groupIds: record.brandIds };
   }
-  return record.productIds.length > 0
-    ? { scope: 'LISTED', count: soldCount, groupIds: [] }
-    : { scope: 'ALL', count: null, groupIds: [] };
+  if (record.productIds.length === 0) return { scope: 'ALL', ...unlisted, groupIds: [] };
+  return {
+    scope: 'LISTED',
+    count: sold?.length ?? null,
+    productIds: sold?.slice(0, MAX_ELIGIBLE_IDS) ?? [],
+    groupIds: [],
+  };
 }
 
 /** `promotions.list-seller-campaigns`: the open co-funded campaigns, split by opted in or not. */
@@ -106,25 +130,20 @@ export async function listSellerCampaigns(
   const read = await deps.unitOfWork.run<
     {
       records: readonly PromotionRecord[];
-      optedAt: ReadonlyMap<Id<'Promotion'>, Temporal.Instant>;
+      optIns: ReadonlyMap<Id<'Promotion'>, OptInRecord>;
     },
     PromotionsFailure
   >(
     context.market,
     async () => {
       const records = await deps.promotions.listOpenCampaigns(context.market, now, seller.sellerId);
-      const live = await deps.optIns.liveSellers(
+      // One snapshot: whether the seller is in, read in the same unit as the campaigns.
+      const optIns = await deps.optIns.ofSeller(
         context.market,
+        seller.sellerId,
         records.map((record) => record.id),
       );
-      // One snapshot: who is in and since when, read in the same unit as the campaigns.
-      const optedAt = new Map<Id<'Promotion'>, Temporal.Instant>();
-      for (const record of records) {
-        if (live.get(record.id)?.includes(seller.sellerId) !== true) continue;
-        const row = await deps.optIns.find(context.market, record.id, seller.sellerId);
-        if (row !== null && row.withdrawnAt === null) optedAt.set(record.id, row.optedInAt);
-      }
-      return ok({ records, optedAt });
+      return ok({ records, optIns });
     },
     { readOnly: true },
   );
@@ -134,16 +153,16 @@ export async function listSellerCampaigns(
   // names products.
   const views: SellerCampaignView[] = [];
   for (const record of read.value.records) {
-    let soldCount: number | null = null;
+    let sold: readonly Id<'Product'>[] | null = null;
     if (record.productIds.length > 0) {
-      const sold = await deps.sellerCatalogue.sellsProducts(
+      const found = await deps.sellerCatalogue.sellsProducts(
         context,
         seller.sellerId,
         record.productIds,
       );
-      soldCount = sold === null ? null : record.productIds.filter((id) => sold.has(id)).length;
+      sold = found === null ? null : record.productIds.filter((id) => found.has(id));
     }
-    views.push(campaignView(record, now, read.value.optedAt.get(record.id) ?? null, soldCount));
+    views.push(campaignView(record, now, read.value.optIns.get(record.id) ?? null, sold));
   }
   return ok(views);
 }
@@ -173,6 +192,8 @@ export interface SellerPayoutPreviewView {
    * for the sale, before delivery (it includes the tax the seller owes when prices include tax).
    */
   readonly sellerReceives: bigint;
+  /** The same for a sale at the full price: what the discount costs the seller is the difference. */
+  readonly sellerReceivesWithout: bigint;
   /** Null when no Offer was asked about. */
   readonly wasPrice: { readonly eligible: boolean } | null;
 }
@@ -252,17 +273,16 @@ export async function previewSellerPayout(
     askUnit && offerId !== null && offerId.ok && variantId !== null && variantId.ok
       ? { offerId: offerId.value, variantId: variantId.value }
       : null;
-  if (
-    unit !== null &&
-    !(await deps.sellerCatalogue.ownsSellUnit(
-      context,
-      seller.sellerId,
-      unit.offerId,
-      unit.variantId,
-    ))
-  ) {
-    return err({ code: 'promotions.not-found' });
-  }
+  const ownProduct =
+    unit === null
+      ? null
+      : await deps.sellerCatalogue.productOfSellUnit(
+          context,
+          seller.sellerId,
+          unit.offerId,
+          unit.variantId,
+        );
+  if (unit !== null && ownProduct === null) return err({ code: 'promotions.not-found' });
 
   // The line's own tax rate, read on the server (never from the request): the Offer's category
   // under the strategy in force, or the rate of a line in no category when no Offer was named.
@@ -307,7 +327,13 @@ export async function previewSellerPayout(
     // seller share limit and the commission limit are the ones a real order meets. A campaign
     // that would not apply (platform money before the tax ruling, a minimum spend the price does
     // not reach) gives no discount, as it would at checkout.
-    const productId = record.productIds[0] ?? deps.ids.next<'Product'>();
+    // The product asked about gets the discount only when the campaign is for it; with a price
+    // alone it is a stand-in for one the campaign is for.
+    const productId = ownProduct ?? record.productIds[0] ?? deps.ids.next<'Product'>();
+    const goods =
+      ownProduct === null
+        ? factsInside(record, [productId])
+        : await readGoodsFacts(deps, context, [productId], [record]);
     const promotions = promotionsForCart({
       records: [record],
       usage: new Map(),
@@ -317,7 +343,7 @@ export async function previewSellerPayout(
       thresholds: new Map(),
       zones: [],
       testMode: record.testMode,
-      goods: factsInside(record, [productId]),
+      goods,
     });
     const calculated = calculateDiscounts({
       currency: settings.currency,
@@ -392,6 +418,7 @@ export async function previewSellerPayout(
     commission: commission.commission,
     sellerGets: commission.commissionBase - commission.commission,
     sellerReceives: commission.sellerReceives,
+    sellerReceivesWithout: gross.sellerReceives,
     wasPrice,
   });
 }

@@ -2,7 +2,7 @@ import type { PreviewResult } from '../application/use-cases/preview-quote.use-c
 import type { PromotionFormOptions } from '../application/use-cases/view-promotion-form-options.use-case';
 import type { FreeShippingModeView } from '../application/use-cases/view-free-shipping-mode.use-case';
 import type { UpcomingCashbackView } from '../application/use-cases/view-my-upcoming-cashback.use-case';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { CalculationOutput } from '../domain/calculation/types';
 import type { CreditPage } from '../application/use-cases/list-promotion-credits.use-case';
 import type { UsagePage } from '../application/use-cases/list-customer-promotion-usages.use-case';
@@ -441,6 +441,11 @@ export class BudgetRequest {
 
 export class OptInRequest {
   @ApiProperty() optIn!: boolean;
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'The `updatedAt` of the campaign the seller read; required when joining.',
+  })
+  expectedUpdatedAt?: string;
 }
 
 export class SellerCampaignBody {
@@ -461,20 +466,34 @@ export class SellerCampaignBody {
   @ApiProperty({ nullable: true, type: Number, description: 'PERCENT: basis points of the price.' })
   platformPaysBps!: number | null;
   @ApiProperty({ nullable: true, type: String }) minSpendMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String }) capMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String }) maxPerOrderMinor!: string | null;
+  @ApiProperty() combinable!: boolean;
   @ApiProperty() currency!: string;
+  @ApiProperty({ format: 'date-time', description: 'The version of the terms; see the opt-in.' })
+  updatedAt!: string;
   @ApiProperty() optedIn!: boolean;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) optedInAt!: string | null;
   @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the seller left, or was taken out because the terms changed.',
+  })
+  leftAt!: string | null;
+  @ApiProperty({
     type: Object,
     description:
-      '`{ scope: "ALL" | "LISTED" | "CATEGORIES" | "BRANDS", count, groupIds }`: LISTED counts the ' +
-      'campaign products the seller sells (null when unknown); CATEGORIES and BRANDS name them in ' +
-      "`groupIds` (the seller's products there, now and later).",
+      '`{ scope: "ALL" | "LISTED" | "CATEGORIES" | "BRANDS", count, productIds, groupIds }`: LISTED ' +
+      'counts the campaign products the seller sells (null when unknown) and names at most 100 of ' +
+      "them; CATEGORIES and BRANDS name them in `groupIds` (the seller's products there, now and " +
+      'later).',
   })
   eligible!: {
     scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
     count: number | null;
-    groupIds: string[];
+    productIds: readonly string[];
+    groupIds: readonly string[];
   };
 }
 
@@ -518,6 +537,11 @@ export class SellerPayoutPreviewBody {
       'What the ledger credits the seller for the sale, before delivery: the price less the seller-funded part, less the commission. It includes the GST the seller owes when prices include tax.',
   })
   sellerReceivesMinor!: string;
+  @ApiProperty({
+    type: String,
+    description: '`sellerReceivesMinor` of the same sale at the full price, without the discount.',
+  })
+  sellerReceivesWithoutMinor!: string;
   @ApiProperty({
     nullable: true,
     type: Object,
@@ -886,14 +910,15 @@ export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody
   sellerPaysBps: view.sellerPaysBps,
   platformPaysBps: view.platformPaysBps,
   minSpendMinor: minorOrNull(view.minSpendMinor),
+  capMinor: minorOrNull(view.capMinor),
+  maxPerOrderMinor: minorOrNull(view.maxPerOrderMinor),
+  combinable: view.combinable,
   currency: view.currency,
+  updatedAt: iso(view.updatedAt),
   optedIn: view.optedIn,
   optedInAt: isoOrNull(view.optedInAt),
-  eligible: {
-    scope: view.eligible.scope,
-    count: view.eligible.count,
-    groupIds: [...view.eligible.groupIds],
-  },
+  leftAt: isoOrNull(view.leftAt),
+  eligible: { ...view.eligible },
 });
 
 export const sellerPayoutPreviewBody = (
@@ -910,6 +935,7 @@ export const sellerPayoutPreviewBody = (
   commissionMinor: minor(view.commission),
   sellerGetsMinor: minor(view.sellerGets),
   sellerReceivesMinor: minor(view.sellerReceives),
+  sellerReceivesWithoutMinor: minor(view.sellerReceivesWithout),
   taxRateBps: view.taxRateBps,
   taxRateEstimated: view.taxRateEstimated,
   wasPrice: view.wasPrice === null ? null : { eligible: view.wasPrice.eligible },

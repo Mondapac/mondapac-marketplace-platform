@@ -395,7 +395,11 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market 
         categoryIds: [SPICES],
       });
       const promotion = await created(campaign);
-      await make(SetCoFundingOptIn).execute(seller, { promotionId: promotion.id, optIn: true });
+      await make(SetCoFundingOptIn).execute(seller, {
+        promotionId: promotion.id,
+        optIn: true,
+        expectedUpdatedAt: promotion.updatedAt.toString(),
+      });
       const joined = async () =>
         (await deps.optIns.liveSellers(market, [promotion.id])).get(promotion.id) ?? [];
       const edit = (over: Record<string, unknown>) =>
@@ -420,13 +424,29 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for goods groups in market 
     expect(campaigns.ok && campaigns.value[0]!.eligible).toEqual({
       scope: 'CATEGORIES',
       count: null,
+      productIds: [],
       groupIds: [SPICES],
     });
-    const payout = await make(PreviewSellerPayout).execute(seller, {
-      promotionId: promotion.id,
-      priceMinor: '10000',
-    });
-    expect(payout.ok && payout.value.discount).toBe(1000n);
+    const discount = async (unit: object = {}) => {
+      const payout = await make(PreviewSellerPayout).execute(seller, {
+        promotionId: promotion.id,
+        priceMinor: '10000',
+        ...unit,
+      });
+      return payout.ok && payout.value.discount;
+    };
+    expect(await discount()).toBe(1000n);
+    // A product of its own that it asks about: only one in the category gets the discount.
+    const catalogue = deps.sellerCatalogue as FakeSellerCatalogue;
+    const unit = { offerId: id<'Offer'>(0xf1), variantId: id<'Variant'>(0xf2) };
+    (deps.sellerCommission as FakeSellerCommission).offerTaxBps.set(unit.offerId, 0);
+    catalogue.product = SAFFRON;
+    expect(await discount(unit)).toBe(1000n);
+    catalogue.product = SOAP;
+    expect(await discount(unit)).toBe(0n);
+    catalogue.product = SAFFRON;
+    phase3.goodsGroups.broken = true;
+    expect(await discount(unit)).toBe(0n);
   });
 
   it('never advertises it as a discount on everything', async () => {

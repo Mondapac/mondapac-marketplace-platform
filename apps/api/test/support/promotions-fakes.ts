@@ -413,6 +413,16 @@ export class MemoryOptIns implements OptInRepository {
         .sort((a, b) => a.optedInAt.epochMilliseconds - b.optedInAt.epochMilliseconds),
     );
   }
+  ofSeller(
+    _market: MarketContext,
+    sellerId: Id<'Seller'>,
+    promotionIds: readonly Id<'Promotion'>[],
+  ) {
+    const rows = [...this.rows.values()].filter(
+      (row) => row.sellerId === sellerId && promotionIds.includes(row.promotionId),
+    );
+    return Promise.resolve(new Map(rows.map((row) => [row.promotionId, row] as const)));
+  }
   liveSellers(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
     const map = new Map<Id<'Promotion'>, Id<'Seller'>[]>();
     for (const row of this.rows.values()) {
@@ -691,11 +701,13 @@ export class FakeSellerCatalogue implements SellerCatalogue {
   /** Null = unknown. */
   sells: ReadonlySet<Id<'Product'>> | null = new Set();
   owns = true;
+  /** The product of the sell unit asked about. */
+  product = '01990000-0000-7000-8000-0000000000d1' as Id<'Product'>;
   sellsProducts() {
     return Promise.resolve(this.sells);
   }
-  ownsSellUnit() {
-    return Promise.resolve(this.owns);
+  productOfSellUnit() {
+    return Promise.resolve(this.owns ? this.product : null);
   }
 }
 
