@@ -36,10 +36,10 @@ import { TargetEditButton } from './target-editor.tsx';
 // cost. Each reads its own section of the one KPI answer: left out without its key (null), an
 // in-place error when it failed, and "not enough data" in words when the API holds figures back.
 
-const FIGURE = 'text-xl font-semibold tabular-nums text-fg';
-const MUTED = 'text-xs text-fg-muted';
+export const FIGURE = 'text-xl font-semibold tabular-nums text-fg';
+export const MUTED = 'text-xs text-fg-muted';
 
-function Tile({
+export function Tile({
   label,
   children,
   hint,
@@ -57,7 +57,7 @@ function Tile({
   );
 }
 
-function Hint({ name, definition }: { readonly name: string; readonly definition: string }) {
+export function Hint({ name, definition }: { readonly name: string; readonly definition: string }) {
   const t = useTranslations('dashboard.kpis');
   return <DefinitionHint label={t('def.what', { name })} definition={definition} />;
 }
@@ -70,13 +70,13 @@ function useCoverage() {
 }
 
 /** A card whose section failed: the error in place, with a secondary "Try again". */
-const failedCard = (frame: { readonly id: string; readonly title: string }) => (
+export const failedCard = (frame: { readonly id: string; readonly title: string }) => (
   <DashboardCard {...frame}>
     <RetryError />
   </DashboardCard>
 );
 
-const joined = (...parts: readonly (string | null)[]): string =>
+export const joined = (...parts: readonly (string | null)[]): string =>
   parts.filter((text): text is string => text !== null && text !== '').join(' · ');
 
 /** The month to date against the target; the forecast is always labelled an estimate. */
