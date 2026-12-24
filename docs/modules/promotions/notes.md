@@ -762,3 +762,12 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
   unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
   Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+
+## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
+
+`marketing` groups the platform's promotions into campaigns (docs/modules/marketing/notes.md). It reads
+them through `PROMOTIONS_CAMPAIGN_FACADE.offersOf`, at most 200 ids a call: name, type, funding,
+owner, state, dates, budget, spend and how many sellers joined. The use case
+`promotions.describe-campaign-offers` needs `promotions.promotion.manage`, because it answers money,
+and is refused while promotions are off. An unknown id is left out. Nothing here starts, stops or
+changes a promotion.

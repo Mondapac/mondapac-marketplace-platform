@@ -16,7 +16,7 @@ export const migrationSql = (
  * transaction, which `CREATE INDEX CONCURRENTLY` refuses; Prisma sends them one by one. Splits at
  * semicolons outside quotes, comments and dollar-quoted bodies.
  */
-function statementsOf(sql: string): string[] {
+export function statementsOf(sql: string): string[] {
   const out: string[] = [];
   let start = 0;
   let i = 0;
