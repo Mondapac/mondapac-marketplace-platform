@@ -1184,6 +1184,18 @@ describe.each(['AU', 'ZZ'] as const)('own certificates in market %s', (code) => 
       expect((await readOf(r, certificateId)).requirements.answers).toEqual(changed.answers);
     });
 
+    it('leaves a pending submission alone when a save sends no answers and the type asks none now', async () => {
+      const r = rig();
+      const { certificateId } = await answered(r);
+      await unwrap(r.submit.execute(r.contextOf(), { certificateId }));
+      const { version } = r.certificates.certificates.get(certificateId)!;
+      publish(r, []);
+      expect(
+        await unwrap(r.saveDraft.execute(r.contextOf(), { certificateId, draft: draftOf(r) })),
+      ).toMatchObject({ withdrawnSubmissionId: null, answers: ANSWERS });
+      expect(r.certificates.certificates.get(certificateId)!.version).toBe(version);
+    });
+
     it("keeps another seller's answers out of reach, and none open once the key is gone", async () => {
       const r = rig();
       const { certificateId, typeRevisionId, save } = await answered(r);

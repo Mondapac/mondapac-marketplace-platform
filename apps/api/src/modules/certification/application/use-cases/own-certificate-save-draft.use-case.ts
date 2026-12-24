@@ -238,10 +238,11 @@ export class OwnCertificateSaveDraft extends UseCase<
           : { typeRevisionId: stored.draft.typeRevisionId, answers: opened.value };
     if (verdict !== 'edit') {
       // A pending submission holds the stored draft's values: an unchanged save is no edit. A newer
-      // revision seen with the same answers is none either: the submission keeps its own (R8).
+      // revision seen with the same answers is none either: the submission keeps its own (R8). A
+      // save that sends no answers changes none, also where the type stopped asking.
       const unchanged = await this.#sameAsStored(context, owner.sellerId, stored.draft, draft);
       if (!unchanged.ok) return unchanged;
-      if (unchanged.value && sameAnswers(next.answers, opened.value)) {
+      if (unchanged.value && (seen === null || sameAnswers(next.answers, opened.value))) {
         return ok({
           certificate: summaryOf(
             stored,

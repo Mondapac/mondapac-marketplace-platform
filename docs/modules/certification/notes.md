@@ -182,13 +182,18 @@ No new route; the routes under the seller's `certificates` and the review page c
 - An approval that needs a document counts files of the certificate only, not files that answer a
   requirement.
 - While a submission waits, a save with the same answers writes nothing; a changed answer withdraws
-  it, like any other edit.
+  it, like any other edit. A save that sends no answers never counts as a changed answer.
 - `content_schema_version` is 2; submissions of version 1 are still read and verified.
+
+Release: publish no type with requirements until every API node runs this version. An older node
+submits without checking the requirements and without the answers.
 
 Limits, on purpose:
 
 - With no malware scanner configured, a file that answers a requirement is accepted unscanned, as
   the certificate file is today. It takes the same upload path, so a scanner covers both.
 - A reviewer's opening of a file is recorded. A seller opening their own file is not, as today.
+- A date is stored in clear and stays after the seller's key is destroyed, so an admin should not
+  ask for a personal date such as a date of birth. The admin form (PR 1.2) says so in its help.
 - A type can ask for more required files than the 10 per certificate allow, because the certificate
   takes one itself. Nothing stops an admin yet: FE item `certificate-required-files-over-limit`.
