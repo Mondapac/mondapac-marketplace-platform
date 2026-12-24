@@ -97,6 +97,8 @@ export class MemberListBody {
   searchCapped!: boolean;
   @ApiProperty({ description: 'The admin may not see customers, so buyers have no name' })
   buyerNamesHidden!: boolean;
+  @ApiProperty({ description: 'ISO 4217: what `minSpend` and `maxSpend` count in' })
+  currency!: string;
 }
 
 class MemberSourceBody {

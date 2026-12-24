@@ -141,6 +141,8 @@ export interface MemberListPage extends ListPage<MemberRow> {
   readonly searchCapped: boolean;
   /** The admin may not see customers, so buyers have no name and no search by name. */
   readonly buyerNamesHidden: boolean;
+  /** The Market's currency, of the spend filters (a page may have no row that names it). */
+  readonly currency: string;
 }
 
 export interface MemberSelector {
@@ -556,6 +558,7 @@ export async function listMembers(
     programs: programOptions(deps, market, programs, planCounts),
     searchCapped: searched.value.capped,
     buyerNamesHidden: names.hidden,
+    currency: deps.marketFacts.of(market).currency,
   });
 }
 

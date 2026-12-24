@@ -65,6 +65,7 @@ export class MembersHarness {
   directory: 'open' | 'denied' | 'unavailable' = 'open';
   readonly gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   readonly deps: MembersDependencies;
+  readonly currency: string;
   /** One whole unit of the Market's currency, in minor units. */
   readonly unit: number;
 
@@ -73,6 +74,7 @@ export class MembersHarness {
     this.members.isOn = (programId) =>
       this.builder.programs.find((p) => p.id === programId)?.status === 'on';
     const { defaultCurrency: currency } = markets.get(this.market.marketId);
+    this.currency = currency;
     this.unit = buyerClubPlans(currency)[2]!.draft.offers[0]!.price!.amountMinor / 99;
     const probe = (key: string) => ({
       execute: () => Promise.resolve({ ok: this.held.has(key) }),

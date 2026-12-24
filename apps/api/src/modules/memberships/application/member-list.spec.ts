@@ -61,6 +61,7 @@ describe.each([['AU'], ['ZZ']] as const)('the Members list in market %s', (code)
       total: 1,
       searchCapped: false,
       buyerNamesHidden: false,
+      currency: h.currency,
       items: [
         {
           rowId: `${h.programId()}:${ids.spender}`,
