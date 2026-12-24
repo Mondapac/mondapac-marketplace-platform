@@ -69,6 +69,19 @@ const views = [
   ['analytics-sales-money-only', 'money-only', [1440], 'page:sales'],
   ['analytics-sales-orders-only', 'orders-only', [1440], 'page:sales'],
   ['analytics-sales-range-refused', 'custom-bad', [390], 'page:sales'],
+  ['analytics-orders', 'full', [1440, 1280, 768, 390], 'page:orders'],
+  ['analytics-orders-failed', 'ops-failed', [1440], 'page:orders'],
+  ['analytics-orders-loading', 'loading', [1440], 'page:orders'],
+  ['analytics-orders-thin', 'thin', [1440], 'page:orders'],
+  ['analytics-orders-empty', 'empty', [1440], 'page:orders'],
+  ['analytics-sellers', 'full', [1440, 1280, 768, 390], 'page:sellers'],
+  ['analytics-sellers-failed', 'ops-failed', [1440], 'page:sellers'],
+  ['analytics-sellers-counts-failed', 'counts-failed', [1440], 'page:sellers'],
+  ['analytics-sellers-loading', 'loading', [1440], 'page:sellers'],
+  ['analytics-sellers-empty', 'empty', [1440], 'page:sellers'],
+  ['analytics-sellers-money-only', 'money-only', [1440], 'page:sellers'],
+  ['analytics-sellers-orders-only', 'orders-only', [1440], 'page:sellers'],
+  ['analytics-sellers-sellers-only', 'sellers-only', [1440], 'page:sellers'],
 ];
 // SHOTS_ONLY: a comma-separated list of view names to take (all when unset).
 const only = process.env.SHOTS_ONLY?.split(',');

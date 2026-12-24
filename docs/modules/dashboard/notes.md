@@ -557,7 +557,7 @@ without the keys. No new key: a tile shows with the key of its own figure.
 
 ## The Analytics section of the admin panel (analytics section, PR 2)
 
-`apps/admin/src/analytics/` holds the section; Sales is its first page.
+`apps/admin/src/analytics/` holds the section: Sales, then Orders and Sellers (PR 3).
 
 - `pages.ts` is the one list of the eight pages: icon, what opens each card, and `ready`. The menu,
   the palette and the page's own server check (`maySeeAnalyticsPage`) read it. A page opens when any
@@ -572,6 +572,16 @@ without the keys. No new key: a tile shows with the key of its own figure.
 - The cards are the dashboard's own, exported from `kpis.tsx` and `kpi-phase2.tsx`. New here: Refunded
   (more is worse) and Sales by category with a table (`sales.tsx`).
 - One minus sign: `kpiMoney`, `kpiMajor` and `kpiDelta` write U+2212, on the dashboard too.
+- Orders (PR 3, `orders.tsx`): Cancelled and Refunded are rates of what happened in the period over the
+  orders paid in it, each on its own day (`operations`: `cancelRateBp`; `refunds` ÷ `ordersPaid`, worked
+  out in the panel with the API's rules for a change). Orders by status counts the period's own orders
+  instead, so its counts can differ, and the definitions say so. That count has no fair comparison: the
+  newest orders had less time to be cancelled or refunded. Below 5 paid orders there is no rate.
+- Sellers (PR 3, `sellers.tsx`): GMV per seller is GMV ÷ sellers with orders, null with none, and needs
+  the keys of both. Approved sellers and Sellers by access state read the counts of `sellers/admin/list`
+  (`startSellerCounts`: both seller keys, no row leaves the panel's server). The four states leave out
+  sellers who still wait for a first decision, so the bar says "sellers with a decision", not all
+  accounts. A figure that does not follow the period says "Now".
 - Deploy the API before the panel. With an older API the table says the change is not available.
 
 ## Drill-down (dashboards v2, phase 2)

@@ -5,7 +5,10 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { AnalyticsFrame } from '../../src/analytics/analytics-frame.tsx';
+import { OrdersCards } from '../../src/analytics/orders.tsx';
+import type { AnalyticsPageId } from '../../src/analytics/pages.ts';
 import { SalesCards } from '../../src/analytics/sales.tsx';
+import { SellersCards, type SellerCountsSource } from '../../src/analytics/sellers.tsx';
 import { AdminDashboard } from '../../src/dashboard/dashboard.tsx';
 import { allowedOf } from '../../src/dashboard/kpi-types.ts';
 import { adminNav } from '../../src/nav.ts';
@@ -124,9 +127,9 @@ const operations = {
     deltas: {
       ordersPaid: ok,
       ordersCancelled: ok,
-      cancelRateBp: down,
+      cancelRateBp: { value: -30, direction: 'down' as const, state: 'ok' as const },
       ordersShipped: ok,
-      onTimeRateBp: ok,
+      onTimeRateBp: { value: 80, direction: 'up' as const, state: 'ok' as const },
       ordersDelivered: ok,
       refunds: down,
     },
@@ -451,7 +454,15 @@ const empty: AdminKpis = {
     kpis: {
       ...operations.kpis,
       sellersWithOrders: 0,
-      current: { ...ops(0), ordersShipped: 0, onTimeRateBp: null, ordersDelivered: 0, refunds: 0 },
+      current: {
+        ...ops(0),
+        ordersCancelled: 0,
+        cancelRateBp: null,
+        ordersShipped: 0,
+        onTimeRateBp: null,
+        ordersDelivered: 0,
+        refunds: 0,
+      },
       previous: ops(0),
       series: counts(N, 0, 0).map((r) => ({ ...r, ordersPaid: 0 })),
       previousSeries: counts(N, 0, 0).map((r) => ({ ...r, ordersPaid: 0 })),
@@ -473,6 +484,7 @@ const empty: AdminKpis = {
     },
   },
   ordersByStatus: status(0, { status: 'not-enough-data', paid: 0, minimum: 5 }),
+  ordersByState: { status: 'ok', kpis: { status: 'not-enough-data', paid: 0, minimum: 5 } },
   topSellers: { status: 'ok', kpis: { rows: [] } },
   topCategories: { status: 'ok', kpis: { rows: [] } },
 };
@@ -498,6 +510,27 @@ const sparse: AdminKpis = {
       })),
     },
   },
+};
+/** Four paid orders: too few for a rate or a split (Analytics > Orders). */
+const thin: AdminKpis = {
+  ...sparse,
+  operations: {
+    ...operations,
+    kpis: {
+      ...operations.kpis,
+      sellersWithOrders: 2,
+      current: {
+        ...ops(4),
+        ordersCancelled: 1,
+        cancelRateBp: 2500,
+        ordersShipped: 0,
+        onTimeRateBp: null,
+        ordersDelivered: 0,
+        refunds: 0,
+      },
+    },
+  },
+  ...phase2Thin,
 };
 const partial: AdminKpis = {
   ...base,
@@ -526,9 +559,11 @@ const picked =
           ? empty
           : scenario === 'sparse'
             ? sparse
-            : scenario === 'partial'
-              ? partial
-              : base;
+            : scenario === 'thin'
+              ? thin
+              : scenario === 'partial'
+                ? partial
+                : base;
 const kpis: KpiResult =
   selection.id === 'custom' &&
   validateRange({ from: selection.from, to: selection.to, today: '2026-11-23' }).length > 0
@@ -612,28 +647,42 @@ const EVERY_KEY = [
   'promotions.promotion.manage',
   'reviews.settings.view',
   'reporting.delivery-report.view',
+  'identity.seller-access.view',
 ];
 
-// Analytics pages (`?page=sales`), drawn inside the real panel shell: the menu takes its width from
+// Analytics pages (`?page=sales`, `orders`, `sellers`), drawn inside the real panel shell: the menu takes its width from
 // the cards. Scenarios beside the dashboard's: `failed` (sales failed), `cat-failed`, `loading`,
-// `money-only`, `orders-only` (what the API answers a session with one key).
-const analytics = new URLSearchParams(window.location.search).get('page');
+// `money-only`, `orders-only`, `sellers-only` (what the API answers a session with that key),
+// `counts-failed` (the counts of the sellers list), `ops-failed` (the order figures).
+const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
 const analyticsKeys =
   scenario === 'money-only'
     ? ['commission-payouts.settlement.view']
     : scenario === 'orders-only'
       ? ['ordering.order.view']
-      : EVERY_KEY;
+      : scenario === 'sellers-only'
+        ? ['sellers.seller.view']
+        : EVERY_KEY;
 const analyticsAnswer: Partial<AdminKpis> =
   scenario === 'failed'
     ? { finance: { status: 'error' }, topCategories: { status: 'error' } }
-    : scenario === 'cat-failed'
-      ? { topCategories: { status: 'error' } }
-      : scenario === 'money-only'
-        ? { operations: null, marketTarget: null }
-        : scenario === 'orders-only'
-          ? { finance: null, topCategories: null, marketTarget: null }
-          : {};
+    : scenario === 'ops-failed'
+      ? { operations: { status: 'error' } }
+      : scenario === 'sellers-only'
+        ? { operations: null, finance: null, topSellers: null }
+        : scenario === 'cat-failed'
+          ? { topCategories: { status: 'error' } }
+          : scenario === 'money-only'
+            ? { operations: null, marketTarget: null, health: null }
+            : scenario === 'orders-only'
+              ? {
+                  finance: null,
+                  topCategories: null,
+                  marketTarget: null,
+                  topSellers: null,
+                  health: null,
+                }
+              : {};
 const analyticsSource =
   scenario === 'loading'
     ? new Promise<KpiResult>(() => undefined)
@@ -686,20 +735,51 @@ const analyticsCards = {
   allowed: allowedOf(analyticsKeys),
   period: selection.id,
 };
+/** The counts of the sellers list, as the Sellers page reads them. */
+const sellerCounts: SellerCountsSource =
+  analyticsKeys !== EVERY_KEY || kpis.kind === 'invalid'
+    ? null
+    : scenario === 'loading'
+      ? new Promise<never>(() => undefined)
+      : scenario === 'counts-failed'
+        ? { kind: 'error' }
+        : {
+            kind: 'ok',
+            value: {
+              counts: {
+                awaitingReview: { onboarding: 7, identityChange: 2 },
+                incomplete: 13,
+                all: 340,
+              },
+              stateCounts: { approved: 291, changesNeeded: 14, notApproved: 6, suspended: 9 },
+            },
+          };
+const analyticsBody = () => {
+  if (analytics === 'orders') return <OrdersCards {...analyticsCards} />;
+  if (analytics === 'sellers') {
+    return (
+      <SellersCards
+        {...analyticsCards}
+        sellers={sellerCounts}
+        canOpenSellers={analyticsKeys.includes('sellers.seller.view')}
+      />
+    );
+  }
+  return (
+    <SalesCards {...analyticsCards} editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined} />
+  );
+};
 const analyticsView = (
   <PanelShell>
     <AnalyticsFrame
-      pageId="sales"
+      pageId={analytics ?? 'sales'}
       source={analyticsSource}
       selection={selection}
       today="2026-11-23"
       zone="Australia/Brisbane"
-      canExport={analyticsKeys === EVERY_KEY}
+      canExport={analytics === 'sales' && analyticsKeys === EVERY_KEY}
     >
-      <SalesCards
-        {...analyticsCards}
-        editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined}
-      />
+      {analyticsBody()}
     </AnalyticsFrame>
   </PanelShell>
 );

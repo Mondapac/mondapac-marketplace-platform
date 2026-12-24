@@ -48,6 +48,8 @@ export type KpiSectionName =
 export const KPI_ORDERS_PERMISSION = 'ordering.order.view';
 /** The key that opens the sellers pages the top-sellers card links to. */
 export const KPI_SELLERS_PERMISSION = 'sellers.seller.view';
+/** With the sellers key, opens the sellers' access state (approved, suspended and the rest). */
+export const SELLER_ACCESS_PERMISSION = 'identity.seller-access.view';
 export const KPI_MONEY_PERMISSION = 'commission-payouts.settlement.view';
 /** With the money key, opens the month against the Market's monthly revenue target. */
 export const KPI_TARGET_PERMISSION = 'settings.monthly-revenue-target.view';

@@ -5,6 +5,8 @@ export const HELP_REGISTRY: HelpRegistry = {
   pages: [
     { route: '/', slug: 'home' },
     { route: '/analytics/sales', slug: 'analytics-sales' },
+    { route: '/analytics/orders', slug: 'analytics-orders' },
+    { route: '/analytics/sellers', slug: 'analytics-sellers' },
     { route: '/work-queue', slug: 'work-queue' },
     { route: '/sellers', slug: 'sellers' },
     { route: '/sellers/[sellerId]', slug: 'sellers-sellerId' },

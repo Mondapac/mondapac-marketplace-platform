@@ -9,6 +9,7 @@ import {
   KPI_REVIEWS_PERMISSION,
   KPI_SELLERS_PERMISSION,
   KPI_TARGET_PERMISSION,
+  SELLER_ACCESS_PERMISSION,
 } from '../dashboard/kpi-types.ts';
 
 // The pages of the Analytics section: the one list the menu, the command palette and each page's
@@ -63,7 +64,7 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
     id: 'orders',
     icon: 'clipboard',
     cards: { orders },
-    ready: false,
+    ready: true,
   },
   {
     id: 'delivery-costs',
@@ -81,10 +82,10 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       'with-orders': orders,
       'gmv-per-seller': { allOf: [money, orders] },
       'top-sellers': money,
-      'access-state': { allOf: ['identity.seller-access.view', KPI_SELLERS_PERMISSION] },
+      'access-state': { allOf: [SELLER_ACCESS_PERMISSION, KPI_SELLERS_PERMISSION] },
       'at-risk': KPI_SELLERS_PERMISSION,
     },
-    ready: false,
+    ready: true,
   },
   {
     id: 'catalogue',
