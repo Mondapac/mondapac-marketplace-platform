@@ -193,6 +193,7 @@ The seller's side:
   validity counts from the issue date, which is then required; a self-declaration has none and counts
   from today. The same day of the last month still passes. When the store and its address are on
   different days, the stricter day counts.
+- The limits are checked when the seller submits, not again when a reviewer approves.
 - The activity is checked for a record that was never approved. Starting a draft is not refused.
 - The form options give each type its limits, the reminder days in force, and `eligibility`
   (`eligible`, `not-eligible`, `unknown` when the activities could not be read).
