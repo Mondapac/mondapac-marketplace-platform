@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import { lineLimit } from '../cart/cart.ts';
 import { unitKey } from '../cart/live-cart.ts';
@@ -35,7 +35,7 @@ export function AddControl({
   const plusRef = useRef<HTMLButtonElement>(null);
   const minusRef = useRef<HTMLButtonElement>(null);
   const refocus = useRef<'add' | 'step' | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (refocus.current === 'step') {
       const plus = plusRef.current;
       (plus !== null && !plus.disabled ? plus : minusRef.current)?.focus();

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { TAX_INVOICE_SHOWN } from '../storefront/features.ts';
@@ -103,7 +103,7 @@ export function OrderDetails({
   const cancelButton = useRef<HTMLButtonElement>(null);
   const wasAsking = useRef(false);
   // "Keep order" gives focus back to Cancel order.
-  useEffect(() => {
+  useLayoutEffect(() => {
     // After "Yes, cancel order" the button is gone: focus goes to the order's heading.
     if (wasAsking.current && !asking)
       (cancelButton.current ?? document.getElementById('order-title'))?.focus();

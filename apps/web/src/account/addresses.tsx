@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import type {
   AreaCheckSource,
@@ -97,14 +97,14 @@ export function AccountAddresses({ finder }: { readonly finder?: AddressFinder }
   };
   // After the delete question closes, focus goes to this control (by id) instead of the page.
   const [focusTo, setFocusTo] = useState<string | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!focusTo) return;
     document.getElementById(focusTo)?.focus({ preventScroll: true });
     setFocusTo(null);
   }, [focusTo]);
   const addButton = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (editing === null && back.current) addButton.current?.focus({ preventScroll: true });
     back.current = editing !== null;
   }, [editing]);
@@ -269,12 +269,12 @@ function AddressForm({
   const tried = tries > 0;
   const form = useRef<HTMLFormElement>(null);
   // A refused save takes the keyboard to the first field to fix.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (tries > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [tries]);
   // Opened from Deliver to: the buyer arrives on a new page, so focus goes to the first field
   // left to fill (the name), not the page top.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!prefill) return;
     const empty = [...(form.current?.querySelectorAll<HTMLInputElement>('input') ?? [])].find(
       (field) => !field.readOnly && field.value === '',

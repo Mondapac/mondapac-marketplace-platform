@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useId, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { intlLocale } from '../i18n/locale.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useSupportEmail } from '../shell/support-email.tsx';
@@ -118,7 +118,7 @@ export function PendingNotice({
   const box = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'retry' | 'failed' | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusOnShow) box.current?.focus();
   }, [focusOnShow]);
   if (!request) return null;
@@ -188,7 +188,7 @@ export function DeletionEntry({ deletion }: { readonly deletion: Deletion }) {
   const t = useTranslations('account.delete');
   const cancelledBox = useRef<HTMLDivElement>(null);
   // After Cancel the button is gone: focus goes to the cancelled notice, so the place is kept.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (deletion.cancelled) cancelledBox.current?.focus();
   }, [deletion.cancelled]);
   const supportEmail = useSupportEmail();
@@ -251,10 +251,10 @@ export function AccountDeleteScreen() {
   useEffect(() => {
     if (leaves) router.replace('/account/settings');
   }, [leaves, router]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (cancelled) cancelledScreen.current?.focus();
   }, [cancelled]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (blockers !== null) blocked.current?.focus();
   }, [blockers]);
 

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatInstantDay } from '../format/instant.ts';
 import { SellerLogo } from '../product/seller-logo.tsx';
 import { useStore } from '../shell/store-context.tsx';
@@ -91,7 +91,7 @@ export function MyStores() {
     setMoreFailed(outcome !== 'ok');
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (refocus === null) return;
     const lost = document.activeElement === null || document.activeElement === document.body;
     if (lost) {

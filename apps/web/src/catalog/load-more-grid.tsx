@@ -2,7 +2,14 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { ProductCard } from '../home/product-card.tsx';
 import type { ShelfCard } from '../storefront/types.ts';
 import { loadMoreProducts, type LoadMoreRequest } from './load-more.ts';
@@ -92,7 +99,7 @@ export function LoadMoreGrid({
 
   // After a click's append, focus goes to the first new product so keyboard and screen reader
   // users continue from there; an automatic load leaves focus where it is.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const index = focusAt.current;
     if (index === null) return;
     focusAt.current = null;

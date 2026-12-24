@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { cartKey, viewCart, type CartView, type DeliveryChoice } from '../cart/cart.ts';
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
@@ -216,7 +216,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
 
   // Signed in from the Log in step: the address section takes the focus (the form is gone).
   const wasGuest = useRef(customer === null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (customer === null || !wasGuest.current) return;
     wasGuest.current = false;
     document.querySelector<HTMLElement>('#checkout-address h2')?.focus();
