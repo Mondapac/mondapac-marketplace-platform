@@ -889,6 +889,7 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
+  { "name": "marketing.view-link-counting", "rule": "anonymous" },
   { "name": "memberships.count-club-order", "rule": "system" },
   { "name": "memberships.evaluate-buyer", "rule": "system" },
   { "name": "memberships.forget-club-buyer", "rule": "system" },

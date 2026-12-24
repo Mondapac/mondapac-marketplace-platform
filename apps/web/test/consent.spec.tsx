@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -376,7 +376,7 @@ describe('campaign links in the cookie choice (owner decision 24 Dec 2026)', () 
   ])('%s decides about the link the buyer came by', async (name, value, remembered) => {
     window.history.replaceState(null, '', '/offers?cl=eid-bread');
     withIntl(<ConsentBar initial={null} campaignsAvailable />);
-    expect(window.location.search).toBe('');
+    await waitFor(() => expect(window.location.search).toBe(''));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name }));
       await Promise.resolve();

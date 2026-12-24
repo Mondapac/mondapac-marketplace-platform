@@ -119,23 +119,38 @@ describe('opening /go/<slug>', () => {
 });
 
 describe('the link of a buyer who has not chosen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
   afterEach(() => {
+    vi.useRealTimers();
     forgetPendingLink();
     window.history.replaceState(null, '', '/');
   });
 
-  it('moves from the address to the memory of the page', () => {
-    window.history.replaceState(null, '', '/offers?sort=price&cl=eid-bread#top');
+  it('is known at once and leaves the address in a way the router notices', () => {
+    window.history.replaceState({ __NA: true }, '', '/offers?sort=price&cl=eid-bread#top');
     takePendingLink();
     expect(pendingLink()).toBe('eid-bread');
-    expect(window.location.href).toMatch(/\/offers\?sort=price#top$/);
-    takePendingLink();
+    const replaced = vi.spyOn(window.history, 'replaceState');
+    vi.runAllTimers();
+    // Next.js ignores a change that carries its own state (`__NA`) and would put `cl` back.
+    expect(replaced.mock.calls).toEqual([[null, '', '/offers?sort=price#top']]);
+    expect(takePendingLink()).toBeUndefined();
     expect(pendingLink()).toBe('eid-bread');
+  });
+
+  it('changes no address after the effect was undone', () => {
+    window.history.replaceState(null, '', '/offers?cl=eid-bread');
+    takePendingLink()?.();
+    vi.runAllTimers();
+    expect(window.location.search).toBe('?cl=eid-bread');
   });
 
   it('is dropped when it is no link', () => {
     window.history.replaceState(null, '', '/offers?cl=%3Cb%3E');
     takePendingLink();
+    vi.runAllTimers();
     expect(pendingLink()).toBeNull();
     expect(window.location.search).toBe('');
   });

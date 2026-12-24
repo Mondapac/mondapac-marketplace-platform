@@ -97,7 +97,7 @@ refuses or pays anything, and no partner is paid automatically.
   prefetch, a bot or a browser without these headers does not). What is kept of the buyer depends on
   their cookie choice: agreed, the cookie `sf-campaign` for 7 days (HttpOnly, the last link wins);
   not asked yet, nothing is stored and the link travels as `?cl=`, which the page takes out of the
-  address into its memory until the bar is answered; refused, or Global Privacy Control, nothing.
+  address into its memory until the bar is answered (it is never reported to Google Analytics); refused, or Global Privacy Control, nothing.
 - **The question**: `sf-consent` gains a third part (`.c1` or `.c0`). The site reads
   `GET marketing/campaign-links/counting` and asks only where it is true; there a buyer who chose
   before is asked once more. Refusing later removes `sf-campaign`.

@@ -35,16 +35,21 @@ export const CAMPAIGN_COOKIE_OPTIONS = {
 let pending: string | null = null;
 
 /**
- * Takes the link out of the address (so it is not shared or bookmarked with it) into the page's
- * memory. Browser only.
+ * Takes the link out of the address (so it is not shared, bookmarked or reported with it) into the
+ * page's memory. An effect: the answer undoes what still waits. The link is read at once; the
+ * address changes a moment later and without Next.js's own history state, because only then does the
+ * router learn of it: otherwise it puts the parameter back after the next server action.
  */
-export function takePendingLink(): void {
-  const url = new URL(window.location.href);
-  const slug = url.searchParams.get(PENDING_LINK_PARAM);
-  if (slug === null) return;
+export function takePendingLink(): (() => void) | undefined {
+  const slug = new URL(window.location.href).searchParams.get(PENDING_LINK_PARAM);
+  if (slug === null) return undefined;
   if (isLinkSlug(slug)) pending = slug;
-  url.searchParams.delete(PENDING_LINK_PARAM);
-  window.history.replaceState(window.history.state, '', url);
+  const timer = setTimeout(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete(PENDING_LINK_PARAM);
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }, 0);
+  return () => clearTimeout(timer);
 }
 
 export const pendingLink = (): string | null => pending;
