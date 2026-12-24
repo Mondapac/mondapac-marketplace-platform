@@ -11,6 +11,8 @@ import {
   DELIVERY_REPORT_READER,
   type DeliveryReportReader,
 } from '../application/ports/delivery-report.reader';
+import { NET_REVENUE_READER, type NetRevenueReader } from '../application/ports/net-revenue.reader';
+import { PrismaNetRevenueReader } from './prisma-net-revenue.reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report.reader';
 import {
   CAPTURED_PAYMENTS_READER,
@@ -208,6 +210,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
       new PrismaSellerOrderNoteRepository(prisma),
   },
   // Dashboards upgrade phase 3: which seller orders and refunds changed, for reporting.
+  {
+    provide: NET_REVENUE_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): NetRevenueReader => new PrismaNetRevenueReader(prisma),
+  },
   {
     provide: DELIVERY_REPORT_READER,
     inject: [PrismaService],

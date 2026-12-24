@@ -272,6 +272,8 @@ import {
   DELIVERY_REPORT_READER,
   type DeliveryReportReader,
 } from './application/ports/delivery-report.reader';
+import { NET_REVENUE_READER, type NetRevenueReader } from './application/ports/net-revenue.reader';
+import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
 import { DeliveryReportFactsQuery } from './application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
 import type { ReportingChangesDependencies } from './application/reporting-changes';
@@ -1428,6 +1430,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ) => new type(gate, { unitOfWork, deliveries }),
       }),
     ),
+    // Net revenue: what reporting reads of a paid order (ids and money, rule `system`).
+    {
+      provide: OrderNetRevenueFactsQuery,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, NET_REVENUE_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ReportingChangesDependencies['unitOfWork'],
+        netRevenue: NetRevenueReader,
+      ) => new OrderNetRevenueFactsQuery(gate, { unitOfWork, netRevenue }),
+    },
     ...[DeliveryRowLabelsQuery, DeliveriesMatchingQuery].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER, ORDER_LABELS],
@@ -1451,6 +1463,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveryRowLabelsQuery,
         DeliveriesMatchingQuery,
         DeliveriesOverCostCapQuery,
+        OrderNetRevenueFactsQuery,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1463,6 +1476,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         rowLabels: DeliveryRowLabelsQuery,
         matches: DeliveriesMatchingQuery,
         overCap: DeliveriesOverCostCapQuery,
+        netRevenue: OrderNetRevenueFactsQuery,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1475,6 +1489,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           rowLabels,
           matches,
           overCap,
+          netRevenue,
         ),
     },
     {

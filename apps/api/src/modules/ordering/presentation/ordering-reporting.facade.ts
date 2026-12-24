@@ -4,6 +4,7 @@ import type { DeliveriesMatchingQuery } from '../application/use-cases/deliverie
 import type { DeliveriesOverCostCapQuery } from '../application/use-cases/deliveries-over-cost-cap.use-case';
 import type { DeliveryRowLabelsQuery } from '../application/use-cases/delivery-row-labels.use-case';
 import type { DeliveryReportFactsQuery } from '../application/use-cases/delivery-report-facts.use-case';
+import type { OrderNetRevenueFactsQuery } from '../application/use-cases/order-net-revenue-facts.use-case';
 import type { RefundReportFactsQuery } from '../application/use-cases/refund-report-facts.use-case';
 import type { RefundsSucceededQuery } from '../application/use-cases/refunds-succeeded.use-case';
 import type { SellerOrdersChangedQuery } from '../application/use-cases/seller-orders-changed.use-case';
@@ -29,6 +30,7 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     private readonly rowLabels: DeliveryRowLabelsQuery,
     private readonly matches: DeliveriesMatchingQuery,
     private readonly overCap: DeliveriesOverCostCapQuery,
+    private readonly netRevenue: OrderNetRevenueFactsQuery,
   ) {}
 
   sellerOrderReportFacts(
@@ -50,6 +52,13 @@ export class OrderingReportingFacadeImplementation implements OrderingReportingF
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ) {
     return this.deliveries.execute(context, request);
+  }
+
+  orderNetRevenueFacts(
+    context: CallContext,
+    request: { readonly orderIds: readonly Id<'Order'>[] },
+  ) {
+    return this.netRevenue.execute(context, request);
   }
 
   sellerOrderReferences(

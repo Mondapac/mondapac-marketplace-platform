@@ -9,7 +9,9 @@ export const MAX_LEDGER_REPORT_PAGE = 500;
 /**
  * The ledger kinds reporting reads (dashboards v2, phase 1): the platform's commission and what a
  * refund gave back of it, and the cashback a seller funds and what a refund returned of it. The
- * sale and dispute kinds are not read; the shipping kinds only as {@link DeliveryCredit}.
+ * sale kind is not read; the shipping kinds only as {@link DeliveryCredit}, and `refund-sale` and
+ * the dispute kinds only as {@link LedgerNetRevenueEntry}. Reporting's readiness check and nightly
+ * match compare exactly this list, so a kind is not added here.
  */
 export const LEDGER_REPORT_KINDS = [
   'commission',
@@ -54,6 +56,32 @@ export interface DeliveryCredit {
   readonly currency: string;
 }
 
+/** The kinds Mondapac's net revenue needs besides {@link LEDGER_REPORT_KINDS} (PR 1.1). */
+export const LEDGER_NET_REVENUE_KINDS = [
+  'refund-sale',
+  'dispute-debit',
+  'dispute-reinstate',
+] as const;
+export type LedgerNetRevenueKind = (typeof LEDGER_NET_REVENUE_KINDS)[number];
+
+/**
+ * One row that took goods money back from a seller, or gave it back (net revenue, PR 1.1): what a
+ * refund the seller bears reversed of a line (`refund-sale`), what the seller repaid of a lost
+ * dispute (`dispute-debit`) and what was returned of that (`dispute-reinstate`). `amount` is never
+ * negative, the kind gives the direction. A `refund-sale` is on the line's price as set: without
+ * the tax where the Market's prices exclude it.
+ */
+export interface LedgerNetRevenueEntry {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly kind: LedgerNetRevenueKind;
+  /** The order line of a `refund-sale`; null for the dispute kinds. */
+  readonly orderLineId: Id<'OrderLine'> | null;
+  /** The refund of a `refund-sale`, the dispute of the dispute kinds. */
+  readonly sourceId: Id<'Refund'> | Id<'Dispute'>;
+  readonly amount: bigint;
+  readonly currency: string;
+}
+
 /** A half-open window `[from, to)` of record time; `from` null means from the first row. */
 export interface LedgerReportWindow {
   readonly from: Temporal.Instant | null;
@@ -91,6 +119,17 @@ export interface CommissionPayoutsReportingFacade {
     context: CallContext,
     request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
   ): Promise<Result<readonly DeliveryCredit[], LedgerReportFailure>>;
+
+  /**
+   * The rows of {@link LEDGER_NET_REVENUE_KINDS} of each requested seller order (1 to
+   * {@link MAX_LEDGER_REPORT_SELLER_ORDERS}), by seller order id. One without such a row, or of
+   * another Market, has none; whether its sale and refunds were recorded at all is ordering's to
+   * say, and is read first.
+   */
+  ledgerNetRevenueEntries(
+    context: CallContext,
+    request: { readonly sellerOrderIds: readonly Id<'SellerOrder'>[] },
+  ): Promise<Result<readonly LedgerNetRevenueEntry[], LedgerReportFailure>>;
 
   /**
    * The rows of {@link LEDGER_REPORT_KINDS} recorded in the window, by entry id after `after`, at
