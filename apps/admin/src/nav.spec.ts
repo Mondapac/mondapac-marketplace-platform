@@ -134,6 +134,7 @@ describe('admin nav: Catalogue', () => {
       'review-queue',
       'offer-reviews',
       'diet-reviews',
+      'analytics-catalogue',
       'products',
     ]);
     const item = adminNav.items.find((entry) => entry.id === 'products');
@@ -230,6 +231,8 @@ describe('admin nav: daily work only', () => {
       'system-requests',
       'analytics-sales',
       'analytics-delivery-costs',
+      'analytics-catalogue',
+      'analytics-customers',
       'analytics-marketing',
       'analytics-finance',
       'orders',

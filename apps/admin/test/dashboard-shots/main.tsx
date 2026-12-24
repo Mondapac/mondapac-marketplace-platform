@@ -5,7 +5,9 @@ import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { AnalyticsFrame } from '../../src/analytics/analytics-frame.tsx';
+import { CERTIFICATES_PERMISSION, CatalogueCards } from '../../src/analytics/catalogue.tsx';
 import { CostsToCheckNote } from '../../src/analytics/costs-to-check.tsx';
+import { CustomersCards } from '../../src/analytics/customers.tsx';
 import { FinanceCards } from '../../src/analytics/finance.tsx';
 import { MarketingCards } from '../../src/analytics/marketing.tsx';
 import type { AnalyticsPageId } from '../../src/analytics/pages.ts';
@@ -396,7 +398,7 @@ const lastRow: Partial<AdminKpis> = {
       reviews: 148,
       reviewsChange: ok,
       averageTimes100: 433,
-      averageChangeTimes100: ok,
+      averageChangeTimes100: { value: 12, direction: 'up', state: 'ok' },
       histogram: [5, 7, 14, 34, 88],
       lowStarShareBp: 811,
       lowStarShareChange: down,
@@ -622,22 +624,22 @@ const EVERY_KEY = [
   'reporting.delivery-report.view',
 ];
 
-// Analytics pages (`?page=sales`, `finance`, `marketing`), drawn inside the real panel shell: the menu takes its width from
-// the cards. Scenarios beside the dashboard's: `failed` (sales failed), `cat-failed`, `loading`,
-// `money-only`, `orders-only` (what the API answers a session with one key). Finance also has
-// `net-complete`, `net-not-ready`, `net-failed`, `holds-failed` and `disputes-only`; Marketing
-// `p2-thin` and `p2-failed`.
+// Analytics pages (`?page=sales`, `catalogue`, `customers`, `finance`, `marketing`), drawn inside the
+// real panel shell: the menu takes its width from the cards. Scenarios beside the dashboard's:
+// `failed` (sales failed), `cat-failed`, `loading`, `one-failed` (one count, one card), and what the
+// API answers a session with only some keys (`SOME_KEYS`). Finance also has `net-complete`,
+// `net-not-ready`, `net-failed` and `holds-failed`; Marketing `p2-thin` and `p2-failed`.
 const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
-const analyticsKeys =
-  scenario === 'money-only'
-    ? ['commission-payouts.settlement.view']
-    : scenario === 'orders-only'
-      ? ['ordering.order.view']
-      : scenario === 'disputes-only'
-        ? ['ordering.order.view', 'commission-payouts.dispute.view']
-        : scenario === 'dc-report-only'
-          ? ['reporting.delivery-report.view']
-          : EVERY_KEY;
+const SOME_KEYS: Readonly<Record<string, readonly string[]>> = {
+  'money-only': ['commission-payouts.settlement.view'],
+  'orders-only': ['ordering.order.view'],
+  'products-only': ['catalog.product.view'],
+  'certificates-only': [CERTIFICATES_PERMISSION],
+  'reviews-only': ['reviews.settings.view'],
+  'disputes-only': ['ordering.order.view', 'commission-payouts.dispute.view'],
+  'dc-report-only': ['reporting.delivery-report.view'],
+};
+const analyticsKeys = SOME_KEYS[scenario] ?? EVERY_KEY;
 // Finance: today the API has a source for the commission only.
 const NO_PART = { status: 'not-available' as const, reason: 'not-reported' as const };
 const COMMISSION = { status: 'available' as const, amount: aud(1_780_000) };
@@ -721,7 +723,7 @@ const financeAnswer = (): Partial<AdminKpis> => {
   }
   return shown;
 };
-const salesAnswer: Partial<AdminKpis> =
+const cardsAnswer: Partial<AdminKpis> =
   scenario === 'failed'
     ? { finance: { status: 'error' }, topCategories: { status: 'error' } }
     : scenario === 'cat-failed'
@@ -729,9 +731,25 @@ const salesAnswer: Partial<AdminKpis> =
       : scenario === 'money-only'
         ? { operations: null, marketTarget: null }
         : scenario === 'orders-only'
-          ? { finance: null, topCategories: null, marketTarget: null }
-          : {};
-const analyticsAnswer = analytics === 'finance' ? financeAnswer() : salesAnswer;
+          ? { finance: null, topCategories: null, marketTarget: null, reviews: null }
+          : scenario === 'products-only'
+            ? { health: { ...health, certificatesExpiring: null } }
+            : scenario === 'certificates-only'
+              ? {
+                  health: { ...health, listings: null, uncertifiedListings: null },
+                  zeroResultSearches: null,
+                }
+              : scenario === 'reviews-only'
+                ? { shoppingFunnel: null, abandonedCarts: null }
+                : scenario === 'one-failed'
+                  ? {
+                      health: { ...health, listings: { status: 'error' } },
+                      abandonedCarts: { status: 'error' },
+                    }
+                  : scenario === 'p2-thin'
+                    ? { reviews: { status: 'ok', kpis: { status: 'not-enough-data', minimum: 5 } } }
+                    : {};
+const analyticsAnswer = analytics === 'finance' ? financeAnswer() : cardsAnswer;
 const analyticsSource =
   scenario === 'loading'
     ? new Promise<KpiResult>(() => undefined)
@@ -783,6 +801,20 @@ const analyticsCards = {
   source: analyticsSource,
   allowed: allowedOf(analyticsKeys),
   period: selection.id,
+};
+const analyticsPageCards: Partial<Record<AnalyticsPageId, ReactNode>> = {
+  sales: (
+    <SalesCards {...analyticsCards} editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined} />
+  ),
+  catalogue: (
+    <CatalogueCards
+      {...analyticsCards}
+      mayCertificates={analyticsKeys.includes(CERTIFICATES_PERMISSION)}
+    />
+  ),
+  customers: <CustomersCards {...analyticsCards} />,
+  finance: <FinanceCards {...analyticsCards} />,
+  marketing: <MarketingCards {...analyticsCards} />,
 };
 // Delivery costs: `?s=` full, `dc-none` (nothing to check), `dc-check-failed`, `dc-report-only` (the
 // report key alone), `loading`, `failed`, `empty`, `custom-bad`.
@@ -838,16 +870,7 @@ const kpiPageView = (
       zone="Australia/Brisbane"
       canExport={analytics === 'sales' && analyticsKeys === EVERY_KEY}
     >
-      {analytics === 'finance' ? (
-        <FinanceCards {...analyticsCards} />
-      ) : analytics === 'marketing' ? (
-        <MarketingCards {...analyticsCards} />
-      ) : (
-        <SalesCards
-          {...analyticsCards}
-          editToken={analyticsKeys === EVERY_KEY ? 'shots' : undefined}
-        />
-      )}
+      {analyticsPageCards[analytics ?? 'sales']}
     </AnalyticsFrame>
   </PanelShell>
 );

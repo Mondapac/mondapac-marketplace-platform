@@ -94,13 +94,13 @@ export const ANALYTICS_PAGES: readonly AnalyticsPage[] = [
       searches: KPI_CATALOG_PERMISSION,
       'certificates-expiring': 'certification.seller-certificate.view',
     },
-    ready: false,
+    ready: true,
   },
   {
     id: 'customers',
     icon: 'users',
     cards: { funnel: orders, 'abandoned-carts': orders, reviews: KPI_REVIEWS_PERMISSION },
-    ready: false,
+    ready: true,
   },
   {
     id: 'marketing',
