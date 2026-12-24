@@ -224,7 +224,6 @@ const PAGES: Readonly<Record<string, { promotion: PromotionDetail; tab?: string 
   },
 };
 
-const { displayStatus: _status, seller: _seller, ...common } = base;
 const reviewed = (
   n: number,
   name: string,
@@ -241,7 +240,7 @@ const reviewed = (
     rejection: null,
   },
   promotion: {
-    ...common,
+    ...base,
     id: id(n),
     type: 'SELLER_SALE',
     name,

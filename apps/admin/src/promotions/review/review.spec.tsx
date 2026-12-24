@@ -119,9 +119,8 @@ const detailOf = (row: ReviewRow, patch: Partial<ReviewDetail> = {}): ReviewDeta
 });
 
 type Answer = Awaited<ReturnType<typeof callApi>>;
-const ok = (body: unknown): Answer => ({ ok: true, status: 200, body }) as Answer;
-const no = (status: number, code: string): Answer =>
-  ({ ok: false, failure: { status, code } }) as Answer;
+const ok = (body: unknown): Answer => ({ ok: true, status: 200, body });
+const no = (status: number, code: string): Answer => ({ ok: false, failure: { status, code } });
 
 let command: (method: string, path: string, body: unknown) => Answer;
 let details: ReadonlyMap<string, ReviewDetail>;
@@ -197,7 +196,7 @@ const openPanel = async (name: string) => {
   await within(panel).findByText('Rule');
   return within(panel);
 };
-const reject = async (panel: ReturnType<typeof within>) => {
+const reject = async (panel: Pick<typeof screen, 'getByRole'>) => {
   fireEvent.click(panel.getByRole('button', { name: 'Reject…' }));
   return within(await screen.findByRole('dialog', { name: 'Reject “Honey 20% off”?' }));
 };
@@ -401,11 +400,10 @@ describe('the ways in from Marketing › Promotions', () => {
   });
 
   const page = (patch: Partial<PromotionDetail>) => {
-    const { updatedAt: _version, ...rest } = HONEY.promotion;
     wrap(
       <PromotionPage
         initial={{
-          ...rest,
+          ...HONEY.promotion,
           displayStatus: 'PENDING_APPROVAL',
           seller: KURABY,
           openReviewId: null,

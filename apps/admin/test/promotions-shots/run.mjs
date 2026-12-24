@@ -68,7 +68,10 @@ async function reject(page) {
   await page.getByRole('button', { name: 'Reject promotion' }).click();
 }
 async function bulk(page) {
-  await page.getByRole('checkbox', { name: /Organic honey/ }).first().click();
+  await page
+    .getByRole('checkbox', { name: /Organic honey/ })
+    .first()
+    .click();
   await page.getByRole('button', { name: 'Bulk action' }).click();
   await page.getByRole('menuitem', { name: 'Approve…' }).click();
 }
