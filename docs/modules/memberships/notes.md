@@ -157,6 +157,11 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   every reader answers "no plan". Levels and grants run on. Pausing needs no code, resuming does.
 - **The export** spends a code of `memberships.member.export` and is audited with the row count.
   Reasons are on the rows, never in the audit log.
+- **The page** (Memberships › Members, `apps/admin/src/memberships/members`): a tile per level and way
+  in filters the list; a bulk change shows its preview before it is sent, and Bulk changes lists the
+  newest ones with their Undo. The Club card on the customer page (Overview) reads the same member.
+  "Until" is the last day a plan holds, on the program's clock: the API answers the first instant
+  after it. The file always adds the email, the pause and the member id to the columns shown.
 
 ## Plan builder admin pages (build PR 0.3)
 
@@ -236,8 +241,6 @@ Counts from the first real order, whether or not the club is on. The condition e
 
 ## Deferred
 
-- FE-20261207-membership-plan-members-super-list: the members as a super list (its API is here, the
-  page is the second half of build PR 1.2).
 - FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
 - FE-20261224-memberships-plan-rank-and-retire: rank, default and retire.
 - FE-20261224-memberships-pass-refund-window: a refund window for a pass.

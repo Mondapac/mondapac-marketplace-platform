@@ -1309,6 +1309,49 @@ describe('relay allowlist for seller decisions', () => {
     expect(fetcher.mock.calls.length).toBe(calls);
   });
 
+  it('relays the Members list and what an admin does to a member, and nothing next to it', async () => {
+    const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
+    const base = 'memberships/admin/members';
+    const send = (method: string, path: string, query = '') =>
+      relay(
+        config,
+        new Request(`http://admin.localhost:3002/api/${base}${path}${query}`, {
+          method,
+          headers: sameOrigin,
+        }),
+        `${base}${path}`.split('/'),
+        fetcher,
+      );
+    for (const [method, path] of [
+      ['GET', ''],
+      ['GET', `/${ID}`],
+      ['GET', '/bulk-moves'],
+      ['POST', '/export'],
+      ['POST', '/bulk-move/preview'],
+      ['POST', '/bulk-move'],
+      ['POST', `/${ID}/grant`],
+      ['POST', `/${ID}/pause`],
+      ['POST', `/bulk-moves/${ID}/undo`],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(200);
+    }
+    await send('GET', '', '?view=given&planId=not-an-id&minSpend=2500&sort=name&other=1');
+    await send('GET', `/${ID}`, '?audience=buyer&view=all');
+    const queries = fetcher.mock.calls.slice(-2).map(([url]) => new URL(url as string).search);
+    expect(queries).toEqual(['?view=given&minSpend=2500', '?audience=buyer']);
+    const calls = fetcher.mock.calls.length;
+    for (const [method, path] of [
+      ['GET', '/not-a-uuid'],
+      ['DELETE', `/${ID}`],
+      ['POST', ''],
+      ['GET', '/export'],
+      ['POST', '/bulk-moves/not-a-uuid/undo'],
+    ] as const) {
+      expect((await send(method, path)).status, `${method} ${path}`).toBe(404);
+    }
+    expect(fetcher.mock.calls).toHaveLength(calls);
+  });
+
   it('relays the plan builder on its exact methods, and no publish or program switch', async () => {
     const fetcher = vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 })));
     const send = (method: string, path: string) =>

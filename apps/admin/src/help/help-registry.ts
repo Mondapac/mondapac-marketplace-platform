@@ -44,6 +44,7 @@ export const HELP_REGISTRY: HelpRegistry = {
       slug: 'memberships-programs-programId-plans-planId',
     },
     { route: '/memberships/plans', slug: 'memberships-plans' },
+    { route: '/memberships/members', slug: 'memberships-members' },
     { route: '/memberships/library', slug: 'memberships-library' },
     { route: '/payouts', slug: 'payouts' },
     { route: '/payouts/[payoutId]', slug: 'payouts-payoutId' },
