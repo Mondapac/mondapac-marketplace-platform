@@ -540,10 +540,12 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(await refunded()).toBe(0n);
     await refund(part, 'succeeded', 0, '100');
     expect(await refunded()).toBe(100n);
+    await refund(part, 'succeeded', 0, '25');
+    expect(await refunded()).toBe(125n);
     await refund(part, 'failed', 0, '50');
-    expect(await refunded()).toBe(100n);
+    expect(await refunded()).toBe(125n);
     await refund(part, 'pending', 0, '50');
-    expect(await refunded()).toBe(100n);
+    expect(await refunded()).toBe(125n);
 
     await refund(whole, 'succeeded', 3, String(fullPrice));
     const [fact] = await factsOf([whole.sellerOrderId]);

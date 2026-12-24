@@ -147,7 +147,10 @@ export interface DeliveryReportFacts {
     readonly amount: bigint;
     readonly margin: bigint;
   } | null;
-  /** The delivery price before its discount. */
+  /**
+   * What the buyer paid for delivery plus `discount`. Where tax comes on top of the price, its tax
+   * is the one after the discount, so only `price - discount` is exact.
+   */
   readonly price: bigint;
   /** What promotions took off the delivery price (free delivery), always platform funded. */
   readonly discount: bigint;
