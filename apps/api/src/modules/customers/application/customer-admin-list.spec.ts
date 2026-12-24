@@ -42,6 +42,8 @@ import { SavedFilterShareCheck } from './use-cases/saved-filter-share-check.use-
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const NOW = Temporal.Instant.from('2026-11-15T12:00:00Z');
+/** The wallet's currency in each Market fixture. */
+const CURRENCY = { AU: 'AUD', ZZ: 'JPY' } as const;
 const VIEW = 'customers.customers.view';
 const EXPORT = 'customers.customers.export';
 const SHARE = 'customers.saved-filter.share';
@@ -152,7 +154,7 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
         );
       },
     };
-    const standing = new FakeStandingPeers();
+    const standing = new FakeStandingPeers(CURRENCY[code]);
     const listDeps: CustomerListDependencies = {
       unitOfWork,
       listReader,
@@ -841,7 +843,7 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
       const t = standingSeeded();
       const view = await page(t);
       expect(view.club).toEqual({ state: 'shown', programs: t.standing.programs });
-      expect(view.credit).toEqual({ state: 'shown', currency: 'AUD' });
+      expect(view.credit).toEqual({ state: 'shown', currency: CURRENCY[code] });
       expect(standingOfRow(view, 'bilal')).toEqual({
         clubs: [{ programId: CLUB, plan: { id: GOLD, name: 'Gold' }, paused: false }],
         creditMinor: '1250',
@@ -950,7 +952,7 @@ describe.each(['AU', 'ZZ'] as const)('admin customers super list in market %s', 
       const file = await t.export.execute(t.as(person(both)), { columns: ['club', 'credit'] });
       if (!file.ok) throw new Error(file.error.code);
       expect((await textOf(file.value.chunks)).split('\r\n').slice(0, 5)).toEqual([
-        '\uFEFFEmail,Club level,"Wallet balance (AUD, minor units)"',
+        `\uFEFFEmail,Club level,"Wallet balance (${CURRENCY[code]}, minor units)"`,
         'amina@example.test,Not in the club,0',
         'bilal@example.test,Gold,1250',
         'carim@example.test,Paused,0',

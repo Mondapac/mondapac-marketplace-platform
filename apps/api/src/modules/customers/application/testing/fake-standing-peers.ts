@@ -4,6 +4,9 @@ import type { CustomerStandingPeers } from '../ports/customer-standing-peers';
 
 /** memberships and wallet as the Customers list asks them, in memory and by Market. */
 export class FakeStandingPeers implements CustomerStandingPeers {
+  /** `currency`: the wallet's, of the Market under test. */
+  constructor(readonly currency: string) {}
+
   /** A refusal of each owner, or null while it answers. */
   readonly refuse = { club: null as string | null, credit: null as string | null };
   /** Set: the owner throws instead of answering. */
@@ -17,7 +20,6 @@ export class FakeStandingPeers implements CustomerStandingPeers {
   /** By `market:account`. */
   readonly plans = new Map<string, { programId: string; planId: string | null; paused: boolean }>();
   readonly credits = new Map<string, bigint>();
-  currency = 'AUD';
   /** The owners say that more accounts match a filter than they may name. */
   more = false;
   /** How many customers each read named. */

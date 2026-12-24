@@ -185,7 +185,7 @@ describe.each(['AU', 'ZZ'] as const)('customers management in market %s', (code)
           ? Promise.resolve(err({ code: 'access.unavailable' }))
           : consentCheck.execute(context, input),
     };
-    const standing = new FakeStandingPeers();
+    const standing = new FakeStandingPeers('AUD');
     const deps: CustomerManagementDependencies = {
       standing,
       groupUsage: usageRegistry,
