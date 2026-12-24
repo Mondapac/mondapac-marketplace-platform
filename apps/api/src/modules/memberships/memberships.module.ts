@@ -37,6 +37,12 @@ import { ReadPublicProgram } from './application/use-cases/read-public-program.u
 import { ReadSellerEntitlements } from './application/use-cases/read-seller-entitlements.use-case';
 import { ReconcileClubOrders } from './application/use-cases/reconcile-club-orders.use-case';
 import { SeedSellerPlans } from './application/use-cases/seed-seller-plans.use-case';
+import { CreatePlan } from './application/use-cases/create-plan.use-case';
+import { CreateProgram } from './application/use-cases/create-program.use-case';
+import { ListPrograms } from './application/use-cases/list-programs.use-case';
+import { SavePlanDraft } from './application/use-cases/save-plan-draft.use-case';
+import { ViewPlanLibrary } from './application/use-cases/view-plan-library.use-case';
+import { ViewProgram } from './application/use-cases/view-program.use-case';
 import { ViewPlans } from './application/use-cases/view-plans.use-case';
 import { ViewSellerMembership } from './application/use-cases/view-seller-membership.use-case';
 import {
@@ -50,6 +56,7 @@ import { MEMBERSHIPS_AUDIT_ACTIONS } from './domain/audit';
 import { membershipsProviders } from './infrastructure/memberships-providers';
 import { seedSellerPlansJob } from './presentation/jobs/seed-seller-plans.job';
 import { AdminMembershipsController } from './presentation/memberships.controller';
+import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MembershipsDependencies) => U;
@@ -111,7 +118,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  */
 @Module({
   imports: [SellersModule],
-  controllers: [AdminMembershipsController],
+  controllers: [AdminMembershipsController, AdminPlanBuilderController],
   providers: [
     PersistenceModule.auditWriterFor('memberships'),
     registerAuditActions('memberships', MEMBERSHIPS_AUDIT_ACTIONS),
@@ -132,6 +139,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadPreviewProgram,
       ListProgramChoices,
       SeedSellerPlans,
+      CreatePlan,
+      CreateProgram,
+      ListPrograms,
+      SavePlanDraft,
+      ViewPlanLibrary,
+      ViewProgram,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     registerJobsFrom('memberships', [SeedSellerPlans], (seed: SeedSellerPlans) => [
       seedSellerPlansJob(seed),

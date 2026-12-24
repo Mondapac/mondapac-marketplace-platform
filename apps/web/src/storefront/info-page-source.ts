@@ -3,6 +3,7 @@ import 'server-only';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { apiGet, type ApiRead, type ReadOptions } from './api.ts';
 import { isObject, safeHref, textOf } from './checks.ts';
+import { languageQuery } from './language-query.ts';
 import type { KeepRule } from './page-read-cache.ts';
 import { PLACEHOLDER_KEYS } from './slides.ts';
 import { storefrontApiConfig } from './config.ts';
@@ -328,13 +329,12 @@ export async function loadInfoPage(
 ): Promise<InfoRead> {
   // Another language asks for the page's Reviewed translations; the API answers the English text
   // by text where a translation is missing, and for a language the Market has not published.
-  const query =
-    language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
-      ? `?language=${encodeURIComponent(language)}`
-      : '';
-  const answer = await read(`storefront/pages/${encodeURIComponent(key)}${query}`, {
-    share: keepInfoAnswer,
-  });
+  const answer = await read(
+    `storefront/pages/${encodeURIComponent(key)}${languageQuery(language)}`,
+    {
+      share: keepInfoAnswer,
+    },
+  );
   if (answer.kind === 'off') return { kind: 'none' };
   if (answer.kind === 'failed') {
     return answer.code === 'storefront.page-not-found' ? { kind: 'none' } : { kind: 'failed' };

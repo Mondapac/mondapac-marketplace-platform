@@ -28,6 +28,8 @@ import { StoreProvider } from '../src/shell/store-context.tsx';
 import { NO_FACETS, findProducts, type ProductPage } from '../src/storefront/catalog.ts';
 import type { ShelfCard } from '../src/storefront/types.ts';
 
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
+
 // These tests walk the Load more component over pages of 12 cards (the component takes the page
 // size from the result; the listing's own size is 24).
 const PAGE_SIZE = 12;

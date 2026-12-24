@@ -7,13 +7,15 @@ import { NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { imageRefOf, imageRefsOf, photoSetOf, type PhotoUrl } from './photos.ts';
 import { brandHeaderOf, faqOf, imageTextOf, stripOf, textSectionOf } from './info-page-source.ts';
+import { storeLogoOf } from './real-sellers.ts';
 import { tilesOf } from './tiles-source.ts';
 import { widePictureOf } from './module-pictures.ts';
 import { departmentsOf } from './departments.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { showcaseIdsOf, showcasesOf, showcasesPath } from './showcase-source.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
-import { languageQuery } from './language-query.ts';
+import { categoryPictureUrl } from './category-picture.ts';
+import { categoriesPath, languageQuery } from './language-query.ts';
 import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS } from './slides.ts';
 import { slidersOf } from './slider-source.ts';
@@ -110,10 +112,14 @@ interface LiveCategory {
   readonly parentId: string | null;
   readonly slug: string;
   readonly name: string;
+  readonly picture?: string;
 }
 
 /** The live tree as the home page's categories: the top level with its direct children. */
-export function categoriesOf(body: unknown): {
+export function categoriesOf(
+  body: unknown,
+  mediaOrigin: string | null = null,
+): {
   readonly top: readonly (Category & { readonly id: string })[];
   readonly slugs: ReadonlyMap<string, string>;
   /** The department slug of each category id: a card's `category` (see ./departments.ts). */
@@ -129,7 +135,14 @@ export function categoriesOf(body: unknown): {
       const name = textOf(row.name, 120);
       if (slug === undefined || name === undefined || !/^[a-z0-9-]+$/u.test(slug)) continue;
       const parentId = typeof row.parentId === 'string' ? row.parentId : null;
-      rows.push({ id: row.id, parentId, slug, name });
+      const picture = categoryPictureUrl(row.imageUrl, mediaOrigin);
+      rows.push({
+        id: row.id,
+        parentId,
+        slug,
+        name,
+        ...(picture === undefined ? {} : { picture }),
+      });
     }
   }
   const top = rows
@@ -139,6 +152,7 @@ export function categoriesOf(body: unknown): {
       code: c.slug,
       name: c.name,
       shortName: c.name,
+      ...(c.picture === undefined ? {} : { picture: c.picture }),
       children: rows
         .filter((k) => k.parentId === c.id)
         .map((k) => ({ code: k.slug, name: k.name })),
@@ -554,8 +568,8 @@ const LOCALE = 'en';
 
 /**
  * The store list as the home page's seller tiles: slug, name and the minimum-order line. The API
- * gives no delivery window or logo yet, so the tile shows the initials and no window. A minimum
- * that cannot be told now (absent) shows no line, never "No minimum order".
+ * gives no delivery window, so the tile shows none; a store without a logo shows its initials. A
+ * minimum that cannot be told now (absent) shows no line, never "No minimum order".
  */
 export function storesOf(body: unknown): HomeSeller[] {
   if (!isObject(body) || !Array.isArray(body.items)) return [];
@@ -573,10 +587,12 @@ export function storesOf(body: unknown): HomeSeller[] {
       .map((word) => Array.from(word)[0] ?? '')
       .join('')
       .toUpperCase();
+    const logoImage = storeLogoOf(item.slug, item.logo);
     stores.push({
       id: item.slug,
       name,
       initials,
+      ...(logoImage === undefined ? {} : { logoImage }),
       ...(item.minimumOrder === null
         ? { minimumOrder: 'No minimum order' }
         : minimum === undefined || minimum === null
@@ -640,7 +656,7 @@ export function homeFrom(
     // No published layout is an empty home; a layout read that failed is a fault the page shows.
     return layoutReadFailed(reads.page) ? FAILED_HOME : EMPTY_HOME;
   }
-  const categories = categoriesOf(reads.tree.kind === 'ok' ? reads.tree.body : null);
+  const categories = categoriesOf(reads.tree.kind === 'ok' ? reads.tree.body : null, media);
   const linked = reads.page.kind === 'ok' ? linkedOf(reads.page.body) : null;
   // A page with a stored layout: every section remembers the module it came from, and banners
   // stay apart (each sits in its own column), so the layout can place them.
@@ -857,7 +873,7 @@ export async function loadLayoutContent(
   /** Count the page's modules shown and clicked: the public page only, never a preview. */
   trackBlocks = false,
 ): Promise<HomeContent> {
-  const tree = await read('catalog/categories');
+  const tree = await read(categoriesPath(language));
   if (page.kind === 'off') return SAMPLE_HOME;
   const paths = shelfPaths(page, tree);
   const showcaseIds = page.kind === 'ok' ? showcaseIdsOf(placedModules(page.body) ?? []) : [];
@@ -891,7 +907,7 @@ export async function loadHome(
   const [page, tree] = await Promise.all([
     // Another language asks for the page's Reviewed texts and section titles (page editor PR 5.1).
     read(`storefront/pages/home${languageQuery(language)}`),
-    read('catalog/categories'),
+    read(categoriesPath(language)),
   ]);
   if (page.kind === 'off') return SAMPLE_HOME;
   const paths = shelfPaths(page, tree);

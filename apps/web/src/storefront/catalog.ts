@@ -1,4 +1,5 @@
 import 'server-only';
+import { getLocale } from 'next-intl/server';
 import {
   NO_FILTERS,
   activeFilterCount,
@@ -139,7 +140,13 @@ export async function resolveCategory(
   code: string,
   sub?: string,
 ): Promise<CategoryScope | undefined> {
-  const live = await liveCategory(code, sub);
+  const live = await liveCategory(
+    code,
+    sub,
+    undefined,
+    await getLocale(),
+    storefrontApiConfig()?.imageOrigin ?? null,
+  );
   if (live !== undefined) return live ?? undefined;
   const category = SAMPLE_CONTENT.categories.find((c) => c.code === code);
   if (category === undefined) {
@@ -254,6 +261,7 @@ export async function findProducts(query: ProductQuery, read?: Reader): Promise<
         : { filters: query.live }),
       page: query.page,
       pageSize,
+      language: await getLocale(),
     },
     read,
   );

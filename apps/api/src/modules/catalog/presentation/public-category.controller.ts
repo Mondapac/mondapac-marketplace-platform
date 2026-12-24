@@ -62,7 +62,9 @@ export class LiveCategoryBody {
   @ApiProperty({
     nullable: true,
     type: String,
-    description: 'The category image; null until the category image package (C3c) stores one.',
+    description:
+      'The path of the category picture on this API (GET /catalog/category-images/...), medium ' +
+      'size; null when the category has none.',
   })
   imageUrl!: string | null;
   @ApiProperty({ type: CategorySeoBody, description: 'English only.' }) seo!: CategorySeoBody;

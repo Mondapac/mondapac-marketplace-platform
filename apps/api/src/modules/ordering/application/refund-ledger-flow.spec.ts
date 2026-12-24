@@ -50,6 +50,7 @@ describe.each([['AU'], ['ZZ']] as const)('the refund ledger step in market %s', 
     } as Refund,
     sellerOrderLedgerState: 'recorded',
     shippingCharge: null,
+    platformDelivered: false,
     freeLines: new Set([FREE]),
   });
 
@@ -98,10 +99,14 @@ describe.each([['AU'], ['ZZ']] as const)('the refund ledger step in market %s', 
     const withShipping = item([FREE], {
       shipping: { gross: 50n, tax: 0n, taxRateBps: 0, taxInclusive: true, before: 0n },
     });
-    const { commission } = await run({ ...withShipping, shippingCharge: 100n });
+    const { commission } = await run({
+      ...withShipping,
+      shippingCharge: 100n,
+      platformDelivered: true,
+    });
     expect(commission.refundsRecorded[0]).toMatchObject({
       lines: [],
-      shipping: { refundedBefore: 0n, refundedAfter: 50n, charge: 100n },
+      shipping: { refundedBefore: 0n, refundedAfter: 50n, charge: 100n, platformDelivered: true },
     });
   });
 });

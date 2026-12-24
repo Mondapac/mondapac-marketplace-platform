@@ -26,15 +26,21 @@ export type SyncOfferDocumentsInput =
    * cases), so past {@link CATEGORY_DIRECT_PAGES} pages the call stops and answers `handedOff`
    * instead of reading on; the subscriber then asks for the reindex. Without it every page is read.
    */
-  | { readonly categoryId: Id<'Category'>; readonly handOffAbove?: true };
+  | { readonly categoryId: Id<'Category'>; readonly handOffAbove?: true }
+  /**
+   * The published Offers of products with this tag (its names, synonyms or status changed). Past
+   * {@link CATEGORY_DIRECT_PAGES} pages it always answers `handedOff`: a tag may be on any number
+   * of products and one delivery has a time budget.
+   */
+  | { readonly topicId: Id<'Topic'> };
 
 /** The most pages of one product's or seller's Offers read in one call (a safety stop). */
 const MAX_PRODUCT_PAGES = 50;
 
-/** Pages of a category subtree synced directly before a culture change is handed to the reindex. */
+/** Pages of a category subtree or a tag synced directly before a change is handed to the reindex. */
 export const CATEGORY_DIRECT_PAGES = 5;
 
-/** What one call did; `handedOff` when a category scope stopped at the threshold (see the input). */
+/** What one call did; `handedOff` when a category or tag scope stopped at the threshold (see the input). */
 export type SyncOfferDocumentsResult = SyncCounts & { readonly handedOff?: true };
 
 /**
@@ -83,7 +89,9 @@ export class SyncOfferDocuments extends UseCase<
           }
         : 'categoryId' in input
           ? await this.#syncCategory(context, input.categoryId, input.handOffAbove === true)
-          : { handedOff: false, ...(await this.#syncScope(context, input)) };
+          : 'topicId' in input
+            ? await this.#syncTopic(context, input.topicId)
+            : { handedOff: false, ...(await this.#syncScope(context, input)) };
     const counts = { upserted, deleted };
     this.#logger.log({
       msg: 'search.documents-synced',
@@ -134,6 +142,35 @@ export class SyncOfferDocuments extends UseCase<
       if (ids.value.length < SYNC_BATCH) return { offers, upserted, deleted, handedOff: false };
       after = ids.value[ids.value.length - 1];
     }
+  }
+
+  /**
+   * A tag's words or status changed: re-syncs the published Offers of the products that have it,
+   * page by page in Offer id order as catalog names them (documents do not hold their tags).
+   */
+  async #syncTopic(
+    context: CallContext,
+    topicId: Id<'Topic'>,
+  ): Promise<SyncCounts & { readonly offers: number; readonly handedOff: boolean }> {
+    let offers = 0;
+    let upserted = 0;
+    let deleted = 0;
+    let after: Id<'Offer'> | undefined;
+    for (let page = 0; page < CATEGORY_DIRECT_PAGES; page += 1) {
+      const ids = await this.deps.feed.publishedIds(context, {
+        topicId,
+        ...(after === undefined ? {} : { after }),
+        limit: SYNC_BATCH,
+      });
+      if (ids === null) throw new Error('search: catalog ids unavailable');
+      const counts = await syncOffers(this.deps, context, ids);
+      offers += ids.length;
+      upserted += counts.upserted;
+      deleted += counts.deleted;
+      if (ids.length < SYNC_BATCH) return { offers, upserted, deleted, handedOff: false };
+      after = ids[ids.length - 1];
+    }
+    return { offers, upserted, deleted, handedOff: true };
   }
 
   /**

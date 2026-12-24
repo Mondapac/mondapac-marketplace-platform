@@ -770,7 +770,7 @@ export function ImageInputs({
           {failure === null ? null : (
             <p role="alert" className="m-0 text-sm text-critical-fg">
               {failure === 'too-small' && width !== null
-                ? t('upload.error.too-small-width', { width })
+                ? t('upload.error.too-small-width', { width, min: 960 })
                 : t(`upload.error.${failure}`)}
             </p>
           )}

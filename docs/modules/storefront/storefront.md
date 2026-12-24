@@ -251,6 +251,35 @@ with no published version, and an archived or not-yet-live page, so a caller can
 apart. `engagement` uses it to count a block's impressions and clicks only for placements that are
 really served. storefront does not depend on `engagement`.
 
+## Delivery area on the buyer site (23 Dec 2026)
+
+The buyer site holds no delivery area of its own. With `API_BASE_URL` set:
+
+- **Names** are those of the areas open for delivery, from `GET shipping/delivery-area-map` (public configuration, kept 8 s per
+  web process; only a successful answer is kept), in the buyer's language with English as the fallback, joined in one phrase
+  ("Greater Brisbane and Gold Coast"). They stand in the header, the footer, the deliver dialog, the address book, the checkout
+  and the `/sell` lead. When the read fails or names nothing, the text names no place; it never shows the sample's.
+- **A postcode** is asked with `GET shipping/delivery-area?postcode=`, which answers `{ delivers, region, area }`. `area` is the code of the
+  area that delivers there (null when none does); only the popups use it. `region` is the state
+  code from the Market's `shipping.postcodeRegions`, inside or outside the area, and null for a postcode in none of its ranges.
+  When the areas cannot be read the API answers 503 `shipping.unavailable`, not `delivers: false`.
+- **A check that failed is not a "no"**: the address book, the checkout and the deliver dialog say "We could not check". Checkout
+  and the deliver dialog do not go on without an answer; the address book still saves the address.
+- **The state** of a new address is the one of its postcode and is read-only. When the check gives none (it failed, the postcode
+  is in no range, or the API is older than this field), the buyer types it, and the API's refusal of `region` is shown beside it.
+  Outside the area an address can still be saved, in any state; a saved address shows its own state.
+- The order-time checks did not change: ordering still refuses with `ordering.outside-delivery-area`, and `deliversTo` still
+  answers false when the areas cannot be read (fail closed).
+- **A public store's city** is the API's `serviceAreaName`; the code's own text is used only when the API does not send one.
+
+`SAMPLE_DATA` stays true (search engines stay out) because these reads still answer sample values with the API on: the shell's
+sellers, the home page and slides fallbacks, `loadCartSource`, the customer of `loadCheckout`, the start place of the deliver
+dialog's map (`FE-20261126-deliver-map-start-place`), and the `/sell` values except its area (`FE-097`).
+
+Deferred: `FE-20261223-storefront-open-area-without-outline` (an open area without an outline is not in the map answer, so its
+name is not shown; its postcodes work) and `FE-20261223-storefront-postcode-input-from-market` (the postcode keyboard and the
+length at which the check starts are fixed in the site).
+
 ## Buyer site languages (web i18n base, W2, 25 Oct 2026)
 
 The buyer site launches in English only. Another language (Arabic, Persian first, both right to
@@ -287,6 +316,21 @@ left) is published per Market by an admin (W3) and chosen only in the signed-in 
 - A page in a non-default language must never be cached shared: once `publishedLocales()` lists
   more than English, the proxy sets `Cache-Control: private, no-store` on every document.
 
+## Category picture and language on the buyer site (panel-site links PR 5, 24 Dec 2026)
+
+- **Picture.** The picture an admin set on a category shows in the home page's category strip, in the head of the category page
+  (beside the title), in category showcases and in the mega menu's category tiles. The site takes only the exact path of the API's
+  picture route and loads it from `STOREFRONT_IMAGE_ORIGIN` (`src/storefront/category-picture.ts`), in the 240 px size. No picture,
+  no image origin or an API without the field: the illustration stays, and the category page's head is as before.
+- **Language.** Every read of the category tree whose names a buyer sees asks for the buyer's language
+  (`catalog/categories?locale=fa`, `categoriesPath` in `src/storefront/language-query.ts`); the path is the key of the page-read
+  cache, so languages stay apart. A name without a translation is the English one. The sitemap and the reads that use only ids and
+  slugs (popups, card illustrations) ask for no language.
+- **The request's locale is not a language code.** `getLocale()` answers a tag with Intl extensions (`fa-u-ca-gregory-nu-latn`).
+  The home and landing pages, the shell, the information pages and the showcases compared it with a bare code, so they asked for no
+  language and their Reviewed translations did not reach buyers. All of them now take the code through `languageCodeOf`.
+- Deferred: `FE-20261224-category-picture-webp-avif` (category pictures are JPEG only).
+
 ## Slide images (file storage pilot F9, 6 Nov 2026)
 
 An editor (`storefront.slide.edit`) uploads a picture for a slide: `POST storefront/admin/slide-images`
@@ -295,7 +339,7 @@ images; admin session and CSRF). The shared image pipeline (`platform/images`) c
 content, bounds the decode, applies orientation and drops all metadata. Desktop pictures (at least
 960x360) are written as `desktop` (1920x720) and `desktop-small` (960x360); an optional mobile picture
 (at least 400x500) as `mobile` (800x1000) and `mobile-small` (400x500), all `cover`. The answer is the
-new image id. A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
+new image id. Since popup upgrade PR 3.7 it also takes one popup or one tall picture alone (see there). A slide names it in `content.image.ref` (a UUID; a ready-made key is never a UUID). Create
 and draft change refuse a UUID that is not an image of this Market (`content.image.ref: not-found`).
 The public slider read gives such an image `desktopUrl`, `desktopSmallUrl` and, when a mobile picture
 exists, `mobileUrl` and `mobileSmallUrl`: site paths built by code, with the Market in the path (an `<img>` cannot send `x-market-id`).
@@ -464,8 +508,8 @@ delivery area (`apps/web/src/popup/popup-page.ts`), so a popup aimed at a seller
 - Editor: the Seller store and Landing page choices are disabled with "(not on the site yet)" and a
   note under a row that still holds one; the Delivery areas field is off with the reason, and stays
   open only to clear areas an old draft holds.
-- PR 4.1 took seller stores and landing pages out of the lock (section "Popup upgrade PR 4.1"); only
-  delivery areas are left (`FE-20261204-popup-area-targeting-web`, PR 4.2).
+- Since PRs 4.1 and 4.2 every page kind and delivery areas are shown, so the points above are history:
+  `AREAS_SERVED` is gone, and the lock only holds an area saved as a UUID (section "Popup upgrade PR 4.2").
 
 ### Pages super list (page editor PR 3.2, 22 Dec 2026)
 
@@ -506,8 +550,8 @@ returns `{ popup }` (always 200, `no-store`; any failure is no popup).
   "Close offer", Esc, backdrop click and "No, thanks"; focus goes to the heading and stays inside;
   the page is inert while a modal is open; reduced motion removes the animation; the assistant
   bubble hides while a popup is open.
-- Not here (registered in `docs/future-enhancements`): delivery-area
-  targeting, top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
+- Delivery areas: section "Popup upgrade PR 4.2".
+- Not here (registered in `docs/future-enhancements`): top bar without the one-time page shift, mobile picture sizes, signed-in memory, analytics (PR 4).
 
 ## Popup upgrade PR 1.2: offer, terms and ranked popups (23 Dec 2026)
 
@@ -593,7 +637,7 @@ Design: popup-upgrade v3, section 5.3; the mechanism is the page preview's (one-
   link. It replaces the static side column. `PreviewModal` has a `sheet` layout for it.
 - Deployment: `/popup-preview` carries a token in its query, like the page and blog previews: strip
   the query of these routes from infrastructure logs.
-- Not here: language in the preview (`FE-20261223-popup-preview-language`, with PR 4.3), store and
+- Not here: language in the preview (added by PR 4.3), store and
   landing pages behind the popup (`FE-20261223-popup-preview-store-landing`).
 
 ## Popup upgrade PR 2.4: settings (24 Dec 2026)
@@ -655,10 +699,7 @@ Design: popup-upgrade v3, section 5.5 (finding Y4). Admin panel only: no API cha
 - A wider choice (every page, every category page) takes the single ones it covers out; undoing it
   before the page is left gives them back.
 - Stores and landing pages got their pickers in PR 4.1 (below).
-- **Delivery areas** are off with the reason. `ServiceAreaPickerField` is ready behind
-  `AREAS_SERVED`, but a ServiceArea is named by a **code** and has no UUID, while `targeting.areas`
-  and the `area` of the public read take UUIDs. PR 4.2 changes both (and `validate` in
-  `popup-form.ts`) to codes when it turns areas on.
+- **Delivery areas** are picked by name since PR 4.2 (below).
 - **Summary sentence** (`PopupWhereSummary`): where buyers see the popup, on which devices and in which
   areas, or why they would not see it. It names only pages the site serves.
 - **Button opens**: a page, a category, a product, or a typed address of this site. Only the path is
@@ -736,7 +777,7 @@ Design: popup-upgrade v3, sections 6.2 and 6.3. No migration.
 - Rollback: safe; copies and restored versions are ordinary versions.
 - Duplicate is in the list's row menu too (added with PR 3.6). Not here: "Send back
   with a note" (`FE-20261223-popup-send-back-note`), the Picture only format in the start dialog
-  (PR 3.7).
+  (built in PR 3.7).
 
 ## Popup upgrade PR 3.3: pictures (23 Dec 2026)
 
@@ -749,8 +790,8 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - A change of a draft with a picture must name `phone` (`content.image.phone: required`), as with
   `offer`, so an older form cannot take it away silently. It is stored only when there is one.
 - It is a **wide** (8:3) library picture, not the tall 4:5 one: the phone sheet shows a strip of at
-  most 96px high (none on a phone under 700px high, or with large text). The tall shape comes with
-  the picture-only popup (PR 3.7).
+  most 96px high (none on a phone under 700px high, or with large text). The tall shape is for the
+  picture-only popup (PR 3.7, below).
 - Public answer: `image.phone` has the fields of `image` without the words (`key`, `desktopUrl`, ...).
   When its library row is gone it is left out and phones show the main picture.
 - Site: `PhoneFirstPicture` puts the phone picture in `<source media="(max-width: 699.98px)">`, the
@@ -773,6 +814,46 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
   library window in the mega menu, slider and page editors
   (`FE-20261223-storefront-mega-menu-picture-library`).
 
+## Popup upgrade PR 3.7: the picture-only popup (24 Dec 2026)
+
+Design: popup-upgrade v3, section 5.9 (owner's request of 23 Dec). One designed picture is the whole
+popup window and, if wanted, its link. One migration (two sizes of the slide library); no new key.
+
+- **Content**: `content.layout` is `card` (left out of stored content) or `picture`. With `picture`,
+  `content.picture` is `{ desktop: { ref }, phone: { ref } | null, description, linkPath | null }` and
+  every field of a card (`eyebrow`, `headline`, `body`, `ctaLabel`, `ctaPath`, `image`) must be null
+  (`not-allowed-here`). `dismissLabel` ("Not now") and `offer` are as before. A top bar cannot have it
+  (`content.layout: not-allowed-here`).
+- `description` (250) is required for every save, so no draft without it can be sent for approval. It
+  is checked for blocked words (`content.picture.description`). `linkPath` follows the button's rules.
+- A change of a draft must name `picture.phone` and `picture.linkPath` (`required`), so a form that
+  does not know them cannot take them away.
+- **Pictures** are uploads only. The desktop one must have the `popup` size and the phone one the tall
+  4:5 `mobile` size; a ready-made key or an upload without that size is `shape`, a missing one
+  `not-found`.
+- **Upload**: `POST storefront/admin/slide-images` also takes `{ popup }` alone (1:1 to 4:3, at least
+  800px wide) and `{ mobile }` alone (at least 640 by 800). The wide sizes are then cut from that one
+  picture, so every library picture can be shown everywhere. `popup` (at most 1200px) and
+  `popup-small` (at most 600px) are never cropped.
+- **Library list**: `?shape=popup|mobile` answers only the pictures with that size; items have
+  `hasPopup`.
+- **Public answer**: `layout`, and `picture: { key, popupUrl, popupSmallUrl, width, height, phone?,
+  description }`; `headline`, `ctaLabel` and `href` may be null. A popup whose desktop picture is gone
+  is not served; one whose phone picture is gone shows the desktop one on phones.
+- **Site** (`PosterDialog` in `promo-popup.tsx`): at most 480px wide and 80% of the screen high; on
+  phones centred, never a sheet, at most 70% high. The description is the name of the dialog and the
+  text of the picture. The close button is first in focus, Tab goes on to the link. With an offer only
+  its terms are written, under the picture (the amount is the designer's); "Not now" shows only when it
+  has words. A press on the picture counts as used.
+- **Editor**: the start window has "Picture only"; the crop window has the popup's shape (a picture
+  between 1:1 and 4:3 keeps its own). Without a phone picture a warning says that text may be too small
+  on phones. The review shows both pictures large.
+- **Rollback**: an older API cannot read a stored picture-only popup and does not serve it; an older
+  site drops it and shows the others. Pause such popups before rolling back. `down.sql` deletes the
+  rows of the two popup sizes.
+- Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the description in the popup list
+  (`FE-20261224-popup-list-picture-words`).
+
 ## Popup upgrade PR 4.1: popups on store and landing pages (24 Dec 2026)
 
 - **Site**: `popupPageOf` knows `/s/<slug>` (`seller`) and `/l/<slug>` (`landing`). The server turns the
@@ -783,7 +864,7 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
   too, so such a popup starts to show there; one approved for a store or a landing page before the
   lock starts to show as it was aimed. Neither needs a new approval.
 - **Lock**: `UNSERVED_PAGE_SCOPES` is empty, so approve, resume and `target-not-served` only look at
-  delivery areas (PR 4.2). Approval still checks that the store sells now and the page is not archived.
+  delivery areas (turned on by PR 4.2, below). Approval still checks that the store sells now and the page is not archived.
 - **List and calendar**: `target-gone` also tells of a store that is not open to buyers now and of an
   archived landing page, in the tab count too; overlaps count both kinds of page.
 - **Admin**: Stores and Landing pages are picked by name in Where, one by one: there is no "every
@@ -794,6 +875,78 @@ Design: popup-upgrade v3, section 5.8 (finding Y6). No migration, no new permiss
 - The preview still draws the home page behind a popup aimed only at a store or a landing page
   (`FE-20261223-popup-preview-store-landing`). No migration, no new key, no new API field.
 - Rollback: older code does not show such a popup on those pages and lists it in Needs attention.
+
+## Popup upgrade PR 4.3: the popup in the buyer's language (24 Dec 2026)
+
+Design: popup-upgrade v3, sections 5.3 and 7. john's decision Q2: an untranslated popup shows
+English, with a warning in the list. No migration.
+
+- The words of a popup (small line, headline, text, button, "No thanks" text, picture description; of
+  a picture-only popup its description and "Not now") are page texts of the languages module under `page.p-<popup id>.`, one key per part. A popup never
+  approved is translated from its draft, an approved one from its live version; an archived popup
+  has no keys. `storefront.popup-texts-changed.v1` (aggregate: the popup, no text in it) is appended
+  by every save before the first approval, each approval and an archive;
+  `storefront.sync-popup-texts` re-reads the popup, so a late or repeated delivery converges.
+- `GET storefront/popup` takes `language` (two or three letters). Each Reviewed translation stands
+  in place of its English; a missing one, a language not Published, or a store that does not answer
+  is the English. The short memory of the answer is kept per language. The buyer site sends the
+  language of the page (the signed-in buyer's profile), never one the browser names.
+- The offer's big number and terms line: the API still writes both in English and now also answers
+  the facts (`offer`: reward or price, conditions, product name, end and zone). For another language
+  the site words them itself (`popup-offer-words.ts`, keys `popup.offer-*`), condition for condition;
+  facts it cannot read, or a price without tax, keep the English text. Translate the new
+  `popup.offer-*` keys in Content > Translations > Website; until then those words are English.
+- Attention `no-translation` (list, calendar, detail and count; last in the order, since the popup is
+  still shown, and it does not silence `not-seen`): an approved popup that is not over has a part
+  without a Reviewed translation in a Published language. Nothing is said while only English is
+  Published or the store does not answer.
+- Preview: the start command takes `language` and, for the form as it stands, `popupId`; it answers
+  `languages` (Published, without English) and `translation` (all, some, none, or null in English).
+  A word changed in the unsaved form is shown in English: its translation is of the old one. The
+  link carries both in its address and the site sends them with the token; they choose words only
+  and grant nothing. The site around the popup is drawn in that language too (a header only the
+  proxy sets), and in English without one, whatever the admin's own buyer language is.
+- Admin: a Translations line and window in the editor's Content section (key
+  `languages.translation.edit`; usable without the popup edit key), shared with the showcases
+  (`src/translations/own-texts.tsx`). It writes to the same store as Content > Translations.
+- Popups approved before this PR have no keys until their next approval: buyers read English and the
+  list says so.
+- Rollback: safe. The keys stay in the store unread; an older site ignores `offer`.
+- Not here: a picture per language (`FE-20261224-popup-picture-per-language`), and the short delay
+  between a save and the window (as for showcases, `FE-20261222-showcase-translation-sync-lag`).
+
+## Popup upgrade PR 4.2: popups for delivery areas (24 Dec 2026)
+
+- **Areas are named by code.** A ServiceArea has no UUID, so `targeting.areas` and the `area` of
+  `GET storefront/popup` take its code (`greater-brisbane`). `AREAS_SERVED` is removed on both sides.
+- **An area saved as a UUID** (before codes) matches no buyer: approve and resume refuse it
+  (`storefront.popup-target-not-served` on `targeting.areas[i]`), the popup keeps the
+  `target-not-served` attention, and it is not counted in the Order card.
+- **Approval** checks that every area exists in the Market, through the ServiceArea reader of
+  `sellers`: `storefront.popup-target-invalid` with `not-found`, or `unverifiable` when the areas
+  cannot be read (fail closed). An area that is not open for delivery passes, so a popup can be ready
+  before the opening; the picker says "No delivery now", and no buyer sees it until then.
+- **Site**: the first read names no area. Its answer has `byArea: true` when an area-aimed popup could
+  show on this page and device. Only then, and only when the buyer has chosen a place, does the
+  server turn that postcode into an area code (`GET shipping/delivery-area`) and read again with
+  `area`. A buyer without a place, outside every area, or whose place could not be checked sees only
+  the popups for every area. `byArea` tells that such a popup exists, not which area.
+- **Privacy** (a postcode is personal data): it is read on the server, only from the Deliver to cookie
+  `sf-deliver-to`; never the guess from the network address, and never the address book. It is not in
+  the browser's request, not in the answer, and not logged or cached by the popup code. It leaves
+  the web server once, in the query of the internal `shipping/delivery-area` read that the address
+  book, the checkout and Deliver to use as well, so infrastructure logs must not keep that query.
+  The popup read and its cache only know the area code.
+- A place chosen on a page counts from the next page view.
+- **Admin**: Delivery areas are picked by name in Where; the summary counts them (an area saved as a UUID
+  does not count, and alone it reads as not shown) and the Review dialog
+  names them. The names come from `GET sellers/admin/service-areas`, which asks `sellers.seller.view`:
+  without that key they do not load (`FE-20261223-popup-button-pages-key`).
+- Deferred: an area archived after the approval gives no `target-gone` attention
+  (`FE-20261224-popup-archived-area-attention`).
+- No migration, no new permission key.
+- Rollback: older code refuses to save or approve codes, never sends an area, and so does not show a popup
+  aimed at an area; it lists such a popup in Needs attention.
 
 ## Footer information pages (footer pages phase 0, PR 1, 7 Dec 2026)
 
@@ -1188,13 +1341,12 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - Security note (for حسن): library pictures are public by unguessable id even while a page is a draft (existing slide-library behaviour). "See all" links stay internal paths only, no query, no `//host`.
 - Register: `FE-20261222-page-editor-uploaded-picture-preview`, `-change-one-banner-picture`, `-tile-picture-min-width`, `-tile-picture-alt`, `-faq-columns-narrow`.
 
-## Plan pages and plan modules (membership build PR 1.4, 24 Dec 2026)
+## Plan pages and plan modules (membership build PRs 1.4 and 1.5, 24 Dec 2026)
 
 - **Pages**: system pages `club` (`/club`, buyers) and `sell-plans` (`/sell/plans`, sellers) on the
   template `system.membership` (slots `top`: banner, slider; `main`: the plan modules and the usual
   text and picture modules). Buyers get `storefront.page-not-found` until the page is published and at
-  least one program it shows is live, never the template defaults. A menu or footer cannot link to
-  them yet.
+  least one program it shows is live, never the template defaults.
 - **Modules** `plan-cards`, `plan-comparison`, `my-membership` and `plan-calculator`, also allowed in
   `main` of `campaign-landing`. A module stores a program id and display settings only
   (`domain/modules.ts`); a price, a rate or a benefit value has no field and is refused.
@@ -1208,7 +1360,9 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 - **Buyer read**: `programs` beside `slots` holds the plans, offers and benefits in force
   (`MEMBERSHIPS_FACADE.publicProgram`; the port `PlanPrograms`). A plan module whose program is off,
   retired or has no public plan is left out of `slots` and `layout`, at once, with no new page
-  version. The settings of a module never carry a number of a plan.
+  version. The settings of a module never carry a number of a plan. A plan id in `planIds` or
+  `featuredPlanId` that `programs` does not hold (retired, or not public) stays in the settings: PR
+  1.5 draws only the plans that `programs` holds.
 - **Preview**: the page as its draft has it, with every plan module. `programs` then comes from
   `previewProgram`: the draft plans when the admin who opened the link may read the plans
   (`draft: true`), else what buyers see.
@@ -1219,11 +1373,32 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
   benefit keys by name. `apps/admin/src/content/pages/plan-fields.tsx` draws the fields.
 - **Starting pages** (`config/storefront-page-seeds/AU.json`): the arrangement of the design, no
   program and no number; the FAQ answers are `{{...}}` gaps.
-- **Not drawn yet**: the buyer site draws these pages and modules from PR 1.5. Until then
-  `registry.json` lists them under `notDrawnYet`: Add module offers them on the plan pages only, and
-  the plan pages have no Preview button. PR 1.5 removes the entries together with its renderers (a web
-  test fails when a drawn module is still listed), adds `system.membership` to `canPreviewPage`, and
-  opens the menu and footer links.
+- **Buyer site** (PR 1.5): the routes `apps/web/app/club` and `app/sell/plans` draw the page as a
+  landing page is drawn; `src/storefront/plan-source.ts` checks `programs` and turns each module into
+  a section, `src/plans/` draws them. Not published or no live program: 404. A failed read, or a
+  module whose program is not in the answer: "This section didn't load" with Try again. Title,
+  description and `noindex` come from the page's search settings (else the site's own name for the
+  page). The page is the same for everyone: "My plan" is a link to the seller panel's sign-in.
+- **What the site never does**: write "Free" where a plan has no offer (it says "Everyone starts on
+  this plan" for the default plan, else "No price published yet"), show a benefit key it does not know,
+  or decide by the name or id of a plan. The cards have one button for the whole list, because no plan
+  is bought there. Cards and table are drawn on the server and read without JavaScript; with it, a
+  phone picks two plans to compare.
+- **Calculator**: only for a seller program, and only while every plan carries `commission.rate`
+  (`{rateBps}`) in the public answer and a fee that can be told. No plan does today, so nothing is
+  drawn on `/sell/plans`. The buyer calculator waits for the benefits of a pass
+  (`FE-20261224-plan-calculator-buyers`).
+- **My membership** is not drawn yet: it reuses the member card of build PR 1.3. It is the one entry
+  left in `notDrawnYet`, so Add module does not offer it; the preview strip says so when a page holds
+  it (`FE-20261224-my-membership-module`).
+- **Links**: `club` and `sell-plans` are pages a menu, the footer or a slide may name (kind
+  `info-page`, `FOOTER_INFO_PAGES`). Such a link is live only while the page opens, which needs
+  memberships, so `application/plan-pages.ts` asks after the unit (`withOpenPages`), or before it when
+  the check is inside one (`openTargetPages`, `limitToOpen`). A new place that reads
+  `publishedSystemKeys` for links must do the same; a spec checks that every use case that reads pages
+  gets `PLAN_PROGRAMS`. `/sell` links to the plans only while the page opens.
+- A fault of memberships reads as "no such program", so the page is a 404 for that moment
+  (`FE-20261224-plan-pages-fault-is-404`).
 - Register: `FE-20261224-plan-pages-create-from-program`.
 
 ## Page versions: names, changes, restore of settings, Discard draft (page editor PR 4.2, 22 Dec 2026)
@@ -1275,7 +1450,7 @@ published version of one page (design `design/admin/page-editor/page-editor-fa.h
   hold the read permission; a retired version reads as invalid. All failures answer alike
   (`search.preview-invalid` 404). The answer is the public page shape, the page's showcases (a
   never-published draft showcase drawn from its draft) and notes for the strip.
-- Pages drawn: home, landing pages and information pages. Other system pages have no Preview yet
+- Pages drawn: home, landing pages, information pages and the plan pages. Other system pages have no Preview yet
   (FE-20261222-page-preview-system-pages); the language choice waits for phase 5.1
   (FE-20261222-page-preview-language). An earlier or the live version is previewed from the Versions tab (phase 4.2): `POST storefront/admin/pages/:page/preview` takes `{versionId}` instead of `{version}` (never both), only for a published or earlier version of that page in that Market, never a draft or a discarded one; the link is bound to that one version like any other, answers `version: 'earlier'` once the version is retired, and a discarded version reads as invalid. Preview needs only `storefront.page.read`, so a reader sees the button too.
 - Headers of `/page-preview` only: `Cache-Control: private, no-store`, `X-Robots-Tag: noindex`,
@@ -1494,6 +1669,40 @@ still accepts them).
 
 Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
 Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the navigation page's routes went in PR 3.3.
+
+## Brand references follow a merge (Brands upgrade PR 2.2, 24 Dec 2026)
+
+Content names a brand by its id in four kinds of place: a slide's link and a slider's "See all"; a showcase's source,
+filter, fallback and hand-picked list; and the mega menu chosen for a brand's page. When catalog merges that brand,
+the place names the target; when the merge is undone, it names the source again. Popups, site menus, the footer and
+page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of the buyer site, PR 2.4).
+
+- `storefront.move-brand-references` (rule `system`) handles `catalog.brand-merged.v1` and
+  `catalog.brand-merge-undone.v1` in one unit. It locks the mega menu settings row first, then sliders and showcases
+  in id order, so two events of a Market never work at once.
+- What buyers see changes only by a new published version (`published` slider version; new showcase version and a
+  higher state counter), so older versions stay as they were. The editor in the history is the "no person" account of
+  the slides move. A slider's draft is written again after it, still a draft, and still submitted if it was. A
+  showcase's draft is changed in place and keeps the time and author of its last save, so a page schedule that pins
+  it still publishes it. A paused slider or showcase stays paused.
+- `storefront.brand_reference_places` keeps, for each changed place, the brand the admin chose (`base`) and the one
+  written (`written`). The value is always `base` followed through the merges that are open
+  (`storefront.brand_reference_merges`). So merges and Undos may be delivered late, twice or in any order, also for a
+  chain (A into B, B into C), and end the same. Migration `20261225020210_storefront_brand_references`.
+- A place whose value is no longer `written` was changed by an admin and is left alone. For a hand-picked list the
+  whole list is the place: a list edited after the merge keeps the target after an Undo.
+- A hand-picked list that holds both brands keeps the target once; an Undo gives back the same list and order. Brands
+  a "bestselling brands" showcase leaves out are not moved: leaving out the source did not mean leaving out the target.
+- A brand page menu goes to the target's page only when that page has no choice of its own.
+- Audit `storefront.brand-references.moved` (target: the merge run) with counts. `skippedCount`: sliders and showcases
+  at their 500 version limit, or with a draft that cannot be read; they keep the old brand, and the log warns.
+  The admin panel shows no warning yet (register: FE-20261223-storefront-brand-references-skipped-warning).
+- `storefront.view-brand-content-uses` (key `catalog.brand.read`) answers the merge impact box through catalog's
+  registry: ids and the names admins gave.
+
+Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges made before the events),
+FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
+FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
 
 ## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
 

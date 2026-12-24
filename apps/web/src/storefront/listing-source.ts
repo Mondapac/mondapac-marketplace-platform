@@ -9,9 +9,11 @@ import {
   treeOf,
   type TreeRow,
 } from './category-tree.ts';
+import { categoryPictureUrl } from './category-picture.ts';
 import { departmentsOf } from './departments.ts';
 import { liveParams, type LiveFilters } from '../catalog/live-filters.ts';
 import { isObject, searchCardOf } from './home-source.ts';
+import { categoriesPath } from './language-query.ts';
 import { WALK_CHUNK, walkPage } from './product-walk.ts';
 
 export { searchCardOf };
@@ -40,8 +42,11 @@ export class ListingReadFailed extends Error {
 }
 
 /** The live tree's rows; undefined with the API off; throws when the tree cannot be read. */
-async function treeRows(read: Reader): Promise<TreeRow[] | undefined> {
-  const answer = await read('catalog/categories');
+async function treeRows(
+  read: Reader,
+  language: string | undefined,
+): Promise<TreeRow[] | undefined> {
+  const answer = await read(categoriesPath(language));
   if (answer.kind === 'off') return undefined;
   const rows = answer.kind === 'ok' ? treeOf(answer.body) : null;
   if (rows === null) throw new ListingReadFailed('category tree');
@@ -62,17 +67,23 @@ export async function liveCategory(
   code: string,
   sub?: string,
   read: Reader = readOnce,
+  /** The buyer's language: names and the short description come in it, else in English. */
+  language?: string,
+  /** Where the category's picture is served from. */
+  mediaOrigin: string | null = null,
 ): Promise<CategoryScope | null | undefined> {
-  const rows = await treeRows(read);
+  const rows = await treeRows(read, language);
   if (rows === undefined) return undefined;
   const found = findInTree(rows, code, sub);
   if (found === undefined) return null;
   const trail = trailOf(rows, found.node);
   const { shortDescription, seo, hasLiveProducts } = found.node;
   const counts = countsOf(rows, found.node);
+  const picture = categoryPictureUrl(found.node.picturePath, mediaOrigin);
   return {
     category: {
       ...categoryOf(rows, found.node),
+      ...(picture === undefined ? {} : { picture }),
       page: {
         trail: trail.map((r) => ({ code: r.slug, name: r.name })),
         depth: trail.length,
@@ -102,6 +113,8 @@ export interface LiveQuery {
   readonly sort?: 'top-rated';
   readonly page: number;
   readonly pageSize: number;
+  /** The buyer's language, so the tree is the one the rest of the page reads. */
+  readonly language?: string | undefined;
 }
 
 /** One option of a live filter, as the API counts it. */
@@ -190,7 +203,7 @@ export async function liveProducts(
   photo: PhotoUrl | null = null,
   allImages = false,
 ): Promise<LivePage | undefined> {
-  const rows = await treeRows(read);
+  const rows = await treeRows(read, query.language);
   if (rows === undefined) return undefined;
   const params = new URLSearchParams();
   if (query.q !== undefined) params.set('q', query.q);
@@ -246,8 +259,8 @@ export async function liveProductsFilled(
   let off = false;
   // The walk makes several reads of one listing: the category tree is read once.
   let tree: Promise<ApiRead<unknown>> | undefined;
-  const walkRead: Reader = (path) =>
-    path === 'catalog/categories' ? (tree ??= read(path)) : read(path);
+  const treePath = categoriesPath(query.language);
+  const walkRead: Reader = (path) => (path === treePath ? (tree ??= read(path)) : read(path));
   const walked = await walkPage(
     async (n) => {
       const chunk = await liveProducts(

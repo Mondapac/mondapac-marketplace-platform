@@ -1,8 +1,9 @@
-import { pickText, type Money } from '@mondapac/shared-kernel';
+import { money, pickText, type Money } from '@mondapac/shared-kernel';
 import { isEntitlementKey, parseEntitlementValue } from './entitlements';
 import type {
   BenefitUse,
   ConditionTree,
+  PlanOffer,
   PlanPresentation,
   VersionContent,
 } from './version-content';
@@ -12,9 +13,12 @@ import { PLAN_TONES } from './version-content';
 // cards, comparison and calculator draw only this. A plan is shown whole or not at all, so a card
 // never leaves out a condition or a limit that a buyer or seller would need to know.
 
-/** How a plan is bought or given. `price` is tax included; null for an invite. */
-export interface PlanOffer {
-  readonly kind: 'pass' | 'fee' | 'invite';
+/**
+ * How a plan is bought or given. `price` is tax included; null for an invite. How many members an
+ * offer takes (`capacity`) is ours and is never answered.
+ */
+export interface PublicOffer {
+  readonly kind: PlanOffer['kind'];
   readonly price: Money | null;
   readonly months: number;
   readonly trialDays: number;
@@ -33,7 +37,7 @@ export interface PublicPlan {
   readonly tone: PlanPresentation['tone'];
   /** The plan a member has without doing anything. */
   readonly isDefault: boolean;
-  readonly offers: readonly PlanOffer[];
+  readonly offers: readonly PublicOffer[];
   readonly benefits: readonly PublicBenefit[];
 }
 
@@ -62,13 +66,20 @@ export const publicBenefits = (benefits: readonly BenefitUse[]): readonly Public
 /** The keys {@link publicBenefits} can answer: the rows a plan comparison may show. */
 export const isPublicBenefitKey = isEntitlementKey;
 
+const publicOffer = ({ kind, price, months, trialDays }: PlanOffer): PublicOffer => ({
+  kind,
+  price: price === null ? null : money(BigInt(price.amountMinor), price.currency),
+  months,
+  trialDays,
+});
+
 const hasNoCondition = (tree: ConditionTree | null | undefined): boolean =>
   Array.isArray(tree?.items) && tree.items.length === 0;
 
 /**
  * A version as the public reads it, or null when it is not for the public: by invite only, with no
- * readable name, or with a condition this module cannot put into words yet (the condition library
- * comes with build PR 0.1 part two). `language` falls back to the Market's language.
+ * readable name, or with a condition nothing can put into words yet (build PR 0.4;
+ * FE-20261224-plan-conditions-in-words). `language` falls back to the Market's language.
  */
 export function publicPlan(
   plan: { readonly id: string; readonly isDefault: boolean },
@@ -87,7 +98,7 @@ export function publicPlan(
     description: pickText(presentation.descriptions, language ?? marketLanguage, marketLanguage),
     tone: PLAN_TONES.includes(presentation.tone) ? presentation.tone : 'neutral',
     isDefault: plan.isDefault,
-    offers: version.offers,
+    offers: version.offers.map(publicOffer),
     benefits: publicBenefits(benefits),
   };
 }

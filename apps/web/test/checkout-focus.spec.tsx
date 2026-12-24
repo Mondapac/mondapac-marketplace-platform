@@ -103,7 +103,6 @@ const NZ_CHECKOUT: CheckoutSource = {
   ...SAMPLE_CHECKOUT,
   serviceArea: {
     name: 'Auckland',
-    region: 'Auckland',
     regionCode: 'AKL',
     postcodes: [{ from: '0600', to: '2699' }],
   },

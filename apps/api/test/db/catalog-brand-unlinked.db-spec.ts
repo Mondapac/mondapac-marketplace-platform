@@ -83,6 +83,7 @@ describe.each(TEST_MARKETS)('unlinked brand names in market %s (database integra
         status === 'active'
           ? { kind: 'admin', accountId: uuid7() as Id<'Account'> }
           : { kind: 'seller', sellerId: uuid7() as Id<'Seller'> },
+      summaryLocale: 'en',
       now: T0,
     });
     if (!created.ok) throw new Error(created.error.code);

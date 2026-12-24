@@ -17,15 +17,16 @@ import { brandPath, type BrandDetail } from './types.ts';
 /** What a header button asks the page to open. */
 export type HeaderAction =
   | { readonly kind: 'confirm'; readonly action: ConfirmKind }
-  | {
-      readonly kind: 'merge';
-    };
+  | { readonly kind: 'merge' | 'archive' | 'restore' }
+  | { readonly kind: 'undo' };
 
 /**
  * The buttons of the brand page's one-row header (brands upgrade 1.1). From 640 px: View on site
  * (a live brand), the status's main button (Merge into… for a live brand; Turn down… and Approve…
  * for a proposal) and More with the rest (Archive…, Merge into… of a proposal, Copy link). On a
- * phone: View on site (Approve… for a proposal) and ⋯ with everything else. While the page has
+ * phone: View on site (Approve… for a proposal) and ⋯ with everything else. An archived brand has
+ * one button: Undo merge… when its merge can still be undone (`undoable`), Restore… when it was not
+ * merged. While the page has
  * unsaved changes a decision waits: its button is off and says why.
  */
 export function BrandHeaderActions({
@@ -33,12 +34,15 @@ export function BrandHeaderActions({
   canEdit,
   dirty,
   storefrontOrigin,
+  undoable,
   onAction,
 }: {
   readonly brand: BrandDetail;
   readonly canEdit: boolean;
   readonly dirty: boolean;
   readonly storefrontOrigin: string | null;
+  /** The merge that archived this brand can be undone now. */
+  readonly undoable: boolean;
   readonly onAction: (action: HeaderAction) => void;
 }) {
   const t = useTranslations('brands.page.header');
@@ -83,7 +87,7 @@ export function BrandHeaderActions({
     label: tb('list.actions.archive'),
     tone: 'critical',
     ...waits,
-    onSelect: () => onAction({ kind: 'confirm', action: 'archive' }),
+    onSelect: () => onAction({ kind: 'archive' }),
   };
   const turnDown: MenuItem = {
     id: 'reject',
@@ -115,6 +119,17 @@ export function BrandHeaderActions({
       </Button>
     ) : null;
 
+  const back =
+    !canEdit || live || proposal ? null : brand.mergedIntoId === null ? (
+      <Button variant="secondary" onClick={() => onAction({ kind: 'restore' })}>
+        {tb('list.actions.restore')}
+      </Button>
+    ) : undoable ? (
+      <Button variant="secondary" onClick={() => onAction({ kind: 'undo' })}>
+        {tb('undo.open')}
+      </Button>
+    ) : null;
+
   if (!wide) {
     const items: MenuItem[] = [
       ...(proposal && site !== null ? [site] : []),
@@ -125,7 +140,7 @@ export function BrandHeaderActions({
     ];
     return withReason(
       <div className="flex flex-wrap items-center gap-2">
-        {approve ?? siteButton}
+        {approve ?? siteButton ?? back}
         <Menu label={t('more-label', { name: brand.name })} items={items} />
       </div>,
     );
@@ -149,6 +164,7 @@ export function BrandHeaderActions({
         </Button>
       ) : null}
       {approve}
+      {back}
       {canEdit && live ? (
         <Button variant="secondary" {...waitProps} onClick={() => onAction({ kind: 'merge' })}>
           {tb('list.actions.merge')}

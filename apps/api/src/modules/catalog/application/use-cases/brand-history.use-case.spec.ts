@@ -181,7 +181,7 @@ describe.each(['AU', 'ZZ'] as const)('brand history in market %s', (code) => {
     const result = await make().execute(context(), { brandId: BRAND });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(trail.scopes[0]?.actions).toHaveLength(10);
+    expect(trail.scopes[0]?.actions).toHaveLength(11);
     expect(trail.scopes[0]).toMatchObject({ targetId: BRAND, after: null, limit: 21 });
     expect(result.value.next).toBeNull();
     const [merged, edited, aliases, approved, proposed, created] = result.value.items;
@@ -285,6 +285,26 @@ describe('brandHistoryFacts', () => {
       proposedBySeller: null,
       undo: null,
     });
+    // Brands upgrade PR 2.3: an archive counts what it set free, and a Restore.
+    expect(
+      brandHistoryFacts({
+        action: 'catalog.brand.archived',
+        before: { status: 'active' },
+        after: { status: 'archived', reasonGiven: false, productsUnlinked: 14, spellingsFreed: 2 },
+      })?.counts,
+    ).toEqual({ productsUnlinked: 14, spellingsFreed: 2 });
+    expect(
+      brandHistoryFacts({
+        action: 'catalog.brand.restored',
+        before: { status: 'archived' },
+        after: { status: 'draft', spellingsBack: 1 },
+      }),
+    ).toMatchObject({
+      action: 'restored',
+      status: { before: 'archived', after: 'draft' },
+      counts: { spellingsBack: 1 },
+      reasonGiven: null,
+    });
     // Brands upgrade PR 2.1: the source's own merge row and an Undo on either brand.
     expect(
       brandHistoryFacts({
@@ -317,6 +337,14 @@ describe('brandHistoryFacts', () => {
         after: { sourceCount: -1, productsMoved: 'x', aliasesAdded: 3 },
       })?.counts,
     ).toEqual({ aliasesAdded: 3 });
+    // Brands upgrade PR 3.1: the page save names its further parts the same way.
+    expect(
+      brandHistoryFacts({
+        action: 'catalog.brand.edited',
+        before: { status: 'active' },
+        after: { status: 'active', seoChanged: true, focusChanged: true, textsChanged: true },
+      })?.changed,
+    ).toEqual(['seo', 'headerFocus', 'translations']);
     expect(
       brandHistoryFacts({ action: 'catalog.brand-name.ignored', before: null, after: {} }),
     ).toBe(null);

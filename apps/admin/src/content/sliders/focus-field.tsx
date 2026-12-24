@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useId, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useId, useRef, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { focusAt } from './slide-crop.ts';
 import type { PictureFocus } from './slider-types.ts';
 
@@ -21,6 +21,9 @@ export function FocusField({
   label,
   disabled,
   tall = false,
+  help,
+  widthClass,
+  children,
   onChange,
 }: {
   readonly src: string;
@@ -29,6 +32,12 @@ export function FocusField({
   readonly disabled: boolean;
   /** A tall phone picture: drawn narrower. */
   readonly tall?: boolean;
+  /** Other words than a slide's, for another kind of picture. */
+  readonly help?: string;
+  /** The width classes of the picture, instead of a slide's. */
+  readonly widthClass?: string;
+  /** Drawn over the picture, under the ring (the frames the site cuts); it takes no press. */
+  readonly children?: ReactNode;
   readonly onChange: (focus: PictureFocus) => void;
 }) {
   const t = useTranslations('content.sliders.picture');
@@ -71,7 +80,7 @@ export function FocusField({
         dir="ltr"
         className={`relative touch-pan-y overflow-hidden rounded-md bg-muted select-none ${
           disabled ? '' : 'cursor-crosshair'
-        } ${tall ? 'w-40' : 'w-full max-w-sm'}`}
+        } ${widthClass ?? (tall ? 'w-40' : 'w-full max-w-sm')}`}
         onPointerDown={(event) => {
           if (disabled) return;
           // On a touch screen the picture is as wide as the panel: dragging on it would take the
@@ -104,6 +113,7 @@ export function FocusField({
         }}
       >
         <img src={src} alt="" draggable={false} className="block h-auto w-full" />
+        {children}
         <button
           type="button"
           disabled={disabled}
@@ -123,7 +133,7 @@ export function FocusField({
         />
       </div>
       <span id={helpId} className="text-sm text-fg-muted">
-        {t('focus-help')}
+        {help ?? t('focus-help')}
       </span>
     </div>
   );

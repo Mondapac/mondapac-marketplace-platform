@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-popup-list-picture-words",
+  "area": "storefront",
+  "title": "Show what a picture-only popup says in the popup list",
+  "desc": "The list shows the internal name only. Design section 5.9 asks for the description of a picture-only popup there too, under the name. The list with the Attention column (popup upgrade PR 3.6) changes the same rows, so it comes after that.",
+  "src": "Popup upgrade PR 3.7 (24 Dec 2026)",
+  "date": "2026-12-24",
+  "trig": "When popup upgrade PR 3.6 is in main",
+  "prio": "پایین",
+  "status": "موکول"
+}

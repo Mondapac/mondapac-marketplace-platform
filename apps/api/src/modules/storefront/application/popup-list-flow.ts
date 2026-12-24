@@ -346,7 +346,7 @@ const SCOPE_LABELS: Readonly<Record<PopupWhere['scope'], readonly [every: string
   landing: ['Landing page', 'Landing page'],
 };
 const ATTENTION_LABELS: Readonly<Record<PopupAttention, string>> = {
-  'target-not-served': 'Target not on the site yet',
+  'target-not-served': 'Partly or not shown on the site',
   'target-gone': 'A target is gone',
   'offer-missing': 'Offer is gone',
   'offer-ended': 'Offer ended',
@@ -354,6 +354,7 @@ const ATTENTION_LABELS: Readonly<Record<PopupAttention, string>> = {
   'not-seen': 'Not seen for 7 days',
   'offer-extended': 'Offer extended',
   'ends-soon': 'Ends soon',
+  'no-translation': 'No translation',
 };
 
 function whereText(page: PopupWhere): string {

@@ -1,5 +1,7 @@
 import { isShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import { isTimeZone } from '../format/instant.ts';
+import { categoryPictureUrl, isCategoryPicturePath } from './category-picture.ts';
+import { languageCodeOf } from './language-query.ts';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { logoOf, type BrandImageSource } from './brands.ts';
 import { cardOf, isObject, safeHref, textOf } from './home-source.ts';
@@ -60,11 +62,16 @@ export function showcaseIdsOf(
  * The path of the one read a page makes for its showcases. Another language asks for the admin's
  * own titles in it: the API answers a Reviewed translation, else the English (showcases phase 2).
  */
-export const showcasesPath = (ids: readonly string[], language: string = DEFAULT_LOCALE): string =>
-  `search/showcases?ids=${ids.map(encodeURIComponent).join(',')}` +
-  (language !== DEFAULT_LOCALE && /^[a-z]{2,3}$/u.test(language)
-    ? `&language=${encodeURIComponent(language)}`
-    : '');
+export const showcasesPath = (
+  ids: readonly string[],
+  language: string = DEFAULT_LOCALE,
+): string => {
+  const code = languageCodeOf(language);
+  return (
+    `search/showcases?ids=${ids.map(encodeURIComponent).join(',')}` +
+    (code === null ? '' : `&language=${code}`)
+  );
+};
 
 /** What the tiles need to draw: where brand logos and category pictures are served from. */
 export interface ShowcaseTileSources {
@@ -182,8 +189,12 @@ function titleAndLink(
   };
 }
 
-/** A category picture: a site path, or an https file on the media origin; nothing else is drawn. */
+/**
+ * A category picture: the API's own picture path (served from the media origin), a site path, or an
+ * https file on the media origin; nothing else is drawn.
+ */
 function categoryImageOf(value: unknown, media: string | null): string | undefined {
+  if (isCategoryPicturePath(value)) return categoryPictureUrl(value, media);
   const href = safeHref(value);
   if (href === undefined) return undefined;
   if (href.startsWith('/')) return href;

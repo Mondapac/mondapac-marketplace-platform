@@ -66,6 +66,16 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 - A change on Settings › Membership plans writes `plan_entitlements` and publishes the plan's next
   version in one serializable unit. An open draft of the plan is not touched, so it may be based on
   an older version (`based_on_number`): the publish step must say so.
+- Library: `domain/library/conditions.ts` and `benefits.ts`. A piece names its fields; the admin form
+  is drawn from them (`GET memberships/admin/library`) and `domain/draft-content.ts` checks a value
+  with them. Only the two entitlements of M1 are `available`; a `planned` piece may sit in a draft.
+  A PR that makes a piece work sets it to `available`.
+- Admin routes `memberships/admin/...`: `programs`, `programs/:programId`, `library` (key
+  `memberships.plan.view`); `POST programs`, `POST programs/:programId/plans`, `PUT
+  plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
+  member). A new program is off. A new plan gets the highest rank; the first plan of a program is its
+  default. A draft is saved whole at the version the admin saw (0: no draft yet); a stale one is
+  `memberships.conflict`. The buyer club is not seeded.
 - Rules for the next builds: publish only after `lockPlan`; a new path that publishes a seller plan
   also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
   status, retiring a plan and changing its rank need their own column grants and audit actions.
@@ -75,19 +85,25 @@ this module is its build phase M, the prerequisite of assistant PR 1.
 - The facade gives storefront three reads (`application/page-programs-flow.ts`): `publicProgram`
   (anyone; the program is on, live versions only), `previewProgram` (drafts and programs that are off,
   only for an admin session that holds `memberships.plan.view` now; anyone else gets the public
-  answer) and `programChoices` (admins; names only). None carries a member count. Off, retired,
-  another Market or a fault: null.
+  answer) and `programChoices` (admins; names only). An admin who edits pages without
+  `memberships.plan.view` therefore sees the names of programs that are off and of draft plans, on
+  purpose: a page is prepared before its program opens. No price, value or date is in it. None
+  of the three carries a member count. Off, retired, another Market or a fault: null.
 - `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
   when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
-  entry or stay condition: this module has no words for a condition until the library of PR 0.1 part
-  two. Part two should answer the conditions in words there and drop that rule, **before the buyer
-  club opens**: every plan of the club has a condition.
+  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
+  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
+  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
+  `FE-20261224-plan-conditions-in-words`.
 - A benefit is public only when it works: today the two entitlement keys. When the library has states,
   replace the key check with `state = available`. The daily AI spend cap of a seller is never
   answered.
-- A plan without an offer is not the same as a free plan: PR 1.5 must not write "Free" from an empty
-  `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as soon as
-  the page is published and drawn.
+- A plan without an offer is not the same as a free plan: the buyer site never writes "Free" from an
+  empty `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as
+  soon as the page is published.
+- A new public benefit needs its words in the buyer site too (`apps/web/src/storefront/plan-source.ts`
+  and `src/plans/plan-facts.ts`): a key it does not know is not shown. `commission.rate` is already
+  worded; the seller calculator appears when every plan's public answer carries it.
 
 ## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
 

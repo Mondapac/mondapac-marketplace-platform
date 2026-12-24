@@ -4,9 +4,12 @@ import { StaleAggregateError } from '../../../platform/unit-of-work/errors';
 import type {
   CategoryImageOwner,
   CategoryImageStore,
+  CategoryStanding,
+  CurrentCategoryRendition,
   NewCategoryImage,
   RemovedCategoryImage,
   StoredCategoryImage,
+  StoredCategoryRendition,
 } from '../application/ports/category-image.store';
 import { isRenditionSize, type RenditionSize } from '../application/ports/product-image.repository';
 import type { CategoryStatus } from '../domain/platform-category';
@@ -22,6 +25,22 @@ const RENDITION_SELECT = {
   pixelWidth: true,
   pixelHeight: true,
 } as const;
+
+const renditionOf = (row: {
+  readonly sizeCode: string;
+  readonly objectKey: string;
+  readonly sha256: Uint8Array;
+  readonly byteSize: number;
+  readonly pixelWidth: number;
+  readonly pixelHeight: number;
+}): StoredCategoryRendition => ({
+  size: row.sizeCode as RenditionSize,
+  objectKey: row.objectKey,
+  sha256: Buffer.from(row.sha256),
+  byteSize: row.byteSize,
+  width: row.pixelWidth,
+  height: row.pixelHeight,
+});
 
 /**
  * {@link CategoryImageStore} on `catalog.category_images` and `category_image_renditions`
@@ -82,15 +101,46 @@ export class PrismaCategoryImageStore implements CategoryImageStore {
       height: row.pixelHeight,
       renditions: row.renditions
         .filter((rendition) => isRenditionSize(rendition.sizeCode))
-        .map((rendition) => ({
-          size: rendition.sizeCode as RenditionSize,
-          objectKey: rendition.objectKey,
-          sha256: Buffer.from(rendition.sha256),
-          byteSize: rendition.byteSize,
-          width: rendition.pixelWidth,
-          height: rendition.pixelHeight,
-        })),
+        .map(renditionOf),
     };
+  }
+
+  async currentRendition(
+    market: MarketContext,
+    imageId: Id<'CategoryImage'>,
+    size: RenditionSize,
+  ): Promise<CurrentCategoryRendition | null> {
+    const tx = this.prisma.tx(market);
+    const image = await tx.catalogCategoryImage.findFirst({
+      where: { marketId: market.marketId, id: imageId },
+      select: {
+        categoryId: true,
+        renditions: { where: { sizeCode: size }, select: RENDITION_SELECT },
+      },
+    });
+    const rendition = image?.renditions[0];
+    if (image === null || rendition === undefined) return null;
+    const pointing = await tx.catalogPlatformCategory.findFirst({
+      where: { marketId: market.marketId, id: image.categoryId, imageId },
+      select: { id: true },
+    });
+    return pointing === null
+      ? null
+      : { categoryId: image.categoryId as Id<'Category'>, rendition: renditionOf(rendition) };
+  }
+
+  async standing(market: MarketContext, id: Id<'Category'>): Promise<CategoryStanding | null> {
+    const row = await this.prisma.tx(market).catalogPlatformCategory.findFirst({
+      where: { marketId: market.marketId, id },
+      select: { status: true, parentId: true, mergedIntoId: true },
+    });
+    return row === null
+      ? null
+      : {
+          status: row.status as CategoryStatus,
+          parentId: row.parentId as Id<'Category'> | null,
+          mergedIntoId: row.mergedIntoId as Id<'Category'> | null,
+        };
   }
 
   async replace(

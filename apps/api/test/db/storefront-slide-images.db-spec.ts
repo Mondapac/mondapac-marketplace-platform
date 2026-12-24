@@ -72,7 +72,7 @@ describe.each(TEST_MARKETS)('slide image library in market %s (database)', (code
     const id = uuid7();
     await inUnit(market, () => store.insert(market, newImage(id, true)));
     const mine = await inUnit(market, () => store.existing(market, [id, uuid7()]));
-    expect([...mine.entries()]).toEqual([[id, { hasMobile: true }]]);
+    expect([...mine.entries()]).toEqual([[id, { hasMobile: true, popup: null }]]);
     const theirs = await inUnit(other, () => store.existing(other, [id]));
     expect(theirs.size).toBe(0);
     const rendition = await inUnit(market, () =>
@@ -157,7 +157,7 @@ describe.each(TEST_MARKETS)('slide image library in market %s (database)', (code
     await inUnit(other, () => store.insert(other, newImage(uuid7(), false)));
     const list = (target: typeof market, before: string | null, limit: number) =>
       inUnit(target, () =>
-        store.list(target, { before: before as Id<'SlideImage'> | null, limit }),
+        store.list(target, { before: before as Id<'SlideImage'> | null, limit, shape: null }),
       );
     const newest = await list(market, null, 2);
     expect(newest.map(({ id }) => id)).toEqual([ids[2], ids[1]]);
@@ -165,6 +165,52 @@ describe.each(TEST_MARKETS)('slide image library in market %s (database)', (code
     expect(newest[1]?.createdAt.toString()).toBe('2026-11-06T00:00:00Z');
     expect((await list(market, ids[1]!, 1)).map(({ id }) => id)).toEqual([ids[0]]);
     expect((await list(other, null, 50)).some(({ id }) => ids.includes(id))).toBe(false);
+  });
+
+  it('keeps the size of a popup picture, and lists the pictures of one shape', async () => {
+    const ids = [uuid7(), uuid7(), uuid7()];
+    const [plain, tall, whole] = ids as [string, string, string];
+    await inUnit(market, () => store.insert(market, newImage(plain, false)));
+    await inUnit(market, () => store.insert(market, newImage(tall, true)));
+    const base = newImage(whole, false);
+    const size = { width: 1200, height: 900 };
+    await inUnit(market, () =>
+      store.insert(market, {
+        ...base,
+        popup: size,
+        renditions: [
+          ...base.renditions,
+          ...(['popup', 'popup-small'] as const).map((name) => ({
+            ...base.renditions[0]!,
+            size: name,
+            objectKey: `slide-images/${whole}/${name}`,
+          })),
+        ],
+      }),
+    );
+    const facts = await inUnit(market, () => store.existing(market, ids));
+    expect(facts.get(whole)).toEqual({ hasMobile: false, popup: size });
+    expect(facts.get(tall)).toEqual({ hasMobile: true, popup: null });
+    expect(
+      await inUnit(market, () =>
+        store.rendition(market, whole as Id<'SlideImage'>, 'popup-small', 'webp'),
+      ),
+    ).toMatchObject({ size: 'popup-small', format: 'jpeg' });
+    const listed = async (shape: 'popup' | 'mobile') =>
+      (await inUnit(market, () => store.list(market, { before: null, limit: 50, shape })))
+        .map(({ id }) => id)
+        .filter((id) => ids.includes(id));
+    expect(await listed('popup')).toEqual([whole]);
+    expect(await listed('mobile')).toEqual([tall]);
+    // Both sides of the size or neither.
+    await expect(
+      sql.query(
+        `INSERT INTO storefront.slide_images
+           (market_id, tenant_id, id, uploader_account_id, has_mobile, pixel_width, pixel_height, popup_width, byte_size, created_at)
+         VALUES ($1, $2, $3, $3, false, 1, 1, 1200, 1, now())`,
+        [market.marketId, market.tenantId, uuid7()],
+      ),
+    ).rejects.toThrow('slide_images_popup_size_check');
   });
 
   it('answers an empty map for no ids', async () => {

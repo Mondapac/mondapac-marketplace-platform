@@ -6,6 +6,7 @@ import { TranslationApproved, TranslationSaved } from '../domain/audit';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import {
   judgeSave,
+  MAX_PAGE_KEYS_READ,
   MAX_PAGE_PREFIXES_READ,
   MAX_PAGE_TEXT_LENGTH,
   MAX_PAGE_TEXTS,
@@ -802,6 +803,40 @@ export async function readPageTextsOf(
       if (language === null) return ok(null);
       const texts = await deps.translations.pageTexts(context.market, language, prefixes);
       return ok({ language, texts: Object.fromEntries(texts) });
+    },
+    { readOnly: true },
+  );
+  return unit.ok ? unit.value : null;
+}
+
+/**
+ * Which of these page keys have a Reviewed text, for every Published language of the Market but
+ * the default one (a language with none has an empty list): an admin list warns with it about texts
+ * buyers still read in English. No key at all answers the languages alone. Null for a key that is
+ * not a page's or more than {@link MAX_PAGE_KEYS_READ}. Rule `anonymous`: keys only, and the texts
+ * behind them are published.
+ */
+export async function readReviewedPageKeys(
+  deps: TranslationsDependencies,
+  context: CallContext,
+  input: { readonly keys?: unknown },
+): Promise<Readonly<Record<string, readonly string[]>> | null> {
+  const raw = input?.keys;
+  if (!Array.isArray(raw) || raw.length > MAX_PAGE_KEYS_READ) return null;
+  const keys = raw.filter((key): key is string => typeof key === 'string' && PAGE_KEY.test(key));
+  if (keys.length !== raw.length) return null;
+  const unit = await deps.unitOfWork.run<Readonly<Record<string, readonly string[]>>, never>(
+    context.market,
+    async () => {
+      const fallback = deps.defaults.defaultLanguage(context.market);
+      const languages = (await deps.languages.list(context.market))
+        .filter((row) => row.state === 'published' && row.language !== fallback)
+        .map((row) => row.language);
+      const reviewed =
+        languages.length === 0 || keys.length === 0
+          ? new Map<string, readonly string[]>()
+          : await deps.translations.reviewedPageKeys(context.market, languages, [...new Set(keys)]);
+      return ok(Object.fromEntries(languages.map((code) => [code, reviewed.get(code) ?? []])));
     },
     { readOnly: true },
   );

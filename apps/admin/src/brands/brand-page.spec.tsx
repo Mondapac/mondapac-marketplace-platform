@@ -7,6 +7,7 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
+import { BRAND_LANGUAGES, BRAND_TEXT_PARTS } from '../../test/brand-fixtures.ts';
 import { expectToast } from '../../test/toast-spy.ts';
 import { BrandPage } from './brand-page.tsx';
 import type { BrandDetail } from './types.ts';
@@ -20,6 +21,7 @@ vi.mock('next/navigation', () => ({
 const call = vi.mocked(callApi);
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const detail = (over: Partial<BrandDetail> = {}): BrandDetail => ({
+  ...BRAND_TEXT_PARTS,
   id: id(1),
   slug: 'nestle',
   name: 'Nestlé',
@@ -35,6 +37,8 @@ const detail = (over: Partial<BrandDetail> = {}): BrandDetail => ({
   createdAt: '2026-10-01T01:00:00.000Z',
   updatedAt: '2026-10-14T01:00:00.000Z',
   version: 3,
+  texts: [],
+  translations: { done: 0, total: 3 },
   aliases: ['Nestle'],
   publishedProductCount: 148,
   sellerCount: 23,
@@ -53,12 +57,18 @@ const refuse = (status: number, code: string, details?: object): ApiResult<unkno
 
 /** The History card's read (brands v2 phase 5): an empty history unless a test serves one. */
 const isHistory = (method: string, path: string) => method === 'GET' && path.includes('/history?');
+/** The merges read (brands upgrade 2.5): none unless a test serves some. */
+const isMerges = (method: string, path: string) => method === 'GET' && path.endsWith('/merges');
 
 function serve(routes: Record<string, ApiResult<unknown>>) {
   call.mockImplementation((method, path) => {
     const key = `${method} ${path}`;
-    if (isHistory(method, path) && !Object.keys(routes).some((route) => key.startsWith(route))) {
+    const served = Object.keys(routes).some((route) => key.startsWith(route));
+    if ((isHistory(method, path) || isMerges(method, path)) && !served) {
       return Promise.resolve(ok({ items: [], next: null }) as never);
+    }
+    if (isSimilar(method, path) && !served) {
+      return Promise.resolve(ok({ items: [], total: 0 }) as never);
     }
     const hit = Object.keys(routes)
       .filter((route) => key.startsWith(route))
@@ -77,14 +87,19 @@ function mount(brand: BrandDetail | null, canEdit = true, initialTab: string | n
         csrfToken="csrf-1"
         zone="Australia/Brisbane"
         storefrontOrigin="https://shop.example"
+        languages={BRAND_LANGUAGES}
         initialTab={initialTab}
       />
     </NextIntlClientProvider>,
   );
 }
 
-/** The calls other than the History card's read. */
-const pageCalls = () => call.mock.calls.filter(([method, path]) => !isHistory(method, path));
+/** The Similar brands card's read (brands upgrade 4.2): none unless a test serves some. */
+const isSimilar = (method: string, path: string) => method === 'GET' && path.endsWith('/similar');
+
+/** The calls other than the History card's and the merges read. */
+const pageCalls = () =>
+  call.mock.calls.filter(([method, path]) => !isHistory(method, path) && !isMerges(method, path));
 
 const calls = (method: string, prefix: string) =>
   call.mock.calls.filter(([m, path]) => m === method && path.startsWith(prefix));
@@ -111,12 +126,12 @@ describe('the brand page', () => {
   });
   afterEach(cleanup);
 
-  it('creates a brand with its content, then its other spellings, and opens its page', async () => {
+  it('creates a brand with its content, then the rest of the page, and opens its page', async () => {
     serve({
       'POST catalog/admin/brands': ok({
         brand: detail({ id: id(7), name: 'Cedar Kitchen', version: 1, aliases: [] }),
       }),
-      [`PUT catalog/admin/brands/${id(7)}/aliases`]: ok({
+      [`PUT catalog/admin/brands/${id(7)}/page`]: ok({
         brand: detail({ id: id(7), version: 2 }),
         aliases: ['Cedar Co'],
         added: 1,
@@ -152,7 +167,7 @@ describe('the brand page', () => {
     expect(call).toHaveBeenNthCalledWith(
       2,
       'PUT',
-      `catalog/admin/brands/${id(7)}/aliases`,
+      `catalog/admin/brands/${id(7)}/page`,
       { version: 1, aliases: ['Cedar Co'] },
       'csrf-1',
     );
@@ -166,7 +181,7 @@ describe('the brand page', () => {
       'POST catalog/admin/brands': ok({
         brand: detail({ id: id(7), name: 'Cedar Kitchen', version: 1, aliases: [] }),
       }),
-      [`PUT catalog/admin/brands/${id(7)}/aliases`]: refuse(409, 'brand.alias-taken', {
+      [`PUT catalog/admin/brands/${id(7)}/page`]: refuse(409, 'brand.alias-taken', {
         alias: 'Cedar',
         brands: [{ id: id(2), slug: 'cedar', name: 'Cedar', status: 'active' }],
       }),
@@ -183,7 +198,7 @@ describe('the brand page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Cedar Kitchen' })).toBeTruthy();
     // Remove the taken spelling and save again: only the spellings go, to the created brand.
     serve({
-      [`PUT catalog/admin/brands/${id(7)}/aliases`]: ok({
+      [`PUT catalog/admin/brands/${id(7)}/page`]: ok({
         brand: detail({ id: id(7), version: 2 }),
         aliases: ['Cedar Co'],
         added: 1,
@@ -200,7 +215,7 @@ describe('the brand page', () => {
       expect(replace).toHaveBeenCalledWith(`/catalog/brands/${id(7)}?tab=spellings`),
     );
     expect(calls('POST', 'catalog/admin/brands')).toHaveLength(1);
-    expect(calls('PUT', `catalog/admin/brands/${id(7)}/aliases`).at(-1)?.[2]).toEqual({
+    expect(calls('PUT', `catalog/admin/brands/${id(7)}/page`).at(-1)?.[2]).toEqual({
       version: 1,
       aliases: ['Cedar Co'],
     });
@@ -226,10 +241,13 @@ describe('the brand page', () => {
     expect(pageCalls()).toHaveLength(0);
   });
 
-  it('edits the content with the version seen; the address of a live brand is locked', async () => {
+  it('edits only the content, with the version seen; the address of a live brand is locked', async () => {
     serve({
-      [`PUT catalog/admin/brands/${id(1)}`]: ok({
+      [`PUT catalog/admin/brands/${id(1)}/page`]: ok({
         brand: detail({ name: 'Nestlé SA', version: 4 }),
+        aliases: ['Nestle'],
+        productsLinked: 0,
+        moreToLink: false,
       }),
     });
     mount(detail());
@@ -241,15 +259,17 @@ describe('the brand page', () => {
     expect(calls('PUT', 'catalog/admin/brands/')).toHaveLength(1);
     expect(call).toHaveBeenCalledWith(
       'PUT',
-      `catalog/admin/brands/${id(1)}`,
+      `catalog/admin/brands/${id(1)}/page`,
       {
-        name: 'Nestlé SA',
-        summary: 'Swiss food',
-        originCountry: 'CH',
-        logoImageId: null,
-        logoAlt: null,
-        headerImageId: null,
         version: 3,
+        content: {
+          name: 'Nestlé SA',
+          summary: 'Swiss food',
+          originCountry: 'CH',
+          logoImageId: null,
+          logoAlt: null,
+          headerImageId: null,
+        },
       },
       'csrf-1',
     );
@@ -258,7 +278,7 @@ describe('the brand page', () => {
 
   it('saves only the other spellings when nothing else changed', async () => {
     serve({
-      [`PUT catalog/admin/brands/${id(1)}/aliases`]: ok({
+      [`PUT catalog/admin/brands/${id(1)}/page`]: ok({
         brand: detail({ version: 4 }),
         aliases: [],
         added: 0,
@@ -276,7 +296,7 @@ describe('the brand page', () => {
     expect(pageCalls()).toHaveLength(1);
     expect(call).toHaveBeenCalledWith(
       'PUT',
-      `catalog/admin/brands/${id(1)}/aliases`,
+      `catalog/admin/brands/${id(1)}/page`,
       { version: 3, aliases: [] },
       'csrf-1',
     );
@@ -284,7 +304,7 @@ describe('the brand page', () => {
 
   it('links the brand that holds a spelling already', async () => {
     serve({
-      [`PUT catalog/admin/brands/${id(1)}/aliases`]: refuse(409, 'brand.alias-taken', {
+      [`PUT catalog/admin/brands/${id(1)}/page`]: refuse(409, 'brand.alias-taken', {
         alias: 'Arnotts',
         brands: [{ id: id(2), slug: 'arnotts', name: 'Arnott’s', status: 'active' }],
       }),
@@ -309,7 +329,7 @@ describe('the brand page', () => {
 
   it('adds a spelling that was typed and not added when the page is saved', async () => {
     serve({
-      [`PUT catalog/admin/brands/${id(1)}/aliases`]: ok({
+      [`PUT catalog/admin/brands/${id(1)}/page`]: ok({
         brand: detail({ version: 4, aliases: ['Nestle', 'Nestlé SA'] }),
         aliases: ['Nestle', 'Nestlé SA'],
         productsLinked: 0,
@@ -324,7 +344,7 @@ describe('the brand page', () => {
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         'PUT',
-        `catalog/admin/brands/${id(1)}/aliases`,
+        `catalog/admin/brands/${id(1)}/page`,
         { version: 3, aliases: ['Nestle', 'Nestlé SA'] },
         'csrf-1',
       ),
@@ -350,7 +370,7 @@ describe('the brand page', () => {
     const picture = { imageId: id(50), width: 256, height: 128 };
     serve({
       'POST catalog/admin/brands/images': ok({ slot: 'logo', picture }),
-      [`PUT catalog/admin/brands/${id(1)}`]: ok({ brand: detail({ version: 4 }) }),
+      [`PUT catalog/admin/brands/${id(1)}/page`]: ok({ brand: detail({ version: 4 }) }),
     });
     mount(detail());
     openTab('Logo & header');
@@ -372,10 +392,8 @@ describe('the brand page', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await expectToast('Nestlé was saved.');
-    expect(calls('PUT', `catalog/admin/brands/${id(1)}`)[0]?.[2]).toMatchObject({
-      logoImageId: id(50),
-      logoAlt: 'Nestlé logo',
-      headerImageId: null,
+    expect(calls('PUT', `catalog/admin/brands/${id(1)}/page`)[0]?.[2]).toMatchObject({
+      content: { logoImageId: id(50), logoAlt: 'Nestlé logo', headerImageId: null },
     });
   });
 
@@ -451,22 +469,24 @@ describe('the brand page', () => {
     mount(detail());
     fireEvent.click(screen.getByRole('button', { name: 'Merge into…' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/Nestlé is archived, its products move/)).toBeTruthy();
+    expect(within(dialog).getByText(/Nestlé is archived and its products move/)).toBeTruthy();
     // Nothing was ticked: the dialog does not count rows.
     expect(within(dialog).queryByText(/ticked on this page/)).toBeNull();
-    expect(within(dialog).getByRole('combobox', { name: 'Merge into' })).toBeTruthy();
+    expect(within(dialog).getByRole('combobox', { name: 'Brand to keep' })).toBeTruthy();
   });
 
   it('keeps the tab in the address, marks unsaved tabs and takes every tab back on Discard', () => {
     serve({});
     const push = vi.spyOn(window.history, 'pushState');
     mount(detail({ summary: 'Swiss food' }), true, 'translations');
-    expect(screen.getByRole('tab', { name: 'Translations' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
-    fireEvent.change(screen.getByLabelText(/Short description/), {
+    expect(
+      screen.getByRole('tab', { name: 'Translations 0 of 3' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit English' }));
+    fireEvent.change(screen.getByLabelText(/Short description in English/), {
       target: { value: 'Swiss food and drink' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('tab', { name: /Translations/ }).textContent).toContain(
       'unsaved changes',
     );
@@ -474,35 +494,37 @@ describe('the brand page', () => {
     expect(push.mock.calls.at(-1)?.[2]).toBe('/?tab=seo');
     // The search preview follows the text on the page.
     expect(
-      within(screen.getByRole('tabpanel')).getByText('Swiss food and drink', { selector: 'span' }),
+      within(screen.getByRole('region', { name: 'Preview in Google' })).getByText(
+        'Swiss food and drink',
+      ),
     ).toBeTruthy();
     openTab('Details');
     expect(push.mock.calls.at(-1)?.[2]).toBe('/');
     // The typed text is still there after moving between tabs.
     openTab(/Translations/);
-    expect(screen.getByLabelText<HTMLTextAreaElement>(/Short description/).value).toBe(
-      'Swiss food and drink',
-    );
+    const english = () => screen.getByRole('row', { name: /English/ });
+    expect(within(english()).getByText('Swiss food and drink')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-    expect(screen.getByLabelText<HTMLTextAreaElement>(/Short description/).value).toBe(
-      'Swiss food',
-    );
-    expect(screen.getByRole('tab', { name: 'Translations' }).textContent).not.toContain('unsaved');
+    expect(within(english()).getByText('Swiss food')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Translations/ }).textContent).not.toContain('unsaved');
     push.mockRestore();
   });
 
   it('lists what the site page has, and opens the tab that completes a missing one', () => {
     serve({});
     mount(detail({ summary: null }));
-    expect(screen.getByText('0 of 3 done')).toBeTruthy();
-    expect(screen.getAllByText('Ready: 0 of 3')).toHaveLength(1);
-    // The search text is a plain line, not counted and not a link.
-    expect(screen.getByText('Search text: automatic').closest('button')).toBeNull();
+    expect(screen.getByText('0 of 5 done')).toBeTruthy();
+    expect(screen.getAllByText('Ready: 0 of 5')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Translations: 0 of 3' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'No English description yet' }));
-    expect(screen.getByRole('tab', { name: 'Translations' }).getAttribute('aria-selected')).toBe(
+    expect(screen.getByRole('tab', { name: /Translations/ }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(document.activeElement).toBe(screen.getByLabelText(/Short description/));
+    // The source text is in its editor, which opens with the focus in the field.
+    expect(document.activeElement).toBe(screen.getByLabelText(/Short description in English/));
+    fireEvent.click(screen.getByRole('button', { name: /search title not set/i }));
+    expect(document.activeElement).toBe(screen.getByLabelText(/Search title/));
+    expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'No header image yet' }));
     expect(screen.getByRole('tab', { name: 'Logo & header' }).getAttribute('aria-selected')).toBe(
       'true',
@@ -538,6 +560,117 @@ describe('the brand page', () => {
     }
   });
 
+  describe('the Similar brands card of a proposal (brands upgrade 4.2)', () => {
+    const proposal = detail({
+      name: 'Fuji Food',
+      status: 'draft',
+      approvedBy: null,
+      proposedBySellerId: id(40),
+      aliases: [],
+    });
+    const SIMILAR = `GET catalog/admin/brands/${id(1)}/similar`;
+    const like = (n: number, name: string, over: object = {}) => ({
+      id: id(n),
+      slug: `b-${n}`,
+      name,
+      logoImageId: null,
+      logoAlt: null,
+      productCount: 36,
+      similarity: 'close-spelling',
+      lettersApart: 1,
+      matchedAlias: null,
+      ...over,
+    });
+    const card = () => screen.findByRole('region', { name: /^Similar brands/ });
+
+    it('lists the live brands with their products and why each is similar', async () => {
+      serve({
+        [SIMILAR]: ok({
+          items: [
+            like(2, 'Fuji Foods'),
+            like(3, 'Fuji Mart', {
+              productCount: 0,
+              similarity: 'same-start',
+              lettersApart: null,
+              matchedAlias: 'Fuji F.',
+              logoImageId: id(50),
+            }),
+          ],
+          total: 7,
+        }),
+      });
+      mount(proposal);
+      const region = await screen.findByRole('region', { name: 'Similar brands (7)' });
+      expect(
+        within(region)
+          .getAllByRole('listitem')
+          .map((row) => row.querySelector('p')?.textContent),
+      ).toEqual([
+        '36 published products · one letter apart',
+        'No published products · similar start · other spelling “Fuji F.”',
+      ]);
+      expect(within(region).getByRole('link', { name: 'Fuji Foods' }).getAttribute('href')).toBe(
+        `/catalog/brands/${id(2)}`,
+      );
+      expect(region.querySelector('img')?.getAttribute('src')).toContain(`${id(50)}/l128`);
+      expect(within(region).getByText('5 more live brands are similar.')).toBeTruthy();
+    });
+
+    it('opens the merge dialog with that brand picked, and merges nothing by itself', async () => {
+      serve({
+        [SIMILAR]: ok({ items: [like(2, 'Fuji Foods')], total: 1 }),
+        'GET catalog/admin/brands?': ok({
+          items: [detail({ id: id(2), name: 'Fuji Foods' })],
+          total: 1,
+        }),
+        [`GET catalog/admin/brands/${id(2)}/merge-impact`]: refuse(503, 'access.unavailable'),
+      });
+      mount(proposal);
+      fireEvent.click(await screen.findByRole('button', { name: 'Use this brand… Fuji Foods' }));
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByText('Merge Fuji Food into another brand?')).toBeTruthy();
+      await waitFor(() =>
+        expect(
+          calls('GET', `catalog/admin/brands/${id(2)}/merge-impact?sourceBrandIds=${id(1)}`),
+        ).toHaveLength(1),
+      );
+      expect(calls('POST', '')).toHaveLength(0);
+    });
+
+    it('waits while the page has unsaved changes, and says why', async () => {
+      serve({ [SIMILAR]: ok({ items: [like(2, 'Fuji Foods')], total: 1 }) });
+      mount(proposal);
+      const use = await screen.findByRole('button', { name: 'Use this brand… Fuji Foods' });
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Fuji Fods' } });
+      fireEvent.click(use);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.getElementById(use.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+        'Save or discard your changes first.',
+      );
+    });
+
+    it('says when there is none, and reads again after a failure', async () => {
+      serve({ [SIMILAR]: refuse(503, 'access.unavailable') });
+      mount(proposal);
+      expect(await screen.findByText('The similar brands could not be read.')).toBeTruthy();
+      serve({});
+      fireEvent.click(within(await card()).getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText('No live brand has a name like this one.')).toBeTruthy();
+    });
+
+    it('gives a reader the brands without the button, and a live brand no card', async () => {
+      serve({ [SIMILAR]: ok({ items: [like(2, 'Fuji Foods')], total: 1 }) });
+      mount(proposal, false);
+      expect(await screen.findByRole('link', { name: 'Fuji Foods' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Use this brand/ })).toBeNull();
+      cleanup();
+      vi.clearAllMocks();
+      mount(detail());
+      expect(screen.queryByText(/^Similar brands/)).toBeNull();
+      expect(call.mock.calls.some(([method, path]) => isSimilar(method, path))).toBe(false);
+    });
+  });
+
   it('is read-only without the edit key, and for an archived brand', async () => {
     serve({});
     mount(detail(), false);
@@ -547,13 +680,13 @@ describe('the brand page', () => {
     expect(screen.getByText('Nestle')).toBeTruthy();
     cleanup();
     mount(detail({ status: 'archived', mergedIntoId: id(2), mergedIntoName: 'Nestlé Global' }));
-    expect(screen.getByText(/merged into Nestlé Global/)).toBeTruthy();
+    expect(screen.getByText(/This brand was merged into/).textContent).toContain('Nestlé Global');
     expect(screen.queryByText('Upload logo…')).toBeNull();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull());
   });
 
   it('offers the latest version when the brand changed meanwhile', async () => {
-    serve({ [`PUT catalog/admin/brands/${id(1)}`]: refuse(409, 'conflict.stale') });
+    serve({ [`PUT catalog/admin/brands/${id(1)}/page`]: refuse(409, 'conflict.stale') });
     mount(detail());
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Nestlé SA' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));

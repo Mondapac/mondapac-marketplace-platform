@@ -1,3 +1,4 @@
+import { ServiceAreaDirectory } from '../../../platform/market-config/service-area-directory';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -7,6 +8,8 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingOutbox } from '../../../../test/support/catalog-tag-fakes';
+import { MemoryPageTranslations } from '../../../../test/support/memory-page-translations';
 import { MemoryPopups } from '../../../../test/support/memory-popup-repository';
 import { MemoryTargets } from '../../../../test/support/memory-slide-targets';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
@@ -50,6 +53,7 @@ import { PauseStorefrontPopup } from './use-cases/pause-popup.use-case';
 import { RestoreStorefrontPopupVersion } from './use-cases/restore-popup-version.use-case';
 import { ResumeStorefrontPopup } from './use-cases/resume-popup.use-case';
 import { SubmitStorefrontPopup } from './use-cases/submit-popup.use-case';
+import { SyncPopupTexts } from './use-cases/sync-popup-texts.use-case';
 import { UpdateStorefrontPopupDraft } from './use-cases/update-popup-draft.use-case';
 import { ViewPublishedStorefrontPopup } from './use-cases/view-published-popup.use-case';
 import {
@@ -206,6 +210,28 @@ describe.each([
   const otherBuyer = testCallContext(otherMarket, 'anonymous');
   const seller = actorIn(market, EDITOR, 'seller');
 
+  /** A delivery area as the panel saved it before areas were named by code (popup upgrade 4.2). */
+  const OLD_AREA = id<'ServiceArea'>(0xa1).toString();
+  const NORTH = 'north';
+  /** Listed, and not open for delivery. */
+  const CLOSED = 'far-coast';
+  const AREAS = new ServiceAreaDirectory(
+    new Map([
+      [
+        market.marketId,
+        [NORTH, CLOSED].map((areaCode) => ({
+          code: areaCode,
+          names: { en: areaCode },
+          region: null,
+          sellerOnboardingEnabled: true,
+          deliveryEnabled: areaCode === NORTH,
+          intervals: [],
+          exact: new Set<string>(),
+        })),
+      ],
+    ]),
+  );
+
   let popups: MemoryPopups;
   let targets: MemoryTargets;
   let offers: MemoryOffers;
@@ -215,6 +241,9 @@ describe.each([
   let popupSettings: MemoryPopupSettingsStore;
   let deps: PublishedPopupDependencies;
   let blockedTerms: readonly string[];
+  let areasDown: boolean;
+  let outbox: RecordingOutbox;
+  let translations: MemoryPageTranslations;
   /** What the owners of a popup's targets and numbers answer; null: they do not. */
   let tree: { id: string; parentId: string | null; slug: string; name: string }[] | null;
   let products: Map<string, { name: string }> | null;
@@ -222,6 +251,7 @@ describe.each([
   let stores: Map<string, { name: string; slug: string | null }> | null;
   let statsAsked: [readonly string[], string][];
   beforeEach(() => {
+    areasDown = false;
     tree = [
       { id: MEAT, parentId: null, slug: 'meat', name: 'Meat' },
       { id: CATEGORY, parentId: MEAT, slug: 'lamb', name: 'Lamb' },
@@ -233,6 +263,10 @@ describe.each([
     blockedTerms = [];
     clock.set(T0);
     popups = new MemoryPopups();
+    outbox = new RecordingOutbox();
+    translations = new MemoryPageTranslations();
+    // English alone, as at launch: nothing to translate, nobody to warn.
+    translations.published = [];
     popupSettings = new MemoryPopupSettingsStore();
     audit = new RecordingAudit();
     targets = new MemoryTargets();
@@ -265,8 +299,8 @@ describe.each([
       brands: undefined as never,
       claimTerms: undefined as never,
       stepUp: undefined as never,
-      outbox: undefined as never,
-      pageTranslations: undefined as never,
+      outbox,
+      pageTranslations: translations,
       pages: {
         findPage: (m: MarketContext, pageId: string) =>
           Promise.resolve(m.marketId === market.marketId ? (pageIds.get(pageId) ?? null) : null),
@@ -279,6 +313,10 @@ describe.each([
           ),
       } as never,
       targets,
+      areas: {
+        directoryOf: () =>
+          areasDown ? Promise.reject(new Error('the store is down')) : Promise.resolve(AREAS),
+      },
       offers,
       terms: new IntlPopupTerms(markets),
       blockedWords: { termsFor: () => blockedTerms },
@@ -1372,13 +1410,31 @@ describe.each([
       });
     });
 
-    it('refuses a draft aimed at delivery areas (not on the site yet)', async () => {
-      // The draft is saved and sent all the same: it waits for the site to use them.
+    it('approves a popup aimed at delivery areas of this Market, also one not open yet', async () => {
+      const approve = (popup: PopupDetailView) =>
+        run(ApproveStorefrontPopup, admin, { popup: popup.id, body: { versionNo: 1 } });
+      const aimed = (...areas: string[]) =>
+        submitted(editor, { targeting: { areas, pages: [{ scope: 'home' }] } });
+      const approved = await value<PopupDetailView>(approve(await aimed(NORTH, CLOSED)));
+      expect(approved).toMatchObject({ status: 'live', attention: [] });
+      expect(approved.live?.targeting?.areas).toEqual([NORTH, CLOSED]);
+      const unknown = await aimed(NORTH, 'elsewhere');
+      expect(await errorOf(approve(unknown))).toEqual({
+        code: 'storefront.popup-target-invalid',
+        fields: [{ path: 'targeting.areas[1]', code: 'not-found' }],
+      });
+      areasDown = true;
+      expect(await errorOf(approve(await aimed(NORTH)))).toEqual({
+        code: 'storefront.popup-target-invalid',
+        fields: [{ path: 'targeting.areas[0]', code: 'unverifiable' }],
+      });
+      // Without areas the popup does not depend on them.
+      expect((await value<PopupDetailView>(approve(await aimed()))).status).toBe('live');
+    });
+
+    it('refuses a draft whose area is a UUID from before areas had codes', async () => {
       const popup = await submitted(editor, {
-        targeting: {
-          areas: [id<'ServiceArea'>(0xa1).toString()],
-          pages: [{ scope: 'home' }],
-        },
+        targeting: { areas: [OLD_AREA], pages: [{ scope: 'home' }] },
       });
       expect(
         await errorOf(
@@ -1386,7 +1442,7 @@ describe.each([
         ),
       ).toEqual({
         code: 'storefront.popup-target-not-served',
-        fields: [{ path: 'targeting.areas', code: 'not-served' }],
+        fields: [{ path: 'targeting.areas[0]', code: 'not-served' }],
       });
       const after = await value<PopupDetailView>(
         run(ViewStorefrontPopup, reader, { popup: popup.id }),
@@ -1494,13 +1550,13 @@ describe.each([
 
     it('refuses to resume a popup approved before the lock that aims where the site shows nothing', async () => {
       const popup = await planted({
-        areas: [id<'ServiceArea'>(0xa1).toString()],
+        areas: [OLD_AREA],
         pages: [{ scope: 'home' }],
       });
       await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
       expect(await errorOf(run(ResumeStorefrontPopup, admin, { popup: popup.id }))).toEqual({
         code: 'storefront.popup-target-not-served',
-        fields: [{ path: 'targeting.areas', code: 'not-served' }],
+        fields: [{ path: 'targeting.areas[0]', code: 'not-served' }],
       });
       // Pausing it is still allowed, and changes nothing else.
       expect(
@@ -1576,7 +1632,7 @@ describe.each([
   describe('popups that need attention', () => {
     it('flags a live popup approved before the lock, in its row, its detail, a view and a count', async () => {
       const flagged = await planted({
-        areas: [id<'ServiceArea'>(0xa1).toString()],
+        areas: [OLD_AREA],
         pages: [{ scope: 'home' }],
       });
       await live({ internalName: 'Fine' });
@@ -1603,7 +1659,7 @@ describe.each([
 
     it('stops flagging once the window is over or the popup is archived', async () => {
       const flagged = await planted({
-        areas: [id<'ServiceArea'>(0xa1).toString()],
+        areas: [OLD_AREA],
         pages: [{ scope: 'home' }],
       });
       expect(
@@ -1623,10 +1679,10 @@ describe.each([
       ).toEqual([]);
     });
 
-    it('does not flag a draft aimed at delivery areas: only approval is refused', async () => {
+    it('does not flag a draft aimed at an old area: only approval is refused', async () => {
       const popup = await made(editor, {
         targeting: {
-          areas: [id<'ServiceArea'>(0xa1).toString()],
+          areas: [OLD_AREA],
           pages: [{ scope: 'home' }],
         },
       });
@@ -2130,18 +2186,31 @@ describe.each([
     });
 
     it('answers nothing for another page, device or delivery area', async () => {
-      // Areas cannot be approved until the site sends one (popup upgrade 4.2); the read already
-      // matches them for a popup approved before the lock.
-      await planted({
-        devices: 'desktop',
-        areas: [id<'ServiceArea'>(0xa1).toString()],
-        pages: [{ scope: 'home' }],
+      await live({
+        targeting: { devices: 'desktop', areas: [NORTH], pages: [{ scope: 'home' }] },
       });
-      const area = id<'ServiceArea'>(0xa1).toString();
-      expect((await ask(buyer, { area })).popup).not.toBeNull();
+      expect((await ask(buyer, { area: NORTH })).popup).not.toBeNull();
+      expect((await ask(buyer, { area: CLOSED })).popup).toBeNull();
       expect((await ask(buyer)).popup).toBeNull();
-      expect((await ask(buyer, { area, device: 'mobile' })).popup).toBeNull();
-      expect((await ask(buyer, { area, page: 'category', id: CATEGORY })).popup).toBeNull();
+      expect((await ask(buyer, { area: NORTH, device: 'mobile' })).popup).toBeNull();
+      expect((await ask(buyer, { area: NORTH, page: 'category', id: CATEGORY })).popup).toBeNull();
+    });
+
+    it('asks for the area only when it would change the answer', async () => {
+      const everyone = await live({ priority: 10 });
+      expect((await ask()).byArea).toBe(false);
+      const local = await live({
+        priority: 90,
+        targeting: { devices: 'desktop', areas: [NORTH], pages: [{ scope: 'home' }] },
+      });
+      const unknown = await askLater();
+      expect(unknown).toMatchObject({ byArea: true, popup: { id: everyone.id } });
+      const here = await ask(buyer, { area: NORTH });
+      expect(here.byArea).toBe(false);
+      expect(here.popups.map((p) => p.id)).toEqual([local.id, everyone.id]);
+      // Another device or page: the popup could not show there in any area.
+      expect((await ask(buyer, { device: 'mobile' })).byArea).toBe(false);
+      expect((await ask(buyer, { page: 'category', id: CATEGORY })).byArea).toBe(false);
     });
 
     it('answers the popup of a category page, with its subcategories through the tree', async () => {
@@ -2280,6 +2349,82 @@ describe.each([
       expect(image).not.toHaveProperty('phone');
     });
 
+    describe('a picture-only popup', () => {
+      const whole = id<'SlideImage'>(0x90).toString();
+      const tall = id<'SlideImage'>(0x91).toString();
+      const size = { width: 1200, height: 900 };
+      const only = (picture: object = {}, extra: object = {}) => ({
+        content: {
+          layout: 'picture',
+          picture: {
+            desktop: { ref: whole },
+            phone: { ref: tall },
+            description: 'Summer fruit week',
+            linkPath: '/c/fruit',
+            ...picture,
+          },
+          ...extra,
+        },
+      });
+      beforeEach(async () => {
+        await slideImages.insert(market, { id: whole, hasMobile: false, popup: size } as never);
+        await slideImages.insert(market, { id: tall, hasMobile: true } as never);
+      });
+
+      it('answers the whole picture, the phone one, the words and the link', async () => {
+        await live(only());
+        const path = `/storefront/slide-images/${market.marketId}`;
+        expect((await ask()).popup).toMatchObject({
+          layout: 'picture',
+          headline: null,
+          ctaLabel: null,
+          href: '/c/fruit',
+          image: null,
+          picture: {
+            key: whole,
+            popupUrl: `${path}/${whole}/popup`,
+            popupSmallUrl: `${path}/${whole}/popup-small`,
+            ...size,
+            phone: {
+              key: tall,
+              mobileUrl: `${path}/${tall}/mobile`,
+              mobileSmallUrl: `${path}/${tall}/mobile-small`,
+            },
+            description: 'Summer fruit week',
+          },
+        });
+      });
+
+      it('answers no link and no phone picture when it has none', async () => {
+        await live(only({ phone: null, linkPath: null }));
+        const { popup } = await ask();
+        expect(popup?.href).toBeNull();
+        expect(popup?.picture).not.toHaveProperty('phone');
+      });
+
+      it('is not served without its picture', async () => {
+        await live(only());
+        slideImages.images.clear();
+        expect(await ask()).toMatchObject({ popups: [], popup: null });
+      });
+
+      it.each([
+        [{ desktop: { ref: tall } }, 'content.picture.desktop.ref', 'shape'],
+        [{ desktop: { ref: 'fruits' } }, 'content.picture.desktop.ref', 'shape'],
+        [{ phone: { ref: whole } }, 'content.picture.phone.ref', 'shape'],
+        [
+          { desktop: { ref: id<'SlideImage'>(0x92).toString() } },
+          'content.picture.desktop.ref',
+          'not-found',
+        ],
+      ])('refuses %j', async (picture, path, code) => {
+        expect(await errorOf(run(CreateStorefrontPopup, editor, body(only(picture))))).toEqual({
+          code: 'validation.failed',
+          fields: [{ path, code }],
+        });
+      });
+    });
+
     it.each([[true], [false]])(
       'answers the phone picture beside the main one only while the library has it (%s)',
       async (kept) => {
@@ -2308,5 +2453,286 @@ describe.each([
         });
       },
     );
+  });
+
+  describe('the words in the language of the buyer (popup upgrade 4.3)', () => {
+    const system = () => testCallContext(market, 'system', `po-tx-${code.toLowerCase()}-abcd`);
+    const sync = (popup: string, context = system()) =>
+      run(SyncPopupTexts, context, { popupId: popup });
+    const events = (popup: string) =>
+      outbox.appended
+        .filter((event) => event.type === 'storefront.popup-texts-changed.v1')
+        .filter((event) => event.aggregateId === popup)
+        .map((event) => event.aggregateVersion);
+    const save = (popup: string, content: object) =>
+      value<PopupDetailView>(
+        run(UpdateStorefrontPopupDraft, editor, {
+          popup,
+          body: change({ content: { ...body().content, ...content } }),
+        }),
+      );
+    const approve = async (popup: string) => {
+      const sent = await value<PopupDetailView>(run(SubmitStorefrontPopup, editor, { popup }));
+      return value<PopupDetailView>(
+        run(ApproveStorefrontPopup, admin, { popup, body: { versionNo: sent.draft!.versionNo } }),
+      );
+    };
+    const PARTS = ['eyebrow', 'headline', 'body', 'button'] as const;
+    const reviewAll = (popup: string, language = 'fa') => {
+      for (const part of PARTS) {
+        translations.review(language, `page.p-${popup}.${part}`, `${language} ${part}`);
+      }
+    };
+    const read = (language?: string) =>
+      value<PublishedPopupAnswer>(
+        run(ViewPublishedStorefrontPopup, buyer, {
+          page: 'home',
+          device: 'desktop',
+          ...(language === undefined ? {} : { language }),
+        }),
+      );
+    const attentionOf = async (popup: string) => {
+      const detail = await value<PopupDetailView>(run(ViewStorefrontPopup, reader, { popup }));
+      const list = await value<PopupListPage>(run(ListStorefrontPopups, reader, {}));
+      const row = list.items.find((item) => item.id === popup);
+      expect(row?.attention).toEqual(detail.attention);
+      return detail.attention;
+    };
+    beforeEach(() => {
+      translations.published = ['fa'];
+    });
+
+    it('notes each change translators must hear of, once per number, and no other', async () => {
+      const popup = await made();
+      await save(popup.id, { headline: 'Second try' });
+      expect(events(popup.id)).toEqual([2, 4]);
+      await approve(popup.id);
+      expect(events(popup.id)).toEqual([2, 4, 5]);
+      // The draft of a live popup waits for its approval; a pause changes no word.
+      await save(popup.id, { headline: 'Third try' });
+      await value(run(PauseStorefrontPopup, pauser, { popup: popup.id }));
+      expect(events(popup.id)).toEqual([2, 4, 5]);
+      await approve(popup.id);
+      await value(run(ArchiveStorefrontPopup, editor, { popup: popup.id }));
+      expect(events(popup.id)).toEqual([2, 4, 5, 7, 8]);
+      const copy = await value<PopupDetailView>(
+        run(DuplicateStorefrontPopup, editor, { popup: popup.id }),
+      );
+      expect(events(copy.id)).toEqual([2]);
+    });
+
+    it('gives translators the draft until the first approval, then the live words, then none', async () => {
+      const popup = await made();
+      const headline = () => translations.english()[`page.p-${popup.id}.headline`];
+      expect(await value(sync(popup.id))).toEqual({
+        code: 'storefront.popup-texts-synced',
+        texts: 4,
+      });
+      expect(headline()).toBe('Now delivering to Logan');
+      await approve(popup.id);
+      await save(popup.id, { headline: 'Not approved yet' });
+      await value(sync(popup.id));
+      expect(headline()).toBe('Now delivering to Logan');
+      await value(run(ArchiveStorefrontPopup, editor, { popup: popup.id }));
+      await value(sync(popup.id));
+      expect(translations.english()).toEqual({});
+    });
+
+    it('is a job of the system alone, skips what it cannot find and retries a refusal', async () => {
+      const popup = await made();
+      expect(await errorOf(sync(popup.id, admin))).toEqual(DENIED);
+      for (const unknown of ['nope', id(0x999)]) {
+        expect(await value(sync(unknown))).toEqual({ code: 'storefront.popup-texts-skipped' });
+      }
+      translations.down = true;
+      expect(await errorOf(sync(popup.id))).toEqual({
+        code: 'storefront.popup-translation-refused',
+      });
+    });
+
+    it('answers a buyer the Reviewed words and English for the others, each language apart', async () => {
+      const popup = await live();
+      await value(sync(popup.id));
+      translations.review('fa', `page.p-${popup.id}.headline`, 'اکنون در لوگان');
+      expect((await read('fa')).popup).toMatchObject({
+        headline: 'اکنون در لوگان',
+        ctaLabel: 'See what delivers',
+        href: '/offers',
+      });
+      // Read within the seconds the answers are kept: one language never answers another.
+      expect((await read()).popup?.headline).toBe('Now delivering to Logan');
+      expect((await read('ar')).popup?.headline).toBe('Now delivering to Logan');
+      expect((await read('fa')).popup?.headline).toBe('اکنون در لوگان');
+      translations.down = true;
+      clock.set(clock.now().add({ seconds: 11 }));
+      expect((await read('fa')).popup?.headline).toBe('Now delivering to Logan');
+      expect(
+        await errorOf(
+          run(ViewPublishedStorefrontPopup, buyer, {
+            page: 'home',
+            device: 'desktop',
+            language: 'fa-IR',
+          }),
+        ),
+      ).toMatchObject({ code: 'validation.failed', fields: [{ path: 'language' }] });
+    });
+
+    it('carries the facts of the offer, for a site that words them in its own language', async () => {
+      const PROMOTION = '01930000-0000-7000-8000-000000000001';
+      offers.offers.set(PROMOTION, {
+        reward: { kind: 'fixed', amount: money(1000n, 'AUD') },
+        cap: null,
+        minSpend: money(3500n, 'AUD'),
+        endsAt: T0.add({ hours: 240 }),
+        audience: 'first-order',
+        returningMinDays: null,
+        oncePerCustomer: true,
+        limitedAreas: false,
+        limitedItems: false,
+        timeZone: 'Australia/Brisbane',
+        live: true,
+      });
+      await live({
+        content: { ...body().content, offer: { kind: 'promotion', id: PROMOTION } },
+      });
+      const { popup } = await read('fa');
+      expect(popup).toMatchObject({ offerText: '$10 off' });
+      // The public shape: no name of the promotion and nothing beyond what the terms say.
+      expect(popup?.offer).toEqual({
+        kind: 'reward',
+        reward: { kind: 'fixed', amount: { amount: '1000', currency: 'AUD' } },
+        cap: null,
+        minSpend: { amount: '3500', currency: 'AUD' },
+        audience: 'first-order',
+        returningMinDays: null,
+        oncePerCustomer: true,
+        limitedAreas: false,
+        limitedItems: false,
+        productName: null,
+        endsAt: T0.add({ hours: 240 }).toString(),
+        timeZone: 'Australia/Brisbane',
+      });
+    });
+
+    it('carries the price facts of a special, with the price before and the tax', async () => {
+      const PRODUCT = id<'Product'>(0x9c).toString();
+      targets.add(market.marketId, 'product', PRODUCT);
+      offers.offers.set(PRODUCT, {
+        kind: 'price',
+        productName: 'Lamb shoulder',
+        price: money(1250n, 'AUD'),
+        was: money(1500n, 'AUD'),
+        from: true,
+        taxInclusive: false,
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+        live: true,
+      });
+      await live({
+        content: { ...body().content, offer: { kind: 'product-special', productId: PRODUCT } },
+      });
+      expect((await read('fa')).popup?.offer).toEqual({
+        kind: 'price',
+        price: { amount: '1250', currency: 'AUD' },
+        was: { amount: '1500', currency: 'AUD' },
+        from: true,
+        taxInclusive: false,
+        productName: 'Lamb shoulder',
+        endsAt: null,
+        timeZone: 'Australia/Brisbane',
+      });
+    });
+
+    it('translates the description and "Not now" of a picture-only popup, to the buyer', async () => {
+      const whole = id<'SlideImage'>(0x92).toString();
+      const size = { width: 1200, height: 900 };
+      await slideImages.insert(market, { id: whole, hasMobile: false, popup: size } as never);
+      const popup = await live({
+        content: {
+          layout: 'picture',
+          picture: {
+            desktop: { ref: whole },
+            phone: null,
+            description: 'Summer fruit week',
+            linkPath: '/offers',
+          },
+          dismissLabel: 'Not now',
+        },
+      });
+      await value(sync(popup.id));
+      const key = (part: string) => `page.p-${popup.id}.${part}`;
+      expect(translations.english()).toEqual({
+        [key('description')]: 'Summer fruit week',
+        [key('dismiss')]: 'Not now',
+      });
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      translations.review('fa', key('description'), 'هفتهٔ میوهٔ تابستان');
+      expect((await read('fa')).popup).toMatchObject({
+        picture: { key: whole, description: 'هفتهٔ میوهٔ تابستان' },
+        dismissLabel: 'Not now',
+      });
+      expect((await read()).popup?.picture?.description).toBe('Summer fruit week');
+      // One of the two words is still English.
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      translations.review('fa', key('dismiss'), 'اکنون نه');
+      expect(await attentionOf(popup.id)).toEqual([]);
+    });
+
+    it('translates the description of a card picture, to the buyer', async () => {
+      const popup = await live({
+        content: {
+          ...body().content,
+          image: { ref: 'fruits', alt: 'A bowl of fruit', decorative: false, phone: null },
+        },
+      });
+      await value(sync(popup.id));
+      reviewAll(popup.id);
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      translations.review('fa', `page.p-${popup.id}.alt`, 'ظرف میوه');
+      expect(await attentionOf(popup.id)).toEqual([]);
+      expect((await read('fa')).popup?.image).toMatchObject({ alt: 'ظرف میوه' });
+    });
+
+    it('warns while a live word is not translated in a Published language, and only then', async () => {
+      const popup = await live();
+      await value(sync(popup.id));
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      reviewAll(popup.id);
+      expect(await attentionOf(popup.id)).toEqual([]);
+      // One more language on the site: its buyers read English until it is translated too.
+      translations.published = ['fa', 'ar'];
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      reviewAll(popup.id, 'ar');
+      expect(await attentionOf(popup.id)).toEqual([]);
+      // A new live headline has no translation yet.
+      await save(popup.id, { headline: 'New headline' });
+      expect(await attentionOf(popup.id)).toEqual([]);
+      await approve(popup.id);
+      await value(sync(popup.id));
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+    });
+
+    it('says nothing for a draft, English alone, a silent store or a popup that is over', async () => {
+      const draft = await made();
+      expect(await attentionOf(draft.id)).toEqual([]);
+      const popup = await live();
+      translations.published = [];
+      expect(await attentionOf(popup.id)).toEqual([]);
+      translations.published = ['fa'];
+      translations.down = true;
+      expect(await attentionOf(popup.id)).toEqual([]);
+      translations.down = false;
+      expect(await attentionOf(popup.id)).toEqual(['no-translation']);
+      clock.set(T0.add({ hours: 24 * 31 }));
+      expect(await attentionOf(popup.id)).toEqual([]);
+    });
+
+    it('asks about every live popup of the list in one question', async () => {
+      await live();
+      await live({ internalName: 'Another' });
+      translations.asked.length = 0;
+      await value(run(ListStorefrontPopups, reader, {}));
+      expect(translations.asked.map((keys) => keys.length)).toEqual([8]);
+    });
   });
 });

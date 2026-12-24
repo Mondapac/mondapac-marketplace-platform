@@ -136,6 +136,7 @@ describe.each([
       blockedWords: { termsFor: () => blockedTerms },
       outbox,
       pageTranslations: {
+        reviewedKeys: () => Promise.resolve(null),
         sync: (_context, prefix, texts) => {
           synced.push({ prefix, texts });
           return Promise.resolve({ ok: true });

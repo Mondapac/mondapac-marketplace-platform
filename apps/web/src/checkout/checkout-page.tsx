@@ -8,8 +8,10 @@ import { cartKey, viewCart, type CartView, type DeliveryChoice } from '../cart/c
 import { DiscountBox, SummaryTotals, TrustLines } from '../cart/cart-parts.tsx';
 import { addressLine as savedLine, recipientName } from '../account/address-line.ts';
 import { formatMoney } from '../format/money.ts';
+import { useAreaCheck } from '../delivery/area-check.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
+import { useSupportEmail } from '../shell/support-email.tsx';
 import type {
   CheckoutSource,
   Money,
@@ -25,7 +27,7 @@ import {
   newAddressLine,
   newPostcode,
   splitName,
-  useDeliveryArea,
+  newRegion,
   type NewAddress,
   type SaveNewAddress,
 } from './address-section.tsx';
@@ -58,8 +60,6 @@ import { useStripeCard } from './stripe-card.ts';
  * how long with `Retry-After`.
  */
 const CHECKING_HOLD_MS = 60_000;
-
-export { inServiceArea } from './address-section.tsx';
 
 // Checkout of the approved design (cart-a-teal, 21 Oct 2026): a guest logs in first; signed in,
 // one page holds Delivery address, Delivery method and Payment method with one Pay button. From
@@ -126,9 +126,9 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
     live ? { ...EMPTY_ADDRESS, mode: 'manual' } : EMPTY_ADDRESS,
   );
   const [savingNew, setSavingNew] = useState<SaveNewAddress['state']>('idle');
-  const areaState = useDeliveryArea(source, newPostcode(fresh));
+  const areaCheck = useAreaCheck(source, newPostcode(fresh));
   const saved = addresses.find((a) => a.id === choice);
-  const freshReady = newAddressComplete(fresh) && areaState === 'in';
+  const freshReady = newAddressComplete(fresh) && areaCheck.state === 'in';
   // Live, only a saved address is priced and ordered: a new one is saved first (below).
   const quoteAddress: QuoteAddress | null = saved
     ? { kind: 'saved', id: saved.id }
@@ -239,8 +239,8 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   if (!view || blocked) return null;
 
   const addressLine = saved
-    ? `${recipientName(saved)}: ${savedLine(saved, source.serviceArea.regionCode)}`
-    : newAddressLine(fresh, source.serviceArea, t('new-address-summary'));
+    ? `${recipientName(saved)}: ${savedLine(saved)}`
+    : newAddressLine(fresh, newRegion(fresh, areaCheck), t('new-address-summary'));
   const ready = deliveryStatus(sellerIds, states, choices);
   const block: PayBlock = !online
     ? 'offline'
@@ -412,12 +412,13 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       street: fresh.street.trim(),
       line2: null,
       suburb: fresh.suburb.trim(),
-      region: source.serviceArea.regionCode,
+      region: newRegion(fresh, areaCheck),
       postcode: newPostcode(fresh),
       deliveryNotes: fresh.note.trim() === '' ? null : fresh.note.trim(),
     });
     if (created.kind !== 'ok') {
-      setSavingNew('failed');
+      const region = created.kind === 'invalid' && created.fields.some((f) => f.path === 'region');
+      setSavingNew(region ? 'region' : 'failed');
       return;
     }
     const book = await api.listAddresses();
@@ -490,7 +491,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
               onChoice={setChoice}
               fresh={fresh}
               onFresh={setFresh}
-              areaState={areaState}
+              areaCheck={areaCheck}
               {...(live
                 ? { saveNew: { onSave: () => void saveNewAddress(), state: savingNew } }
                 : {})}
@@ -670,7 +671,7 @@ function measureSide(node: HTMLDivElement | null) {
 /** "Need help?": email and the delivery and returns answers (no chat or phone: not decided). */
 function HelpCard() {
   const t = useTranslations('checkout');
-  const email = useTranslations('footer')('email');
+  const email = useSupportEmail();
   return (
     <div className="ckhelp">
       <h2>{t('help-title')}</h2>

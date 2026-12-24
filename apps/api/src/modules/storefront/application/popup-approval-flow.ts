@@ -31,6 +31,7 @@ import {
   type PopupDetailView,
   type PopupFailure,
 } from './popup-flow';
+import { notePopupTexts } from './popup-translation-flow';
 import type { PopupRecord, PopupStamp } from './ports/popup.repository';
 import { targetKey, type SlideTarget } from './ports/slide-targets';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -182,6 +183,38 @@ async function unresolvedTargets(
   return failed;
 }
 
+/**
+ * The codes of the Market's delivery areas that are not archived, read before the approving unit
+ * opens, so a failed read refuses the areas and not the whole unit. Null: not readable.
+ */
+async function areaCodes(
+  deps: StorefrontDependencies,
+  context: CallContext,
+): Promise<ReadonlySet<string> | null> {
+  try {
+    const directory = await deps.areas.directoryOf(context.market);
+    return new Set(directory.areasOf(context.market.marketId).map((area) => area.code));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The areas of the draft this Market does not have (fail closed). One that is not open for delivery
+ * now passes: a popup may be approved ahead of the day the area opens.
+ */
+const unresolvedAreas = (areas: readonly string[], known: ReadonlySet<string> | null): Problems =>
+  areas.flatMap((area, index) =>
+    known?.has(area) === true
+      ? []
+      : [
+          {
+            path: `targeting.areas[${index}]`,
+            code: known === null ? 'unverifiable' : 'not-found',
+          },
+        ],
+  );
+
 /** An editor sends the draft for approval; buyers still see the live version, if any. */
 export async function submitPopup(
   deps: StorefrontDependencies,
@@ -238,6 +271,7 @@ export async function approvePopup(
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
   const live = await liveTargetsOfDraft(deps, context, input.popup, reviewed);
   const offer = await offerOfDraft(deps, context, input.popup, reviewed);
+  const areas = await areaCodes(deps, context);
   return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
     const locked = await lockForChange(deps, context, input.popup);
     if (!locked.ok) return err(locked.error);
@@ -282,13 +316,14 @@ export async function approvePopup(
       return err({ code: 'validation.failed', fields: problems } as const);
     }
     if (isEnded(window, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
-    // A page kind or areas the buyer site does not show yet: live, and not seen there (Y5).
+    // A target the buyer site cannot show: it would be live, and not seen there (Y5).
     const unserved = unservedTargets(targeting);
     if (unserved.length > 0) {
       return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
     }
     const unresolved = [
       ...(await unresolvedTargets(deps, context, targeting, live)),
+      ...unresolvedAreas(targeting.areas, areas),
       ...offer.problems,
     ];
     if (unresolved.length > 0) {
@@ -312,6 +347,8 @@ export async function approvePopup(
       },
       stamp,
     );
+    const { versionNo } = draft;
+    await notePopupTexts(deps, context, popup.id, { kind: 'approved', versionNo }, stamp.at);
     await deps.audit.record(
       context,
       StorefrontPopupPublished.entry(popup.id, {
@@ -355,7 +392,7 @@ export async function pausePopup(
 
 /**
  * A platform admin resumes a paused popup: its live version is served again. Refused while that
- * version is aimed at a page kind or areas the buyer site does not show yet.
+ * version is aimed at a target the buyer site cannot show.
  */
 export async function resumePopup(
   deps: StorefrontDependencies,

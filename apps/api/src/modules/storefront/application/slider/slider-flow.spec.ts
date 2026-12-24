@@ -262,6 +262,7 @@ describe.each([
         },
       },
       pageTranslations: {
+        reviewedKeys: () => Promise.resolve(null),
         sync: (_c, prefix, texts) => {
           if (synced === null) return Promise.resolve({ ok: false, code: 'refused' });
           synced.set(prefix, texts);

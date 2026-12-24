@@ -212,10 +212,25 @@ describe('the Deliver to modal with the API on', () => {
     expect(screen.getByRole('img', { name: /Greater Brisbane/ })).toBeTruthy();
   });
 
+  it('names every open area', async () => {
+    const [area] = ANSWER.areas;
+    const two = { ...ANSWER, areas: [area, { ...area, code: 'coast', names: { en: 'Coast' } }] };
+    browserFetch.mockImplementation(() =>
+      Promise.resolve(Response.json(outlineToWire(outlineFromApi(two)!))),
+    );
+    await openModal();
+    expect(screen.getByRole('img', { name: /Greater Brisbane and Coast/ })).toBeTruthy();
+  });
+
   it('draws no outline, never the sample one, when the read fails', async () => {
     browserFetch.mockImplementation(() => Promise.resolve(new Response('no', { status: 502 })));
     await openModal();
     expect(document.querySelector('.marea')).toBeNull();
     expect(screen.queryByText(/^Outline:/)).toBeNull();
+    // Nobody could say: an outage is never "we do not deliver here".
+    expect(screen.getAllByText(/We could not check delivery to this area/).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.queryByText(/We do not deliver/)).toBeNull();
   });
 });

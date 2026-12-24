@@ -12,9 +12,14 @@ export const POPUP_TEMPLATES = [
   'category',
   'delivery',
   'announcement',
+  'picture',
   'blank',
 ] as const;
 export type PopupTemplate = (typeof POPUP_TEMPLATES)[number];
+
+/** A designed picture fills a popup window; a top bar has no room for one. */
+export const templateFits = (template: PopupTemplate, format: PopupFormat): boolean =>
+  template !== 'picture' || format === 'modal';
 
 /** The words buyers read that a template starts with; an absent one is left for the admin. */
 export type TemplateWords = Partial<
@@ -41,6 +46,8 @@ function fieldsOf(template: PopupTemplate): Partial<PopupFormState> {
       return { ctaPath: '/help/delivery', pages: [newRow('all')] };
     case 'announcement':
       return { ctaPath: '/', pages: [newRow('all')] };
+    case 'picture':
+      return { layout: 'picture' };
     case 'blank':
       return {};
   }

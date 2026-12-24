@@ -8,12 +8,9 @@ import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT } from '../../contracts/permissions';
 import { BrandEditedAudit } from '../../domain/audit';
-import {
-  brandNameKey,
-  isBrandSlug,
-  parseBrandContent,
-  type BrandRefusal,
-} from '../../domain/brand';
+import { isBrandSlug, parseBrandContent, type BrandRefusal } from '../../domain/brand';
+import { brandChanges } from '../brands/brand-changes';
+import { renamedLikeAnother, type NearDuplicate } from '../brands/brand-name-check';
 import {
   adminAccountOf,
   brandIdOf,
@@ -28,7 +25,6 @@ import {
 import { wrongBrandPictures } from '../brands/brand-pictures';
 import type { BrandImageStore } from '../ports/brand-image.store';
 import type { BrandRepository } from '../ports/brand.repository';
-import { similarOf, SIMILAR_LIMIT, type SimilarBrand } from './brand-create.use-case';
 
 export interface BrandEditInput {
   readonly brandId?: unknown;
@@ -50,7 +46,7 @@ export type BrandEditFailure =
   | { readonly code: 'access.unavailable' }
   | { readonly code: 'brand.not-found' }
   | { readonly code: 'brand.slug-taken' }
-  | { readonly code: 'brand.near-duplicate'; readonly brands: readonly SimilarBrand[] }
+  | NearDuplicate
   | { readonly code: 'conflict.stale' }
   | ValidationFailure;
 
@@ -82,7 +78,9 @@ const EDIT_KEYS = [
  * Rule: the key `catalog.brand.edit` and the admin population. The request is the whole content (a
  * field left out is cleared) and the version the admin saw; a later version is `conflict.stale`. A
  * new name whose key matches another brand is `brand.near-duplicate`. The slug changes only while
- * the brand is a draft (`brand.slug-locked`): a public URL stays. An archived brand is final.
+ * the brand is a draft (`brand.slug-locked`): a public URL stays. An archived brand is final. The
+ * search texts and translations stay as they are (`brand.page-save` changes them); a new header
+ * picture starts with its focus point at the centre.
  */
 export class BrandEdit extends UseCase<
   BrandEditInput,
@@ -145,21 +143,8 @@ export class BrandEdit extends UseCase<
           if (found === null) return err({ code: 'brand.not-found' } as const);
           if (found.state.version !== version.value)
             return err({ code: 'conflict.stale' } as const);
-          const key = brandNameKey(content.value.name);
-          if (key !== found.state.nameKey) {
-            const similar = (
-              await brands.similarTo(market, {
-                name: content.value.name,
-                nameKey: key,
-                limit: SIMILAR_LIMIT + 1,
-              })
-            )
-              .filter((brand) => brand.id !== found.state.id)
-              .slice(0, SIMILAR_LIMIT);
-            if (similar.length > 0) {
-              return err({ code: 'brand.near-duplicate', brands: similar.map(similarOf) } as const);
-            }
-          }
+          const twin = await renamedLikeAnother(brands, market, found.state, content.value.name);
+          if (twin !== null) return err(twin);
           const pictures = await wrongBrandPictures(
             this.deps.brandImages,
             market,
@@ -183,14 +168,8 @@ export class BrandEdit extends UseCase<
               before: { status: before.status },
               after: {
                 status: after.status,
-                nameChanged: before.name !== after.name,
-                slugChanged: before.slug !== after.slug,
-                summaryChanged: before.summary !== after.summary,
-                originCountryChanged: before.originCountry !== after.originCountry,
-                imagesChanged:
-                  before.logoImageId !== after.logoImageId ||
-                  before.logoAlt !== after.logoAlt ||
-                  before.headerImageId !== after.headerImageId,
+                ...brandChanges(before, after),
+                textsChanged: false,
               },
             }),
           );

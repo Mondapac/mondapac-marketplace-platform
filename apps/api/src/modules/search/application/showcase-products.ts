@@ -236,7 +236,7 @@ async function relatedCandidates(
     case 'similar': {
       // The deepest of the product's live categories; its parent's subtree when it holds too
       // few other products. At most {@link SIMILAR_CANDIDATE_CAP} candidate Offers each read.
-      const tree = await deps.tiles.categories(context);
+      const tree = await deps.tiles.categories(context, null);
       if (tree === null) return UNAVAILABLE;
       const byId = new Map(tree.map((node) => [node.id, node] as const));
       const own = open.categoryIds

@@ -18,6 +18,7 @@ export {
 } from './memberships-privacy.facade';
 export {
   MEMBERSHIPS_PERMISSIONS,
+  MEMBERSHIPS_PLAN_DRAFT,
   MEMBERSHIPS_PLAN_MANAGE,
   MEMBERSHIPS_PLAN_VIEW,
 } from './permissions';
@@ -32,7 +33,7 @@ export {
   type EntitlementKey,
   type PhotoStudioEntitlement,
 } from '../domain/entitlements';
-export type { PlanOffer, PublicBenefit, PublicPlan } from '../domain/public-plans';
+export type { PublicBenefit, PublicOffer, PublicPlan } from '../domain/public-plans';
 export {
   DEFAULT_SELLER_PLAN,
   SELLER_PLAN_CODES,

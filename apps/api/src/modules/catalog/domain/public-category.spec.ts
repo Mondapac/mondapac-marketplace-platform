@@ -36,6 +36,7 @@ const details = (extra: Partial<PublicCategoryDetails> = {}): PublicCategoryDeta
   showInMenu: true,
   seo: { title: null, description: null, noindex: false },
   shortDescriptions: new Map(),
+  imageId: null,
   ...extra,
 });
 
@@ -57,7 +58,7 @@ describe('public category tree', () => {
       [id(3), 1],
       [id(6), 1],
     ]);
-    const tree = publicCategoryTree(live, new Map(), counts, 'en-AU', 'en-AU');
+    const tree = publicCategoryTree(live, new Map(), counts, 'en-AU', 'en-AU', 'AU');
     const flags = new Map(tree.map((c) => [c.slug, [c.hasLiveProducts, c.inMenu]]));
 
     expect(flags.get('c-1')).toEqual([true, true]);
@@ -82,6 +83,7 @@ describe('public category tree', () => {
       ]),
       'en-AU',
       'en-AU',
+      'AU',
     );
     const counts = new Map(tree.map((c) => [c.slug, c.liveProductCount]));
 
@@ -107,6 +109,7 @@ describe('public category tree', () => {
       ]),
       'en-AU',
       'en-AU',
+      'AU',
     );
     const bySlug = new Map(tree.map((c) => [c.slug, c]));
 
@@ -115,6 +118,21 @@ describe('public category tree', () => {
     expect(bySlug.get('c-2')).toMatchObject({ inMenu: false, showInMenu: false });
     expect(bySlug.get('c-3')).toMatchObject({ inMenu: false, showInMenu: true });
     expect(bySlug.get('c-3')?.hasLiveProducts).toBe(true);
+  });
+
+  it('answers the picture path of each category that has one, with its Market', () => {
+    const imageId = '01990000-0000-7000-8000-0000000000aa' as Id<'CategoryImage'>;
+    const tree = publicCategoryTree(
+      live,
+      new Map([[id(1), details({ imageId })]]),
+      new Map(),
+      'en-AU',
+      'en-AU',
+      'ZZ',
+    );
+
+    expect(tree[0]?.imageUrl).toBe(`/catalog/category-images/ZZ/${imageId}/medium`);
+    expect(tree.slice(1).every((c) => c.imageUrl === null)).toBe(true);
   });
 
   it('answers the short description in the locale, else the default locale, and the SEO fields', () => {
@@ -137,6 +155,7 @@ describe('public category tree', () => {
       new Map(),
       'fa-IR',
       'en-AU',
+      'AU',
     );
     const bySlug = new Map(tree.map((c) => [c.slug, c]));
 

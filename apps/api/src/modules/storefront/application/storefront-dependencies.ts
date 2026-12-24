@@ -1,3 +1,4 @@
+import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { ChangeActorSource, ChangeTrail } from '../../../platform/audit/change-trail';
@@ -39,6 +40,7 @@ import type { SiteBlockedWords } from './ports/site-blocked-words';
 import type { SlideRepository } from './ports/slide.repository';
 import type { SlideTargets } from './ports/slide-targets';
 import type { SliderStore } from './ports/slider.store';
+import type { BrandReferenceStore } from './ports/brand-reference.store';
 import type { BrandTargets } from './ports/brand-targets';
 import type { SeoEnvironment, SeoManageProbe } from './ports/seo-environment';
 import type { SeoSettingsRepository } from './ports/seo-settings.repository';
@@ -65,6 +67,8 @@ export interface StorefrontDependencies {
   /** Whether a showcase text names a certification (certification's claim terms). */
   readonly claimTerms: ShowcaseClaimTerms;
   readonly targets: SlideTargets;
+  /** The Market's delivery areas, which a popup may be aimed at. */
+  readonly areas: Pick<ServiceAreaReader, 'directoryOf'>;
   /** The offer a popup advertises (promotions' public facade). */
   readonly offers: PopupOffers;
   /** The offers buyer-site slides follow (slider PR 1.5). */
@@ -181,6 +185,15 @@ export interface MegaMenuDependencies extends Pick<
   readonly menus: MegaMenuStore;
   readonly menuSettings: MegaMenuSettingsStore;
   readonly menuTargets: MenuTargets;
+}
+
+/** What following catalog's brand merges needs: the content that names a brand by its id (PR 2.2). */
+export interface BrandReferenceDependencies extends Pick<
+  StorefrontDependencies,
+  'unitOfWork' | 'audit' | 'clock' | 'ids' | 'outbox' | 'sliders' | 'showcases'
+> {
+  readonly menuSettings: MegaMenuSettingsStore;
+  readonly brandReferences: BrandReferenceStore;
 }
 
 /** What the page picker of the menu editors needs. */
