@@ -37,6 +37,8 @@ export interface PromotionSearch {
   readonly types: readonly CreatableType[];
   /** Platform promotions (no owner seller) or seller promotions. */
   readonly owner: 'PLATFORM' | 'SELLER' | null;
+  /** Only the promotions of this seller: always set for the seller's own list. */
+  readonly ownerSellerId?: Id<'Seller'>;
   readonly funding: Funding | null;
   /** The tab or status filter; null is all. */
   readonly criterion: StatusCriterion | null;
@@ -130,8 +132,15 @@ export interface PromotionRepository {
     search: PromotionSearch,
     now: Temporal.Instant,
   ): Promise<CriterionCounts>;
-  /** The ACTIVE promotions with a budget that have started and not ended at `now`. */
-  runningBudgets(market: MarketContext, now: Temporal.Instant): Promise<readonly RunningBudget[]>;
+  /**
+   * The ACTIVE promotions with a budget that have started and not ended at `now`; of one seller
+   * when `ownerSellerId` is given.
+   */
+  runningBudgets(
+    market: MarketContext,
+    now: Temporal.Instant,
+    ownerSellerId?: Id<'Seller'>,
+  ): Promise<readonly RunningBudget[]>;
   /**
    * ACTIVE promotions that have started and not ended at `now` and that can apply to a cart with
    * these sellers and products: the platform's promotions and the promotions of a seller in the
