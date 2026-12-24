@@ -1553,7 +1553,7 @@ page modules hold no brand id (a typed `/brands/<slug>` address is a redirect of
 - `storefront.brand_reference_places` keeps, for each changed place, the brand the admin chose (`base`) and the one
   written (`written`). The value is always `base` followed through the merges that are open
   (`storefront.brand_reference_merges`). So merges and Undos may be delivered late, twice or in any order, also for a
-  chain (A into B, B into C), and end the same. Migration `20261224113000_storefront_brand_references`.
+  chain (A into B, B into C), and end the same. Migration `20261225020110_storefront_brand_references`.
 - A place whose value is no longer `written` was changed by an admin and is left alone. For a hand-picked list the
   whole list is the place: a list edited after the merge keeps the target after an Undo.
 - A hand-picked list that holds both brands keeps the target once; an Undo gives back the same list and order. Brands

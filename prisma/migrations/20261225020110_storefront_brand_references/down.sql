@@ -1,4 +1,4 @@
--- Reverses 20261224113000_storefront_brand_references.
+-- Reverses 20261225020110_storefront_brand_references.
 -- A rollback of the release does NOT need this: the release before ignores the tables. What the
 -- content names stays as the merges left it; without the rows an Undo no longer returns it.
 SET lock_timeout = '5s';
