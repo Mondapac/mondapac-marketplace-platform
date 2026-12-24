@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import type { DiscountDetail, FormOptions } from '../types.ts';
+import {
+  FORM_TYPES,
+  approvalOf,
+  canDuplicate,
+  canEdit,
+  duplicateOf,
+  emptyForm,
+  formOf,
+  previewTerms,
+  problemsFromApi,
+  problemsOf,
+  requestOf,
+  zoneOf,
+  type DiscountForm,
+  type FormType,
+} from './discount-form.ts';
+
+const NOW = '2026-12-24T00:00:00Z';
+const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+/** Two Markets: two decimals, and none with another zone and other limits. */
+const AU: FormOptions = {
+  currency: 'AUD',
+  timeZone: 'Australia/Brisbane',
+  sellerMaxDiscountBps: 7000,
+  approvalAboveBps: 5000,
+  newSeller: false,
+  newSellerDays: 30,
+  activeCount: 1,
+  maxActive: 20,
+};
+const ZZ: FormOptions = {
+  ...AU,
+  currency: 'JPY',
+  timeZone: 'Asia/Tokyo',
+  sellerMaxDiscountBps: 4000,
+  approvalAboveBps: 2000,
+};
+const form = (type: FormType, patch: Partial<DiscountForm> = {}, options = AU): DiscountForm => ({
+  ...emptyForm(type, options.timeZone, NOW),
+  name: 'Spring',
+  ...patch,
+});
+const problems = (value: DiscountForm, options = AU, spent?: string) =>
+  problemsOf(value, options, options.timeZone, spent);
+const saved = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
+  id: id(1),
+  type: 'CART_CODE',
+  name: 'Spring',
+  code: 'SPRING10',
+  displayStatus: 'ACTIVE',
+  pausedBy: null,
+  combinable: true,
+  startsAt: '2026-12-01T00:00:30Z',
+  endsAt: '2026-12-30T00:00:00Z',
+  createdAt: NOW,
+  updatedAt: NOW,
+  currency: 'AUD',
+  reward: { kind: 'PERCENT', bps: 1250, amountMinor: null },
+  minSpendMinor: '6000',
+  capMinor: '3000',
+  maxPerOrderMinor: null,
+  budgetMinor: '200000',
+  budgetUse: null,
+  spentMinor: '1000',
+  usesCount: 3,
+  maxTotalUses: null,
+  maxUsesPerCustomer: 1,
+  productIds: [id(7)],
+  buyQty: null,
+  getQty: null,
+  groupQty: null,
+  bundleItems: [],
+  maxRepeatsPerOrder: null,
+  flash: null,
+  ...patch,
+});
+
+describe('what fails before anything is sent', () => {
+  it('asks every type for its name and its discount', () => {
+    for (const type of FORM_TYPES) {
+      const found = problems({ ...emptyForm(type, AU.timeZone, NOW), name: '' });
+      expect(found.name, type).toBe('required');
+      expect(Object.keys(found).length, type).toBeGreaterThan(1);
+    }
+  });
+
+  it('checks a code, a percentage, amounts in the currency, counts and dates', () => {
+    const code = { code: 'spring10', percent: '10' };
+    expect(problems(form('CART_CODE', code))).toEqual({});
+    expect(problems(form('CART_CODE', { ...code, code: 'a b' })).code).toBe('code');
+    expect(problems(form('CART_CODE', { ...code, percent: '101' })).percent).toBe('percent');
+    expect(problems(form('CART_CODE', { ...code, minSpend: 'ten' })).minSpend).toBe('amount');
+    expect(problems(form('CART_CODE', { ...code, totalUses: '0' })).totalUses).toBe('count');
+    expect(problems(form('CART_CODE', { ...code, endsAt: '2020-01-01T00:00' })).endsAt).toBe(
+      'before-start',
+    );
+    expect(problems(form('CART_CODE', { ...code, budget: '9' }), AU, '1000').budget).toBe(
+      'below-spent',
+    );
+    expect(problems(form('CART_CODE', { ...code, budget: '5.50' }, ZZ), ZZ).budget).toBe('amount');
+  });
+
+  it('refuses more than the Market lets a seller give, per Market', () => {
+    const sale = { percent: '45', productIds: [id(7)] };
+    expect(problems(form('SELLER_SALE', sale))).toEqual({});
+    expect(problems(form('SELLER_SALE', sale, ZZ), ZZ).percent).toBe('exceeds-seller-maximum');
+  });
+
+  it('wants products for a sale, and two products with a quantity each for a bundle', () => {
+    expect(problems(form('SELLER_SALE', { percent: '10' })).productIds).toBe('products');
+    const one = { productId: id(1), quantity: '1' };
+    expect(problems(form('BUNDLE', { percent: '10', bundle: [one] })).bundle).toBe('bundle');
+    const zero = problems(
+      form('BUNDLE', { percent: '10', bundle: [one, { productId: id(2), quantity: '0' }] }),
+    );
+    expect(zero.bundle).toBeUndefined();
+    expect(zero.bundleQuantity).toBe('bundle-quantity');
+  });
+
+  it('wants an end and a number of units for a flash sale', () => {
+    expect(problems(form('FLASH_SALE', { percent: '10', productIds: [id(7)] }))).toMatchObject({
+      endsAt: 'required',
+      unitLimit: 'required',
+    });
+  });
+});
+
+describe('whether Mondapac checks it first', () => {
+  it('is every discount of a new seller, and a percentage above the Market’s threshold', () => {
+    const at = (percent: string, options = AU) =>
+      approvalOf(form('CART_DISCOUNT', { percent }, options), options);
+    expect(at('50')).toBeNull();
+    expect(at('50.01')).toBe('HIGH_DISCOUNT');
+    expect(at('20', ZZ)).toBeNull();
+    expect(at('21', ZZ)).toBe('HIGH_DISCOUNT');
+    expect(at('5', { ...AU, newSeller: true })).toBe('NEW_SELLER');
+  });
+});
+
+describe('what is sent', () => {
+  it('sends minor units, basis points, instants of the zone and only the terms of the type', () => {
+    const body = requestOf(
+      form('CART_CODE', {
+        code: ' spring10 ',
+        percent: '12.5',
+        minSpend: '60',
+        startsAt: '2026-12-25T09:00',
+      }),
+      AU,
+      AU.timeZone,
+      null,
+    );
+    expect(body).toMatchObject({
+      type: 'CART_CODE',
+      funding: 'SELLER',
+      name: 'Spring',
+      code: 'SPRING10',
+      reward: { kind: 'PERCENT', bps: 1250 },
+      minSpendMinor: '6000',
+      startsAt: '2026-12-24T23:00:00Z',
+    });
+    // The seller is the session's, and the platform's own terms are not a seller's to send.
+    for (const key of ['ownerSellerId', 'sellerIds', 'platformSplitBps', 'testMode']) {
+      expect(body, key).not.toHaveProperty(key);
+    }
+  });
+
+  it('keeps the exact start of a saved discount that was not touched', () => {
+    const detail = saved();
+    const body = requestOf(formOf(detail, AU.timeZone), AU, AU.timeZone, detail);
+    expect(body.startsAt).toBe('2026-12-01T00:00:30Z');
+    expect(body.endsAt).toBe('2026-12-30T00:00:00Z');
+    expect(body.capMinor).toBe('3000');
+  });
+});
+
+describe('edit and duplicate', () => {
+  it('is only for the types of this form and the states that can still change', () => {
+    expect(canEdit({ type: 'CART_CODE', status: 'ACTIVE' })).toBe(true);
+    expect(canEdit({ type: 'CART_CODE', status: 'REJECTED' })).toBe(false);
+    expect(canEdit({ type: 'CASHBACK', status: 'ACTIVE' })).toBe(false);
+    expect(canDuplicate({ type: 'BUNDLE' })).toBe(true);
+    expect(canDuplicate({ type: 'CUSTOMER_GROUP' })).toBe(false);
+  });
+
+  it('copies the terms without the code, from now and with no end', () => {
+    const copy = duplicateOf(saved(), AU.timeZone, NOW, 'Copy of Spring');
+    expect(copy).toMatchObject({ name: 'Copy of Spring', code: '', endsAt: '', percent: '12.5' });
+    expect(copy.startsAt).toBe('2026-12-24T10:00');
+  });
+
+  it('types a flash sale in the zone it was made in, others in the seller’s, else the Market’s', () => {
+    expect(zoneOf(AU, 'Australia/Perth', null)).toBe('Australia/Perth');
+    expect(zoneOf(AU, null, null)).toBe('Australia/Brisbane');
+    expect(
+      zoneOf(
+        AU,
+        'Australia/Perth',
+        saved({ type: 'FLASH_SALE', flash: { unitLimit: 5, timeZone: 'Australia/Sydney' } }),
+      ),
+    ).toBe('Australia/Sydney');
+  });
+});
+
+describe('the summary and what the API refuses', () => {
+  it('has no terms while the rule is wrong', () => {
+    expect(previewTerms(form('CART_DISCOUNT'), AU, AU.timeZone)).toBeNull();
+    expect(previewTerms(form('CART_DISCOUNT', { percent: '10' }), AU, AU.timeZone)?.reward).toEqual(
+      { kind: 'PERCENT', bps: 1000, amountMinor: null },
+    );
+  });
+
+  it('puts an API error on its field, and says when the form has no such field', () => {
+    expect(
+      problemsFromApi([{ path: 'reward.bps', code: 'exceeds-seller-maximum' }], 'PERCENT'),
+    ).toEqual({ problems: { percent: 'exceeds-seller-maximum' }, unplaced: false });
+    expect(problemsFromApi([{ path: 'promotion.name', code: 'odd' }], 'PERCENT').problems).toEqual({
+      name: 'value',
+    });
+    expect(problemsFromApi([{ path: 'somewhere', code: 'odd' }], 'FIXED').unplaced).toBe(true);
+  });
+});

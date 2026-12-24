@@ -5,9 +5,15 @@ import {
   type ListQueryField,
 } from '../../../lists';
 import {
+  PROMOTIONS_OWN_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_MANAGE,
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../contracts/permissions';
+import {
+  OWN_PROMOTION_FILTER_KEYS,
+  OWN_PROMOTION_VIEWS,
+  readOwnPromotionSelector,
+} from '../own-promotion-list-flow';
 import {
   PROMOTION_FILTER_KEYS,
   PROMOTION_LIST_SORTS,
@@ -47,4 +53,31 @@ const PROMOTIONS: ListDefinition = {
   }),
 };
 
-export const PROMOTIONS_LISTS: readonly ListDefinition[] = [PROMOTIONS];
+// The seller's own list (marketing plan PR 0.6). One set of filters per store: a member who may
+// manage the store's promotions may share one with the store.
+const OWN_PROMOTIONS: ListDefinition = {
+  listKey: 'seller.promotions.promotions',
+  population: 'seller',
+  viewKey: PROMOTIONS_OWN_PROMOTION_MANAGE.key,
+  shareKey: PROMOTIONS_OWN_PROMOTION_MANAGE.key,
+  parsePayload: savedListPayloadParser({
+    views: OWN_PROMOTION_VIEWS,
+    filterKeys: OWN_PROMOTION_FILTER_KEYS,
+    sorts: PROMOTION_LIST_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readOwnPromotionSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          type: selector.types.length === 0 ? null : selector.types.join(','),
+          status: selector.status,
+          budget: selector.budget,
+        }),
+      };
+    },
+  }),
+};
+
+export const PROMOTIONS_LISTS: readonly ListDefinition[] = [PROMOTIONS, OWN_PROMOTIONS];
