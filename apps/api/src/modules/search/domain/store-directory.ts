@@ -42,6 +42,12 @@ export interface DirectoryRating {
   readonly count: number;
 }
 
+/** A stretch of open time in epoch milliseconds, `to` not included. */
+export interface DirectoryOpenTime {
+  readonly from: number;
+  readonly to: number;
+}
+
 /** One store with everything the directory filters, counts and orders on. */
 export interface DirectoryStore {
   readonly sellerId: Id<'Seller'>;
@@ -75,6 +81,11 @@ export interface DirectoryStore {
    * tier. Used to order stores only: never in an answer.
    */
   readonly popularity: number;
+  /**
+   * When the store is open around now, to filter only: never in an answer. Empty: closed, or it
+   * cannot be told, and then the store is not shown as open.
+   */
+  readonly openTimes: readonly DirectoryOpenTime[];
 }
 
 export interface DirectoryFilters {
@@ -86,6 +97,8 @@ export interface DirectoryFilters {
   readonly ratingAtLeast: number | null;
   readonly freeDelivery: boolean;
   readonly offers: boolean;
+  /** Only stores that are open at the instant of the request. */
+  readonly openNow: boolean;
   /** The stores whose name matches the buyer's text; `null` without a text. Narrows every count. */
   readonly named: ReadonlySet<Id<'Seller'>> | null;
   /**
@@ -133,12 +146,14 @@ export interface DirectoryFacets {
   /** `null` while the Market gives no free delivery. */
   readonly freeDelivery: number | null;
   readonly offers: number;
+  /** `null` while the Market does not use store hours, or they cannot be read now. */
+  readonly openNow: number | null;
   /** Stores the buyer follows; only in the signed-in buyer's own read. */
   readonly following?: number;
 }
 
 export interface DirectoryPage {
-  readonly items: readonly (Omit<DirectoryStore, 'popularity' | 'hasOffers'> & {
+  readonly items: readonly (Omit<DirectoryStore, 'popularity' | 'hasOffers' | 'openTimes'> & {
     readonly newStore: boolean;
   })[];
   readonly total: number;
@@ -157,6 +172,14 @@ export const isNewStore = (
   now: Temporal.Instant,
 ): boolean =>
   now.epochMilliseconds - store.firstApprovedAt.epochMilliseconds < NEW_STORE_DAYS * MS_PER_DAY;
+
+export const isOpenStore = (
+  store: Pick<DirectoryStore, 'openTimes'>,
+  now: Temporal.Instant,
+): boolean => {
+  const at = now.epochMilliseconds;
+  return store.openTimes.some(({ from, to }) => from <= at && at < to);
+};
 
 export const isMinimumBucketId = (id: string): boolean => BUCKET.test(id);
 
@@ -208,6 +231,7 @@ type Group =
   | 'rating'
   | 'freeDelivery'
   | 'offers'
+  | 'openNow'
   | 'following';
 
 /** The words of a name or a text, folded: no case, accent, joiner or apostrophe ("Ali's" is "alis"). */
@@ -261,6 +285,7 @@ function passes(
     return false;
   }
   if (skip !== 'offers' && filters.offers && !store.hasOffers) return false;
+  if (skip !== 'openNow' && filters.openNow && !isOpenStore(store, now)) return false;
   if (skip !== 'rating' && filters.ratingAtLeast !== null) {
     if (store.rating === null || store.rating.averageTimes100 < filters.ratingAtLeast * 100) {
       return false;
@@ -337,7 +362,7 @@ function compareStores(
   }
 }
 
-/** A store as answered: named field by field, so its popularity and offers never leave. */
+/** A store as answered: named field by field, so its popularity, offers and open times never leave. */
 function listed(store: DirectoryStore, now: Temporal.Instant): DirectoryPage['items'][number] {
   return {
     sellerId: store.sellerId,
@@ -370,7 +395,11 @@ export function directoryPage(
   query: DirectoryQuery,
   now: Temporal.Instant,
   /** What the Market shows now: a group that is off has a `null` facet. */
-  shown: { readonly ratings: boolean; readonly freeDelivery: boolean },
+  shown: {
+    readonly ratings: boolean;
+    readonly freeDelivery: boolean;
+    readonly storeHours: boolean;
+  },
 ): DirectoryPage {
   const { filters } = query;
   const matching = stores.filter((store) => passes(store, filters, now, null));
@@ -414,6 +443,9 @@ export function directoryPage(
   const freeDelivery = shown.freeDelivery
     ? under('freeDelivery').filter((s) => s.freeDeliveryOver !== null).length
     : null;
+  const openNow = shown.storeHours
+    ? under('openNow').filter((s) => isOpenStore(s, now)).length
+    : null;
   const offers = under('offers').filter((s) => s.hasOffers).length;
   const rating = shown.ratings
     ? {
@@ -441,6 +473,7 @@ export function directoryPage(
       rating,
       freeDelivery,
       offers,
+      openNow,
       ...(followed === null
         ? {}
         : { following: under('following').filter((s) => followed.has(s.sellerId)).length }),

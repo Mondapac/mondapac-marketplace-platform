@@ -11,6 +11,11 @@ export class SettingsMarketHours implements MarketHoursSource {
     const acceptance = await this.settings.orderAcceptance(context);
     if (acceptance === null) return null;
     const week = weekOfBusinessHours(acceptance.businessHours);
-    return week === null ? null : { week, acceptanceMinutes: acceptance.businessMinutes };
+    if (week === null) return null;
+    return {
+      enabled: acceptance.storeHoursEnabled,
+      week,
+      acceptanceMinutes: acceptance.businessMinutes,
+    };
   }
 }
