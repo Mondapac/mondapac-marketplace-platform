@@ -68,6 +68,18 @@ const PHONE_VIEW = {
     },
   },
 };
+/** The first slide with words only, as the pilot data makes it. */
+const PLAIN_VIEW = {
+  draft: {
+    ...viewOf().draft,
+    document: {
+      ...DOCUMENT,
+      slides: DOCUMENT.slides.map((slide, n) =>
+        n === 0 ? { ...slide, style: 'beside' as const, picture: null } : slide,
+      ),
+    },
+  },
+};
 const view = viewOf(
   hash === 'offer'
     ? {
@@ -120,7 +132,9 @@ const view = viewOf(
               }
             : hash === 'phone'
               ? PHONE_VIEW
-              : {},
+              : hash === 'plain'
+                ? PLAIN_VIEW
+                : {},
 );
 
 const counts = (impressions: number, clicks: number) => ({ impressions, clicks });

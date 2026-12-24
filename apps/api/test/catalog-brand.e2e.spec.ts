@@ -43,7 +43,7 @@ import {
   MemoryUnlinkedBrandNames,
 } from './support/catalog-brand-fakes';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The brand routes over HTTP (catalog brand package): the real guards, CSRF, closed bodies,
@@ -93,6 +93,7 @@ const tokens = new RandomSessionTokens();
 
 describe('brand routes over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let clock: FixedClock;
   let eligible: boolean;
   let languagesReadable = true;
@@ -101,18 +102,20 @@ describe('brand routes over HTTP (integration)', () => {
   const sliders = new MemorySliderStore();
   const brandImages = new MemoryBrandImages();
   let unlinked = new MemoryUnlinkedBrandNames();
+  let showcases = new InMemoryShowcases();
+  let megaMenuSettings = new MemoryMegaMenuSettingsStore();
   const objects = new MemoryObjectStore();
   const http = () => request(app.getHttpServer());
 
-  async function boot(env: Record<string, string> = {}) {
-    ({ app } = await createTestApp({
-      env: { LOG_LEVEL: 'info', ...env },
+  async function boot() {
+    ({ app } = await apps.get('stubbed', {
+      env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
       panelOrigins: true,
       override: (builder) =>
         fakes
           .override(builder)
           .overrideProvider(CLOCK)
-          .useValue(clock)
+          .useValue(current(() => clock))
           .overrideProvider(BRAND_REPOSITORY)
           .useValue(brands)
           .overrideProvider(BRAND_READER)
@@ -124,9 +127,9 @@ describe('brand routes over HTTP (integration)', () => {
           .overrideProvider(SLIDER_STORE)
           .useValue(sliders)
           .overrideProvider(SHOWCASE_REPOSITORY)
-          .useValue(new InMemoryShowcases())
+          .useValue(current(() => showcases))
           .overrideProvider(MEGA_MENU_SETTINGS_STORE)
-          .useValue(new MemoryMegaMenuSettingsStore())
+          .useValue(current(() => megaMenuSettings))
           .overrideProvider(BRAND_IMAGE_STORE)
           .useValue(brandImages)
           .overrideProvider(CONTENT_LANGUAGES)
@@ -140,7 +143,7 @@ describe('brand routes over HTTP (integration)', () => {
           .overrideProvider(SELLER_ELIGIBILITY_READER)
           .useValue({ isEligible: () => Promise.resolve(eligible) })
           .overrideProvider(UNLINKED_BRAND_NAMES_STORE)
-          .useValue(unlinked),
+          .useValue(current(() => unlinked)),
     }));
   }
 
@@ -284,18 +287,25 @@ describe('brand routes over HTTP (integration)', () => {
 
   const ADMIN = '/catalog/admin/brands';
 
-  beforeEach(() => {
+  const freshFakes = () => {
     fakes.reset();
     brands.reset();
     merges.reset();
     unlinked = new MemoryUnlinkedBrandNames();
+    showcases = new InMemoryShowcases();
+    megaMenuSettings = new MemoryMegaMenuSettingsStore();
     clock = new FixedClock(START);
     eligible = true;
     languagesReadable = true;
+  };
+  // The first start of a file also loads the application's code: it gets the hook's time, so no
+  // test pays for it.
+  beforeAll(async () => {
+    freshFakes();
+    await boot();
   });
-  afterEach(async () => {
-    await app?.close();
-  });
+  beforeEach(freshFakes);
+  afterAll(() => apps.close());
 
   it('maps the refusals of the brand routes to their status', () => {
     expect(BRAND_ADMIN_STATUS).toMatchObject({
@@ -314,7 +324,7 @@ describe('brand routes over HTTP (integration)', () => {
   });
 
   it('documents the brand routes in OpenAPI', async () => {
-    await boot({ API_DOCS_ENABLED: 'true' });
+    await boot();
     const document = (await http().get('/docs-json').expect(200)).body as {
       paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
     };

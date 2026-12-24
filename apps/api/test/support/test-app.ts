@@ -65,6 +65,8 @@ export interface TestAppOptions {
    * {@link redisKeyPrefix}, and every other class in PostgreSQL.
    */
   readonly rateLimitStore?: 'memory' | 'postgres' | 'redis';
+  /** With the `memory` store: the counters to use, for a caller that empties them between tests. */
+  readonly rateLimitCounters?: MemoryRateLimitCounters;
   /**
    * With `rateLimitStore: 'redis'`: the key prefix, so applications that must share windows (two
    * "instances") pass the same one. A fresh prefix of this worker otherwise.
@@ -120,7 +122,9 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         ? offline
             .overrideProvider(RATE_LIMIT_REDIS_KEY_PREFIX)
             .useValue(options.redisKeyPrefix ?? testRedisKeyPrefix())
-        : offline.overrideProvider(RATE_LIMIT_COUNTERS).useValue(new MemoryRateLimitCounters());
+        : offline
+            .overrideProvider(RATE_LIMIT_COUNTERS)
+            .useValue(options.rateLimitCounters ?? new MemoryRateLimitCounters());
   const areas =
     options.serviceAreas === 'store'
       ? builder

@@ -51,6 +51,10 @@ module notes; the CHECKs hold what must always be true:
 - `read_at` is when the read behind the row began; the UPDATE carries `read_at <= new read_at`.
 - Application role: SELECT, INSERT and column UPDATE on the measures; ids, currency, payment and
   method are written once, nothing is deleted.
+- Read by the report (PR 1.4) and the Deliveries list (PR 2.3), both within one Market and one
+  currency. The list pages by `(market_id, paid_day)` or `(market_id, result_amount, seller_order_id)`;
+  its other sorts and the tab counts read the Market's rows (20 to 35 ms at 200,000 rows). Past a
+  million rows in one Market, count from an index or cache the counts.
 - One row is about 300 bytes; a few hundred MB at 1 million deliveries, indexes included. It is
   written about six times while the order is open, then rarely; no HOT updates for `result_amount`
   (indexed), which is fine at this rate.

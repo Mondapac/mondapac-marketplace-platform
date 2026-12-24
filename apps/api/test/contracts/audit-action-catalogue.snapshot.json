@@ -4338,6 +4338,20 @@
     }
   },
   {
+    "action": "reporting.deliveries.exported",
+    "targetType": "reporting.marketplace-report",
+    "targetId": "enumOf(deliveries)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "costs": "boolean",
+      "customers": "boolean",
+      "format": "enumOf(csv|xlsx)",
+      "rowCount": "integer",
+      "selection": "enumOf(chosen-rows|filter)"
+    }
+  },
+  {
     "action": "reporting.delivery-report.exported",
     "targetType": "reporting.marketplace-report",
     "targetId": "enumOf(delivery-costs)",

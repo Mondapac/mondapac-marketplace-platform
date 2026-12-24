@@ -37,6 +37,11 @@ import {
   DELIVERY_REPORT_READER,
   type DeliveryReportReader,
 } from '../application/ports/delivery-report-reader';
+import {
+  DELIVERY_LIST_READER,
+  type DeliveryListReader,
+} from '../application/ports/delivery-list-reader';
+import { PrismaDeliveryListReader } from './prisma-delivery-list-reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report-reader';
 import { PrismaCourierInvoiceStore } from './prisma-courier-invoice-store';
 import { PrismaDeliveryCostStore } from './prisma-delivery-cost-store';
@@ -83,6 +88,11 @@ export const reportingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DeliveryReportReader =>
       new PrismaDeliveryReportReader(prisma),
+  },
+  {
+    provide: DELIVERY_LIST_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DeliveryListReader => new PrismaDeliveryListReader(prisma),
   },
   {
     provide: DeliveryCostRecorder,

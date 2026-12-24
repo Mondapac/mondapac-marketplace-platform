@@ -53,7 +53,7 @@ import {
   featureSetRecord,
   MemoryAttributeAdminReader,
 } from './support/catalog-attribute-admin-fakes';
-import { createTestApp } from './support/test-app';
+import { current, SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The admin category read routes over HTTP (categories package C1): the real guards, the gate with
@@ -243,6 +243,7 @@ describe.each(TEST_MARKETS)(
   'admin category routes over HTTP in market %s (integration)',
   (code) => {
     let app: NestExpressApplication;
+    const apps = new SharedTestApps();
     let reviews = new RecordingReview();
     let proposer = new RecordingProposer(reviews);
     const clock = new FixedClock(START);
@@ -269,7 +270,7 @@ describe.each(TEST_MARKETS)(
         code,
         featureSetRecord(SET_PANTRY, `pantry-${code.toLowerCase()}`, []),
       );
-      ({ app } = await createTestApp({
+      ({ app } = await apps.get('stubbed', {
         env: { LOG_LEVEL: 'info', API_DOCS_ENABLED: 'true' },
         panelOrigins: true,
         override: (builder) =>
@@ -278,9 +279,9 @@ describe.each(TEST_MARKETS)(
             .overrideProvider(CLOCK)
             .useValue(clock)
             .overrideProvider(SYSTEM_REQUEST_RECORDER)
-            .useValue(reviews)
+            .useValue(current(() => reviews))
             .overrideProvider(SYSTEM_ACTION_PROPOSER)
-            .useValue(proposer)
+            .useValue(current(() => proposer))
             .overrideProvider(ADMIN_CATEGORY_READER)
             .useValue(reader)
             .overrideProvider(CATEGORY_HISTORY_READER)
@@ -302,7 +303,7 @@ describe.each(TEST_MARKETS)(
             .overrideProvider(CATEGORY_IMAGE_STORE)
             .useValue(categoryImages)
             .overrideProvider(OBJECT_STORE)
-            .useValue(imageFiles)
+            .useValue(current(() => imageFiles))
             .overrideProvider(IMAGE_PROCESSOR)
             .useValue(imageProcessor)
             .overrideProvider(CLAIM_TEXT_MATCHER)
@@ -383,9 +384,7 @@ describe.each(TEST_MARKETS)(
         });
       }
     });
-    afterEach(async () => {
-      await app?.close();
-    });
+    afterAll(() => apps.close());
 
     function adminSession(account: Id<'Account'>, n: number) {
       const issued = tokens.issue();

@@ -18,7 +18,8 @@ import { MyFileSaveGeneral } from '../src/modules/sellers/application/use-cases/
 import { MyFileSubmit } from '../src/modules/sellers/application/use-cases/my-file-submit.use-case';
 import { MyFileWithdraw } from '../src/modules/sellers/application/use-cases/my-file-withdraw.use-case';
 import { IdentityFakes } from './support/identity-fakes';
-import { completionLineOf, createTestApp, type LogLine } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
+import { completionLineOf, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller's draft routes over HTTP (sellers design 6.2, 8.3; slice 2): the real guards, the
@@ -67,6 +68,7 @@ const SAVED = {
 
 describe('the seller draft over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   let logLines: LogLine[];
   const stubs = {
     read: new Stub(),
@@ -84,7 +86,7 @@ describe('the seller draft over HTTP (integration)', () => {
   const http = () => request(app.getHttpServer());
 
   async function boot(stubbed: boolean, env: Record<string, string> = {}) {
-    ({ app, logLines } = await createTestApp({
+    ({ app, logLines } = await apps.get(JSON.stringify({ stubbed, env }), {
       env: { LOG_LEVEL: 'info', ...env },
       // Seller routes need the seller panel's origin on the list (identity design 6.4).
       panelOrigins: true,
@@ -170,9 +172,7 @@ describe('the seller draft over HTTP (integration)', () => {
       stub.next = { ok: true, value: {} };
     }
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   it('logs the outcome with the correlation id and never a request body', async () => {
     await boot(true);

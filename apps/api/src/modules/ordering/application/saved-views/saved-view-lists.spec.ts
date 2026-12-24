@@ -129,8 +129,16 @@ describe('the admin Sales lists that keep saved filters', () => {
       const full = {
         v: 1,
         tab: 'cost-over-cap',
-        filters: { deliveryMethod: 'instant', fleet: 'zoom2u', paid: 'last-30-days' },
-        sort: 'margin',
+        filters: {
+          deliveryMethod: 'instant',
+          fleet: 'zoom2u',
+          courier: 'uber_direct',
+          state: 'QLD',
+          freeDelivery: 'threshold',
+          costStatus: 'estimate',
+          paid: 'last-30-days',
+        },
+        sort: 'result',
         direction: 'asc',
       };
       expect(parse(full)).toEqual({ ok: true, value: full });
@@ -138,10 +146,17 @@ describe('the admin Sales lists that keep saved filters', () => {
 
     it('defaults the tab to all and accepts every tab, sort and fleet', () => {
       expect(parse({ v: 1 })).toEqual({ ok: true, value: { v: 1, tab: 'all' } });
-      for (const tab of ['all', 'cost-over-cap', 'in-progress', 'delivered', 'cancelled']) {
+      for (const tab of ['all', 'loss', 'cost-over-cap', 'in-progress', 'delivered', 'cancelled']) {
         expect(parse({ v: 1, tab })).toEqual({ ok: true, value: { v: 1, tab } });
       }
-      for (const sort of ['paid', 'buyer-paid', 'fleet-price', 'margin']) {
+      for (const sort of [
+        'paid',
+        'result',
+        'courier-cost',
+        'buyer-paid',
+        'fleet-price',
+        'margin',
+      ]) {
         expect(parse({ v: 1, sort }).ok).toBe(true);
       }
       for (const fleet of [
@@ -159,6 +174,18 @@ describe('the admin Sales lists that keep saved filters', () => {
       expect(parse({ v: 1, tab: 'courier-problems' })).toEqual(refused('payload.tab', 'value'));
       expect(parse({ v: 1, filters: { deliveryMethod: 'pickup' } })).toEqual(
         refused('payload.filters.deliveryMethod', 'value'),
+      );
+      for (const state of ['Queensland', 'qld', '4000', { in: ['QLD'] }]) {
+        expect(parse({ v: 1, filters: { state } })).toEqual(
+          refused('payload.filters.state', 'value'),
+        );
+      }
+      expect(parse({ v: 1, filters: { state: 'not-recorded', courier: 'not-recorded' } }).ok).toBe(
+        true,
+      );
+      // A range of days is not kept with the filter.
+      expect(parse({ v: 1, filters: { from: '2026-12-01' } })).toEqual(
+        refused('payload.filters.from', 'unknown'),
       );
       expect(parse({ v: 1, filters: { fleet: 'bike' } })).toEqual(
         refused('payload.filters.fleet', 'value'),

@@ -67,7 +67,7 @@ const figuresOf = ({ _count, _sum }: SummedRow): DeliveryFigures => ({
   result: _sum.resultAmount ?? 0n,
 });
 
-function statusOf(value: string): DeliveryCostStatus {
+export function costStatusOf(value: string): DeliveryCostStatus {
   // The CHECK holds the column to the closed list.
   if (!isDeliveryCostStatus(value)) throw new Error('reporting.delivery_costs: unknown status');
   return value;
@@ -75,7 +75,7 @@ function statusOf(value: string): DeliveryCostStatus {
 
 const groupOf = <K>(row: SummedRow, key: K): DeliveryGroup<K> => ({
   key,
-  status: statusOf(row.costStatus),
+  status: costStatusOf(row.costStatus),
   figures: figuresOf(row),
   disputed: { charges: row._sum.disputedCharges ?? 0, amount: row._sum.disputedAmount ?? 0n },
 });
