@@ -94,6 +94,8 @@ import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-g
 import { GenerateBatchCodes } from './application/use-cases/generate-batch-codes.use-case';
 import { ViewBatchCodeSummary } from './application/use-cases/view-batch-code-summary.use-case';
 import { CheckWasPrice } from './application/use-cases/check-was-price.use-case';
+import { CampaignPlatformSpendQuery } from './application/use-cases/campaign-platform-spend.use-case';
+import { StopCampaignOffers } from './application/use-cases/stop-campaign-offers.use-case';
 import { DescribeCampaignOffers } from './application/use-cases/describe-campaign-offers.use-case';
 import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
@@ -488,11 +490,16 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     },
     // What marketing reads of the promotions in a campaign (marketing plan PR 4.1).
     useCaseProvider(DescribeCampaignOffers),
+    useCaseProvider(CampaignPlatformSpendQuery),
+    useCaseProvider(StopCampaignOffers),
     {
       provide: PROMOTIONS_CAMPAIGN_FACADE,
-      inject: [DescribeCampaignOffers],
-      useFactory: (describe: DescribeCampaignOffers) =>
-        new PromotionsCampaignFacadeImplementation(describe),
+      inject: [DescribeCampaignOffers, CampaignPlatformSpendQuery, StopCampaignOffers],
+      useFactory: (
+        describe: DescribeCampaignOffers,
+        spend: CampaignPlatformSpendQuery,
+        stop: StopCampaignOffers,
+      ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop),
     },
     // Net revenue PR 1.2: reporting's system reads of the wallet credits promotions owe.
     ...[CashbackOfOrdersQuery, ReferralCreditsQuery, ReferralCreditsGivenQuery].map((type) => ({

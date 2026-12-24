@@ -13,10 +13,12 @@ import {
   OCCASION_DATES_REPOSITORY,
   type OccasionDatesRepository,
 } from '../application/ports/occasion-dates.repository';
+import { OFFER_SPEND, type OfferSpend } from '../application/ports/offer-spend';
 import { ConfigMarketingPolicy } from './config-marketing-policy';
 import { PrismaCampaignRepository } from './prisma-campaign.repository';
 import { PrismaOccasionDatesRepository } from './prisma-occasion-dates.repository';
 import { PromotionsCampaignOffers } from './promotions-campaign-offers';
+import { PromotionsOfferSpend } from './promotions-offer-spend';
 
 /** Binds the ports of marketing. Only this layer may reach `PrismaService` and promotions. */
 export const marketingProviders: readonly FactoryProvider[] = [
@@ -36,6 +38,12 @@ export const marketingProviders: readonly FactoryProvider[] = [
     inject: [PROMOTIONS_CAMPAIGN_FACADE],
     useFactory: (promotions: PromotionsCampaignFacade): CampaignOffers =>
       new PromotionsCampaignOffers(promotions),
+  },
+  {
+    provide: OFFER_SPEND,
+    inject: [PROMOTIONS_CAMPAIGN_FACADE],
+    useFactory: (promotions: PromotionsCampaignFacade): OfferSpend =>
+      new PromotionsOfferSpend(promotions),
   },
   {
     provide: MARKETING_POLICY,

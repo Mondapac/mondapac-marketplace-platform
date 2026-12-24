@@ -3,6 +3,7 @@ import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import type { AccessDeclaration, AuthorisationCheck, PermissionKey } from '../../../platform/authz';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { MARKETING_CAMPAIGN_VIEW } from '../../marketing';
 import {
   CATALOG_OWN_PRODUCT_VIEW,
   CATALOG_PLATFORM_IMPORT_RUN,
@@ -55,6 +56,7 @@ import {
   ADMIN_AI_IN_HOUSE_ROLLED_BACK,
   ADMIN_LANGUAGE_TURNED_OFF,
   ADMIN_PAGE_SCHEDULE_ALERT,
+  ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
   ADMIN_PUSH_DELIVERY_FAILING,
@@ -298,6 +300,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_SLIDER_ALERT]: {
     name: 'notifications.see-admin-slider-alert-notices',
     rule: { kind: 'permissions', allOf: [STOREFRONT_SLIDE_EDIT.key] },
+  },
+  // The admins who see campaigns and their budgets see that one is near its budget or stopped.
+  [ADMIN_CAMPAIGN_BUDGET_ALERT]: {
+    name: 'notifications.see-admin-campaign-budget-notices',
+    rule: { kind: 'permissions', allOf: [MARKETING_CAMPAIGN_VIEW.key] },
   },
   // The admins who may publish pages (and so schedule them) see that a schedule needs them.
   [ADMIN_PAGE_SCHEDULE_ALERT]: {

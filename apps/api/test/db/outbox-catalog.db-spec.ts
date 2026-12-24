@@ -560,6 +560,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'storefront.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON storefront.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // Net revenue PR 1.2: the relay's claim indexes of promotions.outbox and wallet.outbox.
+  'marketing.outbox_market_id_event_id_unpublished_idx':
+    'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON marketing.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'promotions.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON promotions.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'wallet.outbox_market_id_event_id_unpublished_idx':
@@ -680,6 +682,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX delivery_costs_market_id_result_amount_seller_order_id_idx ON reporting.delivery_costs USING btree (market_id, result_amount, seller_order_id) WHERE (result_amount IS NOT NULL)',
   'reporting.delivery_costs_market_id_seller_order_id_unsettled_idx':
     "CREATE INDEX delivery_costs_market_id_seller_order_id_unsettled_idx ON reporting.delivery_costs USING btree (market_id, seller_order_id) WHERE ((cost_status)::text = ANY ((ARRAY['unknown'::character varying, 'waiting'::character varying])::text[]))",
+  // Reporting: the orders whose net revenue a later read can still settle (net revenue, PR 2.1).
+  'reporting.order_net_revenue_market_id_order_id_unsettled_idx':
+    "CREATE INDEX order_net_revenue_market_id_order_id_unsettled_idx ON reporting.order_net_revenue USING btree (market_id, order_id) WHERE ((status)::text = ANY ((ARRAY['waiting'::character varying, 'disputed'::character varying, 'unknown'::character varying])::text[]))",
   // The admin dashboard's review counts (dashboards v2, phase 2) read the Market's published reviews by time.
   'reviews.product_reviews_market_published_idx':
     "CREATE INDEX product_reviews_market_published_idx ON reviews.product_reviews USING btree (market_id, published_at) WHERE (status = 'published'::text)",

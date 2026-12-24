@@ -15,6 +15,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { CAMPAIGN_BUDGET_ALERTS } from '../../marketing/domain/events';
 import { SPEND_CAPS } from '../../assistant/contracts/admin-notice.contract';
 import { SUPPORTED_LANGUAGE_CODES } from '../../languages';
 import {
@@ -34,6 +35,7 @@ import {
   AI_IN_HOUSE_ROLLBACK_STAGE_CODES,
   AI_IN_HOUSE_ROLLBACK_TASK_CODES,
   ASSISTANT_SPEND_CAPS,
+  CAMPAIGN_BUDGET_ALERT_CODES,
   LANGUAGE_CODES,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -323,6 +325,12 @@ describe('the language codes of the turn-off notice', () => {
 describe('the assistant spend caps', () => {
   it("match the caps of assistant's event, both ways", () => {
     expect([...ASSISTANT_SPEND_CAPS].sort()).toEqual([...SPEND_CAPS].sort());
+  });
+});
+
+describe('the campaign budget alerts', () => {
+  it("match the alerts of marketing's event, both ways", () => {
+    expect([...CAMPAIGN_BUDGET_ALERT_CODES].sort()).toEqual([...CAMPAIGN_BUDGET_ALERTS].sort());
   });
 });
 
