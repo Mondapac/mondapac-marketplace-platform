@@ -68,17 +68,62 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   an older version (`based_on_number`): the publish step must say so.
 - Library: `domain/library/conditions.ts` and `benefits.ts`. A piece names its fields; the admin form
   is drawn from them (`GET memberships/admin/library`) and `domain/draft-content.ts` checks a value
-  with them. Only the two entitlements of M1 are `available`; a `planned` piece may sit in a draft.
+  with them. The two entitlements of M1 and the two order conditions are `available`; a `planned` piece may sit in a draft.
   A PR that makes a piece work sets it to `available`.
 - Admin routes `memberships/admin/...`: `programs`, `programs/:programId`, `library` (key
   `memberships.plan.view`); `POST programs`, `POST programs/:programId/plans`, `PUT
   plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code: nothing reaches a
   member). A new program is off. A new plan gets the highest rank; the first plan of a program is its
   default. A draft is saved whole at the version the admin saw (0: no draft yet); a stale one is
-  `memberships.conflict`. The buyer club is not seeded.
+  `memberships.conflict`.
 - Rules for the next builds: publish only after `lockPlan`; a new path that publishes a seller plan
   also writes `plan_entitlements` until the old table is dropped; publishing a draft, a program's
   status, retiring a plan and changing its rank need their own column grants and audit actions.
+
+## Who is on a plan (membership design v5.2 sections 5, 6 and 17, build PR 0.2)
+
+- **Rules:** `domain/evaluation`, pure. A member has *ways in* (`member_sources`: `orders`, `pass`,
+  `admin`, `invite`); its plan is the highest-ranked one in force, else the program's default plan. The
+  default is never stored as a way in; `members.source_kind` says `default`.
+- **A level by conditions** lasts `lengthDays` whole days after the day it was reached, to the end of
+  the last one in the program's zone. Then the days of that period are counted again with the live
+  version's staying conditions (empty: its entry conditions): it goes on, or the plan those days reach
+  takes over. A late job counts the same days. Within a period only a refund ends a level, never one
+  for a fault of the seller or the delivery. A level keeps the version it was reached with to its end;
+  an admin's grant always follows the live version (`plan_version_id` null).
+- **Not known changes nothing.** A condition without data, a port that fails or a stored part that no
+  longer parses is `unknown`: no new level, no end of one. An empty entry tree is no way in; an empty
+  audience is everyone.
+- **A program that is off** starts, ends and shows no level by conditions (they wait); what was bought
+  or given stays in force to its end. Nobody new gets a row.
+- **Writing** (`application/member-evaluation.ts`): read in one unit, ask for the purchases outside any
+  unit, write in another. The write first moves `members.version`; of two evaluations at once one
+  reads again. `EvaluateBuyer` is for one buyer after an order, a refund, a pass or a grant;
+  `memberships.review-members` (hourly) looks at who is due and, once a day, at everyone in a program
+  that is on. `member_changes` is append only (a trigger).
+- **Reading** (`MEMBERSHIPS_FACADE`): `buyerLevel(context, accountId)` and `memberBenefits(context,
+  subject)` compute with the same rules at the moment of the call and write nothing. Only the member
+  itself or the system actor gets an answer; anyone else and every failure is `unknown`, which is
+  never `none`. Of the same benefit in two programs the better whole value applies
+  (`best-benefit.ts`), never the sum; a `planned` piece is not given.
+- **Conflicts** (`plan-conflicts.ts`) for the publish step (PR 0.4): it hands in the version of each
+  plan that would be live. Blocking: free delivery that asks more on a higher plan, a value outside
+  its bounds, a piece that does not work yet, no default plan. Only a warning: a plan with no
+  condition and no offer, because Pro and Business are such plans today.
+- **Sellers.** `seller_plans` still decides `ownEntitlements` and `sellerEntitlements`. The same unit
+  that writes it writes the seller's `admin` way in, and `memberships.seed-seller-plans` copies older
+  rows and what an older release wrote (`MoveSellerPlans`, audited as
+  `memberships.seller-plans.moved`). `memberBenefits` of a seller may lag such a row by an hour.
+- **Buyer club.** `memberships.seed-buyer-club` makes the program `buyer-club` once per hosted Market:
+  **off**, with Bronze (default), Silver and Gold as drafts (`domain/buyer-club.ts`). The numbers are
+  the owner's for Australia, the same number of units of its own currency in another Market. Once the
+  program exists the seed never touches it.
+- **Order conditions** (`orders.spend`, `orders.count`) are answered by the order counting (next
+  section) through `CountedPurchaseFacts`. A counted delivery or refund evaluates its buyer in every
+  program for buyers that is on, and the event is retried when that fails. The daily walk evaluates
+  every buyer with an order in the last 92 days, so after a club opens everyone with orders is on a
+  plan within a day; until then `buyerLevel` computes the same answer. `forgetBuyer` deletes the
+  buyer's rows here too.
 
 ## Plan builder admin pages (build PR 0.3)
 
@@ -99,10 +144,31 @@ this module is its build phase M, the prerequisite of assistant PR 1.
   their own keys; without the key the ids show and cannot be changed.
 - Library reads every program to say where a piece is used (at most 50, a handful in practice).
 
+## Plans on the pages of the store (build PR 1.4)
+
+- The facade gives storefront three reads (`application/page-programs-flow.ts`): `publicProgram`
+  (anyone; the program is on, live versions only), `previewProgram` (drafts and programs that are off,
+  only for an admin session that holds `memberships.plan.view` now; anyone else gets the public
+  answer) and `programChoices` (admins; names only). An admin who edits pages without
+  `memberships.plan.view` therefore sees the names of programs that are off and of draft plans, on
+  purpose: a page is prepared before its program opens. No price, value or date is in it. None
+  of the three carries a member count. Off, retired, another Market or a fault: null.
+- `domain/public-plans.ts` decides what is public. A plan is left out when it is by invitation only,
+  when it has no name in the asked or the Market's language (ADR-0057), or when it has an audience,
+  entry or stay condition: nothing puts a condition into words yet (the library of PR 0.1 part two
+  has labels for the admin form only). Build PR 0.4 should answer the conditions in words there and
+  drop that rule, **before the buyer club opens**: every plan of the club has a condition. Register:
+  `FE-20261224-plan-conditions-in-words`.
+- A benefit is public only when it works: today the two entitlement keys. When the library has states,
+  replace the key check with `state = available`. The daily AI spend cap of a seller is never
+  answered.
+- A plan without an offer is not the same as a free plan: PR 1.5 must not write "Free" from an empty
+  `offers` alone. The program `seller-plans` is on since its seed, so `/sell/plans` is live as soon as
+  the page is published and drawn.
+
 ## Order counting for the buyer club (membership plan v5.2 section 6, PR 1.1)
 
-Counts from the first real order, whether or not the club is on. Nothing shows it yet: PR 0.2's
-condition evaluator is the first reader.
+Counts from the first real order, whether or not the club is on. The condition evaluator reads it.
 
 - **`memberships.club_counted_orders`**: one row per delivered seller order (unique per Market) with
   what the buyer paid for the goods (after every discount, tax included, no delivery fee), what was
@@ -125,7 +191,7 @@ condition evaluator is the first reader.
   they never take a level away. Fault: not received, damaged, wrong item, not as described, cancelled
   by the seller, or lost by the carrier, asked at or after the delivery. Every other reason lowers
   both, a platform error with reason `other` too (the plan names only the seller and the delivery).
-- **For PR 0.2:** `readPurchaseTotals(deps, market, accountId, window, minimumOrder)` in
+- **Read by the evaluator:** `readPurchaseTotals(deps, market, accountId, window, minimumOrder)` in
   `application/counting/counting-flow.ts`.
 - **Wiring.** memberships never imports ordering (ordering imports promotions, which will ask
   memberships). `MembershipsOrderEventsModule` binds the ports to ordering's
@@ -143,7 +209,12 @@ condition evaluator is the first reader.
 - FE-20261207-membership-plan-members-super-list: the sellers on each plan as a super list.
 - FE-20261207-membership-plans-editable-in-admin: plans created and renamed in the admin panel (being
   built: design v5.2, phase 0).
-- FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and stop writing it.
+- FE-20261224-memberships-drop-m1-plan-tables: drop `plan_entitlements` and `seller_plans` and stop
+  writing them.
+- FE-20261224-membership-conditions-without-data: the conditions that have no data yet.
+- FE-20261224-membership-evaluate-buyer-account-check: refuse an erased account in `EvaluateBuyer`
+  before a pass or a grant calls it.
+- FE-20261224-membership-members-due-index: an index for the hourly review when the table grows.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.
 - FE-20261224-club-counted-orders-retention: delete counted orders older than the longest period.
 - FE-20261224-club-platform-fault-refunds: decide whether a platform error keeps the level too.

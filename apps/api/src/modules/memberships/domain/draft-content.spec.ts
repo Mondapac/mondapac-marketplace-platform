@@ -42,11 +42,14 @@ describe('the plan library', () => {
     }
   });
 
-  it('marks only the two entitlements of M1 as available', () => {
+  it('marks only what works today as available', () => {
     expect(BENEFITS.filter((b) => b.state === 'available').map((b) => b.key)).toEqual([
       ...ENTITLEMENT_KEYS,
     ]);
-    expect(CONDITIONS.filter((c) => (c.state as string) === 'available')).toEqual([]);
+    expect(CONDITIONS.filter((c) => c.state === 'available').map((c) => c.key)).toEqual([
+      'orders.spend',
+      'orders.count',
+    ]);
   });
 
   it('lets a commission be anything from 0 to the highest rate, with no floor', () => {

@@ -381,6 +381,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'ordering.seller_orders_unrecorded_shipments_idx':
     "CREATE INDEX seller_orders_unrecorded_shipments_idx ON ordering.seller_orders USING btree (market_id, shipped_at) WHERE ((inventory_recorded_at IS NULL) AND (fulfilment <> 'to-ship'::text))",
   // Personalization 1d-2: the bought-together rebuild pages confirmed orders by time.
+  // Members of plans: one open level per plan and one open admin grant per program.
+  'memberships.member_sources_one_open_grant_idx':
+    "CREATE UNIQUE INDEX member_sources_one_open_grant_idx ON memberships.member_sources USING btree (market_id, member_id, program_id) WHERE ((ended_at IS NULL) AND ((kind)::text = 'admin'::text))",
+  'memberships.member_sources_one_open_level_idx':
+    "CREATE UNIQUE INDEX member_sources_one_open_level_idx ON memberships.member_sources USING btree (market_id, member_id, program_id, plan_id) WHERE ((ended_at IS NULL) AND ((kind)::text = 'orders'::text))",
   // Memberships M1: the open overrides of a Market, by when they end.
   'memberships.overrides_market_id_ends_at_open_idx':
     'CREATE INDEX overrides_market_id_ends_at_open_idx ON memberships.overrides USING btree (market_id, ends_at) WHERE (ended_at IS NULL)',
@@ -564,6 +569,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX carrier_bookings_live_seller_order_key ON shipping.carrier_bookings USING btree (market_id, seller_order_id) WHERE (superseded_at IS NULL)',
   'shipping.carrier_bookings_market_id_fleet_polled_at_open_idx':
     "CREATE INDEX carrier_bookings_market_id_fleet_polled_at_open_idx ON shipping.carrier_bookings USING btree (market_id, fleet, polled_at NULLS FIRST, created_at) WHERE (progress = ANY (ARRAY['booked'::text, 'picked-up'::text]))",
+  // Courier invoices (delivery cost report, phase 3): a delivery's charge of one kind counts once
+  // across every invoice, and a fleet's invoice number is taken once until that invoice is voided.
+  'shipping.courier_invoice_lines_counted_once_key':
+    "CREATE UNIQUE INDEX courier_invoice_lines_counted_once_key ON shipping.courier_invoice_lines USING btree (market_id, booking_id, kind) WHERE (counts AND (kind <> ALL (ARRAY['adjustment'::text, 'other'::text])))",
+  'shipping.courier_invoices_number_live_key':
+    "CREATE UNIQUE INDEX courier_invoices_number_live_key ON shipping.courier_invoices USING btree (market_id, fleet, lower((number)::text)) WHERE (status <> 'voided'::text)",
   'sellers.seller_files_market_id_identifier_index_idx':
     'CREATE INDEX seller_files_market_id_identifier_index_idx ON sellers.seller_files USING btree (market_id, identifier_index) WHERE (identifier_index IS NOT NULL)',
   // ADR-0060 phase 4 (docs/design/data/sellers.md, sellers follow their postcode): sellers by

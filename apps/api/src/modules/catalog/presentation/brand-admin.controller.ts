@@ -689,7 +689,8 @@ export class BrandAdminController {
     description:
       'Needs catalog.brand.read. The brand of the path is the target. `sourceBrandIds` is a ' +
       "comma-separated list of 1 to 50 brands. For the request's Market: the products and sellers " +
-      'that would move, the spellings the target would take over, the Duplicates rows resolved ' +
+      'that would move, the published products without a brand that would be linked (a proposal, or ' +
+      'an archived brand), the spellings the target would take over, the Duplicates rows resolved ' +
       'and the public pages that would forward, and the sliders, showcases and brand page menu ' +
       'that would name the target, per source and summed. Changes nothing.',
   })
@@ -1196,7 +1197,9 @@ export class BrandAdminController {
       'Needs catalog.brand.edit. The brand of the path is the target and must be active. Each ' +
       "source brand is archived; the request's Market products that pointed at it point at the " +
       'target; its name and aliases become aliases of the target. Extra `aliases` are recorded ' +
-      'too. Brands are shared by every Market, so the same merge run by an admin of another ' +
+      'too. A source archived without a merge is taken only by the brand that took its name or a ' +
+      'spelling since (a refused Restore), else brand.merge-source-archived; it stays archived. ' +
+      'Brands are shared by every Market, so the same merge run by an admin of another ' +
       "Market moves that Market's products. The merge queue rows of the sources are resolved.",
   })
   @ApiParam(BRAND_PARAM)

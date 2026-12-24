@@ -36,3 +36,9 @@ Brands upgrade PR 4.2 (a proposal's Similar brands card, «Use this brand…», 
 reasons, the Similar column on Proposed): after the build, run
 
     CHROME_PATH=<chrome binary, optional> node test/brands-shots/similar-shots.mjs <out-dir>
+
+What the Brands upgrade's design left (a refused Restore that offers the merge, the Spellings tab
+with products and similar unlinked names, an archived brand's spellings, a proposal's product
+count): after the build, run
+
+    CHROME_PATH=<chrome binary, optional> node test/brands-shots/gaps-shots.mjs <out-dir>

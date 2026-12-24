@@ -9,7 +9,11 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi, type ApiResult } from '../api/client.ts';
-import { BRAND_LANGUAGES, BRAND_TEXT_PARTS } from '../../test/brand-fixtures.ts';
+import {
+  BRAND_LANGUAGES,
+  BRAND_TEXT_PARTS,
+  NO_SPELLING_COUNTS,
+} from '../../test/brand-fixtures.ts';
 import { expectNoToast, expectToast } from '../../test/toast-spy.ts';
 import { BrandArchiveDialog, type ArchiveRow } from './brand-archive-dialog.tsx';
 import { mergesByEntry } from './brand-history.tsx';
@@ -70,6 +74,7 @@ const source = (n: number, over: object = {}): MergeImpact['sources'][number] =>
   status: 'active',
   products: 5,
   sellers: 2,
+  productsLinked: 0,
   spellings: [`Source ${n}`],
   redirect: { from: `source-${n}`, to: 'al-noor-foods' },
   refusal: null,
@@ -83,6 +88,7 @@ const impact = (over: Partial<MergeImpact> = {}): MergeImpact => ({
   totals: {
     products: 11,
     sellers: 2,
+    productsLinked: 0,
     spellings: 1,
     duplicatesClosed: 0,
     redirects: 1,
@@ -164,6 +170,7 @@ describe('the merge dialog', () => {
           totals: {
             products: 11,
             sellers: 2,
+            productsLinked: 0,
             spellings: 2,
             duplicatesClosed: 1,
             redirects: 1,
@@ -192,17 +199,23 @@ describe('the merge dialog', () => {
   });
 
   it('says which products a proposal brings, never that nothing moves', async () => {
-    const totals = { ...impact().totals, products: 0, sellers: 0 };
-    serve({
-      ...lookup,
-      [IMPACT]: ok(impact({ sources: [source(1, { status: 'draft' })], totals })),
-    });
+    const totals = { ...impact().totals, products: 0, sellers: 0, productsLinked: 4 };
+    const proposal = source(1, { status: 'draft', products: 0, productsLinked: 4 });
+    serve({ ...lookup, [IMPACT]: ok(impact({ sources: [proposal], totals })) });
     mount([1]);
     const box = await screen.findByRole('region', { name: 'What happens' });
     expect(box.textContent).toContain(
-      'Published products with no brand that name “Source 1” are linked to Al Noor Foods.',
+      '4 published products with no brand that name “Source 1” are linked to Al Noor Foods.',
     );
     expect(box.textContent).not.toContain('No products in this Market move.');
+    cleanup();
+    // A proposal that nobody's products name: nothing moves and nothing is linked.
+    const none = { ...totals, productsLinked: 0 };
+    const unused = source(1, { status: 'draft', products: 0 });
+    serve({ ...lookup, [IMPACT]: ok(impact({ sources: [unused], totals: none })) });
+    mount([1]);
+    expect(await screen.findByText('No products in this Market move.')).toBeTruthy();
+    expect(screen.queryByText(/are linked to/)).toBeNull();
   });
 
   it('says that the site content is unknown when it could not be read, never zero', async () => {
@@ -440,6 +453,7 @@ describe('the page of a merged or archived brand', () => {
     updatedAt: '2026-12-21T01:00:00.000Z',
     version: 5,
     aliases: [],
+    ...NO_SPELLING_COUNTS,
     publishedProductCount: 0,
     sellerCount: 0,
     logo: null,
@@ -459,6 +473,7 @@ describe('the page of a merged or archived brand', () => {
     role: 'source',
     source: ref(1, 'Al-Noor Foods', 'archived'),
     target: ref(2, 'Al Noor Foods'),
+    sourcePriorStatus: 'active',
     mergedAt: '2026-12-21T01:00:00.000Z',
     mergedBy: { displayName: 'Sara Ahmadi' },
     undoneAt: null,
@@ -636,9 +651,70 @@ describe('the page of a merged or archived brand', () => {
     expect(within(dialog).getByRole('link', { name: 'Cedar House' }).getAttribute('href')).toBe(
       `/catalog/brands/${id(7)}`,
     );
+    // The other brand is not live, so nothing can be merged into it.
+    expect(within(dialog).queryByRole('button', { name: /Merge into/ })).toBeNull();
     alias = 'cedar house';
     fireEvent.click(yes);
     expect(await within(dialog).findByText(/is now the name of/)).toBeTruthy();
+  });
+
+  it('offers to merge into the live brand that took the spelling, already picked', async () => {
+    mount(detail({ mergedIntoId: null, mergedIntoName: null }), {
+      [`POST catalog/admin/brands/${id(1)}/restore`]: refuse(409, 'brand.alias-taken', {
+        alias: 'Al-Noor Foods',
+        brands: [{ id: id(2), name: 'Al Noor Foods', status: 'active' }],
+      }),
+      'GET catalog/admin/brands?': ok({ items: [picked], total: 1 }),
+      [IMPACT]: ok(
+        impact({
+          sources: [source(1, { status: 'archived', products: 0, productsLinked: 3 })],
+          totals: { ...impact().totals, products: 0, sellers: 0, productsLinked: 3 },
+        }),
+      ),
+      [BULK]: bulk({ done: 1 }, { mergeIds: [id(801)], productsMoved: 3 }),
+      [undoRoute(801)]: undone(801, { source: { name: 'Al-Noor Foods', status: 'archived' } }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore brand' }));
+    expect(await screen.findByText(/or merge this brand into it/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Merge into Al Noor Foods…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Merge Al-Noor Foods into another brand?' });
+    expect(within(dialog).getByText(/^Al-Noor Foods stays archived/)).toBeTruthy();
+    expect(await within(dialog).findByText(/^3 published products with no brand/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Merge brand' }));
+    await expectToast('Merged into Al Noor Foods · 3 products moved');
+    expect(posts().at(-1)?.[2]).toMatchObject({ targetBrandId: id(2), items: [{ id: id(1) }] });
+    pressToastAction('Undo');
+    await expectToast('Merge undone. Al-Noor Foods is archived again.');
+  });
+
+  it('says before an Undo that a brand archived before the merge stays archived', async () => {
+    mount(detail(), { [MERGES]: ok({ items: [merge({ sourcePriorStatus: 'archived' })] }) });
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: 'Undo merge of Al-Noor Foods…' }))[0]!,
+    );
+    expect(within(screen.getByRole('dialog')).getByText(/goes back to Archived/)).toBeTruthy();
+  });
+
+  it('shows the spellings an archived brand keeps, and where those of a merged one went', () => {
+    mount(
+      detail({ mergedIntoId: null, mergedIntoName: null, archivedAliases: ['AL NOOR', 'Alnoor'] }),
+      {},
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Spellings 2' }));
+    const list = screen.getByRole('list', { name: 'Other spellings' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((each) => each.textContent),
+    ).toEqual(['AL NOOR', 'Alnoor']);
+    expect(within(list).queryByRole('button')).toBeNull();
+    expect(screen.getByText(/Restore brings these spellings back/)).toBeTruthy();
+    cleanup();
+    mount(detail(), {});
+    fireEvent.click(screen.getByRole('tab', { name: 'Spellings' }));
+    expect(screen.getByText(/The spellings of this brand are with/)).toBeTruthy();
+    expect(screen.queryByText('No other spellings yet.')).toBeNull();
   });
 
   it('pairs each merge with the history entry written with it', () => {

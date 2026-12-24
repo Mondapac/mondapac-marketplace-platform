@@ -3,11 +3,19 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isSlug, type Linked, type Seo } from '../domain/page-settings';
 import { readContent, servedLayout, type ServedSection } from '../domain/layout';
 import { defaultPlacements, servedSlots, type ServedSlot } from '../domain/placements';
-import { isLegalPage, NAVIGATION_KEY, SYSTEM_PAGES, templateOf } from '../domain/templates';
+import {
+  isLegalPage,
+  MEMBERSHIP_TEMPLATE_KEY,
+  NAVIGATION_KEY,
+  SYSTEM_PAGES,
+  templateOf,
+} from '../domain/templates';
 import type { PageRecord } from './ports/page.repository';
 import type { StorefrontDependencies } from './storefront-dependencies';
 import { LANGUAGE, slotsInLanguage, translationPrefixOf } from './page-translation-flow';
 import { withLibraryPaths } from './module-images';
+import { withLivePrograms, type PageProgram } from '../domain/plan-modules';
+import { livePrograms } from './page-programs';
 import type { PublicSlider } from '../domain/slider-public';
 import {
   drawPageSliders,
@@ -59,11 +67,16 @@ export interface PublishedPageView {
   readonly language?: string | null;
   /** The sliders the slots' `slider` modules name, as buyers see them now; one with none is absent. */
   readonly sliders: readonly PublicSlider[];
+  /**
+   * The programs the slots' plan modules name, as anyone may read them now (memberships owns the
+   * numbers). A module whose program is not live is left out of `slots` and `layout`.
+   */
+  readonly programs: readonly PageProgram[];
 }
 
 /** A page as its read unit leaves it: its sliders' links are asked about after the unit. */
 interface ReadPage {
-  readonly view: Omit<PublishedPageView, 'sliders'>;
+  readonly view: Omit<PublishedPageView, 'sliders' | 'programs'>;
   readonly sliders: PageSliders | null;
 }
 
@@ -122,18 +135,22 @@ async function answered(
   place: SliderPlace = {},
 ): Promise<PublishedPageView> {
   const wanted = typeof language === 'string' && LANGUAGE.test(language) ? language : null;
-  const [translated, sliders] = await Promise.all([
+  const [translated, sliders, programs] = await Promise.all([
     slotsInLanguage(deps, context, read.view, language),
     read.sliders === null
       ? []
       : drawPageSliders(deps, context, read.sliders, wanted, memory, place),
+    livePrograms(deps, context, read.view.slots, wanted),
   ]);
   return {
     ...read.view,
-    slots: translated.slots,
-    layout: translated.layout,
+    ...withLivePrograms(
+      { slots: translated.slots, layout: translated.layout },
+      new Set(programs.map((program) => program.id)),
+    ),
     language: translated.language,
     sliders,
+    programs,
   };
 }
 
@@ -216,10 +233,23 @@ export async function viewPublishedSystemPage(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  return ok({
-    kind: 'page',
-    page: await answered(deps, context, read.value, input?.language, memory, placeOf(key, input)),
-  });
+  const page = await answered(
+    deps,
+    context,
+    read.value,
+    input?.language,
+    memory,
+    placeOf(key, input),
+  );
+  // A plan page is there only once published and only while a program it shows is live, so its
+  // address says nothing about a program that is still being prepared.
+  if (
+    page.templateKey === MEMBERSHIP_TEMPLATE_KEY &&
+    (page.versionNo === null || page.programs.length === 0)
+  ) {
+    return notFound();
+  }
+  return ok({ kind: 'page', page });
 }
 
 /**

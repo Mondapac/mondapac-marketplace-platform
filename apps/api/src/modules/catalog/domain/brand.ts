@@ -415,7 +415,8 @@ export interface BrandState {
   readonly mergedIntoId: Id<'Brand'> | null;
   /**
    * The admin's optional note when it archived the brand (a proposal turned down or a live brand
-   * retired), for the proposing seller's notice. Null otherwise, and always for a merge. Kept out of
+   * retired), for the proposing seller's notice. Null otherwise, also for a merge, unless the brand
+   * was archived with a reason before it was merged. Kept out of
    * the audit log and out of every decision.
    */
   readonly archiveReason: string | null;
@@ -623,12 +624,15 @@ export class Brand {
 
   /**
    * Archives this brand because its products moved to `target`. Allowed for a draft or active
-   * source; an archived source only when it was already merged into this same target (a repeat
-   * moves the products of a Market that was not served the first time, and changes nothing here).
+   * source. An archived source only when it was already merged into this same target (a repeat
+   * moves the products of a Market that was not served the first time, and changes nothing here),
+   * or when it was archived without a merge and `takenByTarget`: the target took its name or one
+   * of its spellings since, so it cannot be restored. It keeps its archive reason for an Undo.
    * The target must be active and another brand.
    */
   mergeInto(input: {
     readonly target: BrandState;
+    readonly takenByTarget?: boolean;
     readonly now: Temporal.Instant;
   }): Result<Brand, BrandRefusal> {
     const state = this.#state;
@@ -636,9 +640,10 @@ export class Brand {
     if (target.id === state.id) return err({ code: 'brand.merge-into-itself' });
     if (target.status !== 'active') return err({ code: 'brand.merge-target-not-active' });
     if (state.status === 'archived') {
-      return state.mergedIntoId === target.id
-        ? ok(this)
-        : err({ code: 'brand.merge-source-archived' });
+      if (state.mergedIntoId === target.id) return ok(this);
+      if (state.mergedIntoId !== null || input.takenByTarget !== true) {
+        return err({ code: 'brand.merge-source-archived' });
+      }
     }
     return ok(this.#next({ status: 'archived', mergedIntoId: target.id, updatedAt: input.now }));
   }
@@ -646,12 +651,13 @@ export class Brand {
   /**
    * Undoes the merge into `targetId` (brands upgrade PR 2.1): the brand is archived with
    * `mergedIntoId` the target, and goes back to the status it had before the merge (a seller's
-   * proposal to `draft`, a live brand to `active`). Any other state means the merge is no longer
+   * proposal to `draft`, a live brand to `active`; one archived already stays archived, with its
+   * reason, and can be restored again). Any other state means the merge is no longer
    * what this brand stands on: `brand.merge-not-current`.
    */
   undoMerge(input: {
     readonly targetId: Id<'Brand'>;
-    readonly priorStatus: 'draft' | 'active';
+    readonly priorStatus: BrandStatus;
     readonly now: Temporal.Instant;
   }): Result<Brand, BrandRefusal> {
     const state = this.#state;
@@ -662,7 +668,7 @@ export class Brand {
       this.#next({
         status: input.priorStatus,
         mergedIntoId: null,
-        archiveReason: null,
+        archiveReason: input.priorStatus === 'archived' ? state.archiveReason : null,
         updatedAt: input.now,
       }),
     );

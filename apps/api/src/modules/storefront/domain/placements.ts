@@ -1,5 +1,6 @@
 import { at, isRecord, problem, type Problems } from './fields';
 import { isModuleKey, parseModuleConfig, type ModuleConfig, type ModuleKey } from './modules';
+import { planPublishProblems } from './plan-modules';
 import { MAX_SHOWCASES_PER_PAGE } from './showcases';
 import {
   MAX_MODULES_PER_SLOT,
@@ -420,7 +421,7 @@ export function publishProblems(
       }
     });
   }
-  return problems;
+  return [...problems, ...planPublishProblems(placements, shown)];
 }
 
 export interface ServedSlot {

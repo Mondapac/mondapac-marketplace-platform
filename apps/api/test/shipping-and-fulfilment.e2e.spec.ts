@@ -106,6 +106,22 @@ const detail = (currency: string, patch: object = {}) => ({
 
 it('maps every refusal code of the shipping and seller order routes to its exact status', () => {
   expect(SHIPPING_STATUS).toEqual({
+    // The file and the mapping of a courier's invoice (delivery cost report, phase 3).
+    'file.busy': 503,
+    'file.cell-too-long': 422,
+    'file.empty': 422,
+    'file.formula-cell': 422,
+    'file.no-rows': 422,
+    'file.sheet-not-found': 422,
+    'file.too-complex': 422,
+    'file.too-large': 413,
+    'file.too-many-columns': 422,
+    'file.too-many-rows': 422,
+    'file.unpacked-too-large': 413,
+    'file.unreadable': 422,
+    'file.unsupported-type': 415,
+    'shipping.courier-invoice-header-missing': 422,
+    'shipping.courier-invoice-kind-column-unsuitable': 422,
     'validation.failed': 400,
     'shipping.seller-not-found': 404,
     'shipping.fleet-model-not-found': 404,

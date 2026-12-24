@@ -7,6 +7,7 @@ import type { BrandTextRecord } from '../application/ports/brand.reader';
 import type { BrandRepository } from '../application/ports/brand.repository';
 import {
   Brand,
+  brandNameKey,
   brandValueOf,
   sameBrandSpelling,
   type BrandState,
@@ -410,6 +411,27 @@ export class PrismaBrandRepository implements BrandRepository {
       data: { brandId },
     });
     return { linked: count, more, ids: linkedIds };
+  }
+
+  async unbrandedTexts(
+    market: MarketContext,
+    spellings: readonly string[],
+  ): Promise<readonly { readonly text: string; readonly count: number }[]> {
+    const keys = [...new Set(spellings.map(brandNameKey))].filter((key) => key !== '');
+    if (keys.length === 0) return [];
+    const rows = await this.prisma.tx(market).catalogProduct.groupBy({
+      by: ['brandText'],
+      where: {
+        marketId: market.marketId,
+        brandId: null,
+        publishedRevisionId: { not: null },
+        brandTextKey: { in: keys },
+      },
+      _count: { _all: true },
+    });
+    return rows.flatMap((row) =>
+      row.brandText === null ? [] : [{ text: row.brandText, count: row._count._all }],
+    );
   }
 
   async setAliasesAside(

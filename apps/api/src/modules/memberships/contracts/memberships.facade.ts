@@ -1,5 +1,10 @@
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import type { AssistantSellerEntitlement, PhotoStudioEntitlement } from '../domain/entitlements';
+import type { GroupResult } from '../domain/evaluation/conditions';
+import type { SourceKind } from '../domain/evaluation/decide-membership';
+import type { BenefitKey } from '../domain/library/benefits';
+import type { ProgramAudience, ProgramStatus } from '../domain/programs';
+import type { PublicPlan } from '../domain/public-plans';
 import { DEFAULT_SELLER_PLAN, type SellerPlanCode } from '../domain/plans';
 
 /** Where a seller's entitlement comes from: its plan, or an admin override until `endsAt`. */
@@ -37,6 +42,36 @@ export interface SellerEntitlements {
   readonly photoStudio: EntitlementGrant<PhotoStudioEntitlement> | null;
 }
 
+/** A program as the store's pages show it: its public plans, in rank order. */
+export interface PublicProgram {
+  readonly id: string;
+  readonly audience: ProgramAudience;
+  readonly plans: readonly PublicPlan[];
+}
+
+/** {@link PublicProgram} in the preview of a page. */
+export interface PreviewProgram extends PublicProgram {
+  /** Drafts are drawn, or the program is off: buyers do not see this now. */
+  readonly draft: boolean;
+}
+
+/** A program an admin may put on a page: names and states only, no price and no value. */
+export interface ProgramChoice {
+  readonly id: string;
+  readonly name: string;
+  readonly audience: ProgramAudience;
+  readonly status: Exclude<ProgramStatus, 'retired'>;
+  /** The plans that are not retired, in rank order. */
+  readonly plans: readonly {
+    readonly id: string;
+    readonly name: string;
+    /** It has a published version; only then can the store show it. */
+    readonly published: boolean;
+  }[];
+  /** The benefits of the live versions that a comparison can show, by key. */
+  readonly benefits: readonly string[];
+}
+
 /**
  * What other modules may ask memberships (ADR-0008). The answer is read on each call (no cache), so
  * a change by an admin applies to the next request. Fails closed: a store that cannot be read, a
@@ -51,7 +86,90 @@ export interface MembershipsFacade {
   ownEntitlements(context: CallContext): Promise<SellerEntitlements | null>;
   /** The entitlements of a seller, for the system actor (a job; the seller from its aggregate). */
   sellerEntitlements(context: CallContext, sellerId: Id<'Seller'>): Promise<SellerEntitlements>;
+  /**
+   * The plan a buyer is on, computed at the moment of the call by the evaluator's own rules. Only the
+   * buyer itself or the system actor may ask; anyone else gets `unknown`.
+   */
+  buyerLevel(context: CallContext, accountId: Id<'Account'>): Promise<BuyerLevel>;
+  /**
+   * Everything a member's plans give now, across every program: of the same benefit twice the better
+   * one, never the sum; an admin override of a seller wins over its plan. Only the member itself or
+   * the system actor may ask; anyone else gets `unknown`.
+   */
+  memberBenefits(context: CallContext, subject: MemberSubject): Promise<MemberBenefits>;
+  /**
+   * What anyone may read of a program: only while it is on, only published versions, only plans open
+   * to the public and only benefits in force; never how many members there are. Null for every
+   * other program (off, retired, unknown, another Market's), all alike, and when it cannot be read.
+   * Rule `anonymous`.
+   */
+  publicProgram(
+    context: CallContext,
+    programId: string,
+    language: string | null,
+  ): Promise<PublicProgram | null>;
+  /**
+   * The program for the preview of a page an admin opened: with drafts, and also while it is off,
+   * when that admin's session is live and still holds `memberships.plan.view`; for any other admin
+   * exactly what {@link publicProgram} answers. The caller has checked the preview link itself.
+   */
+  previewProgram(
+    context: CallContext,
+    admin: { readonly accountId: Id<'Account'>; readonly sessionId: Id<'Session'> },
+    programId: string,
+    language: string | null,
+  ): Promise<PreviewProgram | null>;
+  /**
+   * The programs an admin may put on a page. Null when the caller is not an admin or the store
+   * cannot be read.
+   */
+  programChoices(context: CallContext): Promise<readonly ProgramChoice[] | null>;
 }
+
+/** Who a membership question is about. */
+export type MemberSubject =
+  | { readonly kind: 'buyer'; readonly accountId: Id<'Account'> }
+  | { readonly kind: 'seller'; readonly sellerId: Id<'Seller'> };
+
+/**
+ * How far a buyer is from the next plan up, and from keeping the one it reached by conditions; each
+ * condition with what the buyer has and needs, in minor units of the Market's currency or as a count
+ * (`have` is null when it is not known).
+ */
+export interface LevelProgress {
+  readonly next: { readonly plan: PlanRef; readonly conditions: GroupResult } | null;
+  readonly keep: GroupResult | null;
+}
+
+/**
+ * The plan a buyer is on now. `none`: no program for buyers is on and nothing was given to them, or
+ * no plan is for them. `unknown`: it could not be read; show nothing, and never read it as `none`.
+ */
+export type BuyerLevel =
+  | {
+      readonly state: 'known';
+      readonly planRef: PlanRef;
+      /** When the plan ends if nothing else happens; null for no end. */
+      readonly until: Temporal.Instant | null;
+      /** Why: bought (`pass`), given (`admin`, `invite`), reached (`orders`) or the `default` plan. */
+      readonly source: SourceKind | 'default';
+      readonly progress: LevelProgress;
+    }
+  | { readonly state: 'none' }
+  | { readonly state: 'unknown' };
+
+/** One benefit a member has now: a piece of the plan library that works, with its parsed value. */
+export interface MemberBenefit {
+  readonly key: BenefitKey;
+  readonly value: Readonly<Record<string, unknown>>;
+  readonly source:
+    | { readonly kind: 'plan'; readonly plan: PlanRef }
+    | { readonly kind: 'override'; readonly endsAt: Temporal.Instant };
+}
+export type MemberBenefits =
+  | { readonly state: 'known'; readonly benefits: readonly MemberBenefit[] }
+  /** It could not be read: give nothing, take nothing away that was promised. */
+  | { readonly state: 'unknown' };
 
 /** The default plan and no entitlement: the answer whenever anything fails (fail closed). */
 export const emptyEntitlements = (sellerId: Id<'Seller'>): SellerEntitlements => ({

@@ -29,6 +29,7 @@ import {
 import type { BrandRepository } from '../ports/brand.repository';
 import type { BrandMergeRun, BrandMergeStore } from '../ports/brand-merge.store';
 import { ALIAS_LINK_LIMIT } from '../brands/brand-alias-change';
+import { archivedSourceSpellings } from '../brands/brand-spellings';
 import { similarOf, SIMILAR_LIMIT, type SimilarBrand } from './brand-create.use-case';
 
 export interface BrandMergeInput {
@@ -107,8 +108,12 @@ export const BRAND_MERGE_NOTICE_DELAY_MINUTES = 15;
  * again by an admin of another Market moves that Market's products (a repeat changes nothing else).
  * A new run publishes `catalog.brand-merged.v1` (PR 2.2): the site's sliders, showcases and brand
  * page menus that name the source follow it.
- * The target must be active; a source may be a draft or active brand. The merge queue rows of the
- * sources are resolved as merged. One unit.
+ * The target must be active; a source may be a draft or active brand, or one archived without a
+ * merge whose name or spelling the target took since (the way out of a refused Restore). Such a
+ * source stays archived; its name and its set-aside spellings that no third brand holds become
+ * spellings of the target, and the published products without a brand that typed one are linked.
+ * The source keeps its set-aside spellings, so an Undo leaves it archived as it was. The merge
+ * queue rows of the sources are resolved as merged. One unit.
  */
 export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, BrandMergeFailure> {
   static override readonly access: AccessDeclaration = {
@@ -177,9 +182,17 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
           for (const sourceId of sources.value) {
             const source = await brands.findById(market, sourceId);
             if (source === null) return err({ code: 'brand.not-found' } as const);
-            const next = source.mergeInto({ target: target.state, now });
+            const archived =
+              source.state.status === 'archived' && source.state.mergedIntoId === null
+                ? await archivedSourceSpellings(brands, market, source.state, targetId.value)
+                : null;
+            const next = source.mergeInto({
+              target: target.state,
+              takenByTarget: archived?.takenByTarget ?? false,
+              now,
+            });
             if (!next.ok) return err(next.error);
-            loaded.push({ source, next: next.value });
+            loaded.push({ source, next: next.value, archived });
           }
           let resolvedNow: Id<'Brand'>[] = [];
           if (sources.value.length > 0) {
@@ -202,12 +215,12 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
             productsMoved: number;
             productsLinked: number;
           }[] = [];
-          for (const { source, next } of loaded) {
+          for (const { source, next, archived } of loaded) {
             const sourceId = source.state.id;
-            const repeat = source.state.status === 'archived';
+            const repeat = source.state.status === 'archived' && archived === null;
             let run: BrandMergeRun | null = null;
             let mergeId: string | null = null;
-            let proposalSpellings: readonly string[] = [];
+            let linkSpellings: readonly string[] = [];
             if (repeat) {
               // The same merge run again, by an admin of another Market (or again here): it moves
               // the products of this Market that still point at the source.
@@ -231,21 +244,38 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
             } else {
               const proposal =
                 source.state.status === 'draft' && source.state.proposedBySellerId !== null;
-              const sourceAliases = await brands.aliasesOf(market, sourceId);
-              if (proposal) proposalSpellings = [source.state.name, ...sourceAliases];
+              let sourceAliases = await brands.aliasesOf(market, sourceId);
+              if (proposal) linkSpellings = [source.state.name, ...sourceAliases];
               await brands.save(market, next);
               await brands.moveAliases(market, sourceId, targetId.value);
               const alias = aliasForMergedName(source.state.name, target.state.name);
+              const nameFree = archived?.spellings.includes(source.state.name) ?? true;
               const nameAdded =
-                alias === null ? [] : await brands.addAliases(market, targetId.value, [alias], now);
+                alias === null || !nameFree
+                  ? []
+                  : await brands.addAliases(market, targetId.value, [alias], now);
               names.push(...nameAdded);
+              if (archived !== null) {
+                linkSpellings = archived.spellings;
+                sourceAliases = await brands.addAliases(
+                  market,
+                  targetId.value,
+                  archived.spellings.filter(
+                    (spelling) =>
+                      !sameBrandSpelling(spelling, source.state.name) &&
+                      !sameBrandSpelling(spelling, target.state.name),
+                  ),
+                  now,
+                );
+                names.push(...sourceAliases);
+              }
               const id = this.deps.ids.next<'BrandMerge'>();
               mergeId = id;
               await merges.addMerge(market, {
                 id,
                 sourceBrandId: sourceId,
                 targetBrandId: targetId.value,
-                sourcePriorStatus: source.state.status === 'draft' ? 'draft' : 'active',
+                sourcePriorStatus: source.state.status,
                 proposal,
                 sourceAliases,
                 nameAlias: nameAdded[0] ?? null,
@@ -274,13 +304,13 @@ export class BrandMerge extends UseCase<BrandMergeInput, BrandMergeOutput, Brand
                 from: sourceId,
                 to: targetId.value,
               });
-              if (proposalSpellings.length > 0) {
-                // As an approval does: the published products without a brand whose text is one
-                // of the proposal's spellings now resolve to the target, so link them.
+              if (linkSpellings.length > 0) {
+                // As an approval does: the published products without a brand whose text is one of
+                // the proposal's (or archived brand's) spellings now resolve to the target.
                 const linked = await brands.linkUnbranded(
                   market,
                   targetId.value,
-                  proposalSpellings,
+                  linkSpellings,
                   ALIAS_LINK_LIMIT,
                 );
                 await merges.recordLinked(market, run.id, linked.ids);

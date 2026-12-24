@@ -3,10 +3,18 @@
 // entitlement shapes. Other modules may import only what this file exports, through ../index.ts.
 export {
   MEMBERSHIPS_FACADE,
+  type BuyerLevel,
   type EntitlementGrant,
   type EntitlementSource,
+  type LevelProgress,
+  type MemberBenefit,
+  type MemberBenefits,
+  type MemberSubject,
   type MembershipsFacade,
   type PlanRef,
+  type PreviewProgram,
+  type ProgramChoice,
+  type PublicProgram,
   type SellerEntitlements,
 } from './memberships.facade';
 export {
@@ -30,6 +38,7 @@ export {
   type EntitlementKey,
   type PhotoStudioEntitlement,
 } from '../domain/entitlements';
+export type { PublicBenefit, PublicOffer, PublicPlan } from '../domain/public-plans';
 export {
   DEFAULT_SELLER_PLAN,
   SELLER_PLAN_CODES,

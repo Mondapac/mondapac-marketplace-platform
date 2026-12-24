@@ -43,6 +43,7 @@ import { CreateStorefrontPage } from '../application/use-cases/create-page.use-c
 import { CountStorefrontPageRows } from '../application/use-cases/count-page-rows.use-case';
 import { ExportStorefrontPageRows } from '../application/use-cases/export-page-rows.use-case';
 import { ListStorefrontPageRows } from '../application/use-cases/list-page-rows.use-case';
+import { ListStorefrontPlanPrograms } from '../application/use-cases/list-plan-programs.use-case';
 import { ListStorefrontPages } from '../application/use-cases/list-pages.use-case';
 import { PublishStorefrontPage } from '../application/use-cases/publish-page.use-case';
 import { PublishStorefrontPageWithShowcases } from '../application/use-cases/publish-page-with-showcases.use-case';
@@ -68,6 +69,8 @@ import {
   ScheduleRequest,
   ScheduleWithShowcasesRequest,
   CatalogueBody,
+  PlanProgramsBody,
+  planProgramsBody,
   NewPageRequest,
   PageDetailBody,
   PageCountsBody,
@@ -130,6 +133,7 @@ export class AdminStorefrontController {
   constructor(
     private readonly catalogue: ViewStorefrontCatalogue,
     private readonly list: ListStorefrontPages,
+    private readonly programs: ListStorefrontPlanPrograms,
     private readonly listRows: ListStorefrontPageRows,
     private readonly countRows: CountStorefrontPageRows,
     private readonly exportRows: ExportStorefrontPageRows,
@@ -180,6 +184,23 @@ export class AdminStorefrontController {
     response.setHeader('Cache-Control', 'no-store');
     const result = await this.catalogue.execute(context, {});
     return this.answer('storefront.view-catalogue-route', context, result, catalogueBody);
+  }
+
+  @Get('plan-programs')
+  @ApiOperation({
+    summary: 'The programs and plans a page may show (admin)',
+    description:
+      'Needs storefront.page.read. For the settings of the plan modules: programs that are not ' +
+      'retired, with their plans and the benefits a comparison can show. Names only, no prices. ' +
+      '`programs` is null when the plans cannot be read now.',
+  })
+  @ApiOkResponse({ type: PlanProgramsBody })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async planPrograms(@Call() context: CallContext, @Res({ passthrough: true }) response: Response) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.programs.execute(context, {});
+    return this.answer('storefront.list-plan-programs-route', context, result, planProgramsBody);
   }
 
   @Get('pages')

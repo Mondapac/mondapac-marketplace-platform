@@ -13,6 +13,7 @@ import type { PageLayoutRepository } from './ports/page-layout.repository';
 import type { LinkTargets } from './ports/link-targets';
 import type { PageTranslations } from './ports/page-translations';
 import type { PageSeeds } from './ports/page-seeds';
+import type { PlanPrograms } from './ports/plan-programs';
 import type { MarketZones } from './ports/market-zones';
 import type { SlideImageProcessor } from './ports/slide-image-processor';
 import type { SlideImageStore } from './ports/slide-image.store';
@@ -91,6 +92,8 @@ export interface StorefrontDependencies {
   readonly pageTranslations: PageTranslations;
   /** The Market's starting texts of system pages (footer pages phase 1); absent: none. */
   readonly pageSeeds?: PageSeeds;
+  /** The programs of the plan builder (memberships); absent: no page shows one. */
+  readonly planPrograms?: PlanPrograms;
   /** The Market's time zone, for a showcase's weekly recurrence (phase 5); absent: not shown. */
   readonly zones?: MarketZones;
   /** Names the admins behind a version (identity's change-actors rule); absent: not named. */

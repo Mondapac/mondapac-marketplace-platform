@@ -5,6 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useId, useRef, useState } from 'react';
 import { PICTURE_TYPES, uploadLibraryPicture } from '../library-picture.ts';
 import { IMAGE_KEYS } from '../slides/slide-types.ts';
+import { PlanField } from './plan-fields.tsx';
+import { usePlanPrograms, type PlanProgramsState } from './plan-programs.ts';
 import {
   BLANK_BLOCKS,
   BLOCK_TYPES,
@@ -30,6 +32,9 @@ interface Ctx {
   readonly draft: Record<string, unknown>;
   readonly errors: FieldCodes;
   readonly set: (path: Path, value: unknown) => void;
+  /** The whole settings at once: another program empties the settings that named its plans. */
+  readonly replace: (next: Record<string, unknown>) => void;
+  readonly programs: PlanProgramsState;
   readonly upload?: PictureUpload | undefined;
   /** The pictures uploaded from this device in this visit, by library id. */
   readonly previews: Map<string, string>;
@@ -54,11 +59,16 @@ export function ModuleForm({
   readonly upload?: PictureUpload | undefined;
 }) {
   const previews = useRef(new Map<string, string>()).current;
+  const programs = usePlanPrograms(
+    (MODULE_SCHEMAS[module] ?? []).some((spec) => spec.kind === 'program'),
+  );
   const ctx: Ctx = {
     previews,
     draft,
     errors,
     set: (path, value) => onChange(setAt(draft, path, value)),
+    replace: onChange,
+    programs,
     upload,
   };
   return (
@@ -69,6 +79,10 @@ export function ModuleForm({
     </div>
   );
 }
+
+/** The refusal of a setting or of one entry of its list. */
+const codeUnder = (errors: FieldCodes, at: string): string | undefined =>
+  errors.get(at) ?? [...errors].find(([path]) => path.startsWith(`${at}[`))?.[1];
 
 function useErrorText() {
   const t = useTranslations('content.pages.editor.error');
@@ -85,7 +99,8 @@ function useLabels() {
   const t = useTranslations('content.pages.editor');
   return {
     label: (key: string) => t(`field.${key}`),
-    help: (key: string) => (t.has(`field.${key}-help`) ? t(`field.${key}-help`) : undefined),
+    help: (key: string, values?: Record<string, number>) =>
+      t.has(`field.${key}-help`) ? t(`field.${key}-help`, values) : undefined,
     option: (key: string, value: string) =>
       t.has(`option.${key}.${value}`) ? t(`option.${key}.${value}`) : value,
     t,
@@ -146,7 +161,11 @@ function Field({
           error={
             code === undefined ? undefined : t('error.range', { min: spec.min, max: spec.max })
           }
-          help={t('hint-range', { min: spec.min, max: spec.max })}
+          help={
+            help(spec.key, { min: spec.min, max: spec.max }) ??
+            t('hint-range', { min: spec.min, max: spec.max })
+          }
+          {...(spec.optional === true ? { optionalLabel: t('optional') } : {})}
           onChange={(event) => {
             const next = event.target.value;
             ctx.set(path, next === '' ? '' : Number(next));
@@ -173,6 +192,20 @@ function Field({
         />
       );
     }
+    case 'program':
+    case 'plans':
+    case 'featured-plan':
+    case 'benefit-rows':
+      return (
+        <PlanField
+          kind={spec.kind}
+          buyersOnly={spec.buyersOnly === true}
+          draft={ctx.draft}
+          code={codeUnder(ctx.errors, at)}
+          programs={ctx.programs}
+          onChange={ctx.replace}
+        />
+      );
     case 'image':
       return <ImageField spec={spec} path={path} ctx={ctx} />;
     case 'source':

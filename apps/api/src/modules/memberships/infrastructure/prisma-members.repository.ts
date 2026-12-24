@@ -1,0 +1,205 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Prisma } from '../../../generated/prisma/client';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type {
+  MemberId,
+  MemberKey,
+  MemberRecord,
+  MembersRepository,
+  MemberState,
+  PlanChangeRecord,
+  SourceRecord,
+} from '../application/ports/members.repository';
+import type { EndReason, SourceKind } from '../domain/evaluation/decide-membership';
+
+const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+const dateOrNull = (instant: Temporal.Instant | null) =>
+  instant === null ? null : toDate(instant);
+const toInstant = (date: Date): Temporal.Instant =>
+  Temporal.Instant.fromEpochMilliseconds(date.getTime());
+const instantOrNull = (date: Date | null) => (date === null ? null : toInstant(date));
+
+const memberOf = (row: Prisma.MembershipsMemberGetPayload<object>): MemberRecord => ({
+  memberId: row.memberId as MemberId,
+  programId: row.programId as Id<'MembershipProgram'>,
+  plan:
+    row.planId === null || row.sourceKind === null || row.planSince === null
+      ? null
+      : {
+          id: row.planId as Id<'MembershipPlan'>,
+          kind: row.sourceKind as SourceKind | 'default',
+          since: toInstant(row.planSince),
+          until: instantOrNull(row.until),
+        },
+  reviewAt: instantOrNull(row.reviewAt),
+  evaluatedAt: toInstant(row.evaluatedAt),
+  version: row.version,
+});
+
+const sourceOf = (row: Prisma.MembershipsMemberSourceGetPayload<object>): SourceRecord => ({
+  id: row.id as Id<'MembershipSource'>,
+  memberId: row.memberId as MemberId,
+  programId: row.programId as Id<'MembershipProgram'>,
+  planId: row.planId as Id<'MembershipPlan'>,
+  planVersionId: row.planVersionId as Id<'MembershipPlanVersion'> | null,
+  kind: row.kind as SourceKind,
+  startsAt: toInstant(row.startsAt),
+  endsAt: instantOrNull(row.endsAt),
+  reason: row.reason,
+  createdAt: toInstant(row.createdAt),
+  createdBy: row.createdByAccountId as Id<'Account'> | null,
+});
+
+/** {@link MembersRepository} on the `memberships` schema, scoped by `marketId` in every `where`. */
+export class PrismaMembersRepository implements MembersRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async state(market: MarketContext, { programId, memberId }: MemberKey): Promise<MemberState> {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, memberId, programId };
+    // The member first: a write between the two reads is then seen by the version check of `save`.
+    const member = await tx.membershipsMember.findFirst({ where });
+    const sources = await tx.membershipsMemberSource.findMany({
+      where: { ...where, endedAt: null },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    });
+    return {
+      memberId,
+      member: member === null ? null : memberOf(member),
+      sources: sources.map(sourceOf),
+    };
+  }
+
+  async save(
+    market: MarketContext,
+    record: MemberRecord,
+    expected: number | null,
+  ): Promise<boolean> {
+    const tx = this.prisma.tx(market);
+    const key = {
+      marketId: market.marketId,
+      memberId: record.memberId,
+      programId: record.programId,
+    };
+    const data = {
+      planId: record.plan?.id ?? null,
+      sourceKind: record.plan?.kind ?? null,
+      planSince: dateOrNull(record.plan?.since ?? null),
+      until: dateOrNull(record.plan?.until ?? null),
+      reviewAt: dateOrNull(record.reviewAt),
+      evaluatedAt: toDate(record.evaluatedAt),
+      version: record.version,
+    };
+    const written =
+      expected === null
+        ? await tx.membershipsMember.createMany({
+            data: [{ ...key, tenantId: market.tenantId, ...data }],
+            skipDuplicates: true,
+          })
+        : await tx.membershipsMember.updateMany({ where: { ...key, version: expected }, data });
+    return written.count === 1;
+  }
+
+  async addSource(market: MarketContext, record: SourceRecord): Promise<void> {
+    await this.prisma.tx(market).membershipsMemberSource.create({
+      data: {
+        id: record.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        programId: record.programId,
+        memberId: record.memberId,
+        planId: record.planId,
+        planVersionId: record.planVersionId,
+        kind: record.kind,
+        startsAt: toDate(record.startsAt),
+        endsAt: dateOrNull(record.endsAt),
+        reason: record.reason,
+        createdAt: toDate(record.createdAt),
+        createdByAccountId: record.createdBy,
+      },
+    });
+  }
+
+  async endSource(
+    market: MarketContext,
+    id: Id<'MembershipSource'>,
+    at: Temporal.Instant,
+    reason: EndReason,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).membershipsMemberSource.updateMany({
+      where: { marketId: market.marketId, id, endedAt: null },
+      data: { endedAt: toDate(at), endedReason: reason },
+    });
+    return updated.count === 1;
+  }
+
+  async addChange(market: MarketContext, record: PlanChangeRecord): Promise<void> {
+    await this.prisma.tx(market).membershipsMemberChange.create({
+      data: {
+        id: record.id,
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        programId: record.programId,
+        memberId: record.memberId,
+        fromPlanId: record.from,
+        toPlanId: record.to,
+        sourceKind: record.kind,
+        changedAt: toDate(record.at),
+        byAccountId: record.by,
+      },
+    });
+  }
+
+  async due(
+    market: MarketContext,
+    now: Temporal.Instant,
+    staleBefore: Temporal.Instant,
+    after: MemberKey | null,
+    limit: number,
+  ): Promise<readonly MemberKey[]> {
+    const rows = await this.prisma.tx(market).membershipsMember.findMany({
+      where: {
+        marketId: market.marketId,
+        AND: [
+          {
+            OR: [
+              { reviewAt: { lte: toDate(now) } },
+              {
+                evaluatedAt: { lt: toDate(staleBefore) },
+                program: { marketId: market.marketId, status: 'on' },
+              },
+            ],
+          },
+          ...(after === null
+            ? []
+            : [
+                {
+                  OR: [
+                    { memberId: { gt: after.memberId } },
+                    { memberId: after.memberId, programId: { gt: after.programId } },
+                  ],
+                },
+              ]),
+        ],
+      },
+      select: { memberId: true, programId: true },
+      orderBy: [{ memberId: 'asc' }, { programId: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      memberId: row.memberId as MemberId,
+      programId: row.programId as Id<'MembershipProgram'>,
+    }));
+  }
+
+  async removeAllOf(market: MarketContext, memberId: MemberId): Promise<number> {
+    const tx = this.prisma.tx(market);
+    const where = { marketId: market.marketId, memberId };
+    // The member rows first: an evaluation at work then waits, and finds its version gone.
+    const members = await tx.membershipsMember.deleteMany({ where });
+    const sources = await tx.membershipsMemberSource.deleteMany({ where });
+    const changes = await tx.membershipsMemberChange.deleteMany({ where });
+    return members.count + sources.count + changes.count;
+  }
+}

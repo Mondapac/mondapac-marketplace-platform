@@ -1,4 +1,5 @@
 import type { FactoryProvider } from '@nestjs/common';
+import type { ImportFileParser } from '@mondapac/platform-import';
 import type { Clock } from '@mondapac/shared-kernel';
 import { CLOCK } from '../../../platform/clock/clock.module';
 import { APP_CONFIG } from '../../../platform/config/config.module';
@@ -9,6 +10,7 @@ import {
   type ServiceAreaReader,
 } from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import { xlsxParser } from '../../../platform/xlsx-import/isolated-xlsx-parser';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import {
   CARRIER_BOOKING_REPOSITORY,
@@ -46,6 +48,11 @@ import {
   FLEET_LEDGER_REPOSITORY,
   type FleetLedgerRepository,
 } from '../application/ports/fleet-ledger.repository';
+import {
+  COURIER_INVOICE_FILE_PARSER,
+  COURIER_INVOICE_LAYOUT_REPOSITORY,
+  type CourierInvoiceLayoutRepository,
+} from '../application/ports/courier-invoice-layout.repository';
 import { PICKUP_DIRECTORY, type PickupDirectory } from '../application/ports/pickup-directory';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import { SHIPPING_POLICY, type ShippingPolicy } from '../application/ports/shipping-policy';
@@ -67,6 +74,7 @@ import { UberWebhookSignature } from './uber-webhook-signature';
 import { DriveWebhookSignature } from './drive-webhook-signature';
 import { MondapacDriveCarrier } from './mondapac-drive-carrier';
 import { PrismaCarrierBookingRepository } from './prisma-carrier-booking.repository';
+import { PrismaCourierInvoiceLayoutRepository } from './prisma-courier-invoice-layout.repository';
 import { PrismaDeliverySettingsRepository } from './prisma-delivery-settings.repository';
 import { PrismaFleetSelectionRepository } from './prisma-fleet-selection.repository';
 import { PrismaDeliveryQuoteRepository } from './prisma-delivery-quote.repository';
@@ -99,6 +107,17 @@ export const shippingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): FleetLedgerRepository =>
       new PrismaFleetLedgerRepository(prisma),
+  },
+  {
+    provide: COURIER_INVOICE_LAYOUT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CourierInvoiceLayoutRepository =>
+      new PrismaCourierInvoiceLayoutRepository(prisma),
+  },
+  {
+    // The shared isolated XLSX reader: size, zip bomb, macro, formula and time limits.
+    provide: COURIER_INVOICE_FILE_PARSER,
+    useFactory: (): ImportFileParser => xlsxParser,
   },
   {
     provide: SHIPPING_POLICY,

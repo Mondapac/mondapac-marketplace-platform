@@ -18,6 +18,22 @@ export const SHIPPING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'shipping.fleet-selection-conflict': 409,
   'shipping.delivery-settings-conflict': 409,
   'shipping.unavailable': 503,
+  'shipping.courier-invoice-header-missing': 422,
+  'shipping.courier-invoice-kind-column-unsuitable': 422,
+  // The refusals of an invoice file (the shared import reader; the same statuses as the catalog's).
+  'file.empty': 422,
+  'file.too-large': 413,
+  'file.unpacked-too-large': 413,
+  'file.unsupported-type': 415,
+  'file.unreadable': 422,
+  'file.too-many-columns': 422,
+  'file.cell-too-long': 422,
+  'file.too-many-rows': 422,
+  'file.formula-cell': 422,
+  'file.no-rows': 422,
+  'file.too-complex': 422,
+  'file.sheet-not-found': 422,
+  'file.busy': 503,
 });
 
 export function fail(status: number, code: string, details?: object): HttpException {
@@ -85,6 +101,14 @@ export function refusal(
       correlationId: context.correlationId,
     });
     return fail(500, 'internal');
+  }
+  if (error.code.startsWith('file.')) {
+    // Numbers and codes of the refusal, never a cell.
+    const details: Record<string, unknown> = {};
+    for (const name of ['maxBytes', 'rows', 'max', 'detected', 'rowNumber', 'retryAfterSeconds']) {
+      if (error[name] !== undefined) details[name] = error[name];
+    }
+    return fail(status, error.code, Object.keys(details).length > 0 ? details : undefined);
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.currency === 'string')

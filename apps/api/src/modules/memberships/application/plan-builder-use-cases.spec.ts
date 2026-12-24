@@ -15,8 +15,10 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { MEMBERSHIPS_PLAN_DRAFT, MEMBERSHIPS_PLAN_VIEW } from '../contracts/permissions';
 import { ConfigMarketFacts } from '../infrastructure/config-market-facts';
 import type { MembershipsDependencies } from './memberships-dependencies';
+import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
+import { PurchaseLedger } from './testing/purchase-ledger';
 import { CreatePlan } from './use-cases/create-plan.use-case';
 import { CreateProgram } from './use-cases/create-program.use-case';
 import { ListPrograms } from './use-cases/list-programs.use-case';
@@ -73,6 +75,8 @@ describe.each([['AU'], ['ZZ']] as const)('the plan builder in market %s', (code)
       unitOfWork: new FakeUnitOfWork(),
       memberships: new InMemoryMemberships(),
       planBuilder: builder,
+      members: new InMemoryMembers(),
+      purchases: new PurchaseLedger(),
       marketFacts: new ConfigMarketFacts(markets),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: {
@@ -81,6 +85,7 @@ describe.each([['AU'], ['ZZ']] as const)('the plan builder in market %s', (code)
           return Promise.resolve();
         },
       },
+      liveAdmin: { holds: () => Promise.reject(new Error('no page preview is read here')) },
       stepUp: { consume: () => Promise.reject(new Error('no two-step code is asked here')) },
       ids: new SequenceIdGenerator(clock),
       clock,

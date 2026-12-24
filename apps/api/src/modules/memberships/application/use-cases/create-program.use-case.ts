@@ -2,7 +2,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { MEMBERSHIPS_PLAN_DRAFT } from '../../contracts/permissions';
 import type { MembershipsDependencies } from '../memberships-dependencies';
-import type { MembershipsFailure } from '../memberships-flow';
+import type { MembershipsFailure } from '../memberships-failure';
 import { createProgram, type CreateProgramInput, type ProgramView } from '../plan-builder-flow';
 
 /** `memberships.create-program`: an admin adds a program, off. Audited; no two-step code, because it reaches no member. Refused in acting-as. Rule `permissions [memberships.plan.draft]` (protected). */

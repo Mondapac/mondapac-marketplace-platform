@@ -9,6 +9,7 @@ import type {
 import { Brand } from '../../src/modules/catalog/domain/brand';
 import { PrismaBrandAssigner } from '../../src/modules/catalog/infrastructure/prisma-brand.assigner';
 import { PrismaBrandMergeStore } from '../../src/modules/catalog/infrastructure/prisma-brand-merge.store';
+import { PrismaBrandReader } from '../../src/modules/catalog/infrastructure/prisma-brand.reader';
 import { PrismaBrandRepository } from '../../src/modules/catalog/infrastructure/prisma-brand.repository';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { TEST_MARKETS } from '../support/test-config';
@@ -365,6 +366,59 @@ describe.each(TEST_MARKETS)('brand merge records in market %s (database integrat
         [uuid7(), other.marketId, other.tenantId, merge.id, ACCOUNT],
       ),
     ).toBe('23514');
+  });
+
+  it('records the merge of a brand that was archived before it', async () => {
+    const word = tag();
+    const merge = mergeRecord(await addBrand(`Src ${word}`), await addBrand(`Dst ${word}`), {
+      sourcePriorStatus: 'archived',
+    });
+    await inUnit(() => merges.addMerge(market, merge));
+    expect(await inUnit(() => merges.openMergeOf(market, merge.sourceBrandId))).toMatchObject({
+      id: merge.id,
+      sourcePriorStatus: 'archived',
+    });
+    expect(
+      await sqlState(
+        owner,
+        `UPDATE catalog.brand_merges SET source_prior_status = 'closed' WHERE id = $1`,
+        [merge.id],
+      ),
+    ).toBe('23514');
+  });
+
+  it('counts the texts of published products: linked, without a brand, and unlinked names', async () => {
+    const word = tag();
+    const loose = `Loose ${word}`;
+    const brand = await addBrand(`Src ${word}`);
+    await publishedProduct(market, `Src ${word}`);
+    await publishedProduct(market, `SRC ${word}`);
+    await publishedProduct(market, `Src ${word}`, null, 'withdrawn');
+    await publishedProduct(other, `Src ${word}`);
+    await publishedProduct(market, loose);
+    await publishedProduct(market, `Loose-${word}`);
+    await publishedProduct(other, loose);
+    await publishedProduct(market, loose, null, 'withdrawn');
+    const reader = new PrismaBrandReader(persistence.service);
+    const byText = <T extends { text: string }>(rows: readonly T[]) =>
+      [...rows].sort((a, b) => (a.text < b.text ? -1 : 1));
+
+    expect(byText(await inUnit(() => reader.linkedTexts(market, brand.state.id)))).toEqual([
+      { text: `SRC ${word}`, count: 1 },
+      { text: `Src ${word}`, count: 1 },
+    ]);
+    // Withdrawn products count here: an approval or a merge links them too.
+    expect(byText(await inUnit(() => repository.unbrandedTexts(market, [loose])))).toEqual([
+      { text: loose, count: 2 },
+      { text: `Loose-${word}`, count: 1 },
+    ]);
+    const nameKey = `loose${word}`;
+    expect(byText(await inUnit(() => reader.openUnlinkedTexts(market, [nameKey])))).toEqual([
+      { nameKey, text: loose, count: 1 },
+      { nameKey, text: `Loose-${word}`, count: 1 },
+    ]);
+    expect(await inUnit(() => reader.openUnlinkedTexts(market, []))).toEqual([]);
+    expect(await inUnit(() => repository.unbrandedTexts(market, []))).toEqual([]);
   });
 
   it('hands out due notices once, and purges moves after the Undo ended', async () => {

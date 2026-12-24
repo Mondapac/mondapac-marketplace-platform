@@ -27,7 +27,7 @@ export interface PlanRecord {
   readonly createdBy: Id<'Account'> | null;
 }
 
-/** The published version of a plan with the highest number. */
+/** A published version of a plan; the live one is that with the highest number. */
 export interface LiveVersion {
   readonly id: Id<'MembershipPlanVersion'>;
   readonly number: number;
@@ -41,6 +41,20 @@ export interface LiveVersion {
 
 export interface LivePlan extends Pick<PlanRecord, 'id' | 'key' | 'isDefault'> {
   readonly version: LiveVersion;
+}
+
+/** A version of a plan that a page of the store may show, with its offers in order. */
+export interface PageVersion {
+  readonly content: VersionContent;
+  readonly offers: readonly PlanOffer[];
+}
+
+/** A plan that is not retired, for the pages of the store. */
+export interface PagePlan extends Pick<PlanRecord, 'id' | 'programId' | 'key' | 'isDefault'> {
+  /** The live version; null: never published. */
+  readonly live: PageVersion | null;
+  /** The open draft, only when asked for. */
+  readonly draft: PageVersion | null;
 }
 
 export interface NewPublishedVersion {
@@ -88,6 +102,17 @@ export interface PlanBuilderRepository {
   ): Promise<readonly LivePlan[]>;
   /** Every plan of the program with a published version, lowest rank first. */
   allLivePlans(market: MarketContext, programKey: string): Promise<readonly LivePlan[]>;
+  /** The programs that are not retired, oldest first; with an id, that one or none. */
+  programsForPages(
+    market: MarketContext,
+    programId?: Id<'MembershipProgram'>,
+  ): Promise<readonly ProgramRecord[]>;
+  /** The plans of these programs that are not retired, lowest rank first. */
+  plansForPages(
+    market: MarketContext,
+    programIds: readonly Id<'MembershipProgram'>[],
+    drafts: boolean,
+  ): Promise<readonly PagePlan[]>;
   /**
    * Holds the plan until the unit ends, so publishes of one plan follow one another: read the live
    * version after it. False when there is no such plan.
@@ -102,6 +127,11 @@ export interface PlanBuilderRepository {
     programIds: readonly Id<'MembershipProgram'>[],
   ): Promise<readonly PlanDetail[]>;
   plan(market: MarketContext, id: Id<'MembershipPlan'>): Promise<PlanDetail | null>;
+  /** Published versions by id, live or not: what members hold. */
+  publishedVersions(
+    market: MarketContext,
+    ids: readonly Id<'MembershipPlanVersion'>[],
+  ): Promise<readonly LiveVersion[]>;
   /** False when the Market has the key already; waits for a concurrent add of the same key. */
   addProgram(market: MarketContext, record: ProgramRecord): Promise<boolean>;
   addPlan(market: MarketContext, record: PlanRecord): Promise<boolean>;

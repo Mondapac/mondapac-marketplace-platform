@@ -178,6 +178,37 @@ describe('the Content tab', () => {
     expect(screen.queryByText('A word that is not allowed')).toBeNull();
   });
 
+  it('warns of a price typed beside plans, naming the module and field', () => {
+    mount({
+      ...page(),
+      priceFields: [{ slot: 'hero', placementId: BANNER, module: 'banner', path: 'title' }],
+    });
+    const warning = screen.getByText('A price or percentage is typed in the text').parentElement!;
+    expect(warning.textContent).toContain('Banner · Hero · title');
+  });
+
+  it('offers a plan module only on a page the buyer site does not draw yet', () => {
+    const plans = (templateKey: string): PageDetail => {
+      const base = page();
+      return {
+        ...base,
+        templateKey,
+        slots: base.slots.map((entry) =>
+          entry.key === 'main' ? { ...entry, modules: ['faq', 'plan-cards'] } : entry,
+        ),
+      };
+    };
+    const offered = () => {
+      fireEvent.click(within(slot('Main')).getByRole('button', { name: /Add module/ }));
+      return screen.getAllByRole('menuitem').map((item) => item.textContent);
+    };
+    mount(plans('campaign-landing'));
+    expect(offered()).toEqual(['FAQ']);
+    cleanup();
+    mount(plans('system.membership'));
+    expect(offered()).toEqual(['FAQ', 'Plan cards']);
+  });
+
   it('shows the slots of the template in order with their size and what each module holds', () => {
     mount();
     const names = screen

@@ -6,7 +6,7 @@ import { withBenefit, withNewerRows } from '../domain/seller-plan-benefits';
 import type { BenefitUse } from '../domain/version-content';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import type { PlanEntitlementRecord } from './ports/memberships.repository';
-import type { LivePlan } from './ports/plan-builder.repository';
+import type { LivePlan, LiveVersion } from './ports/plan-builder.repository';
 
 // The live versions of the seller plans (ADR-0063): the read behind the entitlement answer, and the
 // publish behind today's page while both sets of tables are written.
@@ -30,9 +30,9 @@ export async function livePlanFor(
 export function planRefOf(
   deps: MembershipsDependencies,
   market: MarketContext,
-  plan: LivePlan,
+  plan: Pick<LivePlan, 'id' | 'key'> & { readonly version: LiveVersion | null },
 ): PlanRef {
-  const names = plan.version.content.presentation?.names;
+  const names = plan.version?.content.presentation?.names;
   return {
     id: plan.id,
     key: plan.key,

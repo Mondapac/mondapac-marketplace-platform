@@ -101,7 +101,11 @@ export function BrandUndoDialog({
             )}
           </Banner>
         )}
-        <p className="m-0">{t('body', { source: merge.source.name, target: merge.target.name })}</p>
+        <p className="m-0">
+          {t(merge.sourcePriorStatus === 'archived' ? 'body-archived' : 'body', {
+            source: merge.source.name,
+          })}
+        </p>
         <p className="m-0">{returnable(merge)}</p>
         {merge.here === null ? null : (
           <p className="m-0 text-sm text-fg-muted">

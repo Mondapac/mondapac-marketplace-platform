@@ -7,11 +7,14 @@ import type {
   LivePlan,
   LiveVersion,
   NewPublishedVersion,
+  PagePlan,
+  PageVersion,
   PlanBuilderRepository,
   PlanDetail,
   PlanRecord,
   ProgramRecord,
 } from '../application/ports/plan-builder.repository';
+import type { ProgramAudience, ProgramStatus } from '../domain/programs';
 import type { PlanOffer, VersionContent } from '../domain/version-content';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -159,6 +162,70 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
     return livePlansOf(rows);
   }
 
+  async programsForPages(
+    market: MarketContext,
+    programId?: Id<'MembershipProgram'>,
+  ): Promise<readonly ProgramRecord[]> {
+    const rows = await this.prisma.tx(market).membershipsProgram.findMany({
+      where: {
+        marketId: market.marketId,
+        status: { not: 'retired' },
+        ...(programId === undefined ? {} : { id: programId }),
+      },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'MembershipProgram'>,
+      key: row.key,
+      name: row.name,
+      audience: row.audience as ProgramAudience,
+      timeZone: row.timeZone,
+      status: row.status as ProgramStatus,
+      version: row.version,
+      createdAt: toInstant(row.createdAt),
+      createdBy: row.createdByAccountId as Id<'Account'> | null,
+    }));
+  }
+
+  async plansForPages(
+    market: MarketContext,
+    programIds: readonly Id<'MembershipProgram'>[],
+    drafts: boolean,
+  ): Promise<readonly PagePlan[]> {
+    const plansWith = (state: 'published' | 'draft') =>
+      this.prisma.tx(market).membershipsPlan.findMany({
+        where: { marketId: market.marketId, programId: { in: [...programIds] }, retiredAt: null },
+        orderBy: [{ programId: 'asc' }, { rank: 'asc' }],
+        include: {
+          // The newest published version, or the one draft (drafts have no number).
+          versions: {
+            where: { state },
+            orderBy: { number: 'desc' },
+            take: 1,
+            include: { offers: { orderBy: { position: 'asc' } } },
+          },
+        },
+      });
+    const versionOf = (row: { versions: VersionRow[] } | undefined): PageVersion | null => {
+      const version = row?.versions[0];
+      return version === undefined
+        ? null
+        : { content: contentOf(version), offers: offersOf(version) };
+    };
+    const live = await plansWith('published');
+    const draft = new Map(
+      drafts ? (await plansWith('draft')).map((row) => [row.id, row] as const) : [],
+    );
+    return live.map((row) => ({
+      id: row.id as Id<'MembershipPlan'>,
+      programId: row.programId as Id<'MembershipProgram'>,
+      key: row.key,
+      isDefault: row.isDefault,
+      live: versionOf(row),
+      draft: versionOf(draft.get(row.id)),
+    }));
+  }
+
   async lockPlan(market: MarketContext, planId: Id<'MembershipPlan'>): Promise<boolean> {
     const updated = await this.prisma.tx(market).membershipsPlan.updateMany({
       where: { marketId: market.marketId, id: planId },
@@ -266,6 +333,18 @@ export class PrismaPlanBuilderRepository implements PlanBuilderRepository {
 
   async plan(market: MarketContext, id: Id<'MembershipPlan'>): Promise<PlanDetail | null> {
     return (await this.details(market, { id }))[0] ?? null;
+  }
+
+  async publishedVersions(
+    market: MarketContext,
+    ids: readonly Id<'MembershipPlanVersion'>[],
+  ): Promise<readonly LiveVersion[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.tx(market).membershipsPlanVersion.findMany({
+      where: { marketId: market.marketId, id: { in: [...ids] }, state: 'published' },
+      include: OFFERS,
+    });
+    return rows.flatMap((row) => liveVersionOf(row) ?? []);
   }
 
   private async details(
