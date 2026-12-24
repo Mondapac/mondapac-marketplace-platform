@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-remove-old-delivery-costs-endpoint",
+  "area": "orders",
+  "title": "برداشتن API قدیمی Delivery costs از ordering",
+  "desc": "بعد از PR 2.3 فهرست Deliveries از reporting خوانده می‌شود. API قدیمی ordering/admin/delivery-costs و خروجی آن فقط برای پنل فعلی مانده و deprecated است. باید کد، تست‌ها، مسیرهای پنل و سند آن برداشته شود.",
+  "src": "PR 2.3 گزارش هزینهٔ ارسال (API فهرست Deliveries)",
+  "date": "2026-12-24",
+  "trig": "وقتی PR 2.4 (صفحهٔ پنل) ادغام شد و پنل دیگر API قدیمی را صدا نمی‌زند",
+  "prio": "متوسط",
+  "status": "موکول"
+}

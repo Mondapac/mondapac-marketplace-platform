@@ -231,6 +231,43 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
   (FE-20261224-delivery-report-without-gst), the result in the dashboard's net revenue
   (FE-20261224-delivery-report-net-revenue).
 
+### Delivery cost report: the Deliveries list (PR 2.3)
+
+- **`GET reporting/admin/deliveries`** and **`/export`** read `reporting.delivery_costs`. They replace
+  `GET ordering/admin/delivery-costs`, which stays, marked deprecated, until the panel reads the new
+  one (PR 2.4).
+- **Keys**: `ordering.order.view`, as before. What the platform pays (`costs`: fleet price, margin,
+  courier, fees, result) also needs `shipping.carrier-delivery.view`. Without it `costs` and the loss
+  count are null, a sort by a cost falls back to newest payment first, and the tab Loss or a filter by
+  `courier` or `costStatus` is a 403: a filter would tell what the columns hide.
+- **Tabs** `all`, `loss`, `cost-over-cap`, `in-progress`, `delivered`, `cancelled`. **Filters** `q`,
+  `search`, `deliveryMethod`, `fleet` (quoted), `courier` (booked last, else quoted), `state`,
+  `freeDelivery`, `costStatus`, `sellerId`, `from`/`to`. `not-recorded` picks the rows whose courier,
+  state or reason is not known, so every count of the report can be opened as a list. **Sorts** `paid`,
+  `result`, `courier-cost`, `buyer-paid`, `fleet-price`, `margin`; unknown amounts come last both ways.
+- **`from` and `to` are Market days**, both included, with the report's own rules. A filter on a report
+  figure opens exactly the rows behind it. An unknown query key is a 400, so an old `paidFrom` cannot
+  be passed over in silence.
+- **No personal data is stored or logged here.** Order references, buyer names and the cost-over-cap
+  flag come from ordering's facade (`deliveryRowLabels`, `deliveriesMatching`,
+  `deliveriesOverCostCap`), store names from sellers, only for the rows shown.
+- **The export is audited** (`reporting.deliveries.exported`: format, row count, chosen rows or filter,
+  whether the buyer column and the costs were in it; never a value), because one file can hold 10,000
+  buyers' emails. The row is written before the first byte; without it there is no file. A download
+  that breaks off half way keeps its row.
+- **Known, kept from the old list**: the flag and the tab "Cost over cap" need no shipping key. They
+  tell that the booked courier passed the cap, not by how much (Hassan, 24 Dec 2026).
+- **When an owner does not answer**: labels are null and the list still answers. A search or the
+  cost-over-cap tab is a 503, because an empty list would read as "none". A file is a 503 as well.
+- A search takes at most 2,000 matching deliveries, newest first, and says so (`searchCapped`). The
+  cost-over-cap tab takes the first 1,000 open flags and logs when there are more
+  (FE-20261224-deliveries-over-cap-limit).
+- **Only the Market's currency** is listed, as in the report.
+- **Freshness**: a row follows its events and the nightly reconcile, so it can be a few seconds behind
+  the order. `history` says whether the backfill has finished, as in the report.
+- **Speed** (200,000 rows in one Market, local PostgreSQL 16): newest page, cursor page and losses by
+  size under 1 ms; all rows by result and the tab counts 20 to 35 ms each. No new index.
+
 ### Delivery cost report: the Report tab (PR 2.1)
 
 - **Where**: `/delivery-costs` in the admin panel, `apps/admin/src/sales/delivery-costs/report/`. The

@@ -1,5 +1,11 @@
 # As built: admin Delivery costs list (Fulfilment > Delivery costs, 2026-12-04)
 
+> **Being replaced (2026-12-24, delivery cost report PR 2.3).** `GET reporting/admin/deliveries` and its
+> `/export` answer this list from `reporting.delivery_costs`, with the tab Loss, sorts by result, courier
+> cost and buyer paid, and filters by courier, state, free delivery and cost status
+> (`docs/modules/reporting/notes.md`, "the Deliveries list"). The two endpoints below are deprecated:
+> the panel uses them until PR 2.4, then they go. The saved filters keep their list key.
+
 `GET /ordering/admin/delivery-costs` and `GET /ordering/admin/delivery-costs/export` behind
 `ordering.order.view`. One row per paid seller order that has a courier delivery quote (a pickup, an
 order placed before quotes were kept and an unpaid order have none). A super list (CLAUDE.md rule 14):

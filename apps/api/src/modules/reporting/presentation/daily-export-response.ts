@@ -27,9 +27,7 @@ export const DAILY_EXPORT_QUERY = {
 
 /**
  * Sends a daily export: a refusal as the usual JSON error (`validation.failed` with
- * `details.fields`), or the file as an attachment that streams with backpressure. A failure after
- * the status line ends the connection, so the client sees a failed download, never a short file.
- * Logs codes, the period kind and the row count only, never a figure.
+ * `details.fields`), or the file ({@link sendExportFile}). Logs codes only, never a figure.
  */
 export async function sendDailyExport(
   result: Result<ExportFile, DailyExportFailure>,
@@ -54,7 +52,22 @@ export async function sendDailyExport(
     response.status(status).json({ statusCode: status, code: result.error.code });
     return;
   }
-  const { filename, contentType, chunks } = result.value;
+  await sendExportFile(result.value, context, response, logger, msg);
+}
+
+/**
+ * The file as an attachment that streams with backpressure. A failure after the status line ends the
+ * connection, so the client sees a failed download, never a short file.
+ */
+export async function sendExportFile(
+  { filename, contentType, chunks }: ExportFile,
+  context: CallContext,
+  response: Response,
+  logger: Logger,
+  msg: string,
+): Promise<void> {
+  const base = { msg, marketId: context.market.marketId, correlationId: context.correlationId };
+  response.setHeader('Cache-Control', 'no-store');
   logger.log({ ...base, outcome: 'ok', filename });
   response.status(200);
   response.setHeader('Content-Type', contentType);

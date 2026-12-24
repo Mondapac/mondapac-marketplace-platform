@@ -17,6 +17,9 @@ import type {
   OrderState,
 } from '../../src/modules/ordering/domain/order';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
+import { DeliveriesMatchingQuery } from '../../src/modules/ordering/application/use-cases/deliveries-matching.use-case';
+import { DeliveriesOverCostCapQuery } from '../../src/modules/ordering/application/use-cases/deliveries-over-cost-cap.use-case';
+import { DeliveryRowLabelsQuery } from '../../src/modules/ordering/application/use-cases/delivery-row-labels.use-case';
 import { SellerOrderReferencesQuery } from '../../src/modules/ordering/application/use-cases/seller-order-references.use-case';
 import { DeliveryReportFactsQuery } from '../../src/modules/ordering/application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from '../../src/modules/ordering/application/use-cases/refund-report-facts.use-case';
@@ -55,7 +58,7 @@ import {
   FakeReferences,
   testReference,
 } from '../support/ordering-fakes';
-import { expectSystemOnly } from '../support/system-only-denial';
+import { expectSystemOnly, nonSystemCallers } from '../support/system-only-denial';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
@@ -585,6 +588,118 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
     expect(await references.execute(system, { sellerOrderIds: [sellerOrderId] })).toEqual(
       err({ code: 'access.denied' }),
     );
+  });
+
+  it('labels, finds and flags the rows of the Deliveries list for a platform admin only', async () => {
+    const labels = new FakeLabels();
+    const reads = {
+      unitOfWork: db.unitOfWork,
+      deliveries: new PrismaDeliveryReportReader(db.service),
+      labels,
+    };
+    const rowLabels = new DeliveryRowLabelsQuery(gate, reads);
+    const matching = new DeliveriesMatchingQuery(gate, reads);
+    const overCap = new DeliveriesOverCostCapQuery(gate, reads);
+    for (const { access } of [
+      DeliveryRowLabelsQuery,
+      DeliveriesMatchingQuery,
+      DeliveriesOverCostCapQuery,
+    ]) {
+      expect(access.rule).toEqual({ kind: 'permissions', allOf: ['ordering.order.view'] });
+    }
+    const [open, closed] = [
+      await paidOrder(ids.next<'Seller'>()),
+      await paidOrder(ids.next<'Seller'>()),
+    ];
+    const unpaid = await paidOrder(ids.next<'Seller'>(), open.accountId, { pay: false });
+    const flagged = await db.unitOfWork.run(market, async () => {
+      const at = new Date(T0.epochMilliseconds);
+      for (const [id, more] of [
+        [open.sellerOrderId, {}],
+        [closed.sellerOrderId, { cancelledAt: at, cancelKind: 'admin' }],
+      ] as const) {
+        await db.service.tx(market).orderingSellerOrder.updateMany({
+          where: { marketId: market.marketId, id },
+          data: { fallbackOverCapAt: at, ...more },
+        });
+      }
+      return ok(undefined);
+    });
+    expect(flagged.ok).toBe(true);
+    labels.customers.set(open.accountId, { displayName: 'Dana Q', email: 'dana@example.com' });
+
+    const asked = await rowLabels.execute(admin, {
+      sellerOrderIds: [open.sellerOrderId, closed.sellerOrderId, ids.next<'SellerOrder'>()],
+    });
+    if (!asked.ok) throw new Error(asked.error.code);
+    expect(asked.value.customersFailed).toBe(false);
+    const rows = new Map(asked.value.rows.map((row) => [row.sellerOrderId, row]));
+    expect(rows.size).toBe(2);
+    expect(rows.get(open.sellerOrderId)).toMatchObject({
+      reference: expect.stringMatching(/^MP-.{4}-.{4}-1$/) as string,
+      accountId: open.accountId,
+      customer: { displayName: 'Dana Q', email: 'dana@example.com' },
+      costOverCap: 'open',
+    });
+    expect(rows.get(closed.sellerOrderId)).toMatchObject({ customer: null, costOverCap: 'closed' });
+
+    const over = await overCap.execute(admin, {});
+    if (!over.ok) throw new Error(over.error.code);
+    expect(over.value.sellerOrderIds).toContain(open.sellerOrderId);
+    expect(over.value.sellerOrderIds).not.toContain(closed.sellerOrderId);
+
+    // By reference and by the customer's name; never the unpaid order of the same customer.
+    const hit = ok({ sellerOrderIds: [open.sellerOrderId], capped: false, searched: true });
+    const { reference } = rows.get(open.sellerOrderId)!;
+    expect(await matching.execute(admin, { reference })).toEqual(hit);
+    expect(await matching.execute(admin, { reference: reference.slice(0, -2) })).toEqual(hit);
+    expect(await matching.execute(admin, { customerName: 'dana' })).toEqual(hit);
+    expect(await matching.execute(admin, { customerName: 'nobody' })).toEqual(
+      ok({ sellerOrderIds: [], capped: false, searched: true }),
+    );
+    expect(unpaid.accountId).toBe(open.accountId);
+    labels.customerSearchDenied = true;
+    expect(await matching.execute(admin, { customerName: 'dana' })).toEqual(
+      ok({ sellerOrderIds: [], capped: false, searched: false }),
+    );
+    for (const bad of [{ reference: 'hello' }, { customerName: 'd' }, {}, null]) {
+      expect(await matching.execute(admin, bad as never)).toEqual(
+        err({ code: 'validation.failed' }),
+      );
+    }
+    // identity away: a failed search is said, a missing name too.
+    labels.fail.add('customers');
+    expect(await matching.execute(admin, { customerName: 'dana' })).toEqual(
+      err({ code: 'access.unavailable' }),
+    );
+    expect(await rowLabels.execute(admin, { sellerOrderIds: [open.sellerOrderId] })).toMatchObject({
+      ok: true,
+      value: { rows: [{ customer: null }], customersFailed: true },
+    });
+
+    // Another Market's admin finds none of it, and nobody but a platform admin asks.
+    const theirs = testCallContext(
+      other,
+      testAuthenticatedActor(other, {
+        population: 'admin',
+        accountId: ids.next<'Account'>(),
+        sessionId: ids.next<'Session'>(),
+        sellerId: null,
+      }),
+    );
+    expect(await matching.execute(theirs, { reference })).toMatchObject({
+      value: { sellerOrderIds: [] },
+    });
+    expect(await rowLabels.execute(theirs, { sellerOrderIds: [open.sellerOrderId] })).toMatchObject(
+      { value: { rows: [] } },
+    );
+    const denied = err({ code: 'access.denied' });
+    const { customer } = nonSystemCallers(code);
+    for (const caller of [system, customer!]) {
+      expect(await rowLabels.execute(caller, { sellerOrderIds: [] })).toEqual(denied);
+      expect(await matching.execute(caller, { reference })).toEqual(denied);
+      expect(await overCap.execute(caller, {})).toEqual(denied);
+    }
   });
 
   it('refuses a malformed or oversized delivery facts request, and every human actor', async () => {

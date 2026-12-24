@@ -102,11 +102,17 @@ export {
   type OrderingCourierInvoiceFacade,
 } from './ordering-courier-invoice.facade';
 export {
+  MAX_DELIVERIES_OVER_CAP,
+  MAX_DELIVERY_MATCHES,
   MAX_REPORT_CHANGES,
   MAX_REPORT_CHECKOUTS,
   MAX_REPORT_FACTS,
   ORDERING_REPORTING_FACADE,
+  type DeliveryMatches,
+  type DeliveryMatchRequest,
   type DeliveryReportFacts,
+  type DeliveryRowLabel,
+  type DeliveryRowLabels,
   type OrderingReportingFacade,
   type RefundReportFacts,
   type RefundReportLine,

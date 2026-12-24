@@ -243,6 +243,20 @@ const DATE_PRESETS = [
   'last-month',
 ] as const;
 const DIRECTIONS = ['asc', 'desc'] as const;
+/** The couriers of the platform, as the panel offers them. */
+const COURIERS = [
+  'mondapac_drive',
+  'uber_direct',
+  'zoom2u',
+  'doordash_drive',
+  'auspost',
+  'fake_test',
+] as const;
+
+/** A code whose list belongs to the Market (a region): its form only. */
+function codeOf(value: unknown, form: RegExp, path: string): Result<string, ValidationFailure> {
+  return typeof value === 'string' && form.test(value) ? ok(value) : invalid(path, 'value');
+}
 
 /**
  * The parser of a Sales list's document. Each filter is one word of its own vocabulary; an empty
@@ -251,8 +265,8 @@ const DIRECTIONS = ['asc', 'desc'] as const;
 function salesListParser(options: {
   readonly tabs: readonly string[];
   readonly defaultTab: string;
-  /** The filters in their canonical order, each with its vocabulary. */
-  readonly filters: readonly (readonly [string, readonly string[]])[];
+  /** The filters in their canonical order, each with its vocabulary, or the form of its codes. */
+  readonly filters: readonly (readonly [string, readonly string[] | RegExp])[];
   readonly sorts: readonly string[];
 }): (value: unknown) => Result<SalesListFilterPayload, ValidationFailure> {
   const filterKeys = options.filters.map(([key]) => key);
@@ -283,7 +297,9 @@ function salesListParser(options: {
       for (const [key, allowed] of options.filters) {
         const entry = given[key];
         if (entry === undefined || entry === null || entry === '') continue;
-        const found = oneOf(entry, allowed, `payload.filters.${key}`);
+        const path = `payload.filters.${key}`;
+        const found =
+          allowed instanceof RegExp ? codeOf(entry, allowed, path) : oneOf(entry, allowed, path);
         if (!found.ok) return found;
         filters[key] = found.value;
       }
@@ -414,20 +430,21 @@ const LISTS: readonly SavedFilterListDefinition[] = [
     key: 'admin.ordering.delivery-costs',
     population: 'admin',
     shareable: true,
+    // The Deliveries list (reporting, delivery cost report PR 2.3). A custom paid range is not kept:
+    // a saved date filter is a preset, so that it still means something next month.
     parsePayload: salesListParser({
-      tabs: ['all', 'cost-over-cap', 'in-progress', 'delivered', 'cancelled'],
+      tabs: ['all', 'loss', 'cost-over-cap', 'in-progress', 'delivered', 'cancelled'],
       defaultTab: 'all',
       filters: [
         ['deliveryMethod', ['instant', 'same_day', 'scheduled']],
-        [
-          'fleet',
-          ['mondapac_drive', 'uber_direct', 'zoom2u', 'doordash_drive', 'auspost', 'fake_test'],
-        ],
+        ['fleet', COURIERS],
+        ['courier', [...COURIERS, 'not-recorded']],
+        ['state', /^(?:[A-Z0-9]{1,3}|not-recorded)$/],
+        ['freeDelivery', ['threshold', 'offer', 'both', 'not-recorded']],
+        ['costStatus', ['estimate', 'unknown', 'waiting', 'not-counted', 'not-recorded']],
         ['paid', DATE_PRESETS],
       ],
-      // `buyer-paid` is no longer a sort of the list; a filter saved with it still opens (the panel
-      // drops the sort), because a payload that does not parse is hidden from its owner.
-      sorts: ['paid', 'buyer-paid', 'fleet-price', 'margin'],
+      sorts: ['paid', 'result', 'courier-cost', 'buyer-paid', 'fleet-price', 'margin'],
     }),
   },
   {

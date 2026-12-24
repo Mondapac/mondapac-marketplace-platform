@@ -4,12 +4,19 @@ import type { PrismaService } from '../../../platform/persistence/prisma.service
 import type { DeliveryReportReader } from '../application/ports/delivery-report.reader';
 import type {
   DeliveryReportFacts,
+  DeliveryRowLabel,
   SellerOrderReference,
 } from '../contracts/ordering-reporting.facade';
 import type { DeliveryAttention } from '../domain/delivery-method';
 import { fulfilmentStage } from '../domain/fulfilment-stage';
 import type { FreeDeliveryReason, Fulfilment } from '../domain/order';
-import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
+import {
+  formatSellerOrderReference,
+  type OrderReferenceCode,
+  type ParsedOrderReference,
+} from '../domain/order-reference';
+import { costOverCapWhere } from './fulfilment-stage-where';
+import { sellerOrderReferenceWhere } from './order-reference-where';
 
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -148,5 +155,74 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
         row.position,
       ),
     }));
+  }
+
+  async rowsOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly Omit<DeliveryRowLabel, 'customer'>[]> {
+    if (sellerOrderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: { marketId: market.marketId, id: { in: [...sellerOrderIds] } },
+      select: {
+        id: true,
+        position: true,
+        fallbackOverCapAt: true,
+        fulfilment: true,
+        cancelledAt: true,
+        refundedInFull: true,
+        order: { select: { reference: true, accountId: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => {
+      // The rule of `costOverCapWhere`.
+      const open =
+        row.fulfilment !== 'delivered' && row.cancelledAt === null && !row.refundedInFull;
+      return {
+        sellerOrderId: row.id as Id<'SellerOrder'>,
+        reference: formatSellerOrderReference(
+          row.order.reference as OrderReferenceCode,
+          row.position,
+        ),
+        accountId: row.order.accountId as Id<'Account'>,
+        costOverCap: row.fallbackOverCapAt === null ? null : open ? 'open' : 'closed',
+      };
+    });
+  }
+
+  matching(
+    market: MarketContext,
+    by: ParsedOrderReference | { readonly accountIds: readonly Id<'Account'>[] },
+    limit: number,
+  ): Promise<readonly Id<'SellerOrder'>[]> {
+    return this.idsWhere(
+      market,
+      'accountIds' in by
+        ? { order: { marketId: market.marketId, accountId: { in: [...by.accountIds] } } }
+        : sellerOrderReferenceWhere(by),
+      limit,
+    );
+  }
+
+  overCostCap(market: MarketContext, limit: number): Promise<readonly Id<'SellerOrder'>[]> {
+    return this.idsWhere(market, costOverCapWhere, limit);
+  }
+
+  private async idsWhere(
+    market: MarketContext,
+    where: object,
+    limit: number,
+  ): Promise<readonly Id<'SellerOrder'>[]> {
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        AND: [{ paidAt: { not: null }, deliveryMethod: { not: 'pickup' } }, where],
+      },
+      select: { id: true },
+      orderBy: [{ paidAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    return rows.map((row) => row.id as Id<'SellerOrder'>);
   }
 }

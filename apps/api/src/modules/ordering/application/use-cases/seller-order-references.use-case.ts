@@ -1,5 +1,5 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import {
   isPlatformAdminActor,
   UseCase,
@@ -8,11 +8,11 @@ import {
 } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import {
-  MAX_REPORT_FACTS,
   type ReportingReadFailure,
   type SellerOrderReference,
 } from '../../contracts/ordering-reporting.facade';
 import { ORDERING_ORDER_VIEW } from '../../contracts/permissions';
+import { reportSellerOrderIds } from '../report-seller-order-ids';
 import type { DeliveryReportReader } from '../ports/delivery-report.reader';
 
 export interface SellerOrderReferencesDependencies {
@@ -51,20 +51,12 @@ export class SellerOrderReferencesQuery extends UseCase<
     input: Input,
   ): Promise<Result<readonly SellerOrderReference[], ReportingReadFailure>> {
     if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
-    const asked: unknown = input?.sellerOrderIds;
-    if (!Array.isArray(asked) || asked.length > MAX_REPORT_FACTS) {
-      return err({ code: 'validation.failed' });
-    }
-    const ids = new Set<Id<'SellerOrder'>>();
-    for (const value of asked as readonly unknown[]) {
-      const id = parseId<'SellerOrder'>(typeof value === 'string' ? value : '');
-      if (!id.ok) return err({ code: 'validation.failed' });
-      ids.add(id.value);
-    }
-    if (ids.size === 0) return ok([]);
+    const ids = reportSellerOrderIds(input?.sellerOrderIds);
+    if (ids === null) return err({ code: 'validation.failed' });
+    if (ids.length === 0) return ok([]);
     return this.deps.unitOfWork.run<readonly SellerOrderReference[], ReportingReadFailure>(
       context.market,
-      async () => ok(await this.deps.deliveries.referencesOf(context.market, [...ids])),
+      async () => ok(await this.deps.deliveries.referencesOf(context.market, ids)),
       { readOnly: true },
     );
   }
