@@ -156,10 +156,19 @@ export function SummaryTotals({
           </dt>
           <dd className="num">{money(view.total)}</dd>
         </div>
-        <div className="gst">
-          <dt>{t('gst-included')}</dt>
-          <dd className="num">{money(view.includedTax)}</dd>
-        </div>
+        {/* Unknown tax shows no line; after a change its place is kept until the new figure. */}
+        {view.includedTax !== null || view.includedTaxPending ? (
+          <div className="gst">
+            <dt>{t('gst-included')}</dt>
+            <dd className="num">
+              {view.includedTax === null ? (
+                <i className="sk" aria-hidden="true" />
+              ) : (
+                money(view.includedTax)
+              )}
+            </dd>
+          </div>
+        ) : null}
       </dl>
     </>
   );
