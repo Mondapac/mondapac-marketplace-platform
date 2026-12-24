@@ -16,7 +16,7 @@ import { StoreProfileRead } from '../src/modules/sellers/application/use-cases/s
 import { StoreProfileSave } from '../src/modules/sellers/application/use-cases/store-profile-save.use-case';
 import { StoreProfileSaveAbout } from '../src/modules/sellers/application/use-cases/store-profile-save-about.use-case';
 import { IdentityFakes } from './support/identity-fakes';
-import { createTestApp } from './support/test-app';
+import { SharedTestApps } from './support/shared-test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 
 // The seller's store profile over HTTP (sellers design 3.7; slice 12 part 2): the real guards, the
@@ -73,6 +73,7 @@ const IMAGE_ID = '0199dddd-0000-7000-8000-0000000000aa';
 
 describe('the seller store profile over HTTP (integration)', () => {
   let app: NestExpressApplication;
+  const apps = new SharedTestApps();
   const stubs = {
     read: new Stub(),
     terms: new Stub(),
@@ -87,7 +88,7 @@ describe('the seller store profile over HTTP (integration)', () => {
   const http = () => request(app.getHttpServer());
 
   async function boot(stubbed: boolean) {
-    ({ app } = await createTestApp({
+    ({ app } = await apps.get(stubbed ? 'stubbed' : 'real', {
       env: { LOG_LEVEL: 'info' },
       panelOrigins: true,
       override: (builder) => {
@@ -173,9 +174,7 @@ describe('the seller store profile over HTTP (integration)', () => {
     };
     stubs.publicImage.next = stubs.own.next;
   });
-  afterEach(async () => {
-    await app.close();
-  });
+  afterAll(() => apps.close());
 
   describe.each(TEST_MARKETS)('in market %s', (code) => {
     const aboutBody = { expectedVersion: 2, about: { 'en-AU': 'Fresh bread' } };
