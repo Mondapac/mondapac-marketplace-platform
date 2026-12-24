@@ -487,7 +487,7 @@
         "pickups-uncollected": "Pickups ready, not collected"
       },
       "commission-payouts": {
-        "dispute-reply-needed": "Disputes waiting for your reply",
+        "dispute-reply-needed": "Disputed payments to contact us about",
         "payout-holds": "Payouts on hold, disputes included"
       },
       "payments": {
@@ -5733,6 +5733,20 @@
   "disputes": {
     "badge": "Payment disputed",
     "held": "Held until the dispute is closed.",
+    "reason-line": "Reason: {reason}",
+    "reason": {
+      "not-received": "Order not received",
+      "not-as-described": "Not as described",
+      "payment-not-recognised": "Payment not recognised",
+      "refund-not-received": "Refund not received",
+      "charged-twice": "Charged more than once",
+      "other": "Other"
+    },
+    "contact-by": "Contact us by {when} with anything that can help, such as proof of delivery.",
+    "contact-passed": "The time to contact us ended on {when}. Contact us now if you can still help.",
+    "contact": "Contact us",
+    "contact-label": "Contact us about order {id}",
+    "contact-subject": "Payment dispute on order {id}",
     "closed-recovered": "Dispute closed. {amount} was taken from your earnings.",
     "card": {
       "title": "Disputed orders",
@@ -6890,6 +6904,7 @@
         "about": "One order: what to pack, the delivery window and the customer's note. Mark it ready when it is packed.",
         "good": [
           "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "If the payment is disputed, a notice at the top shows the reason and how to contact us.",
           "Dates and times are in your store's time zone ({zone})."
         ],
         "related": [
@@ -7171,6 +7186,7 @@
         "about": "What your store sold on paid orders, the delivery fees, the platform commission, what refunds took back and your balance.",
         "good": [
           "A refund can take your balance below zero.",
+          "If a customer disputes a payment, Disputed orders shows the reason, and until when you can contact us with proof such as a delivery photo.",
           "The payouts tab lists every payout, planned or sent, by payout day.",
           "Dates and times are in your store's time zone ({zone})."
         ],
@@ -7196,6 +7212,7 @@
         "title": "Today's tasks",
         "about": "Everything in your store that needs you, most urgent first.",
         "good": [
+          "A disputed payment is not answered in the panel. Open the task, then contact us before the time shown.",
           "Each task opens the page where you do it. The count and the status tell you how many items wait and how long they have waited."
         ],
         "related": []

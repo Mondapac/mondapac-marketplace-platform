@@ -1,21 +1,32 @@
 import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { formatMinor } from '../price/money.ts';
+import { DisputeHelp } from './dispute-help.tsx';
 import type { OwnDispute } from './types.ts';
 
 /**
  * What the seller is told about a disputed order, and nothing more: that the payment is disputed
- * and held, or that the dispute closed and what was taken. Nothing is shown for a closed dispute
- * that took nothing. No reason, no deadline, no card or buyer data, no help link.
+ * and held, with a reason category, the seller's own deadline and how to contact us; or that the
+ * dispute closed and what was taken. Nothing is shown for a closed dispute that took nothing.
+ * Never the bank's reason or date, card or buyer data.
  */
-export function DisputeNotice({ dispute }: { readonly dispute: OwnDispute | null }) {
+export function DisputeNotice({
+  dispute,
+  supportEmail = '',
+}: {
+  readonly dispute: OwnDispute | null;
+  readonly supportEmail?: string;
+}) {
   const t = useTranslations('disputes');
   const locale = useLocale();
   if (dispute === null) return null;
   if (dispute.open) {
     return (
       <Banner tone="critical" title={t('badge')}>
-        <p>{t('held')}</p>
+        <div className="flex flex-col gap-1">
+          <p>{t('held')}</p>
+          <DisputeHelp dispute={dispute} supportEmail={supportEmail} />
+        </div>
       </Banner>
     );
   }

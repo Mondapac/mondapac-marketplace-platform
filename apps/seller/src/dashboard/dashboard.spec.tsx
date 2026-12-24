@@ -329,7 +329,7 @@ describe('seller dashboard', () => {
         ?.textContent,
     ).toContain('Overdue by 1h');
     expect(
-      card.getByRole('link', { name: 'Disputes waiting for your reply' }).closest('li')
+      card.getByRole('link', { name: 'Disputed payments to contact us about' }).closest('li')
         ?.textContent,
     ).toContain('Overdue by 2h');
     expect(card.queryByText('Fix payout details')).toBeNull();

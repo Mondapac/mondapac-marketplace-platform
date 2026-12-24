@@ -18,6 +18,7 @@ import {
   RecordingCpOutbox,
   RecordingSecurityEvents,
 } from '../../../../test/support/commission-payouts-dispute-fakes';
+import { ScriptedAccess } from '../../../../test/support/commission-payouts-payout-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { MemoryAdminDisputeList } from '../../../../test/support/commission-payouts-dispute-list-fakes';
 import {
@@ -36,6 +37,7 @@ import { COMMISSION_PAYOUTS_DISPUTE_ATTRIBUTE } from '../contracts/permissions';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import type { LedgerEntry, LedgerKind } from '../domain/ledger';
 import type { DisputeDependencies } from './dispute-dependencies';
+import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import type { ProviderDispute } from './ports/dispute-source';
 import { DecideDispute } from './use-cases/decide-dispute.use-case';
 import { ListDisputes } from './use-cases/list-disputes.use-case';
@@ -115,6 +117,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
   let source: FakeDisputeSource;
   let orders: FakeOrderLookup;
   let names: FakeSellerNames;
+  let access: ScriptedAccess;
   let outbox: RecordingCpOutbox;
   let securityEvents: RecordingSecurityEvents;
   let audit: RecordingAudit;
@@ -154,7 +157,7 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     reason: 'fraudulent',
     inquiry: false,
     closed: false,
-    evidenceDueBy: T0.add({ hours: 24 * 7 }),
+    evidenceDueBy: BANK_DATE,
     fundsWithdrawn: false,
     fundsWithdrawnAt: null,
     fundsReinstated: false,
@@ -202,6 +205,14 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     sheetWriter: new ExceljsSheetWriter(),
     clock,
   });
+  const BANK_DATE = T0.add({ hours: 24 * 7 });
+  const leadDays = markets.get(market.marketId)!.commissionPayouts!.sellerDisputeLeadDays;
+  /** The end of the day, in `zone`, the Market's lead days before the bank's date. */
+  const ownDeadline = (zone: string) =>
+    BANK_DATE.toZonedDateTimeISO(zone)
+      .subtract({ days: leadDays })
+      .with({ hour: 23, minute: 59, second: 59 })
+      .toInstant();
   const activeHolds = () => [...holds.rows.values()].filter((h) => h.releasedAt === null);
 
   beforeEach(async () => {
@@ -215,6 +226,8 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
     source = new FakeDisputeSource();
     orders = new FakeOrderLookup();
     names = new FakeSellerNames();
+    access = new ScriptedAccess();
+    access.zonesBySeller.set(SELLER_A, { zone: 'Pacific/Auckland', provisional: false });
     outbox = new RecordingCpOutbox();
     securityEvents = new RecordingSecurityEvents();
     audit = new RecordingAudit();
@@ -229,6 +242,8 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       source,
       orders,
       sellerNames: names,
+      policy: new ConfigCommissionPolicy(markets),
+      access,
       outbox,
       securityEvents,
       authorisation: { check: () => Promise.resolve({ allowed: true }) },
@@ -877,7 +892,15 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       await decide(SO_B, 'platform');
       expect(await new ListOwnDisputes(gate, deps).execute(sellerA, undefined)).toEqual(
         ok([
-          { sellerOrderId: SO_A, orderId: ORDER, since: T0, open: false, recoveredAmount: null },
+          {
+            sellerOrderId: SO_A,
+            orderId: ORDER,
+            since: T0,
+            open: false,
+            recoveredAmount: null,
+            reasonCategory: null,
+            sellerDeadline: null,
+          },
         ]),
       );
       expect(asked).toEqual([
@@ -894,11 +917,24 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       });
     });
 
-    it('tells a seller only its own seller order, with no reason and no provider data', async () => {
+    it('tells a seller only its own seller order, with a reason category and no provider data', async () => {
       const mine = await new ListOwnDisputes(gate, deps).execute(sellerA, undefined);
       expect(mine).toEqual(
-        ok([{ sellerOrderId: SO_A, orderId: ORDER, since: T0, open: true, recoveredAmount: null }]),
+        ok([
+          {
+            sellerOrderId: SO_A,
+            orderId: ORDER,
+            since: T0,
+            open: true,
+            recoveredAmount: null,
+            reasonCategory: 'payment-not-recognised',
+            sellerDeadline: ownDeadline('Pacific/Auckland'),
+          },
+        ]),
       );
+      const open = JSON.stringify(mine);
+      expect(open).not.toMatch(/fraudulent|dp_1|evidence/i);
+      expect(open).not.toContain(BANK_DATE.toString());
       lost();
       await sync();
       await decide(SO_A, 'seller', '300');
@@ -912,22 +948,87 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
             since: T0,
             open: false,
             recoveredAmount: { amountMinor: 300n, currency },
+            reasonCategory: null,
+            sellerDeadline: null,
           },
         ]),
       );
       const theirs = await new ListOwnDisputes(gate, deps).execute(sellerB, undefined);
       expect(theirs).toEqual(
         ok([
-          { sellerOrderId: SO_B, orderId: ORDER, since: T0, open: false, recoveredAmount: null },
+          {
+            sellerOrderId: SO_B,
+            orderId: ORDER,
+            since: T0,
+            open: false,
+            recoveredAmount: null,
+            reasonCategory: null,
+            sellerDeadline: null,
+          },
         ]),
       );
       const text = JSON.stringify(after, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v));
-      expect(text).not.toMatch(/fraudulent|dp_1|evidence|reason/i);
+      expect(text).not.toMatch(/fraudulent|dp_1|evidence|payment-not-recognised/i);
       for (const context of [admin, customer, system]) {
         expect(await new ListOwnDisputes(gate, deps).execute(context, undefined)).toMatchObject({
           ok: false,
         });
       }
+    });
+
+    it('tells neither the category nor the deadline to a member without earnings.view', async () => {
+      deps = {
+        ...deps,
+        authorisation: {
+          check: () =>
+            Promise.resolve({ allowed: false, denial: { code: 'access.denied' } } as never),
+        },
+      };
+      expect(await new ListOwnDisputes(gate, deps).execute(sellerA, undefined)).toMatchObject({
+        ok: true,
+        value: [{ open: true, reasonCategory: null, sellerDeadline: null }],
+      });
+    });
+
+    it('reads a reason without a category of its own as Other', async () => {
+      publish({ version: 2, reason: 'a_code_of_next_year' });
+      await sync();
+      expect(await new ListOwnDisputes(gate, deps).execute(sellerA, undefined)).toMatchObject({
+        value: [{ reasonCategory: 'other' }],
+      });
+    });
+
+    it('gives no deadline once answered, without a date, or in a Market without the setting', async () => {
+      const answer = async () => {
+        const own = await new ListOwnDisputes(gate, deps).execute(sellerA, undefined);
+        return own.ok ? own.value.map((d) => [d.reasonCategory, d.sellerDeadline]) : own.error;
+      };
+      const none = [['payment-not-recognised', null]];
+      publish({ version: 2, status: 'under_review' });
+      await sync();
+      expect(await answer()).toEqual(none);
+      publish({ version: 3, evidenceDueBy: null });
+      await sync();
+      expect(await answer()).toEqual(none);
+      publish({ version: 4 });
+      await sync();
+      deps = { ...deps, policy: { settings: () => null } };
+      expect(await answer()).toEqual(none);
+    });
+
+    it('uses UTC when the zone of the seller is missing, provisional or cannot be read', async () => {
+      const deadline = async () => {
+        const own = await new ListOwnDisputes(gate, deps).execute(sellerA, undefined);
+        return own.ok ? own.value[0]?.sellerDeadline : own.error;
+      };
+      access.zonesBySeller.set(SELLER_A, { zone: 'Pacific/Auckland', provisional: true });
+      expect(await deadline()).toEqual(ownDeadline('UTC'));
+      access.zonesBySeller.delete(SELLER_A);
+      expect(await deadline()).toEqual(ownDeadline('UTC'));
+      access.unavailable = true;
+      expect(await deadline()).toEqual(ownDeadline('UTC'));
+      deps = { ...deps, access: { zones: () => Promise.reject(new Error('sellers down')) } };
+      expect(await deadline()).toEqual(ownDeadline('UTC'));
     });
   });
 });

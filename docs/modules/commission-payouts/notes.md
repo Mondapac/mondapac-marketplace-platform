@@ -208,3 +208,43 @@ shipping). A $15.90 GST-free line posted $2.17 instead of $2.39.
 - PR 3 (promotions preview): `ownCommissionOn` requires `taxRateBps` (0..5000), which the caller read on
   the server (the Offer's category rate from tax `categoryRates`); there is no provisional fallback in a
   preview. It applies `lineCommission` and answers `taxRateBps` and `sellerReceives`.
+
+## What a seller sees of a dispute (seller panel upgrade 0.4, 2026-12-24)
+
+The first rule (package 8b, D8) told a seller only that an order is held. Condition R20 of the
+seller panel upgrade's review changes that privacy decision on purpose, and only this far:
+
+- **A reason category** from our own closed list, `SELLER_DISPUTE_REASONS` in
+  `domain/seller-dispute.ts`: `not-received`, `not-as-described`, `payment-not-recognised`,
+  `refund-not-received`, `charged-twice`, `other`. A code with no category of its own, or an unknown
+  one, is `other`; it is never guessed.
+- **The seller's own deadline**, `sellerDisputeLeadDays` whole days (Market config
+  `commissionPayouts`, 1 to 14; AU 3, ZZ fixture 2) before the bank's date: the last second of that
+  day in the seller's own zone (ADR-0005), so it is always earlier than the bank's and does not
+  carry its time of day.
+- **Never** the bank's reason code, text or date, a provider id, or buyer data.
+
+How it works:
+
+- `GET commission-payouts/seller/disputes` answers `reasonCategory` and `sellerDeadline`. Both are
+  null once the dispute no longer holds the order, and for a member without
+  `commission-payouts.earnings.view` (as `recoveredAmount`). The deadline is also null unless the
+  case is in `needs-response` with a bank date, and in a Market without commission settings.
+- The seller task `commission-payouts.dispute-reply-needed` used the bank's date as its deadline, so
+  "Due in 6h" on the seller dashboard told it. It now counts overdue and answers `oldestAt` by the
+  seller's own deadline. The admin queues keep the bank's date.
+- The zone comes from `sellers` outside the unit. Missing, provisional or unreadable reads as UTC,
+  as the panel's own times do.
+- When the bank leaves less time than the lead days, the seller's deadline is over from the start.
+  The panel then says so and still asks for contact.
+- The lead is one number for the Market and the panel does not name it. A person who knows the
+  config can work out the bank's day (not its time) from the seller's deadline; this is accepted
+  with the rule "days before it: configuration".
+
+In the seller panel the task reads "Disputed payments to contact us about" and opens the Disputed
+orders card on Earnings; the card and the order page's notice show the category, the deadline and
+"Contact us", a mail to the support address. There is no reply in the panel.
+
+Later (future-enhancements register): the reply with evidence inside the panel (phase 5,
+`FE-20261224-seller-dispute-reply-in-panel`) and the lead days as an admin setting
+(`FE-20261224-seller-dispute-lead-days-setting`).

@@ -232,6 +232,9 @@ describe('money on hold', () => {
         since: '2026-10-26T04:00:00.000Z',
         open: true,
         recoveredAmount: null,
+        reasonCategory: 'other',
+        sellerDeadline: null,
+        deadlinePassed: false,
       },
     ]);
     const table = screen.getByRole('table', { name: 'Money on hold' });
@@ -377,6 +380,9 @@ describe('the earnings page with the payout parts', () => {
         since: '2026-10-26T04:00:00.000Z',
         open: true,
         recoveredAmount: null,
+        reasonCategory: 'other',
+        sellerDeadline: null,
+        deadlinePassed: false,
       },
     ]);
     expect(screen.getByRole('heading', { name: 'Disputed orders' })).toBeTruthy();

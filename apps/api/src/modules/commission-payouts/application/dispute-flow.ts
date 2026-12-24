@@ -30,8 +30,14 @@ import {
   type SellerOrderDecision,
 } from '../domain/dispute';
 import { SellerOrderDisputed } from '../domain/events';
+import {
+  sellerDisputeDeadline,
+  sellerDisputeReasonOf,
+  type SellerDisputeReason,
+} from '../domain/seller-dispute';
 import type { LedgerEntry } from '../domain/ledger';
 import type { DisputeDependencies } from './dispute-dependencies';
+import { sellerDeadlineRule } from './seller-deadline-rule';
 import { spendStepUp, type StepUpFailure } from './step-up';
 import type { ProviderDispute } from './ports/dispute-source';
 import type { SellerOrderRef } from './ports/dispute.repository';
@@ -755,20 +761,38 @@ export interface OwnDisputeView {
    * reader does not hold `commission-payouts.earnings.view`.
    */
   readonly recoveredAmount: MoneyView | null;
+  /**
+   * Why the customer disputed the payment, as one of our own categories. Null when the dispute no
+   * longer holds the order, or when the reader does not hold `commission-payouts.earnings.view`.
+   */
+  readonly reasonCategory: SellerDisputeReason | null;
+  /**
+   * The seller's own deadline, always earlier than the bank's (which is never told). Null unless
+   * the dispute waits for a response with a date; null as well under the rules of the category.
+   */
+  readonly sellerDeadline: Temporal.Instant | null;
 }
 
 const OWN_HOLD_LIMIT = 100;
 
-/** The second key of the seller's read: the repaid amount (asked of the AuthorisationCheck only). */
-const OWN_AMOUNT_ACCESS: AccessDeclaration = {
+/** One row as read: the bank's date stays here and never reaches the view. */
+interface OwnDisputeRead {
+  readonly view: Omit<OwnDisputeView, 'sellerDeadline'>;
+  readonly evidenceDueBy: Temporal.Instant | null;
+}
+
+/** The second key of the seller's read: the repaid amount, the reason category and the deadline. */
+const OWN_DETAIL_ACCESS: AccessDeclaration = {
   name: 'commission-payouts.list-own-disputes-amount',
   rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
   whenSellerNotApproved: 'allow',
 };
 
 /**
- * The signed-in seller's seller orders that a dispute holds or held: no reason, no evidence date,
- * no provider id, no buyer or card data (D8). Only the seller's own holds and decisions are read.
+ * The signed-in seller's seller orders that a dispute holds or held (D8, widened by R20 of the
+ * seller panel upgrade): a reason category and the seller's own deadline while it is open, never
+ * the bank's reason code or date, a provider id, buyer or card data. Only the seller's own holds
+ * and decisions are read.
  */
 export async function listOwnDisputes(
   deps: DisputeDependencies,
@@ -780,14 +804,14 @@ export async function listOwnDisputes(
       ? idOf<'Seller'>(actor.sellerId)
       : null;
   if (sellerId === null) return err({ code: 'access.denied' });
-  // The amount a seller repaid is earnings data: shown only to a member who also holds
-  // `commission-payouts.earnings.view`. The held banner needs no such key. Asked before the unit
+  // The amount a seller repaid, the reason category and the deadline go only to a member who also
+  // holds `commission-payouts.earnings.view` (the key of the dispute task). The held banner needs no such key. Asked before the unit
   // (the check reads in a unit of its own); an error or a refusal is "no".
-  const mayViewAmounts = await deps.authorisation
-    .check(context, OWN_AMOUNT_ACCESS)
+  const mayViewDetails = await deps.authorisation
+    .check(context, OWN_DETAIL_ACCESS)
     .then((decision) => decision.allowed)
     .catch(() => false);
-  return deps.unitOfWork.run<readonly OwnDisputeView[], DisputeFailure>(
+  const read = await deps.unitOfWork.run<readonly OwnDisputeRead[], DisputeFailure>(
     context.market,
     async () => {
       const holds = (
@@ -802,7 +826,7 @@ export async function listOwnDisputes(
       );
       const caseById = new Map(cases.map((c) => [c.disputeId as string, c]));
       const decisions = await deps.disputes.decisionsForSeller(context.market, sellerId);
-      const views: OwnDisputeView[] = [];
+      const views: OwnDisputeRead[] = [];
       for (const hold of holds) {
         const c = caseById.get(hold.sourceRef);
         if (c === undefined || hold.sellerOrderId === null) continue;
@@ -810,16 +834,34 @@ export async function listOwnDisputes(
           decisions.filter((d) => d.disputeId === c.disputeId),
         ).get(hold.sellerOrderId);
         const recovered = recoveredOf(decided);
+        const open = hold.releasedAt === null;
         views.push({
-          sellerOrderId: hold.sellerOrderId,
-          orderId: c.orderId,
-          since: hold.placedAt,
-          open: hold.releasedAt === null,
-          recoveredAmount: recovered === null || !mayViewAmounts ? null : moneyView(recovered),
+          view: {
+            sellerOrderId: hold.sellerOrderId,
+            orderId: c.orderId,
+            since: hold.placedAt,
+            open,
+            recoveredAmount: recovered === null || !mayViewDetails ? null : moneyView(recovered),
+            reasonCategory: open && mayViewDetails ? sellerDisputeReasonOf(c.reason) : null,
+          },
+          evidenceDueBy:
+            open && mayViewDetails && c.bucket === 'needs-response' ? c.evidenceDueBy : null,
         });
       }
       return ok(views);
     },
     { readOnly: true },
+  );
+  if (!read.ok) return read;
+  // After the unit (the zone is read from `sellers`), and only when there is a date to turn.
+  const rule = read.value.some((row) => row.evidenceDueBy !== null)
+    ? await sellerDeadlineRule(deps, context, sellerId)
+    : null;
+  return ok(
+    read.value.map(({ view, evidenceDueBy }) => ({
+      ...view,
+      sellerDeadline:
+        evidenceDueBy === null || rule === null ? null : sellerDisputeDeadline(evidenceDueBy, rule),
+    })),
   );
 }
