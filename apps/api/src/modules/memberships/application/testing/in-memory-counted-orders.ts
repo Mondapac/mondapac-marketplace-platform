@@ -14,9 +14,7 @@ export class InMemoryCountedOrders implements CountedOrdersRepository {
 
   findMany(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
     return Promise.resolve(
-      this.#of(market)
-        .filter((row) => sellerOrderIds.includes(row.sellerOrderId))
-        .map(({ marketId: _marketId, ...row }) => row),
+      this.#of(market).filter((row) => sellerOrderIds.includes(row.sellerOrderId)),
     );
   }
 

@@ -5861,7 +5861,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         after: null,
         limit: 10,
         ...input,
-      } as never);
+      });
 
     it('pages the delivered seller orders of confirmed orders by delivery time', async () => {
       const order = await placed();
@@ -5872,7 +5872,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         orders.rows.set(order.id, {
           ...stored,
           sellerOrders: stored.sellerOrders.map((s) => {
-            const at = hours[s.id] === undefined ? null : T0.add({ hours: hours[s.id]! });
+            const at = hours[s.id] === undefined ? null : T0.add({ hours: hours[s.id] });
             return at === null
               ? s
               : { ...s, fulfilment: 'delivered' as const, shippedAt: at, deliveredAt: at };

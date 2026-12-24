@@ -822,29 +822,22 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     const all = await page(null, 10);
     expect(all.next).toBeNull();
     const taxOnTop = inclusive ? 0n : lineTax;
-    expect(all.items).toEqual([
-      expect.objectContaining({
+    expect(all.items).toMatchObject([
+      {
         orderId: first.orderId,
         sellerOrderId: first.sellerOrderId,
         customerAccountId: accountId,
         currency,
         paidGoods: 3000n + taxOnTop,
-        refunds: [
-          expect.objectContaining({
-            amount: back.value.amount.amount - 100n,
-            reason: 'damaged',
-          }),
-        ],
-      }),
+        refunds: [{ amount: back.value.amount.amount - 100n, reason: 'damaged' }],
+      },
       ...[pickup, whole]
         .sort((a, b) => (a.sellerOrderId < b.sellerOrderId ? -1 : 1))
-        .map((o) =>
-          expect.objectContaining({
-            sellerOrderId: o.sellerOrderId,
-            paidGoods: 3300n + taxOnTop,
-            refunds: [],
-          }),
-        ),
+        .map((o) => ({
+          sellerOrderId: o.sellerOrderId,
+          paidGoods: 3300n + taxOnTop,
+          refunds: [],
+        })),
     ]);
     expect(all.items.some((item) => item.sellerOrderId === waiting.sellerOrderId)).toBe(false);
 

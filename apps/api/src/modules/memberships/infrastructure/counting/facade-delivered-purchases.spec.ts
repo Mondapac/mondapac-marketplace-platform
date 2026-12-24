@@ -118,8 +118,11 @@ describe('the buyer accounts and the unbound peers', () => {
     );
     expect(await peers.accounts.existing(context, [id(4)])).toBe('unavailable');
     peers.bind({
-      purchases: { one: async () => 'not-countable', page: async () => 'unavailable' },
-      accounts: { existing: async () => new Set() },
+      purchases: {
+        one: () => Promise.resolve('not-countable'),
+        page: () => Promise.resolve('unavailable'),
+      },
+      accounts: { existing: () => Promise.resolve(new Set()) },
     });
     expect(await peers.purchases.one(context, request)).toBe('not-countable');
   });
