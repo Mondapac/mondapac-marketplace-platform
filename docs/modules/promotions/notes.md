@@ -72,7 +72,7 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
-- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+- On the seller panel, Marketing > Exclusive perks (link, page and the discount and cashback cards)
   asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
   seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
   2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
@@ -770,12 +770,12 @@ a reward, a budget or a funding split.
 
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
-- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+- Seller panel: Marketing > Discounts (`/discounts`), a super list, one page per discount, and one
   form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
   While promotions are off in the Market the page says so.
 - Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
   CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
-  Settings > Exclusive perks.
+  Marketing > Exclusive perks.
 - Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
   `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
   `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
@@ -794,7 +794,7 @@ a reward, a budget or a funding split.
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
-- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+- Seller panel: Marketing > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
   (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
   Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
 - It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
@@ -834,3 +834,19 @@ For the campaign budget check, two more methods answer the system actor only: `p
 platform paid through each promotion) and `stopForBudget`, which pauses the live platform promotions of a
 campaign whose budget is used up (`promotions.promotion.stopped-for-budget`; paused as by an admin, so
 only an admin starts them again). Nothing else here changes a promotion.
+
+## The Marketing menu group of the seller panel (seller panel upgrade PR 0.5, 2026-12-24)
+
+- Seller menu, after Catalogue: Discounts (`/discounts`), Campaigns (`/campaigns`), Invite customers
+  (`/invite-customers`) and Exclusive perks (`/exclusive-perks`). Code: `apps/seller/src/nav.ts`; the
+  last two pages share the gate `src/server/marketing-page.tsx`. Refer a seller joins the group with
+  marketing 3.8. No key, API route or migration changed.
+- Invite customers and Exclusive perks were Settings pages. `/settings/invite-customers` and
+  `/settings/exclusive-perks` redirect for good (308, `settingsRedirects` in
+  `apps/seller/next.config.ts`), the query string kept. Settings has no Customers group any more, so a
+  member who holds only the keys of these two pages no longer sees Settings.
+- Two or more visible items show as a group, one shows flat: a member with only
+  `commission-payouts.earnings.view` gets Exclusive perks alone, with an intro about the lower
+  commission only.
+- A star (pin) on the old Settings entry of one of the two pages is dropped, because the pin follows
+  the menu entry and is kept in the browser. The member pins the page again.

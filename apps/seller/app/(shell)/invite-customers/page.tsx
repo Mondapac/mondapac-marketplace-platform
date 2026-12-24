@@ -1,8 +1,8 @@
 import { getTranslations } from 'next-intl/server';
-import { InviteCustomers } from '../../../../src/customers/invite-customers.tsx';
-import { INVITE_LINK_PERMISSION } from '../../../../src/customers/types.ts';
-import { panelConfig } from '../../../../src/server/config.ts';
-import { customersSettingsPage } from '../../../../src/server/customers-page.tsx';
+import { InviteCustomers } from '../../../src/customers/invite-customers.tsx';
+import { INVITE_LINK_PERMISSION } from '../../../src/customers/types.ts';
+import { panelConfig } from '../../../src/server/config.ts';
+import { marketingPage } from '../../../src/server/marketing-page.tsx';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -10,8 +10,8 @@ export async function generateMetadata() {
 }
 
 export default function InviteCustomersPage() {
-  return customersSettingsPage({
-    linkId: 'invite-customers',
+  return marketingPage({
+    activeId: 's_invite_customers',
     titleKey: 'customers.invite.title',
     noAccessKey: 'customers.invite.no-access',
     viewKeys: [INVITE_LINK_PERMISSION],

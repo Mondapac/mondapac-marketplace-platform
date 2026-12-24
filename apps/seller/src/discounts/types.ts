@@ -21,7 +21,6 @@ export const editDiscountHref = (id: string): string => `${discountHref(id)}/edi
 export const newDiscountHref = (type: DiscountType): string => `${DISCOUNTS_HREF}/new?type=${type}`;
 export const duplicateDiscountHref = (id: string): string =>
   `${DISCOUNTS_HREF}/new?from=${encodeURIComponent(id)}`;
-export const EXCLUSIVE_PERKS_HREF = '/settings/exclusive-perks';
 export const discountPath = (id: string): string =>
   `${DISCOUNTS_WRITE_PATH}/${encodeURIComponent(id)}`;
 

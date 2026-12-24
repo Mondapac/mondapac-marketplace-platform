@@ -1,11 +1,11 @@
 import { getTranslations } from 'next-intl/server';
-import { ExclusivePerks } from '../../../../src/customers/exclusive-perks.tsx';
+import { ExclusivePerks } from '../../../src/customers/exclusive-perks.tsx';
 import {
   OWN_PROMOTION_MANAGE_PERMISSION,
   perkAccessOf,
   PERKS_VIEW_PERMISSIONS,
-} from '../../../../src/customers/perk-access.ts';
-import { customersSettingsPage } from '../../../../src/server/customers-page.tsx';
+} from '../../../src/customers/perk-access.ts';
+import { marketingPage } from '../../../src/server/marketing-page.tsx';
 
 export async function generateMetadata() {
   const t = await getTranslations();
@@ -13,8 +13,8 @@ export async function generateMetadata() {
 }
 
 export default function ExclusivePerksPage() {
-  return customersSettingsPage({
-    linkId: 'exclusive-perks',
+  return marketingPage({
+    activeId: 's_perks',
     titleKey: 'customers.perks.title',
     noAccessKey: 'customers.perks.no-access',
     viewKeys: PERKS_VIEW_PERMISSIONS,
