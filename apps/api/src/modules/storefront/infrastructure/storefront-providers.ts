@@ -41,6 +41,11 @@ import { SLIDE_TARGETS, type SlideTargets } from '../application/ports/slide-tar
 import { FacadeLinkTargets } from './facade-link-targets';
 import { FacadeSlideTargets } from './facade-slide-targets';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
+import {
+  BRAND_REFERENCE_STORE,
+  type BrandReferenceStore,
+} from '../application/ports/brand-reference.store';
+import { PrismaBrandReferenceStore } from './prisma-brand-reference.store';
 import { SITE_OFFERS, type SiteOffersRegistry } from '../application/ports/site-offers';
 import { OfferSourcesRegistry } from './site-offers-registry';
 import { SITE_BLOCKED_WORDS, type SiteBlockedWords } from '../application/ports/site-blocked-words';
@@ -249,6 +254,12 @@ export const storefrontProviders: readonly FactoryProvider[] = [
     provide: SLIDER_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SliderStore => new PrismaSliderStore(prisma),
+  },
+  {
+    provide: BRAND_REFERENCE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BrandReferenceStore =>
+      new PrismaBrandReferenceStore(prisma),
   },
   {
     provide: BRAND_TARGETS,

@@ -5362,6 +5362,22 @@
     "after": null
   },
   {
+    "action": "storefront.brand-references.moved",
+    "targetType": "storefront.brand-references",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "cause": "enumOf(merged|merge-undone)",
+      "menuPageCount": "integer",
+      "showcaseCount": "integer",
+      "skippedCount": "integer",
+      "sliderCount": "integer",
+      "sourceBrandId": "id",
+      "targetBrandId": "id"
+    }
+  },
+  {
     "action": "storefront.slider.slides-moved",
     "targetType": "storefront.slider",
     "targetId": "id",

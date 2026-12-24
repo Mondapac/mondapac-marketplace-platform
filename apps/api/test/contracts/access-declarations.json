@@ -1409,6 +1409,7 @@
   { "name": "shipping.record-fleet-fee", "rule": "system" },
   { "name": "storefront.check-slider-health", "rule": "system" },
   { "name": "storefront.live-showcases-to-check", "rule": "system" },
+  { "name": "storefront.move-brand-references", "rule": "system" },
   { "name": "storefront.move-slides-to-sliders", "rule": "system" },
   { "name": "storefront.purge-expired-popup-previews", "rule": "system" },
   { "name": "storefront.record-showcase-health", "rule": "system" },

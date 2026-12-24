@@ -199,14 +199,14 @@ describe.each(TEST_MARKETS)('brand archive store in market %s (database integrat
     ).rows[0]!;
 
   /** Archives as the use case does: the brand first, then its products and spellings. */
-  const archive = (brand: Brand, unlink = true) =>
+  const archive = (brand: Brand, unlink = true, limit = 20_000) =>
     inUnit(async () => {
       const found = (await repository.findById(market, brand.state.id))!;
       const next = found.archive({ now: T0 });
       if (!next.ok) throw new Error(next.error.code);
       await repository.save(market, next.value);
       return {
-        products: unlink ? await repository.unlinkProducts(market, brand.state.id) : 0,
+        products: unlink ? await repository.unlinkProducts(market, brand.state.id, limit) : 0,
         spellings: await repository.setAliasesAside(market, brand.state.id, T0),
       };
     });
@@ -251,6 +251,24 @@ describe.each(TEST_MARKETS)('brand archive store in market %s (database integrat
         repository.takeAsideAliases(market, { from: brand.state.id, to: brand.state.id }),
       ),
     ).toEqual({ moved: 0, taken: 1 });
+  });
+
+  it('unlinks no more than the limit, and the release takes the rest', async () => {
+    const word = tag();
+    const brand = await addBrand(`Birch ${word}`);
+    const ids = [
+      await publishedProduct(market, `Birch ${word}`),
+      await publishedProduct(market, `Birch ${word}`),
+      await publishedProduct(market, `Birch ${word}`),
+    ];
+    expect((await archive(brand, true, 2)).products).toBe(2);
+    const left = async () =>
+      (await Promise.all(ids.map((id) => productRow(market, id)))).filter(
+        (product) => product.brand_id !== null,
+      ).length;
+    expect(await left()).toBe(1);
+    await inUnit(() => repository.releaseArchivedProducts(market, 500));
+    expect(await left()).toBe(0);
   });
 
   it('gives the spellings back with their first date, all or only those named', async () => {

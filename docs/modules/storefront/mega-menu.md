@@ -366,6 +366,11 @@ button in `header.tsx`, the rules at the end of `mega-menu.css`.
   `publish`.
 - The relay takes a 60 KiB body for the pages PUT: 100 changes are about 19 KiB.
 
+## Brand merges (Brands upgrade PR 2.2)
+
+A menu chosen for a brand page follows the brand when it is merged, and returns on Undo: `storefront.md`, "Brand references
+follow a merge".
+
 ## Deferred (register: docs/future-enhancements)
 
 - FE-20261223-storefront-mega-menu-scheduling: a menu with a start and an end.
