@@ -2,10 +2,14 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { DeliveryReportReader } from '../application/ports/delivery-report.reader';
-import type { DeliveryReportFacts } from '../contracts/ordering-reporting.facade';
+import type {
+  DeliveryReportFacts,
+  SellerOrderReference,
+} from '../contracts/ordering-reporting.facade';
 import type { DeliveryAttention } from '../domain/delivery-method';
 import { fulfilmentStage } from '../domain/fulfilment-stage';
 import type { FreeDeliveryReason, Fulfilment } from '../domain/order';
+import { formatSellerOrderReference, type OrderReferenceCode } from '../domain/order-reference';
 
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
@@ -125,5 +129,24 @@ export class PrismaDeliveryReportReader implements DeliveryReportReader {
         refunded: refunded.get(row.id) ?? 0n,
       };
     });
+  }
+
+  async referencesOf(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly SellerOrderReference[]> {
+    if (sellerOrderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).orderingSellerOrder.findMany({
+      where: { marketId: market.marketId, id: { in: [...sellerOrderIds] } },
+      select: { id: true, position: true, order: { select: { reference: true } } },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => ({
+      sellerOrderId: row.id as Id<'SellerOrder'>,
+      reference: formatSellerOrderReference(
+        row.order.reference as OrderReferenceCode,
+        row.position,
+      ),
+    }));
   }
 }

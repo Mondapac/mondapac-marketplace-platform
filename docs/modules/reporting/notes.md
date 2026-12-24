@@ -193,6 +193,44 @@ and indexes: `docs/design/data/reporting.md`. No customer, address, postcode or 
 - A delivery in another currency than the Market's, a negative amount or a changed identity is
   refused, logged by id and passed over by the reconcile and the backfill.
 
+### Delivery cost report: the API (PR 1.4)
+
+- **Key**: `reporting.delivery-report.view`, protected. The default Viewer is given every unprotected
+  `.view` key, and it must not see the platform's delivery profit and loss (owner, 24 Dec 2026). Only
+  the Platform Administrator holds it, and only they can put it in a custom role.
+- **`GET reporting/admin/delivery-report`** (`period`, `from`, `to` as the dashboard, default `30d`, at
+  most 13 months; any other key is a 400): the totals with the period before and the changes, one row
+  per Market day, the bridge, the breakdowns (courier, state, method, the ten stores with the highest
+  cost and the others together), free delivery by reason and the ten biggest losses. Amounts are
+  strings of minor units, GST included.
+- **Only `estimate` rows are in an amount.** The others are counted in `notInResult` (`waiting`,
+  `unknown`, `notRecorded`, `notCounted`), never as zero.
+- **The bridge** adds up to the result exactly; a zero row is left out: `margin` (price - quote),
+  `free-delivery`, `refunded`, `courier-changed` (booked price against the quote), `courier-cancelled`
+  (the quote of a booked courier that was cancelled: a gain that offsets the refund), `courier-fees`,
+  `credited-to-stores`. PR 3.3 adds the invoice difference.
+- **Courier** of a row: the fleet booked last, else the quoted one. `key: null` = not known.
+- **Loss reasons**: what took money off, the largest amount first; `price-below-quote` when the buyer's
+  price did not cover the quote.
+- **`history`**: `finished` false while the backfill runs; `completeFrom` is the first Market day that
+  is complete (the day after the backfill's window end), null before it starts.
+- **Names** come after the reads, from their owners: store names through `readAdminStoreNames`, order
+  references through `ORDERING_REPORTING_FACADE.sellerOrderReferences` (key `ordering.order.view`).
+  A refusal or a failure leaves them null; the figures still answer. Nothing is stored. An admin
+  without the sellers key sees public store names only, so a store not approved yet has no name on the
+  screen and in the export.
+- **`GET reporting/admin/delivery-report/export`** (`breakdown=day|courier|state|method|store`, default
+  `day`; `format=csv|xlsx`): needs `reporting.marketplace-report.export` too. Every store is listed,
+  and the deliveries left out have columns of their own. Audited as
+  `reporting.delivery-report.exported` (range, breakdown, format, row count; never a figure).
+- **Reads**: eight statements in one read-only unit without a transaction, so a delivery written
+  between two of them can differ for one load (FE-20261224-delivery-report-one-snapshot). Measured on
+  300,000 rows in 13 months: at most 85 ms a statement, the losses from their partial index.
+- Deferred: a breakdown by area (FE-20261224-delivery-report-area-breakdown), an alert on the month's
+  loss (FE-20261224-delivery-report-loss-alert), amounts without GST
+  (FE-20261224-delivery-report-without-gst), the result in the dashboard's net revenue
+  (FE-20261224-delivery-report-net-revenue).
+
 ## Event worker and nightly reconcile (PR 10b)
 
 - Subscriptions (`presentation/subscribers/report-facts.subscriptions.ts`, `reporting.inbox`):

@@ -18,7 +18,7 @@ import {
   type CertificationWorkQueueFacade,
 } from '../../../certification';
 import type { SearchSupplyFacade } from '../../../search';
-import { ORDERING_ORDER_VIEW } from '../../../ordering';
+import { ORDERING_ORDER_VIEW, type OrderingWorkQueueFacade } from '../../../ordering';
 import { REVIEWS_SETTINGS_VIEW } from '../../../reviews';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../../promotions';
 import type { Id } from '@mondapac/shared-kernel';
@@ -34,7 +34,9 @@ import {
   type SellersWorkQueueFacade,
 } from '../../../sellers';
 import { SETTINGS_MONTHLY_REVENUE_TARGET_VIEW } from '../../../settings';
+import { REPORTING_DELIVERY_REPORT_VIEW } from '../../../reporting';
 import type {
+  DeliveryCostsAnswer,
   DiscountCostAnswer,
   FinanceAnswer,
   KpiFailure,
@@ -198,6 +200,16 @@ export interface AdminKpisAnswer {
    * both `commission-payouts.settlement.view` and `promotions.promotion.manage` (promotion spend).
    */
   readonly discountCost: KpiSection<DiscountCostAnswer> | null;
+  /**
+   * What the period's courier deliveries brought in and cost (the delivery cost report's totals);
+   * null without `reporting.delivery-report.view`, which the Viewer role does not hold.
+   */
+  readonly deliveryCosts: KpiSection<DeliveryCostsAnswer> | null;
+  /**
+   * The open deliveries whose replacement courier costs more than the cap, now, whatever the
+   * period. Null without the delivery costs or `ordering.order.view`.
+   */
+  readonly deliveryCostsToCheck: HealthCount | null;
   /** Null without `commission-payouts.settlement.view` (it shows each seller's money). */
   readonly topSellers: KpiSection<NamedTopSellers> | null;
   /** Null without `commission-payouts.settlement.view` (it shows money). */
@@ -220,6 +232,7 @@ export interface AdminKpisDependencies {
       'payoutHolds' | 'disputesOpened'
     >;
     readonly search: Pick<SearchSupplyFacade, 'liveListings'>;
+    readonly ordering: Pick<OrderingWorkQueueFacade, 'costOverCap'>;
   };
   readonly clock: Clock;
   /** {@link KPI_TIMEOUT_MS} outside tests. */
@@ -286,7 +299,7 @@ async function section<T>(
  * asked only when the viewer holds its key (operations and orders by status:
  * `ordering.order.view`, and the shopping funnel and abandoned carts too; zero-result searches:
  * `catalog.product.view`; money: `commission-payouts.settlement.view`, and the discount cost also
- * `promotions.promotion.manage`; each health number its
+ * `promotions.promotion.manage`; delivery costs: `reporting.delivery-report.view`; each health number its
  * owner's key) and its owner checks the key again. Nothing is cached here.
  */
 export class ViewAdminKpis extends UseCase<
@@ -343,6 +356,8 @@ export class ViewAdminKpis extends UseCase<
       zeroResultSearches,
       discountCost,
       abandonedCarts,
+      deliveryCosts,
+      deliveryCostsToCheck,
     ] = await Promise.all([
       held.has(ORDERING_ORDER_VIEW.key)
         ? section('operations', timeoutMs, () => reporting.marketplaceOperations(context, input))
@@ -390,6 +405,16 @@ export class ViewAdminKpis extends UseCase<
             reporting.marketplaceAbandonedCarts(context, input),
           )
         : null,
+      held.has(REPORTING_DELIVERY_REPORT_VIEW.key)
+        ? section('delivery-costs', timeoutMs, () =>
+            reporting.marketplaceDeliveryCosts(context, input),
+          )
+        : null,
+      held.has(REPORTING_DELIVERY_REPORT_VIEW.key) && held.has(ORDERING_ORDER_VIEW.key)
+        ? this.healthCount('delivery-costs-to-check', (query) =>
+            this.deps.queues.ordering.costOverCap(context, query),
+          )
+        : null,
     ]);
     return ok({
       generatedAt: this.deps.clock.now(),
@@ -404,6 +429,8 @@ export class ViewAdminKpis extends UseCase<
       zeroResultSearches,
       discountCost,
       abandonedCarts,
+      deliveryCosts,
+      deliveryCostsToCheck,
       topSellers,
       topCategories,
       health,

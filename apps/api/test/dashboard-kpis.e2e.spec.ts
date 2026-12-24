@@ -124,6 +124,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       shoppingFunnel: null,
       zeroResultSearches: null,
       discountCost: null,
+      deliveryCosts: null,
+      deliveryCostsToCheck: null,
       abandonedCarts: null,
       ordersByStatus: {
         status: 'ok',
@@ -233,6 +235,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       shoppingFunnel: { status: 'error' },
       zeroResultSearches: { status: 'error' },
       discountCost: { status: 'error' },
+      deliveryCosts: { status: 'error' },
+      deliveryCostsToCheck: null,
       abandonedCarts: { status: 'error' },
       ordersByStatus: { status: 'error' },
       topSellers: null,
@@ -249,6 +253,7 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
       reviews: { status: 'error' },
       shoppingFunnel: { status: 'error' },
       zeroResultSearches: { status: 'error' },
+      deliveryCosts: { status: 'error' },
       discountCost: { status: 'error' },
       abandonedCarts: { status: 'error' },
       finance: null,
@@ -282,6 +287,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
     };
     next = ok({
       ...base,
+      deliveryCosts: null,
+      deliveryCostsToCheck: null,
       discountCost: {
         status: 'ok',
         value: {
@@ -349,6 +356,8 @@ describe.each(TEST_MARKETS)('the admin KPIs over HTTP in market %s', (code) => {
     });
     next = ok({
       ...base,
+      deliveryCosts: null,
+      deliveryCostsToCheck: null,
       discountCost: {
         status: 'ok',
         value: {

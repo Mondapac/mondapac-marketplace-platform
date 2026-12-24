@@ -119,5 +119,6 @@ export {
   type ReportWindow,
   type SellerOrderQuery,
   type SellerOrderRef,
+  type SellerOrderReference,
   type SellerOrderReportFacts,
 } from './ordering-reporting.facade';

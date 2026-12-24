@@ -85,6 +85,13 @@ export interface WorkQueueCountReader {
   deliveryProblems(market: MarketContext): Promise<WorkQueueCount>;
 
   /**
+   * Admin (delivery cost report): the paid seller orders whose replacement courier costs more than
+   * the cap, not delivered, cancelled or refunded in full: the Cost over cap tab of the Delivery
+   * costs list. None is overdue and none has a time.
+   */
+  costOverCap(market: MarketContext): Promise<WorkQueueCount>;
+
+  /**
    * Seller tasks: {@link lateDeliveries} for one seller's orders only (the same late rule).
    */
   sellerLateOrders(

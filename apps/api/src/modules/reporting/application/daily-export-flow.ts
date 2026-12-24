@@ -56,6 +56,11 @@ export interface DailyExportSpec {
   readonly header: readonly string[];
   /** The rows of the range in the Market's currency, read in the export's unit. */
   readonly rows: (range: DayRange, currency: string) => Promise<DailyExportCell[][]>;
+  /**
+   * Names the rows from another module, after the unit has ended (a facade call never runs inside
+   * one). The count of rows is already audited, so it keeps every row; a throw fails the export.
+   */
+  readonly named?: (rows: DailyExportCell[][]) => Promise<DailyExportCell[][]>;
   /** Writes the audit row in the export's unit; a refusal throws and rolls the unit back. */
   readonly audit: (range: ExportedRange) => Promise<void>;
 }
@@ -126,7 +131,8 @@ export async function dailyExport(
       },
     );
     if (!unit.ok) return unit;
-    const lines: (readonly ExportCell[])[] = [spec.header, ...unit.value];
+    const rows = spec.named === undefined ? unit.value : await spec.named(unit.value);
+    const lines: (readonly ExportCell[])[] = [spec.header, ...rows];
     return ok(
       buildExportFile({
         format: format.value,

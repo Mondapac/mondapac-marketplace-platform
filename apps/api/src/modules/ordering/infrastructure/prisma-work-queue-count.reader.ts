@@ -8,6 +8,7 @@ import {
   type WorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
 import { attentionWhere } from '../domain/delivery-method';
+import { costOverCapWhere } from './fulfilment-stage-where';
 
 export const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 export const toInstant = (date: Date): Temporal.Instant =>
@@ -210,6 +211,19 @@ export class PrismaWorkQueueCountReader implements WorkQueueCountReader {
       },
     });
     return { count, overdue: count, oldestAt: null };
+  }
+
+  /** The Cost over cap tab of the Delivery costs list. */
+  async costOverCap(market: MarketContext): Promise<WorkQueueCount> {
+    const count = await this.prisma.tx(market).orderingSellerOrder.count({
+      where: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        paidAt: { not: null },
+        ...costOverCapWhere,
+      },
+    });
+    return { count, overdue: 0, oldestAt: null };
   }
 
   /** The ready pickups not collected, for the Market or (with `scope`) one seller's. */

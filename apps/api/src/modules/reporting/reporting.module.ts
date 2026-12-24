@@ -82,6 +82,21 @@ import { FacadeDeliveryCostSources } from './infrastructure/facade-delivery-cost
 import { backfillDeliveryCostsJob } from './presentation/jobs/backfill-delivery-costs.job';
 import { reconcileDeliveryCostsJob } from './presentation/jobs/reconcile-delivery-costs.job';
 import { deliveryCostsSubscriptions } from './presentation/subscribers/delivery-costs.subscriptions';
+import {
+  DELIVERY_REPORT_LABELS,
+  type DeliveryReportLabels,
+} from './application/ports/delivery-report-labels';
+import {
+  DELIVERY_REPORT_READER,
+  type DeliveryReportReader,
+} from './application/ports/delivery-report-reader';
+import type { DeliveryReportDependencies } from './application/delivery-report-flow';
+import { ExportDeliveryReport } from './application/use-cases/export-delivery-report.use-case';
+import { ViewDeliveryReport } from './application/use-cases/view-delivery-report.use-case';
+import { ViewMarketplaceDeliveryCosts } from './application/use-cases/view-marketplace-delivery-costs.use-case';
+import { FacadeDeliveryReportLabels } from './infrastructure/facade-delivery-report-labels';
+import { DeliveryReportController } from './presentation/delivery-report.controller';
+import { SELLERS_FACADE, SellersModule, type SellersFacade } from '../sellers';
 import { LedgerRecorder } from './application/ledger-recorder';
 import type {
   LedgerBackfillDependencies,
@@ -151,6 +166,7 @@ const REPORT_FACTS_DEPENDENCIES = Symbol('REPORT_FACTS_DEPENDENCIES');
 const ADMIN_KPI_DEPENDENCIES = Symbol('ADMIN_KPI_DEPENDENCIES');
 const LEDGER_FACTS_DEPENDENCIES = Symbol('LEDGER_FACTS_DEPENDENCIES');
 const DELIVERY_COSTS_DEPENDENCIES = Symbol('DELIVERY_COSTS_DEPENDENCIES');
+const DELIVERY_REPORT_DEPENDENCIES = Symbol('DELIVERY_REPORT_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
 
@@ -167,10 +183,11 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
  * engagement's searcher counts (the same phase: texts at least ten customers searched); the
  * discount cost from promotions' reporting facade at request time (dashboards v2, phase 2;
  * nothing stored); the abandoned carts from cart's reporting facade (a nightly snapshot: a
- * count and an approximate value); the Market's monthly revenue target from the settings
+ * count and an approximate value); the names of the delivery cost report from sellers' facade and
+ * ordering's references at request time (nothing stored); the Market's monthly revenue target from the settings
  * facade. No
  * module imports it. It publishes no event. Its own keys are the two daily exports' (dashboards v2,
- * PR 5), each audited, and the seller's monthly goal (phase 2), the one table it holds that is not
+ * PR 5), each audited, the delivery cost report's (PR 1.4) and the seller's monthly goal (phase 2), the one table it holds that is not
  * derived data. The history backfill job brings the facts recorded before the module was
  * deployed in, once.
  */
@@ -187,8 +204,9 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     SearchModule,
     PromotionsModule,
     CartModule,
+    SellersModule,
   ],
-  controllers: [SellerKpisController, AdminReportsController],
+  controllers: [SellerKpisController, AdminReportsController, DeliveryReportController],
   providers: [
     ...reportingProviders,
     PersistenceModule.auditWriterFor('reporting'),
@@ -437,6 +455,57 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
       useFactory: (gate: UseCaseGate, deps: DeliveryBackfillDependencies) =>
         new BackfillDeliveryCosts(gate, deps),
     },
+    // The delivery cost report (PR 1.4): its page, the dashboard card and the export.
+    {
+      provide: DELIVERY_REPORT_LABELS,
+      inject: [SELLERS_FACADE, ORDERING_REPORTING_FACADE],
+      useFactory: (
+        sellers: SellersFacade,
+        ordering: OrderingReportingFacade,
+      ): DeliveryReportLabels => new FacadeDeliveryReportLabels(sellers, ordering),
+    },
+    {
+      provide: DELIVERY_REPORT_DEPENDENCIES,
+      inject: [UNIT_OF_WORK, DELIVERY_REPORT_READER, MARKET_ZONE, CLOCK],
+      useFactory: (
+        unitOfWork: UnitOfWork,
+        reader: DeliveryReportReader,
+        zone: MarketZone,
+        clock: Clock,
+      ): DeliveryReportDependencies => ({ unitOfWork, reader, zone, clock }),
+    },
+    {
+      provide: ViewMarketplaceDeliveryCosts,
+      inject: [USE_CASE_GATE, DELIVERY_REPORT_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: DeliveryReportDependencies) =>
+        new ViewMarketplaceDeliveryCosts(gate, deps),
+    },
+    {
+      provide: ViewDeliveryReport,
+      inject: [USE_CASE_GATE, DELIVERY_REPORT_DEPENDENCIES, DELIVERY_REPORT_LABELS],
+      useFactory: (
+        gate: UseCaseGate,
+        deps: DeliveryReportDependencies,
+        labels: DeliveryReportLabels,
+      ) => new ViewDeliveryReport(gate, { ...deps, labels }),
+    },
+    {
+      provide: ExportDeliveryReport,
+      inject: [
+        USE_CASE_GATE,
+        DELIVERY_REPORT_DEPENDENCIES,
+        DELIVERY_REPORT_LABELS,
+        AUDIT_WRITER,
+        SHEET_WRITER,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        deps: DeliveryReportDependencies,
+        labels: DeliveryReportLabels,
+        audit: AuditWriter,
+        sheetWriter: SheetWriter,
+      ) => new ExportDeliveryReport(gate, { ...deps, labels, audit, sheetWriter }),
+    },
     {
       provide: LEDGER_KPI_DEPENDENCIES,
       inject: [UNIT_OF_WORK, LEDGER_KPI_READER, MARKET_ZONE, CLOCK],
@@ -599,6 +668,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceZeroResultSearches,
         ViewMarketplaceDiscountCost,
         ViewMarketplaceAbandonedCarts,
+        ViewMarketplaceDeliveryCosts,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -617,6 +687,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         zeroResultSearches: ViewMarketplaceZeroResultSearches,
         discountCost: ViewMarketplaceDiscountCost,
         abandonedCarts: ViewMarketplaceAbandonedCarts,
+        deliveryCosts: ViewMarketplaceDeliveryCosts,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -635,6 +706,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           zeroResultSearches,
           discountCost,
           abandonedCarts,
+          deliveryCosts,
           { zone, clock },
         ),
     },

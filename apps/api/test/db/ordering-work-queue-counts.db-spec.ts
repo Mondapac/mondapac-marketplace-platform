@@ -427,6 +427,24 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
     expect(after.oldestAt).toBeNull();
   });
 
+  it('counts the open paid seller orders whose replacement courier costs over the cap', async () => {
+    const before = await read(() => reader.costOverCap(market));
+    const paid = T0.subtract({ hours: 3 });
+    const over = { readyPrepMinutes: 30, fallbackOverCapAt: date(T0) };
+    await sellerOrder(paid, over);
+    await sellerOrder(paid, { readyPrepMinutes: 30 }); // within the cap: not counted
+    // Settled ones no longer need a look.
+    await sellerOrder(paid, { ...over, cancelledAt: date(T0), cancelKind: 'admin' });
+    await sellerOrder(
+      paid,
+      { ...over, refundedInFull: true },
+      { gross: 1000n, state: 'succeeded', requestedAt: paid.add({ minutes: 10 }) },
+    );
+    const after = await read(() => reader.costOverCap(market));
+    expect(delta(before, after)).toEqual({ count: 1, overdue: 0 });
+    expect(after.oldestAt).toBeNull();
+  });
+
   it('counts the pending refunds, overdue by their request time', async () => {
     const refund = (requestedAt: Temporal.Instant, state: 'pending' | 'succeeded') =>
       sellerOrder(

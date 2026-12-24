@@ -1,11 +1,12 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { DELIVERY_BREAKDOWNS } from './delivery-report-export';
 import type { PeriodId } from './period';
 
 // The audited actions of reporting (dashboards v2, PR 5), registered at boot with
-// `registerAuditActions('reporting', REPORTING_AUDIT_ACTIONS)`: each daily export. A row names the
+// `registerAuditActions('reporting', REPORTING_AUDIT_ACTIONS)`: each export. A row names the
 // range, the file format and how many rows left; never a figure of the file.
 
-/** The audit target type of the marketplace daily export; the target id is fixed. */
+/** The audit target type of the marketplace's own exports; the target id names the report. */
 export const MARKETPLACE_REPORT_TARGET = 'reporting.marketplace-report';
 
 /** The audit target type of a seller's daily export; the target id is the seller. */
@@ -48,6 +49,15 @@ export const MarketplaceDailyExported = defineAuditAction({
   after: RANGE,
 });
 
+/** An admin downloaded the delivery cost report for a range, by day, courier, state, method or store. */
+export const DeliveryReportExported = defineAuditAction({
+  action: 'reporting.delivery-report.exported',
+  targetType: MARKETPLACE_REPORT_TARGET,
+  targetId: auditField.enumOf(['delivery-costs'] as const),
+  actors: ['authenticated'],
+  after: { ...RANGE, breakdown: auditField.enumOf(DELIVERY_BREAKDOWNS) },
+});
+
 /** A seller's team member (or an admin in Login as Seller) downloaded the shop's daily figures. */
 export const SellerDailyExported = defineAuditAction({
   action: 'reporting.seller-daily.exported',
@@ -77,6 +87,7 @@ export const SellerMonthlyGoalChanged = defineAuditAction({
 });
 
 export const REPORTING_AUDIT_ACTIONS = [
+  DeliveryReportExported,
   MarketplaceDailyExported,
   SellerDailyExported,
   SellerMonthlyGoalChanged,
