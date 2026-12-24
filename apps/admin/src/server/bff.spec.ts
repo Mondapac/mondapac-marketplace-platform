@@ -5217,7 +5217,7 @@ describe('relay of the product list', () => {
       await relay(
         config,
         get(
-          `catalog/admin/products/export?format=csv&columns=code,offers&ids=${id},${second}&view=all&q=lamb&extra=1`,
+          `catalog/admin/products/export?format=csv&columns=code,offers&ids=${id},${second}&view=all&q=lamb`,
         ),
         exportPath,
         upstream,
@@ -5251,47 +5251,52 @@ describe('relay of the product list', () => {
       );
     });
 
-    it('relays the xlsx format and drops any other', async () => {
+    it('relays the xlsx format and 200 ids', async () => {
       const upstream = upstreamOk();
+      const ids = Array.from(
+        { length: 200 },
+        (_, i) => `0190a000-0000-7000-8000-${String(i).padStart(12, '0')}`,
+      ).join(',');
       await relay(config, get('catalog/admin/products/export?format=xlsx'), exportPath, upstream);
-      await relay(config, get('catalog/admin/products/export?format=xls'), exportPath, upstream);
-      await relay(config, get('catalog/admin/products/export?format=XLSX'), exportPath, upstream);
+      await relay(config, get(`catalog/admin/products/export?ids=${ids}`), exportPath, upstream);
       expect(upstream.mock.calls[0]?.[0]).toBe(
         'http://api.test/catalog/admin/products/export?format=xlsx',
       );
-      expect(upstream.mock.calls[1]?.[0]).toBe('http://api.test/catalog/admin/products/export');
-      expect(upstream.mock.calls[2]?.[0]).toBe('http://api.test/catalog/admin/products/export');
+      expect(upstream.mock.calls[1]?.[0]).toContain(encodeURIComponent(ids));
     });
 
-    it('passes 200 ids and drops a list of 201 and a bad column', async () => {
-      const upstream = upstreamOk();
-      const ids = (n: number) =>
-        Array.from(
-          { length: n },
-          (_, i) => `0190a000-0000-7000-8000-${String(i).padStart(12, '0')}`,
-        ).join(',');
-      await relay(
-        config,
-        get(`catalog/admin/products/export?ids=${ids(200)}`),
-        exportPath,
-        upstream,
-      );
-      await relay(
-        config,
-        get(`catalog/admin/products/export?ids=${ids(201)}`),
-        exportPath,
-        upstream,
-      );
-      await relay(
-        config,
-        get('catalog/admin/products/export?columns=code,secret'),
-        exportPath,
-        upstream,
-      );
-      expect(upstream.mock.calls[0]?.[0]).toContain(encodeURIComponent(ids(200)));
-      expect(upstream.mock.calls[1]?.[0]).toBe('http://api.test/catalog/admin/products/export');
-      expect(upstream.mock.calls[2]?.[0]).toBe('http://api.test/catalog/admin/products/export');
-    });
+    // Dropped, each of these would answer the file of the whole tab.
+    it.each([
+      ['brandId', 'brandId=nope'],
+      ['brandId', 'brandId='],
+      ['brandId', `brandId=${id}&brandId=${id}`],
+      ['categoryId', 'categoryId=nope'],
+      ['scope', 'scope=ALL'],
+      ['status', 'status=gone'],
+      ['photo', 'photo=some'],
+      ['view', 'view=drafts'],
+      ['q', `q=${'a'.repeat(513)}`],
+      ['ids', 'ids='],
+      ['ids', `ids=${Array.from({ length: 201 }, () => id).join(',')}`],
+      ['format', 'format=xls'],
+      ['format', 'format=XLSX'],
+      ['columns', 'columns=code,secret'],
+      ['colour', 'view=all&colour=red'],
+    ])(
+      'refuses an export with a bad or unknown %s, and never widens it (%#)',
+      async (key, query) => {
+        const upstream = upstreamOk();
+        const response = await relay(
+          config,
+          get(`catalog/admin/products/export?${query}`),
+          exportPath,
+          upstream,
+        );
+        expect(response.status).toBe(400);
+        expect(await response.text()).toContain(key);
+        expect(upstream).not.toHaveBeenCalled();
+      },
+    );
 
     it('relays an xlsx export byte for byte, with its type and attachment name', async () => {
       const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0xff, 0x00, 0x80, 0x7f]);
