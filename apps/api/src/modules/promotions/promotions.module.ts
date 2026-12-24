@@ -64,7 +64,10 @@ import {
   SHIPPING_THRESHOLD_REPOSITORY,
   FREE_SHIPPING_MODE_REPOSITORY,
 } from './application/ports/settings.repository';
-import type { PromotionsDependencies } from './application/promotions-dependencies';
+import type {
+  PromotionListDependencies,
+  PromotionsDependencies,
+} from './application/promotions-dependencies';
 import { ApplyReferralCode } from './application/use-cases/apply-referral-code.use-case';
 import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery.use-case';
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
@@ -99,6 +102,14 @@ import { ViewCampaignMembers } from './application/use-cases/view-campaign-membe
 import { ViewPromotionActivity } from './application/use-cases/view-promotion-activity.use-case';
 import { ListPromotionReviews } from './application/use-cases/list-promotion-reviews.use-case';
 import { ListPromotionsFull } from './application/use-cases/list-promotions-full.use-case';
+import { ListAdminPromotions } from './application/use-cases/list-admin-promotions.use-case';
+import { CountAdminPromotions } from './application/use-cases/count-admin-promotions.use-case';
+import { ExportAdminPromotions } from './application/use-cases/export-admin-promotions.use-case';
+import { PromotionManageProbe } from './application/use-cases/promotion-manage-probe.use-case';
+import { PROMOTIONS_LISTS } from './application/saved-filters/list-definitions';
+import { SELLER_NAMES } from './application/ports/seller-names';
+import { SHEET_WRITER } from '../../platform/list-export';
+import { ListsModule, registerLists } from '../lists';
 import { ListPromotions } from './application/use-cases/list-promotions.use-case';
 import { PauseOwnPromotion } from './application/use-cases/pause-own-promotion.use-case';
 import { PausePromotion } from './application/use-cases/pause-promotion.use-case';
@@ -152,6 +163,7 @@ import {
 } from '../storefront';
 import { StorefrontSiteOffers } from './infrastructure/site-offers';
 import { StorefrontPopupOffers } from './infrastructure/popup-offers';
+import { AdminPromotionListController } from './presentation/admin-promotion-list.controller';
 import { PromotionsFacadeImplementation } from './presentation/promotions.facade';
 import { PromotionsReportingFacadeImplementation } from './presentation/promotions-reporting.facade';
 
@@ -209,6 +221,37 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   };
 }
 
+/** The admin super list's use cases: the shared ports, the store names, the manage key, the file. */
+function listUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: PromotionListDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      SELLER_NAMES,
+      PromotionManageProbe,
+      SHEET_WRITER,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      sellerNames: PromotionListDependencies['sellerNames'],
+      manageProbe: PromotionManageProbe,
+      sheetWriter: PromotionListDependencies['sheetWriter'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        sellerNames,
+        manageProbe,
+        sheetWriter,
+      }),
+  };
+}
+
 /**
  * Promotions (package T1): the discount domain and the pure calculation, the admin and seller
  * use cases, the review queue and the per-Market switch (off by default), in the `promotions`
@@ -227,6 +270,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     CustomersModule,
     EngagementModule,
     IdentityModule,
+    ListsModule,
     PricingModule,
     SellersModule,
     StorefrontModule,
@@ -234,6 +278,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     WalletModule,
   ],
   controllers: [
+    AdminPromotionListController,
     AdminPromotionsController,
     SellerPromotionsController,
     CustomerReferralController,
@@ -252,6 +297,15 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     registerPermissions('promotions', PROMOTIONS_PERMISSIONS),
     registerStepUpActions('promotions', PROMOTIONS_STEP_UP_ACTIONS),
     ...promotionsProviders,
+    registerLists('promotions', PROMOTIONS_LISTS),
+    {
+      provide: PromotionManageProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new PromotionManageProbe(gate),
+    },
+    listUseCaseProvider(ListAdminPromotions),
+    listUseCaseProvider(CountAdminPromotions),
+    listUseCaseProvider(ExportAdminPromotions),
     ...[
       ViewPromotionsSettings,
       SetPromotionsStatus,

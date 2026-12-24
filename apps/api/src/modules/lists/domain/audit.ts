@@ -71,6 +71,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.settings.blocked-words',
   'admin.shipping.courier-invoices',
   'admin.shipping.courier-invoice-lines',
+  'admin.promotions.promotions',
 ] as const;
 export type ListsAuditListKey = (typeof LISTS_AUDIT_LIST_KEYS)[number];
 

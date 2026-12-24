@@ -58,6 +58,9 @@ import {
   type ReviewQueueRepository,
 } from '../application/ports/review-queue.repository';
 import { SELLER_ACTIVITY, type SellerActivity } from '../application/ports/seller-activity';
+import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
+import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
+import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
 import { SELLER_COMMISSION, type SellerCommission } from '../application/ports/seller-commission';
 import {
@@ -178,6 +181,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     provide: SELLER_ACTIVITY,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerActivity => new FacadeSellerActivity(sellers),
+  },
+  { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
+  {
+    provide: SELLER_NAMES,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerNames => new FacadeSellerNames(sellers),
   },
   {
     provide: PRICE_HISTORY,

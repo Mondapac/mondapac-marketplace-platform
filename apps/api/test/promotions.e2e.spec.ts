@@ -17,6 +17,9 @@ import { ViewCampaignMembers } from '../src/modules/promotions/application/use-c
 import { ViewPromotionActivity } from '../src/modules/promotions/application/use-cases/view-promotion-activity.use-case';
 import { ListPromotionReviews } from '../src/modules/promotions/application/use-cases/list-promotion-reviews.use-case';
 import { ListPromotionsFull } from '../src/modules/promotions/application/use-cases/list-promotions-full.use-case';
+import { ListAdminPromotions } from '../src/modules/promotions/application/use-cases/list-admin-promotions.use-case';
+import { CountAdminPromotions } from '../src/modules/promotions/application/use-cases/count-admin-promotions.use-case';
+import { ExportAdminPromotions } from '../src/modules/promotions/application/use-cases/export-admin-promotions.use-case';
 import { ListPromotions } from '../src/modules/promotions/application/use-cases/list-promotions.use-case';
 import { PauseOwnPromotion } from '../src/modules/promotions/application/use-cases/pause-own-promotion.use-case';
 import { ApplyReferralCode } from '../src/modules/promotions/application/use-cases/apply-referral-code.use-case';
@@ -81,6 +84,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.not-editable': 409,
     'promotions.too-many-active': 409,
     'promotions.referral-not-eligible': 409,
+    'batch.too-large': 413,
     'access.unavailable': 503,
     'promotions.unavailable': 503,
   });
@@ -110,6 +114,9 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['set-status', SetPromotionsStatus],
     ['list-usage', ListPromotions],
     ['list-full', ListPromotionsFull],
+    ['admin-list', ListAdminPromotions],
+    ['admin-counts', CountAdminPromotions],
+    ['admin-export', ExportAdminPromotions],
     ['view', ViewPromotion],
     ['create', CreatePromotion],
     ['edit', EditPromotion],
@@ -437,6 +444,96 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     expect(stray.body).toMatchObject({
       details: { fields: [{ path: 'color', code: 'unknown-field' }] },
     });
+  });
+
+  it('answers the super list, its counts and its file, and maps their refusals', async () => {
+    await boot();
+    const session = admin();
+    const row = {
+      id: PROMOTION,
+      name: 'Platform cart',
+      code: 'EID10',
+      type: 'CART_CODE',
+      status: 'ACTIVE',
+      pausedBy: null,
+      testMode: true,
+      seller: null,
+      startsAt: START,
+      endsAt: null,
+      usesCount: 3,
+      createdAt: START,
+      money: {
+        funding: 'PLATFORM',
+        currency: 'AUD',
+        budgetMinor: 100_000n,
+        spentMinor: 84_000n,
+        budgetUse: { percent: 84, level: 'warning' },
+      },
+    };
+    next = ok({
+      view: 'active',
+      items: [row, { ...row, money: null }],
+      total: 2,
+      page: 1,
+      pageSize: 25,
+      paging: 'pages',
+      hasNext: false,
+    });
+    const list = await call('admin', 'get', '/promotions/admin/list?view=active&page=1', session);
+    expect(list.status).toBe(200);
+    expect(list.headers['cache-control']).toBe('no-store');
+    expect(calls.at(-1)).toEqual({
+      name: 'admin-list',
+      input: { query: { view: 'active', page: '1' } },
+    });
+    expect(list.body).toMatchObject({ view: 'active', total: 2, paging: 'pages' });
+    expect(itemsOf(list)).toEqual([
+      {
+        ...row,
+        startsAt: START.toString(),
+        createdAt: START.toString(),
+        money: {
+          funding: 'PLATFORM',
+          currency: 'AUD',
+          budgetMinor: '100000',
+          spentMinor: '84000',
+          budgetUse: { percent: 84, level: 'warning' },
+        },
+      },
+      { ...row, startsAt: START.toString(), createdAt: START.toString(), money: null },
+    ]);
+
+    next = ok({ counts: { all: 2 }, budgetWarnings: 1 });
+    const counts = await call('admin', 'get', '/promotions/admin/list/counts', session);
+    expect(counts.body).toEqual({ counts: { all: 2 }, budgetWarnings: 1 });
+
+    next = ok({
+      filename: 'promotions-2026-10-25.csv',
+      contentType: 'text/csv; charset=utf-8',
+      chunks: (async function* () {
+        yield await Promise.resolve('Promotion ID\r\n');
+      })(),
+    });
+    const file = await call('admin', 'get', '/promotions/admin/list/export?format=csv', session);
+    expect(file.status).toBe(200);
+    expect(file.text).toBe('Promotion ID\r\n');
+    expect(file.headers).toMatchObject({
+      'cache-control': 'no-store',
+      'content-disposition': 'attachment; filename="promotions-2026-10-25.csv"',
+      'x-content-type-options': 'nosniff',
+    });
+
+    next = err({ code: 'batch.too-large', max: 10_000, total: 12_000 });
+    const large = await call('admin', 'get', '/promotions/admin/list/export', session);
+    expect(large.status).toBe(413);
+    expect(large.body).toMatchObject({
+      code: 'batch.too-large',
+      details: { max: 10_000, total: 12_000 },
+    });
+    next = err({ code: 'access.denied' });
+    expect((await call('admin', 'get', '/promotions/admin/list', session)).status).toBe(403);
+    next = err({ code: 'promotions.disabled' });
+    expect((await call('admin', 'get', '/promotions/admin/list/counts', session)).status).toBe(404);
   });
 
   it('reads the activity, the sellers of a campaign and the open review count of the queue', async () => {

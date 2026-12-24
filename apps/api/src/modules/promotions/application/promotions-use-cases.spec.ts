@@ -41,7 +41,11 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { PROMOTIONS_AUDIT_ACTIONS } from '../domain/audit';
 import { ConfigPromotionsPolicy } from '../infrastructure/config-promotions-policy';
 import { PromotionsFacadeImplementation } from '../presentation/promotions.facade';
-import type { PromotionsDependencies } from './promotions-dependencies';
+import type { PromotionListDependencies, PromotionsDependencies } from './promotions-dependencies';
+import { ListAdminPromotions } from './use-cases/list-admin-promotions.use-case';
+import { CountAdminPromotions } from './use-cases/count-admin-promotions.use-case';
+import { ExportAdminPromotions } from './use-cases/export-admin-promotions.use-case';
+import { ExceljsSheetWriter } from '../../../platform/list-export';
 import { setOptIn, decideReview } from './review-flow';
 import { canPreview } from './quote-flow';
 import { setStatus } from './settings-flow';
@@ -592,6 +596,202 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(await make(CountPromotionReviews).execute(admin(), {})).toEqual({
         ok: false,
         error: { code: 'promotions.disabled' },
+      });
+    });
+
+    describe('the super list', () => {
+      type ListUseCase<U> = new (g: typeof gate, d: PromotionListDependencies) => U;
+      /** The use case as a manager's or a Viewer's session meets it. */
+      const makeList = <U>(type: ListUseCase<U>, manager = true): U =>
+        new type(gate, {
+          ...deps,
+          manageProbe: { execute: () => Promise.resolve({ ok: manager }) },
+          sellerNames: {
+            storeNames: (_context, ids) =>
+              Promise.resolve(
+                new Map(ids.map((one) => [one, one === SELLER ? 'Shop one' : null] as const)),
+              ),
+          },
+          sheetWriter: new ExceljsSheetWriter(),
+        });
+      const page = async (query: Record<string, string> = {}, manager = true) => {
+        const result = await makeList(ListAdminPromotions, manager).execute(admin(), { query });
+        if (!result.ok) throw new Error(`list refused: ${JSON.stringify(result.error)}`);
+        return result.value;
+      };
+      const names = async (query: Record<string, string>) =>
+        (await page(query)).items.map((row) => row.name).sort();
+      const fileText = async (query: Record<string, string>, manager = true) => {
+        const result = await makeList(ExportAdminPromotions, manager).execute(admin(), { query });
+        if (!result.ok) throw new Error(`export refused: ${JSON.stringify(result.error)}`);
+        let text = '';
+        for await (const chunk of result.value.chunks) text += String(chunk);
+        return {
+          ...result.value,
+          lines: text
+            .replace(/^\uFEFF/, '')
+            .trimEnd()
+            .split('\r\n'),
+        };
+      };
+
+      it('lists the tabs, filters and both paging modes, newest first', async () => {
+        await seed();
+        const first = await page({ pageSize: '3' });
+        expect(first).toMatchObject({ view: 'all', total: 8, page: 1, pageSize: 3, hasNext: true });
+        expect(first.items.map((row) => row.name)).toEqual(['Waiting', 'Held', 'Seller sale']);
+        const next = await page({ pageSize: '3', page: '3', paging: 'prev-next' });
+        expect(next).toMatchObject({ total: null, hasNext: false });
+        expect(next.items).toHaveLength(2);
+        expect(await names({ view: 'paused' })).toEqual(['Held']);
+        expect(await names({ view: 'ended' })).toEqual(['Old cart']);
+        expect(await names({ status: 'BUDGET_USED_UP' })).toEqual(['Used up']);
+        expect(await names({ view: 'paused', status: 'ACTIVE' })).toEqual([]);
+        expect(await names({ owner: 'SELLER' })).toEqual(['Seller sale', 'Waiting']);
+        expect(await names({ funding: 'SELLER', view: 'active' })).toEqual(['Seller sale']);
+        expect(await names({ type: 'FREE_SHIPPING' })).toEqual(['Winter shipping']);
+        expect(await names({ q: 'winter' })).toEqual(['Winter shipping']);
+        const sale = (await page({ q: 'Seller sale' })).items[0]!;
+        expect(sale.seller).toEqual({ id: SELLER, storeName: 'Shop one' });
+        expect(sale.money).toMatchObject({ budgetMinor: null, budgetUse: null });
+        // A name that is not known does not hide the seller.
+        expect((await page({ q: 'Waiting' })).items[0]!.seller).toEqual({
+          id: SELLER_2,
+          storeName: null,
+        });
+        expect((await page({ sort: 'name' })).items[0]!.name).toBe('Base cart');
+      });
+
+      it('warns from exactly 80% of the budget, for running promotions only', async () => {
+        const live = await seed();
+        clone(live, 20, { name: 'At 79', budgetMinor: 10_000n }, 7_999n);
+        clone(live, 21, { name: 'At 80', budgetMinor: 10_000n }, 8_000n);
+        clone(live, 22, { name: 'Paused at 90', budgetMinor: 10_000n, status: 'PAUSED' }, 9_000n);
+        const warned = await page({ budget: 'warning', sort: 'name' });
+        expect(warned.items.map((row) => row.name)).toEqual(['At 80', 'Used up']);
+        expect(warned.items.map((row) => row.money?.budgetUse)).toEqual([
+          { percent: 80, level: 'warning' },
+          { percent: 100, level: 'used-up' },
+        ]);
+        expect((await page({ q: 'At 79' })).items[0]!.money?.budgetUse).toEqual({
+          percent: 79,
+          level: 'ok',
+        });
+        const counted = await makeList(CountAdminPromotions).execute(admin(), {
+          query: { q: 'At 79' },
+        });
+        // The tabs follow the search; the warning is about the whole Market.
+        expect(counted).toMatchObject({
+          ok: true,
+          value: { counts: { all: 1, active: 1 }, budgetWarnings: 2 },
+        });
+      });
+
+      it('counts the credits of a wallet-credit promotion as its spend', async () => {
+        const live = await seed();
+        const cashback = clone(live, 23, { name: 'Back', type: 'CASHBACK', budgetMinor: 1_000n });
+        deps = {
+          ...deps,
+          credits: Object.assign(Object.create(deps.credits) as typeof deps.credits, {
+            reservedTotal: (_market: unknown, promotionId: Id<'Promotion'>) =>
+              Promise.resolve(promotionId === cashback.id ? 850n : 0n),
+          }),
+        };
+        expect(await names({ budget: 'warning' })).toEqual(['Back', 'Used up']);
+      });
+
+      it('gives a Viewer no money, no review tab and no way to ask for them', async () => {
+        await seed();
+        const view = await page({}, false);
+        expect(view.items.every((row) => row.money === null)).toBe(true);
+        expect(view.items.find((row) => row.name === 'Used up')?.status).toBe('ACTIVE');
+        const counted = await makeList(CountAdminPromotions, false).execute(admin(), {});
+        expect(counted.ok && counted.value.budgetWarnings).toBeNull();
+        expect(counted.ok && counted.value.counts).not.toHaveProperty('needs-review');
+        const denied = { ok: false, error: { code: 'access.denied' } };
+        for (const query of [
+          { view: 'needs-review' },
+          { funding: 'SELLER' },
+          { budget: 'warning' },
+          { status: 'BUDGET_USED_UP' },
+        ]) {
+          for (const type of [ListAdminPromotions, ExportAdminPromotions] as const) {
+            expect(
+              await makeList<InstanceType<typeof type>>(type, false).execute(admin(), { query }),
+            ).toEqual(denied);
+          }
+        }
+        for (const columns of ['budget', 'status,funding']) {
+          expect(
+            await makeList(ExportAdminPromotions, false).execute(admin(), { query: { columns } }),
+          ).toEqual(denied);
+        }
+        const { lines } = await fileText({ columns: 'status,uses' }, false);
+        expect(lines).toHaveLength(9);
+      });
+
+      it('refuses anyone but an admin, an unknown key and a bad value, and answers disabled when off', async () => {
+        await seed();
+        const use = makeList(ListAdminPromotions);
+        for (const context of [seller(), customer, anonymous, actingAs(admin())]) {
+          expect(await use.execute(context, {})).toMatchObject({ ok: false });
+        }
+        for (const [query, path] of [
+          [{ color: 'red' }, 'color'],
+          [{ view: 'soon' }, 'view'],
+          [{ type: 'CART_CODE,X' }, 'type'],
+          [{ budget: 'low' }, 'budget'],
+          [{ sort: 'money' }, 'sort'],
+          [{ page: '0' }, 'page'],
+          [{ q: 'x'.repeat(101) }, 'q'],
+          [{ q: ['a', 'b'] }, 'q'],
+        ] as const) {
+          expect(await use.execute(admin(), { query })).toMatchObject({
+            ok: false,
+            error: { code: 'validation.failed', fields: [{ path }] },
+          });
+        }
+        await setting.save(market, {
+          status: 'off',
+          updatedAt: T0,
+          updatedByAccountId: ADMIN,
+        } as never);
+        for (const type of [
+          ListAdminPromotions,
+          CountAdminPromotions,
+          ExportAdminPromotions,
+        ] as const) {
+          expect(await makeList<InstanceType<typeof type>>(type).execute(admin(), {})).toEqual({
+            ok: false,
+            error: { code: 'promotions.disabled' },
+          });
+        }
+      });
+
+      it('writes the chosen rows or everything the filters match, with money as decimal text', async () => {
+        const live = await seed();
+        const used = [...promotions.records.values()].find((one) => one.name === 'Used up')!;
+        clone(live, 30, { name: '=1+1' });
+        const all = await fileText({ columns: 'type,status', sort: 'name' });
+        expect(all.filename).toBe('promotions-2026-10-25.csv');
+        expect(all.lines[0]).toBe('Promotion ID,Name,Code,Type,Status,Paused by,Test mode');
+        expect(all.lines).toHaveLength(10);
+        // A cell that starts like a formula is guarded.
+        expect(all.lines.find((line) => line.includes('1+1'))).toContain(`'=1+1`);
+        const one = await fileText({ ids: used.id, columns: 'budget,created-by', view: 'ended' });
+        expect(one.lines).toHaveLength(2);
+        const exponent = new Intl.NumberFormat('en', {
+          style: 'currency',
+          currency,
+        }).resolvedOptions().maximumFractionDigits!;
+        const amount = (5000 / 10 ** exponent).toFixed(exponent);
+        expect(one.lines[1]).toContain(`,${amount},${amount},100,${currency},Platform,`);
+        expect(
+          await makeList(ExportAdminPromotions).execute(admin(), {
+            query: { ids: `${used.id},${id<'Promotion'>(0xdead)}` },
+          }),
+        ).toEqual({ ok: false, error: { code: 'promotions.not-found' } });
+        expect((await fileText({ format: 'xlsx' })).filename).toBe('promotions-2026-10-25.xlsx');
       });
     });
 
