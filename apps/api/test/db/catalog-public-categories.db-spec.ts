@@ -2,6 +2,7 @@ import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { CategoryKeywordsQuery } from '../../src/modules/catalog/application/use-cases/category-keywords.use-case';
 import { CategorySlugResolveQuery } from '../../src/modules/catalog/application/use-cases/category-slug-resolve.use-case';
 import { PublicCategoryTreeQuery } from '../../src/modules/catalog/application/use-cases/public-category-tree.use-case';
 import { PlatformCategory } from '../../src/modules/catalog/domain/platform-category';
@@ -48,6 +49,7 @@ describe.each(TEST_MARKETS)('catalog public categories in market %s (database)',
   let categories: PrismaPlatformCategoryRepository;
   let tree: PublicCategoryTreeQuery;
   let resolver: CategorySlugResolveQuery;
+  let keywords: CategoryKeywordsQuery;
 
   beforeAll(async () => {
     db = createPersistence();
@@ -62,6 +64,7 @@ describe.each(TEST_MARKETS)('catalog public categories in market %s (database)',
     };
     tree = new PublicCategoryTreeQuery(gate, deps);
     resolver = new CategorySlugResolveQuery(gate, deps);
+    keywords = new CategoryKeywordsQuery(gate, deps);
   });
   afterAll(async () => {
     await owner.end();
@@ -122,7 +125,12 @@ describe.each(TEST_MARKETS)('catalog public categories in market %s (database)',
   async function revise(
     target: MarketContext,
     made: Made,
-    texts: { locale: string; name: string; shortDescription: string | null }[],
+    texts: {
+      locale: string;
+      name: string;
+      shortDescription: string | null;
+      keywords?: string[];
+    }[],
     publish: boolean,
   ): Promise<void> {
     const revisionId = uuid7();
@@ -152,7 +160,7 @@ describe.each(TEST_MARKETS)('catalog public categories in market %s (database)',
         locale: text.locale,
         name: text.name,
         short_description: text.shortDescription,
-        keywords: [],
+        keywords: text.keywords ?? [],
       });
       await insert('platform_category_revision_names', {
         ...base(target),
@@ -421,6 +429,30 @@ describe.each(TEST_MARKETS)('catalog public categories in market %s (database)',
       name: 'Default only',
       shortDescription: 'Only default',
     });
+  });
+
+  it('reads the published keywords of active categories of the Market, for the index only', async () => {
+    const root = await category(market, null, 'Root');
+    const hidden = await category(market, null, 'Hidden');
+    const elsewhere = await category(other, null, 'Elsewhere');
+    const words = (...keywords: string[]) => [
+      { locale, name: 'Named', shortDescription: null, keywords },
+      { locale: 'fa', name: 'نام', shortDescription: null, keywords: ['گوشت'] },
+    ];
+    await revise(market, root, words('barbecue', 'grill'), true);
+    await revise(market, root, words('draft word'), false);
+    await revise(market, hidden, words('secret'), true);
+    await setStatus(market, hidden.id, 'hidden');
+    await revise(other, elsewhere, words('elsewhere'), true);
+
+    const system = testCallContext(market, 'system', `pr5-system-${code.toLowerCase()}-abcdefgh`);
+    const read = await keywords.execute(system, {});
+    if (!read.ok) throw new Error('keywords refused');
+
+    expect(read.value.get(root.id)).toEqual(['barbecue', 'grill', 'گوشت']);
+    expect(read.value.has(hidden.id)).toBe(false);
+    expect(read.value.has(elsewhere.id)).toBe(false);
+    expect(JSON.stringify(await publicTree())).not.toContain('barbecue');
   });
 
   it('reads published content only: a draft revision and an earlier product revision do not count', async () => {

@@ -24,6 +24,10 @@ One setting so far: the Market's support email address.
   (use case `notifications.view-public-support-contact`, rule `anonymous`, default rate-limit class, `no-store`,
   answer `{ email }` only, no version). If the API is unreachable or holds no address, the pages fall back to
   `PANEL_SUPPORT_EMAIL`, so that variable stays required.
+- **Buyer site:** the storefront reads the same public route once per page view. The footer, the
+  assistant's hand-over, the contact form's failure text, Settings (copy of my data, close my
+  account), the email-change page and the checkout's "Need help?" all show that address; the
+  built-in one (`footer.email` in the messages) stays as the fallback (24 Dec 2026).
 - **Not yet:** a notice
   to the other Platform Administrators on each change; a recent-second-factor rule for the manage
   key (matches the other protected keys today).

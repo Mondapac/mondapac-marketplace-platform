@@ -3,6 +3,7 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { OfferSearchFactsQuery } from '../application/use-cases/offer-search-facts.use-case';
 import type { SearchIndexStampQuery } from '../application/use-cases/search-index-stamp.use-case';
 import type { PublishedOfferIdsQuery } from '../application/use-cases/published-offer-ids.use-case';
+import type { CategoryKeywordsQuery } from '../application/use-cases/category-keywords.use-case';
 import type { CategoryTreeQuery } from '../application/use-cases/category-tree.use-case';
 import type { CategoryTreeSystemQuery } from '../application/use-cases/category-tree-system.use-case';
 import type { PublicCategoryTreeQuery } from '../application/use-cases/public-category-tree.use-case';
@@ -17,13 +18,15 @@ import type {
   ShowcaseCategory,
 } from '../contracts';
 
-/** The `anonymous` / `system` pair behind {@link CatalogIndexFacade.categoryTree}. */
-export interface CategoryTreePair {
+/** The category reads of the facade: two `anonymous` / `system` pairs and one `system` read. */
+export interface CategoryIndexReads {
   readonly tree: CategoryTreeQuery;
   readonly treeSystem: CategoryTreeSystemQuery;
   /** The public tree pair behind {@link CatalogIndexFacade.showcaseCategories}. */
   readonly publicTree: PublicCategoryTreeQuery;
   readonly publicTreeSystem: PublicCategoryTreeSystemQuery;
+  /** The `system` read behind {@link CatalogIndexFacade.categoryKeywords}. */
+  readonly keywords: CategoryKeywordsQuery;
 }
 
 /**
@@ -36,7 +39,7 @@ export class CatalogIndexFacadeImplementation implements CatalogIndexFacade {
     private readonly facts: OfferSearchFactsQuery,
     private readonly published: PublishedOfferIdsQuery,
     private readonly stamp: SearchIndexStampQuery,
-    private readonly categories: CategoryTreePair,
+    private readonly categories: CategoryIndexReads,
   ) {}
 
   offerSearchFacts(
@@ -80,6 +83,12 @@ export class CatalogIndexFacadeImplementation implements CatalogIndexFacade {
         depth,
       })),
     } as const;
+  }
+
+  categoryKeywords(
+    context: CallContext,
+  ): Promise<Result<ReadonlyMap<Id<'Category'>, readonly string[]>, AccessDenied>> {
+    return this.categories.keywords.execute(context, {});
   }
 
   async showcaseCategories(

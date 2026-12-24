@@ -57,9 +57,12 @@ export class FacadeShowcaseTiles implements ShowcaseTiles {
     }
   }
 
-  async categories(context: CallContext): Promise<readonly ShowcaseCategory[] | null> {
+  async categories(
+    context: CallContext,
+    language: string | null,
+  ): Promise<readonly ShowcaseCategory[] | null> {
     try {
-      const result = await this.index.showcaseCategories(context);
+      const result = await this.index.showcaseCategories(context, language ?? undefined);
       return result.ok ? result.value : null;
     } catch {
       return null;

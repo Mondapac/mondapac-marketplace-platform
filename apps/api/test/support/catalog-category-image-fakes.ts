@@ -2,9 +2,12 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   CategoryImageOwner,
   CategoryImageStore,
+  CategoryStanding,
+  CurrentCategoryRendition,
   NewCategoryImage,
   StoredCategoryImage,
 } from '../../src/modules/catalog/application/ports/category-image.store';
+import type { RenditionSize } from '../../src/modules/catalog/application/ports/product-image.repository';
 import type { CategoryStatus } from '../../src/modules/catalog/domain/platform-category';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 
@@ -14,6 +17,8 @@ import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 export interface CategoryImageRow {
   status: CategoryStatus;
   version: number;
+  parentId?: Id<'Category'> | null;
+  mergedIntoId?: Id<'Category'> | null;
   image: (NewCategoryImage & { readonly categoryId: Id<'Category'> }) | null;
 }
 
@@ -46,6 +51,32 @@ export class MemoryCategoryImages implements CategoryImageStore {
       image === null
         ? null
         : { id: image.id, width: image.width, height: image.height, renditions: image.renditions },
+    );
+  }
+
+  currentRendition(
+    _m: MarketContext,
+    imageId: Id<'CategoryImage'>,
+    size: RenditionSize,
+  ): Promise<CurrentCategoryRendition | null> {
+    for (const [categoryId, { image }] of this.rows) {
+      const rendition =
+        image?.id === imageId ? image.renditions.find((entry) => entry.size === size) : undefined;
+      if (rendition !== undefined) return Promise.resolve({ categoryId, rendition });
+    }
+    return Promise.resolve(null);
+  }
+
+  standing(_m: MarketContext, id: Id<'Category'>): Promise<CategoryStanding | null> {
+    const row = this.rows.get(id);
+    return Promise.resolve(
+      row === undefined
+        ? null
+        : {
+            status: row.status,
+            parentId: row.parentId ?? null,
+            mergedIntoId: row.mergedIntoId ?? null,
+          },
     );
   }
 

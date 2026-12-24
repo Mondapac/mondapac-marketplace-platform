@@ -1,4 +1,13 @@
-import type { BrandFormState, FieldErrors, FieldName } from './brand-form.ts';
+import {
+  sameFocus,
+  sameSeo,
+  type BrandFormState,
+  type FieldErrors,
+  type FieldName,
+  type TextField,
+} from './brand-form.ts';
+import { changedLocales } from './brand-texts.ts';
+import type { BrandTranslationCounts } from './types.ts';
 
 // The brand page's tabs (brands upgrade 1.1): which tabs a page has, which tab holds each field,
 // which tabs have unsaved changes or mistakes, and the tab in the page address (?tab=…).
@@ -30,8 +39,7 @@ export function hrefWithTab(href: string, tab: BrandTab): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-/** The tab that holds a field of the form. The short description is the source text. */
-export const TAB_OF_FIELD: Readonly<Record<FieldName, BrandTab>> = {
+const TAB_OF_FIELD: Readonly<Record<Exclude<FieldName, TextField>, BrandTab>> = {
   name: 'details',
   slug: 'details',
   originCountry: 'details',
@@ -39,14 +47,23 @@ export const TAB_OF_FIELD: Readonly<Record<FieldName, BrandTab>> = {
   logo: 'logo',
   logoAlt: 'logo',
   header: 'logo',
+  headerFocus: 'logo',
+  seoTitle: 'seo',
+  seoDescription: 'seo',
 };
+
+/** The tab that holds a field of the form. The short description is the source text. */
+export const tabOfField = (field: FieldName): BrandTab =>
+  field.startsWith('texts.')
+    ? 'translations'
+    : TAB_OF_FIELD[field as Exclude<FieldName, TextField>];
 
 /** How many mistakes each tab holds. */
 export function errorCounts(errors: FieldErrors): Partial<Record<BrandTab, number>> {
   const counts: Partial<Record<BrandTab, number>> = {};
   for (const [field, code] of Object.entries(errors)) {
     if (code === undefined) continue;
-    const tab = TAB_OF_FIELD[field as FieldName];
+    const tab = tabOfField(field as FieldName);
     counts[tab] = (counts[tab] ?? 0) + 1;
   }
   return counts;
@@ -69,14 +86,18 @@ export function dirtyTabs(form: BrandFormState, saved: BrandFormState): Readonly
   const tabs = new Set<BrandTab>();
   if (form.name !== saved.name || form.slug !== saved.slug) tabs.add('details');
   if (form.originCountry !== saved.originCountry) tabs.add('details');
-  if (form.summary !== saved.summary) tabs.add('translations');
+  if (form.summary !== saved.summary || changedLocales(form, saved).length > 0) {
+    tabs.add('translations');
+  }
   if (
     !samePicture(form.logo, saved.logo) ||
     !samePicture(form.header, saved.header) ||
-    form.logoAlt !== saved.logoAlt
+    form.logoAlt !== saved.logoAlt ||
+    !sameFocus(form, saved)
   ) {
     tabs.add('logo');
   }
+  if (!sameSeo(form, saved)) tabs.add('seo');
   if (form.aliases.join('\n') !== saved.aliases.join('\n')) tabs.add('spellings');
   return tabs;
 }
@@ -86,18 +107,22 @@ export function dirtyTabs(form: BrandFormState, saved: BrandFormState): Readonly
  * there that gets the focus (a CSS selector inside the tab).
  */
 export interface ReadyItem {
-  readonly id: 'logo' | 'header' | 'description';
+  readonly id: 'logo' | 'header' | 'description' | 'translations' | 'search';
   readonly done: boolean;
   readonly tab: BrandTab;
   readonly field: string;
+  /** The field is in the editor of the source text, which opens first. */
+  readonly inSourceEditor?: true;
 }
 
 /**
- * What the brand's page on the site has. The search text is not counted: it is always the automatic
- * text today (the brand's own search fields come with a later part of this upgrade), so the side
- * column shows it as a plain line.
+ * What the brand's page on the site has. The translations are left out while the languages are not
+ * known, or when the Market writes texts in no other language.
  */
-export function readyItems(form: BrandFormState): readonly ReadyItem[] {
+export function readyItems(
+  form: BrandFormState,
+  translations: BrandTranslationCounts | null,
+): readonly ReadyItem[] {
   return [
     { id: 'logo', done: form.logo !== null, tab: 'logo', field: '[data-ready="logo"]' },
     { id: 'header', done: form.header !== null, tab: 'logo', field: '[data-ready="header"]' },
@@ -106,6 +131,23 @@ export function readyItems(form: BrandFormState): readonly ReadyItem[] {
       done: form.summary.trim() !== '',
       tab: 'translations',
       field: 'textarea[name="summary"]',
+      inSourceEditor: true,
+    },
+    ...(translations === null || translations.total === 0
+      ? []
+      : [
+          {
+            id: 'translations' as const,
+            done: translations.done === translations.total,
+            tab: 'translations' as const,
+            field: 'input[type="search"]',
+          },
+        ]),
+    {
+      id: 'search',
+      done: form.seoTitle.trim() !== '',
+      tab: 'seo',
+      field: 'input[name="seoTitle"]',
     },
   ];
 }

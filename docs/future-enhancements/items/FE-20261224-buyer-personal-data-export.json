@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-buyer-personal-data-export",
+  "area": "users",
+  "title": "Buyer personal data export (Download my data)",
+  "desc": "The buyer site had a Download my data button with nothing behind it; it was removed on 24 Dec 2026 and Settings names the support address for a copy instead. Build a real export: a request by the signed-in buyer, a job that collects the data of every module (profile, addresses, orders, reviews, consents, food preferences), and a private link that expires. Includes FE-20261219-food-preferences-data-export.",
+  "src": "Panel to site links PR 1, 2026-12-24 (docs/modules/legal/notes.md)",
+  "date": "2026-12-24",
+  "trig": "Before the pilot opens to the public, or at the first data access request from a buyer",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -5,6 +5,8 @@ import {
   parseTopicContent,
   suggestTopicSlug,
   TOPIC_SYNONYMS_MAX,
+  topicSearchChanged,
+  topicSearchWords,
   type TopicTerm,
 } from './topic';
 
@@ -202,5 +204,60 @@ describe('orderTerms', () => {
         term('en', 'name', 'm'),
       ]).map((t) => `${t.locale}:${t.text}`),
     ).toEqual(['ar:n', 'en:m', 'en:b', 'en:a']);
+  });
+});
+
+describe('topicSearchWords', () => {
+  const term = (locale: string, kind: TopicTerm['kind'], text: string) => ({ locale, kind, text });
+
+  it('puts every name before the synonyms, the asked language before the others', () => {
+    const topics = [
+      [
+        term('fa', 'name', 'کباب'),
+        term('en', 'name', 'BBQ'),
+        term('en', 'synonym', 'barbecue'),
+        term('fa', 'synonym', 'باربیکیو'),
+      ],
+      [term('en', 'name', 'Picnic'), term('en', 'synonym', 'outdoor')],
+    ];
+    expect(topicSearchWords(topics, 'en')).toEqual([
+      ...['BBQ', 'Picnic', 'barbecue', 'outdoor'],
+      ...['کباب', 'باربیکیو'],
+    ]);
+    expect(topicSearchWords(topics, 'fa').slice(0, 2)).toEqual(['کباب', 'باربیکیو']);
+    expect(topicSearchWords([], 'en')).toEqual([]);
+  });
+});
+
+describe('topicSearchChanged', () => {
+  const term = (kind: TopicTerm['kind'], text: string, locale = 'en'): TopicTerm => ({
+    locale,
+    kind,
+    text,
+    key: normaliseTopicTerm(text),
+  });
+  const before = {
+    status: 'active' as const,
+    terms: [term('name', 'BBQ'), term('synonym', 'grill'), term('synonym', 'barbecue')],
+  };
+
+  it('sees a changed word, language, kind or status, and not the order of the synonyms', () => {
+    const [name, grill, barbecue] = before.terms as [TopicTerm, TopicTerm, TopicTerm];
+    expect(topicSearchChanged(before, before)).toBe(false);
+    expect(topicSearchChanged(before, { ...before, terms: [name, barbecue, grill] })).toBe(false);
+    expect(topicSearchChanged(before, { ...before, status: 'archived' })).toBe(true);
+    expect(topicSearchChanged(before, { ...before, terms: [name, grill] })).toBe(true);
+    expect(
+      topicSearchChanged(before, {
+        ...before,
+        terms: [term('name', 'grill'), term('synonym', 'BBQ'), barbecue],
+      }),
+    ).toBe(true);
+    expect(
+      topicSearchChanged(before, {
+        ...before,
+        terms: [name, grill, { ...barbecue, locale: 'ar' }],
+      }),
+    ).toBe(true);
   });
 });

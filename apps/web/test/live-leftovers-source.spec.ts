@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as MapConfigModule from '../src/delivery/map-config.ts';
 
 // With the API on, the leftover reads answer no sample: a closed store is an unknown slug, the
-// account has no sample lists or email choices, and the Deliver to stub offers no made-up
+// account has no sample lists, and the Deliver to stub offers no made-up
 // addresses or suburbs. Without the API the preview keeps its samples.
 
 const world = vi.hoisted(() => ({ api: true, session: {} }));
@@ -48,15 +48,10 @@ describe('with the API on', () => {
     expect(await loadClosedStore('west-end-grocer')).toBeUndefined();
   });
 
-  it('gives the account no sample lists and no email choices', async () => {
+  it('gives the account no sample lists', async () => {
     const account = await loadAccount();
     expect(account.live).toBe(true);
     expect(account.lists).toEqual([]);
-    expect(account.emails).toEqual({
-      offers: false,
-      recommendations: false,
-      sellerMessages: false,
-    });
   });
 
   it('marks a buyer without a password only when the session says false', async () => {
@@ -73,7 +68,8 @@ describe('with the API on', () => {
     const locator = await loadDeliveryLocator();
     expect(locator.addresses).toEqual([]);
     expect(locator.suburbs).toEqual([]);
-    expect(locator.area.name).toBe('Greater Brisbane');
+    // The open areas could not be read here (no listed host): no name rather than the sample's.
+    expect(locator.area).toEqual({ name: null, boundary: [] });
   });
 });
 

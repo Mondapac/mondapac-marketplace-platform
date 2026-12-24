@@ -29,7 +29,7 @@ export interface RequestOfferReindexDependencies {
  * (`search.reindex-attributes`, every five minutes) to re-read every published Offer at its next
  * tick, for a change that touches too many Offers for one delivery or that catalog's stamp cannot
  * see (a culture's status, a certificate issuer derecognised, a certification type deactivated, a
- * category subtree above the direct-sync threshold). One write in one unit; it never reads the
+ * category subtree or a product tag above the direct-sync threshold). One write in one unit; it never reads the
  * Offers itself, so it never fails on size. Rule `system`. A failed write throws, so the delivery is
  * retried.
  */

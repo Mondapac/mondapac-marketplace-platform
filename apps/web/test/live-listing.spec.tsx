@@ -28,6 +28,7 @@ import type { ShelfCard } from '../src/storefront/types.ts';
 const MEAT = '0b5e1c3a-0000-4000-8000-000000000001';
 const reads = vi.hoisted(() => ({ paths: [] as string[], config: true }));
 
+vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
 vi.mock('../src/storefront/config.ts', () => ({
   storefrontApiConfig: () => (reads.config ? {} : null),
 }));

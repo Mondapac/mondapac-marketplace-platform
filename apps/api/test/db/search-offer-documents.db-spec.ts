@@ -464,6 +464,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
     storeDocuments: new PrismaStoreDocumentRepository(db.service),
     zeroResults: new PrismaZeroResultLog(db.service),
     categoryTree: { tree: () => Promise.resolve([]) },
+    categoryKeywords: { keywords: () => Promise.resolve(new Map()) },
     cultures: {
       visibleCodes: () => Promise.resolve(new Map()),
     },
@@ -1460,6 +1461,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
         categoryIds: [shelf],
         attributes: { searchText: '', facets: [], numbers: {} },
         variants: [],
+        topicWords: name === 'First tea' ? ['Picnic', 'افطار'] : [],
       });
       const feedFacts = new Map([
         [first, facts('First tea')],
@@ -1483,6 +1485,7 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
         storeDocuments: new PrismaStoreDocumentRepository(db.service),
         zeroResults: new PrismaZeroResultLog(db.service),
         categoryTree: { tree: () => Promise.resolve([]) },
+        categoryKeywords: { keywords: () => Promise.resolve(new Map()) },
         cultures: {
           visibleCodes: (_context, offerIds) =>
             Promise.resolve(
@@ -1545,6 +1548,9 @@ describe.each(TEST_MARKETS)('search read model in market %s (database)', (code) 
       });
       expect(await codesOf(first)).toEqual(['general', certified]);
       expect(await codesOf(second)).toEqual(['general']);
+      // A buyer finds the Offer by a name or synonym of its tag, in any language (panel-site links PR 7).
+      expect(names(await find('picnic'))).toEqual(['First tea']);
+      expect(names(await find('افطار'))).toEqual(['First tea']);
       // The diet facets are stored and found by the facet index (DA2 part 3), in this Market only.
       const withFacet = async (facet: string, on: MarketContext = market) =>
         (

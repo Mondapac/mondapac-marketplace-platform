@@ -1,10 +1,28 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { BrandState, BrandStatus } from '../../domain/brand';
+import type { BrandSpellings } from '../../domain/brand-similarity';
+
+/** Which languages a brand has a translation in, and the source text each was made from. */
+export interface BrandTextMark {
+  readonly locale: string;
+  readonly sourceFingerprint: string;
+}
+
+/** A stored translation of a brand's short description (brands upgrade PR 3.1). */
+export interface BrandTextRecord extends BrandTextMark {
+  readonly summary: string;
+  readonly updatedAt: Temporal.Instant;
+  readonly updatedBy: Id<'Account'>;
+}
 
 /** A brand with its aliases and the number of this Market's products that point at it. */
 export interface BrandDetailRecord {
   readonly brand: BrandState;
   readonly aliases: readonly string[];
+  /** The spellings an archive set aside for a Restore, A to Z (brands upgrade PR 2.3). */
+  readonly archivedAliases: readonly string[];
+  /** The translations of the short description, by language code. */
+  readonly texts: readonly BrandTextRecord[];
   /** Products of the request's Market with this brand, whatever their status. */
   readonly productCount: number;
 }
@@ -37,6 +55,8 @@ export interface BrandPageFilter {
   readonly onlyWithoutProducts: boolean;
   /** Only brands a seller proposed. */
   readonly onlyProposedBySellers: boolean;
+  /** Only brands with no short description in this language, the source language included. */
+  readonly missingLocale: string | null;
 }
 
 /** What the brand list shows beside a brand: counts in the request's Market, and its aliases. */
@@ -73,6 +93,8 @@ export interface MergeQueueRecord {
 /** An active brand as the public pages show it, with its live product count in the Market. */
 export interface PublicBrandRecord {
   readonly brand: BrandState;
+  /** Every stored translation, by language code; the caller decides which languages are public. */
+  readonly texts: readonly Pick<BrandTextRecord, 'locale' | 'summary'>[];
   readonly liveProductCount: number;
 }
 
@@ -93,6 +115,12 @@ export interface BrandReader {
     ids: readonly Id<'Brand'>[],
   ): Promise<ReadonlyMap<Id<'Brand'>, BrandRowStats>>;
 
+  /** The translations of these brands, without their text; a brand with none is absent. */
+  textMarks(
+    market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>>;
+
   /** The brands matching the filter, over all pages. */
   count(market: MarketContext, filter: BrandPageFilter): Promise<number>;
 
@@ -101,6 +129,12 @@ export interface BrandReader {
    * It returns every status, draft seller proposals included, so it must not back a seller-facing read.
    */
   byIds(market: MarketContext, ids: readonly Id<'Brand'>[]): Promise<readonly BrandState[]>;
+
+  /**
+   * The active brands with the spellings that resolve to them, at most `limit`, the oldest first:
+   * what a proposal is compared with (brands upgrade PR 4.1). One read however many proposals.
+   */
+  activeSpellings(market: MarketContext, limit: number): Promise<readonly BrandSpellings[]>;
 
   detail(market: MarketContext, id: Id<'Brand'>): Promise<BrandDetailRecord | null>;
 

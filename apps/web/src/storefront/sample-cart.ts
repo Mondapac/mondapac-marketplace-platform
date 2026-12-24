@@ -140,6 +140,7 @@ export const SAMPLE_CHECKOUT: CheckoutSource = {
         street: '12 Example Street',
         line2: null,
         suburb: 'Kedron',
+        region: 'QLD',
         postcode: '4031',
         phone: '0400 000 000',
         deliveryNotes: null,
@@ -152,6 +153,7 @@ export const SAMPLE_CHECKOUT: CheckoutSource = {
         street: 'Level 3, 100 Sample Road',
         line2: null,
         suburb: 'Brisbane City',
+        region: 'QLD',
         postcode: '4000',
         phone: '0400 000 000',
         deliveryNotes: null,
@@ -162,7 +164,6 @@ export const SAMPLE_CHECKOUT: CheckoutSource = {
   // Launch area (ServiceArea config): Greater Brisbane.
   serviceArea: {
     name: 'Greater Brisbane',
-    region: 'Queensland',
     regionCode: 'QLD',
     postcodes: [{ from: '4000', to: '4199' }],
     postcodeInput: 'numeric',

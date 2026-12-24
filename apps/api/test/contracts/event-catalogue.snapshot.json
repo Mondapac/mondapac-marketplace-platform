@@ -1499,6 +1499,32 @@
     }
   },
   {
+    "type": "catalog.brand-proposal-reopened.v1",
+    "aggregateType": "brand",
+    "fields": {
+      "brandId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "catalog.brand-merged.v1",
+    "aggregateType": "brand-merge-run",
+    "fields": {
+      "mergeId": "id",
+      "sourceBrandId": "id",
+      "targetBrandId": "id"
+    }
+  },
+  {
+    "type": "catalog.brand-merge-undone.v1",
+    "aggregateType": "brand-merge-run",
+    "fields": {
+      "mergeId": "id",
+      "sourceBrandId": "id",
+      "targetBrandId": "id"
+    }
+  },
+  {
     "type": "catalog.diet-review-decided.v1",
     "aggregateType": "diet-review",
     "fields": {
@@ -1561,6 +1587,11 @@
     "fields": {}
   },
   {
+    "type": "storefront.popup-texts-changed.v1",
+    "aggregateType": "popup",
+    "fields": {}
+  },
+  {
     "type": "storefront.slider-texts-changed.v1",
     "aggregateType": "slider",
     "fields": {}
@@ -1612,6 +1643,13 @@
     "aggregateType": "blocked-word-list",
     "fields": {
       "change": "enumOf(words-added|word-removed|seeded|words-moved|category-changed)"
+    }
+  },
+  {
+    "type": "catalog.topic-changed.v1",
+    "aggregateType": "topic",
+    "fields": {
+      "topicId": "id"
     }
   }
 ]

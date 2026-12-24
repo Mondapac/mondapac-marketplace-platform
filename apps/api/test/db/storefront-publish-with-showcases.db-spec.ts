@@ -68,6 +68,7 @@ describe.each(TEST_MARKETS)('page published with its showcases in market %s (dat
       slides: undefined as never,
       popups: undefined as never,
       targets: undefined as never,
+      areas: undefined as never,
       offers: undefined as never,
       terms: undefined as never,
       links: undefined as never,

@@ -1532,6 +1532,22 @@ describe('relay of the brands list', () => {
     expect(refused.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/brands?status=active');
   });
 
+  it('forwards the missing language of a brand text as a code, on the list and the export', async () => {
+    const read = async (query: string, to: readonly string[] = path) => {
+      const upstream = upstreamOk();
+      const url = `http://admin.localhost:3002/api/${to.join('/')}?${query}`;
+      const headers = { host: 'admin.localhost:3002' };
+      await relay(config, new Request(url, { method: 'GET', headers }), [...to], upstream);
+      return new URL(upstream.mock.calls[0]?.[0] as string).searchParams.get('missingLocale');
+    };
+    expect(await read('missingLocale=fa')).toBe('fa');
+    expect(await read('missingLocale=zh-Hant')).toBe('zh-Hant');
+    expect(await read('format=csv&missingLocale=fa', [...path, 'export'])).toBe('fa');
+    for (const bad of ['FA', 'f', 'fa%0A', 'fa,ar', '%2E%2E']) {
+      expect(await read(`missingLocale=${bad}`)).toBeNull();
+    }
+  });
+
   it('refuses an origin country that is not two capital letters, on the list and the export', async () => {
     for (const bad of ['nz', 'NZL', 'N', 'N%0A']) {
       const list = upstreamOk();
@@ -1555,14 +1571,14 @@ describe('relay of the brands list', () => {
     await relay(
       config,
       new Request(
-        'http://admin.localhost:3002/api/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal',
+        'http://admin.localhost:3002/api/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal&columns=similar',
         { method: 'GET', headers: { host: 'admin.localhost:3002' } },
       ),
       [...path, 'export'],
       ok,
     );
     expect(ok.mock.calls[0]?.[0]).toBe(
-      'http://api.test/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal',
+      'http://api.test/catalog/admin/brands/export?format=xlsx&status=draft&originCountry=NZ&q=Halal&columns=similar',
     );
   });
 });
@@ -2983,11 +2999,11 @@ describe('relay of the storefront popups', () => {
       ['storefront/admin/popups/counts', 'q=sale&kind=modal'],
       ['storefront/admin/popups/export', 'format=csv&view=live'],
       ['storefront/admin/popups/offers', 'q=eid&offer=first-order'],
+      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1&shape=popup'],
       [
         'storefront/admin/popups/calendar',
         'from=2026-12-19T14%3A00%3A00.000Z&to=2027-01-02T14%3A00%3A00.000Z',
       ],
-      ['storefront/admin/slide-images', 'before=0190a000-0000-7000-8000-0000000000a1'],
     ] as const) {
       const upstream = upstreamOk();
       const response = await relay(
@@ -3154,8 +3170,8 @@ describe('relay of the storefront mega menus', () => {
     expect((await read({ menuId: 'main' })).status).toBe(400);
   });
 
-  it('shows a library picture of this Market only, in the two small sizes the editors ask', async () => {
-    for (const size of ['desktop-small', 'mobile-small'] as const) {
+  it('shows a library picture of this Market only, in the sizes the editors ask', async () => {
+    for (const size of ['desktop-small', 'mobile-small', 'popup-small', 'popup'] as const) {
       // The address the slider editor builds after a reload, when nothing is just uploaded.
       const picture = pictureUrlOf(id, new Map(), 'AU', size).replace(/^\/api\//u, '');
       expect(await send('GET', picture)).toEqual({
@@ -3617,7 +3633,7 @@ describe('relay of the page editor', () => {
       expect(await send('DELETE', `${path}?${query}`)).toEqual({ status: 400, address: undefined });
   });
 
-  it('takes a whole layout, footer or claim term list over 16 KB, and nothing over 60 KB', async () => {
+  it('takes a whole layout, footer, brand page or claim term list over 16 KB, and nothing over 60 KB', async () => {
     const bodyOf = (kilobytes: number) => JSON.stringify({ a: 'x'.repeat(kilobytes * 1024) });
     for (const [method, path] of [
       ['PUT', `storefront/admin/pages/${id}/draft/layout`],
@@ -3627,6 +3643,7 @@ describe('relay of the page editor', () => {
       ['PUT', `storefront/admin/sliders/${id}/draft`],
       ['POST', 'storefront/admin/sliders'],
       ['POST', 'catalog/admin/claim-terms/impact-count'],
+      ['PUT', `catalog/admin/brands/${id}/page`],
     ] as const) {
       expect((await send(method, path, bodyOf(50))).status).toBe(200);
       expect(await send(method, path, bodyOf(60))).toEqual({ status: 413, address: undefined });
@@ -4035,9 +4052,17 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', `catalog/admin/brands/${id}/approve`],
     ['POST', `catalog/admin/brands/${id}/archive`],
     ['POST', `catalog/admin/brands/${id}/merge`],
+    ['POST', `catalog/admin/brands/${id}/restore`],
+    ['POST', `catalog/admin/brands/merges/${id}/undo`],
+    ['GET', 'catalog/admin/brands/archive-impact'],
+    ['GET', `catalog/admin/brands/${id}/merge-impact`],
+    ['GET', `catalog/admin/brands/${id}/merges`],
+    ['GET', `catalog/admin/brands/${id}/similar`],
     ['POST', 'catalog/admin/brands/merge-queue/dismiss'],
     ['POST', 'catalog/admin/brands/images'],
     ['PUT', `catalog/admin/brands/${id}/aliases`],
+    ['PUT', `catalog/admin/brands/${id}/page`],
+    ['GET', 'catalog/admin/brands/languages'],
     ['GET', `catalog/admin/brands/images/${id}/l256`],
     ['GET', `catalog/admin/brands/images/${id}/h800`],
     ['GET', 'catalog/admin/categories'],
@@ -4153,6 +4178,9 @@ describe('relay of the wallet and step-up routes', () => {
     ['PUT', 'catalog/admin/brands/not-a-uuid'],
     ['POST', 'catalog/admin/brands/not-a-uuid/approve'],
     ['POST', `catalog/admin/brands/${id}/delete`],
+    ['GET', `catalog/admin/brands/${id}/restore`],
+    ['POST', 'catalog/admin/brands/merges/not-a-uuid/undo'],
+    ['DELETE', `catalog/admin/brands/merges/${id}/undo`],
     ['POST', 'catalog/admin/brands/merge-queue'],
     ['GET', 'catalog/admin/brands/merge-queue/dismiss'],
     ['PUT', `catalog/admin/categories/${id}`],
@@ -5106,6 +5134,34 @@ describe('relay of the product list', () => {
       upstream,
     );
     expect(upstream.mock.calls[1]?.[0]).toBe('http://api.test/catalog/admin/products');
+  });
+
+  it('forwards the brandless filters of the list and its export, in any script', async () => {
+    const upstream = upstreamOk();
+    const key = encodeURIComponent('نستله');
+    for (const [target, segments] of [
+      ['catalog/admin/products', path],
+      ['catalog/admin/products/export', [...path, 'export']],
+    ] as const) {
+      upstream.mockClear();
+      await relay(
+        config,
+        get(`${target}?brandState=unlinked&brandTextKey=${key}`),
+        [...segments],
+        upstream,
+      );
+      expect(upstream.mock.calls[0]?.[0]).toBe(
+        `http://api.test/${target}?brandState=unlinked&brandTextKey=${key}`,
+      );
+    }
+    upstream.mockClear();
+    await relay(
+      config,
+      get('catalog/admin/products?brandState=some&brandTextKey=a%20b'),
+      path,
+      upstream,
+    );
+    expect(upstream.mock.calls[0]?.[0]).toBe('http://api.test/catalog/admin/products');
   });
 
   it('relays the public category tree and the thumbnail of one product photo, GET only', async () => {
@@ -7313,6 +7369,35 @@ describe('relay of the brand history', () => {
     expect(upstream.mock.calls[0]?.[0]).toBe(`${base}?after=${ROW}&limit=21`);
     await relay(config, get('?limit=51&after=7'), path, upstream);
     expect(upstream.mock.calls[1]?.[0]).toBe(base);
+  });
+});
+
+describe('relay of the brand merge and archive previews (brands upgrade 2.5)', () => {
+  const BRAND = '0190a000-0000-7000-8000-0000000000c1';
+  const ids = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) => `0190a000-0000-7000-8000-${String(i).padStart(12, '0')}`,
+    );
+  const cases = [
+    [`catalog/admin/brands/${BRAND}/merge-impact`, 'sourceBrandIds'],
+    ['catalog/admin/brands/archive-impact', 'brandIds'],
+  ] as const;
+
+  it.each(cases)('%s forwards up to 50 brand ids and nothing else', async (path, key) => {
+    const ask = async (query: string) => {
+      const upstream = upstreamOk();
+      const request = new Request(`http://admin.localhost:3002/api/${path}?${query}`, {
+        method: 'GET',
+        headers: { host: 'admin.localhost:3002' },
+      });
+      await relay(config, request, path.split('/'), upstream);
+      return Object.fromEntries(new URL(upstream.mock.calls[0]?.[0] as string).searchParams);
+    };
+    const full = ids(50).join(',');
+    expect(await ask(`${key}=${full}&x=1`)).toEqual({ [key]: full });
+    expect(await ask(`${key}=${ids(51).join(',')}`)).toEqual({});
+    expect(await ask(`${key}=nope`)).toEqual({});
   });
 });
 

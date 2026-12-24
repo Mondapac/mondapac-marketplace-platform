@@ -70,6 +70,24 @@ describe('home page', () => {
     ).toBeTruthy();
   });
 
+  it("shows a store's own logo in the sellers row, and its initials without one or when it fails", () => {
+    const logoImage = { src: '/s/kedron/images/1/small', width: 128, height: 128 };
+    const sellers = [
+      { id: 'kedron', name: 'Kedron Grocer', initials: 'KG', logoImage },
+      { id: 'zillmere', name: 'Zillmere Deli', initials: 'ZD' },
+    ];
+    renderStore({ ...SAMPLE_CONTENT, sellers: sellers as never });
+    const tile = (name: RegExp) => screen.getByRole('link', { name });
+    const img = tile(/Kedron Grocer/).querySelector('img')!;
+    expect(img.getAttribute('src')).toBe(logoImage.src);
+    expect(img.getAttribute('alt')).toBe('');
+    expect(tile(/Zillmere Deli/).querySelector('img')).toBeNull();
+    expect(tile(/Zillmere Deli/).textContent).toContain('ZD');
+    fireEvent.error(img);
+    expect(tile(/Kedron Grocer/).querySelector('img')).toBeNull();
+    expect(tile(/Kedron Grocer/).textContent).toContain('KG');
+  });
+
   it('keeps the text size control out of the footer (it lives in the account settings)', () => {
     renderStore();
     const footer = screen.getByRole('contentinfo');

@@ -94,7 +94,10 @@ export interface PaidSellerOrder {
   readonly sellerOrderId: Id<'SellerOrder'>;
   readonly sellerId: Id<'Seller'>;
   readonly currency: string;
-  /** The seller's flat delivery fee on this seller order (it is the seller's money). */
+  /**
+   * The delivery fee on this seller order that is the seller's money. 0 when the platform's
+   * carrier delivers: the platform pays the carrier, so the fee is never the seller's.
+   */
   readonly shipping: bigint;
   readonly paidAt: Temporal.Instant;
   readonly lines: readonly PaidLine[];
@@ -181,6 +184,12 @@ export interface RefundedShipping {
    * `refundedAfter` runs up to. The ledger's `shipping` row is reversed in this proportion.
    */
   readonly charge: bigint;
+  /**
+   * Whether the platform's carrier delivers the seller order (it has a frozen delivery quote).
+   * Such an order has no `shipping` row and nothing of its fee is reversed, except an order paid
+   * before this rule: its row is there, and is reversed like any other.
+   */
+  readonly platformDelivered: boolean;
 }
 
 /**

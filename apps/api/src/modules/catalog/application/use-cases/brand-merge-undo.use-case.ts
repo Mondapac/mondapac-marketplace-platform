@@ -4,10 +4,15 @@ import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_BRAND_EDIT } from '../../contracts/permissions';
 import { BrandMergeUndoneAudit } from '../../domain/audit';
+import { BrandMergeUndone } from '../../domain/events';
 import type { BrandRefusal } from '../../domain/brand';
+import { publishProposalReopened } from '../brands/brand-proposal-decision';
+import { takenSpelling } from '../brands/brand-spellings';
+import type { SimilarBrand } from './brand-create.use-case';
 import { adminAccountOf, closedInput, viewOf, type BrandView } from '../brands/brand-views';
 import type { BrandMergeStore } from '../ports/brand-merge.store';
 import type { BrandRepository } from '../ports/brand.repository';
@@ -39,7 +44,17 @@ export type BrandMergeUndoFailure =
       readonly code: 'brand-merge.later-merge-first';
       readonly later: { readonly mergeId: string; readonly brandId: string };
     }
+  /**
+   * Another brand took the source's name since (an admin removed it from the target's spellings, or
+   * the target was archived, which frees them), or one of its spellings after such an archive.
+   */
+  | {
+      readonly code: 'brand.alias-taken';
+      readonly alias: string;
+      readonly brands: readonly SimilarBrand[];
+    }
   | { readonly code: 'conflict.stale' }
+  | { readonly code: 'conflict.retry' }
   | BrandRefusal;
 
 export interface BrandMergeUndoDependencies {
@@ -48,6 +63,7 @@ export interface BrandMergeUndoDependencies {
   readonly merges: BrandMergeStore;
   readonly clock: Clock;
   readonly audit: AuditWriter;
+  readonly outbox: OutboxWriter;
 }
 
 const KEYS = ['mergeId'] as const;
@@ -61,6 +77,7 @@ const UNDO_TIMEOUT_MS = 30_000;
  *   since with another text stays, and is counted as kept); products a proposal merge linked lose
  *   the brand again;
  * - this Market's run is marked undone; a held seller notice is cancelled;
+ *   `catalog.brand-merge-undone.v1` tells the site's content to return to the source (PR 2.2);
  * - when no other Market's run is left open, the shared brands are put back: the source returns to
  *   its prior status (a proposal to draft, a live brand to active), its own spellings go back to it,
  *   the spelling made of its name leaves the target, and the Duplicates rows the merge resolved
@@ -68,6 +85,12 @@ const UNDO_TIMEOUT_MS = 30_000;
  *   `merged_into_id`.
  * Refused when the target was merged into another brand since (`brand-merge.later-merge-first`,
  * with that merge), when the 30 days ended, or when the source no longer stands on this merge.
+ * Also refused while a third brand has the source's name (`brand.alias-taken`), so an Undo never
+ * leaves two live brands with one name. When the target was archived since (not merged), its
+ * set-aside spellings give back the source's own, unless another brand took one meanwhile (the same
+ * refusal); its products had already lost the brand, so they stay without one and count as kept.
+ * A proposal that goes back to draft after its seller was told of the merge publishes
+ * `catalog.brand-proposal-reopened.v1` (brands upgrade PR 2.3).
  * An audit row on both brands. Rule: the key `catalog.brand.edit` and the admin population.
  */
 export class BrandMergeUndo extends UseCase<
@@ -175,6 +198,18 @@ export class BrandMergeUndo extends UseCase<
             },
             run.version,
           );
+          await this.deps.outbox.append(context, [
+            BrandMergeUndone.record({
+              aggregateId: run.id,
+              aggregateVersion: run.version + 1,
+              occurredAt: now,
+              payload: {
+                mergeId,
+                sourceBrandId: merge.sourceBrandId,
+                targetBrandId: merge.targetBrandId,
+              },
+            }),
+          ]);
 
           const openRuns = Math.max(0, merge.openRuns - 1);
           const last = openRuns === 0;
@@ -186,6 +221,15 @@ export class BrandMergeUndo extends UseCase<
               now,
             });
             if (!back.ok) return err(back.error);
+            const freed = target.state.status === 'archived';
+            const taken = await takenSpelling(
+              brands,
+              market,
+              back.value.state,
+              freed ? merge.sourceAliases : [],
+              merge.targetBrandId,
+            );
+            if (taken !== null) return err(taken);
             await brands.save(market, back.value);
             sourceAfter = back.value.state;
             await merges.returnAliases(market, {
@@ -195,6 +239,20 @@ export class BrandMergeUndo extends UseCase<
             });
             if (merge.nameAlias !== null) {
               await brands.removeAliases(market, merge.targetBrandId, [merge.nameAlias]);
+            }
+            if (freed) {
+              const { taken } = await brands.takeAsideAliases(market, {
+                from: merge.targetBrandId,
+                to: merge.sourceBrandId,
+                only: merge.sourceAliases,
+              });
+              if (taken > 0) return err({ code: 'conflict.retry' } as const);
+              if (merge.nameAlias !== null) {
+                await brands.dropAsideAliases(market, merge.targetBrandId, [merge.nameAlias]);
+              }
+            }
+            if (run.noticeState === 'sent') {
+              await publishProposalReopened(this.deps.outbox, context, sourceAfter);
             }
             await merges.reopenCandidates(market, merge.resolvedCandidates);
           }

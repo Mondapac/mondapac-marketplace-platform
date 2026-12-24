@@ -5,12 +5,14 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { ImageCrop } from '../../categories/image-prepare.ts';
 import {
+  CROP_SHAPES,
   croppedSize,
+  isPhoneShape,
   largestFrame,
   MIN_FRAME_SCALE,
-  MIN_SENT_WIDTH,
   movedCrop,
   scaledCrop,
+  tooSmallToSend,
   type CropShape,
 } from './slide-crop.ts';
 
@@ -26,7 +28,7 @@ type Loaded =
 
 /**
  * Choose the part of a picture to send (slider PR 2.2). The frame has the shape the library stores
- * (wide 8:3, or tall 4:5 for a phone picture) and starts as large as the picture allows, in its
+ * (wide 8:3, tall 4:5 for a phone picture, square to 4:3 for a whole popup) and starts as large as the picture allows, in its
  * middle: what the library did by itself before. It is moved by dragging or by the arrow keys and
  * made smaller with Frame size. A part narrower than the library takes cannot be used.
  */
@@ -83,7 +85,8 @@ export function CropDialog({
   const ready = loaded.kind === 'ready' ? loaded.bitmap : null;
   const size =
     ready === null || crop === null ? null : croppedSize(crop, ready.width, ready.height);
-  const tooSmall = size !== null && size.width < MIN_SENT_WIDTH;
+  const tooSmall = size !== null && tooSmallToSend(size, shape);
+  const min = CROP_SHAPES[shape].minWidth;
   // A picture whose largest frame is already too narrow: no frame size helps.
   const largestWidth =
     ready === null ? 0 : largestFrame(ready.width, ready.height, shape).width * ready.width;
@@ -120,7 +123,7 @@ export function CropDialog({
   return (
     <Dialog
       open
-      title={shape === 'tall' ? t('title-phone') : t('title')}
+      title={isPhoneShape(shape) ? t('title-phone') : t('title')}
       onClose={onCancel}
       actions={
         <>
@@ -145,7 +148,7 @@ export function CropDialog({
         ) : (
           <>
             <p className="m-0 text-sm text-fg-muted">
-              {shape === 'tall' ? t('help-phone') : t('help')}
+              {t(isPhoneShape(shape) ? 'help-phone' : shape === 'popup' ? 'help-popup' : 'help')}
             </p>
             {/* The picture is never mirrored: left is the picture's left in every language. */}
             <div
@@ -227,9 +230,9 @@ export function CropDialog({
             </label>
             {size === null ? null : tooSmall ? (
               <p role="alert" className="m-0 text-sm text-critical-fg">
-                {largestWidth < MIN_SENT_WIDTH
-                  ? t('too-small-picture', { width: Math.round(largestWidth), min: MIN_SENT_WIDTH })
-                  : t('too-small', { width: size.width, min: MIN_SENT_WIDTH })}
+                {largestWidth < min
+                  ? t('too-small-picture', { width: Math.round(largestWidth), min })
+                  : t('too-small', { width: size.width, min })}
               </p>
             ) : (
               <p className="m-0 text-sm text-fg-muted" aria-live="polite">

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-buyer-email-choices-per-kind",
+  "area": "users",
+  "title": "Buyer email choices per kind (recommendations, seller messages)",
+  "desc": "The buyer's Settings has one marketing switch, because the API holds one marketing consent. A choice per kind (offers, cart reminders, review invitations, recommendations, seller messages) needs a consent per kind in legal, a check per kind in sendMarketingMail and a switch each on the site.",
+  "src": "Panel to site links PR 1, 2026-12-24 (docs/modules/legal/notes.md)",
+  "date": "2026-12-24",
+  "trig": "When a second kind of marketing mail starts, or buyers unsubscribe from all mail to stop one kind",
+  "prio": "پایین",
+  "status": "موکول"
+}

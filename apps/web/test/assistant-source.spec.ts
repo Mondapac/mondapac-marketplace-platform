@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Config from '../src/storefront/config.ts';
+import type * as Tree from '../src/storefront/category-tree.ts';
 import { loadAssistant } from '../src/storefront/source.ts';
 
 // loadAssistant: what the server render knows of the buyer assistant, and when it is off.
@@ -9,6 +10,7 @@ const state = vi.hoisted(() => {
     config: unknown;
     host: unknown;
     email: unknown;
+    contact: unknown;
     cookies: string[];
     sessionReads: number;
     session: unknown;
@@ -16,6 +18,7 @@ const state = vi.hoisted(() => {
     config: null,
     host: undefined,
     email: 'help@example.test',
+    contact: { kind: 'failed', status: 503 },
     cookies: [],
     sessionReads: 0,
     session: { kind: 'ok', body: { csrfToken: 'csrf-1' } },
@@ -36,6 +39,11 @@ vi.mock('../src/storefront/config.ts', async (original) => ({
   storefrontApiConfig: () => state.config,
   storefrontHostFor: () => state.host,
 }));
+vi.mock('../src/storefront/category-tree.ts', async (original) => ({
+  ...(await original<typeof Tree>()),
+  readOnce: (path: string) =>
+    Promise.resolve(path === 'notifications/support-contact' ? state.contact : { kind: 'off' }),
+}));
 vi.mock('../src/storefront/session.ts', () => ({
   sessionGet: () => {
     state.sessionReads += 1;
@@ -47,6 +55,7 @@ beforeEach(() => {
   state.config = { marketId: 'AU' };
   state.host = { marketId: 'AU' };
   state.email = 'help@example.test';
+  state.contact = { kind: 'failed', status: 503 };
   state.cookies = [];
   state.sessionReads = 0;
   state.session = { kind: 'ok', body: { csrfToken: 'csrf-1' } };
@@ -77,6 +86,15 @@ describe('loadAssistant', () => {
       csrfToken: null,
     });
     expect(state.sessionReads).toBe(0);
+  });
+
+  it("hands over to the admin's support address, else to the built-in one", async () => {
+    state.contact = { kind: 'ok', body: { email: 'panel@shop.example' } };
+    expect((await loadAssistant())?.supportEmail).toBe('panel@shop.example');
+    for (const body of [{ email: null }, { email: 'not an email' }, {}, null]) {
+      state.contact = { kind: 'ok', body };
+      expect((await loadAssistant())?.supportEmail).toBe('help@example.test');
+    }
   });
 
   it('reads the session only when the session cookie exists', async () => {

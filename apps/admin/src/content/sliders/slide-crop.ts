@@ -3,15 +3,34 @@ import type { PictureFocus } from './slider-types.ts';
 
 // The part of a picture an admin keeps before it is sent, and the point that stays in view (slider
 // PR 2.2). The library stores a slide picture as a wide 8:3 one (and a phone picture as a tall 4:5
-// one), cut from the centre of what it gets: the frame here has that shape, so what the admin sees
-// is what is stored. Pure.
+// one), cut from the centre of what it gets, and the picture of a picture-only popup as it is,
+// between a square and 4:3: the frame here has that shape, so what the admin sees is what is
+// stored. Pure.
 
-/** Width by height of each stored shape (`sharp-slide-image-processor.ts` in the API). */
-export const CROP_SHAPES = { wide: 8 / 3, tall: 4 / 5 } as const;
+interface ShapeRule {
+  /** Width by height: a picture between the two keeps its own shape. */
+  readonly least: number;
+  readonly most: number;
+  /** The library refuses a smaller part, in pixels (`sharp-slide-image-processor.ts` in the API). */
+  readonly minWidth: number;
+  readonly minHeight?: number;
+}
+
+/**
+ * Each stored shape. `tall` is a slide's phone picture, sent as the wide sizes too; `popup` and
+ * `popup-phone` are the two pictures of a picture-only popup, each sent by itself.
+ */
+export const CROP_SHAPES = {
+  wide: { least: 8 / 3, most: 8 / 3, minWidth: 960 },
+  tall: { least: 4 / 5, most: 4 / 5, minWidth: 960 },
+  popup: { least: 1, most: 4 / 3, minWidth: 800 },
+  'popup-phone': { least: 4 / 5, most: 4 / 5, minWidth: 640, minHeight: 800 },
+} as const satisfies Record<string, ShapeRule>;
 export type CropShape = keyof typeof CROP_SHAPES;
+/** Whether the shape is a phone's, which the window and its help say. */
+export const isPhoneShape = (shape: CropShape): boolean =>
+  shape === 'tall' || shape === 'popup-phone';
 
-/** The library refuses a picture narrower than this, a phone picture too (it is sent as both). */
-export const MIN_SENT_WIDTH = 960;
 /** The smallest frame, as a part of the largest one. */
 export const MIN_FRAME_SCALE = 0.3;
 
@@ -25,7 +44,8 @@ export function largestFrame(
   shape: CropShape,
 ): { readonly width: number; readonly height: number } {
   const own = width / height;
-  const ratio = CROP_SHAPES[shape];
+  const { least, most } = CROP_SHAPES[shape];
+  const ratio = clamp(own, least, most);
   return own > ratio ? { width: ratio / own, height: 1 } : { width: 1, height: own / ratio };
 }
 
@@ -67,6 +87,15 @@ export const croppedSize = (
   width: Math.round(crop.width * width),
   height: Math.round(crop.height * height),
 });
+
+/** Whether the library would refuse a part of this size. */
+export function tooSmallToSend(
+  size: { readonly width: number; readonly height: number },
+  shape: CropShape,
+): boolean {
+  const { minWidth, minHeight = 0 }: ShapeRule = CROP_SHAPES[shape];
+  return size.width < minWidth || size.height < minHeight;
+}
 
 /** A point in whole percent inside the picture. */
 export const focusAt = (x: number, y: number): PictureFocus => ({

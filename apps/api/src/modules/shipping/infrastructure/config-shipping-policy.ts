@@ -1,8 +1,13 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { normalisePostcode } from '../../../platform/market-config/postcode-entry';
 import { regionOfPostcode } from '../../../platform/market-config/postcode-regions';
 import type { ServiceAreaReader } from '../../../platform/market-config/service-area-reader';
-import type { DeliveryAreaOutlines, ShippingPolicy } from '../application/ports/shipping-policy';
+import type {
+  DeliveryAnswer,
+  DeliveryAreaOutlines,
+  ShippingPolicy,
+} from '../application/ports/shipping-policy';
 
 /**
  * The Market's settings for shipping: delivery prices are in the Market's default currency, the
@@ -24,11 +29,16 @@ export class ConfigShippingPolicy implements ShippingPolicy {
   }
 
   async deliversTo(market: MarketContext, postcode: string): Promise<boolean> {
+    return ((await this.deliveryAnswer(market, postcode))?.area ?? null) !== null;
+  }
+
+  async deliveryAnswer(market: MarketContext, postcode: string): Promise<DeliveryAnswer | null> {
     try {
       const areas = await this.areas.directoryOf(market);
-      return areas.areaFor(market.marketId, postcode)?.deliveryEnabled === true;
+      const area = areas.areaFor(market.marketId, postcode);
+      return { area: area?.deliveryEnabled === true ? area.code : null };
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -53,6 +63,10 @@ export class ConfigShippingPolicy implements ShippingPolicy {
   }
 
   regionOfPostcode(market: MarketContext, postcode: string): string | null {
-    return regionOfPostcode(this.markets.get(market.marketId).shipping?.postcodeRegions, postcode);
+    // The table holds postcodes in capitals without spaces, as an area's postcodes are compared.
+    return regionOfPostcode(
+      this.markets.get(market.marketId).shipping?.postcodeRegions,
+      normalisePostcode(postcode),
+    );
   }
 }

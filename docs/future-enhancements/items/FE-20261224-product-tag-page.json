@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-product-tag-page",
+  "area": "storefront",
+  "title": "Public page of a product tag (/t/<slug>)",
+  "desc": "A product tag has a fixed address and an intro in the admin panel, but the buyer site has no page for it: buyers only find products by the tag's names and synonyms in search. The page would list the live products of an active tag with its name and intro in the buyer's language, link the tags of a product to it, and be indexed only with an intro and enough products. It needs its own design first; the help texts of the tag form then change back.",
+  "src": "docs/modules/search/search.md (panel-site links PR 7)",
+  "date": "2026-12-24",
+  "trig": "The owner approves a design for tag pages, or tags are used on enough products to browse by",
+  "prio": "متوسط",
+  "status": "موکول"
+}

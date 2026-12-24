@@ -43,13 +43,15 @@ export async function buildTileShowcase(
     readonly content: 'brand' | 'category';
     readonly config: ShowcaseConfig;
     readonly items: ShowcaseItems;
+    /** The buyer's language for category names; absent or null: the Market's default. */
+    readonly language?: string | null;
   },
 ): Promise<BuiltTileShowcase | null> {
   const { config } = showcase;
   const tiles =
     showcase.content === 'brand'
       ? await brandTiles(deps, context, config, showcase.items)
-      : await categoryTiles(deps, context, config, showcase.items);
+      : await categoryTiles(deps, context, config, showcase.items, showcase.language ?? null);
   if (tiles === null) return null;
   const cut = tiles.slice(0, config.limit);
   return cut.length < config.minimum ? { from: 'none', tiles: [] } : { from: 'source', tiles: cut };
@@ -99,8 +101,9 @@ async function categoryTiles(
   context: CallContext,
   config: ShowcaseConfig,
   items: ShowcaseItems,
+  language: string | null,
 ): Promise<ShowcaseTile[] | null> {
-  const tree = await deps.tiles.categories(context);
+  const tree = await deps.tiles.categories(context, language);
   if (tree === null) return null;
   const live = new Map(
     tree.filter((category) => category.hasLiveProducts).map((category) => [category.id, category]),

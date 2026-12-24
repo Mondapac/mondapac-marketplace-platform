@@ -2,7 +2,7 @@
   "id": "FE-20261223-popup-button-pages-key",
   "area": "admin",
   "title": "فهرست صفحه‌های دکمهٔ popup با کلید خود popup",
-  "desc": "انتخابگر «Button opens» فهرست صفحه‌ها را از storefront/admin/link-pages می‌خواند که کلید storefront.mega-menu.edit می‌خواهد؛ نقش سفارشی فقط با کلید ویرایش popup باید نشانی را تایپ کند. مثل site-menus یک مسیر با کلید storefront.popup.edit لازم است. از PR 4.1 انتخابگر «Landing pages» در بخش Where هم همین مسیر را می‌خواند و انتخابگر «Stores» کلید فهرست فروشندگان را می‌خواهد؛ آنجا راه تایپ نیست.",
+  "desc": "انتخابگر «Button opens» فهرست صفحه‌ها را از storefront/admin/link-pages می‌خواند که کلید storefront.mega-menu.edit می‌خواهد؛ نقش سفارشی فقط با کلید ویرایش popup باید نشانی را تایپ کند. مثل site-menus یک مسیر با کلید storefront.popup.edit لازم است. از PR 4.1 انتخابگر «Landing pages» در بخش Where هم همین مسیر را می‌خواند و انتخابگر «Stores» کلید فهرست فروشندگان را می‌خواهد؛ از PR 4.2 انتخابگر «Delivery areas» هم کلید sellers.seller.view می‌خواهد؛ آنجا راه تایپ نیست.",
   "src": "docs/modules/storefront/storefront.md (Popup upgrade PR 3.2)",
   "date": "2026-12-23",
   "trig": "وقتی نقش سفارشی فقط برای popup ساخته شود",

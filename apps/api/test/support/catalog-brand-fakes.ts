@@ -8,6 +8,8 @@ import type {
   BrandPageQuery,
   BrandReader,
   BrandRowStats,
+  BrandTextMark,
+  BrandTextRecord,
   MergeQueueRecord,
   PublicBrandRecord,
 } from '../../src/modules/catalog/application/ports/brand.reader';
@@ -17,6 +19,7 @@ import type {
   NewBrandImage,
   StoredBrandRendition,
 } from '../../src/modules/catalog/application/ports/brand-image.store';
+import type { BrandSpellings } from '../../src/modules/catalog/domain/brand-similarity';
 import type { BrandRepository } from '../../src/modules/catalog/application/ports/brand.repository';
 import type {
   BrandMergeRecord,
@@ -67,6 +70,10 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
   readonly liveProducts = new Map<string, Id<'Product'>[]>();
   /** `${marketId}:${lower(spelling)}` -> published products with no brand and that brand text. */
   readonly unbranded = new Map<string, number>();
+  /** brand id -> the spellings an archive set aside (brands upgrade PR 2.3). */
+  readonly aside = new Map<string, string[]>();
+  /** brand id -> its translations by language (brands upgrade PR 3.1). */
+  readonly texts = new Map<string, Map<string, BrandTextRecord>>();
 
   seed(state: BrandState): void {
     this.brands.set(state.id, state);
@@ -88,6 +95,8 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     this.liveCounts.clear();
     this.liveProducts.clear();
     this.unbranded.clear();
+    this.aside.clear();
+    this.texts.clear();
   }
 
   // --- BrandRepository
@@ -165,6 +174,47 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
 
   aliasesOf(_market: MarketContext, brandId: Id<'Brand'>): Promise<readonly string[]> {
     return Promise.resolve(this.#aliasesOf(brandId));
+  }
+
+  textsOf(_market: MarketContext, brandId: Id<'Brand'>): Promise<readonly BrandTextRecord[]> {
+    return Promise.resolve(this.#textsOf(brandId));
+  }
+
+  saveText(_market: MarketContext, brandId: Id<'Brand'>, text: BrandTextRecord): Promise<void> {
+    const own = this.texts.get(brandId) ?? new Map<string, BrandTextRecord>();
+    this.texts.set(brandId, own.set(text.locale, text));
+    return Promise.resolve();
+  }
+
+  /** A stored translation, made from an older source text unless a fingerprint is given. */
+  seedText(brandId: string, locale: string, summary: string, sourceFingerprint = 'older'): void {
+    const at = Temporal.Instant.from('2026-12-24T00:00:00Z');
+    const own = this.texts.get(brandId) ?? new Map<string, BrandTextRecord>();
+    const updatedBy = '01990000-0000-7000-8000-0000000000a1' as Id<'Account'>;
+    own.set(locale, { locale, summary, sourceFingerprint, updatedAt: at, updatedBy });
+    this.texts.set(brandId, own);
+  }
+
+  removeTexts(
+    _market: MarketContext,
+    brandId: Id<'Brand'>,
+    locales: readonly string[],
+  ): Promise<void> {
+    for (const locale of locales) this.texts.get(brandId)?.delete(locale);
+    return Promise.resolve();
+  }
+
+  textMarks(
+    _market: MarketContext,
+    ids: readonly Id<'Brand'>[],
+  ): Promise<ReadonlyMap<Id<'Brand'>, readonly BrandTextMark[]>> {
+    return Promise.resolve(new Map(ids.map((id) => [id, this.#textsOf(id)])));
+  }
+
+  #textsOf(brandId: string): BrandTextRecord[] {
+    return [...(this.texts.get(brandId)?.values() ?? [])].sort((a, b) =>
+      a.locale < b.locale ? -1 : 1,
+    );
   }
 
   openProposalCount(_market: MarketContext, sellerId: Id<'Seller'>): Promise<number> {
@@ -248,6 +298,95 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     return Promise.resolve({ linked, more, ids });
   }
 
+  setAliasesAside(_market: MarketContext, brandId: Id<'Brand'>): Promise<number> {
+    const own = this.#aliasesOf(brandId);
+    for (const alias of own) {
+      this.aliases.delete(alias.toLowerCase());
+      this.spellings.delete(alias.toLowerCase());
+    }
+    if (own.length > 0) this.aside.set(brandId, own);
+    return Promise.resolve(own.length);
+  }
+
+  asideAliasesOf(_market: MarketContext, brandId: Id<'Brand'>): Promise<readonly string[]> {
+    return Promise.resolve([...(this.aside.get(brandId) ?? [])].sort());
+  }
+
+  takeAsideAliases(
+    _market: MarketContext,
+    input: {
+      readonly from: Id<'Brand'>;
+      readonly to: Id<'Brand'>;
+      readonly only?: readonly string[];
+    },
+  ): Promise<{ readonly moved: number; readonly taken: number }> {
+    const own = this.aside.get(input.from) ?? [];
+    const wanted = own.filter((alias) => input.only === undefined || input.only.includes(alias));
+    let moved = 0;
+    for (const alias of wanted) {
+      if (this.aliases.has(alias.toLowerCase())) continue;
+      this.seedAlias(input.to, alias);
+      moved += 1;
+    }
+    this.aside.set(
+      input.from,
+      own.filter((alias) => !wanted.includes(alias)),
+    );
+    return Promise.resolve({ moved, taken: wanted.length - moved });
+  }
+
+  dropAsideAliases(
+    _market: MarketContext,
+    brandId: Id<'Brand'>,
+    aliases: readonly string[],
+  ): Promise<number> {
+    const own = this.aside.get(brandId) ?? [];
+    const left = own.filter((alias) => !aliases.includes(alias));
+    this.aside.set(brandId, left);
+    return Promise.resolve(own.length - left.length);
+  }
+
+  /** The unlinked products wait with the brand's own name as their text. */
+  unlinkProducts(market: MarketContext, brandId: Id<'Brand'>): Promise<number> {
+    const counted = `${market.marketId}:${brandId}`;
+    const count = this.productCounts.get(counted) ?? 0;
+    this.productCounts.delete(counted);
+    this.sellerCounts.delete(counted);
+    if (count > 0) {
+      const key = `${market.marketId}:${this.brands.get(brandId)!.name.toLowerCase()}`;
+      this.unbranded.set(key, (this.unbranded.get(key) ?? 0) + count);
+    }
+    return Promise.resolve(count);
+  }
+
+  /** Whole brands at a time: a product here is only a count. */
+  async releaseArchivedProducts(market: MarketContext, limit: number): Promise<number> {
+    let released = 0;
+    for (const row of this.brands.values()) {
+      if (released >= limit) break;
+      if (row.status !== 'archived' || row.mergedIntoId !== null) continue;
+      released += await this.unlinkProducts(market, row.id);
+    }
+    return released;
+  }
+
+  unlinkedByKeys(
+    market: MarketContext,
+    nameKeys: readonly string[],
+  ): Promise<{ readonly products: number; readonly names: number }> {
+    const found = new Map<string, number>();
+    for (const [key, count] of this.unbranded) {
+      const [marketId, ...text] = key.split(':');
+      const nameKey = brandNameKey(text.join(':'));
+      if (marketId !== market.marketId || !nameKeys.includes(nameKey)) continue;
+      found.set(nameKey, (found.get(nameKey) ?? 0) + count);
+    }
+    return Promise.resolve({
+      products: [...found.values()].reduce((sum, count) => sum + count, 0),
+      names: found.size,
+    });
+  }
+
   moveAliases(_market: MarketContext, from: Id<'Brand'>, to: Id<'Brand'>): Promise<void> {
     for (const [key, owner] of this.aliases) if (owner === from) this.aliases.set(key, to);
     return Promise.resolve();
@@ -319,6 +458,13 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     return [...this.brands.values()]
       .filter((row) => filter.ids == null || filter.ids.includes(row.id))
       .filter((row) => filter.status === null || row.status === filter.status)
+      .filter(
+        (row) =>
+          filter.missingLocale === null ||
+          (row.summaryLocale === filter.missingLocale
+            ? row.summary === null
+            : this.texts.get(row.id)?.has(filter.missingLocale) !== true),
+      )
       .filter((row) => !filter.onlyWithoutLogo || row.logoImageId === null)
       .filter((row) => !filter.onlyProposedBySellers || row.proposedBySellerId !== null)
       .filter(
@@ -405,12 +551,23 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     );
   }
 
+  activeSpellings(_market: MarketContext, limit: number): Promise<readonly BrandSpellings[]> {
+    return Promise.resolve(
+      [...this.brands.values()]
+        .filter((row) => row.status === 'active')
+        .slice(0, limit)
+        .map((row) => ({ id: row.id, name: row.name, aliases: this.#aliasesOf(row.id) })),
+    );
+  }
+
   detail(market: MarketContext, id: Id<'Brand'>): Promise<BrandDetailRecord | null> {
     const brand = this.brands.get(id);
     if (brand === undefined) return Promise.resolve(null);
     return Promise.resolve({
       brand,
       aliases: this.#aliasesOf(id),
+      archivedAliases: [...(this.aside.get(id) ?? [])].sort(),
+      texts: this.#textsOf(id),
       productCount: this.productCounts.get(`${market.marketId}:${id}`) ?? 0,
     });
   }
@@ -437,6 +594,7 @@ export class MemoryBrands implements BrandRepository, BrandReader, BrandPicker {
     if (brand === undefined || brand.status !== 'active') return Promise.resolve(null);
     return Promise.resolve({
       brand,
+      texts: this.#textsOf(brand.id).map(({ locale, summary }) => ({ locale, summary })),
       liveProductCount: this.liveCounts.get(`${market.marketId}:${brand.id}`) ?? 0,
     });
   }
@@ -588,7 +746,11 @@ export function brandState(
     logoImageId: null,
     logoAlt: null,
     headerImageId: null,
+    headerFocus: { x: 50, y: 50 },
     summary: null,
+    summaryLocale: 'en',
+    summaryChangedAt: null,
+    seo: { title: null, description: null, noindex: false },
     originCountry: null,
     status: 'active',
     proposedBySellerId: null,
@@ -601,6 +763,13 @@ export function brandState(
     ...overrides,
   };
 }
+
+/** The Market's text languages for the brand use cases: English, with Persian and Arabic. */
+export const brandLocales = (
+  supported: readonly string[] = ['en', 'fa', 'ar'],
+): { locales: () => { default: string; supported: readonly string[] } } => ({
+  locales: () => ({ default: supported[0]!, supported }),
+});
 
 /** In-memory brand pictures: what the upload stored, and the facts a brand save checks. */
 export class MemoryBrandImages implements BrandImageStore {

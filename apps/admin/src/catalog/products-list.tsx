@@ -19,7 +19,10 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { READ_PERMISSION as READ_BRANDS } from '../brands/types.ts';
+import { BRANDS } from '../content/showcases/showcase-brand-field.tsx';
 import { numberFormat } from '../shared/intl.ts';
+import { useRowLookup } from '../shared/picker/picker-lookup.ts';
 import { ProductsBulk } from './products-bulk.tsx';
 import { ProductsColumnsPanel } from './products-columns-panel.tsx';
 import { ProductsFilterPanel } from './products-filter-panel.tsx';
@@ -102,7 +105,7 @@ export function ProductsList({
    * opens on the Active tab with them; Clear all and a tab change work as on any filter.
    */
   readonly linkFilters?: Filters;
-  /** The name of the brand a link from the Brands list filtered by, for its chip. */
+  /** The name of the brand, or of the unlinked name, the page's link filtered by, for its chip. */
   readonly brandName?: string | null;
 }) {
   const t = useTranslations('catalog.products');
@@ -123,8 +126,11 @@ export function ProductsList({
   } = useSuperListQuery<Query>({
     defaultQuery: {
       ...DEFAULT_QUERY,
-      // A brand's products are shown whatever their state.
-      view: linkFilters.brandId === undefined ? DEFAULT_QUERY.view : 'all',
+      // The products of a brand or of an unlinked name are shown whatever their state.
+      view:
+        linkFilters.brandId === undefined && linkFilters.brandTextKey === undefined
+          ? DEFAULT_QUERY.view
+          : 'all',
       filters: linkFilters,
     },
     forView: (view) => ({ ...DEFAULT_QUERY, view: view as View }),
@@ -274,6 +280,27 @@ export function ProductsList({
       return result.ok ? result.body.counts : null;
     },
   });
+  // The name of the brand on show: from the link, from the pick, or (a saved filter) looked up.
+  const canReadBrands = permissionKeys.includes(READ_BRANDS);
+  const { brandId, brandTextKey } = query.filters;
+  const [pickedNames, setPickedNames] = useState<Readonly<Record<string, string>>>({});
+  const givenName =
+    brandId === undefined
+      ? undefined
+      : ((brandId === linkFilters.brandId ? brandName : null) ?? pickedNames[brandId]);
+  const brands = useRowLookup(
+    canReadBrands && brandId !== undefined && givenName === undefined ? [brandId] : [],
+    BRANDS,
+  );
+  const brandLabel =
+    brandId !== undefined
+      ? (givenName ?? brands.rowOf(brandId)?.name ?? brandId.slice(0, 8))
+      : brandTextKey !== undefined
+        ? t('brand.typed', {
+            // A saved filter keeps only the key of the name.
+            name: (brandTextKey === linkFilters.brandTextKey ? brandName : null) ?? brandTextKey,
+          })
+        : null;
   const filtered = query.q !== '' || filterCount(query.filters) > 0;
   const chipLabel = (field: (typeof FILTER_FIELDS)[number]): string | null => {
     const value = query.filters[field];
@@ -281,9 +308,11 @@ export function ProductsList({
     const shown =
       field === 'categoryId'
         ? (categories.find((category) => category.id === value)?.name ?? value)
-        : field === 'brandId'
-          ? (brandName ?? value.slice(0, 8))
-          : t(`${field}.${value}`);
+        : field === 'brandId' || field === 'brandTextKey'
+          ? (brandLabel ?? value)
+          : field === 'brandState'
+            ? t(`brand.chip.${value}`)
+            : t(`${field}.${value}`);
     return t('chip', { field: t(`filter.name.${field}`), value: shown });
   };
   const chips = FILTER_FIELDS.flatMap((field) => {
@@ -416,6 +445,9 @@ export function ProductsList({
           <ProductsFilterPanel
             filters={query.filters}
             categories={categories}
+            brandLabel={brandLabel}
+            canReadBrands={canReadBrands}
+            onBrandNamed={(id, name) => setPickedNames((names) => ({ ...names, [id]: name }))}
             onApply={(filters) => change({ filters })}
             close={close}
           />

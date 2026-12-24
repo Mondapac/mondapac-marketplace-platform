@@ -23,6 +23,10 @@ export interface ApiFailure {
     readonly issues?: readonly { readonly path: string; readonly code: string }[];
     /** `batch.too-large`: the cap of one request and how many products the request named. */
     readonly max?: number;
+    /** `brand.alias-taken`: the name or spelling another brand has. */
+    readonly alias?: string;
+    /** `brand-merge.later-merge-first`: the merge to undo first, and the brand it went into. */
+    readonly later?: { readonly mergeId: string; readonly brandId: string };
     readonly total?: number;
     /** `retire.count-changed`: the Offers on the products now, to confirm again. */
     readonly currentCount?: number;
