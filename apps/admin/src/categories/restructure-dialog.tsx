@@ -329,10 +329,8 @@ export function RestructureDialog({
   // A move may change inherited tax: it waits for the count, so the effect is never missed.
   const counting = kind === 'move' && target !== null && impact.kind === 'loading';
   const taxForbidden = tax !== undefined && !canManageTax;
-  const blocked =
-    counting ||
-    taxForbidden ||
-    (impact.kind === 'ready' && (impact.body.blockers ?? []).length > 0);
+  const refused = impact.kind === 'ready' && (impact.body.blockers ?? []).length > 0;
+  const blocked = counting || taxForbidden || refused;
   const ready = state === 'ok' && (!picks || target !== null) && !blocked;
   const source = rows.find((row) => row.id === body.category.id);
   const reasonWords = useMemo(() => {
@@ -362,7 +360,9 @@ export function RestructureDialog({
         ? t('need-impact')
         : taxForbidden
           ? t('need-tax-permission')
-          : t('need-reason')
+          : refused
+            ? t('need-other')
+            : t('need-reason')
     : undefined;
   const noteId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -425,7 +425,9 @@ export function RestructureDialog({
 
   const problem =
     kind === 'move' && call.problem?.key === MERGE_TAX_PROBLEM
-      ? { ...call.problem, key: 'categories.restructure.error.move-tax-changes' }
+      ? taxForbidden
+        ? null // the effect below says why this role can't go on
+        : { ...call.problem, key: 'categories.restructure.error.move-tax-changes' }
       : call.problem;
   const reasonError =
     state === 'long'
@@ -467,7 +469,9 @@ export function RestructureDialog({
               <Button
                 variant={kind === 'archive' && !approval ? 'destructive-solid' : 'primary'}
                 loading={call.pending}
-                disabled={!ready}
+                disabled={!ready && !counting}
+                // The count may start under the focused button: it stays reachable.
+                softDisabled={counting}
                 aria-describedby={note === undefined ? undefined : noteId}
                 onClick={() => void submit()}
               >

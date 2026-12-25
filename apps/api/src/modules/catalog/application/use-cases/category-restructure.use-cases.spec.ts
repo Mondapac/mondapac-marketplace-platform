@@ -1005,6 +1005,21 @@ describe.each(['AU', 'ZZ'] as const)('category restructure use cases in market %
         expect(audits[0]).toMatchObject({ after: { requestId: NO_REQUEST } });
       });
 
+      it('the approval of a merge refuses a tax change set after the proposal, before or in the unit', async () => {
+        const [first] = policy.taxCategoryCodes(market) as [string];
+        review.review('catalogue');
+        const uc = build();
+        await uc.merge.execute(context(), { ...mergeBody, note });
+        const applier = new CategoryActionApplier(uc.structure, ['merge', 'archive']);
+        const request = requestOf(proposer.proposed[0]!);
+        expect(await applier.check(context(), request)).toBe('ok');
+        taxRules.put(cat(2), first);
+        expect(await applier.apply(context(), request)).toBe('not-permitted');
+        expect(await applier.check(context(), request)).toBe('not-permitted');
+        expect(store.rows.get(cat(2))).toMatchObject({ status: 'active' });
+        expect(audits).toEqual([]);
+      });
+
       it('an archive files a proposal, then the approval archives it', async () => {
         review.review('catalogue');
         const uc = build();

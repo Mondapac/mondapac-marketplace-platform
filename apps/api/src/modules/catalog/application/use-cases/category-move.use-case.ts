@@ -150,7 +150,10 @@ export class CategoryMove extends UseCase<
       const parsed = taxDraftIdOf(body.value['taxDraftId']);
       if (!parsed.ok) return parsed;
       const mayManageTax = await this.deps.taxProbe.execute(context, {});
-      if (!mayManageTax.ok) return mayManageTax;
+      if (!mayManageTax.ok) {
+        const { code } = mayManageTax.error;
+        return err({ code: code === 'access.unavailable' ? code : 'access.denied' });
+      }
       taxDraftId = parsed.value;
     }
     const { market } = context;

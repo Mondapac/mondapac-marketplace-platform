@@ -177,7 +177,10 @@ const submitButton = (dialog: HTMLElement, name: string) =>
   within(dialog).getByRole<HTMLButtonElement>('button', { name });
 /** The Move button once the count for the chosen place is there; it is off until then. */
 async function readyToMove(dialog: HTMLElement) {
-  await waitFor(() => expect(submitButton(dialog, 'Move').disabled).toBe(false));
+  await waitFor(() => {
+    const go = submitButton(dialog, 'Move');
+    expect(go.disabled || go.getAttribute('aria-disabled') === 'true').toBe(false);
+  });
   return submitButton(dialog, 'Move');
 }
 const REASON = 'Reorganised after the supplier review.';
@@ -946,7 +949,12 @@ describe('a move that changes inherited tax (tax section PR 1.3)', () => {
     const dialog = await startDialog('Rice', 'Move…');
     fireEvent.click(within(dialog).getByRole('radio', { name: 'Drinks' }));
     typeReason(dialog, REASON);
-    expect(submitButton(dialog, 'Move').disabled).toBe(true);
+    // Still reachable by keyboard, but it does nothing.
+    const go = submitButton(dialog, 'Move');
+    expect(go.getAttribute('aria-disabled')).toBe('true');
+    expect(go.disabled).toBe(false);
+    fireEvent.click(go);
+    expect(writes()).toEqual([]);
     expect(within(dialog).getByText('Wait for the count to finish.')).toBeTruthy();
     release();
     await within(dialog).findByTestId('restructure-tax');
@@ -983,5 +991,7 @@ describe('a move that changes inherited tax (tax section PR 1.3)', () => {
     expect(
       await within(dialog).findByText(/would change the tax for new products in 1 category/),
     ).toBeTruthy();
+    typeReason(dialog, REASON);
+    expect(within(dialog).getByText("This can't be done yet. The reason is above.")).toBeTruthy();
   });
 });

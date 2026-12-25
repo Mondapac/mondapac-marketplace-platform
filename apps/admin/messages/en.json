@@ -18358,6 +18358,7 @@
       "need-reason": "Add a reason to continue.",
       "need-impact": "Wait for the count to finish.",
       "need-tax-permission": "Your role can't make this move. Choose another place or ask an admin.",
+      "need-other": "This can't be done yet. The reason is above.",
       "error": {
         "category_cycle": "A category can't go inside itself.",
         "category_depth-exceeded": "Categories can be at most {max} levels deep.",
@@ -26532,7 +26533,7 @@
       "reload": "Reload the page",
       "approval-changed-since": "The subject changed after this was requested, so the action was not applied and nothing was changed. The request stays open. Reject it, or ask the author to withdraw it.",
       "approval-subject-gone": "The subject no longer exists, so the action was not applied and nothing was changed. The request stays open. Reject it to close it.",
-      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission."
+      "approval-not-permitted": "You are not allowed to make this change, so the action was not applied and nothing was changed. The request stays open. Ask an admin with that permission. If it would change the tax of a category, give the categories fitting tax choices first, then approve it."
     },
     "detail": {
       "not-found": "This request does not exist or you cannot see it.",
