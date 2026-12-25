@@ -399,6 +399,35 @@ describe('sellers page with the directory read', () => {
     ]);
   });
 
+  it('offers "Open now" as a chip and an option while the Market uses store hours', () => {
+    const { facets, ...rest } = live();
+    const on = { ...rest, facets: { ...facets, openNow: 1 } };
+    renderPage(on);
+    fireEvent.click(screen.getByRole('button', { name: 'Open now' }));
+    expect(replace).toHaveBeenCalledWith('/sellers?open=1', { scroll: false });
+    const drawer = document.getElementById('filters-panel') as HTMLElement;
+    expect(within(drawer).getByLabelText(/^Open now\s*\(1\)/)).toBeDefined();
+    cleanup();
+    renderPage(on, sellersStateOf({ open: '1' }, false));
+    const used = screen.getByRole('group', { name: 'Filters in use' });
+    expect(
+      within(used)
+        .getByRole('link', { name: /Open now/ })
+        .getAttribute('href'),
+    ).toBe('/sellers');
+  });
+
+  it('shows nothing of "Open now" without store hours, also from an old link', () => {
+    renderPage(live());
+    const plain = document.body.innerHTML;
+    expect(plain).not.toContain('Open now');
+    cleanup();
+    renderPage(live(), sellersStateOf({ open: '1' }, false));
+    // Ids of React differ between two renders of the page in one document.
+    const same = (html: string) => html.replace(/_r_[0-9a-z]+_/gu, '');
+    expect(same(document.body.innerHTML)).toBe(same(plain));
+  });
+
   it('says from which amount delivery is free, or only that it is free', () => {
     const results = live();
     renderPage(results);

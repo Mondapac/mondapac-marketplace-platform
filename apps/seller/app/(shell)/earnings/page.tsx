@@ -34,6 +34,7 @@ export default async function EarningsPage() {
       <Earnings
         initial={page.ledger}
         disputes={page.disputes}
+        supportEmail={page.supportEmail}
         payouts={page.payouts}
         accountId={page.session.accountId}
         marketId={marketId}

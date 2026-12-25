@@ -11,6 +11,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../../test/support/test-config';
+import { FakeStoreSchedules } from '../../../../test/support/ordering-fakes';
 import type { AccessDeclaration } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -18,6 +19,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { ORDERING_SELLER_ORDER_VIEW } from '../contracts/permissions';
+import type { StoreSchedule } from '../../sellers';
 import type { SettingsFacade } from '../../settings';
 import type { AcceptanceRules } from '../domain/acceptance';
 import type { WaitingOrdersOfMethod } from '../domain/waiting-orders';
@@ -48,6 +50,7 @@ const RULES: AcceptanceRules = {
   businessHours: { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' },
   readyGraceHours: 24,
   reminderMinutes: 10,
+  storeHoursEnabled: false,
 };
 const group = (
   method: WaitingOrdersOfMethod['method'],
@@ -73,6 +76,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
   let outsideHours: boolean;
   let declared: AccessDeclaration[];
   let broken: 'store' | 'zone' | null;
+  let schedules: FakeStoreSchedules;
 
   const actor = (population: 'admin' | 'seller' | 'customer', sellerId = SELLER): CallContext =>
     testCallContext(
@@ -120,6 +124,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
               : Promise.resolve('Pacific/Auckland');
           },
         },
+        storeSchedules: schedules,
         clock,
       },
     ).execute(context, {});
@@ -133,6 +138,7 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
     outsideHours = false;
     declared = [];
     broken = null;
+    schedules = new FakeStoreSchedules();
   });
 
   it('answers nothing waiting, without asking for the zone', async () => {
@@ -187,6 +193,63 @@ describe.each(TEST_MARKETS)('the waiting orders of a seller in market %s', (code
       value: { waiting: 1, repeating: 1, remindFrom: at('2026-11-22T20:00:00Z') },
     });
     expect(zoneReads).toBe(0);
+  });
+
+  describe("with the stores' own hours on (ADR-0064)", () => {
+    /** A store open every day from 08:00 to 12:00 in Auckland. */
+    const STORE: StoreSchedule = {
+      zone: 'Pacific/Auckland',
+      weekOf: 'store',
+      week: [1, 2, 3, 4, 5, 6, 7].map((startDay) => ({
+        startDay,
+        startMinute: 480,
+        lengthMinutes: 240,
+      })),
+      specialDays: [],
+      closedDays: null,
+      shortStatus: null,
+      version: 1,
+    };
+    beforeEach(() => {
+      rules = { ...RULES, storeHoursEnabled: true };
+      groups = [PICKUP];
+      schedules.schedules.set(SELLER, STORE);
+    });
+
+    it('repeats a pickup while the store itself is open', async () => {
+      expect(await view()).toMatchObject({ value: { repeating: 1 } });
+      clock = new FixedClock(at('2026-11-22T23:30:00Z')); // 12:30 there, inside the Market's hours
+      expect(await view()).toMatchObject({ value: { waiting: 1, repeating: 0 } });
+      expect(schedules.calls).toEqual([[SELLER], [SELLER]]);
+      expect(zoneReads).toBe(0);
+    });
+
+    it('keeps quiet while the store is paused', async () => {
+      const startsAt = BEFORE_OPENING.subtract({ minutes: 5 });
+      schedules.schedules.set(SELLER, {
+        ...STORE,
+        shortStatus: { kind: 'paused', startsAt, until: OPEN },
+      });
+      expect(await view()).toMatchObject({ value: { waiting: 1, repeating: 0 } });
+    });
+
+    it('asks for no schedule while only fast orders wait', async () => {
+      groups = [FAST];
+      expect(await view()).toMatchObject({ value: { repeating: 2 } });
+      expect(schedules.calls).toEqual([]);
+    });
+
+    it("rings on the Market's hours for a seller without an approved file", async () => {
+      schedules.schedules.set(SELLER, 'no-approved-seller');
+      expect(await view()).toMatchObject({ value: { repeating: 0 } });
+      clock = new FixedClock(OPEN);
+      expect(await view()).toMatchObject({ value: { repeating: 1 } });
+    });
+
+    it('is unavailable when the hours cannot be read', async () => {
+      schedules.schedules.set(SELLER, 'unreadable');
+      expect(await view()).toEqual(err({ code: 'access.unavailable' }));
+    });
   });
 
   it('has no reminder time when the Market switched it off, and says when acceptance is automatic', async () => {

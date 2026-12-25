@@ -7,7 +7,7 @@ import {
   ADMIN_ORDER_NOTE_REPOSITORY,
 } from '../src/modules/ordering/application/ports/admin-order-notes';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import { CART_CHECKOUT_FACADE } from '../src/modules/cart';
@@ -54,10 +54,15 @@ import { TAX_FACADE } from '../src/modules/tax';
 import { AUDIT_WRITER } from '../src/platform/audit/audit-writer';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
-import { MARKET_SETTING_REPOSITORY } from '../src/modules/settings/application/ports/market-setting.repository';
-import { MemoryMarketSetting } from './support/wallet-fakes';
+import {
+  MARKET_SETTING_REPOSITORY,
+  type MarketSettingRecord,
+  type MarketSettingRepository,
+} from '../src/modules/settings/application/ports/market-setting.repository';
 import { PICKUP_ADDRESSES } from '../src/modules/ordering/application/ports/pickup-addresses';
 import { SELLER_ZONES } from '../src/modules/ordering/application/ports/seller-zones';
+import { STORE_SCHEDULES } from '../src/modules/ordering/application/ports/store-schedules';
+import type { StoreSchedule } from '../src/modules/sellers';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
@@ -81,6 +86,7 @@ import {
   TEST_DELIVERY_ADDRESS,
   FakeAdminNoteCipher,
   FakeSellerZones,
+  FakeStoreSchedules,
   MemoryAdminNotes,
   OrderingAuditWriter,
 } from './support/ordering-fakes';
@@ -114,6 +120,17 @@ const id = <T extends string>(n: number): Id<T> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value as Id<T>;
 };
+/** The Market's stored settings by code; one without a row has its default. Only the read. */
+class StoredSettings implements Pick<MarketSettingRepository, 'find' | 'list'> {
+  readonly rows = new Map<string, MarketSettingRecord>();
+  find(_market: MarketContext, code: string) {
+    return Promise.resolve(this.rows.get(code) ?? null);
+  }
+  list() {
+    return Promise.resolve([...this.rows.values()]);
+  }
+}
+
 const CUSTOMER = id<'Account'>(0xa101);
 const OTHER_CUSTOMER = id<'Account'>(0xa102);
 const VIEWER = id<'Account'>(0xa001);
@@ -254,9 +271,10 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
     commission: new FakeCommission(),
     orderProducts: new FakeOrderProducts(),
-    marketSettings: new MemoryMarketSetting(),
+    marketSettings: new StoredSettings(),
     // Sellers in UTC, where START (10:00 on a Wednesday) is inside the business hours.
     sellerZones: new FakeSellerZones('UTC'),
+    storeSchedules: new FakeStoreSchedules(),
     pickupAddresses: new FakePickupAddresses(),
   });
   let ports: ReturnType<typeof freshPorts>;
@@ -409,6 +427,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => ports.marketSettings))
           .overrideProvider(SELLER_ZONES)
           .useValue(current(() => ports.sellerZones))
+          .overrideProvider(STORE_SCHEDULES)
+          .useValue(current(() => ports.storeSchedules))
           .overrideProvider(PICKUP_ADDRESSES)
           .useValue(current(() => ports.pickupAddresses)),
     }));
@@ -665,6 +685,88 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       });
       // The stops reach shipping from the saved address, never from the request.
       expect(shipping.quoteRequests).toHaveLength(1);
+    });
+
+    describe("with the Market's store hours setting (ADR-0064)", () => {
+      const SWITCH = 'order-acceptance-store-hours';
+      /** Open every day from 09:00 to 17:00 UTC; START is 10:00. */
+      const store = (over: Partial<StoreSchedule> = {}): StoreSchedule => ({
+        zone: 'UTC',
+        weekOf: 'store',
+        week: [1, 2, 3, 4, 5, 6, 7].map((startDay) => ({
+          startDay,
+          startMinute: 540,
+          lengthMinutes: 480,
+        })),
+        specialDays: [],
+        closedDays: null,
+        shortStatus: null,
+        version: 1,
+        ...over,
+      });
+      const turnOn = () =>
+        ports.marketSettings.rows.set(SWITCH, {
+          code: SWITCH,
+          value: 'on',
+          version: 1,
+          updatedAt: START,
+          updatedBy: VIEWER,
+        });
+      const answerOf = async () => {
+        shipping.pickupApproved = new Set([SELLER]);
+        const res = await quotes(customer());
+        expect(res.status).toBe(200);
+        const seller = (
+          res.body as {
+            sellers: {
+              methods: { method: string }[];
+              scheduledOpenTimes: { start: string; end: string }[] | null;
+              collectFrom: string | null;
+            }[];
+          }
+        ).sellers[0]!;
+        return { ...seller, methods: seller.methods.map((m) => m.method) };
+      };
+
+      it('answers the open times and the pickup time of an open store', async () => {
+        turnOn();
+        ports.storeSchedules.schedules.set(SELLER, store());
+        const seller = await answerOf();
+        expect(seller.methods).toEqual(['pickup', 'instant', 'same_day', 'scheduled']);
+        const day = clock.now().toString().slice(0, 10);
+        expect(seller.scheduledOpenTimes![0]).toEqual({
+          start: clock.now().toString(),
+          end: `${day}T17:00:00Z`,
+        });
+        expect(typeof seller.collectFrom).toBe('string');
+      });
+
+      it('leaves out pickup and the fast methods of a store closed for weeks', async () => {
+        turnOn();
+        const today = clock.now().toZonedDateTimeISO('UTC').toPlainDate();
+        ports.storeSchedules.schedules.set(
+          SELLER,
+          store({
+            closedDays: {
+              firstDate: today,
+              lastDate: today.add({ days: 20 }),
+              startsAt: clock.now(),
+              message: null,
+            },
+          }),
+        );
+        expect(await answerOf()).toMatchObject({
+          methods: ['scheduled'],
+          scheduledOpenTimes: [],
+          collectFrom: null,
+        });
+      });
+
+      it('answers no limit and reads no schedule while the setting is off, its default', async () => {
+        const seller = await answerOf();
+        expect(seller).toMatchObject({ scheduledOpenTimes: null, collectFrom: null });
+        expect(ports.storeSchedules.calls).toEqual([]);
+      });
     });
 
     it('needs a session and the CSRF token, and takes the address id only', async () => {
@@ -1552,6 +1654,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         rejectReason: null,
         autoCancelApplies: true,
         readyAt: START,
+        collectDeadlineAt: null,
         shippedAt: START,
         deliveredAt: null,
         carrier: 'Courier',
@@ -2122,6 +2225,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         rejectReason: null,
         autoCancelApplies: true,
         readyAt: START,
+        collectDeadlineAt: null,
         shippedAt: START,
         deliveredAt: null,
         carrier: 'Courier',
@@ -2255,6 +2359,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           rejectReason: null,
           autoCancelApplies: true,
           readyAt: null,
+          collectDeadlineAt: null,
           shippedAt: null,
           deliveredAt: null,
           carrier: null,

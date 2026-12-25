@@ -1,5 +1,5 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { StoreOffer, StoreOfferTerms } from '../contracts/promotions.facade';
 import { namesGoodsGroup } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
@@ -8,7 +8,13 @@ import { activeSettings } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { sellerShareCapBps } from './quote-flow';
-import { isToldAsPrice, isUsedUp, sellersOnSale, withoutSoldOut } from './sale-prices-flow';
+import {
+  isToldAsPrice,
+  isUsedUp,
+  sellersOnSale,
+  stopsAt,
+  withoutSoldOut,
+} from './sale-prices-flow';
 
 // Which stores have an offer of their own now (storefront sellers page, phase 3). Only what a buyer
 // gets without doing anything: no code, no customer group or follower audience, no wallet credit, no
@@ -76,7 +82,7 @@ export async function listStoreOffers(
       sellerId,
       productIds: record.productIds,
       needsEveryProduct: record.type === 'BUNDLE',
-      terms: termsOf(record, settings),
+      terms: termsOf(record, settings, now),
     })),
   );
   return ok(offers);
@@ -95,7 +101,11 @@ const KINDS: Partial<Record<PromotionRecord['type'], StoreOfferTerms['kind']>> =
  * The words of a seller's own discount, or null when the site may not tell it: it is not the
  * seller's own money, or the buyer already sees it as the price of the product.
  */
-function termsOf(record: PromotionRecord, settings: PromotionsSettings): StoreOfferTerms | null {
+function termsOf(
+  record: PromotionRecord,
+  settings: PromotionsSettings,
+  now: Temporal.Instant,
+): StoreOfferTerms | null {
   const kind = KINDS[record.type];
   if (
     kind === undefined ||
@@ -128,6 +138,6 @@ function termsOf(record: PromotionRecord, settings: PromotionsSettings): StoreOf
     usesPerCustomer: record.maxUsesPerCustomer,
     timesPerOrder: record.maxRepeatsPerOrder,
     combinable: record.combinable,
-    endsAt: record.endsAt,
+    endsAt: stopsAt(record, now),
   };
 }

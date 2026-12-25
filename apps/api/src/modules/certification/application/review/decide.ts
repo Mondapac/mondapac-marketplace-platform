@@ -220,6 +220,7 @@ export async function decide(
         const blocked = approvalRefusal({
           mode: current.verificationMode,
           policy,
+          typeChecks: current.typeChecks,
           latest: latestChecks(
             current.checks.map(({ code, result, recordedAt }) => ({ code, result, recordedAt })),
           ),
@@ -247,7 +248,9 @@ export async function decide(
           }
           return err(blocked);
         }
-        if (current.requiresDocument && current.documents.length < 1) {
+        // A file that answers a requirement is not the certificate's own file.
+        const certificateFiles = current.documents.filter((d) => d.requirementKey === null);
+        if (current.requiresDocument && certificateFiles.length < 1) {
           return err({ code: 'certificate.incomplete' } as const);
         }
         if (current.requiresExpiry && current.expiryDate === null) {

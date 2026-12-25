@@ -30,7 +30,7 @@ import {
   recordDriverStatements,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { roleEditorTestDatabaseUrl } from './test-database';
 
 // Identity slice 10 on PostgreSQL (identity design 5.3, 5.4, 2.3), for both Market fixtures, as
 // the application role on the run database: the six role-editor use cases through the real gate
@@ -59,7 +59,7 @@ describe.each(TEST_MARKETS)('the role editor in market %s (database, slice 10)',
 
   beforeAll(async () => {
     ({ app } = await createTestApp({
-      env: { DATABASE_URL: testDatabaseUrl() },
+      env: { DATABASE_URL: roleEditorTestDatabaseUrl() },
       override: (builder) =>
         withRoleLimit(builder, 1000)
           // identity's own binding, so its use cases and STEP_UP_CONSUMER (bound from it) get the stub.
@@ -74,10 +74,10 @@ describe.each(TEST_MARKETS)('the role editor in market %s (database, slice 10)',
               ),
           }),
     }));
-    sql = new Client({ connectionString: testDatabaseUrl() });
+    sql = new Client({ connectionString: roleEditorTestDatabaseUrl() });
     await sql.connect();
     driver = recordDriverStatements();
-    db = createPersistence();
+    db = createPersistence({ databaseUrl: roleEditorTestDatabaseUrl() });
     for (const each of [market, marketOf(other)]) {
       await app
         .get(SeedRoles)
@@ -691,10 +691,10 @@ describe.each(TEST_MARKETS)('the role limit in market %s (database, slice 10)', 
 
   beforeAll(async () => {
     ({ app } = await createTestApp({
-      env: { DATABASE_URL: testDatabaseUrl() },
+      env: { DATABASE_URL: roleEditorTestDatabaseUrl() },
       override: (builder) => withRoleLimit(builder, 1),
     }));
-    sql = new Client({ connectionString: testDatabaseUrl() });
+    sql = new Client({ connectionString: roleEditorTestDatabaseUrl() });
     await sql.connect();
     await app
       .get(SeedRoles)

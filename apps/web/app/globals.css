@@ -8662,9 +8662,70 @@ a.strig {
   margin-top: 1px;
   color: var(--sf-teal);
 }
+/* When a store is open (store page, cart, checkout, order page) and its Opening hours box. */
+.sh-now {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-top: 4px;
+  font-size: calc(13px * var(--fs));
+  line-height: calc(19px * var(--fs));
+}
+.sh-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-weight: 700;
+}
+.sh-line > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sf-slate);
+}
+.sh-line.open {
+  color: var(--sf-ok-ink);
+}
+.sh-line.open > i {
+  background: var(--sf-signed-in);
+}
+.sh-line.busy {
+  color: var(--sf-warn-ink);
+}
+.sh-line.busy > i {
+  background: var(--sf-saffron);
+}
+.sh-own,
+.sh-ahead {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sh-ahead {
+  color: var(--sf-slate);
+  font-size: calc(13px * var(--fs));
+}
+.sh-box h3 {
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  font-weight: 800;
+}
+.sh-box dt small {
+  display: block;
+  font-size: calc(12px * var(--fs));
+}
+.sh-box dd span {
+  display: block;
+}
 @media (min-width: 900px) {
   .shop-boxes {
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  /* About beside the shop details and, under them, the opening hours */
+  .shop-boxes:has(> .sh-box) > .shop-box:first-child:not(:nth-last-child(2)) {
+    grid-row: span 2;
+    align-self: start;
   }
 }
 @media (min-width: 700px) and (max-width: 1000.98px) {

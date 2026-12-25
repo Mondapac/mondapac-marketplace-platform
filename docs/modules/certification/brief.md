@@ -602,6 +602,12 @@ from `ux.md`:
 - Not yet built: reading older revisions' rows (the history lists number, date and whether a
   reason exists, as the API returns them).
 
+### Change log: issuer readiness (certificate structure upgrade PR 0.4, 2026-12-24)
+
+No change of scope or rule: the panels show the existing rule (a certificate names an active issuer)
+earlier. The admin types list counts active issuers and marks an active type without one; a seller
+sees it before starting and can suggest an issuer. Details: `notes.md`, "Issuer readiness".
+
 ### Change log: add a new certificate type from admin (FE-091, 2026-11-22)
 
 Scope added: a type can be proposed from the admin panel and goes live only when a second admin
@@ -635,9 +641,84 @@ an application is reviewed under the revision it was sent with, and approved cer
 do not change. This PR is the API only: the admin screens are PR 1.2, the seller's answers PR 1.3.
 Details: `notes.md`, section "Seller guide and requirements of a type".
 
+### Change log: limits of a type (certificate structure PR 1.1b, 2026-12-24)
+
+Scope added (same approval): a type revision can name the business activities whose sellers can
+apply (none is every seller), the longest validity in months, the fewest days a certificate must
+have left when it is sent, up to 6 reminder days (none is the days of the Market), and up to 6 extra
+checks for the reviewer.
+
+Hard rules: more activities, a longer validity, fewer days left and a removed check wait for a
+second admin (R6). A new application outside the limits is refused, each limit with its own reason,
+and also when the seller's activities cannot be read. A renewal of a certificate that was approved
+is not refused for the activity; the validity and the days left count for it too. Limits apply to
+new applications and renewals only: approved certificates and badges do not change, and each keeps
+the reminder days of the revision it was approved under. The review checks are never shown to a
+seller. This PR is the API only: the admin screens are PR 1.2, the seller's pages PR 1.4, the
+checks in the review PR 1.6. Details: `notes.md`, section "Limits of a type".
+
+### Change log: conditions of a type in the admin panel (certificate structure PR 1.2, 2026-12-24)
+
+Scope added (same approval): an admin sets who can apply, the seller guide, the requirements, the
+validity limits and the extra review checks on the New type and change pages, and previews them as a
+seller. Before a save the page names the changes that need a second admin. The page of a type, where
+a second admin approves, shows every condition in every language, and the difference in words. No
+rule changed and no route was added. Purpose, coverage and templates are later phases. Details:
+`notes.md`, section "Conditions in the admin panel".
+
+### Change log: Available to you and the requirements page (certificate structure PR 1.4, 2026-12-24)
+
+No change of rule. The seller sees the certificates open to their business activity and reads what
+each one asks for before starting; the start dialog is replaced by that page. The API still decides
+who can apply and what a submit needs. Details: `notes.md`, "Available to you and the requirements
+page".
+
 ### Change log: starting list of issuers (2026-12-24)
 
 CERT-04: each Market may have a checked-in starting list of issuers. The worker adds the missing ones
 as `proposed`, never active, so the rule that an issuer needs an expert's approval (AC 19) is
 unchanged. AU starts with 18 halal and 4 organic bodies from the government's export lists. Details:
 `notes.md`, section "Starting list of issuers".
+
+### Change log: a seller answers the requirements of a type (certificate structure PR 1.3, 2026-12-24)
+
+Scope added (same approval): a seller answers the requirements of the type on the draft of a
+certificate, and the submission keeps the answers and files as sent. This PR is the API only: the
+seller's form is PR 1.5, the reviewer's screen PR 1.6.
+
+Hard rules: a certificate is sent only when every required requirement of the published revision is
+answered. The draft remembers which revision the seller answered; when an admin has published
+another one since, sending is refused until the seller has seen what changed. A submission is
+reviewed under the revision it was sent with, and a certificate already approved does not change.
+Answers and their files are read by the seller who owns them and by a reviewer only, every reviewer
+opening is recorded, text answers are encrypted, and none of it goes into an event, a log, an
+export or an AI input (R18). Details: `notes.md`, section "Answers to the requirements of a type".
+
+### Change log: one admin may create or reactivate a type (2026-12-24)
+
+Owner decision (24 December 2026, Q2 of the certificate structure design). H1 changes for two subjects
+only: while the Market's new rule "New certificate types need a second admin" is off (default on),
+the admin who proposed a new type or a type's reactivation may approve it alone, with a reason and
+a two-step code given for that one proposal. Easing a type's conditions, a claim policy, an issuer's
+reactivation and product certificates still need a second admin. Details: `notes.md`, section "One
+admin creates or reactivates a type". Security review (Hassan): CERT-* enforcement path.
+
+PR 0.2 adds the panel part: the switch on Settings, Approval rules, and the activation dialog on the
+type page (`notes.md`, section "Panel: one admin activates a type").
+
+### Change log: answers and extra checks in the review (certificate structure PR 1.6, 2026-12-24)
+
+Scope added (same approval): the review page shows what the type asked and what the seller answered,
+each answer file under its question, and the type's extra checks next to the Market's.
+
+Hard rules: a seller certificate is approved only when every extra check of the submission's own
+revision is recorded as Done or Not applicable, and the server refuses it otherwise. Sending back
+and declining never wait for a check. Answers and files are read only with the review permission,
+and each file opened is recorded. Details: `notes.md`, section "Answers and extra checks on the
+review page".
+
+### Change log: the seller's form with the type's requirements (certificate structure PR 1.5, 2026-12-25)
+
+No change of scope or rule: the seller panel now shows the requirements of PR 1.3 in the form, the
+review page and the status page. The API still decides what is missing and when a seller must look
+again. Details: `notes.md`, "The form with the type's requirements".

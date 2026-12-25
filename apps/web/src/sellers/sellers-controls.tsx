@@ -70,7 +70,7 @@ export function minimumLabel(
     : t('no-minimum');
 }
 
-type ChipIcon = 'check' | 'bolt' | 'store' | 'bag' | 'heart';
+type ChipIcon = 'check' | 'clock' | 'bolt' | 'store' | 'bag' | 'heart';
 
 /** How long after the last key the list follows what was typed. */
 const SEARCH_WAIT_MS = 350;
@@ -256,6 +256,15 @@ export function SellersFilters({ path, state, facets, total, offered }: Props) {
               topCertificate.name,
               topCertificate.count,
             )}
+        {facets.openNow === undefined
+          ? null
+          : chip(
+              current.filters.openNow,
+              withSellerFlag(current, 'openNow', !current.filters.openNow),
+              'clock',
+              ts('open-now'),
+              facets.openNow,
+            )}
         {pickups === undefined
           ? null
           : chip(
@@ -408,6 +417,7 @@ function SellersDrawer({ path, state, facets, total, offered }: Props) {
         {facets.certifications.map((c) =>
           value('certifications', c.id, t('certificate-checked', { name: c.name }), c.count),
         )}
+        {facets.openNow === undefined ? null : flag('openNow', t('open-now'), facets.openNow)}
         {facets.offers === undefined ? null : flag('offers', t('has-offers'), facets.offers)}
         {flag('newSellers', t('new-sellers'), facets.newSellers)}
       </FilterGroupView>

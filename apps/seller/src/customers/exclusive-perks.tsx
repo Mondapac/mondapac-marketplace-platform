@@ -314,7 +314,9 @@ export function ExclusivePerks({
   const adminPaused = promotion?.status === 'PAUSED' && promotion.pausedBy === 'ADMIN';
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-fg-muted">{t('intro')}</p>
+      <p className="text-fg-muted">
+        {t(state.kind === 'hidden' && cashbackHidden ? 'intro-commission' : 'intro')}
+      </p>
       {state.kind === 'hidden' ? null : (
         <Card title={t('discount.title')}>
           {state.kind === 'loading' ? (

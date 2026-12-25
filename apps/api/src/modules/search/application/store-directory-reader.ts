@@ -42,6 +42,7 @@ export interface StoreDirectoryRequest {
   readonly rating?: string | undefined;
   readonly free?: string | undefined;
   readonly offers?: string | undefined;
+  readonly open?: string | undefined;
   readonly sort?: string | undefined;
   readonly page?: number | undefined;
   readonly pageSize?: number | undefined;
@@ -99,6 +100,7 @@ interface Composed {
   readonly stores: readonly DirectoryStore[];
   readonly ratingsOn: boolean;
   readonly freeDeliveryOn: boolean;
+  readonly storeHoursOn: boolean;
   /** A source other than sellers failed: reused only briefly. */
   readonly degraded: boolean;
 }
@@ -139,7 +141,7 @@ export class StoreDirectoryReader {
       (DIRECTORY_DELIVERY_METHODS as readonly string[]).includes(value),
     ) as DirectoryDeliveryMethod[];
     const minimums = listOf(input.min, 'min', fields, isMinimumBucketId);
-    for (const flag of ['new', 'free', 'offers'] as const) {
+    for (const flag of ['new', 'free', 'offers', 'open'] as const) {
       if (input[flag] !== undefined && input[flag] !== '1') {
         fields.push({ path: flag, code: 'one-of' });
       }
@@ -194,6 +196,8 @@ export class StoreDirectoryReader {
             ratingAtLeast: input.rating === undefined ? null : RATING_FILTER_MIN,
             freeDelivery: input.free === '1',
             offers: input.offers === '1',
+            // Without hours the filter is not on offer (its facet is null): it hides no store.
+            openNow: input.open === '1' && composed.storeHoursOn,
             named,
             followed,
             following,
@@ -203,7 +207,11 @@ export class StoreDirectoryReader {
           pageSize,
         },
         this.deps.clock.now(),
-        { ratings: composed.ratingsOn, freeDelivery: composed.freeDeliveryOn },
+        {
+          ratings: composed.ratingsOn,
+          freeDelivery: composed.freeDeliveryOn,
+          storeHours: composed.storeHoursOn,
+        },
       ),
     );
   }
@@ -276,7 +284,7 @@ export class StoreDirectoryReader {
     if (stores === null) return null;
     const sellerIds = stores.map((store) => store.sellerId);
     const activityIds = [...new Set(stores.flatMap((store) => store.activityIds))];
-    const [names, certificates, delivery, ratings, counts, popularity, free, offers] =
+    const [names, certificates, delivery, ratings, counts, popularity, free, offers, open] =
       await Promise.all([
         activityIds.length === 0
           ? new Map<Id<'BusinessActivity'>, { readonly code: string; readonly name: string }>()
@@ -288,6 +296,7 @@ export class StoreDirectoryReader {
         sources.popularity(context, sellerIds),
         sources.freeDelivery(context, stores),
         this.#withOffers(context, sellerIds),
+        sources.openTimes(context, sellerIds),
       ]);
     // Only reviews switched off turns ratings off; a failed read shows no rating but keeps the
     // rating filter and order (they then match or rank nothing) instead of refusing them.
@@ -297,6 +306,8 @@ export class StoreDirectoryReader {
       ratingsOn: ratings !== 'off',
       // As for ratings: only no free delivery in the Market hides the filter, not a failed read.
       freeDeliveryOn: free !== 'off',
+      // A failed read hides the filter as well: "no store is open" would be a wrong answer.
+      storeHoursOn: open !== 'off' && open !== null,
       degraded:
         names === null ||
         certificates === null ||
@@ -305,6 +316,7 @@ export class StoreDirectoryReader {
         counts === null ||
         popularity === null ||
         free === null ||
+        open === null ||
         offers.degraded,
       stores: stores.map((store): DirectoryStore => {
         const methods = delivery === null ? null : (delivery.get(store.sellerId) ?? []);
@@ -332,6 +344,7 @@ export class StoreDirectoryReader {
             : null,
           hasOffers: offers.sellers.has(store.sellerId),
           popularity: popularity?.get(store.sellerId) ?? 0,
+          openTimes: open === null || open === 'off' ? [] : (open.get(store.sellerId) ?? []),
         };
       }),
     };

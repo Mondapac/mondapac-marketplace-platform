@@ -112,6 +112,8 @@ describe('markCollected', () => {
     acceptedAt: null,
     acceptBy: null,
     acceptTargetAt: null,
+    readyDeadlineAt: null,
+    collectDeadlineAt: null,
     cancelKind: null,
     rejectReason: null,
     deliveryAttention: null,

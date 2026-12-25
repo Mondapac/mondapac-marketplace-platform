@@ -23,6 +23,7 @@ const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')
 const AU: FormOptions = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
+  hoursTimeZone: 'Australia/Brisbane',
   sellerMaxDiscountBps: 7000,
   approvalAboveBps: 5000,
   newSeller: false,
@@ -34,6 +35,7 @@ const ZZ: FormOptions = {
   ...AU,
   currency: 'JPY',
   timeZone: 'Asia/Tokyo',
+  hoursTimeZone: 'Asia/Tokyo',
   sellerMaxDiscountBps: 4000,
   approvalAboveBps: 2000,
 };
@@ -68,6 +70,7 @@ const saved = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   usesCount: 3,
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [id(7)],
   categoryIds: [],
   brandIds: [],
@@ -232,5 +235,34 @@ describe('the summary and what the API refuses', () => {
       name: 'value',
     });
     expect(problemsFromApi([{ path: 'somewhere', code: 'odd' }], 'FIXED').unplaced).toBe(true);
+  });
+});
+
+describe('the hours it runs in', () => {
+  const hours = { weekdays: [2], from: '18:00', until: '21:00', timeZone: 'Australia/Brisbane' };
+
+  it('go back as they were saved, and null when they are turned off', () => {
+    const form = formOf(saved({ hours }), 'Australia/Brisbane');
+    expect(requestOf(form, AU, 'Australia/Brisbane', null)).toMatchObject({
+      hours: { weekdays: [2], from: '18:00', until: '21:00' },
+    });
+    const off = { ...form, hours: { ...form.hours, limited: false } };
+    expect(requestOf(off, AU, 'Australia/Brisbane', null)).toMatchObject({ hours: null });
+  });
+
+  it('are neither checked nor sent for a flash sale', () => {
+    const form = {
+      ...formOf(saved({ hours }), 'Australia/Brisbane'),
+      type: 'FLASH_SALE' as const,
+      hours: { limited: true, weekdays: [], from: '', until: '' },
+    };
+    expect(requestOf(form, AU, 'Australia/Brisbane', null)).not.toHaveProperty('hours');
+    expect(problemsOf(form, AU, 'Australia/Brisbane')).not.toHaveProperty('hours');
+  });
+
+  it('take their message from the code the API names', () => {
+    expect(
+      problemsFromApi([{ path: 'promotion.hours.until', code: 'same-time' }], 'PERCENT'),
+    ).toEqual({ problems: { hours: 'same-time' }, unplaced: false });
   });
 });

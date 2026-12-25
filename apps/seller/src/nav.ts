@@ -1,5 +1,11 @@
 import { CAMPAIGNS_HREF } from './campaigns/types.ts';
-import { CUSTOMERS_VIEW_PERMISSION } from './customers/types.ts';
+import { PERKS_VIEW_PERMISSIONS } from './customers/perk-access.ts';
+import {
+  CUSTOMERS_VIEW_PERMISSION,
+  EXCLUSIVE_PERKS_HREF,
+  INVITE_CUSTOMERS_HREF,
+  INVITE_LINK_PERMISSION,
+} from './customers/types.ts';
 import { DISCOUNTS_HREF, DISCOUNTS_MANAGE } from './discounts/types.ts';
 import { PAYOUT_ACCOUNT_PATH, PAYOUT_VIEW_PERMISSION } from './payout/types.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
@@ -16,11 +22,13 @@ const TASK_KEYS = [...new Set(SELLER_QUEUES.map((queue) => queue.requires))];
 // sit under topic groups; a group with one visible item shows that item flat (navSections).
 export const sellerNav: NavConfig = {
   groups: [
-    // Menu order (john, 26 Nov 2026): Dashboard, Orders, Catalogue, Requests, Customers,
-    // Performance, Accounting. The order of the items below sets the menu order; a group takes
-    // the place of its first visible item. Requests holds what the seller sent and waits on.
+    // Menu order (john, 26 Nov 2026, Marketing added 24 Dec 2026): Dashboard, Orders, Catalogue,
+    // Marketing, Requests, Customers, Performance, Accounting. The order of the items below sets
+    // the menu order; a group takes the place of its first visible item. Marketing holds what
+    // brings buyers to the store; Requests holds what the seller sent and waits on.
     { id: 'sales', labelKey: 'nav.group.sales', icon: 'clipboard' },
     { id: 'catalogue', labelKey: 'nav.group.catalogue', icon: 'store' },
+    { id: 'marketing', labelKey: 'nav.group.marketing', icon: 'tag' },
     { id: 'requests', labelKey: 'nav.group.requests', icon: 'inbox' },
     // Customers and Reviews (two items, so the group shows as a group).
     { id: 'customers', labelKey: 'nav.group.customers', icon: 'users' },
@@ -62,24 +70,6 @@ export const sellerNav: NavConfig = {
       anyOf: ['catalog.own-product.view'],
     },
     {
-      id: 's_discounts',
-      icon: 'zap',
-      labelKey: 'nav.discounts',
-      keywordsKey: 'nav.discountsWords',
-      href: DISCOUNTS_HREF,
-      group: 'catalogue',
-      anyOf: [DISCOUNTS_MANAGE],
-    },
-    {
-      id: 's_campaigns',
-      icon: 'tag',
-      labelKey: 'nav.campaigns',
-      keywordsKey: 'nav.campaignsWords',
-      href: CAMPAIGNS_HREF,
-      group: 'catalogue',
-      anyOf: [DISCOUNTS_MANAGE],
-    },
-    {
       id: 's_import',
       icon: 'file',
       labelKey: 'nav.import',
@@ -87,6 +77,44 @@ export const sellerNav: NavConfig = {
       group: 'catalogue',
       // The menu takes any one key; the import needs both (see `IMPORT_KEYS`), checked in sellerNavItems.
       anyOf: ['catalog.own-import.run'],
+    },
+    {
+      id: 's_discounts',
+      icon: 'zap',
+      labelKey: 'nav.discounts',
+      keywordsKey: 'nav.discountsWords',
+      href: DISCOUNTS_HREF,
+      group: 'marketing',
+      anyOf: [DISCOUNTS_MANAGE],
+    },
+    {
+      id: 's_campaigns',
+      icon: 'flag',
+      labelKey: 'nav.campaigns',
+      keywordsKey: 'nav.campaignsWords',
+      href: CAMPAIGNS_HREF,
+      group: 'marketing',
+      anyOf: [DISCOUNTS_MANAGE],
+    },
+    {
+      id: 's_invite_customers',
+      icon: 'link',
+      labelKey: 'nav.inviteCustomers',
+      keywordsKey: 'nav.inviteCustomersWords',
+      href: INVITE_CUSTOMERS_HREF,
+      group: 'marketing',
+      anyOf: [INVITE_LINK_PERMISSION],
+    },
+    {
+      id: 's_perks',
+      icon: 'star',
+      labelKey: 'nav.exclusivePerks',
+      keywordsKey: 'nav.exclusivePerksWords',
+      href: EXCLUSIVE_PERKS_HREF,
+      group: 'marketing',
+      // The discount and cashback cards need the promotions key, the commission card the earnings
+      // key; each card hides on its own key.
+      anyOf: PERKS_VIEW_PERMISSIONS,
     },
     {
       id: 's_categories',

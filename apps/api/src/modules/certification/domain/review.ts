@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import { expiryBoundaryIn } from './seller-certificate';
+import type { TypeReviewCheck } from './type-limits';
 import type { VerificationMode } from './type-revision';
 import type { IssuerState, SellerCertificationStatus } from './validity';
 
@@ -72,6 +73,39 @@ export function checkCodesFor(
     .map(({ code, required }) => ({ code, required }));
 }
 
+/**
+ * What the recorded code of a type's own check starts with. `check_code` holds the codes of the
+ * Market and of the type side by side, so no Market code may start with it (the policy loader
+ * refuses one) and a key an admin types never stands for a Market check.
+ */
+export const TYPE_CHECK_CODE_PREFIX = 'type-check-';
+
+export interface SubmissionCheck {
+  readonly code: string;
+  readonly required: boolean;
+  /** The admin's words of a check of the type; null for a Market check, worded by the panel. */
+  readonly text: string | null;
+}
+
+/**
+ * Every check of one submission: the Market's for its mode, then the extra checks of the type
+ * revision it was sent under, all of them required (certificate structure build brief 1.6).
+ */
+export function submissionChecksFor(
+  policy: ReviewPolicy,
+  mode: VerificationMode,
+  typeChecks: readonly TypeReviewCheck[],
+): readonly SubmissionCheck[] {
+  return [
+    ...checkCodesFor(policy, mode).map((check) => ({ ...check, text: null })),
+    ...typeChecks.map(({ key, text }) => ({
+      code: `${TYPE_CHECK_CODE_PREFIX}${key}`,
+      required: true,
+      text,
+    })),
+  ];
+}
+
 export interface RecordedCheck {
   readonly code: string;
   readonly result: CheckResult;
@@ -90,13 +124,12 @@ export function latestChecks(rows: readonly RecordedCheck[]): ReadonlyMap<string
   return new Map([...latest].map(([code, { result }]) => [code, result]));
 }
 
-/** The required checks whose latest result is not `done` or `not-applicable`, in Market order. */
+/** The required checks whose latest result is not `done` or `not-applicable`, in the order given. */
 export function missingChecks(
-  policy: ReviewPolicy,
-  mode: VerificationMode,
+  checks: readonly { readonly code: string; readonly required: boolean }[],
   latest: ReadonlyMap<string, CheckResult>,
 ): readonly string[] {
-  return checkCodesFor(policy, mode)
+  return checks
     .filter((check) => check.required)
     .filter((check) => {
       const result = latest.get(check.code);
@@ -141,6 +174,8 @@ export type ApprovalRefusal =
 export interface ApprovalInput {
   readonly mode: VerificationMode;
   readonly policy: ReviewPolicy;
+  /** The extra checks of the submission's own type revision. */
+  readonly typeChecks: readonly TypeReviewCheck[];
   readonly latest: ReadonlyMap<string, CheckResult>;
   readonly hasScope: boolean;
   readonly requiresIssuerRegistry: boolean;
@@ -159,13 +194,16 @@ export interface ApprovalInput {
 
 /**
  * The guards of design 3.2 row 3 that depend on the submission and the clock (the named
- * submission and the version are the use case's): required checks recorded, the location and
+ * submission and the version are the use case's): required checks of the Market and the type recorded, the location and
  * scope read for a third-party type, the issuer active and of the type, a type that is active (or a
  * record that already has an approval), a boundary after now.
  * `null` allows the approval.
  */
 export function approvalRefusal(input: ApprovalInput): ApprovalRefusal | null {
-  const missing = missingChecks(input.policy, input.mode, input.latest);
+  const missing = missingChecks(
+    submissionChecksFor(input.policy, input.mode, input.typeChecks),
+    input.latest,
+  );
   if (missing.length > 0) return { code: 'review.checks-incomplete', checks: missing };
   if (input.mode === 'SELF_DECLARATION') {
     if (input.selfDeclared !== true) return { code: 'certificate.incomplete' };

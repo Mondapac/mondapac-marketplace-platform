@@ -44,6 +44,8 @@ import { settingEntries, visibleSettings } from '../settings/settings-nav.ts';
 import { ORDER_VIEW_PERMISSION } from '../orders/types.ts';
 import { SellerNotifications } from '../notifications/seller-notifications.tsx';
 import { showsNoticeBell } from '../notifications/types.ts';
+import { STORE_STATUS_MANAGE_PERMISSION } from '../store-hours/closing/types.ts';
+import { StoreStatus } from '../store-status/store-status.tsx';
 import { TasksNavBadge } from '../work-queue/tasks-badge.tsx';
 import { mayHaveTasks } from '../work-queue/queues.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
@@ -52,6 +54,7 @@ import { panelHostFor } from './bff.ts';
 import { panelConfig } from './config.ts';
 import { serverGet } from './server-fetch.ts';
 import type { SellerSession } from './session.ts';
+import { storeStatusShown } from './store-hours-switch.ts';
 
 /**
  * The panel shell around a signed-in page: sidebar, topbar with the notifications bell and the
@@ -116,6 +119,7 @@ export async function SellerShell({
     offersAssistant(session.sellerAccessState, session.permissionKeys) &&
     ASSISTANT_MENU_IDS.includes(activeId) &&
     (await assistantShown());
+  const status = await storeStatusShown(session);
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId ?? '';
   const entries = sellerPaletteEntries(session.sellerAccessState, session.permissionKeys, (key) =>
     t(key),
@@ -169,6 +173,16 @@ export async function SellerShell({
                   trailLabel={t('nav.breadcrumb')}
                   phoneTitle={<PageTitle fallback={title} />}
                   titleAction={<PinButton />}
+                  status={
+                    status ? (
+                      <StoreStatus
+                        topbar
+                        sellerId={session.sellerId}
+                        csrfToken={session.csrfToken}
+                        canManage={session.permissionKeys.includes(STORE_STATUS_MANAGE_PERMISSION)}
+                      />
+                    ) : null
+                  }
                   actions={
                     <>
                       <span className="hidden md:inline-flex">

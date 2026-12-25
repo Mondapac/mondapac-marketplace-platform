@@ -1,5 +1,5 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance } from '../support/ordering-policy';
+import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -42,6 +42,7 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
@@ -131,7 +132,12 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
       orders: new PrismaOrderRepository(db.service),
       refunds: new PrismaRefundRepository(db.service),
       gateway,
-      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      policy: new RefundsOn(
+        markets,
+        new FixedServiceAreaReader(testAreas),
+        testAcceptance,
+        testPickupDays(markets),
+      ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),
@@ -151,6 +157,7 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -231,6 +238,8 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -268,6 +277,8 @@ describe.each(TEST_MARKETS)('admin document list in market %s (database)', (code
     });
     if (!stored.ok) throw new Error('could not store the order');
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       card: { methodType: 'card', brand: 'visa' },

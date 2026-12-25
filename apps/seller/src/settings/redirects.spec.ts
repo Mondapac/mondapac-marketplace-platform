@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { settingsRedirects } from '../../next.config.ts';
+import { EXCLUSIVE_PERKS_HREF, INVITE_CUSTOMERS_HREF } from '../customers/types.ts';
 import { PAYOUT_ACCOUNT_PATH } from '../payout/types.ts';
 
 function target(path: string): string | undefined {
@@ -8,7 +9,7 @@ function target(path: string): string | undefined {
 
 describe('seller settings redirects', () => {
   it('are all permanent', () => {
-    expect(settingsRedirects.length).toBe(5);
+    expect(settingsRedirects.length).toBe(7);
     expect(settingsRedirects.every((redirect) => redirect.permanent)).toBe(true);
   });
 
@@ -22,6 +23,11 @@ describe('seller settings redirects', () => {
     expect(target('/payout-account')).toBe(PAYOUT_ACCOUNT_PATH);
     expect(target('/settings/payout-account')).toBe(PAYOUT_ACCOUNT_PATH);
     expect(PAYOUT_ACCOUNT_PATH).toBe('/accounting/payout-account');
+  });
+
+  it('sends the old Settings addresses of Invite customers and Exclusive perks to Marketing', () => {
+    expect(target('/settings/invite-customers')).toBe(INVITE_CUSTOMERS_HREF);
+    expect(target('/settings/exclusive-perks')).toBe(EXCLUSIVE_PERKS_HREF);
   });
 
   it('leaves the hub, the new pages, the offer stock page and the account pages alone', () => {

@@ -745,3 +745,24 @@ describe('AdminNotifications campaign notice', () => {
     expect(used.map((link) => link.getAttribute('href'))).toEqual([`/campaigns/${CAMPAIGN}`]);
   });
 });
+
+describe('AdminNotifications wallet notice', () => {
+  it('says how many store credit records disagree and links to the wallet settings', async () => {
+    const items = [1, 2].map((mismatches) =>
+      notice(`w${mismatches}`, { kind: 'admin.wallet-books-mismatch', params: { mismatches } }),
+    );
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const name of [/1 place where store credit records/, /2 places where store credit/]) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe('/settings/wallet');
+    }
+  });
+});

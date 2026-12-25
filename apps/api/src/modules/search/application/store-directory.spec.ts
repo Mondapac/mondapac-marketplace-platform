@@ -14,6 +14,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import {
   minimumBucketsOf,
   type DirectoryDeliveryMethod,
+  type DirectoryOpenTime,
   type DirectoryRating,
   type DirectoryStore,
 } from '../domain/store-directory';
@@ -65,6 +66,7 @@ class FakeSources implements StoreDirectorySources {
   freeMap: Map<Id<'Seller'>, Money> | 'off' | null = new Map();
   specials: Set<Id<'Offer'>> | null = new Set();
   discounts: DirectoryStoreOffer[] | null = [];
+  open: Map<Id<'Seller'>, DirectoryOpenTime[]> | 'off' | null = 'off';
   storeCalls = 0;
   contexts: CallContext[] = [];
 
@@ -109,6 +111,10 @@ class FakeSources implements StoreDirectorySources {
   storeOffers(context: CallContext) {
     this.contexts.push(context);
     return Promise.resolve(this.discounts);
+  }
+  openTimes(context: CallContext) {
+    this.contexts.push(context);
+    return Promise.resolve(this.open);
   }
 }
 
@@ -467,6 +473,44 @@ describe.each([
       expect(sources.storeCalls).toBe(2);
     },
   );
+
+  it('filters and counts the stores open at the instant of the request, not of the composition', async () => {
+    const minutes = (from: number, to: number) => ({
+      from: NOW.epochMilliseconds + from * 60_000,
+      to: NOW.epochMilliseconds + to * 60_000,
+    });
+    sources.open = new Map([
+      [sellerId(1), [minutes(-60, 0.5)]],
+      [sellerId(2), [minutes(-600, -60), minutes(0.5, 60)]],
+      [sellerId(3), [minutes(-60, 60)]],
+    ]);
+    const names = async () => {
+      const answer = await useCase.execute(anonymous, { open: '1', sort: 'name' });
+      if (!answer.ok) throw new Error(answer.error.code);
+      expect(answer.value.facets.openNow).toBe(answer.value.total);
+      return answer.value.items.map((item) => item.name);
+    };
+    expect(await names()).toEqual(['Bravo', 'Charlie']);
+    clock.advance(Temporal.Duration.from({ seconds: 30 }));
+    expect(await names()).toEqual(['alpha', 'Charlie']);
+    expect(sources.storeCalls).toBe(1);
+    const all = await useCase.execute(anonymous, { delivery: 'pickup' });
+    if (!all.ok) throw new Error(all.error.code);
+    expect(all.value.facets.openNow).toBe(1);
+    expect(all.value.items[0]).not.toHaveProperty('openTimes');
+  });
+
+  it('has no open filter while store hours are off or cannot be read: it hides no store', async () => {
+    for (const open of ['off', null] as const) {
+      sources.open = open;
+      const answer = await useCase.execute(anonymous, { open: '1' });
+      expect(answer).toMatchObject({ value: { total: 4, facets: { openNow: null } } });
+      clock.advance(Temporal.Duration.from({ milliseconds: STORE_DIRECTORY_TTL_MS }));
+    }
+    expect(await useCase.execute(anonymous, { open: 'yes' })).toMatchObject({
+      error: { fields: [{ path: 'open', code: 'one-of' }] },
+    });
+  });
 
   it('pages with a stable order', async () => {
     const first = await useCase.execute(anonymous, { sort: 'name', pageSize: 3 });

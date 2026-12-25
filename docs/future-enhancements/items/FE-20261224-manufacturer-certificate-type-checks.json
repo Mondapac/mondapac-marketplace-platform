@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-manufacturer-certificate-type-checks",
+  "area": "admin",
+  "title": "Manufacturer certificates: extra checks of the certification type",
+  "desc": "The extra checks of a certification type are asked when a seller's certificate is approved. A manufacturer's certificate still asks for the checks of the Market only. Read the revision's checks in that review and its approval too.",
+  "src": "docs/modules/certification/notes.md",
+  "date": "2026-12-24",
+  "trig": "A type with extra checks that also accepts manufacturer certificates",
+  "prio": "پایین",
+  "status": "موکول"
+}

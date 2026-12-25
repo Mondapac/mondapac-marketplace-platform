@@ -17,7 +17,12 @@ import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-le
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
 import { ORDERING_EVENTS } from '../../src/modules/ordering/domain/events';
 import type { OrderState, ShipTo } from '../../src/modules/ordering/domain/order';
-import { testAreas, testOrderingPolicy, testAcceptance } from '../support/ordering-policy';
+import {
+  testAreas,
+  testOrderingPolicy,
+  testAcceptance,
+  testPickupDays,
+} from '../support/ordering-policy';
 import { ConfigOrderingPolicy } from '../../src/modules/ordering/infrastructure/config-ordering-policy';
 import type { AcceptanceRules } from '../../src/modules/ordering/domain/acceptance';
 import { SellerAcceptOrder } from '../../src/modules/ordering/application/use-cases/seller-accept-order.use-case';
@@ -51,6 +56,7 @@ import {
   FakeAttemptLimits,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeReferences,
   testReference,
 } from '../support/ordering-fakes';
@@ -122,6 +128,7 @@ describe.each(TEST_MARKETS)(
         pickupCodes: new PrismaPickupCodeRepository(db.service),
         pickupVault: new FakePickupVault(),
         sellerZones: new FakeSellerZones(),
+        storeSchedules: new FakeStoreSchedules(),
         references: new FakeReferences(),
         attempts: new FakeAttemptLimits(),
       };
@@ -199,6 +206,8 @@ describe.each(TEST_MARKETS)(
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -236,6 +245,8 @@ describe.each(TEST_MARKETS)(
 
     const confirm = (use: OrderingDependencies, order: OrderState) =>
       new ConfirmPayment(gate, use).execute(system, {
+        captured: false,
+        attempt: 1,
         orderId: order.id,
         paymentIntentId: `pi_${order.id}`,
         card: { methodType: 'card', brand: 'visa' },
@@ -474,7 +485,12 @@ describe.each(TEST_MARKETS)(
       beforeAll(() => {
         on = {
           ...deps,
-          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          policy: new AcceptanceOn(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          ),
         };
       });
       const sellerFor = (sellerId: Id<'Seller'>) =>

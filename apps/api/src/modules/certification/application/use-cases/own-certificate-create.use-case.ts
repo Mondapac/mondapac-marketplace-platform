@@ -8,7 +8,6 @@ import {
   ownerOf,
   reserveLimits,
   storeFailure,
-  expiringWithinDaysOf,
   summaryOf,
   type CertificateSummary,
   type OwnCertificateDependencies,
@@ -90,18 +89,14 @@ export class OwnCertificateCreate extends UseCase<
             id,
             sellerId: owner.sellerId,
             typeId: type.typeId,
+            typeRevisionId: type.revisionId,
             now,
           });
           if (refusal !== null) return err({ code: refusal } as const);
           const stored = await deps.certificates.findOwn(market, owner.sellerId, id);
           if (stored === null) throw new Error('create: the certificate was not stored');
           return ok(
-            summaryOf(
-              stored,
-              true,
-              now,
-              expiringWithinDaysOf(this.deps.expiryPolicies.policyFor(context.market)),
-            ),
+            summaryOf(stored, true, now, this.deps.expiryPolicies.policyFor(context.market)),
           );
         },
       );

@@ -33,7 +33,7 @@ import { withRoleLimit } from '../support/role-limits';
 import { createTestApp } from '../support/test-app';
 import { TEST_MARKETS } from '../support/test-config';
 import { marketOf } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { peopleReviewTestDatabaseUrl } from './test-database';
 
 // Admin Inbox › System requests, area people, on PostgreSQL with the real recorder through the
 // application graph, in both Market fixtures (people is reviewed by default, at high risk): a
@@ -62,7 +62,7 @@ describe.each(TEST_MARKETS)('people reviews in market %s (database, System reque
 
   beforeAll(async () => {
     ({ app } = await createTestApp({
-      env: { DATABASE_URL: testDatabaseUrl() },
+      env: { DATABASE_URL: peopleReviewTestDatabaseUrl() },
       override: (builder) =>
         withRoleLimit(builder, 1000)
           // identity's own binding, so its use cases and STEP_UP_CONSUMER (bound from it) get the stub.
@@ -77,7 +77,7 @@ describe.each(TEST_MARKETS)('people reviews in market %s (database, System reque
               ),
           }),
     }));
-    sql = new Client({ connectionString: testDatabaseUrl() });
+    sql = new Client({ connectionString: peopleReviewTestDatabaseUrl() });
     await sql.connect();
     await app
       .get(SeedRoles)

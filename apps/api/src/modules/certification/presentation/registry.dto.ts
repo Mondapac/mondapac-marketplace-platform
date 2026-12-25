@@ -25,6 +25,22 @@ export class ReasonedVersionRequest extends VersionRequest {
   reason?: string;
 }
 
+export class TypeApprovalRequest extends VersionRequest {
+  @ApiPropertyOptional({
+    description:
+      'Required when the proposer approves their own proposal (selfApproval is set on the ' +
+      'pending proposal), refused otherwise; at most 500 characters, stored only encrypted.',
+  })
+  reason?: string;
+}
+
+export class TypeApprovalRuleRequest {
+  @ApiProperty({ description: 'false lets a proposer approve their own type.' })
+  secondAdminRequired!: boolean;
+  @ApiProperty({ description: 'The version as it was read; 0 while never changed.' })
+  version!: number;
+}
+
 // The review parts of the type and claim-policy saves (Admin Inbox › System requests, area
 // certification).
 
@@ -71,6 +87,19 @@ class AccountRefView {
   @ApiProperty({ format: 'uuid' }) accountId!: string;
 }
 
+export class TypeApprovalRuleView {
+  @ApiProperty() secondAdminRequired!: boolean;
+  @ApiProperty({ description: '0 while the Market has never changed the rule.' }) version!: number;
+  @ApiProperty({ nullable: true, type: String }) updatedAt!: string | null;
+  @ApiProperty({ type: AccountRefView, nullable: true }) updatedBy!: AccountRefView | null;
+}
+
+class SelfApprovalView {
+  @ApiProperty({ description: 'The action to ask a two-step code for.' }) actionKey!: string;
+  @ApiProperty({ description: 'The subject to give with that code, sent back as it is.' })
+  subject!: string;
+}
+
 class ChangeReasonView {
   @ApiProperty({ enum: ['given', 'erased'] }) state!: string;
   @ApiPropertyOptional({ description: 'Admin text, shown as plain text.' }) text?: string;
@@ -81,7 +110,9 @@ class DiffEntryView {
     description:
       'A setting key, locales/names/descriptions/guides/terms.<locale>, requirements.<key> with ' +
       '.required, .title.<locale>, .help.<locale>, .choices.<choice>.<locale> or .choice-order, ' +
-      'requirement-order, or row:<category id or handling>.',
+      'requirement-order, eligibleActivities (all or listed), eligibleActivities.<activity id>, ' +
+      'maxValidityMonths, minDaysLeft, reminderDays (numbers as text), reviewChecks.<key>, ' +
+      'review-check-order, or row:<category id or handling>.',
   })
   path!: string;
   @ApiProperty({ nullable: true, oneOf: [{ type: 'string' }, { type: 'boolean' }] })
@@ -106,6 +137,14 @@ export class RelaxationProposalView {
   @ApiProperty({ nullable: true, type: String }) decidedAt!: string | null;
   @ApiProperty() version!: number;
   @ApiProperty({ type: ProposalActionsView }) actions!: ProposalActionsView;
+  @ApiProperty({
+    type: SelfApprovalView,
+    nullable: true,
+    description:
+      'Set when the reader may approve their own proposal: the approval then needs a reason and ' +
+      'a two-step code given for this action and subject.',
+  })
+  selfApproval!: SelfApprovalView | null;
 }
 
 const CONTENT_SCHEMA = {
@@ -117,8 +156,12 @@ const CONTENT_SCHEMA = {
     'optional sellerGuide (may have line breaks). requirements: at most 12, in the order shown, ' +
     'each with key (stable), kind (confirmation, short-text, date, choice, file), required, ' +
     'locales (title and optional help per locale) and, for a choice, choices (key and labels per ' +
-    'locale). In a save, an omitted sellerGuide or requirements keeps the published one; null or ' +
-    'an empty list clears it.',
+    'locale). eligibleActivityIds: the business activities whose sellers can apply, empty for ' +
+    'every seller. maxValidityMonths and minDaysLeft: a number, or null for no limit. ' +
+    'reminderDays: up to 6, empty for the days of the Market. These three need requiresExpiry. ' +
+    'reviewChecks: up to 6 extra checks for the reviewer, each with key (stable) and text. In a ' +
+    'save, an omitted sellerGuide, requirements or limit keeps the published one; null or an ' +
+    'empty list clears it.',
   additionalProperties: true,
 } as const;
 
@@ -133,6 +176,14 @@ class TypeListRowView {
   @ApiProperty({ type: 'object', additionalProperties: { type: 'string' } })
   names!: Record<string, string>;
   @ApiProperty({ enum: PROPOSAL_SUBJECTS, isArray: true }) pending!: string[];
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'How many issuers of the type are active, so a seller may choose one. 0: no certificate of ' +
+      'the type can be sent. Null: the type needs no issuer from the registry.',
+  })
+  activeIssuers!: number | null;
 }
 
 export class TypesListView {
@@ -164,6 +215,14 @@ export class TypeView {
     description: 'A proposed new type waiting for a second admin (FE-091).',
   })
   pendingCreation!: RelaxationProposalView | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'How many issuers of the type are active, so a seller may choose one. 0: no certificate of ' +
+      'the type can be sent. Null: the type needs no issuer from the registry.',
+  })
+  activeIssuers!: number | null;
   @ApiProperty({ type: CertificationReviewView }) review!: CertificationReviewView;
 }
 
@@ -238,6 +297,14 @@ class TypeLimitsView {
   @ApiProperty() requirementChoicesMin!: number;
   @ApiProperty() requirementChoicesMax!: number;
   @ApiProperty() requirementChoiceLabelMaxLength!: number;
+  @ApiProperty({ description: 'Business activities a type can list.' })
+  eligibleActivities!: number;
+  @ApiProperty() validityMonthsMax!: number;
+  @ApiProperty() minDaysLeftMax!: number;
+  @ApiProperty({ description: 'Reminder days a type can list.' }) reminderDays!: number;
+  @ApiProperty({ description: 'The largest reminder day.' }) reminderDaysMax!: number;
+  @ApiProperty({ description: 'Extra review checks of one type.' }) reviewChecks!: number;
+  @ApiProperty() reviewCheckMaxLength!: number;
 }
 
 export class TypeNewOptionsView {

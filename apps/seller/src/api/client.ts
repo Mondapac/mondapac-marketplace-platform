@@ -10,6 +10,8 @@ export interface ApiFailure {
     /** The problems that keep a draft from being submitted (`revision.not-ready`). */
     readonly issues?: readonly { readonly path: string; readonly code: string }[];
     readonly max?: number;
+    /** The least a limit asks for (`certificate.too-few-days-left`: days). */
+    readonly min?: number;
     /** Which picture a refused store-profile save was about (`logo` or `banner`). */
     readonly kind?: 'logo' | 'banner';
     /** Wrong pickup codes the seller order still takes (`ordering.pickup-code-invalid`). */

@@ -4,6 +4,7 @@ import { floorShare } from '../domain/calculation/allocation';
 import { calculateDiscounts } from '../domain/calculation/engine';
 import type { Reward } from '../domain/calculation/types';
 import { platformShareBps, type PromotionRecord } from '../domain/promotion';
+import type { PromotionHours } from '../domain/promotion-hours';
 import { ownSaleSplit } from '../domain/seller-payout';
 import { sellerCaller } from './caller';
 import type { FieldIssue, PromotionsFailure } from './failures';
@@ -27,6 +28,8 @@ export interface SellerCampaignView {
   readonly name: string;
   readonly startsAt: Temporal.Instant;
   readonly endsAt: Temporal.Instant | null;
+  /** The hours and weekdays it runs in, on the Market's clock; null for any time. */
+  readonly hours: PromotionHours | null;
   /** True once the campaign has started; the seller may then no longer leave it on its own. */
   readonly started: boolean;
   readonly testMode: boolean;
@@ -77,6 +80,7 @@ function campaignView(
     name: record.name,
     startsAt: record.startsAt,
     endsAt: record.endsAt,
+    hours: record.hours,
     started: record.startsAt.epochMilliseconds <= now.epochMilliseconds,
     testMode: record.testMode,
     reward: record.reward,

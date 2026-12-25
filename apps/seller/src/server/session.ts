@@ -4,6 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { serverGet } from './server-fetch.ts';
+import { withStoreHoursSwitch } from './store-hours-switch.ts';
 
 export interface SellerSession {
   readonly accountId: string;
@@ -48,7 +49,9 @@ export const readSession = cache(async (): Promise<SessionRead> => {
   const read = await serverGet<SellerSession>('identity/seller/session', {
     timeoutMs: SESSION_READ_TIMEOUT_MS,
   });
-  if (read.kind === 'ok') return { kind: 'signed-in', session: read.body };
+  if (read.kind === 'ok') {
+    return { kind: 'signed-in', session: await withStoreHoursSwitch(read.body) };
+  }
   return read.kind === 'signed-out' ? { kind: 'signed-out' } : { kind: 'unavailable' };
 });
 

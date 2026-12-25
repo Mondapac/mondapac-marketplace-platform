@@ -52,6 +52,8 @@ export type OfferHold =
   | 'promotions-off'
   | 'first-order-off'
   | 'tax-ruling'
+  /** It runs in given hours or weekdays, and this is not one of them; it comes back by itself. */
+  | 'outside-hours'
   /** A test promotion, never used on a real order; answered only when asked for (`includeTest`). */
   | 'test-mode';
 
@@ -166,7 +168,8 @@ export interface SaleUnit {
 export const saleUnitKeyOf = (unit: Pick<SaleUnit, 'offerId' | 'variantId'>): string =>
   `${unit.offerId}/${unit.variantId}`;
 
-/** What one unit costs any buyer now, below its price, and when that ends (null: no end set). */
+/** What one unit costs any buyer now, below its price, and when that ends (null: no end set).
+ * A sale that runs only in some hours ends when they close, and is back when they open. */
 export interface SalePrice {
   readonly price: Money;
   readonly endsAt: Temporal.Instant | null;

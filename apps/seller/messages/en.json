@@ -72,6 +72,8 @@
       "store-name": "Store name",
       "store-logo": "Store logo",
       "store-banner": "Store banner",
+      "store-hours-own": "Your own opening hours",
+      "store-hours-own-words": "open, close, closed, holiday, special day, weekend, hours, Ramadan",
       "stock-locations": "Stock locations",
       "stock-locations-words": "warehouse, pickup address, where stock is kept",
       "order-alerts-repeat": "Keep ringing until answered",
@@ -123,6 +125,7 @@
       "requests": "Requests",
       "sales": "Sales",
       "catalogue": "Catalogue",
+      "marketing": "Marketing",
       "customers": "Customers",
       "accounting": "Accounting"
     },
@@ -136,7 +139,11 @@
     "discounts": "Discounts",
     "discountsWords": "promotions, sale, coupon, code, bundle, offer",
     "campaigns": "Campaigns",
-    "campaignsWords": "join, shared, co-funded, promotion, event, season"
+    "campaignsWords": "join, shared, co-funded, promotion, event, season",
+    "inviteCustomers": "Invite customers",
+    "inviteCustomersWords": "invite link, QR code, share, sign-ups",
+    "exclusivePerks": "Exclusive perks",
+    "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward"
   },
   "home": {
     "title": "Dashboard",
@@ -453,7 +460,7 @@
         "pickups-uncollected": "Pickups ready, not collected"
       },
       "commission-payouts": {
-        "dispute-reply-needed": "Disputes waiting for your reply",
+        "dispute-reply-needed": "Disputed payments to contact us about",
         "payout-holds": "Payouts on hold, disputes included"
       },
       "payments": {
@@ -2520,7 +2527,10 @@
         "denied": "You don't have permission to edit offers.",
         "csrf": "Your session expired. Reload the page and try again.",
         "unknown": "The change could not be saved. Try again."
-      }
+      },
+      "need-certificate-for": "You need an approved certificate for these badges. See what each one asks for:",
+      "can-declare": "You can declare these yourself. See what each one asks for:",
+      "requirements-named": "Requirements for the {name} certificate"
     },
     "offer-actions": {
       "submit": "Submit offer",
@@ -5769,9 +5779,312 @@
       "action": "Open counter screen"
     }
   },
+  "store-status": {
+    "label": "{line}. Store status",
+    "loading": "Checking the store status…",
+    "failed": "Store status: try again",
+    "end-now": "End now",
+    "word": {
+      "open": "Open",
+      "busy": "Busy",
+      "extra": "+{minutes} min",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "detail": {
+      "closes": "closes {time}",
+      "opens": "opens {time}",
+      "until": "until {time}",
+      "back": "back {time}"
+    },
+    "menu": {
+      "open": "Taking orders",
+      "open-until": "Open until {time}",
+      "open-always": "Open now",
+      "opens": "Closed by your opening hours. Opens {time}",
+      "open-help": "Go back to normal now",
+      "busy": "Busy",
+      "busy-help": "Keep taking orders, with more time to prepare new ones",
+      "busy-now": "Until {time}. New orders get {minutes} more minutes",
+      "paused": "Paused",
+      "paused-help": "Stop new Instant and Same day orders for a while",
+      "paused-now": "Buyers see “{text}”",
+      "closed": "Closed for days",
+      "closed-help": "Holiday, renovation or stocktake: choose the dates",
+      "closed-now": "{range}. Choose it to change the last day",
+      "closed-planned": "Planned: {range}",
+      "cancel-planned": "Cancel the planned closing",
+      "blocked": "Your store is closed for days. Choose Taking orders first."
+    },
+    "buyers": {
+      "title": "Buyers see",
+      "back": "Back {when}",
+      "back-today": "Back at {when}",
+      "closed": "Closed now",
+      "busy": "Busy now: orders take about {minutes} min longer",
+      "later": "You can still order for later."
+    },
+    "length": {
+      "label": "For how long?",
+      "minutes": "{minutes, plural, =60 {1 hour} =120 {2 hours} other {# min}}",
+      "opening": "{days, plural, =1 {Until I open tomorrow} other {Until I open on {weekday}}}",
+      "until": "Until {time}"
+    },
+    "pause": {
+      "title": "Pause new orders?",
+      "body": "You get no new Instant or Same day orders until the pause ends. Buyers can still order for a later time, or to collect after the pause.",
+      "existing": "Orders you already have stay as they are, and so do their deadlines. Keep answering and preparing them.",
+      "no-effect": "Your store is closed until then anyway, so this pause changes nothing.",
+      "reason": "Reason",
+      "reason-help": "Only Mondapac sees it.",
+      "reasons": {
+        "too-many-orders": "Too many orders",
+        "short-staffed": "Not enough staff",
+        "out-of-stock": "Out of stock",
+        "equipment": "Equipment problem",
+        "other": "Another reason"
+      },
+      "confirm": "{minutes, plural, =60 {Pause for 1 hour} =120 {Pause for 2 hours} other {Pause for # min}}",
+      "confirm-until": "Pause until {time}"
+    },
+    "busy": {
+      "title": "Set the store to busy?",
+      "body": "You keep getting orders. Each new one gets more time to prepare.",
+      "ends-pause": "This ends the pause: new orders start coming in again.",
+      "existing": "Orders you already have keep their times and deadlines.",
+      "extra": "Extra time for each new order",
+      "extra-option": "+{minutes} min",
+      "confirm": "{minutes, plural, =60 {Set busy for 1 hour} =120 {Set busy for 2 hours} other {Set busy for # min}}",
+      "confirm-until": "Set busy until {time}"
+    },
+    "cancel": "Cancel",
+    "done": {
+      "busy": "Your store is set to busy.",
+      "paused": "New orders are paused.",
+      "open": "Your store is taking orders as normal."
+    },
+    "error": {
+      "closed-now": "Your store is closed for days. Open it again first.",
+      "past-next-opening": "Your store opens before that. Choose a shorter time.",
+      "stale": "Someone changed the store status. Check it and try again.",
+      "denied": "You don't have permission to change the store status.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "unavailable": "The store status was not changed. Try again."
+    }
+  },
+  "store-hours": {
+    "title": "Opening hours",
+    "on": "On",
+    "off": "Off",
+    "open": "Open",
+    "closed": "Closed",
+    "cancel": "Cancel",
+    "saved": "Opening hours saved.",
+    "view-only": "Your role can't change the opening hours.",
+    "no-access": {
+      "title": "You can't open opening hours",
+      "body": "This page isn't available for your store yet, or your role doesn't include it. Ask the account owner if you need it."
+    },
+    "own": {
+      "label": "Use your own opening hours",
+      "help-on": "Set the hours of each day below.",
+      "help-off": "Your store follows Mondapac's usual hours, shown below. Turn this on to set your own."
+    },
+    "week": {
+      "title": "Weekly hours",
+      "help": "Times are in your store's time zone ({zone})."
+    },
+    "period": {
+      "start": "{day}, opening time {number}",
+      "end": "{day}, closing time {number}",
+      "to": "to",
+      "add": "Add hours",
+      "add-name": "Add hours to {day}",
+      "remove": "Remove {name}",
+      "remove-name": "{day}, {hours}",
+      "unfinished": "unfinished hours",
+      "same-day": "{start} to {end}",
+      "next-day": "{start} to {end} (next day)",
+      "all-day": "Open 24 hours",
+      "day-long": "24 hours from {start}",
+      "span": {
+        "whole-day": "24 hours",
+        "midnight": "Midnight",
+        "next-day": "Next day"
+      }
+    },
+    "copy": {
+      "action": "Copy to other days",
+      "title": "Copy hours to other days",
+      "from": "Copy the hours of",
+      "to": "To these days",
+      "option": "{day}: {hours}",
+      "confirm": "{count, plural, =0 {Copy} one {Copy to # day} other {Copy to # days}}"
+    },
+    "special": {
+      "title": "Special days",
+      "help": "On these days, these hours replace your weekly hours.",
+      "add": "Add a day",
+      "calendar": "Add from calendar",
+      "empty": "No special days yet. Add the days when you close or keep different hours.",
+      "full": "You have reached the limit of {max} special days. Remove one to add another.",
+      "name": "{name}, {range}",
+      "edit": "Edit {name}",
+      "remove": "Remove {name}",
+      "none": "Not set",
+      "change": "Special day, {date}"
+    },
+    "dialog": {
+      "add-title": "Add a special day",
+      "edit-title": "Edit special day",
+      "add": "Add",
+      "apply": "Apply",
+      "first": "Date",
+      "last": "Last date",
+      "last-help": "Only for several days in a row.",
+      "optional": "optional",
+      "open": "Open on this day",
+      "open-help": "Leave it off to close for the whole day.",
+      "day": "Special day",
+      "name": "Name",
+      "name-help": "Buyers see this name next to the date.",
+      "error": {
+        "first": "Choose a date.",
+        "past": "Choose today or a later date.",
+        "too-far": "Choose a date up to {date}.",
+        "order": "The last date is before the first date.",
+        "taken": "{range} is already a special day. Edit that one instead.",
+        "too-many": "You can have up to {max} special days."
+      }
+    },
+    "calendar": {
+      "title": "Add from calendar",
+      "holidays": "Public holidays",
+      "holidays-help": "They are added as closed days. To open on one of them, edit it after you add it.",
+      "holiday": "{date} · {name}",
+      "added": "Already a special day",
+      "add": "{count, plural, =0 {Add days} one {Add # closed day} other {Add # closed days}}",
+      "too-many": "{count, plural, =0 {You have reached the limit of special days.} one {You can add only # more special day.} other {You can add only # more special days.}}",
+      "occasions": "Other occasions",
+      "occasions-help": "The dates of these change every year. Choose one, then enter its dates and hours.",
+      "occasion": "Add {name}"
+    },
+    "preview": {
+      "title": "Next 7 days",
+      "help": "With the changes on this page.",
+      "today": "Today"
+    },
+    "effects": {
+      "title": "What this changes",
+      "buyers": "Buyers see “Open now” or your next opening time.",
+      "instant": "Instant and Same day delivery are offered only while you are open.",
+      "windows": "Delivery windows are only within your opening hours. Buyers see when they can collect a pickup order.",
+      "accept": "Your time to accept an order counts only while you are open."
+    },
+    "error": {
+      "incomplete": "Enter an opening and a closing time.",
+      "overlap-same-day": "These hours overlap. Change one of the times.",
+      "overlap-next-day": "{day} starts before {other} ends at {at}. Start {day} at {at} or later.",
+      "neighbour-before": "The day before is open until {at}. Start at {at} or later.",
+      "neighbour-after": "These hours end at {at} the next day, after that day has opened. Close earlier.",
+      "no-open-day": "Turn on at least one day. To stop orders for a while, use <link>Closed for days</link>.",
+      "too-little-open-time": "These hours are too short to accept orders in time. Add more opening hours.",
+      "closed-too-long": "You can close for up to {max} days in a row, including your weekly days off.",
+      "claim-term": "This name can't mention a certification. Change the name.",
+      "check": "This can't be saved. Check the dates, times and name."
+    },
+    "failed": {
+      "denied": "You don't have permission to change the opening hours.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "invalid": "The hours were not saved. Fix what is marked below.",
+      "stale": "Someone changed the opening hours. Reload the page and try again.",
+      "unavailable": "The hours were not saved. Try again."
+    },
+    "closing": {
+      "title": "Closed for days",
+      "help": "Stop taking orders for a while. Your weekly hours stay as they are.",
+      "open": "Close for days",
+      "none": "Your store isn't closed for any days.",
+      "unreadable": "This couldn't be loaded. Reload the page.",
+      "now": "Closed now",
+      "planned": "Planned",
+      "message": "Message for buyers: {message}",
+      "change": "Change dates",
+      "end-now": "Open again",
+      "end-planned": "Cancel closing",
+      "end": {
+        "title-now": "Open the store again?",
+        "title-planned": "Cancel this closing?",
+        "body-now": "Buyers can order again in your opening hours.",
+        "body-planned": "Your store stays open on these days: {range}.",
+        "keep": "Go back"
+      },
+      "ended-now": "Your store is open again.",
+      "ended-planned": "Closing cancelled.",
+      "done": "Closing saved.",
+      "dialog": {
+        "title": "Close the store for some days",
+        "first": "First day",
+        "first-fixed": "Your store is already closed, so only the last day can change.",
+        "last": "Last day",
+        "last-help": "Up to {max} days.",
+        "message": "Message for buyers",
+        "optional": "optional",
+        "message-help": "One line, for example when you are back.",
+        "check": "Choose both dates to see the orders you still have.",
+        "checking": "Checking your orders…",
+        "unread": "Your orders couldn't be loaded.",
+        "retry": "Try again",
+        "no-orders": "You have no open orders on these days.",
+        "orders": "{count, plural, one {# order needs you before you close} other {# orders need you before you close}}",
+        "many": "You have many open orders. The first {count} are shown.",
+        "orders-list": "Open orders",
+        "orders-help": "Closing does not cancel them.",
+        "accept": "Waiting for your answer",
+        "prepare": "To prepare",
+        "ready": "Ready",
+        "rest": "and {count} more",
+        "agree": "I will finish or reject these orders",
+        "confirm": "{count, plural, =0 {Close the store} one {Close for # day} other {Close for # days}}"
+      },
+      "error": {
+        "before-first": "The last day is before the first day.",
+        "past": "Choose today or a later day.",
+        "too-far": "This is too far ahead. Choose an earlier day.",
+        "closed-now": "Your store is already closed. Only the last day can change.",
+        "closed-too-long": "You can close for up to {max} days in a row, including closed special days next to them.",
+        "too-little-open-time": "Too little open time is left around these days to accept orders in time. Choose fewer days.",
+        "claim-term": "The message can't mention a certification. Change the message.",
+        "message": "This message can't be used. Change the message.",
+        "check": "This can't be saved. Check the dates and the message.",
+        "orders-changed": "Your open orders have changed. Check the list again.",
+        "stale": "This closing has changed. Reload the page.",
+        "denied": "You don't have permission to close the store.",
+        "csrf": "Your session expired. Reload the page.",
+        "throttled": "Too many tries. Wait a moment and try again.",
+        "unavailable": "This didn't work. Try again."
+      }
+    }
+  },
   "disputes": {
     "badge": "Payment disputed",
     "held": "Held until the dispute is closed.",
+    "reason-line": "Reason: {reason}",
+    "reason": {
+      "not-received": "Order not received",
+      "not-as-described": "Not as described",
+      "payment-not-recognised": "Payment not recognised",
+      "refund-not-received": "Refund not received",
+      "charged-twice": "Charged more than once",
+      "other": "Other"
+    },
+    "contact-by": "Contact us by {when} with anything that can help, such as proof of delivery.",
+    "contact-passed": "The time to contact us ended on {when}. Contact us now if you can still help.",
+    "contact": "Contact us",
+    "contact-label": "Contact us about order {id}",
+    "contact-subject": "Payment dispute on order {id}",
     "closed-recovered": "Dispute closed. {amount} was taken from your earnings.",
     "card": {
       "title": "Disputed orders",
@@ -6088,16 +6401,14 @@
       "no-access-body": "Your role doesn't include any settings page. Ask the account owner to add one.",
       "group": {
         "store": "Store",
-        "team": "Team",
-        "customers": "Customers"
+        "team": "Team"
       },
       "link": {
         "store-profile": "Store profile",
+        "store-hours": "Opening hours",
         "stock-locations": "Stock locations",
         "order-alerts": "Order alerts",
         "team": "Members",
-        "invite-customers": "Invite customers",
-        "exclusive-perks": "Exclusive perks",
         "certificates": "Certificates"
       }
     },
@@ -6631,6 +6942,7 @@
         "body": "Ask the account owner to give your role access to promotions."
       },
       "intro": "Perks for customers who joined through your invite link. You choose the discount and the cashback; the lower commission is applied automatically.",
+      "intro-commission": "Orders from customers who joined through your invite link have a lower commission. It is applied automatically.",
       "loading": "Loading perks…",
       "off": "Promotions are not available in your Market",
       "discount": {
@@ -6933,6 +7245,7 @@
         "about": "One order: what to pack, the delivery window and the customer's note. Mark it ready when it is packed.",
         "good": [
           "Open an order and mark it ready when it is packed. MondaPac arranges the delivery.",
+          "If the payment is disputed, a notice at the top shows the reason and how to contact us.",
           "Dates and times are in your store's time zone ({zone}).",
           "When the customer picks up, their order page shows your approved store address from payment until they collect it."
         ],
@@ -7178,11 +7491,11 @@
         "related": [
           {
             "label": "Invite customers",
-            "href": "/settings/invite-customers"
+            "href": "/invite-customers"
           },
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
@@ -7193,11 +7506,11 @@
         "related": [
           {
             "label": "Invite customers",
-            "href": "/settings/invite-customers"
+            "href": "/invite-customers"
           },
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
@@ -7215,6 +7528,7 @@
         "about": "What your store sold on paid orders, the delivery fees, the platform commission, what refunds took back and your balance.",
         "good": [
           "A refund can take your balance below zero.",
+          "If a customer disputes a payment, Disputed orders shows the reason, and until when you can contact us with proof such as a delivery photo.",
           "The payouts tab lists every payout, planned or sent, by payout day.",
           "Dates and times are in your store's time zone ({zone})."
         ],
@@ -7240,6 +7554,7 @@
         "title": "Today's tasks",
         "about": "Everything in your store that needs you, most urgent first.",
         "good": [
+          "A disputed payment is not answered in the panel. Open the task, then contact us before the time shown.",
           "Each task opens the page where you do it. The count and the status tell you how many items wait and how long they have waited."
         ],
         "related": []
@@ -7298,6 +7613,19 @@
         "good": ["Changes are public as soon as you save them."],
         "related": []
       },
+      "settings-store-hours": {
+        "title": "Opening hours",
+        "about": "When your store is open, in your store's own time zone.",
+        "good": [
+          "While your own hours are off, your store follows Mondapac's usual hours.",
+          "A closing time before the opening time is on the next day. For example, 4:00 pm to 1:00 am.",
+          "A special day replaces the weekly hours of that date. Use it for holidays, and for longer or shorter days.",
+          "Use Close for days when you are away. Orders you already have are not cancelled.",
+          "Buyers see the name of a special day, so keep it short and clear.",
+          "Next 7 days shows how your store opens with the changes you have not saved yet."
+        ],
+        "related": []
+      },
       "settings-stock-locations": {
         "title": "Stock locations",
         "about": "Where you keep stock, in the order we use it to fill orders.",
@@ -7325,18 +7653,18 @@
         ],
         "related": []
       },
-      "settings-invite-customers": {
+      "invite-customers": {
         "title": "Invite customers",
         "about": "Share your link or QR code. People who sign up through it become your exclusive customers.",
         "good": [],
         "related": [
           {
             "label": "Exclusive perks",
-            "href": "/settings/exclusive-perks"
+            "href": "/exclusive-perks"
           }
         ]
       },
-      "settings-exclusive-perks": {
+      "exclusive-perks": {
         "title": "Exclusive perks",
         "about": "Perks for customers who joined through your invite link.",
         "good": [
@@ -7410,7 +7738,20 @@
       "settings-certificates": {
         "title": "Certificates",
         "about": "The certificates you send to MondaPac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
-        "good": ["You don't need a certificate to submit your seller application."],
+        "good": [
+          "You don't need a certificate to submit your seller application.",
+          "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
+          "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
+        "related": []
+      },
+      "settings-certificates-requirements-typeCode": {
+        "title": "Certificate requirements",
+        "about": "What this certificate asks for, which issuers we accept and what happens after approval. Read it before you start.",
+        "good": [
+          "Starting creates a draft. Nothing is sent to MondaPac until you submit it.",
+          "If your issuer isn't listed, you can suggest it."
+        ],
         "related": []
       },
       "settings-certificates-certificateId": {
@@ -7477,6 +7818,7 @@
         "good": [
           "A new store’s discounts, and high percentages, wait for approval first. The page says so before you save.",
           "Set a budget to limit what the discount can cost you.",
+          "Only on certain days or hours: outside them buyers do not get the discount. The hours are on your store’s clock.",
           "The type and the code cannot be changed after you create the discount."
         ],
         "related": [
@@ -7563,16 +7905,10 @@
       "edit": "Edit certificate"
     },
     "add": {
-      "title": "Add a certificate",
-      "choose": {
-        "help": "Choose the type of certificate you hold."
-      },
       "exists": "You already have a {type} certificate.",
       "none": "No certificate types are open for new certificates.",
-      "start": "Start",
       "open-it": "Open it",
-      "all-open": "You already have a certificate of every type that is open. Open it from the list.",
-      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}, {expiry, select, yes {issue and expiry dates} other {issue date}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
+      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}{dates, select, both {, issue and expiry dates} expiry {, expiry date} other {}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
       "needs-self": "Your own statement, with an optional note."
     },
     "form": {
@@ -7583,7 +7919,7 @@
       "issuer": {
         "label": "Issuer",
         "help": "Choose the body named on your certificate.",
-        "empty": "No issuers are available yet. We'll email you when you can add this certificate.",
+        "empty": "We haven't approved an issuer for this certificate yet.",
         "placeholder": "Choose an issuer"
       },
       "number": {
@@ -7623,7 +7959,14 @@
         "invalid-character": "Remove the characters that are not allowed.",
         "format": "Check this value.",
         "before-issue-date": "The expiry date must be after the issue date.",
-        "invalid": "Check this value."
+        "invalid": "Check this value.",
+        "missing": "{count, plural, one {# item is missing} other {# items are missing}}",
+        "choose": "Choose an answer.",
+        "choice-gone": "This answer is no longer offered. Choose another.",
+        "confirm": "Tick this to confirm it.",
+        "add-file": "Add a file.",
+        "not-asked": "Remove these files. They are no longer needed.",
+        "unknown-answer": "This is no longer asked. Reload the page."
       },
       "review": "Review",
       "review-wait": "Wait until your files have finished uploading.",
@@ -7631,6 +7974,33 @@
       "renew": {
         "banner": "Your current certificate stays valid until {date}. A renewal doesn't extend it until it's approved.",
         "banner-plain": "Your current certificate stays valid until its expiry date. A renewal doesn't extend it until it's approved."
+      },
+      "saved-at": "at {dateTime}",
+      "requirements": {
+        "title": "Requirements",
+        "required": "required",
+        "optional": "optional",
+        "confirm": "I confirm this",
+        "clear": "Clear answer",
+        "clear-named": "Clear answer: {title}",
+        "files": "{kinds}. Up to {count, plural, one {# file} other {# files}}.",
+        "add-file": "Add a file",
+        "no-files": "No files added yet.",
+        "choose": "Choose an answer",
+        "new": "New",
+        "changed": "Changed"
+      },
+      "requirements-changed": {
+        "title": "The requirements have changed",
+        "items": "{count, plural, one {Check the new or changed item before you submit:} other {Check the # new or changed items before you submit:}}",
+        "removed": "{count, plural, one {# item is no longer needed.} other {# items are no longer needed.}}",
+        "other": "We ask for the same items, but other conditions changed. Read them before you submit.",
+        "read": "See all requirements"
+      },
+      "old-files": {
+        "title": "Files no longer needed",
+        "help": "The requirements changed, so we don't need these files any more. Remove them before you submit.",
+        "empty": "All removed."
       }
     },
     "view-only": {
@@ -7672,7 +8042,8 @@
       "renewal-details": "Your renewal",
       "in-force": "Certificate in force",
       "declared": "Given",
-      "quote": "“{text}”"
+      "quote": "“{text}”",
+      "other-files": "Other files"
     },
     "error": {
       "type": {
@@ -7701,7 +8072,9 @@
         "scan-failed": "We couldn't check this file. Try uploading it again."
       },
       "upload": {
-        "limit": "You've added the most files allowed."
+        "limit": "You've added the most files allowed.",
+        "requirement-limit": "You've added the most files allowed for this item.",
+        "not-asked": "This file wasn't added because the requirements have changed. We've loaded the latest ones."
       },
       "request": {
         "throttled": "Too many requests. Wait a moment."
@@ -7716,7 +8089,15 @@
       "gone": "We couldn't find this. It may have been removed.",
       "stale": "This certificate has changed. We've loaded its latest state.",
       "validation": "Check the highlighted fields.",
-      "unavailable": "We couldn't reach MondaPac. Try again."
+      "unavailable": "We couldn't reach MondaPac. Try again.",
+      "limit-of-type": {
+        "validity": "This certificate runs longer than we accept. It can be valid for {max, plural, one {# month} other {# months}} at most. Check the issue and expiry dates.",
+        "validity-plain": "This certificate runs longer than we accept. Check the issue and expiry dates.",
+        "days-left": "This certificate expires too soon. It needs at least {min, plural, one {# day} other {# days}} left when you submit it.",
+        "days-left-plain": "This certificate expires too soon. Add one with more time left.",
+        "activity": "{type} certificates aren't open to your business activity."
+      },
+      "requirements-changed": "The requirements for this certificate have changed. Check them before you submit."
     },
     "issuer-request": {
       "title": "My issuer isn't listed",
@@ -7756,7 +8137,7 @@
       "line": "Certificates aren't needed to submit your application. You can add one now or later."
     },
     "upload": {
-      "title": "Documents",
+      "title": "Certificate file",
       "help": "{kinds}. Up to {maxSize} per file, {maxFiles} files, {maxPages} pages per PDF.",
       "help-plain": "Add a scan or photo of your certificate.",
       "drop": "Drop files here or",
@@ -7786,7 +8167,8 @@
         "cancel": "Cancel",
         "download": "Download",
         "download-named": "Download {name}"
-      }
+      },
+      "file": "File {number}"
     },
     "review": {
       "title": "Review your certificate",
@@ -7802,7 +8184,8 @@
       },
       "row": {
         "missing": "Missing",
-        "type": "Type"
+        "type": "Type",
+        "confirmed": "Confirmed"
       },
       "edit": "Edit",
       "edit-named": "Edit {field}",
@@ -7810,7 +8193,11 @@
       "expiry": "Valid until the end of {date}, {zoneName}",
       "expiry-plain": "Valid until the end of {date}",
       "submitting": "Submitting…",
-      "submitted": "Submitted for review"
+      "submitted": "Submitted for review",
+      "changed": {
+        "action": "Check the requirements",
+        "blocked": "Check the changed requirements first."
+      }
     },
     "awaiting": {
       "title": "We're reviewing your certificate",
@@ -7892,6 +8279,68 @@
       "choose-issuer": "Choose the correct issuer, or upload the right document.",
       "contact-support": "If you have questions, contact MondaPac support.",
       "add-new-certificate": "Add a new certificate when you have one."
+    },
+    "available": {
+      "title": "Available to you",
+      "based-on": "Based on your business activity: {activities}",
+      "search": "Search certificates",
+      "no-match": "No certificate matches your search.",
+      "count": "{count, plural, one {# certificate} other {# certificates}}",
+      "nothing": "There are no other certificates for you right now.",
+      "nothing-activity": "There are no other certificates for your activity right now.",
+      "more": "{count, plural, one {Plus # more requirement.} other {Plus # more requirements.}}",
+      "no-issuer": "No issuer yet",
+      "see": "See requirements",
+      "see-named": "See requirements: {type}"
+    },
+    "yours": {
+      "title": "Your certificates"
+    },
+    "requirements": {
+      "guide": "Before you apply",
+      "who": "Who can apply",
+      "who-listed": "Stores with one of these business activities: {activities}.",
+      "who-some": "Only stores with certain business activities.",
+      "need": "What you need",
+      "required": "Required",
+      "optional": "Optional",
+      "always": {
+        "declaration": "Your own statement that you meet the requirements",
+        "issuer": "Issuer",
+        "document": "Certificate",
+        "number": "Certificate number",
+        "issue-date": "Issue date",
+        "expiry": "Expiry date"
+      },
+      "help": {
+        "issuer": "One of the accepted issuers below.",
+        "document": "Every page, in your business name. Add a PDF or photos.",
+        "min-days": "At least {days, plural, one {# day} other {# days}} away when you apply.",
+        "max-validity": "The certificate can be valid for {months, plural, one {# month} other {# months}} at most."
+      },
+      "issuers": "Accepted issuers",
+      "after": "After approval",
+      "after-body": "You choose which offers show the badge.",
+      "after-self": "You choose which offers show it. It will show as a seller's claim, not a certificate.",
+      "back": "Back",
+      "start": "Start application",
+      "not-listed": "My issuer isn't listed",
+      "exists": {
+        "title": "You already have a {type} certificate"
+      },
+      "no-issuer": {
+        "title": "No issuer yet",
+        "body": "We haven't approved an issuer for this certificate yet. Tell us who issued yours.",
+        "suggest": "Suggest an issuer"
+      },
+      "not-eligible": {
+        "title": "Not for your business activity",
+        "listed": "This certificate is for stores with one of these activities: {activities}.",
+        "some": "Only stores with certain business activities can apply for this certificate.",
+        "yours": "Your activity: {activities}.",
+        "ask": "Ask to change your business activity"
+      },
+      "unknown": "We couldn't check your business activity just now. You can start, and we'll check it when you submit."
     }
   },
   "store-settings": {
@@ -8559,6 +9008,7 @@
       "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
       "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
+        "hours": "Runs only on",
         "products": "Products",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
@@ -8603,7 +9053,7 @@
         "OTHER": "Other"
       },
       "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
-      "exclusive": "You change this discount in Settings, under Exclusive perks.",
+      "exclusive": "You change this discount on the Exclusive perks page.",
       "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
@@ -8851,6 +9301,7 @@
       "starts": "Starts",
       "ends": "Ends",
       "no-end": "No end date",
+      "hours": "Runs only on",
       "joined": "You joined"
     },
     "detail": {
@@ -8888,6 +9339,7 @@
         "not-started": "You can leave until it starts on {start}. After that you cannot leave it yourself.",
         "ends": "It ends on {end}.",
         "no-end": "It has no end date.",
+        "hours": "Buyers get the discount only at these times: {hours}.",
         "terms-change": "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again."
       },
       "leave": {

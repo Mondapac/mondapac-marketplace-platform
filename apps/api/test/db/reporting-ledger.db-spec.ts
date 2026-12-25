@@ -27,7 +27,7 @@ import type {
   LedgerSources,
 } from '../../src/modules/reporting/application/ports/ledger-sources';
 import type { DeliveryCostSource } from '../../src/modules/reporting/domain/delivery-cost';
-import { netRevenueOf, sellerNetEarningsOf } from '../../src/modules/reporting/domain/ledger';
+import { sellerNetEarningsOf } from '../../src/modules/reporting/domain/ledger';
 import { FacadeLedgerSources } from '../../src/modules/reporting/infrastructure/facade-ledger-sources';
 import { PrismaBackfillProgressStore } from '../../src/modules/reporting/infrastructure/prisma-backfill-progress-store';
 import { PrismaDeliveryCostStore } from '../../src/modules/reporting/infrastructure/prisma-delivery-cost-store';
@@ -357,11 +357,8 @@ describe.each(TEST_MARKETS)('reporting ledger facts in market %s (database)', (c
       { readOnly: true },
     );
     if (!seller.ok) throw new Error('read failed');
-    // The refund gives commission back: net revenue 1500 - 300.
-    expect(netRevenueOf(seller.value.sums, currency).components.commission).toEqual({
-      status: 'available',
-      amount: 1200n,
-    });
+    // The refund gives commission back: 1500 - 300.
+    expect(sellerNetEarningsOf(seller.value.sums, currency).commission).toBe(1200n);
     // 10000 - 2000 - 1200 - 500.
     expect(sellerNetEarningsOf(seller.value.sums, currency).netEarnings).toBe(6300n);
   });

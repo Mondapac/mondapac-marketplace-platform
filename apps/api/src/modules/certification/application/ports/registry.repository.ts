@@ -41,6 +41,8 @@ export interface StoredTypeRevision {
 export interface TypeListRow {
   readonly type: StoredType;
   readonly publishedRevisionNo: number;
+  /** The published revision's setting: a certificate of the type names a registry issuer. */
+  readonly requiresIssuerRegistry: boolean;
   readonly names: Readonly<Record<string, string>>;
   readonly pendingSubjects: readonly ProposalSubject[];
 }
@@ -76,6 +78,14 @@ export interface StoredIssuer {
   readonly stateChangedByAccountId: string | null;
   readonly version: number;
   readonly createdAt: Temporal.Instant;
+}
+
+/** The Market's stored type approval rule; no row means the default (a second admin is needed). */
+export interface StoredTypeApprovalRule {
+  readonly secondAdminRequired: boolean;
+  readonly version: number;
+  readonly updatedAt: Temporal.Instant;
+  readonly updatedByAccountId: string;
 }
 
 export interface NewTypeRevision {
@@ -136,6 +146,15 @@ export interface CertificationRegistryRepository {
     market: MarketContext,
     options: { readonly includeClosed: boolean },
   ): Promise<readonly TypeListRow[]>;
+
+  /**
+   * How many `active` issuers each of these types has: the issuers a seller may choose, so 0 means
+   * nobody can send a certificate of a type that needs one. A type without any is not in the map.
+   */
+  activeIssuerCounts(
+    market: MarketContext,
+    typeIds: readonly Id<'CertificationType'>[],
+  ): Promise<ReadonlyMap<string, number>>;
   /**
    * A live type (`active` or `inactive`), or null. A proposed, rejected or withdrawn type is null
    * here, so every path outside the new-type proposal treats it as unknown (FE-091; fail closed).
@@ -206,6 +225,27 @@ export interface CertificationRegistryRepository {
       readonly state: Exclude<ProposalState, 'pending'>;
       readonly decidedByAccountId: Id<'Account'> | null;
       readonly decidedAt: Temporal.Instant;
+      /**
+       * Absent for every decision but the proposer's own approval, whose required reason is
+       * sealed under the proposal's key.
+       */
+      readonly singleAdmin?: { readonly reasonCiphertext: string };
+    },
+  ): Promise<void>;
+
+  /** The Market's type approval rule, or null while it was never changed. */
+  typeApprovalRule(market: MarketContext): Promise<StoredTypeApprovalRule | null>;
+  /**
+   * Writes the rule as version `expectedVersion + 1` (0: no row yet); a moved version throws
+   * `StaleAggregateError`.
+   */
+  setTypeApprovalRule(
+    market: MarketContext,
+    write: {
+      readonly secondAdminRequired: boolean;
+      readonly expectedVersion: number;
+      readonly updatedByAccountId: Id<'Account'>;
+      readonly updatedAt: Temporal.Instant;
     },
   ): Promise<void>;
 

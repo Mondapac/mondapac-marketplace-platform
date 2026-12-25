@@ -428,6 +428,10 @@ export class SellerOrdersController {
     description:
       'ordering.seller-order-refunded (the order was cancelled) or ordering.fulfilment-conflict',
   })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'access.unavailable (its deadline cannot be worked out now; nothing was written)',
+  })
   async acceptOrder(
     @Call() context: CallContext,
     @Param('sellerOrderId') sellerOrderId: string,
@@ -472,6 +476,10 @@ export class SellerOrdersController {
       'ordering.fulfilment-conflict (the order has already shipped), ' +
       'ordering.seller-order-not-accepted (accept it first) or ' +
       'ordering.seller-order-refunded (every unit was refunded: the order was cancelled)',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'access.unavailable (its deadline cannot be worked out now; nothing was written)',
   })
   async readyOrder(
     @Call() context: CallContext,

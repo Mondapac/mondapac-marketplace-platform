@@ -75,6 +75,7 @@ export default async function OfferPage({
             csrfToken={page.session.csrfToken}
             tags={tags}
             choices={badgeData.choices}
+            toEarn={badgeData.toEarn}
             names={badgeData.names}
             unavailable={badgeData.unavailable}
             waitingTypes={

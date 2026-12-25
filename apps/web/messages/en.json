@@ -1808,6 +1808,8 @@
     "kind-scheduled": "scheduled",
     "detail-pickup": "Collect it from the seller",
     "detail-pickup-at": "Collect it from the seller, postcode {postcode}",
+    "detail-pickup-from": "Collect it from the seller, from about {when}",
+    "detail-pickup-at-from": "Collect it from the seller, postcode {postcode}, from about {when}",
     "detail-instant": "A courier collects it as soon as the seller has it ready",
     "detail-instant-eta": "About {minutes} minutes once the seller has it ready",
     "detail-same-day": "Delivered today",
@@ -1826,6 +1828,8 @@
     "schedule-pick-window": "Choose a window",
     "schedule-window-hint": "Choose a day first to see the windows.",
     "methods-unpriced": "A courier price isn't available for some methods right now. Choose another method or try again.",
+    "methods-closed": "This store can't take your order right now. Try again later.",
+    "methods-closed-others": "This store can't take your order right now. Try again later, or remove its items to order from your other stores.",
     "schedule-none": "No delivery windows are left. Choose another method.",
     "pay-block-choose": "Choose a delivery method for each seller to pay.",
     "pay-block-choose-above": "Choose a delivery method for each seller above to pay."
@@ -1982,6 +1986,7 @@
     "free-delivery": "Free delivery",
     "free-delivery-over": "Free delivery over {amount}",
     "has-offers": "Has offers now",
+    "open-now": "Open now",
     "following": "Stores I follow",
     "group-following": "Your stores",
     "search": "Search stores",
@@ -2989,5 +2994,25 @@
     "cost": "{amount} a month",
     "cost-parts": "{fee} fee and {rate} commission",
     "calculator-note": "Commission is on the item price without GST."
+  },
+  "store-hours": {
+    "open": "Open now",
+    "open-until": "Open now until {time}",
+    "busy": "Busy now: orders take about {minutes} min longer",
+    "closed": "Closed now",
+    "opens": "Closed now. Opens {when}",
+    "back-at": "Back at {time}",
+    "back-on": "Back {day} {time}",
+    "closed-until": "Closed until {day} {time}",
+    "day-time": "{day} {time}",
+    "ahead": "You can still order for later.",
+    "title": "Opening hours",
+    "same-day": "{start} to {end}",
+    "next-day": "{start} to {end} (next day)",
+    "all-day": "Open 24 hours",
+    "day-closed": "Closed",
+    "special-days": "Special days",
+    "days": "{first} to {last}",
+    "zone": "Times are on the store's clock ({zone})."
   }
 }

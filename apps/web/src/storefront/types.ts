@@ -1,4 +1,5 @@
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
+import type { StoreHoursAnswer } from '../store-hours/store-hours.ts';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
 import type { StoreOffers } from './offers.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
@@ -871,6 +872,12 @@ export interface MethodOption {
   readonly price: MethodPrice | null;
 }
 
+/** A stretch of time: ISO instants, the end not included. */
+export interface OpenTime {
+  readonly start: string;
+  readonly end: string;
+}
+
 /** One seller's delivery options for an address. */
 export interface SellerDeliveryOptions {
   /** The seller's IANA zone: same day and the scheduled windows use its clock. */
@@ -887,6 +894,13 @@ export interface SellerDeliveryOptions {
    * time first; null: no limit.
    */
   readonly earliestWindowStart: string | null;
+  /**
+   * The stretches of time a scheduled window must lie whole inside (the store's opening hours,
+   * without its pauses and closed days); null: no limit.
+   */
+  readonly scheduledOpenTimes: readonly OpenTime[] | null;
+  /** ISO instant: from about when a pickup can be collected; null: nothing to say. */
+  readonly collectFrom: string | null;
   /**
    * The Market's methods in the fixed order; a method the Market switched off is absent, and so
    * are instant and same day outside the seller's business hours while acceptance is Manual.
@@ -1365,6 +1379,11 @@ export interface SellerShop {
   readonly storeProducts?: StoreProducts;
   /** The store's live offers; absent when it has none (or the read failed): no Offers tab. */
   readonly offers?: StoreOffers;
+  /**
+   * When the store is open. Absent while the Market does not use store hours; `failed` when they
+   * could not be read in time: the open page then asks for them itself.
+   */
+  readonly hours?: StoreHoursAnswer | 'failed';
 }
 
 /**
@@ -1617,6 +1636,8 @@ export interface SellerFacets {
   readonly freeDelivery?: number;
   /** Stores with a special price or an offer now. Absent when the read does not count them. */
   readonly offers?: number;
+  /** Stores open now. Absent while the Market does not use store hours: the option stays hidden. */
+  readonly openNow?: number;
   /** Stores the buyer follows. Only in a signed-in buyer's own read: a visitor has no such option. */
   readonly following?: number;
   /** Only when the buyer's location is inside the delivery area. */

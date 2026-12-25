@@ -72,7 +72,7 @@ shipping. Wallet credit is payment, not a discount, and is not here.
   stays in test mode: it is refused outside test mode at write time and left out of a real order
   at quote time.
 - Every write is refused in an acting-as session.
-- On the seller panel, Settings > Exclusive perks (link, page and the discount and cashback cards)
+- On the seller panel, Marketing > Exclusive perks (link, page and the discount and cashback cards)
   asks for `promotions.own-promotion.manage`, the one key the API asks for reading and changing the
   seller's own promotions; the commission card asks for `commission-payouts.earnings.view`. Until
   2026-12-24 the page asked for the platform's `promotions.promotion.*` keys, which no seller can
@@ -891,12 +891,12 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 ## Seller promotions list and form (marketing plan PR 0.6, 2026-12-24)
 
-- Seller panel: Catalogue > Discounts (`/discounts`), a super list, one page per discount, and one
+- Seller panel: Marketing > Discounts (`/discounts`), a super list, one page per discount, and one
   form to create, edit and duplicate. Key `promotions.own-promotion.manage`; an approved seller only.
   While promotions are off in the Market the page says so.
 - Types on the form: SELLER_SALE, FLASH_SALE, BUY_X_GET_Y, MULTI_BUY, BUNDLE, CART_DISCOUNT,
   CART_CODE, STORE_FOLLOWER. CUSTOMER_GROUP and CASHBACK show in the list and are changed on
-  Settings > Exclusive perks.
+  Marketing > Exclusive perks.
 - Reads (`no-store`, the seller always from the session): `GET promotions/seller/list`,
   `/list/counts`, `/list/export`, `/form-options`, `/promotions/:id`. Saved-filter key
   `seller.promotions.promotions`. The tab Waiting holds what waits for approval.
@@ -913,7 +913,7 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
 
 ## Seller campaigns page (marketing plan PR 0.7, 2026-12-24)
 
-- Seller panel: Catalogue > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
+- Seller panel: Marketing > Campaigns (`/campaigns`), the open co-funded campaigns in two groups
   (Joined, Open to join), and one page per campaign: terms, "You receive", own products, Join and
   Leave. Key `promotions.own-promotion.manage`; an approved seller only. No migration, no new key.
 - It is not a super list: an admin opens a handful of shared campaigns at a time, far under 50. The
@@ -940,6 +940,23 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   commission; on product pages only when every buyer gets the same price (PR 2.5).
 - Deferred: FE-20261224-seller-campaign-history, FE-20261224-seller-campaign-notices.
 - Before real use: join, leave and "You receive" once against the real API.
+
+## The Marketing menu group of the seller panel (seller panel upgrade PR 0.5, 2026-12-24)
+
+- Seller menu, after Catalogue: Discounts (`/discounts`), Campaigns (`/campaigns`), Invite customers
+  (`/invite-customers`) and Exclusive perks (`/exclusive-perks`). Code: `apps/seller/src/nav.ts`; the
+  last two pages share the gate `src/server/marketing-page.tsx`. Refer a seller joins the group with
+  marketing 3.8. No key, API route or migration changed.
+- Invite customers and Exclusive perks were Settings pages. `/settings/invite-customers` and
+  `/settings/exclusive-perks` redirect for good (308, `settingsRedirects` in
+  `apps/seller/next.config.ts`), the query string kept. Settings has no Customers group any more, so a
+  member who holds only the keys of these two pages no longer sees Settings.
+- Two or more visible items show as a group, one shows flat: a member with only
+  `commission-payouts.earnings.view` gets Exclusive perks alone, with an intro about the lower
+  commission only.
+- A star (pin) on the old Settings entry of one of the two pages is dropped, because the pin follows
+  the menu entry and is kept in the browser. The member pins the page again.
+- Deferred: FE-20261224-seller-perks-intro-by-commission-rule, FE-20261224-seller-marketing-menu-icons.
 
 ## The offers of a campaign (marketing plan PR 4.1, 2026-12-24)
 
@@ -988,13 +1005,47 @@ only an admin starts them again). Nothing else here changes a promotion.
   now, as the cart gives them; a group that cannot be read shows no sale. For the struck-through
   price such a sale counts for every product of the seller: what was in the group earlier is not kept.
 
+## Hours and weekdays (marketing plan PR 2.2, 2026-12-25)
+
+Migration `20261225161050_promotions_hours`. Nothing is switched on: it follows the Market switch.
+
+- A promotion may run only on some weekdays, between two times, or both: `hours: {weekdays, from,
+  until}`, ISO weekdays and `HH:mm`. Without times it is the whole day; `until` `00:00` is the end of
+  the day; an `until` before `from` runs past midnight and belongs to the day it starts on. All seven
+  days all day is refused (`always`), so is one time twice (`same-time`). An edit that leaves `hours`
+  out, or sends null, removes them. Not for a flash sale, a referral or cashback (`not-allowed`).
+- **Whose clock.** The server stamps `timeZone` at every save and refuses one that a caller sends: a
+  seller's discount is on the seller's own zone, the platform's and its campaigns on the Market's
+  (ADR-0005). A seller without an approved zone gets the Market's; when the zone cannot be read,
+  the save answers `promotions.unavailable` and the seller form opens with the hours off. A seller
+  that moves keeps the saved zone until it saves the discount again:
+  `FE-20261225-promotion-hours-zone-change`.
+- **Clock changes.** The rule is what the wall clock shows (`domain/promotion-hours.ts`). A time that is
+  skipped never comes, and an hour that is repeated counts both times.
+- **One gate.** `listLive` and `listLiveOfTypes` leave out what is outside its hours, so the quote, the
+  redemption at Pay, the offers of stores and of the site, and the follower gift all follow. A cart
+  whose discount closed before Pay gets `promotions.quote-changed`. A code outside its hours answers
+  like any code that cannot be used: `FE-20261225-code-outside-hours-message`.
+- The status stays `ACTIVE` outside the hours; the page shows the rule
+  (`FE-20261225-promotion-outside-hours-badge`). A slide, popup or page with such an offer is held as
+  `outside-hours` and comes back by itself.
+- "Try a cart" and "You receive" price the draft as if it were running now.
+- A change of the hours of a shared campaign takes its sellers out, as other changed terms do. The
+  seller sees the hours, with the Market's zone, in the terms and before joining.
+- **Sale price on the site.** Shown only while the sale is in its hours. `endsAt` of the price is the
+  first close of the hours (`closesAt`) or the end of the sale, whichever is sooner. For the
+  struck-through price every day between its dates counts as a day on sale.
+- **Deploy and roll back.** Older code ignores the columns and gives the discount all day. Create no
+  promotion with hours until every API and worker node runs this version, and bring the API up before
+  the panels. Before going back, pause or change each of them; `down.sql` refuses while one exists.
+
 ## Offers page of the site and of a store (marketing plan PR 2.6, 2026-12-25)
 
 - **`StoreOffer.terms`** says what a store's own automatic discount gives and asks for: the kind, the
   reward, the cap, the largest share of a price the cart lets it take (`maxShareBps`: a fixed amount, and
   a "buy X get Y" whose percent is above it, see below), the minimum spend, the
   quantities (each product of a bundle with its own), the limits per customer and per order, whether
-  the units are limited, whether it combines, and its end. It is `null` for a platform discount, for one the seller does not pay, and for
+  the units are limited, whether it combines, and its end (with hours: the first close, when sooner). It is `null` for a platform discount, for one the seller does not pay, and for
   a sale that `salePrices` already tells as the price of the product. Never an id, a name, a budget, a
   number of uses or who pays.
 - **"Buy 2, get 1 free" over different items:** the cart holds each line to the seller's share. Three of

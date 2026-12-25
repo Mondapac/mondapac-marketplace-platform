@@ -7,7 +7,7 @@ import type { SellerActivity } from '../application/ports/seller-activity';
 /**
  * {@link SellerActivity} over `sellers`' `activeSinceOf`, called with the caller's context
  * unchanged. A refusal, a fault or a seller never approved is null: the approval rule treats the
- * seller as new (fail closed).
+ * seller as new (fail closed). The zone is `operatingZones`' answer for the one seller.
  */
 export class FacadeSellerActivity implements SellerActivity {
   constructor(private readonly sellers: SellersFacade) {}
@@ -19,6 +19,18 @@ export class FacadeSellerActivity implements SellerActivity {
     try {
       const answer = await this.sellers.activeSinceOf(context, sellerId);
       return answer.ok ? answer.value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async operatingZone(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<{ readonly zone: string | null } | null> {
+    try {
+      const answer = await this.sellers.operatingZones(context, [sellerId]);
+      return answer.ok ? { zone: answer.value.get(sellerId) ?? null } : null;
     } catch {
       return null;
     }

@@ -19,7 +19,7 @@ import {
 import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
 import { SELLERS_FACADE, SellersModule, type SellersFacade } from '../sellers';
 import { SHIPPING_FACADE, ShippingModule, type ShippingFacade } from '../shipping';
-import { SettingsModule } from '../settings';
+import { SETTINGS_FACADE, SettingsModule, type SettingsFacade } from '../settings';
 import { CATEGORY_SUBTREE_SOURCE } from './application/ports/category-subtree';
 import { OFFER_DOCUMENT_REPOSITORY } from './application/ports/offer-document.repository';
 import { OFFER_FEED } from './application/ports/offer-feed';
@@ -535,6 +535,8 @@ function productDetailProvider<U>(
         ORDERING_RANKING_FACADE,
         PROMOTIONS_FACADE,
         PRICING_SPECIALS_FACADE,
+        SETTINGS_FACADE,
+        CLOCK,
       ],
       useFactory: (
         sellers: SellersFacade,
@@ -546,6 +548,8 @@ function productDetailProvider<U>(
         ranking: OrderingRankingFacade,
         promotions: PromotionsFacade,
         specials: PricingSpecialsFacade,
+        settings: SettingsFacade,
+        clock: Clock,
       ): StoreDirectorySources =>
         new FacadeStoreDirectorySources(
           sellers,
@@ -557,6 +561,8 @@ function productDetailProvider<U>(
           ranking,
           promotions,
           specials,
+          settings,
+          clock,
         ),
     },
     {

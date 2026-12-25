@@ -501,6 +501,11 @@
     "reason": "The buyer site's store page for a visitor with no session: one held slug's allow-listed public fields, only while the seller may sell; an unknown, retired or not-selling slug answers the same not-found."
   },
   {
+    "name": "sellers.store-openings",
+    "rule": "anonymous",
+    "reason": "The buyer site's store hours and status for a visitor with no session (store page, cart, checkout, order page): 1 to 20 seller ids, only stores that may sell; whether each is open, when that changes, its week and special days, and the store's own message once its closed days have begun. No reason, member or audit data; nothing is read while the Market's store hours switch is off; no-store."
+  },
+  {
     "name": "settings.read-food-data-settings",
     "rule": "anonymous",
     "reason": "The buyer site's food data switch for a visitor with no session (GET settings/public/food-display, diet and allergen plan DA5): only whether the Market shows diet and allergen data and the Food preferences page, as one boolean; the entry methods and thresholds stay behind the facade; false when the store cannot be read; no-store."

@@ -11,10 +11,14 @@ import {
   ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
   ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+  STORE_HOURS_PERIODS_PER_DAY_CODE,
+  STORE_HOURS_SPECIAL_DAYS_CODE,
+  tooManySpecialPeriods,
 } from '../../domain/definitions';
 import type { SettingsDependencies } from '../settings-dependencies';
 import {
   changeSettings,
+  type DefaultOf,
   type FieldIssue,
   type SettingChangeView,
   type SettingsFailure,
@@ -79,7 +83,22 @@ const pageIssues = (
   ...hoursOpenBeforeClose(values, changed),
   ...targetsWithinTimes(values, changed),
   ...reminderBeforeDeadline(values, changed),
+  ...specialPeriodsFit(values, changed),
 ];
+
+/** Named at the special days when they changed, else at the periods. */
+function specialPeriodsFit(
+  values: ReadonlyMap<string, string>,
+  changed: ReadonlySet<string>,
+): readonly FieldIssue[] {
+  const path = [STORE_HOURS_SPECIAL_DAYS_CODE, STORE_HOURS_PERIODS_PER_DAY_CODE].find((code) =>
+    changed.has(code),
+  );
+  if (path === undefined) return [];
+  const periods = Number(values.get(STORE_HOURS_PERIODS_PER_DAY_CODE));
+  const days = Number(values.get(STORE_HOURS_SPECIAL_DAYS_CODE));
+  return tooManySpecialPeriods(periods, days) ? [{ path, code: 'too-many-special-periods' }] : [];
+}
 
 /**
  * The reminder lead time as it would stand after the change must be shorter than both acceptance
@@ -115,7 +134,8 @@ function reminderBeforeDeadline(
  * business hours must open before they close, each target time may not be longer than its
  * acceptance time, and the reminder lead time must be shorter than both acceptance times (0 is
  * off), counting the stored value of the one not changed, checked in the change's unit under the
- * page lock.
+ * page lock. The page also holds the switch and the limits of the stores' own hours (ADR-0064
+ * decision 10): a limit without a row stands at the Market's config value (`defaultOf`).
  */
 export class ChangeOrderAcceptanceSettings extends UseCase<
   Input,
@@ -130,6 +150,7 @@ export class ChangeOrderAcceptanceSettings extends UseCase<
   constructor(
     gate: UseCaseGate,
     private readonly deps: SettingsDependencies,
+    private readonly defaultOf: (context: CallContext) => DefaultOf,
   ) {
     super(gate);
   }
@@ -148,6 +169,7 @@ export class ChangeOrderAcceptanceSettings extends UseCase<
       // Two admins saving the opening and the closing time at once would each check the other's
       // old value; the page lock makes the second wait and check what the first committed.
       'order-acceptance',
+      this.defaultOf(context),
     );
   }
 }

@@ -510,8 +510,11 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
 
     it('waits for the facts it adds up, goes on from the last page and then changes nothing', async () => {
       const orders = await Promise.all(Array.from({ length: 101 }, () => placed()));
-      orders[3]!.currency = 'EUR';
       history = orders.map((order) => order.orderId).sort();
+      // Chosen by its place in the sorted list: ids of one millisecond have no order, and the last
+      // one, alone on the second page, has to be a good order.
+      const refused = held.get(history[3]!)!;
+      refused.currency = 'EUR';
       const gift = credit('wallet');
       const reward = credit('promotions');
 
@@ -536,7 +539,7 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
         ok({ orders: 100, credits: 0, failedFacts: 1, pages: 2, finished: true }),
       );
       expect(await rowOf(history[100]!)).toMatchObject({ status: 'counted', netAmount: NET });
-      expect(await rowOf(orders[3]!.orderId)).toBeNull();
+      expect(await rowOf(refused.orderId)).toBeNull();
       // Every page had the end fixed by the first try, also after the clock moved on.
       const ends = windows.filter(({ name }) => name === 'orders').map(({ window }) => window.to);
       expect(ends.every((to) => to.equals(startedAt))).toBe(true);

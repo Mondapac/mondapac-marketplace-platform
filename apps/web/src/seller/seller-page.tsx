@@ -6,6 +6,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 import { Icon } from '../icons/icon.tsx';
 import { arrowInReadingOrder } from '../i18n/locale.ts';
 import type { ListingSettings } from '../catalog/listing-settings.ts';
+import { useStoreHours } from '../store-hours/use-store-hours.ts';
 import type { SellerShop } from '../storefront/types.ts';
 import { AboutPane, CertificatesPane } from './seller-panes.tsx';
 import { ProductsPane } from './seller-products.tsx';
@@ -36,6 +37,11 @@ export function SellerPage({
   readonly belowHeader?: ReactNode;
 }) {
   const t = useTranslations('seller');
+  // `failed`: the server had no answer in time, so the page asks; absent: there is nothing to ask.
+  const { [shop.sellerId?.toLowerCase() ?? '']: hours } = useStoreHours(
+    [shop.sellerId],
+    shop.hours === 'failed' ? undefined : (shop.hours ?? null),
+  );
   // A part the seller read does not know yet has no tab (never "no products" or "no certificates").
   const { products, storeProducts, certificates, offers } = shop;
   const tabs = ALL_TABS.filter(
@@ -84,7 +90,7 @@ export function SellerPage({
     ) : tab === 'certificates' && certificates !== undefined ? (
       <CertificatesPane shop={shop} certificates={certificates} />
     ) : (
-      <AboutPane shop={shop} />
+      <AboutPane shop={shop} hours={hours} />
     );
 
   return (
@@ -97,7 +103,7 @@ export function SellerPage({
         </Link>
       ) : null}
       <div className="shop">
-        <SellerHead shop={shop} ratingsShown={ratingsShown} />
+        <SellerHead shop={shop} ratingsShown={ratingsShown} hours={hours} />
         {belowHeader}
         {tabs.length === 1 ? (
           // One part known: a heading, not a tab bar with a single tab.

@@ -74,7 +74,8 @@ import {
  * The HTTP status of each refusal of the seller certificate routes (certification design 7.2).
  * A malformed request is 400; an unknown or foreign certificate, file or type is a byte-identical
  * 404; a record that is not in the state the action needs, or moved under the caller, is 409; a
- * submission the rules refuse (incomplete, expired, inactive issuer, no zone) is 422; a file the
+ * submission the rules refuse (incomplete, expired, outside the type's limits, inactive issuer, no
+ * zone) is 422; a file the
  * intake refuses is 413, 415 or 422; a spent budget is 429; a missing dependency is 503.
  */
 export const OWN_CERTIFICATE_STATUS: Readonly<Record<string, number>> = Object.freeze({
@@ -89,13 +90,18 @@ export const OWN_CERTIFICATE_STATUS: Readonly<Record<string, number>> = Object.f
   'certificate.has-submissions': 409,
   'certificate.has-pending-submission': 409,
   'certificate.not-submittable': 409,
+  'certificate.requirements-changed': 409,
   'certificate.no-pending-submission': 409,
   'document.limit-reached': 409,
+  'document.requirement-limit-reached': 409,
   'draft-quota.exceeded': 409,
   'conflict.stale': 409,
   'certificate.incomplete': 422,
   'issuer.not-active': 422,
   'certificate.expired': 422,
+  'certificate.validity-too-long': 422,
+  'certificate.too-few-days-left': 422,
+  'certificate.activity-not-eligible': 422,
   'seller.zone-missing': 422,
   'file.too-large': 413,
   'file.unsupported-type': 415,
@@ -118,6 +124,8 @@ const DRAFT_KEYS = [
   'selfDeclared',
   'selfDeclarationNote',
 ] as const;
+/** Sent together by a form that shows the type's requirements; absent, the stored ones stay. */
+const ANSWER_KEYS = ['typeRevisionId', 'answers'] as const;
 
 function refusal(error: Refusal, response: Response, context?: CallContext): HttpException {
   return refusalWith(
@@ -298,7 +306,7 @@ export class OwnCertificateController {
   @Header('Cache-Control', 'no-store')
   @ReadsSession()
   @ApiOperation({
-    summary: 'Read an own certificate with its draft and files',
+    summary: "Read an own certificate with its draft, files and the type's requirements",
     description: 'Needs certification.own-certificate.view.',
   })
   @ApiOkResponse({ type: CertificateDetailView })
@@ -329,7 +337,9 @@ export class OwnCertificateController {
       'Needs certification.own-certificate.manage. The whole draft, every field present (null ' +
       'clears it). While a submission is pending, a save that changes a value withdraws it ' +
       '(withdrawPending=true required); an unchanged save writes nothing. The approved ' +
-      'certificate of a renewal stays valid and untouched.',
+      'certificate of a renewal stays valid and untouched. typeRevisionId and answers go ' +
+      'together: the revision whose requirements the form showed and every answer to them; without ' +
+      'them the stored answers stay.',
   })
   @ApiHeader(CSRF)
   @ApiQuery(WITHDRAW_PENDING)
@@ -366,13 +376,15 @@ export class OwnCertificateController {
     @Query('withdrawPending') withdrawPending: unknown,
     @Body() body: unknown,
   ): Promise<CertificateDraftSaved> {
-    const input = closedBody(request, body, DRAFT_KEYS);
+    const input = closedBody(request, body, DRAFT_KEYS, ANSWER_KEYS);
     let outcome: CertificateDraftSaved | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
       const result = await this.saveDraft.execute(context, {
         certificateId,
         draft: input,
+        typeRevisionId: input['typeRevisionId'],
+        answers: input['answers'],
         withdrawPending: withdrawFlag(withdrawPending),
       });
       outcome = result.ok ? result.value : refusal(result.error, response, context);
@@ -417,7 +429,9 @@ export class OwnCertificateController {
     summary: 'Submit an own certificate for review',
     description:
       'Needs certification.own-certificate.manage. The draft becomes an immutable submission; ' +
-      'the record goes in-review (a renewal keeps its status).',
+      'the record goes in-review (a renewal keeps its status). Refused with ' +
+      'certificate.requirements-changed while the published revision of the type is not the one the ' +
+      'draft was last saved with: the read tells what is new.',
   })
   @ApiHeader(CSRF)
   @ApiCreatedResponse({ type: CertificateSubmitted })
@@ -431,12 +445,15 @@ export class OwnCertificateController {
     type: CertificationErrorBody,
     description:
       'certificate.has-pending-submission, certificate.not-submittable, conflict.stale, ' +
+      'certificate.requirements-changed, ' +
       'type.inactive (a new certificate of an inactive type; a renewal goes on)',
   })
   @ApiUnprocessableEntityResponse({
     type: CertificationErrorBody,
     description:
-      'certificate.incomplete (details.fields), issuer.not-active, certificate.expired, seller.zone-missing',
+      'certificate.incomplete (details.fields), issuer.not-active, certificate.expired, ' +
+      'certificate.validity-too-long (details.max: months), certificate.too-few-days-left ' +
+      '(details.min: days), certificate.activity-not-eligible, seller.zone-missing',
   })
   @ApiTooManyRequestsResponse({ type: CertificationErrorBody, description: 'request.throttled' })
   @ApiServiceUnavailableResponse({
@@ -498,7 +515,8 @@ export class OwnCertificateController {
     summary: 'Add a file to the draft of an own certificate',
     description:
       'Needs certification.own-certificate.manage. A base64 JPEG, PNG or PDF of at most 10 MiB; ' +
-      'at most 10 files per certificate and 200 MiB of drafts per seller. The type is read from ' +
+      'at most 10 files per certificate, 3 of them on one file requirement of the type ' +
+      '(requirementKey), and 200 MiB of drafts per seller. The type is read from ' +
       'the content; images are written again without metadata; a PDF with encryption or active ' +
       'content is refused. The file is stored encrypted. While a submission is pending, adding ' +
       'a file withdraws it (withdrawPending=true required).',
@@ -518,7 +536,7 @@ export class OwnCertificateController {
     type: CertificationErrorBody,
     description:
       'certificate.not-editable, certificate.edit-withdraws-submission, document.limit-reached, ' +
-      'draft-quota.exceeded, conflict.stale',
+      'document.requirement-limit-reached, draft-quota.exceeded, conflict.stale',
   })
   @ApiPayloadTooLargeResponse({ type: CertificationErrorBody, description: 'file.too-large' })
   @ApiUnprocessableEntityResponse({
@@ -543,13 +561,14 @@ export class OwnCertificateController {
     @Query('withdrawPending') withdrawPending: unknown,
     @Body() body: unknown,
   ): Promise<CertificateDocumentUploaded> {
-    const input = closedBody(request, jsonOf(body), ['data']);
+    const input = closedBody(request, jsonOf(body), ['data'], ['requirementKey']);
     let outcome: CertificateDocumentUploaded | HttpException;
     if (input instanceof HttpException) outcome = input;
     else {
       const result = await this.uploadDocument.execute(context, {
         certificateId,
         data: input.data,
+        requirementKey: input['requirementKey'],
         withdrawPending: withdrawFlag(withdrawPending),
       });
       outcome = result.ok ? result.value : refusal(result.error, response, context);

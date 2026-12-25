@@ -26,6 +26,7 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { checkCodesFor } from '../../domain/review';
 import { CheckedInReviewPolicy } from '../../infrastructure/review-policy/checked-in-review-policy';
+import type { RequirementKind, TypeRequirement } from '../../domain/type-requirement';
 import type { ReviewSubmission } from '../ports/review.repository';
 import type { ReviewDependencies } from '../review/review.shared';
 import { ApproveSellerCertificate } from './seller-certificate-approve.use-case';
@@ -90,6 +91,9 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
       requiresIssuerRegistry: third,
       requiresDocument: third,
       requiresExpiry: third,
+      requirements: [],
+      typeChecks: [],
+      answers: [],
       issuer: third
         ? {
             id: issuerId,
@@ -124,6 +128,7 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
               cleanSha256: Buffer.alloc(32),
               submitted: true,
               purpose: 'seller-certificate',
+              requirementKey: null,
             },
           ]
         : [],
@@ -146,6 +151,7 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
         approvedBoundaryAt: null,
         approvedZone: null,
         approvedIssuerState: null,
+        approvedReminderDays: [],
         issuerRequestOpen: false,
         latestOutcome: null,
         submissionCount: 1,
@@ -160,6 +166,7 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
           expiryDate: null,
           selfDeclared: null,
           selfDeclarationNoteCiphertext: null,
+          typeRevisionId: null,
         },
       },
       submission,
@@ -310,6 +317,99 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
       expect(r.audit.entries.map((e) => e.action)).toEqual(['certification.review-page.viewed']);
     });
 
+    it("shows the answers with what the submission's own revision asked (build brief 1.3)", async () => {
+      const r = rig();
+      const asked = (key: string, kind: RequirementKind): TypeRequirement => ({
+        key,
+        kind,
+        required: false,
+        locales: { en: { title: key, help: null } },
+        choices: [],
+      });
+      const sealed = (field: string) =>
+        `v1.${Buffer.from(`${field}|North kitchen`).toString('base64url')}`;
+      const submission = r.reviews.submission;
+      Object.assign(submission, {
+        requirements: [
+          asked('site', 'short-text'),
+          asked('lost', 'short-text'),
+          asked('hygiene', 'confirmation'),
+          asked('licence', 'file'),
+          asked('audited', 'date'),
+        ],
+        answers: [
+          { key: 'site', kind: 'short-text', textCiphertext: sealed('submission-answer-text') },
+          // A draft's ciphertext copied into the submission does not open.
+          { key: 'lost', kind: 'short-text', textCiphertext: sealed('draft-answer-text') },
+          { key: 'hygiene', kind: 'confirmation' },
+        ],
+        documents: [{ ...submission.documents[0]!, requirementKey: 'licence' }],
+      });
+      const result = await r.read.execute(r.actor(), { certificateId: r.certificateId });
+      if (!result.ok) throw new Error('refused');
+      expect(
+        result.value.submission.requirements.map((q) => [q.key, q.answered, q.answer]),
+      ).toEqual([
+        ['site', true, 'North kitchen'],
+        ['lost', true, null],
+        ['hygiene', true, true],
+        ['licence', true, null],
+        ['audited', false, null],
+      ]);
+      expect(result.value.submission.requirements[0]).toMatchObject({
+        kind: 'short-text',
+        locales: { en: { title: 'site', help: null } },
+      });
+      expect(result.value.documents[0]!.requirementKey).toBe('licence');
+      expect(r.audit.entries.map((e) => e.action)).toEqual(['certification.review-page.viewed']);
+      expect(JSON.stringify(r.audit.entries)).not.toContain('North kitchen');
+    });
+
+    it("shows and needs the extra checks of the submission's own revision (build brief 1.6)", async () => {
+      const r = rig();
+      const context = r.actor();
+      const text = 'The certificate names the premises it covers';
+      Object.assign(r.reviews.submission, { typeChecks: [{ key: 'premises', text }] });
+      const base = { certificateId: r.certificateId, submissionId: r.submissionId };
+      await r.recordAll(context);
+      await r.recordScope(context);
+
+      const page = await r.read.execute(context, { certificateId: r.certificateId });
+      if (!page.ok) throw new Error('refused');
+      expect(page.value.checks.at(-1)).toEqual({
+        code: 'type-check-premises',
+        required: true,
+        text,
+        result: null,
+        recordedAt: null,
+      });
+      expect(page.value.checks.slice(0, -1).every((check) => check.text === null)).toBe(true);
+
+      const refused = {
+        ok: false,
+        error: {
+          code: 'review.checks-incomplete',
+          fields: [{ path: 'type-check-premises', code: 'not-done' }],
+        },
+      };
+      expect(await r.approve.execute(context, { ...base, version: 3 })).toEqual(refused);
+      expect(r.outbox.events).toEqual([]);
+      const record = (checkCode: string, result: string) =>
+        r.check.execute(context, { ...base, checkCode, result });
+      // The bare key, and a check this revision does not have, are not checks of the submission.
+      for (const unknown of ['premises', 'type-check-other']) {
+        expect(await record(unknown, 'done')).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed' },
+        });
+      }
+      expect((await record('type-check-premises', 'problem')).ok).toBe(true);
+      expect(await r.approve.execute(context, { ...base, version: 3 })).toEqual(refused);
+      expect((await record('type-check-premises', 'done')).ok).toBe(true);
+      expect((await r.approve.execute(context, { ...base, version: 3 })).ok).toBe(true);
+      expect(JSON.stringify([r.audit.entries, r.outbox.events])).not.toContain(text);
+    });
+
     it('answers certificate.not-found for an unknown certificate and validates ids', async () => {
       const r = rig();
       const unknown = r.ids.next<'SellerCertification'>();
@@ -351,6 +451,22 @@ describe.each(['AU', 'ZZ'] as const)('admin review of a seller certificate, Mark
       await r.recordAll(context);
       await r.recordScope(context);
       r.reviews.submission.expiryDate = null;
+      const result = await r.approve.execute(context, {
+        certificateId: r.certificateId,
+        submissionId: r.submissionId,
+        version: 3,
+      });
+      expect(result).toEqual({ ok: false, error: { code: 'certificate.incomplete' } });
+    });
+
+    it("refuses an approval when the only file answers a requirement, not the certificate's own", async () => {
+      const r = rig();
+      const context = r.actor();
+      await r.recordAll(context);
+      await r.recordScope(context);
+      r.reviews.submission.documents = [
+        { ...r.reviews.submission.documents[0]!, requirementKey: 'licence' },
+      ];
       const result = await r.approve.execute(context, {
         certificateId: r.certificateId,
         submissionId: r.submissionId,

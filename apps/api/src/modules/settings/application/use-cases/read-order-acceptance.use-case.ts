@@ -11,6 +11,7 @@ import {
   ORDER_ACCEPTANCE_MODE_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
   ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+  ORDER_ACCEPTANCE_STORE_HOURS_CODE,
   ORDER_READY_GRACE_HOURS_CODE,
   type OrderAcceptanceMode,
 } from '../../domain/definitions';
@@ -40,10 +41,15 @@ export interface OrderAcceptanceSettings {
   readonly readyGraceHours: number;
   /** Minutes before the deadline an unanswered order's seller is reminded once; 0 is off. */
   readonly reminderMinutes: number;
+  /**
+   * Whether orders follow each store's own opening hours and status (ADR-0064 decision 10); off,
+   * every store follows `businessHours`.
+   */
+  readonly storeHoursEnabled: boolean;
 }
 
 /**
- * `settings.read-order-acceptance`: the ten Order acceptance settings of the Market, for
+ * `settings.read-order-acceptance`: the eleven Order acceptance settings of the Market, for
  * `ordering` through the settings facade. Rule `system`: the payment confirmation and the two
  * deadline jobs run as the Market's system actor (`ReadPublicOrderAcceptance` is the twin for
  * checkout). A missing row is the default; an unreadable store,
@@ -80,19 +86,31 @@ export async function readOrderAcceptance(
   context: CallContext,
 ): Promise<Result<OrderAcceptanceSettings, { readonly code: 'settings.unavailable' }>> {
   const read = (code: string) => readSettingValue(deps, context, code, { strict: true });
-  const [mode, fast, business, fastTarget, businessTarget, days, open, close, grace, reminder] =
-    await Promise.all([
-      read(ORDER_ACCEPTANCE_MODE_CODE),
-      read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
-      read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
-      read(ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE),
-      read(ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE),
-      read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
-      read(ORDER_ACCEPTANCE_OPENS_CODE),
-      read(ORDER_ACCEPTANCE_CLOSES_CODE),
-      read(ORDER_READY_GRACE_HOURS_CODE),
-      read(ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE),
-    ]);
+  const [
+    mode,
+    fast,
+    business,
+    fastTarget,
+    businessTarget,
+    days,
+    open,
+    close,
+    grace,
+    reminder,
+    storeHours,
+  ] = await Promise.all([
+    read(ORDER_ACCEPTANCE_MODE_CODE),
+    read(ORDER_ACCEPTANCE_FAST_MINUTES_CODE),
+    read(ORDER_ACCEPTANCE_BUSINESS_MINUTES_CODE),
+    read(ORDER_ACCEPTANCE_FAST_TARGET_MINUTES_CODE),
+    read(ORDER_ACCEPTANCE_BUSINESS_TARGET_MINUTES_CODE),
+    read(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE),
+    read(ORDER_ACCEPTANCE_OPENS_CODE),
+    read(ORDER_ACCEPTANCE_CLOSES_CODE),
+    read(ORDER_READY_GRACE_HOURS_CODE),
+    read(ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE),
+    read(ORDER_ACCEPTANCE_STORE_HOURS_CODE),
+  ]);
   if (
     mode === null ||
     fast === null ||
@@ -104,6 +122,7 @@ export async function readOrderAcceptance(
     close === null ||
     grace === null ||
     reminder === null ||
+    storeHours === null ||
     open >= close
   ) {
     return err({ code: 'settings.unavailable' });
@@ -117,5 +136,6 @@ export async function readOrderAcceptance(
     businessHours: { days: days.split(',').map(Number), open, close },
     readyGraceHours: Number(grace),
     reminderMinutes: Number(reminder),
+    storeHoursEnabled: storeHours === 'on',
   });
 }

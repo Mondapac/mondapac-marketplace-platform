@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { err, money, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import {
   MAX_SALE_UNITS,
   saleUnitKeyOf,
@@ -13,6 +14,7 @@ import { budgetUsedUp } from '../domain/display-status';
 import { calculateDiscounts } from '../domain/calculation/engine';
 import type { CalculationPromotion } from '../domain/calculation/types';
 import type { PromotionRecord } from '../domain/promotion';
+import { closesAt } from '../domain/promotion-hours';
 import { UNIT_SALE_TYPES } from '../domain/was-price';
 import type { PromotionsFailure } from './failures';
 import { readCollections, readGoodsFacts } from './goods-facts';
@@ -52,6 +54,13 @@ const isUnitSale = (record: PromotionRecord): boolean =>
 /** Whether a buyer sees this promotion as the price of the product and not as an offer to read. */
 export const isToldAsPrice = (record: PromotionRecord): boolean =>
   isUnitSale(record) && isPromise(record);
+
+/** When the sale stops for the first time: its end, or before it the close of its hours. */
+export function stopsAt(sale: PromotionRecord, now: Temporal.Instant): Temporal.Instant | null {
+  const closes = closesAt(sale.hours, now);
+  if (closes === null || sale.endsAt === null) return closes ?? sale.endsAt;
+  return Temporal.Instant.compare(closes, sale.endsAt) < 0 ? closes : sale.endsAt;
+}
 
 interface LoadedSales {
   readonly records: readonly PromotionRecord[];
@@ -104,6 +113,7 @@ function salePriceOf(
   settings: PromotionsSettings,
   records: ReadonlyMap<string, PromotionRecord>,
   promotions: readonly CalculationPromotion[],
+  now: Temporal.Instant,
 ): SalePrice | null {
   const mine = promotions.filter(
     (promotion) => promotion.sellerId === null || promotion.sellerId === unit.sellerId,
@@ -132,7 +142,7 @@ function salePriceOf(
   );
   const amount = unit.price.amount - best.discount;
   return kept && amount > 0n
-    ? { price: money(amount, settings.currency), endsAt: sale.endsAt }
+    ? { price: money(amount, settings.currency), endsAt: stopsAt(sale, now) }
     : null;
 }
 
@@ -215,7 +225,7 @@ export async function salePrices(
   const byId = new Map<string, PromotionRecord>(records.map((record) => [record.id, record]));
   const out = new Map<string, SalePrice>();
   for (const unit of asked) {
-    const sale = salePriceOf(unit, settings, byId, promotions);
+    const sale = salePriceOf(unit, settings, byId, promotions, now);
     if (sale !== null) out.set(saleUnitKeyOf(unit), sale);
   }
   return ok(out);

@@ -2,7 +2,16 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_TYPE_EDIT } from '../../contracts/permissions';
+import { MAX_WARNING_THRESHOLD_DAYS } from '../../domain/warning-days';
 import { MAX_CHANGE_REASON_LENGTH } from '../../domain/registry';
+import {
+  MAX_ELIGIBLE_ACTIVITIES,
+  MAX_MIN_DAYS_LEFT,
+  MAX_REMINDER_DAYS,
+  MAX_REVIEW_CHECK_LENGTH,
+  MAX_REVIEW_CHECKS,
+  MAX_VALIDITY_MONTHS,
+} from '../../domain/type-limits';
 import {
   MAX_CHOICE_LABEL_LENGTH,
   MAX_REQUIREMENT_CHOICES,
@@ -46,6 +55,13 @@ export interface TypeNewOptionsOutput {
     readonly requirementChoicesMin: number;
     readonly requirementChoicesMax: number;
     readonly requirementChoiceLabelMaxLength: number;
+    readonly eligibleActivities: number;
+    readonly validityMonthsMax: number;
+    readonly minDaysLeftMax: number;
+    readonly reminderDays: number;
+    readonly reminderDaysMax: number;
+    readonly reviewChecks: number;
+    readonly reviewCheckMaxLength: number;
   };
 }
 
@@ -101,6 +117,13 @@ export class TypeNewOptions extends UseCase<
           requirementChoicesMin: MIN_REQUIREMENT_CHOICES,
           requirementChoicesMax: MAX_REQUIREMENT_CHOICES,
           requirementChoiceLabelMaxLength: MAX_CHOICE_LABEL_LENGTH,
+          eligibleActivities: MAX_ELIGIBLE_ACTIVITIES,
+          validityMonthsMax: MAX_VALIDITY_MONTHS,
+          minDaysLeftMax: MAX_MIN_DAYS_LEFT,
+          reminderDays: MAX_REMINDER_DAYS,
+          reminderDaysMax: MAX_WARNING_THRESHOLD_DAYS,
+          reviewChecks: MAX_REVIEW_CHECKS,
+          reviewCheckMaxLength: MAX_REVIEW_CHECK_LENGTH,
         },
       }),
     );

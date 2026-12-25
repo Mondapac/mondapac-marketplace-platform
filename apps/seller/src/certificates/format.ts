@@ -29,3 +29,22 @@ export function formatInstantDay(
   if (Number.isNaN(value.getTime())) return instant;
   return format(value, { dateStyle: 'medium', timeZone: zone ?? 'UTC' });
 }
+
+/** An instant with its time in the seller's zone (UTC, and saying so, when it is not known). */
+export function formatInstantTime(
+  format: (
+    value: Date,
+    options: {
+      readonly dateStyle: 'medium';
+      readonly timeStyle: 'short';
+      readonly timeZone: string;
+    },
+  ) => string,
+  instant: string,
+  zone: string | null,
+): string | null {
+  const value = new Date(instant);
+  if (Number.isNaN(value.getTime())) return null;
+  const text = format(value, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone ?? 'UTC' });
+  return zone === null ? `${text} UTC` : text;
+}

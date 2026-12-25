@@ -9,6 +9,15 @@ import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
  */
 export interface SellerActivity {
   activeSince(context: CallContext, sellerId: Id<'Seller'>): Promise<Temporal.Instant | null>;
+  /**
+   * The IANA zone the seller works in, for the hours of its promotions (`operatingZones` of
+   * `sellers`; ADR-0005): `zone` is null when it has no approved file yet, the
+   * answer itself when it could not be read.
+   */
+  operatingZone(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<{ readonly zone: string | null } | null>;
 }
 
 export const SELLER_ACTIVITY = Symbol('PROMOTIONS_SELLER_ACTIVITY');

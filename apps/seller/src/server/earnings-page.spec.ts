@@ -16,7 +16,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('server-only', () => ({}));
 vi.mock('./session.ts', () => ({ requireSession: mocks.requireSession }));
 vi.mock('./server-fetch.ts', () => ({ serverGet: mocks.serverGet }));
-vi.mock('./own-disputes.ts', () => ({ loadOwnDisputes: mocks.loadOwnDisputes }));
+vi.mock('./own-disputes.ts', () => ({
+  loadOwnDisputes: mocks.loadOwnDisputes,
+  disputeSupportEmail: (disputes: readonly unknown[]) =>
+    Promise.resolve(disputes.length === 0 ? '' : 'help@example.com'),
+}));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
 import { loadEarningsPage } from './earnings-page.ts';
@@ -110,6 +114,16 @@ describe('loadEarningsPage', () => {
       asked('commission-payouts/seller/payouts?sort=slot&direction=desc&page=1&pageSize=25'),
     ).toBe(true);
     expect(page.kind === 'ok' && page.payouts.paging).toBe('pages');
+  });
+
+  it('hands on the disputes and where to contact us about them', async () => {
+    reads();
+    mocks.loadOwnDisputes.mockResolvedValue([{ sellerOrderId: 'o', open: true }]);
+    expect(await loadEarningsPage()).toMatchObject({
+      kind: 'ok',
+      disputes: [{ sellerOrderId: 'o' }],
+      supportEmail: 'help@example.com',
+    });
   });
 
   it('offers the payout account link only with the account permission', async () => {
