@@ -196,7 +196,7 @@ const list = (manager = true) =>
 const ALL_CONTENT = { PAGE: true, POPUP: true, SLIDE: true, SHOWCASE: true };
 const page = (
   initial = detail(),
-  gates = { manage: true, promotions: true, zones: true, content: ALL_CONTENT },
+  gates = { manage: true, promotions: true, zones: true, results: false, content: ALL_CONTENT },
 ) => wrap(<CampaignPage initial={initial} gates={gates} csrfToken="csrf-1" zone={ZONE} />);
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const dialog = () => within(screen.getByRole('dialog'));
@@ -300,6 +300,7 @@ describe('the page of a campaign', () => {
       manage: false,
       promotions: false,
       zones: false,
+      results: false,
       content: ALL_CONTENT,
     });
     expect(
@@ -427,7 +428,13 @@ describe('the site content of a campaign', () => {
       return { items: [], total: 0 };
     });
     const readable = readableContent(['storefront.popup.read', 'storefront.slide.read']);
-    page(detail(), { manage: true, promotions: true, zones: true, content: readable });
+    page(detail(), {
+      manage: true,
+      promotions: true,
+      zones: true,
+      results: false,
+      content: readable,
+    });
     press('Choose site content…');
     expect(dialog().getByText(/permission to choose: Landing pages, Showcases/)).toBeTruthy();
     fireEvent.click(dialog().getByRole('combobox', { name: /Slides/ }));
@@ -524,13 +531,20 @@ describe('the site content of a campaign', () => {
       manage: false,
       promotions: true,
       zones: true,
+      results: false,
       content: ALL_CONTENT,
     });
     expect(screen.queryByRole('button', { name: 'Take all content out…' })).toBeNull();
   });
 
   it('gives no choice to a viewer, without a key to read content, and after the end', () => {
-    const gates = { manage: true, promotions: true, zones: true, content: ALL_CONTENT };
+    const gates = {
+      manage: true,
+      promotions: true,
+      zones: true,
+      results: false,
+      content: ALL_CONTENT,
+    };
     for (const [initial, change] of [
       [detail(), { manage: false }],
       [detail(), { content: readableContent([]) }],

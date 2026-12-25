@@ -11,6 +11,8 @@ import { CampaignPage } from '../../src/marketing/campaign-page.tsx';
 import { CampaignsView } from '../../src/marketing/campaigns-view.tsx';
 import type { CampaignEmail, CampaignEmails } from '../../src/marketing/email-types.ts';
 import type { CampaignLinks } from '../../src/marketing/link-types.ts';
+import type { CampaignReport } from '../../src/marketing/report-types.ts';
+import { REPORT, RESULTS, withoutFigures } from '../../src/marketing/report.fixture.ts';
 import type {
   CampaignDetail,
   CampaignOptions,
@@ -202,6 +204,10 @@ const PAGES: Readonly<Record<string, CampaignDetail>> = {
   refused: detail(running, PARTS, 2, SITE),
   dates: detail(running, PARTS, 2, SITE),
   'dates-ended': detail(ROWS[3]!, PARTS.slice(0, 1), 0, SITE.slice(1, 3)),
+  'results-off': detail(running, PARTS, 2, SITE),
+  'results-few': detail(running, PARTS, 2, SITE),
+  'results-none': detail(running, PARTS, 2, SITE),
+  'results-failed': detail(running, PARTS, 2, SITE),
   draft: detail(ROWS[2]!, [], 0, DRAFT_SITE),
   local: detail(
     { ...ROWS[3]!, state: 'DRAFT', budgetLevel: 'OK', spentMinor: '0' },
@@ -376,6 +382,48 @@ const EMAILS: CampaignEmails = {
   ],
 };
 
+const RESULTS_OF: CampaignReport =
+  scenario === 'results-off'
+    ? {
+        ...REPORT,
+        countsLinks: false,
+        results: {
+          ...RESULTS,
+          bySource: { links: 0, partners: 12, discountOnly: 74 },
+          figures: { ...RESULTS.figures!, buyers: null },
+          sources: [{ kind: 'partner', id: id(31), orders: 12, sales: '96000' }],
+        },
+        margin: {
+          ...REPORT.margin!,
+          status: 'withheld',
+          reason: 'too-few-orders',
+          net: null,
+          perOrder: null,
+        },
+      }
+    : scenario === 'results-none'
+      ? withoutFigures('not-enough-data', {
+          orders: 0,
+          leftOut: { cancelled: 0, refunded: 0, waiting: 0 },
+          bySource: { links: 0, partners: 0, discountOnly: 0 },
+        })
+      : scenario === 'results-few'
+        ? withoutFigures('not-enough-data', {
+            leftOut: { cancelled: 0, refunded: 0, waiting: 1 },
+            bySource: { links: null, partners: 0, discountOnly: 0 },
+            sources: [{ kind: 'link', id: id(21), orders: null, sales: null }],
+          })
+        : {
+            ...REPORT,
+            results: {
+              ...RESULTS,
+              sources: [
+                { kind: 'link', id: id(21), orders: null, sales: null },
+                { kind: 'partner', id: id(31), orders: null, sales: null },
+              ],
+            },
+          };
+
 const shown = scenario === 'empty' ? [] : ROWS;
 const count = (state: string) => shown.filter((one) => one.state === state).length;
 const ANSWERS: Readonly<Record<string, unknown>> = {
@@ -397,7 +445,13 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     },
   },
   'lists/admin/saved-filters': { items: [] },
-  [`marketing/admin/campaigns/${id(1)}/links`]: LINKS,
+  [`marketing/admin/campaigns/${id(1)}/links`]: { ...LINKS, counting: scenario !== 'results-off' },
+  [`reporting/admin/campaigns/${id(1)}`]: RESULTS_OF,
+  [`reporting/admin/campaigns/${id(4)}`]: {
+    ...RESULTS_OF,
+    state: 'ENDED',
+    countsLinks: false,
+  },
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
   [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
   [`marketing/admin/campaigns/${id(1)}/emails`]: EMAILS,
@@ -446,6 +500,10 @@ globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const refusal = { statusCode: 400, code: 'validation.failed', details: { fields } };
     return Promise.resolve(new Response(JSON.stringify(refusal), { status: 400 }));
   }
+  if (scenario === 'results-failed' && path.startsWith('reporting/')) {
+    const failure = JSON.stringify({ statusCode: 503, code: 'access.unavailable' });
+    return Promise.resolve(new Response(failure, { status: 503 }));
+  }
   // The popup just added was archived by someone else.
   if (scenario === 'refused' && init?.method === 'PUT') {
     const details = { fields: [{ path: 'content.2', code: 'archived' }] };
@@ -474,6 +532,7 @@ function content() {
           manage: true,
           promotions: true,
           zones: false,
+          results: true,
           content: { PAGE: scenario !== 'local', POPUP: true, SLIDE: true, SHOWCASE: true },
         }}
         csrfToken="tok"
