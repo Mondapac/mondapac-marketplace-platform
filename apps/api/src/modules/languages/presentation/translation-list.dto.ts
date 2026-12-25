@@ -56,7 +56,9 @@ export class TranslatableLanguageBody {
   @ApiProperty() nativeName!: string;
   @ApiProperty({ enum: ['ltr', 'rtl'] }) direction!: string;
   @ApiProperty({ enum: ['draft', 'published', 'turned-off'] }) state!: string;
-  @ApiProperty({ description: 'Whole percent of the active site, mail and page keys that are Reviewed' })
+  @ApiProperty({
+    description: 'Whole percent of the active site, mail and page keys that are Reviewed',
+  })
   percent!: number;
 }
 

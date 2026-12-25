@@ -161,10 +161,12 @@ async function readGate(
     async () => {
       const row = await deps.languages.find(market, language);
       if (row === null) return ok(null);
-      const keys = (await deps.translations.keys(market, SITE_KINDS)).filter((k) => k.state === 'active');
-      const translations = (await deps.translations.ofLanguage(market, language, SITE_KINDS)).filter(
-        (t) => t.status !== 'obsolete',
+      const keys = (await deps.translations.keys(market, SITE_KINDS)).filter(
+        (k) => k.state === 'active',
       );
+      const translations = (
+        await deps.translations.ofLanguage(market, language, SITE_KINDS)
+      ).filter((t) => t.status !== 'obsolete');
       const legal = await deps.signOffs.newestLegal(market, row.id);
       const native = await deps.signOffs.nativeReview(market, row.id);
       const legalEnglish = legalEnglishOf(keys);

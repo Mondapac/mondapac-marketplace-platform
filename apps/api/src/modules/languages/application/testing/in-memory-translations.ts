@@ -296,7 +296,9 @@ export class InMemoryTranslations implements TranslationRepository {
 
   async coverage(market: MarketContext, kinds: readonly KeyKind[] = KEY_KINDS) {
     const active = new Set(
-      (await this.keys(market, kinds)).filter((key) => key.state === 'active').map((key) => key.key),
+      (await this.keys(market, kinds))
+        .filter((key) => key.state === 'active')
+        .map((key) => key.key),
     );
     const byLanguage = new Map<string, Map<TranslationStatus, number>>();
     for (const row of this.rowsOf(market).values()) {
@@ -374,7 +376,9 @@ export class InMemoryTranslations implements TranslationRepository {
         [...this.rowsOf(market).values()]
           .filter(
             (r) =>
-              r.language === language && r.status === 'reviewed' && this.isOfKind(market, r.key, CATALOGUE_KINDS),
+              r.language === language &&
+              r.status === 'reviewed' &&
+              this.isOfKind(market, r.key, CATALOGUE_KINDS),
           )
           .map((r) => [r.key, r.text]),
       ),
@@ -387,7 +391,9 @@ export class InMemoryTranslations implements TranslationRepository {
         [...this.rowsOf(market).values()]
           .filter(
             (r) =>
-              r.language === language && r.status !== 'obsolete' && this.isOfKind(market, r.key, CATALOGUE_KINDS),
+              r.language === language &&
+              r.status !== 'obsolete' &&
+              this.isOfKind(market, r.key, CATALOGUE_KINDS),
           )
           .map((r) => [r.key, r.text]),
       ),
