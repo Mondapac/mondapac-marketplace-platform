@@ -46,6 +46,7 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
       sellerProductOwners: () => Promise.resolve(ok(new Map())),
       productsForLinking: () => Promise.resolve(ok(new Map())),
       productGroups: () => Promise.resolve(ok(new Map())),
+      sellersWithProducts: () => Promise.resolve(ok(new Set())),
       publishedProductCards: () => Promise.resolve(ok(new Map())),
       referOfferForPostReview: () => Promise.resolve(ok({ code: 'post-review.opened' })),
     };
