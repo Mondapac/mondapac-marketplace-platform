@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { ReferredCustomer } from '../contracts/promotions-referral.facade';
 import type { ReferralRecord } from '../domain/credit';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
@@ -120,6 +121,13 @@ export async function viewMyReferral(
   });
 }
 
+/** What a referral says about who brought the buyer. */
+export const referredOf = (referral: ReferralRecord): ReferredCustomer => ({
+  accountId: referral.refereeAccountId,
+  referrerAccountId: referral.referrerAccountId,
+  appliedAt: referral.createdAt,
+});
+
 export interface AppliedReferral {
   readonly status: 'PENDING';
   /** The instant by which the new customer's qualifying order must be delivered. */
@@ -129,7 +137,8 @@ export interface AppliedReferral {
 /**
  * A new customer applies a referrer's code. It is refused (one answer, `referral-not-eligible`)
  * for the customer's own code, for a customer who has ordered before or whose history cannot be
- * read, and for a customer referred already; an unknown or malformed code, and a Market with no
+ * read, and for a customer referred already or brought by a shop's invite (its one source,
+ * ADR-0065; claimed from marketing before the referral is written); an unknown or malformed code, and a Market with no
  * live program, are `not-found`, so a refusal does not say which codes exist.
  */
 export async function applyReferralCode(
@@ -161,8 +170,22 @@ export async function applyReferralCode(
     return err({ code: 'promotions.referral-not-eligible' });
   }
 
+  // Who brought the account, before any look at the code. A customer whom a friend brought already
+  // may only repeat that friend's code (an earlier try may have stopped half way).
+  const source = await deps.accountSources.ownSource(context);
+  if (!source.ok) return err({ code: 'promotions.unavailable' });
+  const held = source.value;
+  if (held !== null && held.kind !== 'FRIEND') {
+    return err({ code: 'promotions.referral-not-eligible' });
+  }
+
   const now = deps.clock.now();
-  return deps.unitOfWork.run<AppliedReferral, PromotionsFailure>(context.market, async () => {
+  const check = async (): Promise<
+    Result<
+      { readonly program: PromotionRecord; readonly referrer: Id<'Account'> },
+      PromotionsFailure
+    >
+  > => {
     // The eligibility checks come before any look at the code, so a customer who may not apply
     // cannot use this route to learn which codes exist.
     if ((await deps.referrals.findByReferee(context.market, customer.accountId)) !== null) {
@@ -174,15 +197,37 @@ export async function applyReferralCode(
     );
     if (program === null) return err({ code: 'promotions.not-found' });
     const owner = await deps.referrals.findCodeByHash(context.market, hash);
+    if (held !== null && owner?.accountId !== held.accountId) {
+      return err({ code: 'promotions.referral-not-eligible' });
+    }
     if (owner === null) return err({ code: 'promotions.not-found' });
     if (owner.accountId === customer.accountId) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
+    return ok({ program, referrer: owner.accountId });
+  };
+
+  // The source is claimed only for a code that would be accepted, and before the referral is
+  // written; the unit then checks everything again.
+  const expected = await deps.unitOfWork.run(context.market, check, { readOnly: true });
+  if (!expected.ok) return expected;
+  const { referrer } = expected.value;
+  const claimed = await deps.accountSources.claimOwn(context, {
+    kind: 'FRIEND',
+    accountId: referrer,
+  });
+  if (!claimed.ok) return err({ code: 'promotions.unavailable' });
+  if (claimed.value === 'taken') return err({ code: 'promotions.referral-not-eligible' });
+
+  return deps.unitOfWork.run<AppliedReferral, PromotionsFailure>(context.market, async () => {
+    const checked = await check();
+    if (!checked.ok) return checked;
+    const { program } = checked.value;
     const expiresAt = now.add({ hours: rules.qualifyWithinDays * 24 });
     const record: ReferralRecord = {
       id: deps.ids.next<'Referral'>(),
       promotionId: program.id,
-      referrerAccountId: owner.accountId,
+      referrerAccountId: referrer,
       refereeAccountId: customer.accountId,
       status: 'PENDING',
       rejectReason: null,

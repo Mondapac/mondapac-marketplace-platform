@@ -148,6 +148,12 @@ export interface ReferralRepository {
     market: MarketContext,
     refereeAccountId: Id<'Account'>,
   ): Promise<ReferralRecord | null>;
+  /** The referrals after a referred account id, by that id. */
+  listAfter(
+    market: MarketContext,
+    after: Id<'Account'> | null,
+    limit: number,
+  ): Promise<readonly ReferralRecord[]>;
   /** `duplicate`: the customer was referred already. */
   insert(market: MarketContext, record: ReferralRecord): Promise<'inserted' | 'duplicate'>;
   /** Moves a PENDING referral to its decision; false when it was not PENDING any more. */

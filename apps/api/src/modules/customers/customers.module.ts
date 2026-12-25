@@ -74,12 +74,17 @@ import {
   CUSTOMERS_STEP_UP_ACTIONS,
   CUSTOMER_GROUP_USAGE_REGISTRY,
   CustomerGroupUsageRegistry,
+  ACCOUNT_SOURCE_REGISTRY,
+  AccountSourceRegistry,
+  CUSTOMERS_INVITED_FACADE,
+  type CustomersInvitedFacade,
 } from './contracts';
 import { AdminSellerAttributionsDecide } from './application/use-cases/admin-seller-attributions-decide.use-case';
 import { AdminSellerAttributionsExport } from './application/use-cases/admin-seller-attributions-export.use-case';
 import { AdminSellerAttributionsIds } from './application/use-cases/admin-seller-attributions-ids.use-case';
 import { AdminSellerAttributionsList } from './application/use-cases/admin-seller-attributions-list.use-case';
 import { JoinStoreByInvitation } from './application/use-cases/join-store-by-invitation.use-case';
+import { ListInvitedCustomers } from './application/use-cases/list-invited-customers.use-case';
 import { ResolveStoreInvitation } from './application/use-cases/resolve-store-invitation.use-case';
 import { SellerInviteLinkRefresh } from './application/use-cases/seller-invite-link-refresh.use-case';
 import { SellerInviteLinkView } from './application/use-cases/seller-invite-link-view.use-case';
@@ -386,6 +391,7 @@ const INVITATION_PORTS: readonly [keyof InvitationDependencies, InjectionToken][
   ['outbox', OUTBOX_WRITER],
   ['invitationPeers', INVITATION_PEERS],
   ['invitationRules', INVITATION_RULES],
+  ['accountSources', ACCOUNT_SOURCE_REGISTRY],
   ['stepUp', STEP_UP_CONSUMER],
   ['sheetWriter', SHEET_WRITER],
   ['dayZone', ADMIN_DAY_ZONE],
@@ -684,6 +690,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       // A factory, not a value: each application (and each test app) gets its own registry.
       useFactory: () => new CustomerGroupUsageRegistry(),
     },
+    {
+      provide: ACCOUNT_SOURCE_REGISTRY,
+      useFactory: () => new AccountSourceRegistry(),
+    },
     PersistenceModule.auditWriterFor('customers'),
     PersistenceModule.outboxWriterFor('customers'),
     PersistenceModule.securityEventsFor('customers'),
@@ -756,6 +766,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminSellerAttributionsIds,
       AdminSellerAttributionsExport,
       AdminSellerAttributionsDecide,
+      ListInvitedCustomers,
     ].map((type) => invitationUseCaseProvider(type as InvitationUseCaseClass<unknown>)),
     // The overview also reads the pending email change from identity (admin email change).
     ...[AdminCustomerOverview, AdminCustomerTabOpened].map((type) =>
@@ -984,6 +995,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       executeAccountDeletionsJob(execute),
     ]),
     {
+      provide: CUSTOMERS_INVITED_FACADE,
+      inject: [ListInvitedCustomers],
+      useFactory: (list: ListInvitedCustomers): CustomersInvitedFacade => ({
+        invitedAfter: (context, page) => list.execute(context, page),
+      }),
+    },
+    {
       provide: CUSTOMERS_CHECKOUT_FACADE,
       inject: [ReadDeliveryAddress, ReadOwnExclusiveSeller],
       useFactory: (read: ReadDeliveryAddress, exclusive: ReadOwnExclusiveSeller) =>
@@ -991,6 +1009,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
   ],
   exports: [
+    ACCOUNT_SOURCE_REGISTRY,
+    CUSTOMERS_INVITED_FACADE,
     CUSTOMERS_CHECKOUT_FACADE,
     CUSTOMERS_ACCOUNT_DELETION_FACADE,
     CUSTOMERS_READ_FACADE,

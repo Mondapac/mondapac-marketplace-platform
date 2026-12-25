@@ -242,6 +242,20 @@ export class PrismaSellerAttributionRepository implements SellerAttributionRepos
     );
   }
 
+  async activeAfter(market: MarketContext, after: Id<'Account'> | null, limit: number) {
+    // The primary key (market_id, account_id) in order.
+    const rows = await this.prisma.tx(market).customersSellerAttribution.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'active',
+        ...(after === null ? {} : { accountId: { gt: after } }),
+      },
+      orderBy: { accountId: 'asc' },
+      take: limit,
+    });
+    return rows.map(attributionOf);
+  }
+
   async countsOfSeller(market: MarketContext, sellerId: Id<'Seller'>) {
     const groups = await this.prisma.tx(market).customersSellerAttribution.groupBy({
       by: ['status'],

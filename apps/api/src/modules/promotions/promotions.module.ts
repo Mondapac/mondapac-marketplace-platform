@@ -40,6 +40,7 @@ import { ReferralCreditsGivenQuery } from './application/use-cases/referral-cred
 import { ReferralCreditsQuery } from './application/use-cases/referral-credits.use-case';
 import { PROMOTIONS_EVENTS } from './domain/events';
 import {
+  ACCOUNT_SOURCE_REGISTRY,
   CUSTOMER_GROUP_USAGE_REGISTRY,
   CustomersModule,
   type CustomerGroupUsageRegistry,
@@ -98,6 +99,8 @@ import { ListCustomerPromotionCredits } from './application/use-cases/list-custo
 import { ListCustomerPromotionUsages } from './application/use-cases/list-customer-promotion-usages.use-case';
 import { ListPromotionCredits } from './application/use-cases/list-promotion-credits.use-case';
 import { QualifyReferralOnDelivery } from './application/use-cases/qualify-referral-on-delivery.use-case';
+import { ReadOwnReferral } from './application/use-cases/read-own-referral.use-case';
+import { ListReferredCustomers } from './application/use-cases/list-referred-customers.use-case';
 import { ViewMyReferral } from './application/use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from './application/use-cases/view-my-upcoming-cashback.use-case';
 import { ViewStoreFollowGift } from './application/use-cases/view-store-follow-gift.use-case';
@@ -204,6 +207,8 @@ import { ViewPromotionsSettings } from './application/use-cases/view-promotions-
 import {
   PROMOTIONS_AUDIT_ACTIONS,
   PROMOTIONS_CAMPAIGN_FACADE,
+  PROMOTIONS_REFERRAL_FACADE,
+  type PromotionsReferralFacade,
   PROMOTIONS_FACADE,
   type PromotionsFacade,
   PROMOTIONS_PRIVACY_FACADE,
@@ -276,6 +281,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['orderFacts', DELIVERED_ORDER_FACTS],
   ['sellerCashbackLedger', SELLER_CASHBACK_LEDGER],
   ['payoutAnchors', PAYOUT_ANCHORS],
+  ['accountSources', ACCOUNT_SOURCE_REGISTRY],
   ['referralSignals', REFERRAL_SIGNALS],
   ['walletCredit', WALLET_CREDIT],
   ['credits', CREDIT_REPOSITORY],
@@ -560,6 +566,8 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListCustomerPromotionCredits,
       ListCustomerPromotionUsages,
       ApplyReferralCode,
+      ReadOwnReferral,
+      ListReferredCustomers,
       ViewMyReferral,
       ViewMyUpcomingCashback,
       ViewStoreFollowGift,
@@ -670,6 +678,18 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         stop: StopCampaignOffers,
       ) => new PromotionsCampaignFacadeImplementation(describe, spend, stop),
     },
+    // The friend referrals marketing copies into its account sources (marketing plan PR 3.2).
+    {
+      provide: PROMOTIONS_REFERRAL_FACADE,
+      inject: [ReadOwnReferral, ListReferredCustomers],
+      useFactory: (
+        own: ReadOwnReferral,
+        list: ListReferredCustomers,
+      ): PromotionsReferralFacade => ({
+        ownReferral: (context) => own.execute(context, {}),
+        referredAfter: (context, page) => list.execute(context, page),
+      }),
+    },
     // Net revenue PR 1.2: reporting's system reads of the wallet credits promotions owe.
     ...[CashbackOfOrdersQuery, ReferralCreditsQuery, ReferralCreditsGivenQuery].map((type) => ({
       provide: type,
@@ -724,6 +744,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     PROMOTIONS_FACADE,
     PROMOTIONS_PRIVACY_FACADE,
     PROMOTIONS_CAMPAIGN_FACADE,
+    PROMOTIONS_REFERRAL_FACADE,
     PROMOTIONS_REPORTING_FACADE,
     DELIVERED_ORDER_FACTS,
     APOLOGY_ORDERS,

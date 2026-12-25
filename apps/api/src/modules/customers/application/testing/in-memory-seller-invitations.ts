@@ -116,6 +116,21 @@ export class InMemorySellerAttributions implements SellerAttributionRepository {
     return Promise.resolve(true);
   }
 
+  activeAfter(market: MarketContext, after: Id<'Account'> | null, limit: number) {
+    return Promise.resolve(
+      this.rows
+        .filter(
+          (r) =>
+            r.marketId === market.marketId &&
+            r.status === 'active' &&
+            (after === null || r.accountId > after),
+        )
+        .sort((a, b) => (a.accountId < b.accountId ? -1 : 1))
+        .slice(0, limit)
+        .map((row) => unstored<SellerAttribution>(row)),
+    );
+  }
+
   countOfSellerSince(market: MarketContext, sellerId: Id<'Seller'>, since: Temporal.Instant) {
     return Promise.resolve(
       this.rows.filter(
