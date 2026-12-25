@@ -9,7 +9,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
-import { inMemoryStoreHours } from '../../../../../test/support/store-hours-fakes';
+import {
+  configStoreHoursLimits,
+  inMemoryStoreHours,
+} from '../../../../../test/support/store-hours-fakes';
 import { InMemoryCounters } from '../../../../../test/support/sellers-submit-fakes';
 import {
   TEST_MARKET_CONFIG_DIRS,
@@ -22,7 +25,6 @@ import { loadMarketConfigs } from '../../../../platform/market-config/market-con
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys';
-import { MarketConfigStoreHoursLimits } from '../../infrastructure/market-config-store-hours-limits';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { StoredStoreHours } from '../ports/store-hours.repository';
 import type { StoreOpenOrder } from '../ports/store-open-orders';
@@ -33,6 +35,8 @@ import { StoreSchedules } from './store-schedules.use-case';
 import { StoreStatusEnd } from './store-status-end.use-case';
 import { StoreStatusRead } from './store-status-read.use-case';
 import { StoreStatusSetShort } from './store-status-set.use-case';
+import { ViewStoreHoursUseCase } from './view-store-hours.use-case';
+import type { PastPause } from '../../domain/store-pauses';
 
 // A store's status in memory (ADR-0064), in both Market fixtures. The store has no hours of its own,
 // so it follows the Market's week: every day, 9:00 to 17:00.
@@ -65,6 +69,8 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
   let clock: FixedClock;
   let ids: SequenceIdGenerator;
   let rows: Map<string, StoredStoreHours>;
+  let pauses: PastPause[];
+  let approved: boolean;
   let orders: StoreOpenOrder[] | null;
   let spans: { from: Temporal.Instant; to: Temporal.Instant }[];
   let audits: AuditEntry[];
@@ -85,13 +91,18 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
     };
     const deps = {
       unitOfWork,
-      storeHours: inMemoryStoreHours(() => rows),
-      storeHoursLimits: new MarketConfigStoreHoursLimits(markets),
+      storeHours: inMemoryStoreHours(
+        () => rows,
+        () => false,
+        () => pauses,
+      ),
+      storeHoursLimits: configStoreHoursLimits(markets),
       marketHours: {
         read: () => Promise.resolve({ enabled: true, week: WEEK, acceptanceMinutes: 480 }),
       },
       revisions: {
-        approvedZones: () => Promise.resolve(new Map([[me, { operatingTimezone: zone }]])),
+        approvedZones: () =>
+          Promise.resolve(new Map(approved ? [[me, { operatingTimezone: zone }]] : [])),
       } as unknown as BusinessFileRevisionRepository,
       clock,
       ids,
@@ -125,6 +136,7 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
       close: new StoreClosingSave(gate, deps),
       hours: new StoreHoursSave(gate, deps),
       schedules: new StoreSchedules(gate, deps),
+      admin: new ViewStoreHoursUseCase(gate, deps),
     };
   }
 
@@ -148,6 +160,8 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
       }),
     );
     rows = new Map();
+    pauses = [];
+    approved = true;
     orders = [];
     spans = [];
     audits = [];
@@ -391,6 +405,103 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
         },
         version: 2,
       },
+    });
+  });
+
+  describe('for an admin (seller panel upgrade PR 1.7)', () => {
+    const admin = () =>
+      testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: ids.next<'Account'>(),
+          sessionId: ids.next<'Session'>(),
+          sellerId: null,
+        }),
+      );
+    const view = async () => {
+      const read = await uses.admin.execute(admin(), { sellerId: me });
+      if (!read.ok) throw new Error(read.error.code);
+      return read.value;
+    };
+
+    it('shows the hours, the status with its reason and the pauses of the last 30 days', async () => {
+      expect(await view()).toMatchObject({
+        enabled: true,
+        zone,
+        week: null,
+        marketWeek: WEEK,
+        state: { status: 'open', openNow: true },
+        shortStatus: null,
+        closedDays: null,
+        pauses: { count: 0, minutes: 0, more: false },
+      });
+      await pause(60, 'equipment');
+      pauses = [
+        { startsAt: at(0, '10:00'), until: at(0, '11:00'), endedAt: null, reason: 'equipment' },
+        { startsAt: at(-1, '16:00'), until: at(0, '09:00'), endedAt: null, reason: 'other' },
+      ];
+      clock.advance(Temporal.Duration.from({ minutes: 20 }));
+      expect(await view()).toMatchObject({
+        state: { status: 'paused', openNow: false },
+        shortStatus: { kind: 'paused', until: at(0, '11:00'), reason: 'equipment' },
+        pauses: {
+          count: 2,
+          minutes: 17 * 60 + 20,
+          openMinutes: 80,
+          reasons: [
+            { reason: 'other', count: 1, minutes: 17 * 60 },
+            { reason: 'equipment', count: 1, minutes: 20 },
+          ],
+        },
+      });
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      expect((await view()).shortStatus).toBeNull();
+    });
+
+    it('shows only the special days from today on, and a planned closing', async () => {
+      rows.set(me, {
+        version: 1,
+        hoursVersion: 1,
+        week: null,
+        specialDays: [-1, 0, 3].map((ahead) => ({
+          date: today.add({ days: ahead }),
+          periods: [],
+          label: null,
+        })),
+        shortStatus: null,
+        closedDays: null,
+      });
+      await close(1, 2, 'Back soon');
+      const { specialDays, closedDays } = await view();
+      expect(specialDays.map(({ date }) => date.toString())).toEqual([day(0), day(3)]);
+      expect(closedDays).toMatchObject({ message: 'Back soon' });
+      expect(closedDays!.lastDate.toString()).toBe(day(2));
+    });
+
+    it('says when there were more pauses than it adds up', async () => {
+      const start = at(-1, '10:00');
+      pauses = Array.from({ length: 1001 }, () => ({
+        startsAt: start,
+        until: start.add({ minutes: 1 }),
+        endedAt: null,
+        reason: 'other' as const,
+      }));
+      expect((await view()).pauses).toMatchObject({ count: 1000, more: true });
+    });
+
+    it('finds nothing for a store that is not approved, unknown or no id, and refuses a seller', async () => {
+      approved = false;
+      for (const sellerId of [me, 'nope', undefined]) {
+        expect(await uses.admin.execute(admin(), { sellerId })).toEqual({
+          ok: false,
+          error: { code: 'file.not-found' },
+        });
+      }
+      expect(await uses.admin.execute(mine, { sellerId: me })).toMatchObject({
+        ok: false,
+        error: { code: 'access.denied' },
+      });
     });
   });
 });

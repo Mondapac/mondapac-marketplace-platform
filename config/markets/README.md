@@ -155,8 +155,8 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   longest busy time or pause `pauseMaxMinutes` (AU 4320, three days), the extra minutes a busy store
   chooses from `busyStepsMinutes`, and the longest closing `closedDaysMax` in days (at most 46: 14 under
   the 60 days a schedule is walked), and `pickupDaysAheadMax` (AU 7, at least 7): a closed store still takes a
-  pickup order when it opens within that many local days. Starting values: the admin settings of these limits come with the
-  seller panel upgrade, PR 1.7.
+  pickup order when it opens within that many local days. Starting values: an admin changes all but `daysAheadMax` in Settings ›
+  Orders › Order acceptance, and the saved value wins. `pauseMaxMinutes` is whole hours.
 - `specialDayCalendar` (required, lists may be empty; seller panel upgrade PR 1.4): what a store picks
   its special days from. `holidays` are public holidays: `date`, `name` (it becomes the public name of
   the special day), an optional `note` only the store reads, and the IANA `zones` whose stores see it.

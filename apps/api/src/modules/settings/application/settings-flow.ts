@@ -17,6 +17,7 @@ import {
   OrderAcceptanceBusinessDaysChanged,
   OrderAcceptanceHoursChanged,
   ReviewsTeamGroupChanged,
+  StoreHoursBusyStepsChanged,
   type NUMBER_SETTING_TARGET_IDS,
   type TEXT_SETTING_TARGET_IDS,
   type SETTING_TARGET_IDS,
@@ -58,6 +59,12 @@ import {
   ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE,
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_ACCEPTANCE_OPENS_CODE,
+  ORDER_ACCEPTANCE_STORE_HOURS_CODE,
+  STORE_HOURS_BUSY_STEPS_CODE,
+  STORE_HOURS_PERIODS_PER_DAY_CODE,
+  STORE_HOURS_SPECIAL_DAYS_CODE,
+  busyStepsOf,
+  tooManySpecialPeriods,
   SETTING_DEFINITIONS,
   targetOf,
   AI_DESCRIPTION_WRITER_CODE,
@@ -105,6 +112,8 @@ const HIGH_RISK_CODES: ReadonlySet<string> = new Set([
   // Agents (ADR-0045 decision 9): the module and payout switches, the rates and the money values
   // (Hassan, PR 1885 finding 1).
   ...AGENTS_CODES,
+  // Changes how the time to accept and to be ready runs for every store of the Market (ADR-0064).
+  ORDER_ACCEPTANCE_STORE_HOURS_CODE,
 ]);
 
 /**
@@ -197,6 +206,13 @@ export function changeEntry(
     return OrderAcceptanceBusinessDaysChanged.entry(ORDER_ACCEPTANCE_BUSINESS_DAYS_CODE, {
       before: { days: daysOf(before) },
       after: { days: daysOf(next), version },
+    });
+  }
+  if (definition.code === STORE_HOURS_BUSY_STEPS_CODE) {
+    const before = acceptedValue(definition, was) ?? definition.defaultValue;
+    return StoreHoursBusyStepsChanged.entry(STORE_HOURS_BUSY_STEPS_CODE, {
+      before: { minutes: busyStepsOf(before) },
+      after: { minutes: busyStepsOf(next), version },
     });
   }
   if (definition.code === ADMIN_ALERTS_URGENT_CODE) {
@@ -442,12 +458,14 @@ export async function readSettingValue(
 /**
  * The stored rows of `codes` in one read-only unit, as `code -> value`: a code with no row is left
  * out (the caller uses its own initial value), and a stored value the definition no longer allows
- * is the safe value. Null when the store cannot be read: the caller then acts on no guess.
+ * is the safe value, or with `strict` the whole read is null. Null when the store cannot be read:
+ * the caller then acts on no guess.
  */
 export async function readStoredSettings(
   deps: SettingsDependencies,
   context: CallContext,
   codes: readonly string[],
+  options: { readonly strict?: boolean } = {},
 ): Promise<Readonly<Record<string, string>> | null> {
   try {
     const read = await deps.unitOfWork.run(
@@ -467,6 +485,7 @@ export async function readStoredSettings(
       if (definition === null) continue;
       if (acceptedValue(definition, row.value) === null) {
         logReadFailure(context, definition.code, 'stored-value-invalid');
+        if (options.strict === true) return null;
         values[row.code] = definition.safeValue;
       } else {
         values[row.code] = row.value;
@@ -792,6 +811,12 @@ export async function revertSetting(
   if (definition.code === OFFER_REVIEW_EMERGENCY_STOP_CODE && restore === 'off') {
     return 'not-permitted';
   }
+  // The stores' own hours go on only with their page's key, a fresh two-step code and the check
+  // that every node is ready (ADR-0064); switching them off goes ahead.
+  if (definition.code === ORDER_ACCEPTANCE_STORE_HOURS_CODE && restore === 'on') {
+    return 'not-permitted';
+  }
+  if (await passesSpecialPeriods(deps, context, definition.code, restore)) return 'not-permitted';
   const version = (row?.version ?? 0) + 1;
   const now = deps.clock.now();
   const applied = await deps.settings.apply(context.market, {
@@ -835,4 +860,27 @@ async function strandsLiveInHouseStage(
   if (code === aiInHouseModelCode(task)) return stage !== 'off' && restore === AI_MODELS_NONE;
   if (code === aiInHouseShadowCode(task)) return stage === 'shadow' && Number(restore) === 0;
   return stage === 'percent' && Number(restore) === 0;
+}
+
+/**
+ * Whether restoring one of the two limits that are checked together (open periods, special days)
+ * would pass what the audit row of a store's save holds. The other one without a row stands at the
+ * Market's config value, which only the page knows: the restored value was in force beside it, so
+ * only a row written since can break the pair.
+ */
+async function passesSpecialPeriods(
+  deps: SettingsDependencies,
+  context: CallContext,
+  code: string,
+  restore: string,
+): Promise<boolean> {
+  const other =
+    code === STORE_HOURS_PERIODS_PER_DAY_CODE
+      ? STORE_HOURS_SPECIAL_DAYS_CODE
+      : code === STORE_HOURS_SPECIAL_DAYS_CODE
+        ? STORE_HOURS_PERIODS_PER_DAY_CODE
+        : null;
+  if (other === null) return false;
+  const row = await deps.settings.find(context.market, other);
+  return row !== null && tooManySpecialPeriods(Number(restore), Number(row.value));
 }

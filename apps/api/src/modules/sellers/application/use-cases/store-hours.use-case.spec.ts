@@ -9,7 +9,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { noRunOnce } from '../../../../../test/support/fake-run-once';
-import { inMemoryStoreHours } from '../../../../../test/support/store-hours-fakes';
+import {
+  configStoreHoursLimits,
+  inMemoryStoreHours,
+} from '../../../../../test/support/store-hours-fakes';
 import { InMemoryCounters } from '../../../../../test/support/sellers-submit-fakes';
 import { expectSystemOnly } from '../../../../../test/support/system-only-denial';
 import {
@@ -30,7 +33,6 @@ import {
   type WeeklyPeriod,
 } from '../../domain/store-schedule';
 import { HmacRateCounterKeys } from '../../infrastructure/hmac-rate-counter-keys';
-import { MarketConfigStoreHoursLimits } from '../../infrastructure/market-config-store-hours-limits';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { MarketHours } from '../ports/market-hours';
 import { NO_STORE_HOURS, type StoredStoreHours } from '../ports/store-hours.repository';
@@ -124,7 +126,7 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     const deps = {
       unitOfWork,
       storeHours,
-      storeHoursLimits: new MarketConfigStoreHoursLimits(markets),
+      storeHoursLimits: configStoreHoursLimits(markets),
       marketHours: { read: () => Promise.resolve(marketHours) },
       revisions: {
         approvedZones: (_market: unknown, sellerIds: readonly Id<'Seller'>[]) =>

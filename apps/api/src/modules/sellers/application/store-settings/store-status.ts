@@ -67,7 +67,7 @@ export async function storeMarketRules(
   deps: Pick<StoreHoursReadDependencies, 'storeHoursLimits' | 'marketHours'>,
   context: CallContext,
 ): Promise<{ readonly limits: StoreHoursLimits; readonly market: MarketHours } | null> {
-  const limits = deps.storeHoursLimits.limits(context.market);
+  const limits = await deps.storeHoursLimits.limits(context);
   const market = await deps.marketHours.read(context);
   return limits === null || market === null ? null : { limits, market };
 }

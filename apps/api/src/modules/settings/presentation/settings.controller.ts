@@ -1540,6 +1540,10 @@ export class AdminSettingsController {
       'order-acceptance-business-days (1,2,3,4,5,6: ISO weekdays, Monday 1), ' +
       'order-acceptance-opens (09:00) and order-acceptance-closes (18:00) in the seller own zone, ' +
       'order-ready-grace-hours (24) and order-acceptance-reminder-minutes (10, 0 = off), each with its version (0 while the default is in force). ' +
+      "The stores' own hours (ADR-0064): order-acceptance-store-hours (off) and the limits " +
+      'store-hours-pause-max-hours, store-hours-busy-steps (15,30,45: ascending minutes), ' +
+      'store-hours-closed-days-max, store-hours-pickup-days-ahead, store-hours-periods-per-day and ' +
+      'store-hours-special-days; a limit never saved shows the initial value of the Market config. ' +
       'Numbers are decimal text.',
   })
   @ApiOkResponse({ type: SettingsListBody })
@@ -1572,7 +1576,8 @@ export class AdminSettingsController {
       'second-factor.required with details.actionKey); refused in an acting-as session. `changes` ' +
       'lists each changed setting once with the version the admin saw. All or nothing: a stale ' +
       'version of any of them is 409 settings.conflict and nothing is saved. The business hours ' +
-      'must open before they close (validation.failed, code opens-before-closes). Each change is ' +
+      'must open before they close (validation.failed, code opens-before-closes), and the open ' +
+      'periods of a day times the special days must not pass 256 (too-many-special-periods). Each change is ' +
       'audited and, where reviewed, opens its own review request. ' +
       REVIEWED,
   })
