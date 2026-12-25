@@ -11,6 +11,7 @@ import {
   auditReferralOf,
   auditReferralTermsOf,
 } from '../domain/referral-audit';
+import { shopReferralCost, type ShopReferralCost } from '../domain/referral-cost';
 import {
   REFERRAL_CHECK_FRESH_HOURS,
   REFERRAL_REJECT_REASONS,
@@ -30,14 +31,14 @@ import {
 import { invalid, isActingAs, spendProof, versionOf } from './shared';
 
 // The admin's side of the shop referral (marketing plan PR 3.5): the terms, published as versions,
-// and the decision on one referral. The list of all referrals comes with the admin page (PR 3.7).
+// with their cost check, and the decision on one referral. The list is shop-referral-list-flow.ts.
 
 /** How many versions the history shows. */
 export const TERMS_HISTORY_LIMIT = 50;
 
 type Settings = NonNullable<ReturnType<typeof referralSettings>>;
 
-function adminOf(context: CallContext): Result<Id<'Account'>, MarketingFailure> {
+export function adminOf(context: CallContext): Result<Id<'Account'>, MarketingFailure> {
   const { actor } = context;
   return actor.kind !== 'authenticated' || !isPlatformAdminActor(actor) || isActingAs(context)
     ? err({ code: 'access.denied' })
@@ -57,27 +58,60 @@ function openedForAdmin(
 
 export interface ReferralTermsView {
   readonly currency: string;
-  /** The Market's commission rate: a referral rate cannot be higher. */
-  readonly maxRateBps: number;
+  /** Whether the Market lets shops invite shops. Off: terms can be read, not published. */
+  readonly enabled: boolean;
+  /** False while the Market's tax answer is open: what is earned waits and is given later. */
+  readonly rewardsAllowed: boolean;
+  /** The Market's commission rate: a referral rate cannot be higher. Null when it has none. */
+  readonly maxRateBps: number | null;
   /** Newest first; the first one is in force. Empty until the first publication. */
   readonly versions: readonly PublishedReferralTerms[];
 }
 
+/** Also while the Market's switch is off, so an admin sees what is ready before it goes on. */
 export async function viewReferralTerms(
   deps: SellerReferralDependencies,
   context: CallContext,
 ): Promise<Result<ReferralTermsView, MarketingFailure>> {
-  const admin = openedForAdmin(deps, context);
+  const admin = adminOf(context);
   if (!admin.ok) return admin;
-  const { currency, commissionRateBps: maxRateBps } = admin.value.settings;
+  const settings = deps.policy.settings(context.market);
+  if (settings === null) return err({ code: 'marketing.unavailable' });
+  const { currency, rewardsAllowed, commissionRateBps: maxRateBps } = settings;
+  const enabled = referralSettings(deps, context) !== null;
   return deps.unitOfWork.run<ReferralTermsView, MarketingFailure>(
     context.market,
     async () => {
       const versions = await deps.referrals.termsHistory(context.market, TERMS_HISTORY_LIMIT);
-      return ok({ currency, maxRateBps, versions });
+      return ok({ currency, enabled, rewardsAllowed, maxRateBps, versions });
     },
     { readOnly: true },
   );
+}
+
+export interface ReferralTermsCost extends ShopReferralCost {
+  readonly currency: string;
+}
+
+/**
+ * What one referral on these terms can cost at most, and what the goal's sales leave (R17). It reads
+ * and writes nothing, and works while the switch is off.
+ */
+export function previewReferralTerms(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  input: { readonly terms?: unknown },
+): Result<ReferralTermsCost, MarketingFailure> {
+  const admin = adminOf(context);
+  if (!admin.ok) return admin;
+  const settings = deps.policy.settings(context.market);
+  if (settings === null || settings.commissionRateBps === null) {
+    return err({ code: 'marketing.unavailable' });
+  }
+  const { currency, commissionRateBps, orderMargin } = settings;
+  const read = readTerms(input.terms, commissionRateBps);
+  if ('issues' in read) return invalid(read.issues);
+  return ok({ currency, ...shopReferralCost(read.terms, commissionRateBps, orderMargin) });
 }
 
 /**

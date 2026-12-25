@@ -298,6 +298,19 @@ const PHASE4_LISTS = [
       direction: 'asc',
     },
   },
+  {
+    listKey: 'admin.marketing.seller-referrals',
+    viewKey: 'marketing.seller-referral.view',
+    shareKey: 'marketing.seller-referral.manage',
+    payload: {
+      v: 1,
+      view: 'review',
+      q: 'noor',
+      filters: { reason: 'BANK_ACCOUNT_CHANGED,OWNER_UNKNOWN' },
+      sort: 'reached',
+      direction: 'asc',
+    },
+  },
 ] as const;
 
 const fakes = new IdentityFakes();

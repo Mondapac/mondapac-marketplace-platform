@@ -108,6 +108,10 @@ import { DecideSellerReferral } from './application/use-cases/decide-seller-refe
 import { DrawOwnReferralLink } from './application/use-cases/draw-own-referral-link.use-case';
 import { JoinByReferralCode } from './application/use-cases/join-by-referral-code.use-case';
 import { OpenReferralCode } from './application/use-cases/open-referral-code.use-case';
+import { CountShopReferrals } from './application/use-cases/count-shop-referrals.use-case';
+import { ExportShopReferrals } from './application/use-cases/export-shop-referrals.use-case';
+import { ListShopReferrals } from './application/use-cases/list-shop-referrals.use-case';
+import { PreviewReferralTerms } from './application/use-cases/preview-referral-terms.use-case';
 import { PublishReferralTerms } from './application/use-cases/publish-referral-terms.use-case';
 import { ViewOwnReferralProgress } from './application/use-cases/view-own-referral-progress.use-case';
 import { ViewOwnReferralProgram } from './application/use-cases/view-own-referral-program.use-case';
@@ -127,6 +131,7 @@ import {
   SELLER_REFERRAL_REPOSITORY,
 } from './application/ports/seller-referral.repository';
 import { AdminSellerReferralsController } from './presentation/admin-seller-referrals.controller';
+import { AdminShopReferralListController } from './presentation/admin-shop-referral-list.controller';
 import { checkSellerReferralsJob } from './presentation/jobs/check-seller-referrals.job';
 import { SellerReferralCodeController } from './presentation/seller-referral-code.controller';
 import { SellerReferralsController } from './presentation/seller-referrals.controller';
@@ -211,6 +216,7 @@ const REFERRAL_PORTS: readonly [keyof SellerReferralDependencies, InjectionToken
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
   ['outbox', OUTBOX_WRITER],
+  ['sheetWriter', SHEET_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -287,6 +293,7 @@ function sourceUseCaseProvider<U>(
     AdminCampaignEmailsController,
     CampaignLinksController,
     AdminSellerReferralsController,
+    AdminShopReferralListController,
     SellerReferralsController,
     SellerReferralCodeController,
   ],
@@ -438,6 +445,10 @@ function sourceUseCaseProvider<U>(
       moveAccountSourcesJob(move),
     ]),
     referralUseCaseProvider(ViewReferralTerms),
+    referralUseCaseProvider(PreviewReferralTerms),
+    referralUseCaseProvider(ListShopReferrals),
+    referralUseCaseProvider(CountShopReferrals),
+    referralUseCaseProvider(ExportShopReferrals),
     referralUseCaseProvider(PublishReferralTerms),
     referralUseCaseProvider(ViewSellerReferral),
     referralUseCaseProvider(DecideSellerReferral),
