@@ -1047,8 +1047,8 @@ or puts the referral back with `lastCheck`.
 - A lowered month's budget holds every friend whose older terms cost more than it leaves.
 
 **Deploy**: API and worker everywhere before the first publish; the API before the panel. Migrations
-`20261225175000_promotions_referral_program`, whose `down` refuses once a version is published, and
-`20261225175100_promotions_pending_referral_credits_index` (built CONCURRENTLY, alone in its file).
+`20261225177010_promotions_referral_program`, whose `down` refuses once a version is published, and
+`20261225177020_promotions_pending_referral_credits_index` (built CONCURRENTLY, alone in its file).
 
 **Rollback of the code after a publish**: turn the program off first. That pauses its promotion, so the
 older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay

@@ -1,4 +1,4 @@
--- Reverses 20261225175000_promotions_referral_program. It drops an empty table only.
+-- Reverses 20261225177010_promotions_referral_program. It drops an empty table only.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
