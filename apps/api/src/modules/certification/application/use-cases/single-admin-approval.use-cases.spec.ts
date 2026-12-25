@@ -8,6 +8,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeCatalogReferences } from '../../../../../test/support/certification-claim-policy-fakes';
 import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
@@ -122,6 +123,7 @@ describe.each(['AU', 'ZZ'] as const)('one admin and certificate types in market 
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
       registry,
+      catalog: new FakeCatalogReferences(),
       cipher: new FakeRegistryCipher(),
       stepUp,
       audit,

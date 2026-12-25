@@ -48,6 +48,8 @@ export interface TypeReadOutput {
    * one the approving admin sends, and its actions say who may approve, reject or withdraw.
    */
   readonly pendingCreation: RelaxationProposalView | null;
+  /** The issuers a seller may choose now; null when the published revision needs none. */
+  readonly activeIssuers: number | null;
   /** Whether a published save is reviewed in the Market (the page then asks for a note). */
   readonly review: CertificationReview;
 }
@@ -67,6 +69,7 @@ interface Snapshot {
   readonly reactivation: StoredProposal | null;
   readonly creation: StoredProposal | null;
   readonly rule: TypeApprovalRule;
+  readonly activeIssuers: number | null;
 }
 
 /**
@@ -126,15 +129,35 @@ export class TypeRead extends UseCase<TypeReadInput, TypeReadOutput, TypeReadFai
           );
           const creation = await deps.registry.pendingProposal(market, 'type-creation', typeId);
           const rule = (await deps.registry.typeApprovalRule(market)) ?? DEFAULT_TYPE_APPROVAL_RULE;
-          return ok({ type, published, revision, proposedRevision, reactivation, creation, rule });
+          const activeIssuers = published.content.requiresIssuerRegistry
+            ? ((await deps.registry.activeIssuerCounts(market, [typeId])).get(typeId) ?? 0)
+            : null;
+          return ok({
+            type,
+            published,
+            revision,
+            proposedRevision,
+            reactivation,
+            creation,
+            rule,
+            activeIssuers,
+          });
         },
         { readOnly: true },
       )
       .catch((error: unknown) => registryFailure(context, 'certification.type-read', error));
     if (!read.ok) return read;
     if (read.value === null) return err({ code: 'type.not-found' });
-    const { type, published, revision, proposedRevision, reactivation, creation, rule } =
-      read.value;
+    const {
+      type,
+      published,
+      revision,
+      proposedRevision,
+      reactivation,
+      creation,
+      rule,
+      activeIssuers,
+    } = read.value;
     try {
       const reason =
         published.changeReasonCiphertext === null
@@ -184,6 +207,7 @@ export class TypeRead extends UseCase<TypeReadInput, TypeReadOutput, TypeReadFai
                 { based: null, proposed: null },
                 rule,
               ),
+        activeIssuers,
         review,
       });
     } catch (error) {

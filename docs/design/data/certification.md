@@ -831,7 +831,7 @@ rounded up to a power of two. The plaintext limit itself is checked in the domai
 |---|---|---|---|---|
 | `seller_certification_submissions.certificate_number_ciphertext` (and the draft copy) | 64 | 382 | 512 | 1 (draft: 4) |
 | `seller_certification_submissions.self_declaration_note_ciphertext` (and the draft copy) | 1,000 | 5,374 | 8192 | 1 (draft: 4) |
-| `seller_submission_answers.text_ciphertext` (and the draft copy) | 300 | 1,641 | 2048 | `20261225144000` |
+| `seller_submission_answers.text_ciphertext` (and the draft copy) | 300 | 1,641 | 2048 | `20261225161900` |
 | `seller_submission_decisions.reason_text_ciphertext` | 1,000 | 5,374 | 8192 | 1 |
 | `issuers.expert_reference_ciphertext` | 500 | 2,707 | 4096 | 1 |
 | `change_reason_ciphertext` (type revisions, policy revisions, reactivation proposals; CE8) | 500 | 2,707 | 4096 | 2, 7 |
@@ -1132,8 +1132,8 @@ in the expected map, so a new insert-only table without the trigger fails the te
 | 10 | 16 | `certification_ai_fill` | `draft_field_provenance`, `field_provenance`; `ai_field_suggestions`; `ai-fill.seller.day` in the counter CHECK (`DROP` and `ADD … NOT VALID`, then `VALIDATE`) |
 | 11 | 17 | `certification_ai_reading` | `ai_reading_results` |
 | `20261225130260` | Certificate structure PR 1.1a | `certification_type_requirements` | `type_revision_texts.seller_guide`; the four tables of 3.3a with their triggers and grants. The down loses every guide and requirement and keeps the revisions |
-| `20261225143000` | Certificate structure PR 1.1b | `certification_type_limits` | `max_validity_months`, `min_days_left`, `reminder_days` with their CHECKs; the two tables of 3.3b with their triggers and grants. The down loses every limit and keeps the revisions |
-| `20261225144000` | Certificate structure PR 1.3 | `certification_seller_answers` | The two tables of 3.5a; `draft_type_revision_id`; the requirement pair on both link tables (3.11), checked `NOT VALID` then validated. The down loses the answers and what each file answers, and keeps the files; the content hash of a submission of schema version 2 can then no longer be verified |
+| `20261225161890` | Certificate structure PR 1.1b | `certification_type_limits` | `max_validity_months`, `min_days_left`, `reminder_days` with their CHECKs; the two tables of 3.3b with their triggers and grants. The down loses every limit and keeps the revisions |
+| `20261225161900` | Certificate structure PR 1.3 | `certification_seller_answers` | The two tables of 3.5a; `draft_type_revision_id`; the requirement pair on both link tables (3.11), checked `NOT VALID` then validated. The down loses the answers and what each file answers, and keeps the files; the content hash of a submission of schema version 2 can then no longer be verified |
 
 Applied choices of the first migration (Hossein, 2026-10-08; Mojtaba signs either): `issuers` is
 created complete in migration 1 (all its columns and rules), because the submissions' issuer key

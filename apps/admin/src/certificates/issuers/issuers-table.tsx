@@ -10,18 +10,26 @@ export function IssuersTable({
   rows,
   typeNames,
   morePages,
+  filtered = false,
   zone,
 }: {
   readonly rows: readonly IssuerRow[];
   readonly typeNames: ReadonlyMap<string, string>;
   /** A next page exists, so an empty list here does not mean an empty registry. */
   readonly morePages: boolean;
+  /** The list is narrowed to one type, so an empty list says nothing about the registry. */
+  readonly filtered?: boolean;
   /** The IANA zone of the State changed times (ADR-0005). */
   readonly zone: string;
 }) {
   const t = useTranslations('certificates.issuers');
   if (rows.length === 0) {
-    return <EmptyState icon="shield-check" title={t(morePages ? 'empty-page' : 'empty')} />;
+    return (
+      <EmptyState
+        icon="shield-check"
+        title={t(morePages ? 'empty-page' : filtered ? 'empty-type' : 'empty')}
+      />
+    );
   }
   return (
     <div className="relative overflow-x-auto rounded-lg border border-line bg-surface">

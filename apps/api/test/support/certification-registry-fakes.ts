@@ -161,6 +161,7 @@ export class MemoryRegistry implements CertificationRegistryRepository {
         return {
           type: this.strip(t),
           publishedRevisionNo: revision.revisionNo,
+          requiresIssuerRegistry: revision.content.requiresIssuerRegistry,
           names: Object.fromEntries(
             Object.entries(revision.content.locales).map(([l, c]) => [l, c.name]),
           ),
@@ -374,6 +375,20 @@ export class MemoryRegistry implements CertificationRegistryRepository {
       updatedByAccountId: write.updatedByAccountId,
     });
     return Promise.resolve();
+  }
+
+  activeIssuerCounts(
+    market: MarketContext,
+    typeIds: readonly Id<'CertificationType'>[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const counts = new Map<string, number>();
+    for (const issuer of this.state.issuers.values()) {
+      if (issuer.marketId !== market.marketId || issuer.state !== 'active') continue;
+      if (typeIds.includes(issuer.typeId)) {
+        counts.set(issuer.typeId, (counts.get(issuer.typeId) ?? 0) + 1);
+      }
+    }
+    return Promise.resolve(counts);
   }
 
   listIssuers(

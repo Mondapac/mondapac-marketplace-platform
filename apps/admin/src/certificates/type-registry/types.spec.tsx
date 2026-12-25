@@ -32,6 +32,7 @@ const row = (over: Partial<TypeRow> = {}): TypeRow => ({
   publishedRevisionNo: 2,
   names: { 'en-AU': 'Halal' },
   pending: [],
+  activeIssuers: 2,
   ...over,
 });
 const proposal = (over: Partial<TypeProposal> = {}): TypeProposal => ({
@@ -70,6 +71,7 @@ const detail = (over: Partial<TypeDetail> = {}): TypeDetail => ({
   },
   pendingRevision: null,
   pendingReactivation: null,
+  activeIssuers: 2,
   ...over,
 });
 const view = (type: TypeDetail, canEdit = true, done: string | null = null) =>
@@ -135,6 +137,32 @@ describe('types list', () => {
     expect(screen.getByRole('link', { name: 'Halal NZ' })).toBeTruthy();
   });
 
+  it('counts the active issuers, links to them, and says when an active type has none', () => {
+    const rows = [
+      row(),
+      row({ typeId: 'n', code: 'organic', names: { en: 'Organic' }, activeIssuers: 0 }),
+      row({ typeId: 'i', code: 'kosher', names: {}, status: 'inactive', activeIssuers: 0 }),
+      row({ typeId: 's', code: 'local', names: {}, activeIssuers: null }),
+    ];
+    wrap(<TypesTable rows={rows} canViewIssuers />);
+    const cells = (name: string) => screen.getByRole('link', { name }).closest('tr')!;
+    expect(cells('Organic').textContent).toContain('Active, no issuer');
+    expect(cells('Halal').textContent).not.toContain('no issuer');
+    // An inactive type is closed anyway, and a type that needs no issuer is ready without one.
+    expect(cells('kosher').textContent).not.toContain('no issuer');
+    expect(cells('local').textContent).toContain('Not needed');
+    expect(cells('local').textContent).not.toContain('no issuer');
+    expect(
+      screen
+        .getByRole('link', { name: '2 active issuers for Halal. Open issuers.' })
+        .getAttribute('href'),
+    ).toBe(`/certificates/issuers?type=${TYPE}`);
+    cleanup();
+    wrap(<TypesTable rows={rows} />);
+    expect(screen.queryByRole('link', { name: /Open issuers/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Halal' }).closest('tr')!.textContent).toContain('2');
+  });
+
   it('says so when there are no types', () => {
     wrap(<TypesTable rows={[]} />);
     expect(screen.getByText('This Market has no certificate types yet.')).toBeTruthy();
@@ -147,6 +175,38 @@ describe('types list', () => {
 });
 
 describe('type page', () => {
+  it('warns when an active type has no active issuer and links to its issuers', () => {
+    const page = (over: Partial<TypeDetail>, canViewIssuers = true) =>
+      wrap(
+        <TypeDetailView
+          type={detail(over)}
+          name="Halal"
+          canEdit
+          canViewIssuers={canViewIssuers}
+          csrfToken="c"
+        />,
+      );
+    page({ activeIssuers: 0 });
+    expect(screen.getByText('Active, no issuer')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(
+      "No issuer is active for this type, so sellers can't send a certificate of it yet.",
+    );
+    // One link only: the banner carries it, so the row below doesn't repeat it.
+    expect(screen.getByRole('link', { name: 'Open issuers' }).getAttribute('href')).toBe(
+      `/certificates/issuers?type=${TYPE}`,
+    );
+    cleanup();
+    page({ activeIssuers: 3 });
+    expect(screen.queryByText('Active, no issuer')).toBeNull();
+    expect(screen.getByText('Active issuers').parentElement!.textContent).toContain('3');
+    cleanup();
+    page({ activeIssuers: null });
+    expect(screen.queryByText('Active issuers')).toBeNull();
+    cleanup();
+    page({ activeIssuers: 0 }, false);
+    expect(screen.queryByRole('link', { name: 'Open issuers' })).toBeNull();
+  });
+
   it('shows the published revision as text', () => {
     view(detail());
     expect(screen.getByText('Revision 2')).toBeTruthy();

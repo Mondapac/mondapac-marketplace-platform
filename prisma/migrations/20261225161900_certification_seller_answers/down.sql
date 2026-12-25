@@ -1,4 +1,4 @@
--- Reverses 20261225144000_certification_seller_answers (docs/design/data/certification.md 9.3): the
+-- Reverses 20261225161900_certification_seller_answers (docs/design/data/certification.md 9.3): the
 -- grants, the triggers, the tables, then the columns and the unique keys their foreign keys used.
 -- Every answer, and which requirement a file answers, is lost; the files themselves stay.
 SET lock_timeout = '5s';

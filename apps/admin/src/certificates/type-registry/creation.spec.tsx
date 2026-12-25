@@ -252,19 +252,20 @@ const proposed = (pending: TypeProposal | null, status: TypeDetail['status'] = '
     pendingRevision: null,
     pendingReactivation: null,
     pendingCreation: pending,
+    activeIssuers: 1,
   }) satisfies TypeDetail;
 const view = (
   type: TypeDetail,
-  extra: { accountId?: string; canEdit?: boolean; hasActiveIssuer?: boolean | null } = {},
+  extra: { accountId?: string; canEdit?: boolean; activeIssuers?: number } = {},
 ) =>
   wrap(
     <TypeDetailView
-      type={type}
+      type={{ ...type, activeIssuers: extra.activeIssuers ?? 1 }}
       name="Organic"
       canEdit={extra.canEdit ?? true}
       csrfToken="c"
       accountId={extra.accountId ?? 'me'}
-      hasActiveIssuer={extra.hasActiveIssuer ?? true}
+      canViewIssuers
     />,
   );
 
@@ -347,7 +348,7 @@ describe('Proposed type page', () => {
   });
 
   it('warns, without blocking, when a type that needs an issuer has no active one', () => {
-    view(proposed(proposal()), { hasActiveIssuer: false });
+    view(proposed(proposal()), { activeIssuers: 0 });
     expect(screen.getByText(/No issuer of this type is active/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Add an issuer' }).getAttribute('href')).toBe(
       '/certificates/issuers',
