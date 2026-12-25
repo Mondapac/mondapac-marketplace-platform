@@ -38,8 +38,7 @@ echo Buyer site (when started): %STOREFRONT_ORIGIN%  (or http://localhost:3003)
 
 where node >nul 2>nul || (echo Node.js is not installed. Install Node 24.20 or newer from https://nodejs.org & goto :fail)
 where pnpm >nul 2>nul || (echo pnpm is not installed. Run: npm i -g pnpm@10 & goto :fail)
-where docker >nul 2>nul || (echo Docker is not installed. Install Docker Desktop and start it. & goto :fail)
-docker info >nul 2>nul || (echo Docker is not running. Start Docker Desktop and run this again. & goto :fail)
+call "%~dp0check-docker.bat" || goto :fail
 
 if not exist ".env" (
   echo Creating .env from .env.example
