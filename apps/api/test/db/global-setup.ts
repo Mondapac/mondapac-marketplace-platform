@@ -70,6 +70,8 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'CERT_CLAIMS_CORE');
   await createCopy(name, 'STORE_PROFILE');
   await createCopy(name, 'CERTIFIED_CATEGORIES');
+  await createCopy(name, 'DASHBOARD_SELLER_TASKS');
+  await createCopy(name, 'REVIEWS_CORE');
   await createCopy(name, 'WALLET_SWITCH');
   await createCopy(name, 'WALLET_CREDIT');
   await createCopy(name, 'ORDERING_REFUNDS');
@@ -146,6 +148,12 @@ export default async function globalSetup(): Promise<void> {
  *   events, so no other file's vocabulary or outbox rows live there.
  * - `certified_categories`: certification-certified-categories.db-spec.ts reads the policy rows of
  *   whole Markets, so no other file's policies live there;
+ * - `dashboard_seller_tasks`: dashboard-seller-tasks.db-spec.ts compares the held and reported review
+ *   counts of a whole Market before and after making its own reviews, while the reviews db-specs hold
+ *   and report reviews in the same Market, so none of theirs lives there.
+ * - `reviews_core`: reviews-core.db-spec.ts compares the published review counts of a whole Market
+ *   around the real time before and after its own reviews, while the other reviews db-specs publish
+ *   reviews at the real time too, so none of theirs lives there.
  * - `wallet_switch`: admin-step-up.db-spec.ts moves each Market's wallet switch through the admin
  *   step-up, so the switch of wallet-ledger.db-spec.ts never changes under it.
  * - `wallet_credit`: wallet-admin-credit.db-spec.ts moves each Market's wallet switch (active,
@@ -239,6 +247,8 @@ async function createCopy(
     | 'CERT_CLAIMS_CORE'
     | 'STORE_PROFILE'
     | 'CERTIFIED_CATEGORIES'
+    | 'DASHBOARD_SELLER_TASKS'
+    | 'REVIEWS_CORE'
     | 'WALLET_SWITCH'
     | 'WALLET_CREDIT'
     | 'ORDERING_REFUNDS'
