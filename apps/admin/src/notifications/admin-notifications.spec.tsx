@@ -749,7 +749,7 @@ describe('AdminNotifications campaign notice', () => {
 describe('AdminNotifications held cancels notice', () => {
   it('says why sellers cannot accept orders and opens the store or the settings', async () => {
     const sellerId = '0198a000-0000-7000-8000-0000000000a1';
-    const items = ['store-hours', 'acceptance-rules'].map((cause) =>
+    const items = (['store-hours', 'acceptance-rules'] as const).map((cause) =>
       notice(cause, { kind: 'admin.cancels-held', params: { sellerId, cause } }),
     );
     call.mockImplementation((method, path) =>
