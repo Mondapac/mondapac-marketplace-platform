@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { PromotionStatusBadges } from '../promotions/promotion-labels.tsx';
 import { promotionHref } from '../promotions/types.ts';
+import { formatMinor } from '../wallet/money.ts';
 import {
   CampaignLinkDialog,
   CampaignPartnerDialog,
@@ -34,6 +35,7 @@ import {
   type CampaignLinks,
   type CampaignPartner,
 } from './link-types.ts';
+import { broughtBy, type CampaignReport } from './report-types.ts';
 import { canEditCampaign, type CampaignDetail } from './types.ts';
 
 type Open =
@@ -50,12 +52,15 @@ export function CampaignLinksSection({
   manage,
   csrfToken,
   siteOrigin,
+  report = null,
 }: {
   readonly campaign: Pick<CampaignDetail, 'id' | 'name' | 'state' | 'offers'>;
   readonly manage: boolean;
   readonly csrfToken: string;
   /** The buyer site, for the whole address; null when the panel does not know it. */
   readonly siteOrigin: string | null;
+  /** The results of the campaign, once they are read: adds what each link and code brought. */
+  readonly report?: CampaignReport | null;
 }) {
   const t = useTranslations('campaigns.links');
   const tc = useTranslations('campaigns');
@@ -147,6 +152,34 @@ export function CampaignLinksSection({
       ? undefined
       : t(codes.length > 0 ? 'no-partners-help' : 'no-codes-help');
 
+  /** Orders and sales of a row; without figures for the campaign there are none for a row. */
+  const resultColumns = <Row extends { readonly id: string }>(
+    kind: 'link' | 'partner',
+  ): readonly SuperColumn<Row>[] => {
+    if (report === null || report.results.bySource === null) return [];
+    if (kind === 'link' && !report.countsLinks) return [];
+    return [
+      {
+        id: 'orders',
+        header: t('col.orders'),
+        numeric: true,
+        cell: ({ id }) =>
+          broughtBy(report, kind, id).orders?.toLocaleString(locale) ?? tc('report.held-back'),
+      },
+      {
+        id: 'sales',
+        header: t('col.sales'),
+        numeric: true,
+        cell: ({ id }) => {
+          const { sales } = broughtBy(report, kind, id);
+          return sales === null
+            ? tc('report.held-back')
+            : formatMinor(sales, report.currency, locale);
+        },
+      },
+    ];
+  };
+
   const linkColumns: readonly SuperColumn<CampaignLink>[] = [
     {
       id: 'link',
@@ -171,6 +204,7 @@ export function CampaignLinksSection({
       numeric: true,
       cell: ({ opens }) => opens.toLocaleString(locale),
     },
+    ...resultColumns<CampaignLink>('link'),
     {
       id: 'counts',
       header: t('col.counts'),
@@ -231,6 +265,7 @@ export function CampaignLinksSection({
           <PromotionStatusBadges status={promotionStatus} pausedBy={null} testMode={false} />
         ),
     },
+    ...resultColumns<CampaignPartner>('partner'),
   ];
   const addLink = canAdd ? (
     <Button
