@@ -56,6 +56,8 @@ const MAX_REFUSALS = 5;
 const REFUSAL_PAUSE_MINUTES = 30;
 /** After a mail whose end is not known, so a mail service that hangs does not use up customers. */
 const UNKNOWN_PAUSE_MINUTES = 5;
+/** After a count that did not fit into a run: the sends of the Market have the runs between. */
+const UNFINISHED_COUNT_PAUSE_MINUTES = 5;
 /** A running send that could go on and did not for this long is told to the operators. */
 const STALLED_MINUTES = 30;
 const PURGE_BATCH = 1000;
@@ -210,7 +212,7 @@ class CampaignEmailJob {
     const count = await this.#audienceOf(email);
     if (count === null) {
       this.#log('warn', 'marketing.campaign-email.count-unfinished', email.id);
-      await this.#later(email, 0);
+      await this.#later(email, UNFINISHED_COUNT_PAUSE_MINUTES);
       return;
     }
     await this.#write(() => this.deps.emails.saveCount(this.context.market, email.id, count));

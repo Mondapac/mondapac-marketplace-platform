@@ -154,10 +154,15 @@ const count = (text: string): number => Array.from(text).length;
 /** Every control or invisible character but the joiners that Persian and Arabic words need. */
 const HIDDEN = /(?![\u200c\u200d])[\p{Cc}\p{Cf}\u2028\u2029]/u;
 /** An address of any kind: the only link of the email is its button. */
-const ADDRESS = /:\/\/|www\.|\S@\S|[^\s.]\.\p{L}{2,}|\b\d{1,3}(?:\.\d{1,3}){3}\b/iu;
-/** The dots of other scripts and widths make addresses too. */
+const ADDRESS = /:\/\/|www\.|\S@\S|[^\s.]\.\p{L}[\p{L}\p{M}]+|\b\d{1,3}(?:\.\d{1,3}){3}\b/iu;
+/** The dots of other scripts and widths make addresses too, and what is not seen hides none. */
 const holdsAddress = (text: string): boolean =>
-  ADDRESS.test(text.normalize('NFKC').replaceAll('\u3002', '.'));
+  ADDRESS.test(
+    text
+      .normalize('NFKC')
+      .replaceAll('\u3002', '.')
+      .replaceAll(/[\u200c\u200d]|\p{Variation_Selector}/gu, ''),
+  );
 
 function textOf(raw: unknown, max: number, path: string, issues: FieldIssue[]): string {
   if (typeof raw !== 'string') {

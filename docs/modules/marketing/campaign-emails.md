@@ -55,6 +55,7 @@ language the email is not written in gets the default one.
 The job `marketing.send-campaign-emails` runs every minute (90 seconds over all Markets). For each
 customer it writes the row `(market, email, account)` first, in its own unit that also checks the
 email is still `SENDING`, and then sends. The primary key lets one of two runs take a customer.
+A run that hangs longer than its lock while another goes on can leave one customer out; never twice.
 
 | What happened | Row | Later |
 |---|---|---|

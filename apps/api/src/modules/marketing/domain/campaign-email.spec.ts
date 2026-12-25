@@ -80,6 +80,10 @@ describe('the terms of a campaign email', () => {
   it.each([
     ['a web address', 'See https://evil.example now', 'address'],
     ['a bare domain', 'See mondapac.com.au now', 'address'],
+    ['a domain of another script', 'See evil.\u092d\u093e\u0930\u0924 now', 'address'],
+    ['a joiner after the dot', 'See evil.\u200ccom now', 'address'],
+    ['a joiner in the domain', 'See evil.c\u200dom now', 'address'],
+    ['a variation selector after the dot', 'See evil.\ufe0fcom now', 'address'],
     ['an ideographic dot', 'See evil\u3002com now', 'address'],
     ['a full-width dot', 'See evil\uff0ecom now', 'address'],
     ['a symbol host', 'See i\u2764.ws now', 'address'],
