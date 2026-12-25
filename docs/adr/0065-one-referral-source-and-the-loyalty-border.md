@@ -80,7 +80,7 @@ an address, a card or a bank account is compared inside the module that holds th
   ask the older owners too, as `promotions` does, or start after the copy has finished once.
 - After an account is deleted its row holds only ids. It may stay 12 months after the deletion, or 90
   days after the referral's last decision if that is later (Hassan; a lawyer confirms the periods). The
-  purge, with its DELETE grant, comes with the mark below, in the next pull request.
+  purge, with its DELETE grant, is FE-20261225-source-rows-of-erased-accounts.
 - An agent as the source of a shop needs a change of the CHECK and of this ADR.
 - The mark that stops a deleted buyer from getting a first reward again (R22) is not a source: it is
-  kept by `identity`, which knows the email, for 24 months, and comes in the next pull request.
+  kept by `identity`, which knows the email, for at most 24 months (`identity.email_marks`).

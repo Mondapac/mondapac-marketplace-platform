@@ -27,6 +27,13 @@ export {
   type DisputesOpenedQuery,
 } from './commission-payouts-work-queue.facade';
 export {
+  COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+  type CommissionPayoutsReleasedSalesFacade,
+  type ReleasedSales,
+  type ReleasedSalesFailure,
+  type ReleasedSalesQuery,
+} from './commission-payouts-released-sales.facade';
+export {
   COMMISSION_PAYOUTS_REPORTING_FACADE,
   LEDGER_NET_REVENUE_KINDS,
   LEDGER_REPORT_KINDS,

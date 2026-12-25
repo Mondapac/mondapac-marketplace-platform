@@ -490,6 +490,12 @@ const identitySchema = z
     /** Sign-in records are deleted this many days after the attempt (H3: 90). */
     signInRecordRetentionDays: z.number().int().min(1).max(3650),
     /**
+     * How long the one-way mark of an erased customer's address is kept, so that the same person
+     * gets no second welcome or friend reward (marketing 3.2, R22). It ends at the start of the
+     * month in which these days end, so a short one would keep nothing.
+     */
+    erasedEmailMarkDays: z.number().int().min(62).max(1830),
+    /**
      * One-time links (identity design 6.6, 9; slices 3 and 4). `lifetimeMinutes` per purpose,
      * from the issue (HF15: verification 24 hours; SEL-05 and ACC-04: a reset link exactly 60
      * minutes, in every Market); a purpose without one is never issued. `targets`: the page a mail
@@ -2502,12 +2508,15 @@ const marketSchema = z
      * such a campaign runs (PR 4.2, part 2); without it campaigns change nothing on the site.
      * `campaignLinks.enabled` (PR 4.3): campaign links are counted and tied to the orders of buyers
      * who agreed; off (false or absent) a link only opens its page and no buyer is asked anything.
+     * `sellerReferral.enabled` (PR 3.5): a shop can invite another shop; off (false or absent) no
+     * link, code or terms are offered, and referrals that exist finish on their own terms.
      */
     marketing: z
       .strictObject({
         budgetStepUpMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         campaignDisplay: z.boolean().optional(),
         campaignLinks: z.strictObject({ enabled: z.boolean() }).optional(),
+        sellerReferral: z.strictObject({ enabled: z.boolean() }).optional(),
         occasions: z
           .array(
             z.strictObject({

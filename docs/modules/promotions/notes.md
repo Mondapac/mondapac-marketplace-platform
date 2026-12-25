@@ -256,6 +256,10 @@ handled without reading anything.
   held; one card for both is still recorded as `SAME_PAYMENT` first.
 - A comparison that fails is logged as `promotions.referral-comparison-failed` with a code, the Market and the
   correlation id only. Many of them at once mean a fault of ours, not of the buyers.
+- **A deleted account (R22).** Somebody whose earlier account was erased may not apply a friend's code, is
+  promised no first-order discount and gets none in a quote or a redemption (`CustomerAccounts.isNewPerson` on
+  identity's `ownAccountReturned`). It is asked only when the Market gives a first-order discount. Not knowing is
+  no reward. The buyer sees the words of any other refusal, never that there was an earlier account.
 - **Before a program goes live:** FE-20261225-referral-compare-referred-accounts is decided (several new
   accounts that share a card or address with each other, not with the referrer, are not noticed).
 - How a held referral is decided: "The buyer referral reward and its review" below.

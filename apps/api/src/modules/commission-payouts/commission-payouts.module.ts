@@ -17,6 +17,15 @@ import {
 } from './application/ports/ledger-report.reader';
 import { DeliveryCreditsQuery } from './application/use-cases/delivery-credits.use-case';
 import { LedgerNetRevenueEntriesQuery } from './application/use-cases/ledger-net-revenue-entries.use-case';
+import { ReleasedSalesOf } from './application/use-cases/released-sales.use-case';
+import {
+  RELEASED_SALES_READER,
+  type ReleasedSalesReader,
+} from './application/ports/released-sales.reader';
+import {
+  COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+  type CommissionPayoutsReleasedSalesFacade,
+} from './contracts/commission-payouts-released-sales.facade';
 import { LedgerReportEntriesQuery } from './application/use-cases/ledger-report-entries.use-case';
 import { LedgerEntriesRecordedQuery } from './application/use-cases/ledger-entries-recorded.use-case';
 import { CommissionPayoutsReportingFacadeImplementation } from './presentation/commission-payouts-reporting.facade';
@@ -38,6 +47,7 @@ import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
+import type { Clock } from '@mondapac/shared-kernel';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
@@ -542,6 +552,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new type(gate, { unitOfWork, reader }),
     })),
     {
+      provide: ReleasedSalesOf,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, RELEASED_SALES_READER, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        releasedSales: ReleasedSalesReader,
+        clock: Clock,
+      ) => new ReleasedSalesOf(gate, { unitOfWork, releasedSales, clock }),
+    },
+    {
+      provide: COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
+      inject: [ReleasedSalesOf],
+      useFactory: (sales: ReleasedSalesOf): CommissionPayoutsReleasedSalesFacade => ({
+        releasedSales: (context, query) => sales.execute(context, query),
+      }),
+    },
+    {
       provide: COMMISSION_PAYOUTS_REPORTING_FACADE,
       inject: [
         LedgerReportEntriesQuery,
@@ -706,6 +733,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   // part of the module's entry point).
   exports: [
     COMMISSION_PAYOUTS_FACADE,
+    COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
     COMMISSION_PAYOUTS_REPORTING_FACADE,
     COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
     SyncDispute,

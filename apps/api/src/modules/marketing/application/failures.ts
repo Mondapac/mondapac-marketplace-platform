@@ -28,4 +28,10 @@ export type MarketingFailure =
   | { readonly code: 'marketing.promotions-unavailable' }
   /** Pages, popups, slides or showcases cannot be read now. */
   | { readonly code: 'marketing.content-unavailable' }
+  /** The shop referral program is not open, so there is no link to draw (PR 3.5). */
+  | { readonly code: 'marketing.referrals-closed' }
+  /** An unknown or replaced invite code, or one of a shop that does not sell now. */
+  | { readonly code: 'marketing.referral-code-not-found' }
+  /** This shop cannot take part: approved already, brought by another, or its own code. */
+  | { readonly code: 'marketing.referral-not-eligible' }
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };
