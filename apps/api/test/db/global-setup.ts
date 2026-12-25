@@ -35,6 +35,7 @@ export default async function globalSetup(): Promise<void> {
     // A new database gets the default ACL, not its template's (10.7).
     await admin.query(`REVOKE ALL ON DATABASE "${name}" FROM PUBLIC`);
     await admin.query(`GRANT CONNECT ON DATABASE "${name}" TO "mondapac_app"`);
+    await commitWithoutDiskWait(admin, name);
   } finally {
     await admin.end();
   }
@@ -103,6 +104,19 @@ export default async function globalSetup(): Promise<void> {
   await createCopy(name, 'PROMOTIONS_REDEMPTIONS');
   await createCopy(name, 'REFERRAL_PROGRAM');
   await createCopy(name, 'NET_REVENUE_SYNC');
+}
+
+/**
+ * Every commit in the test databases returns without waiting for the disk. A race test has units
+ * that wait for a row another unit holds until its commit ends, under the role's 3 s lock_timeout.
+ * On a CI runner one flush of the disk can take longer (5.0 s in a checkpoint of 25 Dec 2026), and
+ * the whole cluster shares one WAL: then every commit stops, and waiters of unrelated spec files
+ * end with 55P03 together (two files within 85 ms, two minutes after that checkpoint). Locks, isolation and visibility are the same as with the default; only a
+ * crash of the server could lose the last commits, and no test crashes it. A database's settings
+ * are not copied from its template, so each copy sets it too.
+ */
+async function commitWithoutDiskWait(admin: Client, name: string): Promise<void> {
+  await admin.query(`ALTER DATABASE "${name}" SET synchronous_commit = off`);
 }
 
 /**
@@ -302,6 +316,7 @@ async function createCopy(
     process.env[`TEST_${kind}_DATABASE_NAME`] = name;
     await admin.query(`REVOKE ALL ON DATABASE "${name}" FROM PUBLIC`);
     await admin.query(`GRANT CONNECT ON DATABASE "${name}" TO "mondapac_app"`);
+    await commitWithoutDiskWait(admin, name);
   } finally {
     await admin.end();
   }
