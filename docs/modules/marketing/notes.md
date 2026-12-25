@@ -207,15 +207,18 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
 - **Joining** is possible before the new shop's first approval only, so a shop that sells can never
   be claimed. The one source (`seller_sources`, ADR-0065) and the referral are written in one unit:
   the first shop named stays. The caller sends the version of the terms it was shown.
-- **The goal** is what was delivered between the approval and the end of the goal days, less refunds
-  and lost chargebacks, and only once nobody can return it: the released sales of
+- **The goal** is what was delivered between the approval and the end of the goal days, less the refunds
+  the shop bore and lost chargebacks, and only once nobody can return it: the released sales of
   commission-payouts (`COMMISSION_PAYOUTS_RELEASED_SALES_FACADE`). The days are calendar days of the
-  Market. When the time is over and something delivered in time still waits, the referral waits too.
+  Market. When the time is over and something delivered in time still waits, the referral waits too,
+  and it ends 7 days late at the earliest, because a delivery can reach the ledger late.
 - **The two shops are compared** when the goal is reached (R16): the business identifier
   (`SELLERS_BUSINESS_MATCH_FACADE`, the keyed index, never the number) and the bank account
   (`PAYMENTS_ACCOUNT_MATCH_FACADE`, Stripe's fingerprint, read then and never stored). The same one
   is `REJECTED`. What cannot be compared, or a shop that does not sell now, is `HELD` for an admin.
-  What cannot be read now decides nothing; the next run asks again.
+  What cannot be read now decides nothing; the next run asks again. A held one is compared
+  every hour too: the same shop is rejected, a goal lost to refunds opens it again, and what became
+  known is decided. An admin can approve only within 24 hours of the last whole comparison.
 - **The yearly limit** counts the inviting shop's rewards in a calendar year of the Market; each
   takes a numbered place under a unique key, so two at once never share one. Over the limit the new
   shop still has its reward and the inviting shop has none (`referrerRewarded: false`).
@@ -223,7 +226,7 @@ gives nothing yet: PR 3.6 changes the commission, 3.7 and 3.8 are the pages.
   `EXPIRED` or `REJECTED`. An admin approves only a held one, and closes one that is not decided, with
   a reason. A decided one never changes.
 - **Privacy**: the inviting shop sees a number, the way (`waiting`, `on-the-way`, `reached`, `ended`)
-  and dates. Never the other shop's name or sales, and a held one looks like one that waits.
+  and dates. Never the other shop's name or sales, and a held one looks like one on its way.
 - **Job** `marketing.check-seller-referrals`, hourly. It reads everything afresh, so a missed run
   loses nothing.
 - **Module cycle**: payments reaches marketing through ordering, so `MarketingPaymentsModule`
@@ -300,6 +303,8 @@ session. No AI use, and no AI tool may be added that creates or plans a campaign
 - FE-20261225-seller-referral-default-roles, FE-20261225-seller-referral-buyer-check,
   FE-20261225-seller-referral-own-link-history and FE-20261225-seller-referral-notices: what the shop
   referral leaves for later.
+- Before PR 3.6 pays a reward: FE-20261225-seller-referral-reward-guards and
+  FE-20261225-seller-referral-platform-refunds. Before the switch: FE-20261225-seller-referral-check-alert.
 - FE-20261225-stop-copying-older-sources: end the copy job once no older row is left.
 - PR 4.2, part 2 (owner, 24 Dec 2026): a linked popup, slide or showcase shows only while a planned
   campaign that holds it runs, behind a Market switch that starts off.

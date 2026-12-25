@@ -398,7 +398,11 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       goalEndsAt: ends,
       rewarded: false,
     });
-    clock.set(ends);
+    // The time is over, but a delivery made in time may still reach the ledger.
+    clock.set(ends.add({ hours: 6 * 24 }));
+    await check();
+    expect((await rowOf(sellerId)).status).toBe('RUNNING');
+    clock.set(ends.add({ hours: 8 * 24 }));
     facts(sellerId).waiting = true;
     await check();
     expect((await rowOf(sellerId)).status).toBe('RUNNING');
@@ -452,13 +456,57 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect(await outcome(() => (bank = 'unavailable'))).toEqual(['RUNNING', null, []]);
     expect((await mine(referrer)).referrals.map((one) => one.progress)).toEqual([
       'on-the-way',
-      'waiting',
-      'waiting',
+      // Held first, then known at a later check: earned.
+      'reached',
+      'reached',
       'ended',
       'ended',
     ]);
-    // A later run finds everything known again.
-    expect((await check()).reached).toBeGreaterThanOrEqual(1);
+    await check();
+    expect((await mine(referrer)).referrals[0]!.progress).toBe('reached');
+  });
+
+  it('compares a held one again every time, and approves only over a fresh comparison', async () => {
+    const referrer = shop();
+    bank = 'unknown';
+    const [turned, fell, stale] = [
+      await running(referrer, 1000n),
+      await running(referrer, 1000n),
+      await running(referrer, 1000n),
+    ];
+    await check();
+    await check();
+    const { version: heldAt } = await rowOf(stale);
+    // The inviting shop cannot tell that an admin looks at them.
+    expect((await mine(referrer)).referrals[0]).toMatchObject({
+      progress: 'on-the-way',
+      joinedAt: T0,
+    });
+    expect((await rowOf(fell)).status).toBe('HELD');
+    facts(fell).sold = 10n;
+    await check();
+    expect(await rowOf(fell)).toMatchObject({
+      status: 'RUNNING',
+      hold_reasons: [],
+      counted_minor: '10',
+    });
+    // Nothing changed for the others: no new version, so an admin's decision still fits.
+    expect(await rowOf(stale)).toMatchObject({ status: 'HELD', version: heldAt });
+    clock.set(T0.add({ hours: 25 }));
+    bank = 'unavailable';
+    await check();
+    expect(await decide(stale, { decision: 'approve' })).toEqual(refusal('marketing.unavailable'));
+    bank = 'unknown';
+    await check();
+    expect((await decide(stale, { decision: 'approve' })).ok).toBe(true);
+    // The new shop now shows the bank account of the one that invited it.
+    bank = 'same';
+    await check();
+    expect(await rowOf(turned)).toMatchObject({
+      status: 'REJECTED',
+      reject_reason: 'SAME_BANK_ACCOUNT',
+      hold_reasons: [],
+    });
   });
 
   it('rewards the inviting shop up to its yearly limit; the new shop always', async () => {

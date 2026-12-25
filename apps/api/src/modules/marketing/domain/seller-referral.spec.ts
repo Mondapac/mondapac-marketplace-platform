@@ -141,13 +141,13 @@ describe('one referral', () => {
     });
   });
 
-  it('tells the inviting shop the same for one that waits and one an admin looks at', () => {
+  it('tells the inviting shop the same for one on its way and one an admin looks at', () => {
     expect(
       REFERRAL_STATUSES.map((status) => [status, progressOf(status), isOpenReferral(status)]),
     ).toEqual([
       ['JOINED', 'waiting', true],
       ['RUNNING', 'on-the-way', true],
-      ['HELD', 'waiting', true],
+      ['HELD', 'on-the-way', true],
       ['REACHED', 'reached', false],
       ['EXPIRED', 'ended', false],
       ['REJECTED', 'ended', false],

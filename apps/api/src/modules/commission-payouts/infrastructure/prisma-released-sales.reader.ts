@@ -13,7 +13,8 @@ const KINDS = ['sale', 'refund-sale', 'dispute-debit', 'dispute-reinstate'] as c
 
 /**
  * {@link ReleasedSalesReader} on the anchors, holds, dispute decisions and ledger rows of the
- * module. The rules are those of `SellerOrderPayoutAnchorQuery`: held or not yet eligible waits, a
+ * module. A refund the platform paid for has no ledger row, so it is not taken off. The rules are
+ * those of `SellerOrderPayoutAnchorQuery`: held or not yet eligible waits, a
  * chargeback that was lost or decided takes the seller order out.
  */
 export class PrismaReleasedSalesReader implements ReleasedSalesReader {

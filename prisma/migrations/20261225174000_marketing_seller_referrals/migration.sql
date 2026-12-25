@@ -104,7 +104,7 @@ CREATE UNIQUE INDEX "seller_referral_links_one_live_per_seller_key"
 
 -- Hand-written: the referrals the hourly check walks, by id.
 CREATE INDEX "seller_referrals_open_idx"
-  ON "marketing"."seller_referrals" ("market_id", "id") WHERE "status" IN ('JOINED', 'RUNNING');
+  ON "marketing"."seller_referrals" ("market_id", "id") WHERE "status" IN ('JOINED', 'RUNNING', 'HELD');
 
 -- Hand-written: scope, shape and state checks. An amount is money in minor units.
 ALTER TABLE "marketing"."seller_referral_terms"

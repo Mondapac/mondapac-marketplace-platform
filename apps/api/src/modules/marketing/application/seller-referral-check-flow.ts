@@ -3,6 +3,7 @@ import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel'
 import { SellerReferralDecided, auditReferralOf } from '../domain/referral-audit';
 import {
   REFERRAL_APPROVAL_WAIT_DAYS,
+  REFERRAL_LATE_DAYS,
   daysAfter,
   verdictOf,
   type PublishedReferralTerms,
@@ -17,6 +18,8 @@ export interface ReferralCheckReport {
   readonly reached: number;
   readonly held: number;
   readonly rejected: number;
+  /** Held ones whose sales fell below the goal: they are on their way again. */
+  readonly reopened: number;
   readonly expired: number;
   /** Changed meanwhile, or not readable now: the next run takes them. */
   readonly skipped: number;
@@ -26,12 +29,13 @@ export interface ReferralCheckReport {
 
 const PAGE = 100;
 
-type Outcome = 'waiting' | 'started' | 'reached' | 'held' | 'rejected' | 'expired' | 'skipped';
+type Outcome =
+  'waiting' | 'started' | 'reached' | 'held' | 'rejected' | 'reopened' | 'expired' | 'skipped';
 
 /**
  * One check of every referral of the Market that still waits (marketing plan PR 3.5): a shop that
- * was approved starts its time, one that sold enough is compared with the shop that brought it, and
- * one whose time is over ends. The sales are read from the ledger afresh each time, so a run that
+ * was approved starts its time, one that sold enough is compared with the shop that brought it (a
+ * held one each time again), and one whose time is over ends. The sales are read from the ledger afresh each time, so a run that
  * was missed changes nothing. It goes on while the program is closed or the Market's switch is off:
  * every referral finishes on the terms of the day it joined.
  */
@@ -46,6 +50,7 @@ export async function checkSellerReferrals(
     reached: 0,
     held: 0,
     rejected: 0,
+    reopened: 0,
     expired: 0,
     skipped: 0,
     failed,
@@ -115,8 +120,18 @@ async function checkOne(
   if (sales.soldMinor >= terms.goalMinor) {
     return judge(deps, context, counted, terms, timeZone);
   }
-  // What was delivered in time still counts when its refund window ends later.
-  if (isBefore(now, goalEndsAt) || sales.waiting) {
+  if (referral.status === 'HELD') {
+    const again: SellerReferral = {
+      ...counted,
+      status: 'RUNNING',
+      holdReasons: [],
+      goalReachedAt: null,
+      version: referral.version + 1,
+    };
+    return write(deps, context, referral, again, 'reopened');
+  }
+  // What was delivered in time still counts when its refund window ends, or its record comes, later.
+  if (isBefore(now, daysAfter(goalEndsAt, REFERRAL_LATE_DAYS, timeZone)) || sales.waiting) {
     await deps.unitOfWork.run(market, async () => {
       await deps.referrals.recordCount(market, referral, sales.soldMinor, now);
       return ok(null);
@@ -183,9 +198,20 @@ async function judge(
     referrerSells: selling.has(referringSellerId),
   });
   const now = deps.clock.now();
-  const reached: SellerReferral = { ...counted, goalReachedAt: now };
+  const reached: SellerReferral = {
+    ...counted,
+    holdReasons: [],
+    goalReachedAt: counted.goalReachedAt ?? now,
+  };
   const version = counted.version + 1;
   if (verdict.status === 'HELD') {
+    if (counted.status === 'HELD' && sameReasons(counted.holdReasons, verdict.holdReasons)) {
+      await deps.unitOfWork.run(context.market, async () => {
+        await deps.referrals.recordCount(context.market, counted, counted.countedMinor, now);
+        return ok(null);
+      });
+      return 'waiting';
+    }
     return write(deps, context, counted, { ...reached, ...verdict, version }, 'held');
   }
   if (verdict.status === 'REJECTED') {
@@ -213,7 +239,8 @@ async function write(
   const written = await deps.unitOfWork.run<null, 'again'>(market, async () => {
     if ((await deps.referrals.update(market, next)) !== 'updated') return err('again');
     // The start is read from the approval, which has its own audit row.
-    if (next.status !== 'RUNNING') await auditMove(deps, context, before, next);
+    if (before.status !== 'JOINED' || next.status !== 'RUNNING')
+      await auditMove(deps, context, before, next);
     return ok(null);
   });
   return written.ok ? outcome : 'skipped';
@@ -232,6 +259,9 @@ const auditMove = (
       after: auditReferralOf(next),
     }),
   );
+
+const sameReasons = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((one) => b.includes(one));
 
 const isBefore = (a: Temporal.Instant, b: Temporal.Instant): boolean =>
   a.epochMilliseconds < b.epochMilliseconds;

@@ -280,8 +280,8 @@ describe('StripeConnectGateway', () => {
         KEY,
         answer(status, { ...ACCOUNT, external_accounts: external }),
       ).fingerprintsOf('acct_test_a1');
-    const one = { id: 'ba_1', fingerprint: 'fp_1' };
-    expect(await read({ data: [one, { id: 'ba_2', fingerprint: 'fp_2' }] })).toEqual({
+    const one = { id: 'ba_1', object: 'bank_account', fingerprint: 'fp_1' };
+    expect(await read({ data: [one, { ...one, id: 'ba_2', fingerprint: 'fp_2' }] })).toEqual({
       ok: true,
       value: ['fp_1', 'fp_2'],
     });
@@ -289,8 +289,9 @@ describe('StripeConnectGateway', () => {
       undefined,
       { data: [] },
       { data: [one], has_more: true },
-      { data: [one, { id: 'ba_2' }] },
-      { data: [{ id: 'ba_1', fingerprint: '' }] },
+      { data: [one, { id: 'ba_2', object: 'bank_account' }] },
+      { data: [one, { id: 'card_1', object: 'card', fingerprint: 'fp_3' }] },
+      { data: [{ ...one, fingerprint: '' }] },
     ]) {
       expect(await read(hidden)).toEqual({ ok: true, value: null });
     }

@@ -258,7 +258,8 @@ and a hint per reason (`FE-20261224-seller-dispute-card-reference-and-examples`)
 ## What a shop sold and keeps (marketing plan PR 3.5, 2026-12-25)
 
 `COMMISSION_PAYOUTS_RELEASED_SALES_FACADE.releasedSales` (use case `commission-payouts.released-sales`,
-rule `system`) sums a shop's goods delivered in a time, less refunds, for marketing's shop referral.
+rule `system`) sums a shop's goods delivered in a time, less the refunds the shop bore, for marketing's shop referral.
 Only seller orders whose hold time is over and that no hold covers count; one a chargeback took is
-left out. `waiting` says that something delivered in that time may still be added. Delivery fees and
+left out, also when a later decision gave it back. A refund the platform paid for has no ledger row,
+so its sale still counts. `waiting` says that something delivered in that time may still be added. Delivery fees and
 commission are never part of it.

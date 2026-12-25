@@ -190,10 +190,15 @@ function externalCount(value: unknown): number | null {
   return value.has_more === true ? Math.max(2, value.data.length) : value.data.length;
 }
 
-/** The fingerprint of every listed external account; null unless all are shown and have one. */
+/**
+ * The fingerprint of every listed bank account; null unless all are shown and have one. A debit card
+ * has a fingerprint of another number, so with one of those nothing can be compared.
+ */
 function fingerprintsIn(value: unknown): readonly string[] | null {
   if (!isObject(value) || !Array.isArray(value.data) || value.has_more === true) return null;
-  const found = value.data.map((item) => (isObject(item) ? text(item.fingerprint) : null));
+  const found = value.data.map((item) =>
+    isObject(item) && item.object === 'bank_account' ? text(item.fingerprint) : null,
+  );
   return found.length > 0 && found.every((one) => one !== null && one.length > 0)
     ? (found as string[])
     : null;

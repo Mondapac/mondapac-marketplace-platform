@@ -271,7 +271,7 @@ export class PrismaSellerReferralRepository implements SellerReferralRepository 
     const rows = await this.prisma.tx(market).marketingSellerReferral.findMany({
       where: {
         marketId: market.marketId,
-        status: { in: ['JOINED', 'RUNNING'] },
+        status: { in: ['JOINED', 'RUNNING', 'HELD'] },
         ...(after === null ? {} : { id: { gt: after } }),
       },
       orderBy: { id: 'asc' },

@@ -63,7 +63,7 @@ export interface OwnReferral {
   /** 1 for the first shop it invited: the only name the other shop has here. */
   readonly number: number;
   readonly progress: ReferralProgress;
-  /** Null while an admin looks at the other shop. */
+  /** Null until the other shop is approved. */
   readonly joinedAt: SellerReferral['joinedAt'] | null;
   /** The last day to reach the goal, while the other shop is on its way. */
   readonly goalEndsAt: SellerReferral['goalEndsAt'];
@@ -141,12 +141,18 @@ export async function drawOwnReferralLink(
       if ((await deps.referrals.liveLinkBy(market, drawn)) === null) code = drawn;
     }
     if (code === null) throw new Error('marketing: no free referral code');
+    // Never before the link it replaces, also when two servers' clocks differ a little.
+    const now = deps.clock.now();
+    const createdAt =
+      before !== null && before.createdAt.epochMilliseconds > now.epochMilliseconds
+        ? before.createdAt
+        : now;
     const link: SellerReferralLink = {
       id: deps.ids.next<'SellerReferralLink'>(),
       sellerId,
       code,
       createdByAccountId: accountId,
-      createdAt: deps.clock.now(),
+      createdAt,
     };
     if (!(await deps.referrals.replaceLink(market, link)))
       return err({ code: 'marketing.changed' });

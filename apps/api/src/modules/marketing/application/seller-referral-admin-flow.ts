@@ -9,6 +9,7 @@ import {
   auditReferralTermsOf,
 } from '../domain/referral-audit';
 import {
+  REFERRAL_CHECK_FRESH_HOURS,
   REFERRAL_REJECT_REASONS,
   isOpenReferral,
   readTerms,
@@ -196,6 +197,14 @@ export async function decideSellerReferral(
     const allowed =
       decision === 'approve' ? before.status === 'HELD' : isOpenReferral(before.status);
     if (!allowed) return err({ code: 'marketing.invalid-state' });
+    // The hourly check compares a held one again; approving relies on it, so it must have run.
+    if (decision === 'approve') {
+      const oldest = deps.clock.now().subtract({ hours: REFERRAL_CHECK_FRESH_HOURS });
+      const { countedAt } = before;
+      if (countedAt === null || countedAt.epochMilliseconds < oldest.epochMilliseconds) {
+        return err({ code: 'marketing.unavailable' });
+      }
+    }
     const details = await detailsOf(deps, context, before);
     const { next, outcome } =
       reason === undefined

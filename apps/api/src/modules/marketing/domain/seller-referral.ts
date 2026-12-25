@@ -241,6 +241,14 @@ export interface SellerReferral {
 /** A sign-up that no admin approved for this long is not waited for any more. */
 export const REFERRAL_APPROVAL_WAIT_DAYS = 365;
 
+/**
+ * A delivery is written to the ledger a little after it happened (later still after a fault), so a
+ * referral ends only this many days after its time. What counts is still what was delivered in time.
+ */
+export const REFERRAL_LATE_DAYS = 7;
+/** How old the last whole check of a held referral may be when an admin approves it. */
+export const REFERRAL_CHECK_FRESH_HOURS = 24;
+
 /** Whether an admin may still close it: it has not been given a reward. */
 export const isOpenReferral = (status: ReferralStatus): boolean =>
   status === 'JOINED' || status === 'RUNNING' || status === 'HELD';
@@ -286,9 +294,10 @@ export type ReferralProgress = (typeof REFERRAL_PROGRESS)[number];
 export function progressOf(status: ReferralStatus): ReferralProgress {
   switch (status) {
     case 'JOINED':
-    case 'HELD':
       return 'waiting';
+    // One an admin looks at must not look different: only a held one would ever change back.
     case 'RUNNING':
+    case 'HELD':
       return 'on-the-way';
     case 'REACHED':
       return 'reached';

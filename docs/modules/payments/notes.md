@@ -49,5 +49,5 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
 `system`) answers `same`, `different` or `unknown` for marketing's shop referral. It reads both
 connected accounts from Stripe at that moment and compares the `fingerprint` of their external
 accounts; one shared account is `same`. No fingerprint is stored, logged or returned. A shop without
-a connected account, an account Stripe refuses or a list that is not complete is `unknown`, never
+a connected account, an account Stripe refuses or a list that is not complete or holds a debit card is `unknown`, never
 `different`. Stripe not answering is `payments.unavailable`, and the caller asks again later.

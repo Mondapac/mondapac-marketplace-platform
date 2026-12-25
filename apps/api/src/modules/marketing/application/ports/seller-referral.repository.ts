@@ -36,7 +36,7 @@ export interface SellerReferralRepository {
     referringSellerId: Id<'Seller'>,
     limit: number,
   ): Promise<{ readonly items: readonly SellerReferral[]; readonly total: number }>;
-  /** The ones that wait for an approval or a goal, by id. */
+  /** The ones that are not decided, by id. */
   open(
     market: MarketContext,
     after: Id<'SellerReferral'> | null,
