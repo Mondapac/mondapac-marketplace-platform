@@ -12,6 +12,8 @@ import { callApi } from '../../api/client.ts';
 export { pagedQueryString };
 
 const runtime = {
+  // The kit's own texts; a list names its section in its config (`ns`).
+  // messages: sales-lists, load
   useTranslations,
   useLocale,
   callApi,
