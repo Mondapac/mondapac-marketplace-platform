@@ -289,7 +289,7 @@ model MembershipsMemberSource {
   planId             String                  @map("plan_id") @db.Uuid
   /// The version the member holds to the end; null: always the live one.
   planVersionId      String?                 @map("plan_version_id") @db.Uuid
-  /// orders, pass, admin or invite (CHECK).
+  /// orders, pass, points, admin or invite (CHECK).
   kind               String                  @db.VarChar(16)
   startsAt           DateTime                @map("starts_at") @db.Timestamptz(6)
   /// The first instant after it; null for no end.
@@ -303,10 +303,16 @@ model MembershipsMemberSource {
   endedAt            DateTime?               @map("ended_at") @db.Timestamptz(6)
   /// renewed, not-met, expired, refunded, replaced or undone (CHECK).
   endedReason        String?                 @map("ended_reason") @db.VarChar(16)
+  /// The redemption in loyalty that gave it, for `points` and only for it (CHECK): the one-time key.
+  redemptionId       String?                 @map("redemption_id") @db.Uuid
+  /// Of `points`: takes the place of the plan's own number of free deliveries a month; null: the plan's.
+  freeDeliveries     Int?                    @map("free_deliveries_per_month") @db.SmallInt
   program            MembershipsProgram      @relation(fields: [marketId, programId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   plan               MembershipsPlan         @relation(fields: [marketId, planId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   planVersion        MembershipsPlanVersion? @relation(fields: [marketId, planVersionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  /// One redemption gives one way in, however often it is asked for.
+  @@unique([marketId, redemptionId])
   @@index([marketId, memberId, programId])
   /// The versions the members of a plan hold (a publish asks it).
   @@index([marketId, planId])

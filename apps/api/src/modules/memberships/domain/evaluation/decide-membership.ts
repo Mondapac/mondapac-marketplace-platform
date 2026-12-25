@@ -29,9 +29,10 @@ import type { PlanRules, VersionRules } from './plan-rules';
 // - An admin may pause the program for one member: no plan at all until it is resumed. The ways in go
 //   on meanwhile, so the member comes back to what it then has.
 // - A program that is off starts nothing and shows no level by conditions; those rows wait. What was
-//   bought or given (a pass, an admin's grant, an invite) stays in force to its end.
+//   bought or given (a pass, months taken with points, an admin's grant, an invite) stays in force to
+//   its end.
 
-export const SOURCE_KINDS = ['orders', 'pass', 'admin', 'invite'] as const;
+export const SOURCE_KINDS = ['orders', 'pass', 'points', 'admin', 'invite'] as const;
 export type SourceKind = (typeof SOURCE_KINDS)[number];
 
 /**
@@ -115,11 +116,25 @@ const justBefore = (at: Temporal.Instant): Temporal.Instant => at.subtract({ mil
  * use one up. Calendar days of the zone, whatever a clock change does to their length.
  */
 export function periodEnd(start: Temporal.Instant, days: number, zone: string): Temporal.Instant {
+  return wholeDays(start, { days }, zone);
+}
+
+/** As {@link periodEnd}, in calendar months: from 31 January to the end of the last day of February. */
+export function monthsEnd(start: Temporal.Instant, months: number, zone: string): Temporal.Instant {
+  return wholeDays(start, { months }, zone);
+}
+
+function wholeDays(
+  start: Temporal.Instant,
+  length: { readonly days: number } | { readonly months: number },
+  zone: string,
+): Temporal.Instant {
   const local = start.toZonedDateTimeISO(zone);
   const midnight = Temporal.ZonedDateTime.compare(local, local.startOfDay()) === 0;
   return local
     .toPlainDate()
-    .add({ days: midnight ? days : days + 1 })
+    .add(length)
+    .add({ days: midnight ? 0 : 1 })
     .toZonedDateTime(zone)
     .toInstant();
 }
@@ -155,6 +170,10 @@ const verdictOf = (
 };
 const audienceVerdict = (version: VersionRules | null, moment: Moment, purchases: Purchases) =>
   verdictOf(version?.audience ?? null, moment, purchases, 'met');
+
+/** Whether a plan is for this member now; `questionsOf` asks for all it needs. */
+export const audienceNow = (plan: PlanRules, now: Temporal.Instant, purchases: Purchases) =>
+  audienceVerdict(plan.live, atNow(now), purchases);
 
 /** Every read the decision and `progressOf` may need, each once. */
 export function questionsOf(input: DecisionInput): readonly PurchaseQuestion[] {

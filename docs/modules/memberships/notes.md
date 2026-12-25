@@ -83,7 +83,7 @@ plans/:planId/draft` (key `memberships.plan.draft`, protected, no two-step code:
 ## Who is on a plan (membership design v5.2 sections 5, 6 and 17, build PR 0.2)
 
 - **Rules:** `domain/evaluation`, pure. A member has _ways in_ (`member_sources`: `orders`, `pass`,
-  `admin`, `invite`); its plan is the highest-ranked one in force, else the program's default plan. The
+  `points`, `admin`, `invite`); its plan is the highest-ranked one in force, else the program's default plan. The
   default is never stored as a way in; `members.source_kind` says `default`.
 - **A level by conditions** lasts `lengthDays` whole days after the day it was reached, to the end of
   the last one in the program's zone. Then the days of that period are counted again with the live
@@ -327,6 +327,41 @@ On the buyer site (`apps/web/src/account/club`):
 - The words name no level in code: the name, colour and numbers come from the plan's live version. A
   condition or benefit without words is left out. There is no countdown and no invented number.
 
+## Months of a level taken with points (marketing plan section 10, rule R18, PR 6.3 C)
+
+`MEMBERSHIPS_REWARDS_FACADE` gives loyalty two calls (`application/plan-months.ts`):
+`ownPlanMonthsOffered` (the buyer's own session) and `givePlanMonths` (the system actor).
+
+- **A way in of its own**, kind `points`, beside the others. What the buyer earned by orders goes on
+  underneath: it is reviewed and renewed as always, the higher level applies, and when the months end the
+  earned one is what is left. The months hold the version that was live when they were given.
+- **Points are never lost for nothing.** Months are offered only while the program is on, the plan is
+  published, not retired, not the default, and for this buyer, and only to a buyer whose level now is
+  lower. Who has this level or a higher one, by any way in and also when it ends in a day, is not offered
+  it and is refused for good, so the points go back. The same for a paused buyer. A buyer who earns the
+  level later, during the months, keeps both; the months are not made longer and no points come back.
+- **One redemption, one way in.** `member_sources.redemption_id` is unique per Market and is looked up
+  before every check, so a repeat, also days later, answers the same way in whatever closed since. The
+  member's version orders two redemptions at once: one gives, the other is refused.
+- **Not known is never a refusal.** Purchases, the account or the store that cannot be read answer
+  `retry: true`; loyalty asks again.
+- **How long.** Whole calendar months in the program's zone, counted from the request, to the end of the
+  last day (asked on 31 January: to the end of 28 February). They start when they are given; when that is
+  after their end, they are refused.
+- **Free deliveries (R18).** The way in keeps its own number a month (`free_deliveries_per_month`; null:
+  the plan's). **Nothing reads it yet**, because `delivery.free` is still `planned`: the PR that makes it
+  work reads this number first (FE-20261225-points-plan-free-deliveries); a test in `plan-months.spec.ts`
+  fails until it does.
+- **Tax.** Refused while the Market's `gstRulingConfirmed` is false, after the look-up of the key.
+  ADR-0073 replaces that flag by its topics later.
+- **Erasure.** The account is checked before the write and again after it; an erasure in between takes the
+  months with the buyer's other rows.
+- **An admin** sees them as "Taken with points" on the Members list and the Club card, and pauses the
+  buyer to stop them. Giving a plan does not end them. No way in of this kind is ever made by hand.
+- **Deploy:** the migration, then API and worker, then the admin panel, before `loyalty.enabled`. An older
+  node reads the kind as any other way in that was given. `down.sql` keeps the months as a pass and loses
+  the redemption, so stop the points program first.
+
 ## Levels of many buyers for the admin Customers list (24 Dec 2026)
 
 - `MembershipsFacade.adminBuyerPlans` (at most 500 accounts) and `adminBuyersOnPlan` (who is on one
@@ -336,6 +371,8 @@ On the buyer site (`apps/web/src/account/club`):
 
 ## Deferred
 
+- FE-20261225-points-plan-free-deliveries: use the number of free deliveries of months taken with points.
+- FE-20261225-club-card-points-months: words for months with points on the buyer's club card.
 - FE-20261224-memberships-program-copy-and-templates: a program from a copy or a template.
 - FE-20261224-memberships-plan-rank-and-retire: rank, default and retire.
 - FE-20261224-memberships-pass-refund-window: a refund window for a pass.

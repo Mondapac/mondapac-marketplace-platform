@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-club-card-points-months",
+  "area": "users",
+  "title": "Say on the club card that the level was taken with points",
+  "desc": "GET memberships/me/club answers source points. The buyer's card shows the level and its last day, but not that it was taken with points, nor which earned level comes back at the end.",
+  "src": "docs/modules/memberships/notes.md (Months of a level taken with points), marketing PR 6.3 C",
+  "date": "2026-12-25",
+  "trig": "Marketing PR 6.4 (points on the buyer site)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

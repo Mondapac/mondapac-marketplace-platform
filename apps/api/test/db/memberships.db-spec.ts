@@ -11,6 +11,9 @@ import { Client } from 'pg';
 import { evaluateMember } from '../../src/modules/memberships/application/member-evaluation';
 import { PurchaseLedger } from '../../src/modules/memberships/application/testing/purchase-ledger';
 import { buyerClubPlans } from '../../src/modules/memberships/domain/buyer-club';
+import type { CountingDependencies } from '../../src/modules/memberships/application/counting/counting-dependencies';
+import { GivePlanMonths } from '../../src/modules/memberships/application/use-cases/give-plan-months.use-case';
+import { PrismaCountedOrdersRepository } from '../../src/modules/memberships/infrastructure/counting/prisma-counted-orders.repository';
 import type { MembershipsDependencies } from '../../src/modules/memberships/application/memberships-dependencies';
 import { ChangeSellerPlan } from '../../src/modules/memberships/application/use-cases/change-seller-plan.use-case';
 import { EvaluateBuyer } from '../../src/modules/memberships/application/use-cases/evaluate-buyer.use-case';
@@ -1092,6 +1095,93 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
         good.id,
       ]),
     ).rejects.toMatchObject({ code: DENIED });
+  });
+
+  it('gives months taken with points once, however many ask at once (marketing PR 6.3)', async () => {
+    const accountId = ids.next<'Account'>();
+    // The program that the test of "several at once" opened, with its published Silver.
+    const { rows } = await sql.query<{ id: Id<'MembershipPlan'> }>(
+      `SELECT p.id FROM memberships.plans p
+         JOIN memberships.programs g ON g.id = p.program_id
+        WHERE g.market_id = $1 AND g.key = 'club-open' AND p.key = 'silver'`,
+      [market.marketId],
+    );
+    const planId = rows[0]!.id;
+    const unread = () => Promise.reject(new Error('not asked here'));
+    const counting: CountingDependencies = {
+      ...deps,
+      // The shared ledger's orders earn Silver by themselves.
+      purchases: new PurchaseLedger(),
+      marketFacts: {
+        of: (on) => ({ ...deps.marketFacts.of(on), gstRulingConfirmed: true }),
+      },
+      counted: new PrismaCountedOrdersRepository(db.service),
+      peers: {
+        purchases: { one: unread, page: unread },
+        accounts: { existing: (_c, accountIds) => Promise.resolve(new Set(accountIds)) },
+      },
+    };
+    const order = {
+      redemptionId: ids.next<'LoyaltyRedemption'>(),
+      accountId,
+      planId,
+      months: 1,
+      freeDeliveriesPerMonth: 1,
+      requestedAt: clock.now(),
+    };
+    const give = (more: Partial<typeof order> = {}) =>
+      new GivePlanMonths(gate, counting).execute(system(), { ...order, ...more });
+    const same = await Promise.all([give(), give(), give()]);
+    const [source] = await rowsOf('member_sources', accountId);
+    expect(source).toMatchObject({
+      kind: 'points',
+      redemption_id: order.redemptionId,
+      free_deliveries_per_month: 1,
+      ended_at: null,
+    });
+    expect(await rowsOf('member_sources', accountId)).toHaveLength(1);
+    expect(same).toEqual([1, 2, 3].map(() => ok({ sourceId: source!.id })));
+    expect(await rowsOf('members', accountId)).toMatchObject([
+      { source_kind: 'points', plan_id: planId },
+    ]);
+    expect(await rowsOf('member_changes', accountId)).toMatchObject([{ source_kind: 'points' }]);
+
+    // Two redemptions at once: one gives, the other is refused for good.
+    const buyer = ids.next<'Account'>();
+    const two = await Promise.all(
+      [1, 2].map(() => give({ accountId: buyer, redemptionId: ids.next<'LoyaltyRedemption'>() })),
+    );
+    expect(two.filter((one) => one.ok)).toHaveLength(1);
+    expect(two).toContainEqual(err({ retry: false, code: 'memberships.has-as-much' }));
+    expect(await rowsOf('member_sources', buyer)).toHaveLength(1);
+  });
+
+  it('refuses months with points that cannot be (CHECKs, one per redemption)', async () => {
+    const { plan_id } = await wayIn();
+    const { rows } = await sql.query<{ id: string }>(
+      `SELECT id FROM memberships.plan_versions WHERE plan_id = $1 LIMIT 1`,
+      [plan_id],
+    );
+    const points = {
+      kind: 'points',
+      plan_version_id: rows[0]!.id,
+      ends_at: T0.add({ hours: 24 }).toString(),
+      redemption_id: ids.next(),
+      free_deliveries_per_month: 0,
+    };
+    await insert('member_sources', await wayIn(points));
+    const refused = async (more: Record<string, unknown>, code = CHECK) =>
+      expect(
+        insert('member_sources', await wayIn({ ...points, redemption_id: ids.next(), ...more })),
+      ).rejects.toMatchObject({ code });
+    await refused({ redemption_id: points.redemption_id }, UNIQUE);
+    await refused({ redemption_id: null });
+    await refused({ ends_at: null });
+    await refused({ plan_version_id: null });
+    await refused({ free_deliveries_per_month: -1 });
+    await refused({ free_deliveries_per_month: 101 });
+    await refused({ kind: 'pass' });
+    await refused({ kind: 'pass', redemption_id: null });
   });
 
   it('never edits the history of plan changes, not even for the owner of the table', async () => {

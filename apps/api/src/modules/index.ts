@@ -46,6 +46,7 @@ import { LoyaltyOrderEventsModule } from './loyalty/loyalty-order-events.module'
 import { LoyaltyProgramModule } from './loyalty/loyalty-program.module';
 import { LoyaltyRedemptionModule } from './loyalty/loyalty-redemption.module';
 import { LoyaltyCreditRewardModule } from './loyalty/loyalty-credit-reward.module';
+import { LoyaltyPlanRewardModule } from './loyalty/loyalty-plan-reward.module';
 import { MarketingModule } from './marketing';
 import { PromotionsModule } from './promotions';
 import { ReportingModule } from './reporting';
@@ -133,5 +134,6 @@ export const BINDING_MODULES = [
   LoyaltyProgramModule,
   LoyaltyRedemptionModule,
   LoyaltyCreditRewardModule,
+  LoyaltyPlanRewardModule,
   SignInSwitchesBindingModule,
 ];
