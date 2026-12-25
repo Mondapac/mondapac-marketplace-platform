@@ -1440,6 +1440,23 @@ export class PrismaOrderRepository implements OrderRepository {
     }));
   }
 
+  countPlacedIn(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number> {
+    const placed = spans.map(({ from, to }) => ({
+      createdAt: { gte: toDate(from), lt: toDate(to) },
+    }));
+    return this.prisma.tx(market).orderingSellerOrder.count({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        order: { is: { status: 'confirmed', OR: placed } },
+      },
+    });
+  }
+
   async sellerHealthRows(
     market: MarketContext,
     sellerId: Id<'Seller'>,

@@ -135,6 +135,14 @@ export class ReviewRegisterBody {
   blocksApproval!: boolean;
 
   @ApiProperty({
+    description:
+      'Whether approve would be refused because the register gives another answer about the tax ' +
+      'registration (review.tax-registration-differs): confirm the answer with evidence, or ask ' +
+      'the seller for changes.',
+  })
+  taxHold!: boolean;
+
+  @ApiProperty({
     type: ReviewManualCheckBody,
     nullable: true,
     description: 'The manual register check recorded on the pending revision, or null.',

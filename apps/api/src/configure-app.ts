@@ -469,6 +469,28 @@ export function isLegalSignOffUploadRequest(
   );
 }
 
+/** An evidence file of a seller's tax registration (tax section PR 0.5): base64, at most 5 MiB. */
+const TAX_EVIDENCE_UPLOAD_PATH =
+  /^\/sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence\/?(?:\?.*)?$/i;
+/** A 5 MiB file in base64 (6.7 MiB) and its field. */
+const TAX_EVIDENCE_BODY_LIMIT = '7200kb';
+
+/** The same cheap pre-filter as the lawyer sign-off: an admin session cookie and the CSRF header. */
+export function isTaxEvidenceUploadRequest(
+  method: string | undefined,
+  url: string | undefined,
+  headers: IncomingHttpHeaders = {},
+): boolean {
+  if (method !== 'POST' || url === undefined || !TAX_EVIDENCE_UPLOAD_PATH.test(url)) return false;
+  const csrf = headers[CSRF_HEADER];
+  return (
+    typeof headers.cookie === 'string' &&
+    ADMIN_SESSION_COOKIE.test(headers.cookie) &&
+    typeof csrf === 'string' &&
+    csrf.length > 0
+  );
+}
+
 /**
  * A fleet's invoice file (delivery cost report, phase 3): reading its columns
  * (`POST /shipping/admin/courier-invoices/file-columns`) and adding the invoice
@@ -706,6 +728,12 @@ export function configureApp(app: NestExpressApplication): void {
   app.useBodyParser('raw', {
     type: (request) => isLegalSignOffUploadRequest(request.method, request.url, request.headers),
     limit: LEGAL_SIGN_OFF_BODY_LIMIT,
+    inflate: false,
+  });
+  // An evidence file of a seller's tax registration, under the same pre-filter.
+  app.useBodyParser('raw', {
+    type: (request) => isTaxEvidenceUploadRequest(request.method, request.url, request.headers),
+    limit: TAX_EVIDENCE_BODY_LIMIT,
     inflate: false,
   });
   // A fleet's invoice file, only for a request that carries an admin session cookie and the CSRF header.

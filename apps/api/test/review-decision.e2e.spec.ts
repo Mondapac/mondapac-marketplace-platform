@@ -9,6 +9,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from '../src/modules/sellers/application/ports/business-file-revision.repository';
 import { REGISTER_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/register-check.repository';
+import { TAX_REGISTRATION_STORE } from '../src/modules/sellers/application/ports/tax-registration.store';
 import { ReviewRegisterRelookup } from '../src/modules/sellers/application/use-cases/review-register-relookup.use-case';
 import { REVISION_CONTENT_SEALER } from '../src/modules/sellers/application/ports/revision-content-sealer';
 import { SELLER_ACCESS_READER } from '../src/modules/sellers/application/ports/seller-access-reader';
@@ -46,6 +47,7 @@ import {
 } from './support/sellers-submit-fakes';
 import { SERVICE_AREAS } from '../src/modules/sellers/application/ports/seller-market-formats';
 import { SERVICE_AREA_SET_LOCK } from '../src/modules/sellers/application/ports/service-area-set-lock';
+import { InMemoryTaxRegistrations } from './support/sellers-tax-registration-fakes';
 import { createTestApp, type LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
 import { TEST_AGREEMENT } from './support/seller-agreement';
@@ -127,6 +129,8 @@ describe('the reviewer decision over HTTP (integration, slice 7a-decide)', () =>
           .useValue(sealer)
           .overrideProvider(REGISTER_CHECK_REPOSITORY)
           .useValue(checks)
+          .overrideProvider(TAX_REGISTRATION_STORE)
+          .useValue(new InMemoryTaxRegistrations())
           .overrideProvider(SELLER_ACCESS_READER)
           .useValue(access)
           .overrideProvider(SELLER_ACCESS_DECIDER)

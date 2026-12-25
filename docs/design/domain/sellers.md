@@ -914,6 +914,15 @@ has the measured pace of identity's slices.
 - `mayApplyAgain` (my file, draft progress, both seller lists): true or false for a rejected seller, null for any other. No limit in the Market gives true.
 - **Two releases.** Release 1: the tables, every reader, the mail handler, both panels accepting both shapes. Release 2: the use case that writes a request, and the change of meaning (3.3: every rejected seller is `not-approved`). Release 2 starts only when every API node, every worker node and both panels run release 1: an older node cannot read the status `changes-requested`, and an older seller panel tells a rejected seller who may apply again that no application is left.
 
+### 11.11 An admin's change of the tax registration (ADR-0073 decisions 2.6, 2.7, 3.1, 3.3, 10; tax section PR 0.5)
+- Four kinds: `first` (an approved seller without a period), `change` (a new period from now or an earlier day after the last start), `correct` (a wrong period is replaced; it stays, marked) and `confirm` (the seller's answer is right although the register differs, or cannot say). Each needs 1 to 5 evidence files, a reason of 10 to 500 characters and a two-step code.
+- **Draft first.** `POST …/tax-registration/drafts` checks the values, counts the seller's paid orders in the time whose answer changes (`ordering`'s `countPlacedIn`) and stores them. The code is given for `<draft id>:<profile version>` and spent inside the unit that applies the draft. Another change of the profile makes the draft stale.
+- **Placed orders never change.** Only their number is shown and kept.
+- **Standing.** Per period and business number: the register's match or an admin's confirmation settles it. "Not checked" never does. The first difference stores a deadline (14 days) that only a match or an admin clears. The same register answer again does not reopen a confirmed one; a different one that came later does, and holds an application again. A prepared change is `conflict.stale` once the register was asked again. PR 0.6 reads it to open or close paths; here it only shows and holds an application.
+- **Sign-up.** While the register gives another answer than the application, `review.approve` is `review.tax-registration-differs`. It runs the same rule as `register.taxHold` of `review.read`. A confirmation before the approval is kept under the revision's id, which the first period then takes.
+- **Evidence.** PDF or picture, 5 MiB, scanned first (no scanner, no upload). A picture is decoded and written again. Sealed under the seller's key in private storage; served only as an attachment, audited first. Unused files go after a day, used ones after `sellers.taxEvidenceRetentionDays` of the Market.
+- Permissions `sellers.tax-registration.view` and `.manage` are protected; refused in an acting-as session.
+
 ## 12. Dependencies (for the owner's bundled list, ADR-0018 decision 8)
 | Need | Standard library? | Recommendation |
 |---|---|---|

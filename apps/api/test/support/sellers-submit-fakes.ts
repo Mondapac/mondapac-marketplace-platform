@@ -991,6 +991,14 @@ export class InMemoryFlags implements AdminFlagRepository, Snapshottable {
     this.open.add(key);
     return Promise.resolve('raised');
   }
+
+  clear(
+    market: MarketContext,
+    flag: { readonly sellerId: Id<'Seller'>; readonly code: AdminFlagCode },
+  ): Promise<void> {
+    this.open.delete(`${market.marketId}|${flag.sellerId}|${flag.code}`);
+    return Promise.resolve();
+  }
 }
 
 /**

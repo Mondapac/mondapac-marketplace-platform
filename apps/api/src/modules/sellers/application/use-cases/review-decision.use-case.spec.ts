@@ -62,6 +62,8 @@ import { ReviewApprove } from './review-approve.use-case';
 import { ReviewRecordManualCheck } from './review-record-manual-check.use-case';
 import { ReviewReject } from './review-reject.use-case';
 import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
+import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
+import { newStanding, standingAfterConfirmation } from '../../domain/tax-registration-standing';
 
 // The reviewer's decision of slice 7a-decide (sellers design 3.1, 3.4, 3.6, 7.3; AC 10, 21, 22, 31,
 // 32), on both Market fixtures, in memory: the two units around the call into `identity`, the
@@ -179,6 +181,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let claims: InMemoryClaims;
   let flags: InMemoryFlags;
   let taxProfiles: InMemoryTaxProfiles;
+  let taxRecords: InMemoryTaxRegistrations;
   let outbox: RecordingOutbox;
   let slugs: InMemorySlugs;
   let reviewChecks: InMemoryReviewChecks;
@@ -315,6 +318,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     claims = new InMemoryClaims();
     flags = new InMemoryFlags();
     taxProfiles = new InMemoryTaxProfiles();
+    taxRecords = new InMemoryTaxRegistrations(taxProfiles);
     outbox = new RecordingOutbox();
     slugs = new InMemorySlugs();
     reviewChecks = new InMemoryReviewChecks();
@@ -336,6 +340,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         flags,
         slugs,
         taxProfiles,
+        taxRecords,
         outbox,
         reviewChecks,
         activities,
@@ -374,6 +379,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       flags,
       slugs,
       taxProfiles,
+      taxRecords,
       outbox,
       ids,
       clock,
@@ -1086,6 +1092,84 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     });
   });
 
+  /** An active answer of the register that says `registered` about the tax registration. */
+  function taxCheck(seller: Id<'Seller'>, registered: boolean | null) {
+    activeCheck(seller);
+    const key = `${market.marketId}|${seller}|${indexKey}`;
+    const check = registerChecks.rows.get(key)!;
+    registerChecks.rows.set(key, {
+      ...check,
+      mismatches: registered === false ? ['indirect-tax-registration'] : [],
+      tax: { registered, registeredFrom: null },
+    });
+  }
+
+  describe('a difference with the register holds the approval (ADR-0073 decision 3.3)', () => {
+    const refused = { ok: false, error: { code: 'review.tax-registration-differs' } };
+
+    it('refuses the approval, asks identity nothing and leaves the submission as it was', async () => {
+      taxCheck(sellerId, false);
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual(refused);
+      expect(decider.calls).toHaveLength(0);
+      expect(stateOf(sellerId).decisionIntent).toBeNull();
+      expect(await statusOf(sellerId, revisionId)).toBe('pending');
+      expect((await taxProfiles.findBySellerId(market, sellerId))!.periods).toEqual([]);
+    });
+
+    it('approves once an admin confirmed the answer, and still lets the reviewer reject', async () => {
+      taxCheck(sellerId, false);
+      const periodId = revisionId as string as Id<'TaxRegistrationPeriod'>;
+      await taxRecords.saveStanding(
+        market,
+        sellerId,
+        standingAfterConfirmation(newStanding(periodId, index), false, clock.now()),
+      );
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toMatchObject({
+        value: { decision: 'approved' },
+      });
+      // The confirmation is the period's own: the approval does not write over it.
+      await expect(taxRecords.standing(market, sellerId, periodId)).resolves.toMatchObject({
+        settled: { by: 'admin' },
+        version: 1,
+      });
+
+      const other = await submittedSeller();
+      taxCheck(other.sellerId, false);
+      await expect(reject().execute(admin(), { ...other, reason: REASON })).resolves.toMatchObject({
+        value: { decision: 'rejected' },
+      });
+    });
+
+    it('refuses when the register speaks after an admin confirmed its silence', async () => {
+      taxCheck(sellerId, false);
+      await taxRecords.saveStanding(
+        market,
+        sellerId,
+        standingAfterConfirmation(
+          newStanding(revisionId as string as Id<'TaxRegistrationPeriod'>, index),
+          null,
+          clock.now(),
+        ),
+      );
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual(refused);
+    });
+
+    it('does not count a confirmation given for another business number', async () => {
+      taxCheck(sellerId, false);
+      const other = identifierIndexKeyOf(new Uint8Array(32).fill(4));
+      await taxRecords.saveStanding(
+        market,
+        sellerId,
+        standingAfterConfirmation(
+          newStanding(revisionId as string as Id<'TaxRegistrationPeriod'>, other),
+          false,
+          clock.now(),
+        ),
+      );
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual(refused);
+    });
+  });
+
   describe('the first tax period, written by the approval (ADR-0071 decision 4)', () => {
     const periodsOf = async (seller: Id<'Seller'>) =>
       (await taxProfiles.findBySellerId(market, seller))!.periods;
@@ -1113,6 +1197,32 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       // The seller file counts its own versions under the seller id.
       expect(taxEvents()[0]!.aggregateId).not.toBe(sellerId);
       expect(flags.open.size).toBe(0);
+    });
+
+    it('gives the first period the standing of the check it was approved on', async () => {
+      taxCheck(sellerId, true);
+      await approve().execute(admin(), { sellerId, revisionId });
+
+      const [period] = await periodsOf(sellerId);
+      await expect(taxRecords.standing(market, sellerId, period!.id)).resolves.toMatchObject({
+        settled: { by: 'register' },
+        difference: null,
+        lastCheck: { result: 'matches' },
+        version: 1,
+      });
+    });
+
+    it('leaves the first period not checked when the register did not say', async () => {
+      taxCheck(sellerId, null);
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toMatchObject({
+        value: { decision: 'approved' },
+      });
+      const [period] = await periodsOf(sellerId);
+      await expect(taxRecords.standing(market, sellerId, period!.id)).resolves.toMatchObject({
+        settled: null,
+        difference: null,
+        lastCheck: { result: 'not-checked' },
+      });
     });
 
     it('starts a no at the approval', async () => {

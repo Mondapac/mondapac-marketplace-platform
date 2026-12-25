@@ -2174,31 +2174,31 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           const unit = app.get<UnitOfWork>(UNIT_OF_WORK);
           const market = marketOf(code);
           const by = { kind: 'admin', accountId: ACCOUNT as Id<'Account'> } as const;
-          const record = (from: string) =>
+          // The database itself refuses to delete a period that has started, so the days are real.
+          const now = Temporal.Instant.fromEpochMilliseconds(Date.now());
+          const today = now.toZonedDateTimeISO('UTC').toPlainDate();
+          const record = (from: Temporal.PlainDate) =>
             unit.run<boolean, never>(market, async () => {
               const profile = (await repository.findBySellerId(market, sellerId))!;
               const result = profile.record({
                 periodId: uniqueIds.next<'TaxRegistrationPeriod'>(),
                 registeredForIndirectTax: true,
-                effectiveFromLocal: Temporal.PlainDate.from(from),
+                effectiveFromLocal: from,
                 zone: SELLER_ZONE,
                 by,
-                now: clock.now(),
+                now,
               });
               if (!result.ok) throw new Error(result.error.code);
               return ok(await repository.save(market, profile));
             });
-          await record('2026-01-01');
-          await record('2027-02-01');
+          await record(today.subtract({ months: 6 }));
+          await record(today.add({ months: 6 }));
           const before = await periodsOf(sellerId);
           expect(before[0]!.valid_to).toEqual(before[1]!.valid_from);
 
           const cancelled = await unit.run<boolean, never>(market, async () => {
             const profile = (await repository.findBySellerId(market, sellerId))!;
-            const result = profile.cancel(
-              before[1]!.id as Id<'TaxRegistrationPeriod'>,
-              clock.now(),
-            );
+            const result = profile.cancel(before[1]!.id as Id<'TaxRegistrationPeriod'>, now);
             expect(result.ok).toBe(true);
             return ok(await repository.save(market, profile));
           });
@@ -2491,6 +2491,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
             checkedAt: T0,
             checkedBy: seller,
             comparedFileVersion: 2,
+            tax: { registered: null, registeredFrom: null },
           });
           // A later unavailable keeps the mark and the first instant; the latest outcome is kept.
           const later = T0.add({ hours: 1 });
@@ -2523,6 +2524,7 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
             checkedAt: later.add({ hours: 2 }),
             checkedBy: seller,
             comparedFileVersion: 2,
+            tax: { registered: null, registeredFrom: null },
           });
           expect(await inUnit(code, () => repository().find(m, sellerId, index))).toEqual(answered);
           expect(await checkRows(sellerId)).toHaveLength(1);

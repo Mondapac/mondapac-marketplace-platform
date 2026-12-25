@@ -277,8 +277,8 @@ answer leaves the module; what was opened is never returned, logged or audited.
   The answer is a draft part, so an application cannot be submitted without it. Rules: `docs/design/domain/sellers.md` 11.8.
 - The first tax period is written by the approval, in the same unit, once. Its id is the revision's id.
 - An application that waited before this PR has no answer: it can be approved, writes no period and flags
-  the seller `tax-registration-missing`. No screen shows that flag yet (`FE-20261225-tax-registration-missing-flag`).
-- The reviewer sees the answer in the register card. A difference with the register is a warning only.
+  the seller `tax-registration-missing`. The GST card of the seller page shows the missing answer and an admin records it there, which clears the flag.
+- The reviewer sees the answer in the register card. A difference with the register holds the approval since tax PR 0.5 (below).
 - `promotions.gstRulingConfirmed` and `tax.invoice.enabled` are not touched. What checkout does for a seller
   that is not registered is a separate decision.
 - Deploy: the migration, then API and worker, then the panels. Between API and seller panel a seller without
@@ -333,3 +333,25 @@ answer leaves the module; what was opened is never returned, logged or audited.
   is explicitly `development` or `test`. PR 0.6b (the purge of these rows and pictures) lifts that.
 - **Panel.** `/settings/store-hours` and `/settings/store-profile` open by address for a waiting seller when the
   API answers, else they go to the setup. No menu item leads there yet: that is the waiting page (PR 3.2).
+
+## The GST card of the admin seller page (ADR-0073; tax section PR 0.5, 2026-12-25)
+
+- **Where.** Sellers > a seller > Business > GST: the periods with their source, the last ABN check, "Check ABN
+  now", "Change status", "Fix" beside a period and "Confirm with evidence". Design: domain 11.11, data 3.7.
+- **Who.** `sellers.tax-registration.view` and `.manage`, both protected: only a Platform Administrator has them.
+  An application the register disagrees with therefore waits for a Platform Administrator, also when another role reviews it.
+- **For later readers of a registration.** Ask `taxProfileOf` or the profile's `asOf`: both leave out replaced
+  periods. A query of the table itself must say `replaced_at IS NULL`.
+- **Settled.** `standingStateOf` answers `settled`, `differs` or `not-checked`. PR 0.6 (gates), 1.1 (the number of days
+  as a setting) and 1.2 (monthly job) build on it. Nothing closes at the deadline yet.
+- **The register.** Without a lookup key every answer says "Not checked". A manual register check of the reviewer does
+  not settle the GST answer.
+- **What the code covers.** The draft keeps the version of the standing and the time of the last register check. A
+  check made after it answers `conflict.stale`, so nobody confirms away an answer they did not see.
+- **Malware scanner.** Without one, no evidence can be uploaded, so nothing can be recorded, corrected or confirmed.
+  That also holds for a local pilot.
+- **Deploy.** Both migrations, then API and worker, then the admin panel. An older node cannot read a seller with a
+  corrected period: make the first correction only when every node runs this version. A register check that an older
+  node stores leaves the register's answer unknown until the next check. A roll back after a correction
+  loses the changes and their evidence.
+- **Not here.** The seller cannot answer again in their own panel (PR 4.1): they send the evidence and an admin records it.

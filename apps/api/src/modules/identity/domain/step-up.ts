@@ -65,6 +65,7 @@ export const STEP_UP_ACTION_KEYS = [
   'sellers.service-area.save',
   'sellers.service-area.switch',
   'sellers.store-terms.change',
+  'sellers.tax-registration.change',
   'settings.agents.change',
   'settings.ai-capability.resume',
   'settings.ai-evaluation.run',

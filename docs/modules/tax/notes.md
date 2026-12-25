@@ -29,3 +29,10 @@ strategies are ADR-0039, amended by ADR-0073.
   by-category strategy that leaves a category out taxes it at its own default
   (FE-20261225-tax-strategy-names-every-category).
 - The AU rates are not tax advice: they wait for the tax adviser's written answer.
+
+## A seller's registration can be recorded and corrected by an admin (tax section PR 0.5, 25 Dec 2026)
+
+- `sellers` owns it (`docs/modules/sellers/notes.md`, "The GST card"). `tax` still reads `taxProfileOf` as of an
+  instant; a corrected period is left out there, so an old instant can answer differently after a correction.
+- Orders are not recomputed. Whoever issues documents for old orders must use what is frozen on the order, or decide
+  about the difference: the change records how many paid orders lie in the changed time.

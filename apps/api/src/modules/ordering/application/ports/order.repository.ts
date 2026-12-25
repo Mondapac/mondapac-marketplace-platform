@@ -511,6 +511,13 @@ export interface OrderRepository {
     limit: number,
   ): Promise<SellerHealthRows>;
 
+  /** How many paid orders with goods of this seller were placed in the half-open spans. */
+  countPlacedIn(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
+  ): Promise<number>;
+
   /**
    * Writes the fulfilment fields of one seller order only if it still stands at `from`; `stale`
    * writes nothing (a double click or a second tab).

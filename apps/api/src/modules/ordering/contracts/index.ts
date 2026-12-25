@@ -54,6 +54,7 @@ export {
   type DeliveredSellerOrdersFailure,
   type SellerOrderHealthCount,
   type SellerOrderHealthCountsFailure,
+  type SellerOrdersPlacedInFailure,
   type OwnOpenOrder,
   type OwnOpenOrders,
   type OwnOpenOrdersFailure,

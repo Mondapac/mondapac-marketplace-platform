@@ -334,14 +334,25 @@ raises one version and carries the event `sellers.tax-registration-recorded.v1`,
 | `recorded_by_kind` | `text` | no | CHECK `seller`, `admin` (D 9: seller or admin) |
 | `recorded_by_account_id` | `uuid` | no | C4 |
 | `recorded_at` | `timestamptz(6)` | no | |
+| `replaced_at`, `replaced_by_period_id` | `timestamptz(6)`, `uuid` | yes | Both or neither: an admin corrected this period and the other one counts instead (ADR-0073 decision 2.7). Every reader of the registration leaves a replaced period out |
 
 ```sql
 -- Hand-written: no two periods of one seller overlap (ADR-0009 V2; D 2.4 rule 4).
 ALTER TABLE "sellers"."tax_registration_periods"
   ADD CONSTRAINT "tax_registration_periods_no_overlap_excl" EXCLUDE USING gist (
     "market_id" WITH =, "seller_id" WITH =,
-    tstzrange("valid_from", "valid_to", '[)') WITH &&);
+    tstzrange("valid_from", "valid_to", '[)') WITH &&) WHERE ("replaced_at" IS NULL);
 ```
+
+An admin's change of a registration (tax section PR 0.5) adds five tables, all under the seller:
+
+| Table | Holds | App role |
+|---|---|---|
+| `register_check_log` | One row per question to the register: outcome, the register's own answer (NULL = it did not say) and start date, who asked, when. Never its raw answer or the number, only the keyed index | `SELECT, INSERT` |
+| `tax_registration_standings` | Per period and business number: settled by whom and when, the first difference and its stored deadline, the last check. Another number starts over | `SELECT, INSERT, UPDATE` of the state columns |
+| `tax_registration_drafts` | The change a two-step code covers, with the profile version, the standing's version and the time of the last register check the admin saw: 30 minutes, one use, then deleted | `SELECT, INSERT, DELETE` |
+| `tax_registration_changes` | What was done: kind, periods, orders in the changed time, the reason sealed under the seller's key, the account. Never updated or deleted, for any role | `SELECT, INSERT` |
+| `tax_evidence_files` | One row per file: object key, sealed data key, hash, type, size. A row a change names is never deleted; only `purged_at` is set once, when its retention ends | `SELECT, INSERT, DELETE`, `UPDATE (change_id, purged_at)` |
 
 - Half-open ranges: a period that ends at the instant the next one starts is accepted; an overlap
   is refused (measured, 12). The equality on `market_id` and `seller_id` inside a GiST index needs
@@ -791,7 +802,7 @@ rows) and arrives with the slice that first deletes from the table.
 | `seller_admin_settings` | `SELECT, INSERT, UPDATE` | 18 | |
 | `seller_allowed_product_types` | `SELECT, INSERT, DELETE` | 14 | A code row is added or removed, never edited |
 | `seller_tax_profiles` | `SELECT, INSERT, UPDATE` | 18 | |
-| `tax_registration_periods` | `SELECT, INSERT`, `UPDATE (valid_to)` | 3 | `DELETE` is granted in slice 3 because the repository's cancellation path ships in this slice (the cancel use case comes later). V2: a period is only closed; a future period may be cancelled (3.7, Q-M13) |
+| `tax_registration_periods` | `SELECT, INSERT`, `UPDATE (valid_to, replaced_at, replaced_by_period_id)` | 3 | `DELETE` is granted in slice 3 because the repository's cancellation path ships in this slice (the cancel use case comes later). V2: a period is only closed; a future period may be cancelled (3.7, Q-M13) |
 | `store_profiles` | `SELECT, INSERT, UPDATE` | 18 | |
 | `store_profile_revisions` | `SELECT, INSERT` | 18 | Insert-only (3.8) |
 | `contact_detail_history` | `SELECT, INSERT` | 18 | V4 append-only |
@@ -836,6 +847,7 @@ Aligned with D 11.1 as revised at G2 (slices P1 and P2, 7a-read, 7a-decide, 7a-a
 | 17 | Sign-up 0.3 (D 11.8) | `sellers_tax_registration_answer` | The tax answer: two nullable columns on `seller_files`, three on `business_file_revisions`, a CHECK on each; `tax-registration-missing` in the `admin_flags` code CHECK; `draft_complete` recomputed for the open drafts; no grant change |
 | 18 | Sign-up 0.5b (D 11.9) | `sellers_submission_agreement` | What the seller agreed to: three nullable columns on `business_file_revisions` and one CHECK; no backfill (null = older than the ticks); no grant change |
 | 19 | Sign-up 2.3 (D 11.10) | `sellers_changes_requested` | `change_requests`, `change_request_marks`; `seller_files.changes_revision_id` with its FK, CHECK and partial index; the status CHECK of `business_file_revisions` replaced by one with `changes-requested`. Constraints on the two existing tables `NOT VALID`, then validated. Down turns `changes-requested` revisions into ones an admin withdrew, and loses the requests |
+| 20 | Tax section 0.5 (D 11.11) | `sellers_tax_registration_evidence`, `sellers_tax_registration_validate` | `register_check_log`, `tax_registration_standings`, `tax_registration_drafts`, `tax_registration_changes`, `tax_evidence_files`; three nullable columns on `register_checks` (the answer counts only while `register_answer_at` is the time of the check, because an older node replaces a check without them) and two on `tax_registration_periods`; the no-overlap rule counts only periods that are not replaced; triggers that keep a replaced or started period, a change and its files; the grants of 3.7. No backfill. The second migration validates the CHECKs of the two existing tables. Down loses the changes, the evidence rows and the corrected periods |
 | — | Conditional | `sellers_area_open_notice` | The two columns of 3.1, only if the owner or Hadi accepts the "area open" mail (D 10), in the slice that builds it |
 
 No migration: P1, 4b, 7a-auto, 7b, 8, 9, 13, 15, 16, 17 and 19.
@@ -1015,6 +1027,8 @@ and the purge never deletes a revision it did not see. The unit then checks "no 
 
 Then, in this order, each statement with `market_id` and `seller_id` at the top level (P 4):
 `review_checks` go with their revisions (cascade); `business_file_revisions`; `register_checks`;
+`register_check_log`; `tax_registration_drafts`; `tax_registration_standings`; unused
+`tax_evidence_files` with their objects under `sellers/tax-evidence/<seller id>/`;
 `contact_detail_history`; `admin_flags`; `identifier_claims` (normally none); `tax_registration_periods`, then
 `seller_tax_profiles`; `store_profiles.published_revision_id` set to NULL, then
 `store_profile_revisions`, then `store_profiles`; `seller_allowed_product_types` (cascade), then
@@ -1025,6 +1039,12 @@ The approved and decision pointers of `seller_files` are NULL by the selection; 
 may be set and is reset to NULL in the first statement, before the revisions go (sign-up 2.3): its FK is RESTRICT, so a purge that forgets it fails for every
 seller with an open request. The purge's PR tests a file with an open request and a note. The `identity` side (R-9) runs in `sellers`' handler of that event (D 8.4, Q-M6
 confirmed), at least once through the outbox and once through the inbox.
+
+**A seller with a row in `tax_registration_changes` is skipped** (tax section PR 0.5): an admin
+confirmed the answer of an application that was never approved, and what an admin recorded, with its
+evidence, is not deleted by any role. The selection of 10.1 leaves such files out. How long they stay
+is slice 18's decision (FE-20261225-purge-confirmed-applicants). Slice 18 grants `DELETE` on
+`register_check_log` and `tax_registration_standings`; their triggers and foreign keys allow it.
 
 One seller per unit, up to 50 sellers per run: a failure rolls back one seller only, and a run is
 bounded by `maxRunMs` (P 7). The job is safe to run twice and at once: the second runner's claim
@@ -1061,6 +1081,8 @@ Erasure either clears `approved_revision_id` in the same unit that destroys the 
 | Rate-counter rows | Hourly `sellers.purge-expired`: window started more than 48 hours ago |
 | Withdrawn, rejected, superseded and changes-requested revisions of an approved seller, with their changes requests | Kept: ADR-0009 decision 7 prunes "unpublished drafts after a configurable period", and no period is set. Open (14, O6) |
 | Store profile revisions | Kept (each was published; ADR-0009 decision 7) |
+| `register_check_log` | Kept with the file: it shows what the register answered and when. Refuses UPDATE and TRUNCATE for every role; goes with an abandoned file (10.2) |
+| `tax_evidence_files` | Unused after 24.5 hours; with a change, the Market's retention period after the period ended, then only the row stays |
 | Old `register_checks` rows of values no longer used | Kept: a sticky negative must survive for its value. Bounded by the quota |
 
 ## 11. Volume and jobs
@@ -1129,7 +1151,7 @@ cases happened to agree); plans at real volume (no data yet).
 | Q-M10 | Contact history | Slice 10 (1, 3.10, 9.1) |
 | Q-M11 | Plaintext limits | D 14.3 and Hassan: store name 100, business name 200, phone 32, contact email 254, address field 120, description 5,000, policy 10,000, meta 120/255/320, social URL 512. They fix the CHECKs of 3.1 and, with O2, the ciphertext bounds |
 | Q-M12 | Type codes | Format from `catalog`'s G2; empty set refused (`types.empty`) (3.9, 6) |
-| Q-M13 | Tax period corrections | No correction of a started period; a future period may be cancelled by `DELETE` (3.7, 8) |
+| Q-M13 | Tax period corrections | *Changed by ADR-0073 decision 2.7:* an admin corrects a started period by a new row; the old one stays, marked replaced. A future period may be cancelled by `DELETE` (3.7, 8) |
 | Q-M14 | `version` on slugs and claims; slug surrogate id | Confirmed |
 | Q-M15 | `author_account_id` NOT NULL | Confirmed |
 | Q-M16 | Migration count | Superseded by the G2 slice list (9.1) and Q-M24 |
