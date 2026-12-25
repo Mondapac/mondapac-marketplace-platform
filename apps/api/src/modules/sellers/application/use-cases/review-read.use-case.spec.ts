@@ -181,6 +181,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
           serviceAreaCode: 'area-1',
           addressTimezone: 'Australia/Brisbane',
           identifierIndex: index,
+          taxRegistration: null,
         },
         contentHash: sealed.value.contentHash,
         register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
@@ -343,7 +344,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
       expect(shown).not.toContain(secret);
     }
     // Allow-list: exactly these keys leave a masked revision, and every content value is masked
-    // except the public store name and the tax flag.
+    // except the public store name, the tax flag and the tax answer.
     expect(Object.keys(masked.value.current).sort()).toEqual(
       [
         'id',
@@ -358,6 +359,7 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
         'registerAtSubmission',
         'storeNameClaimWords',
         'content',
+        'taxRegistration',
       ].sort(),
     );
     expect(masked.value.current.content.phone).toBe('••••000');

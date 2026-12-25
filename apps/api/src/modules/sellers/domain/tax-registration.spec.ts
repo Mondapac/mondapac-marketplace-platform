@@ -182,7 +182,9 @@ describe.each(FIXTURES)('SellerTaxProfile in $marketId (zone $zone)', ({ marketI
       ['sellers.tax-registration-recorded.v1', 'seller-tax-profile', 2],
       ['sellers.tax-registration-recorded.v1', 'seller-tax-profile', 3],
     ]);
-    expect(events[0]!.aggregateId).toBe(SELLER);
+    // Its own aggregate id, the same for every change: the seller file counts versions under SELLER.
+    expect(events[0]!.aggregateId).not.toBe(SELLER);
+    expect(events[1]!.aggregateId).toBe(events[0]!.aggregateId);
     expect(events[0]!.payload).toEqual({ sellerId: SELLER });
   });
 

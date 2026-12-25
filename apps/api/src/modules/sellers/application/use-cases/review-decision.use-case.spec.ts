@@ -11,6 +11,7 @@ import {
 import {
   FixedRegisterLookupPolicy,
   InMemoryRegisterChecks,
+  InMemoryTaxProfiles,
 } from '../../../../../test/support/sellers-register-fakes';
 import {
   FakeAccess,
@@ -22,6 +23,7 @@ import {
   InMemoryReviewChecks,
   InMemoryRevisions,
   InMemorySlugs,
+  RecordingOutbox,
   TransactionalUnitOfWork,
 } from '../../../../../test/support/sellers-submit-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
@@ -31,6 +33,7 @@ import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { newPendingRevision, type BusinessFileContent } from '../../domain/business-file-revision';
+import type { SubmittedTaxAnswer } from '../../domain/tax-answer';
 import { identifierIndexKeyOf } from '../../domain/business-identifier';
 import { registerCheckAfter } from '../../domain/register-check';
 import { SellerFile } from '../../domain/seller-file';
@@ -126,6 +129,12 @@ class FakeActivities {
 }
 
 const START = Temporal.Instant.from('2026-10-10T10:00:00Z');
+/** The seller's answer in the submission: registered since July 2024 (ADR-0071 decision 4). */
+const REGISTERED: SubmittedTaxAnswer = {
+  registered: true,
+  effectiveFrom: Temporal.PlainDate.from('2024-07-01'),
+  zone: 'Australia/Brisbane',
+};
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const admitAll: AuthorisationCheck = { check: () => Promise.resolve({ allowed: true }) };
 const REASON = 'The licence number does not match';
@@ -168,6 +177,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   let revisions: InMemoryRevisions;
   let claims: InMemoryClaims;
   let flags: InMemoryFlags;
+  let taxProfiles: InMemoryTaxProfiles;
+  let outbox: RecordingOutbox;
   let slugs: InMemorySlugs;
   let reviewChecks: InMemoryReviewChecks;
   let registerChecks: InMemoryRegisterChecks;
@@ -220,7 +231,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
   });
 
   /** A seller with a submitted onboarding revision N (pending) and a held, unpublished slug. */
-  async function submittedSeller(): Promise<{
+  async function submittedSeller(taxRegistration: SubmittedTaxAnswer | null = REGISTERED): Promise<{
     sellerId: Id<'Seller'>;
     revisionId: Id<'BusinessFileRevision'>;
   }> {
@@ -254,6 +265,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         serviceAreaCode: 'area-1',
         addressTimezone: 'Australia/Brisbane',
         identifierIndex: index,
+        taxRegistration,
       },
       contentHash: sealed.value.contentHash,
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
@@ -263,6 +275,7 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     await revisions.add(market, revision, sealed.value);
     await slugs.hold(market, { sellerId: seller, slug: `shop-${seller.slice(-6)}` as ShopSlug });
     access.set(seller, 'pending');
+    taxProfiles.addEmpty(market, seller);
     activities.held.set(seller, {
       mainActivityId: 'activity-main' as StoredActivityAssignment['mainActivityId'],
       extraActivityIds: [],
@@ -299,6 +312,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
     revisions = new InMemoryRevisions();
     claims = new InMemoryClaims();
     flags = new InMemoryFlags();
+    taxProfiles = new InMemoryTaxProfiles();
+    outbox = new RecordingOutbox();
     slugs = new InMemorySlugs();
     reviewChecks = new InMemoryReviewChecks();
     registerChecks = new InMemoryRegisterChecks();
@@ -318,6 +333,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         claims,
         flags,
         slugs,
+        taxProfiles,
+        outbox,
         reviewChecks,
         activities,
       ]),
@@ -354,6 +371,8 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
       claims,
       flags,
       slugs,
+      taxProfiles,
+      outbox,
       ids,
       clock,
     };
@@ -1062,6 +1081,125 @@ describe.each(['AU', 'ZZ'] as const)('the reviewer decision in Market %s', (code
         value: { settled: 1 },
       });
       expect(await statusOf(sellerId, revisionId)).toBe('approved');
+    });
+  });
+
+  describe('the first tax period, written by the approval (ADR-0071 decision 4)', () => {
+    const periodsOf = async (seller: Id<'Seller'>) =>
+      (await taxProfiles.findBySellerId(market, seller))!.periods;
+    const taxEvents = () =>
+      outbox.events.filter((event) => event.type === 'sellers.tax-registration-recorded.v1');
+
+    it('starts a yes at its date in the zone of the revision, recorded by its author', async () => {
+      activeCheck(sellerId);
+      await approve().execute(admin(), { sellerId, revisionId });
+
+      const revision = (await revisions.findById(market, sellerId, revisionId))!;
+      const periods = await periodsOf(sellerId);
+      expect(periods).toHaveLength(1);
+      expect(periods[0]).toMatchObject({
+        id: revisionId,
+        registeredForIndirectTax: true,
+        effectiveZone: 'Australia/Brisbane',
+        validTo: null,
+        recordedBy: { kind: 'seller', accountId: revision.authorAccountId },
+      });
+      expect(periods[0]!.effectiveFromLocal.toString()).toBe('2024-07-01');
+      expect(periods[0]!.validFrom.toString()).toBe('2024-06-30T14:00:00Z');
+      expect(periods[0]!.recordedAt.equals(clock.now())).toBe(true);
+      expect(taxEvents()).toHaveLength(1);
+      expect(flags.open.size).toBe(0);
+    });
+
+    it('starts a no at the approval', async () => {
+      const no = await submittedSeller({
+        registered: false,
+        effectiveFrom: null,
+        zone: 'Australia/Brisbane',
+      });
+      activeCheck(no.sellerId);
+      await approve().execute(admin(), no);
+
+      const periods = await periodsOf(no.sellerId);
+      expect(periods).toHaveLength(1);
+      expect(periods[0]).toMatchObject({ registeredForIndirectTax: false, validTo: null });
+      expect(periods[0]!.validFrom.equals(clock.now())).toBe(true);
+    });
+
+    it('writes one period when the event handler settles the same approval again', async () => {
+      activeCheck(sellerId);
+      await approve().execute(admin(), { sellerId, revisionId });
+      await expect(
+        closeDecision().execute(system(), {
+          delivery: delivery(),
+          outcome: 'approved',
+          sellerId,
+          decisionId: decider.recorded[0]!.decisionId,
+          basisId: revisionId,
+        }),
+      ).resolves.toMatchObject({ ok: true });
+      expect(await periodsOf(sellerId)).toHaveLength(1);
+      expect(taxEvents()).toHaveLength(1);
+    });
+
+    it('approves an application older than the question, writes no period and flags the seller', async () => {
+      const old = await submittedSeller(null);
+      activeCheck(old.sellerId);
+      await expect(approve().execute(admin(), old)).resolves.toMatchObject({
+        value: { decision: 'approved' },
+      });
+      expect(await statusOf(old.sellerId, old.revisionId)).toBe('approved');
+      expect(await periodsOf(old.sellerId)).toEqual([]);
+      expect([...flags.open]).toEqual([
+        `${market.marketId}|${old.sellerId}|tax-registration-missing`,
+      ]);
+      expect(outbox.events).toEqual([]);
+    });
+
+    it('keeps the period a seller already has', async () => {
+      const profile = (await taxProfiles.findBySellerId(market, sellerId))!;
+      profile.record({
+        periodId: ids.next<'TaxRegistrationPeriod'>(),
+        registeredForIndirectTax: false,
+        effectiveFromLocal: null,
+        zone: 'Australia/Brisbane',
+        by: { kind: 'admin', accountId: ids.next<'Account'>() },
+        now: START,
+      });
+      await taxProfiles.save(market, profile);
+      activeCheck(sellerId);
+      await approve().execute(admin(), { sellerId, revisionId });
+
+      const periods = await periodsOf(sellerId);
+      expect(periods).toHaveLength(1);
+      expect(periods[0]!.id).not.toBe(revisionId);
+      expect(flags.open.size).toBe(0);
+    });
+
+    it('is never half done: a lost race on the profile rolls the approval back, and the job retries', async () => {
+      activeCheck(sellerId);
+      const save = taxProfiles.save.bind(taxProfiles);
+      taxProfiles.save = () => Promise.resolve(false);
+      await expect(approve().execute(admin(), { sellerId, revisionId })).resolves.toEqual({
+        ok: true,
+        value: { decision: 'in-progress', revisionId },
+      });
+      expect(await statusOf(sellerId, revisionId)).toBe('pending');
+      expect(stateOf(sellerId).hasApprovedRevision).toBe(false);
+      expect(await periodsOf(sellerId)).toEqual([]);
+
+      taxProfiles.save = save;
+      clock.set(clock.now().add({ minutes: 6 }));
+      await reconcile().execute(system(), {});
+      expect(await statusOf(sellerId, revisionId)).toBe('approved');
+      expect(await periodsOf(sellerId)).toHaveLength(1);
+    });
+
+    it('writes nothing for a rejection', async () => {
+      await reject().execute(admin(), { sellerId, revisionId, reason: 'No such business.' });
+      expect(await statusOf(sellerId, revisionId)).toBe('rejected');
+      expect(await periodsOf(sellerId)).toEqual([]);
+      expect(flags.open.size).toBe(0);
     });
   });
 

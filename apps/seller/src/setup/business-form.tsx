@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card, FormActionBar, TextField } from '@mondapac/ui';
+import { Button, Card, FormActionBar, RadioGroup, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
@@ -12,6 +12,22 @@ import { ProblemBanner } from './problem-banner.tsx';
 import { useStepSave } from './use-step-save.ts';
 import { useWithdrawGuard } from './use-withdraw-guard.tsx';
 
+/** What the tax question holds: the chosen option ('' for none) and the typed date. */
+interface TaxValues {
+  readonly answer: '' | 'yes' | 'no';
+  readonly effectiveFrom: string;
+}
+
+const taxValuesOf = (saved: MyFile['taxRegistration']): TaxValues => ({
+  answer: saved === null ? '' : saved.registered ? 'yes' : 'no',
+  effectiveFrom: saved?.effectiveFrom ?? '',
+});
+
+/**
+ * S2: the shop's details and the GST question. One Save sends the details and then the answer, which
+ * has its own route and carries the version the first save answered. An answer that was not changed is
+ * not sent again; without one the checklist and the review page say that it is missing.
+ */
 export function BusinessForm({
   file,
   csrfToken,
@@ -33,11 +49,13 @@ export function BusinessForm({
     contactEmail: file.general.contactEmail ?? '',
   });
   const [initial] = useState(values);
+  // A panel newer than its API reads a file without the answer.
+  const [tax, setTax] = useState(() => taxValuesOf(file.taxRegistration ?? null));
+  const [initialTax] = useState(tax);
   const { pending, problem, save, focusKeys } = useStepSave(csrfToken);
   const guard = useWithdrawGuard(file.status === 'awaiting-review');
-  const fieldKey = (name: keyof typeof values) => problem?.fields[name];
-  const fieldError = (name: keyof typeof values) => {
-    const key = fieldKey(name);
+  const fieldError = (name: keyof typeof values | 'effectiveFrom') => {
+    const key = problem?.fields[name];
     return key === undefined ? undefined : t(key);
   };
   useFocusFirstInvalid(formRef, focusKeys);
@@ -50,12 +68,24 @@ export function BusinessForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    void guard.run(JSON.stringify(values) !== JSON.stringify(initial), persist);
+    const changed = JSON.stringify([values, tax]) !== JSON.stringify([initial, initialTax]);
+    void guard.run(changed, persist);
   }
 
   async function persist() {
     const result = await save<DraftSaved>('sellers/my-file/general', values);
-    if (result?.ok) {
+    if (!result?.ok) return;
+    const answered =
+      JSON.stringify(tax) === JSON.stringify(initialTax) ||
+      (
+        await save<DraftSaved>('sellers/my-file/tax-registration', {
+          registered: tax.answer === 'yes',
+          effectiveFrom:
+            tax.answer === 'yes' && tax.effectiveFrom !== '' ? tax.effectiveFrom : null,
+          expectedVersion: result.body.version,
+        })
+      )?.ok === true;
+    if (answered) {
       router.push(nextHref('business'));
       router.refresh();
     }
@@ -121,6 +151,35 @@ export function BusinessForm({
             {signInEmail}
           </span>
         </div>
+      </Card>
+      <Card title={t('sellers.business.tax.title')}>
+        <RadioGroup
+          name="taxRegistered"
+          legend={t('sellers.business.tax.question')}
+          value={tax.answer}
+          options={[
+            { value: 'yes', label: t('sellers.business.tax.yes') },
+            { value: 'no', label: t('sellers.business.tax.no') },
+          ]}
+          onChange={(answer) =>
+            setTax((current) => ({ ...current, answer: answer === 'yes' ? 'yes' : 'no' }))
+          }
+          note={t('sellers.business.tax.note')}
+        />
+        {tax.answer === 'yes' ? (
+          <TextField
+            name="effectiveFrom"
+            type="date"
+            label={t('sellers.business.tax.effective-from')}
+            help={t('sellers.business.tax.effective-from-help')}
+            error={fieldError('effectiveFrom')}
+            value={tax.effectiveFrom}
+            onChange={(event) => {
+              const effectiveFrom = event.target.value;
+              setTax((current) => ({ ...current, effectiveFrom }));
+            }}
+          />
+        ) : null}
       </Card>
       <FormActionBar>
         <ButtonLink href={SETUP_ROOT} variant="secondary">

@@ -5,6 +5,7 @@ export type MissingPart =
   | 'storeName'
   | 'businessName'
   | 'phone'
+  | 'taxRegistration'
   | 'activity'
   | 'address'
   | 'timezone'
@@ -47,6 +48,12 @@ export interface MyFile {
     readonly phone: string | null;
     readonly contactEmail: string | null;
   };
+  /** The GST answer; null while it is not given. */
+  readonly taxRegistration: {
+    readonly registered: boolean;
+    /** `YYYY-MM-DD`; null for a no. */
+    readonly effectiveFrom: string | null;
+  } | null;
   readonly address: Readonly<Record<string, string>> | null;
   readonly registeredAddress: Readonly<Record<string, string>> | null;
   readonly serviceArea: { readonly code: string; readonly sellerOnboardingEnabled: boolean } | null;

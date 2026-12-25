@@ -26,6 +26,7 @@ import { MyFileSaveAddress } from '../../src/modules/sellers/application/use-cas
 import { MyFileSaveGeneral } from '../../src/modules/sellers/application/use-cases/my-file-save-general.use-case';
 import { MyFileSaveIdentifier } from '../../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from '../../src/modules/sellers/application/use-cases/my-file-save-tax-registration.use-case';
 import { MyFileSubmit } from '../../src/modules/sellers/application/use-cases/my-file-submit.use-case';
 import { ReviewApprove } from '../../src/modules/sellers/application/use-cases/review-approve.use-case';
 import { ReviewRecordManualCheck } from '../../src/modules/sellers/application/use-cases/review-record-manual-check.use-case';
@@ -357,6 +358,16 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
     ]) {
       expect(step.ok).toBe(true);
     }
+    const { rows: files } = await sql.query<{ version: number }>(
+      'SELECT version FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2',
+      [code, sellerId],
+    );
+    const answered = await app.get(MyFileSaveTaxRegistration).execute(context, {
+      registered: false,
+      effectiveFrom: null,
+      expectedVersion: files[0]!.version,
+    });
+    expect(answered.ok).toBe(true);
     expect((await app.get(MyFileSubmit).execute(context, { origin: ORIGIN })).ok).toBe(true);
     const { rows: revisions } = await sql.query<{ id: string }>(
       'SELECT id FROM sellers.business_file_revisions WHERE market_id = $1 AND seller_id = $2',

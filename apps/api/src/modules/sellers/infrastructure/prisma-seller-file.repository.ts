@@ -17,6 +17,8 @@ import {
 } from '../domain/seller-file';
 import type { ShopSlug } from '../domain/shop-slug';
 import type { StoreName } from '../domain/store-name';
+import { fromLocalDate, toLocalDate } from './local-date';
+import type { TaxAnswer } from '../domain/tax-answer';
 import { TIMEZONE_SOURCES, type TimezoneSource, type ZoneState } from '../domain/zone';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -51,6 +53,8 @@ const FILE_COLUMNS = {
   identifierScheme: true,
   identifierCiphertext: true,
   identifierIndex: true,
+  registeredForIndirectTax: true,
+  taxEffectiveFromLocal: true,
   approvedRevisionId: true,
   decisionIntent: true,
   decisionAttemptId: true,
@@ -106,6 +110,16 @@ function identifierOf(row: {
     sealed: sealed<'identifier'>(identifierCiphertext)!,
     index: identifierIndexKeyOf(new Uint8Array(identifierIndex)),
   };
+}
+
+function taxAnswerOf(row: {
+  readonly registeredForIndirectTax: boolean | null;
+  readonly taxEffectiveFromLocal: Date | null;
+}): TaxAnswer | null {
+  const { registeredForIndirectTax: registered, taxEffectiveFromLocal: from } = row;
+  // The CHECK `seller_files_tax_answer_check` keeps the date to a yes.
+  if (registered === null) return null;
+  return { registered, effectiveFrom: from === null ? null : toLocalDate(from) };
 }
 
 function intentOf(row: {
@@ -262,6 +276,7 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
         slug: row.draftSlug as ShopSlug | null,
         identifier: identifierOf(row),
         activityRequested: row.activityRequest !== null,
+        taxRegistration: taxAnswerOf(row),
       },
     });
   }
@@ -302,6 +317,11 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
         identifierScheme: draft.identifier?.scheme ?? null,
         identifierCiphertext: draft.identifier?.sealed ?? null,
         identifierIndex: draft.identifier === null ? null : Buffer.from(draft.identifier.index),
+        registeredForIndirectTax: draft.taxRegistration?.registered ?? null,
+        taxEffectiveFromLocal:
+          draft.taxRegistration?.effectiveFrom == null
+            ? null
+            : fromLocalDate(draft.taxRegistration.effectiveFrom),
         draftComplete: state.draftComplete,
         lastChangedAt: toDate(state.lastChangedAt),
         version: state.version,

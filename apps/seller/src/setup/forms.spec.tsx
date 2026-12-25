@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,6 +39,7 @@ const emptyFile: MyFile = {
   timezone: null,
   slug: null,
   identifier: null,
+  taxRegistration: null,
   registerResult: null,
   zoneOptions: [],
 };
@@ -88,6 +89,82 @@ describe('BusinessForm', () => {
     await waitFor(() =>
       expect(router.push).toHaveBeenCalledWith('/account-setup/business-activity'),
     );
+  });
+});
+
+describe('BusinessForm: the GST question', () => {
+  const show = (file: MyFile = emptyFile) =>
+    render(
+      wrap(<BusinessForm file={file} csrfToken="t" signInEmail="a@b.co" phoneMaxLength={20} />),
+    );
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+  const DATE = 'Date your GST registration started';
+
+  it('has no answer chosen at first, and saves the details alone without one', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { version: 2 } });
+    show();
+    const group = screen.getByRole('group', { name: 'Are you registered for GST?' });
+    const options = within(group).getAllByRole<HTMLInputElement>('radio');
+    expect(options.map((option) => option.checked)).toEqual([false, false]);
+    expect(screen.queryByLabelText(DATE)).toBeNull();
+    save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(call.mock.calls.map(([, path]) => path)).toEqual(['sellers/my-file/general']);
+  });
+
+  it('sends the answer after the details, over the version they answered', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { version: 7 } });
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
+    fireEvent.change(screen.getByLabelText(DATE), { target: { value: '2024-07-01' } });
+    save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(call.mock.calls.map(([, path]) => path)).toEqual([
+      'sellers/my-file/general',
+      'sellers/my-file/tax-registration',
+    ]);
+    expect(call).toHaveBeenLastCalledWith(
+      'PUT',
+      'sellers/my-file/tax-registration',
+      { registered: true, effectiveFrom: '2024-07-01', expectedVersion: 7 },
+      't',
+    );
+  });
+
+  it('sends no date with a no, also when one was typed first', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: { version: 7 } });
+    show({
+      ...emptyFile,
+      taxRegistration: { registered: true, effectiveFrom: '2024-07-01' },
+    });
+    expect(screen.getByLabelText<HTMLInputElement>(DATE).value).toBe('2024-07-01');
+    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+    expect(screen.queryByLabelText(DATE)).toBeNull();
+    save();
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    expect(call.mock.calls.at(-1)![2]).toEqual({
+      registered: false,
+      effectiveFrom: null,
+      expectedVersion: 7,
+    });
+  });
+
+  it('shows a date in the future on the date field and stays on the page', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 2 } });
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'effectiveFrom', code: 'future' }] },
+      },
+    } as never);
+    show();
+    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
+    fireEvent.change(screen.getByLabelText(DATE), { target: { value: '2099-07-01' } });
+    save();
+    expect(await screen.findByText("This date can't be in the future.")).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
   });
 });
 

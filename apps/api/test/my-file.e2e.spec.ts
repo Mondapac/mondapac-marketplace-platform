@@ -12,6 +12,7 @@ import { MyFileRead } from '../src/modules/sellers/application/use-cases/my-file
 import { MyFileSaveAddress } from '../src/modules/sellers/application/use-cases/my-file-save-address.use-case';
 import { MyFileSaveIdentifier } from '../src/modules/sellers/application/use-cases/my-file-save-identifier.use-case';
 import { MyFileSaveSlug } from '../src/modules/sellers/application/use-cases/my-file-save-slug.use-case';
+import { MyFileSaveTaxRegistration } from '../src/modules/sellers/application/use-cases/my-file-save-tax-registration.use-case';
 import { ReviewRegisterCheckRead } from '../src/modules/sellers/application/use-cases/review-register-check-read.use-case';
 import { MyFileValidateIdentifier } from '../src/modules/sellers/application/use-cases/my-file-validate-identifier.use-case';
 import { MyFileSaveGeneral } from '../src/modules/sellers/application/use-cases/my-file-save-general.use-case';
@@ -60,6 +61,9 @@ const cookieOf = (setCookie: unknown): string => {
 const detailsOf = (response: { body: unknown }): unknown =>
   (response.body as { details?: unknown }).details;
 
+/** A no to the tax question, over the first version of the file. */
+const TAX_NO = { registered: false, effectiveFrom: null, expectedVersion: 1 };
+
 const SAVED = {
   version: 2,
   draftComplete: false,
@@ -76,6 +80,7 @@ describe('the seller draft over HTTP (integration)', () => {
     address: new Stub(),
     slug: new Stub(),
     saveSlug: new Stub(),
+    saveTax: new Stub(),
     saveIdentifier: new Stub(),
     validateIdentifier: new Stub(),
     descriptors: new Stub(),
@@ -102,6 +107,8 @@ describe('the seller draft over HTTP (integration)', () => {
               .useValue(stubs.address)
               .overrideProvider(MyFileSaveSlug)
               .useValue(stubs.saveSlug)
+              .overrideProvider(MyFileSaveTaxRegistration)
+              .useValue(stubs.saveTax)
               .overrideProvider(MyFileCheckSlug)
               .useValue(stubs.slug)
               .overrideProvider(MyFileSaveIdentifier)
@@ -249,6 +256,7 @@ describe('the seller draft over HTTP (integration)', () => {
         ['put', '/sellers/my-file/general', { phone: '0400' }],
         ['put', '/sellers/my-file/address', { address: { line1: 'x' } }],
         ['put', '/sellers/my-file/slug', { slug: 'a-shop' }],
+        ['put', '/sellers/my-file/tax-registration', TAX_NO],
         ['post', '/sellers/my-file/slug-check', { slug: 'a-shop' }],
         ['put', '/sellers/my-file/identifier', { identifier: '1' }],
         ['post', '/sellers/my-file/identifier-check', { identifier: '1' }],
@@ -304,6 +312,10 @@ describe('the seller draft over HTTP (integration)', () => {
         value: {
           version: 1,
           general: { phone: '0400' },
+          taxRegistration: {
+            registered: true,
+            effectiveFrom: Temporal.PlainDate.from('2024-07-01'),
+          },
           status: 'awaiting-review',
           submission: { revisionNo: 2, submittedAt: at },
           latestWithdrawal: { cause: 'edited', byKind: 'seller', at },
@@ -318,6 +330,8 @@ describe('the seller draft over HTTP (integration)', () => {
       expect(response.body).toEqual({
         version: 1,
         general: { phone: '0400' },
+        // A calendar day, never an instant.
+        taxRegistration: { registered: true, effectiveFrom: '2024-07-01' },
         status: 'awaiting-review',
         submission: { revisionNo: 2, submittedAt: '2026-10-08T10:00:00Z' },
         latestWithdrawal: { cause: 'edited', byKind: 'seller', at: '2026-10-08T10:00:00Z' },
@@ -337,6 +351,38 @@ describe('the seller draft over HTTP (integration)', () => {
 
       expect(response.status).toBe(200);
       expect(response.body).toEqual({ phone: { maxLength: 32 } });
+    });
+
+    it('saves the tax answer: the date as sent, no-store, and refuses a body of another shape', async () => {
+      await boot(true);
+      const session = await signedIn(code);
+      stubs.saveTax.next = { ok: true, value: SAVED };
+      const send = (body: object) =>
+        http().put('/sellers/my-file/tax-registration').set(session.headers).send(body);
+      const yes = { registered: true, effectiveFrom: '2024-07-01', expectedVersion: 1 };
+
+      const saved = await send(yes);
+
+      expect(saved.status).toBe(200);
+      expect(saved.headers['cache-control']).toBe('no-store');
+      expect(saved.body).toEqual(SAVED);
+      expect(stubs.saveTax.calls.map((call) => call.input)).toEqual([yes]);
+      expect((await send(TAX_NO)).status).toBe(200);
+      for (const body of [
+        {},
+        { ...yes, registered: 'yes' },
+        { ...yes, effectiveFrom: 20240701 },
+        { ...yes, expectedVersion: 0 },
+        { ...yes, expectedVersion: '1' },
+        { registered: true, effectiveFrom: '2024-07-01' },
+        { ...yes, sellerId: 'x' },
+      ]) {
+        expect([body, (await send(body)).status]).toEqual([body, 400]);
+      }
+      expect(stubs.saveTax.calls).toHaveLength(2);
+
+      stubs.saveTax.next = { ok: false, error: { code: 'conflict.stale' } };
+      expect((await send(yes)).status).toBe(409);
     });
 
     it('saves the General group: forwards only the named fields, no-store, CSRF required', async () => {
@@ -605,6 +651,7 @@ describe('the seller draft over HTTP (integration)', () => {
       ['put', '/sellers/my-file/general', { phone: '0400' }],
       ['put', '/sellers/my-file/address', { address: { line1: 'x' } }],
       ['put', '/sellers/my-file/slug', { slug: 'a-shop' }],
+      ['put', '/sellers/my-file/tax-registration', TAX_NO],
       ['post', '/sellers/my-file/slug-check', { slug: 'a-shop' }],
       ['put', '/sellers/my-file/identifier', { identifier: '1' }],
       ['post', '/sellers/my-file/identifier-check', { identifier: '1' }],

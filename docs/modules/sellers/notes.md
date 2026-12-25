@@ -239,3 +239,19 @@ Nothing is decrypted and the index does not leave the module. Revisions that wer
 `sameOwner` (use case `sellers.same-owner`, rule `system`; PR 3.6) opens the approved revisions of both shops
 and compares the phone, the contact email and the addresses, loosely: a match only makes an admin look. The
 answer leaves the module; what was opened is never returned, logged or audited.
+
+## The GST question in the application (seller sign-up PR 0.3, ADR-0071 decision 4, 2026-12-25)
+
+- The business step asks "Are you registered for GST?". One Save sends the shop's details and then, when
+  it changed, the answer (`PUT /sellers/my-file/tax-registration`, with the version the first save answered).
+  The answer is a draft part, so an application cannot be submitted without it. Rules: `docs/design/domain/sellers.md` 11.8.
+- The first tax period is written by the approval, in the same unit, once. Its id is the revision's id.
+- An application that waited before this PR has no answer: it can be approved, writes no period and flags
+  the seller `tax-registration-missing`. No screen shows that flag yet (`FE-20261225-tax-registration-missing-flag`).
+- The reviewer sees the answer in the register card. A difference with the register is a warning only.
+- `promotions.gstRulingConfirmed` and `tax.invoice.enabled` are not touched. What checkout does for a seller
+  that is not registered is a separate decision.
+- Deploy: the migration, then API and worker, then the panels. Between API and seller panel a seller without
+  an answer cannot submit, so keep that gap short.
+- The data loaders answer the question before they submit (`answerTaxRegistration`); a seller of a data set can
+  carry `taxRegisteredFrom` (`YYYY-MM-DD`), otherwise it is not registered.

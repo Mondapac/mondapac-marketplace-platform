@@ -116,6 +116,11 @@ model SellersSellerFile {
   /// Slice 3. Personal (pseudonymous), S5: IdentifierIndex.of(market, scheme, normalised), 32
   /// bytes. The partial index (market_id, identifier_index) WHERE NOT NULL is hand-written.
   identifierIndex                Bytes?                                @map("identifier_index")
+  /// ADR-0071 decision 4. Clear. The seller's answer to the indirect-tax question; NULL while it is
+  /// not answered. Never a tax period: the approval writes that from the revision.
+  registeredForIndirectTax       Boolean?                              @map("registered_for_indirect_tax")
+  /// ADR-0071. The local date the registration started; set exactly for a yes (CHECK).
+  taxEffectiveFromLocal          DateTime?                             @map("tax_effective_from_local") @db.Date
   /// Slice 5. The V1 pointer to the live approved revision of this seller (ADR-0009 decision 2),
   /// NULL until a revision is approved (moved by slice 7a-decide only). The composite foreign key
   /// below names (market, seller, revision), so the pointer can only name a revision of this
@@ -506,6 +511,12 @@ model SellersBusinessFileRevision {
   /// Clear postcode of the operating address at submission (CHECK), the real-time carrier's
   /// quote pickup (SHP-02/03); NULL for a revision written before it existed. Never updated.
   operatingPostcode    String?                  @map("operating_postcode")
+  /// ADR-0071 decision 4. Clear copy of the draft's answer, its date and the zone the date is read
+  /// in, so the approval writes the first tax period without opening the content. All NULL in a
+  /// revision older than the question (CHECK). Never updated.
+  registeredForIndirectTax Boolean?             @map("registered_for_indirect_tax")
+  taxEffectiveFromLocal DateTime?               @map("tax_effective_from_local") @db.Date
+  taxEffectiveZone     String?                  @map("tax_effective_zone")
   /// Clear IANA zone derived from the operating address only, copied at submit; NULL for a
   /// backfill revision (fail closed for the claim path).
   addressTimezone      String?                  @map("address_timezone")
@@ -602,7 +613,8 @@ model SellersAdminFlag {
   marketId           String            @map("market_id") @db.VarChar(8)
   tenantId           String            @map("tenant_id")
   sellerId           String            @map("seller_id") @db.Uuid
-  /// identifier-claim-conflict (CHECK; `register-recheck` joins with slice 11).
+  /// identifier-claim-conflict | tax-registration-missing (CHECK; `register-recheck` joins with
+  /// slice 11).
   code               String
   raisedAt           DateTime          @map("raised_at") @db.Timestamptz(6)
   clearedAt          DateTime?         @map("cleared_at") @db.Timestamptz(6)

@@ -195,6 +195,43 @@ export function parseIdentifierSaveBody(
   return problems.length > 0 ? problems : identifier === undefined ? {} : { identifier };
 }
 
+export const TAX_REGISTRATION_FIELDS = ['registered', 'effectiveFrom', 'expectedVersion'] as const;
+
+export interface TaxRegistrationBody {
+  readonly registered: boolean;
+  readonly effectiveFrom: string | null;
+  readonly expectedVersion: number;
+}
+
+/** The body of `PUT my-file/tax-registration`: the answer, its date and the version read. */
+export function parseTaxRegistrationBody(
+  body: unknown,
+): TaxRegistrationBody | readonly FieldProblem[] {
+  if (!isRecord(body)) return [{ path: '', code: 'type' }];
+  const problems = unknownFields(body, TAX_REGISTRATION_FIELDS);
+  const registered = valueOf(body, 'registered');
+  if (registered === undefined) problems.push({ path: 'registered', code: 'required' });
+  else if (typeof registered !== 'boolean') problems.push({ path: 'registered', code: 'type' });
+  const effectiveFrom = valueOf(body, 'effectiveFrom') ?? null;
+  if (effectiveFrom !== null) {
+    if (typeof effectiveFrom !== 'string') problems.push({ path: 'effectiveFrom', code: 'type' });
+    else if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) {
+      problems.push({ path: 'effectiveFrom', code: 'format' });
+    }
+  }
+  const expectedVersion = valueOf(body, 'expectedVersion');
+  if (expectedVersion === undefined) problems.push({ path: 'expectedVersion', code: 'required' });
+  else if (!Number.isSafeInteger(expectedVersion) || (expectedVersion as number) < 1) {
+    problems.push({ path: 'expectedVersion', code: 'type' });
+  }
+  if (problems.length > 0) return problems;
+  return {
+    registered: registered as boolean,
+    effectiveFrom: effectiveFrom as string | null,
+    expectedVersion: expectedVersion as number,
+  };
+}
+
 /** The body of `POST my-file/identifier-check`: the number to check, nothing else. */
 export function parseIdentifierCheckBody(
   body: unknown,

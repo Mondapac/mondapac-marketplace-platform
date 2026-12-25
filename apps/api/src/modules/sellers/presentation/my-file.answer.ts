@@ -46,6 +46,7 @@ export const MY_FILE_STATUS = {
   'seller-access.reason-required': 400,
   'review.no-revision': 409,
   'address.outside-service-area': 409,
+  'tax.effective-from-future': 409,
   'seller-access.wrong-state': 409,
   'seller-access.reapply-limit': 409,
   'identifier.not-matched': 409,

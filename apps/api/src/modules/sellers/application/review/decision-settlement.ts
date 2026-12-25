@@ -1,12 +1,21 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
-import { decidedByIdentity } from '../../domain/business-file-revision';
+import type {
+  CallContext,
+  Clock,
+  Id,
+  IdGenerator,
+  Result,
+  Temporal,
+} from '@mondapac/shared-kernel';
+import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
+import { decidedByIdentity, type BusinessFileRevision } from '../../domain/business-file-revision';
 import type { AdminFlagRepository } from '../ports/admin-flag.repository';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { IdentifierClaimRepository } from '../ports/identifier-claim.repository';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import type { ShopSlugRepository } from '../ports/shop-slug.repository';
+import type { TaxProfileRepository } from '../ports/tax-profile.repository';
 
 // The second step of a decision (sellers design 3.2, 7.3, 7.5; slice 7a-decide). Three callers
 // settle a decision: the reviewer's own request after `identity` answered, the handler of
@@ -25,6 +34,8 @@ export interface SettlementDependencies {
   readonly claims: IdentifierClaimRepository;
   readonly flags: AdminFlagRepository;
   readonly slugs: ShopSlugRepository;
+  readonly taxProfiles: TaxProfileRepository;
+  readonly outbox: OutboxWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
 }
@@ -55,7 +66,8 @@ const logger = new Logger('SellersDecisionSettlement');
  * flagged for an admin (`identifier-claim-conflict`) and an operational alert is logged, and the
  * approval is still recorded, because `identity` has already approved; then revision N becomes
  * `approved`, the pointer and the public store name move in the same unit (data design 22, open
- * point 2), and the held slug becomes public (Hassan M6). For a rejection: revision N becomes
+ * point 2), and the held slug becomes public (Hassan M6). The
+ * seller's first tax period is written in the same unit ({@link recordFirstTaxPeriod}). For a rejection: revision N becomes
  * `rejected`. A revision that is no longer pending changes nothing but an intent naming it.
  */
 export async function settleDecision(
@@ -140,11 +152,71 @@ export async function settleDecision(
       return err({ code: 'conflict.stale' });
     }
     await slugs.markPublic(market, sellerId);
+    if (!(await recordFirstTaxPeriod(deps, context, revision, now))) {
+      return err({ code: 'conflict.stale' });
+    }
     return ok(flagged ? 'claim-conflict-flagged' : 'approved');
   }
   file.closeDecision(revisionId, now);
   if (!(await files.recordDecision(market, file, null))) return err({ code: 'conflict.stale' });
   return ok('rejected');
+}
+
+/**
+ * Writes the seller's first tax period from the answer the approved revision carries (ADR-0071
+ * decision 4): a yes from its date in the revision's zone, a no from the approval; recorded by the
+ * revision's author. The period's id is the revision's, so the database allows one per revision,
+ * and only the settlement that moves the revision out of `pending` gets here. It runs in the unit of
+ * the approval: false (another unit changed the profile first) rolls the approval back, and the
+ * caller tries it again.
+ *
+ * A profile that already has a period keeps it. A revision older than the question writes nothing
+ * and flags the seller for an admin; neither ever stops an approval `identity` has already made.
+ */
+async function recordFirstTaxPeriod(
+  deps: SettlementDependencies,
+  context: CallContext,
+  revision: BusinessFileRevision,
+  now: Temporal.Instant,
+): Promise<boolean> {
+  const { market } = context;
+  const { sellerId, taxRegistration: answer } = revision;
+  const profile = await deps.taxProfiles.findBySellerId(market, sellerId);
+  if (profile !== null && profile.periods.length > 0) return true;
+
+  let refused: string | null = null;
+  if (profile !== null && answer !== null) {
+    const recorded = profile.record({
+      periodId: revision.id as string as Id<'TaxRegistrationPeriod'>,
+      registeredForIndirectTax: answer.registered,
+      effectiveFromLocal: answer.effectiveFrom,
+      zone: answer.zone,
+      by: { kind: revision.authorKind, accountId: revision.authorAccountId },
+      now,
+    });
+    if (recorded.ok) {
+      if (!(await deps.taxProfiles.save(market, profile))) return false;
+      await deps.outbox.append(context, profile.pendingEvents);
+      return true;
+    }
+    // Unreachable for an answer the submission accepted; the approval still stands.
+    refused = recorded.error.code;
+  }
+  await deps.flags.raise(market, {
+    id: deps.ids.next(),
+    sellerId,
+    code: 'tax-registration-missing',
+    now,
+  });
+  logger.warn({
+    msg: 'sellers.tax-registration-missing',
+    reason: refused ?? (profile === null ? 'no-profile' : 'no-answer'),
+    sellerId,
+    revisionId: revision.id,
+    marketId: market.marketId,
+    correlationId: context.correlationId,
+  });
+  return true;
 }
 
 /**

@@ -345,6 +345,7 @@ describe('the Market policy of sellers (design 14.1)', () => {
         },
         reservedWords: () => null,
         businessIdentifier: () => null,
+        timezone: () => 'UTC',
       },
       outbox: { append: () => Promise.resolve() },
       clock: new FixedClock(START),

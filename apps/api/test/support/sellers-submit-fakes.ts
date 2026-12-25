@@ -264,6 +264,16 @@ export class InMemoryFiles implements SellerFileRepository, Snapshottable {
     this.stored.set(key, { ...state, draft: { ...state.draft, activityRequested: true } });
   }
 
+  /** The seller has answered the tax question with a no, without the version moving. */
+  answerTax(market: MarketContext, sellerId: Id<'Seller'>): void {
+    const key = this.key(market, sellerId);
+    const state = this.stored.get(key)!;
+    this.stored.set(key, {
+      ...state,
+      draft: { ...state.draft, taxRegistration: { registered: false, effectiveFrom: null } },
+    });
+  }
+
   /** Marks the file as having an approved revision (slice 7 sets the pointer; here the state). */
   approve(market: MarketContext, sellerId: Id<'Seller'>): void {
     const key = this.key(market, sellerId);

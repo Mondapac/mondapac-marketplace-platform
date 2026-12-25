@@ -1869,6 +1869,12 @@
           "indirect-tax-registration": "GST registration",
           "postcode": "Postcode",
           "unknown": "Other"
+        },
+        "seller-tax": {
+          "label": "Seller's GST answer",
+          "yes": "Registered since {date}",
+          "no": "Not registered",
+          "differs": "Differs from the register"
         }
       },
       "no-access": {

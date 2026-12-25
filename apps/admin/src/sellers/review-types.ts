@@ -37,6 +37,13 @@ export interface ReviewRevision {
    */
   readonly serviceAreaOutside?: boolean;
   readonly operatingTimezone: string;
+  /** The GST answer the application carries; null for one older than the question. */
+  readonly taxRegistration?: {
+    readonly registered: boolean;
+    /** `YYYY-MM-DD`; null for a no. */
+    readonly effectiveFrom: string | null;
+    readonly zone: string;
+  } | null;
   readonly registerAtSubmission: {
     readonly outcome: string;
     readonly mismatches: readonly string[];

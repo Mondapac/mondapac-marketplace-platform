@@ -220,6 +220,7 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         serviceAreaCode: fixture.area,
         addressTimezone: fixture.addressZone,
         identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(9)),
+        taxRegistration: null,
       },
       contentHash: HASH(1) as never,
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },
@@ -873,8 +874,14 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
         slug: 'al-noor' as ShopSlug,
         identifier: identifierOf(4),
         activityRequested: true,
+        taxRegistration: { registered: true, effectiveFrom: Temporal.PlainDate.from('2024-07-01') },
       };
-      const snapshot = evaluateSubmission(draft, fixture.requirements, true);
+      const snapshot = evaluateSubmission(
+        draft,
+        fixture.requirements,
+        true,
+        Temporal.Now.instant(),
+      );
       if (!snapshot.ok) throw new Error('not submittable');
       const revision = pendingRevision(sellerId, { snapshot: snapshot.value });
       expect((await add(revision)).ok).toBe(true);
@@ -889,6 +896,19 @@ describe.each(TEST_MARKETS)('sellers business file revisions in market %s', (cod
           [revision.id],
         )
       ).rows[0]!;
+      // The tax answer in clear, its date a calendar day read in the operating zone.
+      const tax = await sql.query(
+        `SELECT registered_for_indirect_tax, tax_effective_from_local::text, tax_effective_zone
+           FROM sellers.business_file_revisions WHERE id = $1`,
+        [revision.id],
+      );
+      expect(tax.rows).toEqual([
+        {
+          registered_for_indirect_tax: true,
+          tax_effective_from_local: '2024-07-01',
+          tax_effective_zone: fixture.operatingZone,
+        },
+      ]);
       expect(row.operating_timezone).toBe(fixture.operatingZone);
       // The zone derived from the address, never the one the seller chose.
       expect(row.address_timezone).toBe(fixture.addressZone);

@@ -88,6 +88,7 @@ function completeDraft(f: Fixture, overrides: Partial<SellerFileDraft> = {}): Se
     slug: 'al-noor' as ShopSlug,
     identifier: identifierOf(f.requirements.identifierScheme),
     activityRequested: true,
+    taxRegistration: { registered: true, effectiveFrom: Temporal.PlainDate.from('2024-07-01') },
     ...overrides,
   };
 }
@@ -177,7 +178,7 @@ describe('canonical content (design 2.4 rule 2)', () => {
 
 describe.each(FIXTURES)('evaluateSubmission in $marketId', (f) => {
   it('accepts a complete draft in an onboarding-enabled area and copies the zones as the file holds them', () => {
-    const result = evaluateSubmission(completeDraft(f), f.requirements, true);
+    const result = evaluateSubmission(completeDraft(f), f.requirements, true, T0);
     expect(result).toEqual({
       ok: true,
       value: {
@@ -186,6 +187,12 @@ describe.each(FIXTURES)('evaluateSubmission in $marketId', (f) => {
         // The zone derived from the address, never the chosen operating zone (guardrail 3).
         addressTimezone: f.addressZone,
         identifierIndex: identifierOf(f.requirements.identifierScheme).index,
+        // The answer in clear, with the zone its date is read in (ADR-0071 decision 4).
+        taxRegistration: {
+          registered: true,
+          effectiveFrom: Temporal.PlainDate.from('2024-07-01'),
+          zone: f.operatingZone,
+        },
       },
     });
   });
@@ -195,6 +202,7 @@ describe.each(FIXTURES)('evaluateSubmission in $marketId', (f) => {
       completeDraft(f, { phone: null, slug: null, storeName: null }),
       f.requirements,
       true,
+      T0,
     );
     expect(result).toEqual({
       ok: false,
@@ -206,7 +214,7 @@ describe.each(FIXTURES)('evaluateSubmission in $marketId', (f) => {
     const none = completeDraft(f, { identifier: null });
     const other = completeDraft(f, { identifier: identifierOf('other-scheme') });
     for (const draft of [none, other]) {
-      const result = evaluateSubmission(draft, f.requirements, true);
+      const result = evaluateSubmission(draft, f.requirements, true, T0);
       if (f.requirements.identifierRequired) {
         expect(result).toEqual({
           ok: false,
@@ -219,12 +227,34 @@ describe.each(FIXTURES)('evaluateSubmission in $marketId', (f) => {
     }
   });
 
+  it('refuses a draft without the tax answer, and a date after today in the operating zone', () => {
+    expect(
+      evaluateSubmission(completeDraft(f, { taxRegistration: null }), f.requirements, true, T0),
+    ).toEqual({ ok: false, error: { code: 'file.incomplete', missing: ['taxRegistration'] } });
+
+    const today = T0.toZonedDateTimeISO(f.operatingZone).toPlainDate();
+    const from = (effectiveFrom: Temporal.PlainDate) =>
+      evaluateSubmission(
+        completeDraft(f, { taxRegistration: { registered: true, effectiveFrom } }),
+        f.requirements,
+        true,
+        T0,
+      );
+    expect(from(today).ok).toBe(true);
+    expect(from(today.add({ days: 1 }))).toEqual({
+      ok: false,
+      error: { code: 'tax.effective-from-future' },
+    });
+  });
+
   it('refuses a missing zone or address as incomplete', () => {
-    expect(evaluateSubmission(completeDraft(f, { zone: null }), f.requirements, true)).toEqual({
+    expect(evaluateSubmission(completeDraft(f, { zone: null }), f.requirements, true, T0)).toEqual({
       ok: false,
       error: { code: 'file.incomplete', missing: ['timezone'] },
     });
-    expect(evaluateSubmission(completeDraft(f, { address: null }), f.requirements, true)).toEqual({
+    expect(
+      evaluateSubmission(completeDraft(f, { address: null }), f.requirements, true, T0),
+    ).toEqual({
       ok: false,
       error: { code: 'file.incomplete', missing: ['address'] },
     });
@@ -232,13 +262,13 @@ describe.each(FIXTURES)('evaluateSubmission in $marketId', (f) => {
 
   it('refuses an address outside every onboarding-enabled area, failing closed on anything but true', () => {
     for (const enabled of [false, null]) {
-      expect(evaluateSubmission(completeDraft(f), f.requirements, enabled)).toEqual({
+      expect(evaluateSubmission(completeDraft(f), f.requirements, enabled, T0)).toEqual({
         ok: false,
         error: { code: 'service-area.outside' },
       });
     }
     expect(
-      evaluateSubmission(completeDraft(f, { serviceAreaCode: null }), f.requirements, true),
+      evaluateSubmission(completeDraft(f, { serviceAreaCode: null }), f.requirements, true, T0),
     ).toEqual({ ok: false, error: { code: 'service-area.outside' } });
   });
 });
@@ -322,6 +352,7 @@ describe.each(FIXTURES)('revision status rules in $marketId', (f) => {
         serviceAreaCode: f.area,
         addressTimezone: f.addressZone,
         identifierIndex: identifierIndexKeyOf(new Uint8Array(32).fill(3)),
+        taxRegistration: null,
       },
       contentHash: HASH,
       register: { outcome: 'not-performed', mismatches: [], checkedAt: null },

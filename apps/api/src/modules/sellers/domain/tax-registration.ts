@@ -1,5 +1,6 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId, PendingEvent, Result } from '@mondapac/shared-kernel';
+import { derivedId } from '../../../platform/hashing/derived-id';
 import { TaxRegistrationRecorded } from './events';
 import {
   contains,
@@ -57,6 +58,13 @@ export type TaxRefused =
 export const EARLIEST_EFFECTIVE_FROM = Temporal.PlainDate.from('1970-01-01');
 /** How far ahead a registration may be dated: one year. */
 const LATEST_AHEAD = { years: 1 } as const;
+
+/**
+ * The namespace of a tax profile's aggregate id in the outbox, never changed once events exist. The
+ * profile counts its own versions, so it cannot share the seller id with the seller file: the outbox
+ * key (Market, aggregate id, aggregate version) is unique.
+ */
+const TAX_PROFILE_AGGREGATE_NAMESPACE = 'sellers.seller-tax-profile.aggregate.v1';
 
 /** What the repository must write after a change, in the order that keeps the no-overlap constraint satisfied. */
 export interface TaxProfileChanges {
@@ -265,7 +273,7 @@ export class SellerTaxProfile {
     this.#version += 1;
     this.#events.push(
       TaxRegistrationRecorded.record({
-        aggregateId: this.#sellerId,
+        aggregateId: derivedId<'SellerTaxProfile'>(TAX_PROFILE_AGGREGATE_NAMESPACE, this.#sellerId),
         aggregateVersion: this.#version,
         occurredAt: now,
         payload: { sellerId: this.#sellerId },

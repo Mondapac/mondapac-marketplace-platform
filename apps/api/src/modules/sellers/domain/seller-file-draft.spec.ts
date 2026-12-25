@@ -61,6 +61,8 @@ const general = (overrides: Partial<GeneralDraftInput> = {}): GeneralDraftInput 
   ...overrides,
 });
 
+const NOT_REGISTERED = { registered: false, effectiveFrom: null } as const;
+
 describe.each(FIXTURES)(
   'SellerFile draft in $marketId',
   ({ marketId, zones, area, requirements }) => {
@@ -99,6 +101,7 @@ describe.each(FIXTURES)(
           'storeName',
           'businessName',
           'phone',
+          'taxRegistration',
           'activity',
           'address',
           'timezone',
@@ -118,7 +121,7 @@ describe.each(FIXTURES)(
       expect(file.state.draft.storeName?.key).toBe('al noor');
       expect(file.state.draftComplete).toBe(false);
       expect(file.missing(requirements)).toEqual(
-        parts('activity', 'address', 'timezone', 'identifier', 'slug'),
+        parts('taxRegistration', 'activity', 'address', 'timezone', 'identifier', 'slug'),
       );
     });
 
@@ -127,18 +130,23 @@ describe.each(FIXTURES)(
       first.saveGeneral(general(), T1, requirements);
       expect(address(first).ok).toBe(true);
       expect(first.state.draftComplete).toBe(false);
-      expect(first.missing(requirements)).toEqual(parts('activity', 'identifier', 'slug'));
+      expect(first.missing(requirements)).toEqual(
+        parts('taxRegistration', 'activity', 'identifier', 'slug'),
+      );
       first.saveIdentifier(identifierOf(requirements.identifierScheme), T1, requirements);
       first.saveSlug(slugOf('al-noor'), T1, requirements);
+      expect(first.missing(requirements)).toEqual(['taxRegistration', 'activity']);
+      expect(first.saveTaxRegistration(NOT_REGISTERED, 'UTC', T1, requirements).ok).toBe(true);
       expect(first.missing(requirements)).toEqual(['activity']);
       expect(first.state.draftComplete).toBe(false);
       expect(first.recordActivityRequest(T1, requirements)).toEqual({ ok: true, value: true });
       expect(first.state.draftComplete).toBe(true);
       expect(first.missing(requirements)).toEqual([]);
-      expect(first.state.version).toBe(6);
+      expect(first.state.version).toBe(7);
 
       const second = newFile();
       address(second);
+      second.saveTaxRegistration(NOT_REGISTERED, 'UTC', T1, requirements);
       second.recordActivityRequest(T1, requirements);
       second.saveIdentifier(identifierOf(requirements.identifierScheme), T1, requirements);
       second.saveSlug(slugOf('al-noor'), T1, requirements);
@@ -174,6 +182,56 @@ describe.each(FIXTURES)(
       expect(approved.state.version).toBe(1);
     });
 
+    it('saves the tax answer once, and never misses it on an approved file (ADR-0071)', () => {
+      const file = newFile();
+      const yes = { registered: true, effectiveFrom: Temporal.PlainDate.from('2024-07-01') };
+      expect(file.saveTaxRegistration(yes, 'UTC', T1, requirements)).toEqual({
+        ok: true,
+        value: undefined,
+      });
+      expect(file.state).toMatchObject({ version: 2, draft: { taxRegistration: yes } });
+      expect(file.missing(requirements)).not.toContain('taxRegistration');
+      file.saveTaxRegistration({ ...yes }, 'UTC', T1, requirements);
+      expect(file.state.version).toBe(2);
+      file.saveTaxRegistration(NOT_REGISTERED, 'UTC', T1, requirements);
+      expect(file.state).toMatchObject({ version: 3, draft: { taxRegistration: NOT_REGISTERED } });
+
+      const approved = SellerFile.restore({ ...newFile().state, hasApprovedRevision: true });
+      expect(approved.missing(requirements)).not.toContain('taxRegistration');
+      expect(approved.saveTaxRegistration(yes, 'UTC', T1, requirements)).toEqual({
+        ok: false,
+        error: { code: 'file.change-request-required' },
+      });
+    });
+
+    it('checks the date of a yes against today, in the operating zone or else the given one', () => {
+      const file = newFile();
+      // Still the day before in Honolulu, already the next day in Kiritimati.
+      const now = Temporal.Instant.from('2026-03-10T11:00:00Z');
+      const save = (registered: boolean, from: string | null, zone: string) =>
+        file.saveTaxRegistration(
+          { registered, effectiveFrom: from === null ? null : Temporal.PlainDate.from(from) },
+          zone,
+          now,
+          requirements,
+        );
+      const refused = (code: string) => ({ ok: false, error: { code } });
+      expect(save(true, '2026-03-11', 'Pacific/Honolulu')).toEqual(
+        refused('tax.effective-from-future'),
+      );
+      expect(save(true, null, 'UTC')).toEqual(refused('tax.effective-from-required'));
+      expect(save(false, '2024-07-01', 'UTC')).toEqual(refused('tax.effective-from-unexpected'));
+      expect(save(true, '1969-12-31', 'UTC')).toEqual(refused('tax.effective-from-range'));
+      expect(file.state.version).toBe(1);
+      expect(save(true, '2026-03-11', 'Pacific/Kiritimati').ok).toBe(true);
+
+      // Once an address is saved its zone decides, whatever the Market's own zone is.
+      address(file);
+      expect(save(true, '2026-03-12', 'Pacific/Kiritimati')).toEqual(
+        refused('tax.effective-from-future'),
+      );
+    });
+
     it('allows a partial general save but never one without a phone (SEL-11, AC 7)', () => {
       const file = newFile();
       expect(file.saveGeneral(general({ phone: null }), T1, requirements)).toEqual({
@@ -185,7 +243,16 @@ describe.each(FIXTURES)(
         file.saveGeneral(general({ storeName: null, businessName: null }), T1, requirements).ok,
       ).toBe(true);
       expect(file.missing(requirements)).toEqual(
-        parts('storeName', 'businessName', 'activity', 'address', 'timezone', 'identifier', 'slug'),
+        parts(
+          'storeName',
+          'businessName',
+          'taxRegistration',
+          'activity',
+          'address',
+          'timezone',
+          'identifier',
+          'slug',
+        ),
       );
       // A later save cannot clear the phone either.
       expect(file.saveGeneral(general({ phone: null }), T1, requirements).ok).toBe(false);
@@ -307,6 +374,7 @@ describe.each(FIXTURES)(
         file.saveGeneral(general(), T1, requirements);
         address(file);
         file.saveSlug(slugOf('al-noor'), T1, requirements);
+        file.saveTaxRegistration(NOT_REGISTERED, 'UTC', T1, requirements);
         file.recordActivityRequest(T1, requirements);
         // Everything but the identifier.
         expect(file.state.draftComplete).toBe(!requirements.identifierRequired);
@@ -346,6 +414,7 @@ describe.each(FIXTURES)(
             'storeName',
             'businessName',
             'phone',
+            'taxRegistration',
             'activity',
             'address',
             'timezone',
