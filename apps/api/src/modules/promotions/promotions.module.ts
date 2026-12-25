@@ -111,6 +111,7 @@ import { DescribeOffer } from './application/use-cases/describe-offer.use-case';
 import { DescribeSiteOffers } from './application/use-cases/describe-site-offers.use-case';
 import { ListAdvertisableOffers } from './application/use-cases/list-advertisable-offers.use-case';
 import { ListStoreOffers } from './application/use-cases/list-store-offers.use-case';
+import { ListSaleScopes } from './application/use-cases/list-sale-scopes.use-case';
 import { ListSalePrices } from './application/use-cases/list-sale-prices.use-case';
 import { ViewAutomaticDiscount } from './application/use-cases/view-automatic-discount.use-case';
 import { ListPublicOffers } from './application/use-cases/list-public-offers.use-case';
@@ -269,6 +270,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['sellerCommission', SELLER_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
   ['goodsGroups', GOODS_GROUPS],
+  ['productNames', PRODUCT_NAMES],
   ['orderHistory', CUSTOMER_ORDER_HISTORY],
   ['storeFollows', STORE_FOLLOWS],
   ['groupMembership', CUSTOMER_GROUP_MEMBERSHIP],
@@ -313,7 +315,6 @@ function listUseCaseProvider<U>(
     inject: [
       USE_CASE_GATE,
       SELLER_NAMES,
-      PRODUCT_NAMES,
       PromotionManageProbe,
       SHEET_WRITER,
       ...PORTS.map(([, token]) => token),
@@ -321,7 +322,6 @@ function listUseCaseProvider<U>(
     useFactory: (
       gate: UseCaseGate,
       sellerNames: PromotionListDependencies['sellerNames'],
-      productNames: PromotionListDependencies['productNames'],
       manageProbe: PromotionManageProbe,
       sheetWriter: PromotionListDependencies['sheetWriter'],
       ...values: unknown[]
@@ -331,7 +331,6 @@ function listUseCaseProvider<U>(
           PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PromotionsDependencies),
         sellerNames,
-        productNames,
         manageProbe,
         sheetWriter,
       }),
@@ -554,6 +553,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       ListPublicOffers,
       ListStoreOffers,
       ListSalePrices,
+      ListSaleScopes,
       ViewAutomaticDiscount,
       ViewFreeShippingThreshold,
       ListPromotionCredits,
@@ -593,6 +593,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListSalePrices,
         ViewAutomaticDiscount,
         ListCouponOffers,
+        ListSaleScopes,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -611,6 +612,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         salePrices: ListSalePrices,
         automaticDiscount: ViewAutomaticDiscount,
         couponOffers: ListCouponOffers,
+        saleScopes: ListSaleScopes,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -629,6 +631,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           salePrices,
           automaticDiscount,
           couponOffers,
+          saleScopes,
         ),
     },
     // What a buyer's account erasure asks of promotions (marketing plan R22).

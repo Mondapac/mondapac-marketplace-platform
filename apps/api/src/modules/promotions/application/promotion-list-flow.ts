@@ -570,6 +570,7 @@ export const TYPE_LABELS: Readonly<Record<CreatableType, string>> = {
   STORE_FOLLOWER: 'Store followers',
   REFERRAL: 'Referral',
   CASHBACK: 'Cashback',
+  GIFT_WITH_PURCHASE: 'Gift with purchase',
 };
 const FUNDING_LABELS: Readonly<Record<Funding, string>> = {
   PLATFORM: 'Platform',

@@ -75,6 +75,12 @@ export interface PriceSeriesRepository {
    */
   findByKey(market: MarketContext, key: PriceSeriesKey): Promise<PriceSeries | null>;
 
+  /** As {@link findByKey} for several keys in one read, in any order; an unknown key is absent. */
+  findByKeys(
+    market: MarketContext,
+    keys: readonly PriceSeriesKey[],
+  ): Promise<readonly PriceSeries[]>;
+
   /**
    * The series that holds a record, with every regular record, or null. Looked up in this Market
    * only: another Market's record id is not found, the same answer as an unknown id.

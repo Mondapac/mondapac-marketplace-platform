@@ -47,6 +47,7 @@ import {
   hasMinSpend,
   hasRepeats,
   isBundleQuantity,
+  isGift,
   needsProducts,
   previewTerms,
   problemsFromApi,
@@ -59,6 +60,9 @@ import {
 } from './discount-form.ts';
 import { ProductField } from './product-field.tsx';
 import { SampleSaleCard } from './sample-sale.tsx';
+
+/** A gift is not named outside its own field. */
+const noNames = () => {};
 
 type SaveProblem = DiscountProblem | 'fields' | 'code-taken';
 
@@ -108,6 +112,7 @@ export function DiscountFormPage({
   const { type, kind } = form;
   const { currency } = options;
   const editing = saved !== null;
+  const gift = isGift(type);
   const spent = saved?.spentMinor ?? '0';
   const problems = problemsOf(form, options, zone, spent);
   // Mondapac's pause outlasts an edit, so there is no approval to wait for.
@@ -250,13 +255,15 @@ export function DiscountFormPage({
     const ids = bundle ? form.bundle.map((item) => item.productId) : form.productIds;
     return (
       <ProductField
-        label={tf(bundle ? 'products.label-bundle' : 'products.label')}
+        label={tf(bundle ? 'products.label-bundle' : gift ? 'gift.products' : 'products.label')}
         help={tf(
           bundle
             ? 'products.help-bundle'
             : needsProducts(type)
               ? 'products.help-required'
-              : 'products.help',
+              : gift
+                ? 'gift.products-help'
+                : 'products.help',
         )}
         error={errorOf(field)}
         ids={ids}
@@ -297,7 +304,9 @@ export function DiscountFormPage({
           <p>
             {approval === 'NEW_SELLER'
               ? tf('approval.new-seller', { days: options.newSellerDays })
-              : tf('approval.high-discount', { percent: percent(options.approvalAboveBps) })}
+              : tf(gift ? 'approval.high-gift' : 'approval.high-discount', {
+                  percent: percent(options.approvalAboveBps),
+                })}
           </p>
           {live ? <p>{tf('approval.live')}</p> : null}
         </Banner>
@@ -350,7 +359,25 @@ export function DiscountFormPage({
             ) : null}
           </Card>
 
-          <Card title={tf('discount')}>
+          <Card title={tf(gift ? 'gift.title' : 'discount')}>
+            {gift ? (
+              <>
+                <p className="text-sm text-fg-muted">{tf('gift.body')}</p>
+                <ProductField
+                  label={tf('gift.product')}
+                  help={tf('gift.product-help')}
+                  error={errorOf('giftProductId')}
+                  noAccess={form.giftProductId === '' ? tf('gift.no-access') : undefined}
+                  ids={form.giftProductId === '' ? [] : [form.giftProductId]}
+                  max={1}
+                  allowed={canReadProducts}
+                  disabled={saving}
+                  marketId={marketId}
+                  onNames={noNames}
+                  onChange={([giftProductId = '']) => change({ giftProductId }, 'giftProductId')}
+                />
+              </>
+            ) : null}
             {type === 'BUNDLE' ? productField('bundle') : null}
             {type === 'BUNDLE' && form.bundle.length > 0 ? (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -400,7 +427,25 @@ export function DiscountFormPage({
                   <TextField label={tf('get-qty')} help={tf('get-help')} {...whole('getQty')} />
                 </>
               ) : null}
-              {type === 'MULTI_BUY' ? (
+              {gift ? (
+                <>
+                  <TextField
+                    label={tf('gift.units')}
+                    help={tf('gift.units-help')}
+                    {...whole('getQty')}
+                  />
+                  <TextField
+                    label={tf('gift.price', { currency })}
+                    help={tf('gift.price-help')}
+                    {...amount('amount')}
+                  />
+                  <TextField
+                    label={tf('min-spend', { currency })}
+                    help={tf('gift.min-spend-help')}
+                    {...amount('minSpend')}
+                  />
+                </>
+              ) : type === 'MULTI_BUY' ? (
                 <>
                   <TextField label={tf('group-qty')} {...whole('groupQty')} />
                   <TextField label={tf('group-price', { currency })} {...amount('groupPrice')} />
@@ -418,7 +463,7 @@ export function DiscountFormPage({
                 />
               )}
             </div>
-            {approval === null && (kind === 'FIXED' || type === 'MULTI_BUY') ? (
+            {approval === null && !gift && (kind === 'FIXED' || type === 'MULTI_BUY') ? (
               <p className="text-sm text-fg-muted">
                 {tf('held', { percent: percent(options.approvalAboveBps) })}
               </p>
@@ -431,7 +476,7 @@ export function DiscountFormPage({
 
           <Card title={tf('limits')}>
             <div className="grid gap-4 sm:grid-cols-2">
-              {hasMinSpend(type) || initial.minSpend !== '' ? (
+              {!gift && (hasMinSpend(type) || initial.minSpend !== '') ? (
                 <TextField
                   label={tf('min-spend', { currency })}
                   {...optional}
@@ -453,11 +498,13 @@ export function DiscountFormPage({
                   {...whole('repeats')}
                 />
               ) : null}
-              <TextField
-                label={tf('max-per-order', { currency })}
-                {...optional}
-                {...amount('maxPerOrder')}
-              />
+              {gift ? null : (
+                <TextField
+                  label={tf('max-per-order', { currency })}
+                  {...optional}
+                  {...amount('maxPerOrder')}
+                />
+              )}
               {kind === 'PERCENT' && initial.cap !== '' ? (
                 <TextField label={tf('cap', { currency })} {...optional} {...amount('cap')} />
               ) : null}
@@ -518,7 +565,7 @@ export function DiscountFormPage({
         <div className="flex min-w-0 flex-col gap-4">
           <Card title={tf('summary.title')}>
             {terms === null ? (
-              <p className="text-fg-muted">{tf('summary.empty')}</p>
+              <p className="text-fg-muted">{tf(gift ? 'summary.empty-gift' : 'summary.empty')}</p>
             ) : (
               <>
                 <p className="font-medium wrap-anywhere">{ruleSentence(terms, words)}</p>

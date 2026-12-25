@@ -10,13 +10,14 @@ import { useStoreHours } from '../store-hours/use-store-hours.ts';
 import type { SellerShop } from '../storefront/types.ts';
 import { AboutPane, CertificatesPane } from './seller-panes.tsx';
 import { ProductsPane } from './seller-products.tsx';
+import { StoreOffersPane } from './store-offers-pane.tsx';
 import { StoreProductsPane } from './store-products-pane.tsx';
 import { SellerHead } from './seller-head.tsx';
 
-// The seller page (approved design v9, `/s/<slug>`): the header card, then the Products, About
-// and Certificates tabs. No breadcrumb on this page (john).
+// The seller page (approved design v9, `/s/<slug>`): the header card, then the Products, Offers
+// (only when the store has offers), About and Certificates tabs. No breadcrumb on this page (john).
 
-const ALL_TABS = ['products', 'about', 'certificates'] as const;
+const ALL_TABS = ['products', 'offers', 'about', 'certificates'] as const;
 type Tab = (typeof ALL_TABS)[number];
 
 export function SellerPage({
@@ -42,10 +43,11 @@ export function SellerPage({
     shop.hours === 'failed' ? undefined : (shop.hours ?? null),
   );
   // A part the seller read does not know yet has no tab (never "no products" or "no certificates").
-  const { products, storeProducts, certificates } = shop;
+  const { products, storeProducts, certificates, offers } = shop;
   const tabs = ALL_TABS.filter(
     (key) =>
       (key !== 'products' || products !== undefined || storeProducts !== undefined) &&
+      (key !== 'offers' || offers !== undefined) &&
       (key !== 'certificates' || certificates !== undefined),
   );
   const [tab, setTab] = useState<Tab>(tabs[0] ?? 'about');
@@ -56,7 +58,7 @@ export function SellerPage({
       ? products === undefined
         ? t('products-tab-plain')
         : t('products-tab', { count: products.length })
-      : t(key === 'about' ? 'about-tab' : 'certificates-tab');
+      : t(`${key}-tab`);
 
   // Arrow keys, Home and End move between the tabs and select them (automatic activation).
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -83,6 +85,8 @@ export function SellerPage({
       <ProductsPane shop={{ ...shop, products, categories: shop.categories ?? [] }} />
     ) : tab === 'products' && storeProducts !== undefined ? (
       <StoreProductsPane shop={shop} products={storeProducts} listing={listing} />
+    ) : tab === 'offers' && offers !== undefined ? (
+      <StoreOffersPane shop={shop} offers={offers} />
     ) : tab === 'certificates' && certificates !== undefined ? (
       <CertificatesPane shop={shop} certificates={certificates} />
     ) : (

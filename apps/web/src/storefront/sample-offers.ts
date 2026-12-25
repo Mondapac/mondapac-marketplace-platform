@@ -16,5 +16,8 @@ export function sampleOffers(page = 1, pageSize = 24, span = 1): OffersPage {
     page,
     pageSize,
     hasMore: all.length > end,
+    filter: {},
+    facets: { categories: [], areas: [] },
+    lines: [],
   };
 }

@@ -62,6 +62,7 @@ interface Row {
   readonly updatedAt: Date;
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  readonly giftProductId: string | null;
   readonly groupQty: number | null;
   readonly maxRepeatsPerOrder: number | null;
   readonly flashUnitLimit: number | null;
@@ -156,6 +157,7 @@ function toRecord(row: Row): PromotionRecord {
       })),
     buyQty: row.buyQty,
     getQty: row.getQty,
+    giftProductId: row.giftProductId as Id<'Product'> | null,
     groupQty: row.groupQty,
     bundleItems: [...row.bundleItems]
       .sort((a, b) => (a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0))
@@ -197,6 +199,7 @@ const editable = (record: PromotionRecord) => ({
   minSpendMinor: record.minSpendMinor,
   buyQty: record.buyQty,
   getQty: record.getQty,
+  giftProductId: record.giftProductId,
   groupQty: record.groupQty,
   maxRepeatsPerOrder: record.maxRepeatsPerOrder,
   flashUnitLimit: record.flashUnitLimit,

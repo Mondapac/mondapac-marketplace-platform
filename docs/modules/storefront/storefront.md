@@ -1299,7 +1299,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 ### Page editor phase 0: the other pages draw their modules (PR 0.2, 22 Dec 2026)
 
 - Offers, category, search, seller, sellers, product and cart draw every module their slots allow, in slot order, through `apps/web/src/storefront/page-sections.ts` (`loadPageSlots`) and `LoadedShowcases` (now a slot of any module). Showcases keep their own pipeline (category, product, de-duplication, the 8 per page cap); banners (all promos, none the hero), shelves, text and questions are read and drawn as the home page draws them (`homeFrom` options `firstBannerIsHero`, `skipShelfKinds`, `views`).
-- Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
+- Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list holds the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
 
 ### Page editor: section editor (PR 2.3)
@@ -1805,3 +1805,17 @@ Behind the Market's store hours switch (settings `order-acceptance-store-hours`)
 The buyer's own level in the buyer club, on the account home, in the account menu and on
 `/account/club`. Nothing of it shows, and the page is a 404, while the club is off. The API, the parts
 and the rules are in docs/modules/memberships/notes.md, "The buyer's own club card".
+
+## Offers page and a store's Offers tab (marketing plan PR 2.6, 25 Dec 2026)
+
+- `/offers` reads `GET search/offers` (search.md "Offers page"): the stores' own offers as short lines,
+  then every product that costs less now. Chips by category and by the area of the store, with counts;
+  a group with one choice is left out, and the choice in use is always shown, with 0 when nothing is
+  under it. The filters are in the address (`?category=<slug>&area=<code>&store=<slug>`),
+  Load more keeps them, and the page stays out of the search index. `src/offers/`.
+- A line is written from the offer's facts (`src/offers/store-offer-lines.tsx`), with every limit it
+  has; one with a part that cannot be read is left out, never shown with fewer terms. The block says
+  that the cart shows the final price. An end is written as the last day it runs, in the Market's zone.
+- `/s/<slug>` has an Offers tab when the store has a live offer: its lines, its first 24 products that
+  cost less, and a link to `/offers?store=<slug>`. No offer, or a failed read, means no tab.
+- Deploy the API before the site: without the route the page says it could not load.
