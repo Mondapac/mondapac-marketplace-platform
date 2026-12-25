@@ -6,6 +6,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import type { AccountRepository } from '../ports/account.repository';
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { ExternalIdentityRepository } from '../ports/external-identity.repository';
+import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
 import type { SignInProviderFlowSecrets, SignInProviders } from '../ports/sign-in-providers';
 import {
   verifyProviderCallback,
@@ -36,6 +37,7 @@ export interface LinkSignInProviderDependencies {
   readonly accounts: AccountRepository;
   readonly externalIdentities: ExternalIdentityRepository;
   readonly signInProviders: SignInProviders;
+  readonly signInSwitches: SignInMethodSwitches;
   readonly flowSecrets: SignInProviderFlowSecrets;
   readonly clock: Clock;
 }
@@ -81,10 +83,11 @@ export class LinkSignInProvider extends UseCase<
       return err({ code: 'access.denied' });
     }
     const verified = await verifyProviderCallback(
-      market,
+      context,
       'link',
       input,
       this.deps.signInProviders,
+      this.deps.signInSwitches,
       this.deps.flowSecrets,
     );
     if (!verified.ok) return err(verified.error);

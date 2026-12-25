@@ -1638,6 +1638,7 @@
   { "name": "settings.read-reviews-blocked-words", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings", "rule": "anonymous" },
   { "name": "settings.read-reviews-settings-system", "rule": "system" },
+  { "name": "settings.read-sign-in-methods", "rule": "anonymous" },
   { "name": "settings.read-store-hours-limits", "rule": "anonymous" },
   { "name": "settings.seed-blocked-words", "rule": "system" },
   {

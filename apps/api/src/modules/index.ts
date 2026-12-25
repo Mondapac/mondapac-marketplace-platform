@@ -37,6 +37,7 @@ import { AssistantModule } from './assistant';
 import { WalletModule } from './wallet';
 import { ReviewsModule } from './reviews';
 import { SettingsModule } from './settings';
+import { SignInSwitchesBindingModule } from './settings/sign-in-switches-binding.module';
 import { ListsModule } from './lists';
 import { MembershipsModule } from './memberships';
 import { AgentsModule } from './agents';
@@ -107,7 +108,8 @@ export const CORE_MODULES = [
  * to the languages publish gate (catalog reaches languages). `CourierInvoiceOrdersModule` binds
  * ordering's references and frozen quotes to the check of a courier's invoice in shipping (ordering
  * imports shipping). `LoyaltyOrderEventsModule` gives the points of a purchase from ordering's events
- * (ordering imports customers, which imports loyalty).
+ * (ordering imports customers, which imports loyalty). `SignInSwitchesBindingModule` binds the buyer
+ * sign-in provider switches kept by settings to identity (settings imports identity).
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
@@ -123,4 +125,5 @@ export const BINDING_MODULES = [
   LanguagesGateBindingModule,
   CourierInvoiceOrdersModule,
   LoyaltyOrderEventsModule,
+  SignInSwitchesBindingModule,
 ];

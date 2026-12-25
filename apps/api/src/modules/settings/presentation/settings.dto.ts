@@ -939,3 +939,32 @@ export const foodDataSettingsBody = (view: {
   labelRead: { ready: view.labelRead.ready, reason: view.labelRead.reason },
   barcodeAvailable: view.barcodeAvailable,
 });
+
+export class SignInMethodBody {
+  @ApiProperty({ enum: ['google'] }) method!: string;
+  @ApiProperty({ description: 'The setting that switches it.' }) code!: string;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Whether the server holds its keys and the Market its redirect URI; null when unknown.',
+  })
+  ready!: boolean | null;
+}
+
+export class SignInMethodsBody {
+  @ApiProperty({ type: [SettingBody] }) settings!: SettingBody[];
+  @ApiProperty({ type: [SignInMethodBody] }) methods!: SignInMethodBody[];
+}
+
+export const signInMethodsBody = (view: {
+  readonly settings: readonly SettingView[];
+  readonly methods: readonly {
+    readonly method: string;
+    readonly code: string;
+    readonly ready: boolean | null;
+  }[];
+}): SignInMethodsBody => ({
+  settings: settingsListBody(view.settings).settings,
+  methods: view.methods.map(({ method, code, ready }) => ({ method, code, ready })),
+});

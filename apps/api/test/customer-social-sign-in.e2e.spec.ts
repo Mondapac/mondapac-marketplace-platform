@@ -153,6 +153,43 @@ describe('customer social sign-in over HTTP (integration)', () => {
       expect(configured.body).toEqual({ providers: ['google'] });
     });
 
+    it('refuses a provider the admin switched off, on the page, at the start and on the way back', async () => {
+      await boot();
+      fakes.provider.configured = true;
+      seed(code);
+      const signedIn = await http()
+        .post('/identity/customer/sign-in')
+        .set({ 'x-market-id': code })
+        .send({ email: EMAIL, password: PASSWORD });
+      const sessionPair = cookiesOf(signedIn.headers['set-cookie'])[session]!.pair;
+      // Both began while the provider was on.
+      const signIn = await start(code);
+      const link = await start(code, 'link');
+      fakes.provider.switchedOn = false;
+
+      const providers = await http()
+        .get('/identity/customer/social/providers')
+        .set({ 'x-market-id': code });
+      expect(providers.body).toEqual({ providers: [] });
+      const started = await http()
+        .get('/identity/customer/social/google/start')
+        .set({ 'x-market-id': code });
+      expect(started.status).toBe(404);
+      expect(started.body).toEqual({ statusCode: 404, code: 'sign-in-provider.not-configured' });
+      for (const { state, cookie } of [
+        { state: signIn.state, cookie: signIn.flow },
+        { state: link.state, cookie: `${link.flow}; ${sessionPair}` },
+      ]) {
+        const response = await callback(code, `code=c&state=${state}`, cookie);
+        expect(outcomeOf(code, response)).toBe('not-configured');
+        expect(cookiesOf(response.headers['set-cookie'])[session]).toBeUndefined();
+      }
+      // Nothing was asked of the provider and nobody was let in.
+      expect(fakes.provider.exchanges).toHaveLength(0);
+      expect(fakes.accounts.size).toBe(1);
+      expect(fakes.externalIdentities.size).toBe(0);
+    });
+
     it('starts: the flow cookie (ten minutes, __Host-, Lax) and a redirect with state and PKCE', async () => {
       await boot();
       fakes.provider.configured = true;

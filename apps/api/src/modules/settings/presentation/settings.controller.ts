@@ -50,6 +50,8 @@ import { ViewAdminAlertsHistory } from '../application/use-cases/view-admin-aler
 import { ReadAdminAlerts } from '../application/use-cases/read-admin-alerts.use-case';
 import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
+import { ViewSignInMethods } from '../application/use-cases/view-sign-in-methods.use-case';
+import { ChangeSignInMethods } from '../application/use-cases/change-sign-in-methods.use-case';
 import { ViewFoodDataSettings } from '../application/use-cases/view-food-data-settings.use-case';
 import {
   FOOD_DATA_SAFE_SETTINGS,
@@ -114,6 +116,7 @@ import {
   SETTINGS_FOOD_DATA_STEP_UP,
   SETTINGS_BUSINESS_DETAILS_STEP_UP,
   SETTINGS_REVIEWS_STEP_UP,
+  SETTINGS_SIGN_IN_METHODS_STEP_UP,
 } from '../contracts/step-up';
 import { closedBody, refusal } from './http-answers';
 import { CART_MODE_CODE } from '../domain/definitions';
@@ -138,6 +141,8 @@ import {
   SettingsChangeListBody,
   FoodDataSettingsBody,
   foodDataSettingsBody,
+  SignInMethodsBody,
+  signInMethodsBody,
   settingsChangeListBody,
   SettingsListBody,
   settingsListBody,
@@ -280,6 +285,8 @@ export class AdminSettingsController {
     private readonly changeAdminAlerts: ChangeAdminAlertsSettings,
     private readonly viewAdminAlertsHistory: ViewAdminAlertsHistory,
     private readonly readAdminAlerts: ReadAdminAlerts,
+    private readonly viewSignInMethods: ViewSignInMethods,
+    private readonly changeSignInMethods: ChangeSignInMethods,
   ) {}
 
   // The reviews blocked words (reviews v2 phase 0, PR 1b): their own list, per language.
@@ -2119,6 +2126,77 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-admin-alerts-settings-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('sign-in-methods')
+  @ApiOperation({
+    summary: 'The buyer sign-in providers of the Market (admin)',
+    description:
+      'Needs settings.sign-in-methods.view. buyer-sign-in-google (off or on; on by default), with ' +
+      'its version (0 while the default is in force). `methods` says for each provider whether the ' +
+      'server is set up for it (its keys and the Market redirect URI; null: it cannot be told). ' +
+      'The buyer site offers a provider only when it is on and set up. The email code and the ' +
+      'password have no switch.',
+  })
+  @ApiOkResponse({ type: SignInMethodsBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async signInMethods(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewSignInMethods.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-sign-in-methods-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return signInMethodsBody(result.value);
+  }
+
+  @Put('sign-in-methods')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_SIGN_IN_METHODS_STEP_UP)
+  @ApiOperation({
+    summary: 'Switch buyer sign-in providers on or off (admin)',
+    description:
+      'Needs settings.sign-in-methods.manage (protected); refused in an acting-as session. Every ' +
+      'change needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` ' +
+      'for settings.sign-in-methods.change; without it 403 second-factor.required with ' +
+      'details.actionKey). `changes` lists each changed switch once with the version the admin ' +
+      'saw. All or nothing: a stale version is 409 settings.conflict. Live at once: a provider ' +
+      'that is off is refused by the server too, also for a sign-in already on its way. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: STEP_UP_FORBIDDEN })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putSignInMethods(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeSignInMethods.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-sign-in-methods-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

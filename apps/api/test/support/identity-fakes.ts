@@ -18,6 +18,11 @@ import {
   type ExternalIdentity,
   type ExternalIdentityRepository,
 } from '../../src/modules/identity/application/ports/external-identity.repository';
+import type { SignInSwitchesBinding } from '../../src/modules/identity/contracts/sign-in-switches.binding';
+import {
+  SIGN_IN_METHOD_SWITCHES_PORT,
+  type SignInMethodSwitches,
+} from '../../src/modules/identity/application/ports/sign-in-method-switches';
 import {
   SIGN_IN_PROVIDERS_PORT,
   type ProviderExchangeFailure,
@@ -305,11 +310,14 @@ export class IdentityFakes {
    */
   readonly provider: {
     configured: boolean;
+    /** The admin's switch of the provider (Settings › Buyer sign-in); on by default. */
+    switchedOn: boolean;
     identity: ProviderIdentity;
     failure: ProviderExchangeFailure | null;
     readonly exchanges: { code: string; codeVerifier: string; nonce: string }[];
   } = {
     configured: false,
+    switchedOn: true,
     identity: { subject: 'google-sub-1', email: 'shopper@example.com', emailVerified: true },
     failure: null,
     exchanges: [],
@@ -318,6 +326,7 @@ export class IdentityFakes {
   reset(): void {
     this.externalIdentities.clear();
     this.provider.configured = false;
+    this.provider.switchedOn = true;
     this.provider.identity = {
       subject: 'google-sub-1',
       email: 'shopper@example.com',
@@ -1796,6 +1805,12 @@ export class IdentityFakes {
     },
   };
 
+  /** The admin's switches; `bind` is what settings' binding module calls at start. */
+  readonly signInSwitches: SignInMethodSwitches & SignInSwitchesBinding = {
+    switchedOn: () => Promise.resolve(this.provider.switchedOn ? ['google'] : []),
+    bind: () => undefined,
+  };
+
   readonly signInProviders: SignInProviders = {
     configured: () => (this.provider.configured ? ['google'] : []),
     authorizationUrl: (_market, _provider, flow) =>
@@ -2560,6 +2575,8 @@ export class IdentityFakes {
       .useValue(this.externalIdentityRepository)
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
       .useValue(this.signInProviders)
+      .overrideProvider(SIGN_IN_METHOD_SWITCHES_PORT)
+      .useValue(this.signInSwitches)
       .overrideProvider(AGENT_ACCESS_READER)
       .useValue(this.agentAccessReader)
       .overrideProvider(AGENT_ACCESS_WRITER)

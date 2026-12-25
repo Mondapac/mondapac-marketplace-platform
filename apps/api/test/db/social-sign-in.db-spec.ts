@@ -103,6 +103,7 @@ describe('social sign-in (database integration)', () => {
         NO_PERMISSION_KEYS,
       ).forModule('identity'),
       signInProviders: providers,
+      signInSwitches: { switchedOn: () => Promise.resolve(['google'] as const) },
       flowSecrets,
       policy: new MarketConfigIdentityPolicy(markets),
       clock,
