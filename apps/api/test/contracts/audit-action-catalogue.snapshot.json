@@ -3408,7 +3408,7 @@
       "status": "enumOf(draft|scheduled|awaiting-approval|sending|sent|stopped)"
     },
     "after": {
-      "reason": "optional(enumOf(stopped-by-admin|campaign-changed|link-changed|group-changed|audience-grew|time-over))",
+      "reason": "optional(enumOf(stopped-by-admin|campaign-changed|link-changed|group-changed|mode-changed|audience-grew|time-over))",
       "status": "enumOf(draft|scheduled|awaiting-approval|sending|sent|stopped)"
     }
   },
