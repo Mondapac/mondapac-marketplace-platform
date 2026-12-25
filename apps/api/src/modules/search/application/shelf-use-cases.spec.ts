@@ -17,12 +17,11 @@ import type { PublicVisibility } from './ports/public-visibility';
 import type { PublishedVariants } from './ports/published-variants';
 import type { ShelfDocumentsReader } from './ports/shelf-documents.reader';
 import type { ShelfSources, ShelfSpecial } from './ports/shelf-sources';
-import type { WasPriceCheck } from './ports/was-price-check';
+import type { WasAsk, WasPriceCheck } from './ports/was-price-check';
 import type { ShelfDependencies } from './shelf-dependencies';
 import { FILL_DEPTH, ListBestsellers, RANKED_DEPTH } from './use-cases/list-bestsellers.use-case';
 import { ListBoughtTogether } from './use-cases/list-bought-together.use-case';
 import { ListSpecials, SPECIALS_DEPTH } from './use-cases/list-specials.use-case';
-import { WAS_PRICE_CONCURRENCY } from './sale-facts';
 import { StubCardFacts } from './testing/stub-card-facts';
 import { NO_WAS_PRICE, StubSalePrices } from './testing/stub-sale-prices';
 
@@ -191,14 +190,13 @@ class StubWasPrice implements WasPriceCheck {
     amount: bigint;
     currency: string;
   }[] = [];
-  eligible(
-    context: CallContext,
-    unit: { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> },
-    regularPrice: { readonly amount: bigint; readonly currency: string },
-  ) {
-    this.asked.push({ actor: context.actor.kind, ...unit, ...regularPrice });
+  eligible(context: CallContext, asks: readonly WasAsk[]) {
+    for (const { offerId, variantId, sellerId, productId, price } of asks) {
+      const unit = { offerId, variantId, sellerId, productId };
+      this.asked.push({ actor: context.actor.kind, ...unit, ...price });
+    }
     if (this.failing) return Promise.reject(new Error('promotions down'));
-    return Promise.resolve(this.eligible_.has(unit.variantId));
+    return Promise.resolve(asks.map(({ variantId }) => this.eligible_.has(variantId)));
   }
 }
 
@@ -837,25 +835,16 @@ describe.each([
         expect(wasPrice.asked.map((a) => a.offerId)).toEqual([offer(1), offer(3)]);
       });
 
-      it('checks a full shelf a few at a time and keeps shelf order', async () => {
+      it('checks a full shelf in one question and keeps shelf order', async () => {
         const all = Array.from({ length: 10 }, (_, n) => n + 1);
         shelves.documents = all.map((n) => hit(n));
         sources.specials_ = all.map((n) => special(n));
         wasPrice.eligible_ = new Set(all.filter((n) => n % 2 === 0).map((n) => variant(n)));
-        let running = 0;
-        let most = 0;
-        const answer = wasPrice.eligible.bind(wasPrice);
-        wasPrice.eligible = async (...args) => {
-          running += 1;
-          most = Math.max(most, running);
-          await new Promise((resolve) => setTimeout(resolve, 1));
-          running -= 1;
-          return answer(...args);
-        };
+        const eligible = jest.spyOn(wasPrice, 'eligible');
 
         const result = await run({ limit: 10 });
 
-        expect(most).toBeLessThanOrEqual(WAS_PRICE_CONCURRENCY);
+        expect(eligible).toHaveBeenCalledTimes(1);
         expect(
           result.ok && result.value.items.map((i) => [i.offerId, i.regularPrice !== null]),
         ).toEqual(all.map((n) => [offer(n), n % 2 === 0]));

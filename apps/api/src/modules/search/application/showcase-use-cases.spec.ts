@@ -386,7 +386,8 @@ describe.each([
       cards,
       sales,
       wasPrice: {
-        eligible: (_context, unit) => Promise.resolve(wasEligible.has(unit.variantId)),
+        eligible: (_context, asks) =>
+          Promise.resolve(asks.map(({ variantId }) => wasEligible.has(variantId))),
       },
       definitions,
       ranks,

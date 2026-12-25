@@ -83,6 +83,8 @@ describe('seller page read', () => {
       'sellers/stores/kedron',
       'catalog/categories',
       'search/products?store=kedron&page=1&pageSize=48',
+      // Its offers, for the Offers tab.
+      'search/offers?limit=24&page=1&store=kedron',
     ]);
     expect(shop?.name).toBe('Store kedron');
     expect(shop?.location).toBe('name of greater-brisbane');
@@ -155,6 +157,39 @@ describe('seller page read', () => {
       pageSize: 24,
       hasMore,
     },
+  });
+
+  it("gives the store's live offers, and none when it has none or the read fails", async () => {
+    const offers = (over: object) => ({
+      kind: 'ok' as const,
+      body: { items: [], hasMore: false, storeOffers: [], timeZone: 'Etc/UTC', ...over },
+    });
+    const shopWith = async (answer: ApiRead<unknown>) => {
+      reads.answers = [
+        { kind: 'ok', body: store('kedron') },
+        { kind: 'ok', body: { categories: [] } },
+        productsPage(false),
+        answer,
+      ];
+      return loadSeller('kedron');
+    };
+    const card = {
+      offerId: 'o',
+      productId: ITEM,
+      sellerId: 's',
+      name: 'Lamb shoulder',
+      categoryIds: [],
+      price: { amount: '900', currency: 'AUD' },
+      regularPrice: { amount: '1000', currency: 'AUD' },
+      specialEndsAt: '2026-12-30T00:00:00Z',
+    };
+    expect((await shopWith(offers({ items: [card], hasMore: true })))?.offers).toMatchObject({
+      lines: [],
+      items: [{ name: 'Lamb shoulder', onSpecial: true }],
+      hasMore: true,
+    });
+    expect(await shopWith(offers({}))).not.toHaveProperty('offers');
+    expect(await shopWith({ kind: 'failed', status: 503 })).not.toHaveProperty('offers');
   });
 
   it("reads the store's products from search by store, cut into pages of 24", async () => {

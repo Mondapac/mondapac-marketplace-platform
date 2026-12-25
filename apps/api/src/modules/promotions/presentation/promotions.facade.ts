@@ -4,6 +4,7 @@ import type { DescribeOffer } from '../application/use-cases/describe-offer.use-
 import type { DescribeSiteOffers } from '../application/use-cases/describe-site-offers.use-case';
 import type { ListAdvertisableOffers } from '../application/use-cases/list-advertisable-offers.use-case';
 import type { ListStoreOffers } from '../application/use-cases/list-store-offers.use-case';
+import type { ListSaleScopes } from '../application/use-cases/list-sale-scopes.use-case';
 import type { ListSalePrices } from '../application/use-cases/list-sale-prices.use-case';
 import type { ViewAutomaticDiscount } from '../application/use-cases/view-automatic-discount.use-case';
 import type { ListPublicOffers } from '../application/use-cases/list-public-offers.use-case';
@@ -29,12 +30,13 @@ import type {
   PromotionsFacadeFailure,
   QuoteRequest,
   RedeemFacadeFailure,
-  WasPriceUnit,
+  WasPriceAsk,
   RedeemRequest,
   RedeemResult,
   CouponOffer,
   RedemptionSettlement,
   SalePrice,
+  SaleScope,
   SaleUnit,
   StoreOffer,
 } from '../contracts';
@@ -96,6 +98,8 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     private readonly viewAutomaticDiscount?: ViewAutomaticDiscount,
     /** Absent in older test wiring, as above. */
     private readonly listCouponOffers?: ListCouponOffers,
+    /** Absent in older test wiring, as above. */
+    private readonly listSaleScopes?: ListSaleScopes,
   ) {}
 
   staleRedemptions(
@@ -139,14 +143,13 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     return outward(await this.listCouponOffers.execute(context, request));
   }
 
-  wasPriceEligible(context: CallContext, unit: WasPriceUnit, price: Money) {
+  wasPricesEligible(context: CallContext, asks: readonly WasPriceAsk[]) {
     return this.wasPrice
       .execute(context, {
-        offerId: unit?.offerId,
-        variantId: unit?.variantId,
-        sellerId: unit?.sellerId,
-        productId: unit?.productId,
-        price: { amountMinor: price.amount, currency: price.currency },
+        asks: asks.map(({ price, ...unit }) => ({
+          ...unit,
+          price: { amountMinor: price.amount, currency: price.currency },
+        })),
       })
       .then(outward);
   }
@@ -197,6 +200,14 @@ export class PromotionsFacadeImplementation implements PromotionsFacade {
     if (this.listSalePrices === undefined)
       return { ok: false, error: { code: 'promotions.unavailable' } };
     return outward(await this.listSalePrices.execute(context, { units }));
+  }
+
+  async saleScopes(
+    context: CallContext,
+  ): Promise<Result<readonly SaleScope[], PromotionsFacadeFailure>> {
+    if (this.listSaleScopes === undefined)
+      return { ok: false, error: { code: 'promotions.unavailable' } };
+    return outward(await this.listSaleScopes.execute(context, {}));
   }
 
   async automaticDiscount(

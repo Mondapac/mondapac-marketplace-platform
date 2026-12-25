@@ -27,7 +27,7 @@ export interface EffectivePricesDependencies {
 
 /**
  * Reads the effective price (the special in force when it is below the regular price in force,
- * else the regular price) for up to 200 (Offer, Variant) keys in one read-only unit. Shared by the
+ * else the regular price) for up to 200 (Offer, Variant) keys in one read-only unit and one query. Shared by the
  * pair below. A key with no series, a retired series or no price in force yet is absent from the
  * answer. Cost and holds never appear (ADR-0024).
  */
@@ -58,12 +58,10 @@ export async function readEffectivePrices(
     context.market,
     async () => {
       const found = new Map<string, EffectivePrice>();
-      for (const [mapKey, key] of keys) {
-        const series = await deps.series.findByKey(context.market, key);
-        if (series === null) continue;
+      for (const series of await deps.series.findByKeys(context.market, [...keys.values()])) {
         const effective = effectivePriceAt(series.state, now);
         if (effective === null) continue;
-        found.set(mapKey, {
+        found.set(priceKeyOf(series.state), {
           price: effective.amount,
           taxInclusive: effective.taxInclusive,
           recordId: effective.recordId,
