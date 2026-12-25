@@ -14,7 +14,7 @@ export interface PurchaseIdsDependencies {
   readonly purchases: PurchaseIdsReader;
 }
 
-const isInstant = (value: unknown): boolean =>
+export const isInstant = (value: unknown): boolean =>
   typeof (value as { epochNanoseconds?: unknown } | null | undefined)?.epochNanoseconds ===
   'bigint';
 

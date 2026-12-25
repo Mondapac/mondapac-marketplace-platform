@@ -38,6 +38,7 @@ import type { DisputeSnapshot } from './ports/stripe-dispute-reader';
 import { ApplyStripeEvents } from './use-cases/apply-stripe-events.use-case';
 import { DisputeOfQuery } from './use-cases/dispute-of.use-case';
 import { DisputesOfOrderQuery } from './use-cases/disputes-of-order.use-case';
+import { OpenDisputeAmong } from './use-cases/open-dispute-among.use-case';
 import { ReceiveStripeEvent } from './use-cases/receive-stripe-event.use-case';
 
 // Dispute intake (package 8a) in memory on both Market fixtures (AU in AUD, ZZ in JPY): the
@@ -72,6 +73,7 @@ describe.each([
   let apply: ApplyStripeEvents;
   let disputeOf: DisputeOfQuery;
   let disputesOfOrder: DisputesOfOrderQuery;
+  let deps: PaymentsDependencies;
 
   const snapshot = (fields: Partial<DisputeSnapshot> = {}): DisputeSnapshot => ({
     id: 'dp_test_0001',
@@ -98,7 +100,7 @@ describe.each([
     outbox = new RecordingPaymentsOutbox();
     ordering = new FakeOrderingFacade();
     securityEvents = new RecordingSecurityEvents();
-    const deps: PaymentsDependencies = {
+    deps = {
       unitOfWork: new FakeUnitOfWork(),
       inbox,
       signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
@@ -584,5 +586,28 @@ describe.each([
         err({ code: 'access.denied' }),
       );
     });
+  });
+
+  it('tells whether one of these orders has a dispute that is not closed (marketing PR 6.3)', async () => {
+    const query = new OpenDisputeAmong(gate, deps);
+    const ask = (orderIds: unknown, context = system) =>
+      query.execute(context, orderIds as string[]);
+    const without = '01990000-0000-7000-8000-00000000ffff';
+    expect(await ask([ORDER])).toEqual(ok(false));
+    reader.answer = ok(snapshot());
+    await applyEvent('evt_dp_1');
+    expect(await ask([without, ORDER])).toEqual(ok(true));
+    expect(await ask([without])).toEqual(ok(false));
+    expect(await ask([])).toEqual(ok(false));
+    const other = testCallContext(testMarketContext(otherCode, 'default'), 'system', 'dsp-z-abcd');
+    expect(await ask([ORDER], other)).toEqual(ok(false));
+    reader.answer = ok(snapshot({ status: 'won' }));
+    await applyEvent('evt_dp_2', 'charge.dispute.closed');
+    expect(await ask([ORDER])).toEqual(ok(false));
+
+    for (const bad of [['order-1'], ORDER, Array.from({ length: 501 }, () => ORDER)]) {
+      expect(await ask(bad)).toEqual(err({ code: 'validation.failed' }));
+    }
+    expect(await ask([ORDER], anonymous)).toEqual(err({ code: 'access.denied' }));
   });
 });

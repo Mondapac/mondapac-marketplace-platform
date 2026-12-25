@@ -99,13 +99,13 @@ routes, each guarded by `@RequiresStepUp` and spent once by its use case in the 
 (`spendAdminStepUp` over `STEP_UP_CONSUMER_SOURCE`, after every rule of the change, right before
 the write):
 
-| Action key | Route | Use case |
-|---|---|---|
-| `identity.admin-team.invite` | `POST identity/admin/invitations` (also a sensitive role's proposal) | `InviteAdmin` |
-| `identity.admin-team.change-role` | `POST identity/admin/accounts/:id/role` | `AssignAdminRole` |
-| `identity.admin-team.enable` | `POST identity/admin/accounts/:id/enable` | `EnableAdminAccount` |
-| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset` | `ResetOtherAdminSecondFactor` |
-| `identity.platform-roles.change` | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
+| Action key                                | Route                                                                                    | Use case                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------- |
+| `identity.admin-team.invite`              | `POST identity/admin/invitations` (also a sensitive role's proposal)                     | `InviteAdmin`                    |
+| `identity.admin-team.change-role`         | `POST identity/admin/accounts/:id/role`                                                  | `AssignAdminRole`                |
+| `identity.admin-team.enable`              | `POST identity/admin/accounts/:id/enable`                                                | `EnableAdminAccount`             |
+| `identity.admin-team.reset-second-factor` | `POST identity/admin/accounts/:id/second-factor/reset`                                   | `ResetOtherAdminSecondFactor`    |
+| `identity.platform-roles.change`          | `POST`, `PUT` and `DELETE identity/admin/roles[/:id]` (also a delete filed for approval) | `Create/Edit/DeletePlatformRole` |
 
 - **No code on purpose:** disabling an admin (a stop, like a wallet freeze: it must stay fast), the
   re-send of an invitation already issued, and revoking one (both narrow nothing open). The seller
@@ -253,7 +253,7 @@ delete waits for another admin's approval. Area `people`, always high risk.
   `canGrant` applies; `roleIsSensitive` in `roles/granting.ts`, `sensitive` on the role catalogue).
   Every check of the invite runs first (actor, reach, grant, `account.exists`, the mail counters,
   one pending invitation per address); then the unit files the proposal with values `{roleId,
-  roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
+roleVersion}` / `{action: 'invite', roleId}` and the `note`, and stores the invitation **held**
   (`invitations.held_for_approval`): pending, with the address as every pending invitation keeps
   it, but without `identity.invitation-issued.v1`, so the mail handler never sends it and no token
   exists. Audited `identity.invitation.proposed` with `requestId`; `invitation.proposed`, HTTP 202.
@@ -472,6 +472,33 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   ship only after every API and worker node runs this version: an older node would still list the
   seller, fail on its approval and could store a new invitation for it (Mojtaba M2).
 
+## Where an account was created (guest sign-up PR 1.2, 2026-12-25)
+
+- The three requests that create a customer account take an optional `source` (`popup`, `cart`, `checkout`, `follow`,
+  `other`) and, with it, an optional `arm` (`A`, `B`): `POST identity/customer/sign-up` and
+  `POST identity/customer/email-code/sign-up` in the body, `GET identity/customer/social/:provider/start` in the query.
+  An unknown value, or an `arm` without a `source`, is a 400. They are separate from the `source` of a code request,
+  which is still not stored.
+- For Google and Facebook the values cross in the API's own flow cookie, after the secret: `-<source>` or
+  `-<source>-<arm>`. A part that is not in the lists is ignored. Connecting a provider to an account carries nothing.
+- `Sec-GPC: 1` drops both (at the start and again at the callback). A malformed value is refused either way.
+- Stored in `identity.sign_up_sources`, one row per account, only when the request creates the account, in the same
+  unit. An unconfirmed account that is signed up again, or claimed by its owner, gets what the last sign-up said, or
+  loses its row. No event, log line or facade of `contracts/index.ts` carries it. The answer never tells whether it was kept.
+- The row lives at most 35 days: reporting's roll-up counts the UTC day 30 days later and has it deleted
+  (`contracts/sign-up-sources.facade.ts`); `identity.purge-expired` deletes every row 34 days after its day whatever
+  the roll-up did; erasing the account deletes it by the cascade.
+- That contract is for reporting's roll-up only. dependency-cruiser and
+  `test/contracts/guest-sign-up-handoff.contract.spec.ts` refuse another reader: a place or a group must never feed
+  a reward, a price or targeting. It is not `marketing.account_sources`, which decides rewards.
+- For PR 1.3: the provider start is a GET, so `source` and `arm` are in its address. The site leaves both out under
+  `Sec-GPC`, the relay's `socialQuery` drops them then too and passes only the listed values, and access logs in front
+  of the site and the API must not keep the query.
+- Before a site sends the fields: every API node runs this version. An older one refuses the unknown body fields, and a
+  flow cookie with a part that reaches an older node ends in "expired". So: migration, all API nodes and the worker, then the site.
+- Before the popup is switched on: the privacy policy names the place and the group (lawyer's text), and the cookie page
+  names the group.
+
 ## Safer sending of emailed codes (guest sign-up PR 0.1, 2026-12-25)
 
 - `POST identity/customer/email-code` takes an optional `source`: `popup`, `cart`, `checkout`, `follow`
@@ -518,29 +545,16 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - Before the session is read the step shows no form, so a signed-in buyer never sees one; after 5 seconds it shows it anyway.
 - Deploy: every API node must run PR 0.1 before this site, or the start call with `source` is refused or ignored.
 
-## Where an account was created (guest sign-up PR 1.2, 2026-12-25)
+## Why the log-in dialog opens (guest sign-up PR 2.2, 2026-12-26)
 
-- The three requests that create a customer account take an optional `source` (`popup`, `cart`, `checkout`, `follow`,
-  `other`) and, with it, an optional `arm` (`A`, `B`): `POST identity/customer/sign-up` and
-  `POST identity/customer/email-code/sign-up` in the body, `GET identity/customer/social/:provider/start` in the query.
-  An unknown value, or an `arm` without a `source`, is a 400. They are separate from the `source` of a code request,
-  which is still not stored.
-- For Google and Facebook the values cross in the API's own flow cookie, after the secret: `-<source>` or
-  `-<source>-<arm>`. A part that is not in the lists is ignored. Connecting a provider to an account carries nothing.
-- `Sec-GPC: 1` drops both (at the start and again at the callback). A malformed value is refused either way.
-- Stored in `identity.sign_up_sources`, one row per account, only when the request creates the account, in the same
-  unit. An unconfirmed account that is signed up again, or claimed by its owner, gets what the last sign-up said, or
-  loses its row. No event, log line or facade of `contracts/index.ts` carries it. The answer never tells whether it was kept.
-- The row lives at most 35 days: reporting's roll-up counts the UTC day 30 days later and has it deleted
-  (`contracts/sign-up-sources.facade.ts`); `identity.purge-expired` deletes every row 34 days after its day whatever
-  the roll-up did; erasing the account deletes it by the cascade.
-- That contract is for reporting's roll-up only. dependency-cruiser and
-  `test/contracts/guest-sign-up-handoff.contract.spec.ts` refuse another reader: a place or a group must never feed
-  a reward, a price or targeting. It is not `marketing.account_sources`, which decides rewards.
-- For PR 1.3: the provider start is a GET, so `source` and `arm` are in its address. The site leaves both out under
-  `Sec-GPC`, the relay's `socialQuery` drops them then too and passes only the listed values, and access logs in front
-  of the site and the API must not keep the query.
-- Before a site sends the fields: every API node runs this version. An older one refuses the unknown body fields, and a
-  flow cookie with a part that reaches an older node ends in "expired". So: migration, all API nodes and the worker, then the site.
-- Before the popup is switched on: the privacy policy names the place and the group (lawyer's text), and the cookie page
-  names the group.
+- `setLoginOpen(true, reason)` of the store carries a closed `LoginReason` (`apps/web/src/account/login-reason.ts`):
+  cart, follow (with the store's name), my stores, sellers list, club, assistant, food preferences, deliver to,
+  join (a store's invite), invite (a friend's) and pay. The first step of the dialog takes its title and one line from `account.auth.why.*`; the code,
+  Welcome and password steps keep their own titles. Closing the dialog forgets the reason. A plain Log in has none.
+- `pay` (the session ended at Pay) keeps the general title, because checkout says why behind it.
+- The reason also sets the `source` of the code request: cart, follow and checkout (`pay`); every other one sends
+  none, which the API counts as `other`. Deploy: every API node with PR 0.1 first, then this site.
+- The cart page shows a guest "Shopping on another device later? Save this cart" above Checkout, in place of the
+  old note under it. A request without a session cookie has it from the first paint, so Checkout does not move;
+  with one it waits for the session read. After a log-in from there it says that the cart is in the account, once
+  the account's cart is read (`accountCart`). A new place that needs an account adds a reason and its two texts.

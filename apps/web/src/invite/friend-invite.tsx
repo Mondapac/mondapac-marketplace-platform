@@ -49,7 +49,11 @@ export function FriendInvite({
             <Link className="btn" href="/account?create=1">
               {t('create-account')}
             </Link>
-            <button className="btn ghost" type="button" onClick={() => setLoginOpen(true)}>
+            <button
+              className="btn ghost"
+              type="button"
+              onClick={() => setLoginOpen(true, { for: 'invite' })}
+            >
               {t('sign-in')}
             </button>
           </div>
@@ -173,7 +177,7 @@ export function FriendPanel({ code, frame }: { readonly code: string; readonly f
             className="btn"
             type="button"
             onClick={() => {
-              setLoginOpen(true);
+              setLoginOpen(true, { for: 'invite' });
               setState('ask');
             }}
           >

@@ -53,6 +53,7 @@ const WIDE = '(min-width: 1024px)';
 export function CategoriesView({
   canEdit,
   canRestructure = false,
+  canManageTax = false,
   csrfToken = '',
   canImport = false,
   storefrontOrigin = null,
@@ -62,6 +63,8 @@ export function CategoriesView({
   readonly canImport?: boolean;
   /** `catalog.category-tree.restructure`: Move, Merge and Archive. */
   readonly canRestructure?: boolean;
+  /** `catalog.category-tax.manage`: a move that changes inherited tax. */
+  readonly canManageTax?: boolean;
   readonly csrfToken?: string;
   /** The storefront's address, for View on site in the summary; null where it is not configured. */
   readonly storefrontOrigin?: string | null;
@@ -548,6 +551,7 @@ export function CategoriesView({
               tree={tree}
               canEdit={canEdit}
               canRestructure={canRestructure}
+              canManageTax={canManageTax}
               csrfToken={csrfToken}
               storefrontOrigin={storefrontOrigin}
               onChanged={changed}

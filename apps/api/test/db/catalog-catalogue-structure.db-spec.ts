@@ -38,6 +38,7 @@ import { CATEGORY_PRODUCT_MOVE_STORE } from '../../src/modules/catalog/applicati
 import type { ClaimTermLocales } from '../../src/modules/catalog/application/ports/claim-term-locales';
 import type { ClaimTextMatcher } from '../../src/modules/catalog/application/ports/claim-text-matcher';
 import { FEATURE_SET_STORE } from '../../src/modules/catalog/application/ports/feature-set.store';
+import { CATEGORY_TAX_RULE_STORE } from '../../src/modules/catalog/application/ports/category-tax-rule.store';
 import { OFFER_REPOSITORY } from '../../src/modules/catalog/application/ports/offer.repository';
 import { PLATFORM_CATEGORY_REPOSITORY } from '../../src/modules/catalog/application/ports/platform-category.repository';
 import { TAG_REEVALUATION_REQUESTS } from '../../src/modules/catalog/application/ports/tag-reevaluation-requests';
@@ -163,6 +164,7 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
         assertRetirable: () => Promise.resolve(ok(undefined)),
         retired: () => Promise.resolve(ok(undefined)),
       },
+      taxRules: port(CATEGORY_TAX_RULE_STORE),
       offers: port(OFFER_REPOSITORY),
       requests: port(TAG_REEVALUATION_REQUESTS),
       audit: {
@@ -598,7 +600,12 @@ describe.each(TEST_MARKETS)('catalogue structure requests in market %s (database
     const moving = await newCategory();
     const { deps: restructureDeps } = withRecordingOutbox();
     const moved = await atTreeVersion((treeVersion) =>
-      new CategoryMove(gate, restructureDeps).execute(admin('structure-db-move'), {
+      new CategoryMove(gate, {
+        ...restructureDeps,
+        taxRules: app.select(CatalogModule).get(CATEGORY_TAX_RULE_STORE, { strict: true }),
+        stepUp: { consume: () => Promise.reject(new Error('no code is asked')) },
+        taxProbe: { execute: () => Promise.resolve(ok({ held: true })) },
+      }).execute(admin('structure-db-move'), {
         categoryId: moving.category.id,
         parentId: parent.category.id,
         treeVersion,

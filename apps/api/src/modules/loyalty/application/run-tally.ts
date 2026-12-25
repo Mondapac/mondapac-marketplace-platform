@@ -12,7 +12,7 @@ export interface RunResult {
 export const RUN_MS = 90_000;
 
 /** Our own faults by their text; of any other only the name, as its text may hold data. */
-function reasonOf(error: unknown): string {
+export function reasonOf(error: unknown): string {
   if (!(error instanceof Error)) return 'unknown';
   return error.message.startsWith('loyalty: ') ? error.message : error.name;
 }

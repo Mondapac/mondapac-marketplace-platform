@@ -765,6 +765,11 @@
                   ],
                   [
                     {
+                      "text": "Language (sf-language): if you choose a language without signing in, remembers it. 1 year."
+                    }
+                  ],
+                  [
+                    {
                       "text": "Your cookie choice (sf-consent): remembers what you agreed to. 1 year."
                     }
                   ],

@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId, type ReactNode, type RefObject } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import type { CreditSplit } from '../cart/cart.ts';
 import { isCouponReference } from '../cart/discount-code.ts';
 import { formatMoney } from '../format/money.ts';
@@ -157,7 +158,10 @@ export function PaymentSection({
             {t(`pay-block-${block}-above`)}
           </p>
         ) : null}
-        <p className="legal">{t.rich('agree-order', legalLinks)}</p>
+        <p className="legal">
+          {t.rich('agree-order', legalLinks)}
+          <EnglishOnlyLinks />
+        </p>
       </div>
     </section>
   );

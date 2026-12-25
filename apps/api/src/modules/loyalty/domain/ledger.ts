@@ -33,17 +33,20 @@ export interface PointEntry {
   readonly availableAfter: bigint;
   /** Tells entries of one kind and source apart, so the same fact is never written twice. */
   readonly sourceStep: bigint;
-  /** Null: the account itself. */
+  /** Null, with no redemption either: the account itself. */
   readonly purchase: PurchaseSource | null;
+  /** Of a SPEND only: what the points were turned into. */
+  readonly redemptionId: Id<'LoyaltyRedemption'> | null;
 }
 
 interface Change {
   readonly kind: EntryKind;
   readonly pending?: bigint;
   readonly available?: bigint;
-  /** Of a purchase; an entry of the account itself takes its own `seq`. */
+  /** Of a purchase or a redemption; an entry of the account itself takes its own `seq`. */
   readonly step?: bigint;
   readonly purchase?: PurchaseSource;
+  readonly redemptionId?: Id<'LoyaltyRedemption'>;
 }
 
 export interface Movement {
@@ -54,7 +57,7 @@ export interface Movement {
 /** The next entry of an account. Throws when it would break the ledger: a fault, never an outcome. */
 function append({ account, entries }: Movement, change: Change): Movement {
   if (account.closedAt !== null) throw new Error('loyalty: the points account is closed');
-  const { kind, pending = 0n, available = 0n, step, purchase } = change;
+  const { kind, pending = 0n, available = 0n, step, purchase, redemptionId } = change;
   const seq = account.lastSeq + 1n;
   const after = {
     pending: account.pending + pending,
@@ -78,6 +81,7 @@ function append({ account, entries }: Movement, change: Change): Movement {
         availableAfter: after.available,
         sourceStep: step ?? seq,
         purchase: purchase ?? null,
+        redemptionId: redemptionId ?? null,
       },
     ],
   };
@@ -171,6 +175,23 @@ export function settleOrderPoints(
     part: { ...part, reversed, state: 'FINAL', checkAt: null, settledAt: now },
   };
 }
+
+/** What a redemption takes and gives back. */
+type Spent = { readonly id: Id<'LoyaltyRedemption'>; readonly points: number };
+
+/** A reward's points are taken; the caller has checked that they are there. */
+export const takePoints = (account: PointsAccount, { id, points }: Spent): Movement =>
+  append(
+    { account, entries: [] },
+    { kind: 'SPEND', available: -BigInt(points), step: 0n, redemptionId: id },
+  );
+
+/** No reward could be made: its points go back. */
+export const givePointsBack = (account: PointsAccount, { id, points }: Spent): Movement =>
+  append(
+    { account, entries: [] },
+    { kind: 'SPEND', available: BigInt(points), step: 1n, redemptionId: id },
+  );
 
 /** The buyer was erased (R22): what is left ends and the account closes; a shortage stays. */
 export function closeAccount(account: PointsAccount, now: Temporal.Instant): Movement {

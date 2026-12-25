@@ -1034,7 +1034,7 @@ export function AssistantWidget({
             onAsk={(text) => void ask(text)}
             onSignIn={() => {
               setOpen(false);
-              setLoginOpen(true);
+              setLoginOpen(true, { for: 'food' });
             }}
           />
         ))}
@@ -1246,7 +1246,7 @@ export function AssistantWidget({
             type="button"
             onClick={() => {
               setOpen(false);
-              setLoginOpen(true);
+              setLoginOpen(true, { for: 'assistant' });
             }}
           >
             {t('sign-in')}

@@ -180,6 +180,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
       scheduled: { version: { ...VERSION, version: 3, worse: true }, losses: LOSSES },
       lastVersion: 3,
       name: { version: 1, name: 'Mondapoint', setAt: START, setBy: ADMIN },
+      redemption: { version: 1, on: false },
       plans: [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }],
       settings: {
         enabled: false,
@@ -202,6 +203,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         scheduled: { ...PUBLISHED, version: 3, worse: true, losses: LOSSES_SENT },
         lastVersion: 3,
         name: { version: 1, name: 'Mondapoint' },
+        redemption: { version: 1, on: false },
         plans: [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }],
         currency: 'AUD',
         timeZone: 'Australia/Sydney',

@@ -203,6 +203,15 @@ export interface PaymentsFacade {
   ): Promise<Result<readonly Dispute[], AccessDenied | { readonly code: 'validation.failed' }>>;
 
   /**
+   * Whether one of these orders (at most 500) has a dispute or an inquiry that is not closed, as it is
+   * stored. An unknown order has none. Rule `system`.
+   */
+  openDisputeAmong(
+    context: CallContext,
+    orderIds: readonly string[],
+  ): Promise<Result<boolean, AccessDenied | { readonly code: 'validation.failed' }>>;
+
+  /**
    * Whether an order was paid with a card the other account paid with (R16: the check of a friend
    * referral). Rule `system`; reads Stripe, and an outage is `unknown`. No card detail is answered.
    */

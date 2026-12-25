@@ -1906,6 +1906,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Languages publish gate (build phase 10): lawyer sign-offs of legal pages and the native
     // reviewer's sign-off are insert-only.
     'languages.legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'languages.site_legal_sign_offs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'languages.native_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Memberships M1 (seller assistant build phase M): a plan's entitlement and a seller's plan
     // change in place and are never deleted; an override is only ended early, never deleted.
@@ -2087,6 +2088,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['check_at', 'reversed', 'settled_at', 'state'],
     },
+    // Marketing PR 6.3: what was promised never changes; a stop or a start is a new row.
+    'loyalty.redemptions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'attempts',
+        'check_at',
+        'made_id',
+        'refusal',
+        'sent_at',
+        'settled_at',
+        'state',
+      ],
+    },
+    'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
       table: ['INSERT', 'SELECT'],
@@ -2794,6 +2810,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['mark', 'updated_at', 'updated_by'],
     },
+    // Tax section 1.3 (ADR-0073 decision 8): a rule is never deleted, its versions are insert-only
+    // and a draft is written once and deleted.
+    'catalog.category_tax_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['choice', 'tax_category_code', 'updated_at', 'updated_by', 'version'],
+    },
+    'catalog.category_tax_rule_revisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'catalog.category_tax_drafts': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.product_links': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'catalog.business_activity_categories': {
       table: ['DELETE', 'INSERT', 'SELECT'],
