@@ -1,4 +1,4 @@
--- Reverses 20261225143000_certification_type_limits (docs/design/data/certification.md 9.3): the
+-- Reverses 20261225161890_certification_type_limits (docs/design/data/certification.md 9.3): the
 -- grants, the triggers, the tables, then the columns. Every limit, reminder day, eligible activity
 -- and extra review check is lost; the type revisions themselves stay.
 SET lock_timeout = '5s';

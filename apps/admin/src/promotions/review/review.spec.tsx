@@ -51,6 +51,9 @@ const promotion = (n: string, name: string): ReviewRow['promotion'] => ({
   maxTotalUses: null,
   maxUsesPerCustomer: null,
   productIds: [id('71'), id('72')],
+  categoryIds: [],
+  brandIds: [],
+  collectionIds: [],
   sellerIds: [],
   zones: [],
   tiers: [],
@@ -243,6 +246,21 @@ describe('the Promotions tab of the review queue', () => {
     ]);
     await waitFor(() => expect(reads('reviews/list?')).toHaveLength(2));
     expect(await screen.findByRole('link', { name: /Promotions.*1/ })).toBeTruthy();
+  });
+
+  it('names a whole category as what the discount is for, never every product', async () => {
+    const row = {
+      ...HONEY,
+      promotion: { ...HONEY.promotion, productIds: [], categoryIds: [id('c1')] },
+    };
+    rows = [row];
+    details = new Map([[row.review.id, detailOf(row, { products: [] })]]);
+    queue();
+    const words = /1 chosen category, with the categories under it/;
+    expect((await screen.findAllByText(words)).length).toBeGreaterThan(0);
+    const panel = await openPanel('Honey 20% off');
+    expect(panel.getAllByText(words)).toHaveLength(2);
+    expect(panel.queryByText(/every product of this store/)).toBeNull();
   });
 
   it('asks for a reason, and with Other for a note, before it rejects', async () => {

@@ -13,6 +13,8 @@ import {
   type SubmissionFacts,
 } from '../application/ports/seller-certificate.repository';
 import type {
+  DraftWrite,
+  StoredAnswer,
   StoredCertificate,
   StoredDocument,
   StoredDraft,
@@ -21,6 +23,8 @@ import type {
 } from '../application/ports/seller-certificate.repository';
 import type { SubmissionKind, SubmissionOutcome } from '../domain/seller-certificate';
 import type { IssuerState, SellerCertificationStatus } from '../domain/validity';
+import { fromDay, toDay } from './certificate-dates';
+import { answerColumns, toAnswer } from './requirement-answer-rows';
 
 /** The partial unique index of data design 3.4: one open certificate per seller and type (T1). */
 const UNIQUE_OPEN_CERTIFICATE = 'seller_certifications_market_id_seller_id_type_id_open_key';
@@ -28,17 +32,6 @@ const UNIQUE_OPEN_CERTIFICATE = 'seller_certifications_market_id_seller_id_type_
 export const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 export const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
-/** A `date` column: the calendar day as written, with no zone. */
-export const toDay = (date: Temporal.PlainDate | null): Date | null =>
-  date === null ? null : new Date(`${date.toString()}T00:00:00.000Z`);
-export const fromDay = (date: Date | null): Temporal.PlainDate | null =>
-  date === null
-    ? null
-    : Temporal.PlainDate.from({
-        year: date.getUTCFullYear(),
-        month: date.getUTCMonth() + 1,
-        day: date.getUTCDate(),
-      });
 
 export const CERTIFICATE_INCLUDE = {
   type: { select: { code: true } },
@@ -73,6 +66,7 @@ export interface CertificateRow {
   draftExpiryDate: Date | null;
   draftSelfDeclared: boolean | null;
   draftSelfDeclarationNoteCiphertext: string | null;
+  draftTypeRevisionId: string | null;
   type: { code: string };
   pendingSubmission: { kind: string } | null;
   approvedSubmission: {
@@ -149,6 +143,7 @@ export function toCertificate(
     expiryDate: fromDay(row.draftExpiryDate),
     selfDeclared: row.draftSelfDeclared,
     selfDeclarationNoteCiphertext: row.draftSelfDeclarationNoteCiphertext,
+    typeRevisionId: row.draftTypeRevisionId as Id<'CertificationTypeRevision'> | null,
   };
   return {
     id: row.id as Id<'SellerCertification'>,
@@ -191,6 +186,7 @@ function draftColumns(draft: StoredDraft) {
     draftExpiryDate: toDay(draft.expiryDate),
     draftSelfDeclared: draft.selfDeclared,
     draftSelfDeclarationNoteCiphertext: draft.selfDeclarationNoteCiphertext,
+    draftTypeRevisionId: draft.typeRevisionId,
   };
 }
 
@@ -207,14 +203,17 @@ export interface DocumentRow {
   _count: { submissionLinks: number };
 }
 
-export function toDocument(row: DocumentRow, position: number): StoredDocument {
+export function toDocument(
+  row: DocumentRow,
+  link: { readonly position: number; readonly requirementKey: string | null },
+): StoredDocument {
   if (row.cleanSha256 === null || row.mediaType === null) {
     // Only clean files are ever linked (the link trigger): anything else is a fault.
     throw new Error('certification document: a linked file is not clean');
   }
   return {
     id: row.id as Id<'UploadedDocument'>,
-    position,
+    position: link.position,
     mediaType: row.mediaType as StoredDocument['mediaType'],
     byteSize: Number(row.byteSize),
     pageCount: row.pageCount,
@@ -224,6 +223,7 @@ export function toDocument(row: DocumentRow, position: number): StoredDocument {
     cleanSha256: Buffer.from(row.cleanSha256),
     submitted: row._count.submissionLinks > 0,
     purpose: row.purpose,
+    requirementKey: link.requirementKey,
   };
 }
 
@@ -319,6 +319,7 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
           tenantId: market.tenantId,
           sellerId: certificate.sellerId,
           typeId: certificate.typeId,
+          draftTypeRevisionId: certificate.typeRevisionId,
           status: 'draft',
           statusChangedAt: toDate(certificate.now),
           lastChangedAt: toDate(certificate.now),
@@ -497,7 +498,7 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
     market: MarketContext,
     id: Id<'SellerCertification'>,
     expectedVersion: number,
-    draft: StoredDraft,
+    draft: DraftWrite,
     now: Temporal.Instant,
   ): Promise<void> {
     const { count } = await this.prisma.tx(market).certificationSellerCertification.updateMany({
@@ -509,6 +510,18 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
       },
     });
     if (count !== 1) throw new StaleAggregateError('seller-certification', id);
+    await this.#replaceAnswers(market, id, draft);
+  }
+
+  async listAnswers(
+    market: MarketContext,
+    certificateId: Id<'SellerCertification'>,
+  ): Promise<readonly StoredAnswer[]> {
+    const rows = await this.prisma.tx(market).certificationSellerDraftAnswer.findMany({
+      where: { marketId: market.marketId, sellerCertificationId: certificateId },
+      orderBy: { requirementKey: 'asc' },
+    });
+    return rows.map(toAnswer);
   }
 
   async deleteNeverSubmitted(
@@ -522,6 +535,9 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
       select: { _count: { select: { submissions: true, history: true } } },
     });
     if (row === null || row._count.submissions > 0 || row._count.history > 0) return false;
+    await tx.certificationSellerDraftAnswer.deleteMany({
+      where: { marketId: market.marketId, sellerCertificationId: id },
+    });
     const links = await tx.certificationSellerDraftDocument.findMany({
       where: { marketId: market.marketId, sellerCertificationId: id },
       select: { documentId: true },
@@ -559,7 +575,7 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
       include: { document: { include: DOCUMENT_INCLUDE } },
       orderBy: { position: 'asc' },
     });
-    return rows.map((row) => toDocument(row.document, row.position));
+    return rows.map((row) => toDocument(row.document, row));
   }
 
   async findDocumentForRead(
@@ -586,13 +602,14 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
       },
       include: {
         ...DOCUMENT_INCLUDE,
-        draftLinks: { select: { position: true }, take: 1 },
-        submissionLinks: { select: { position: true }, take: 1 },
+        draftLinks: { select: { position: true, requirementKey: true }, take: 1 },
+        submissionLinks: { select: { position: true, requirementKey: true }, take: 1 },
       },
     });
     if (row === null) return null;
-    const position = row.draftLinks[0]?.position ?? row.submissionLinks[0]?.position ?? 1;
-    return toDocument(row, position);
+    const link = row.draftLinks[0] ??
+      row.submissionLinks[0] ?? { position: 1, requirementKey: null };
+    return toDocument(row, link);
   }
 
   async addDocument(market: MarketContext, document: NewDocument): Promise<void> {
@@ -635,6 +652,8 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
         sellerId: document.sellerId,
         documentId: document.id,
         position: document.position,
+        typeRevisionId: document.requirement?.typeRevisionId ?? null,
+        requirementKey: document.requirement?.key ?? null,
       },
       select: { documentId: true },
     });
@@ -709,15 +728,25 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
         select: { submissionId: true },
       });
     }
-    if (write.documentIds.length > 0) {
+    if (write.answers.length > 0) {
+      await tx.certificationSubmissionAnswer.createMany({
+        data: write.answers.map((answer) => ({
+          ...answerColumns(market, write.typeRevisionId, answer),
+          submissionId: write.submissionId,
+        })),
+      });
+    }
+    if (write.documents.length > 0) {
       await tx.certificationSubmissionDocument.createMany({
-        data: write.documentIds.map((documentId, index) => ({
+        data: write.documents.map(({ id: documentId, requirementKey }, index) => ({
           ...base,
           submissionId: write.submissionId,
           typeId: write.typeId,
           sellerId: write.sellerId,
           documentId,
           position: index + 1,
+          typeRevisionId: requirementKey === null ? null : write.typeRevisionId,
+          requirementKey,
         })),
       });
     }
@@ -789,6 +818,9 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
           : { statusChangedAt: toDate(write.decidedAt) }),
       },
     });
+    if (write.draft !== undefined) {
+      await this.#replaceAnswers(market, write.certificateId, write.draft);
+    }
   }
 
   async reserveQuota(
@@ -838,6 +870,33 @@ export class PrismaSellerCertificateRepository implements SellerCertificateRepos
     await tx.certificationSellerDraftQuota.updateMany({
       where: { marketId: market.marketId, sellerId },
       data: { draftBytes: 0n, updatedAt: toDate(now) },
+    });
+  }
+
+  /** Replaces the answers of a draft the caller holds the row lock of; none given, they stay. */
+  async #replaceAnswers(
+    market: MarketContext,
+    id: Id<'SellerCertification'>,
+    draft: DraftWrite,
+  ): Promise<void> {
+    const { answers, typeRevisionId } = draft;
+    if (answers === undefined) return;
+    const tx = this.prisma.tx(market);
+    await tx.certificationSellerDraftAnswer.deleteMany({
+      where: { marketId: market.marketId, sellerCertificationId: id },
+    });
+    if (answers.length === 0) return;
+    if (typeRevisionId === null) throw new Error('draft answers need the revision they answer');
+    const root = await tx.certificationSellerCertification.findFirstOrThrow({
+      where: { marketId: market.marketId, id },
+      select: { typeId: true },
+    });
+    await tx.certificationSellerDraftAnswer.createMany({
+      data: answers.map((answer) => ({
+        ...answerColumns(market, typeRevisionId, answer),
+        sellerCertificationId: id,
+        typeId: root.typeId,
+      })),
     });
   }
 

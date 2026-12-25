@@ -132,6 +132,7 @@ describe('admin certificate review over HTTP (integration)', () => {
           expiryDate: null,
           selfDeclared: null,
           selfDeclarationNoteCiphertext: null,
+          typeRevisionId: null,
         },
       },
       {
@@ -143,6 +144,8 @@ describe('admin certificate review over HTTP (integration)', () => {
         requiresIssuerRegistry: true,
         requiresDocument: true,
         requiresExpiry: true,
+        requirements: [],
+        answers: [],
         issuer: {
           id: ISSUER,
           typeId: TYPE,
@@ -172,6 +175,7 @@ describe('admin certificate review over HTTP (integration)', () => {
             cleanSha256: Buffer.alloc(32),
             submitted: true,
             purpose: 'seller-certificate',
+            requirementKey: null,
           },
         ],
         checks: [],

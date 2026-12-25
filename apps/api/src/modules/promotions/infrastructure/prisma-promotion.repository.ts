@@ -14,6 +14,8 @@ import {
   type RunningBudget,
   type UsageRecord,
 } from '../application/ports/promotion.repository';
+import { UNIT_SALE_TYPES, type SaleRun } from '../domain/was-price';
+import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
 import { CREDIT_TYPES } from '../domain/promotion';
 import type {
   CreatableType,
@@ -114,6 +116,9 @@ function toRecord(row: Row): PromotionRecord {
     budgetMinor: row.budgetMinor,
     minSpendMinor: row.minSpendMinor,
     productIds: targets('PRODUCT') as Id<'Product'>[],
+    categoryIds: targets('CATEGORY') as Id<'Category'>[],
+    brandIds: targets('BRAND') as Id<'Brand'>[],
+    collectionIds: targets('COLLECTION') as Id<'StorefrontShowcase'>[],
     sellerIds: targets('SELLER') as Id<'Seller'>[],
     zones: targets('ZONE'),
     tiers: [...row.tiers]
@@ -202,7 +207,9 @@ const bundleRows = (market: MarketContext, record: PromotionRecord) =>
 
 const targetRows = (market: MarketContext, record: PromotionRecord) =>
   [
-    ...record.productIds.map((value) => ({ kind: 'PRODUCT', value })),
+    ...GOODS_TARGETS.flatMap((kind) =>
+      record[GOODS_FIELDS[kind]].map((value) => ({ kind, value })),
+    ),
     ...record.sellerIds.map((value) => ({ kind: 'SELLER', value })),
     ...record.zones.map((value) => ({ kind: 'ZONE', value })),
   ].map((target) => ({
@@ -605,6 +612,58 @@ export class PrismaPromotionRepository implements PromotionRepository {
       orderBy: { id: 'asc' },
     });
     return rows.map(toRecord);
+  }
+
+  async listSaleRuns(
+    market: MarketContext,
+    scope: {
+      readonly sellerId: Id<'Seller'>;
+      readonly from: Temporal.Instant;
+      readonly to: Temporal.Instant;
+    },
+    limit: number,
+  ): Promise<readonly SaleRun[]> {
+    const { sellerId } = scope;
+    const [from, to] = [toDate(scope.from), toDate(scope.to)];
+    const rows = await this.prisma.tx(market).promotionsPromotion.findMany({
+      where: {
+        marketId: market.marketId,
+        type: { in: [...UNIT_SALE_TYPES] },
+        createdAt: { lt: to },
+        AND: [
+          { OR: [{ ownerSellerId: sellerId }, { ownerSellerId: null }] },
+          { OR: [{ updatedAt: { gt: from } }, { endsAt: null }, { endsAt: { gt: from } }] },
+          { OR: [{ type: { not: 'CO_FUNDED_CAMPAIGN' } }, { optIns: { some: { sellerId } } }] },
+        ],
+      },
+      select: {
+        status: true,
+        testMode: true,
+        startsAt: true,
+        endsAt: true,
+        createdAt: true,
+        updatedAt: true,
+        targets: {
+          where: { kind: { in: ['PRODUCT', 'SELLER'] } },
+          select: { kind: true, value: true },
+        },
+      },
+      orderBy: { id: 'asc' },
+      take: limit,
+    });
+    return rows.map(({ targets, ...row }) => {
+      const named = (kind: string) => targets.filter((t) => t.kind === kind).map((t) => t.value);
+      return {
+        status: row.status as PromotionStatus,
+        testMode: row.testMode,
+        startsAt: fromDate(row.startsAt),
+        endsAt: row.endsAt === null ? null : fromDate(row.endsAt),
+        createdAt: fromDate(row.createdAt),
+        updatedAt: fromDate(row.updatedAt),
+        productIds: named('PRODUCT') as Id<'Product'>[],
+        sellerIds: named('SELLER') as Id<'Seller'>[],
+      };
+    });
   }
 
   async listLiveOfTypes(

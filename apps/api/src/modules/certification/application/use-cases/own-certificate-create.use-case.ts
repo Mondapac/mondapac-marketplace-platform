@@ -89,6 +89,7 @@ export class OwnCertificateCreate extends UseCase<
             id,
             sellerId: owner.sellerId,
             typeId: type.typeId,
+            typeRevisionId: type.revisionId,
             now,
           });
           if (refusal !== null) return err({ code: refusal } as const);

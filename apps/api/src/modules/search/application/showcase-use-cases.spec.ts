@@ -41,6 +41,7 @@ import { ShowcaseCache } from './showcase-cache';
 import type { ShowcaseDependencies } from './showcase-dependencies';
 import { dedupeShowcases, type BuiltProductShowcase } from './showcase-products';
 import { StubCardFacts } from './testing/stub-card-facts';
+import { StubSalePrices } from './testing/stub-sale-prices';
 import { ListShowcases, type ShowcaseView } from './use-cases/list-showcases.use-case';
 import { CheckShowcaseHealth } from './use-cases/check-showcase-health.use-case';
 import { PreviewShowcase } from './use-cases/preview-showcase.use-case';
@@ -325,6 +326,7 @@ describe.each([
   let wasEligible: Set<Id<'Variant'>>;
   let brandProducts: Id<'Product'>[];
   let cards: StubCardFacts;
+  let sales: StubSalePrices;
   let tiles: StubTiles;
   let deps: ShowcaseDependencies;
 
@@ -354,6 +356,7 @@ describe.each([
     wasEligible = new Set();
     brandProducts = [];
     cards = new StubCardFacts();
+    sales = new StubSalePrices();
     tiles = new StubTiles();
     const brands: BrandProducts = {
       productIdsOf: () => Promise.resolve({ productIds: [], truncated: false }),
@@ -381,6 +384,7 @@ describe.each([
       images: { of: () => Promise.resolve(new Map()) },
       categories: { subtreeOf: (_context, categoryId) => Promise.resolve([categoryId]) },
       cards,
+      sales,
       wasPrice: {
         eligible: (_context, unit) => Promise.resolve(wasEligible.has(unit.variantId)),
       },
@@ -1010,6 +1014,43 @@ describe.each([
     // Pin 5 (seller A) first; then cheapest: 4 (B), 3 (B), 1 (A); 2 is left out.
     expect(offersOf(view)).toEqual([offer(5), offer(4), offer(3), offer(1)]);
     expect(view!.items[0]!.pinned).toBe(true);
+  });
+
+  it('orders and filters by what a product costs now, and ends its answer with the sale', async () => {
+    documentsFor(1, 2, 3);
+    [500n, 400n, 900n].forEach((amount, index) =>
+      sellUnits.units.set(offer(index + 1), price(amount)),
+    );
+    const [unitOfFirst] = sellUnits.units.get(offer(1))!.variants;
+    const ends = clock.now().add({ minutes: 5 });
+    sales.set(
+      { offerId: offer(1), variantId: unitOfFirst!.variantId },
+      { amount: 300n, currency },
+      ends,
+    );
+    wasEligible.add(unitOfFirst!.variantId);
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config({ order: 'cheapest', filters: { ...config().filters!, priceMax: 450 } }),
+      ),
+    ];
+
+    const [view] = await list({ ids: SHOWCASE_1 });
+
+    expect(offersOf(view)).toEqual([offer(1), offer(2)]);
+    expect(view!.items.map((item) => [item.price?.amount, item.sale])).toEqual([
+      [
+        500n,
+        {
+          from: { amount: 300n, currency },
+          varies: false,
+          was: { amount: 500n, currency },
+          endsAt: ends,
+        },
+      ],
+      [400n, null],
+    ]);
   });
 
   it('keeps hand-picked products in the admin order, without the filters', async () => {

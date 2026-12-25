@@ -50,6 +50,8 @@ async function fill(page) {
 const part = (name) => process.env[name]?.split(',') ?? null;
 const allShots = [
   { name: 'n1-list', view: 'list' },
+  { name: 'i1-no-issuer', view: 'no-issuer' },
+  { name: 'i2-type-issuers', view: 'type-issuers' },
   { name: 'n2-new', view: 'new', before: fill },
   {
     name: 'n2-new-errors',

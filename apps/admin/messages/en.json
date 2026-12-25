@@ -2717,6 +2717,7 @@
       "unavailable": "Issuers could not be loaded.",
       "none-active": "No issuer is active yet, so no certificate that needs an issuer can be approved. Activate one with the expert's approval.",
       "empty": "No issuers yet. Add one, then activate it with the expert's approval.",
+      "empty-type": "No issuers to show for this type. Add one, or choose another filter.",
       "empty-page": "Nothing on this page. Go back to the first page.",
       "actions-for": "Actions for {name}",
       "open-issuer": "Open issuer",
@@ -2730,7 +2731,10 @@
       },
       "filter": {
         "label": "Filter by state",
-        "all": "All"
+        "all": "All",
+        "type": "Issuers for {name}",
+        "type-unknown": "one type",
+        "all-types": "Show all types"
       },
       "state": {
         "proposed": "Proposed",
@@ -3337,16 +3341,22 @@
       "col": {
         "name": "Name",
         "status": "Status",
+        "issuers": "Active issuers",
         "code": "Code",
         "mode": "Check method",
         "revision": "Revision"
       },
       "status": {
         "active": "Active",
+        "active-no-issuer": "Active, no issuer",
         "inactive": "Inactive",
         "proposed": "Proposed",
         "rejected": "Rejected",
         "withdrawn": "Withdrawn"
+      },
+      "issuers": {
+        "not-needed": "Not needed",
+        "open": "{count, plural, one {# active issuer} other {# active issuers}} for {name}. Open issuers."
       },
       "mode": {
         "THIRD_PARTY_DOCUMENT": "Certificate from an issuer",
@@ -3367,6 +3377,7 @@
         "unavailable": "This type could not be loaded.",
         "status": {
           "active": "Active",
+          "active-no-issuer": "Active, no issuer",
           "inactive": "Inactive",
           "proposed": "Proposed",
           "rejected": "Rejected",
@@ -3379,6 +3390,8 @@
         "no": "No",
         "mode-unknown": "-",
         "needs-issuer": "Needs an issuer from the registry",
+        "active-issuers": "Active issuers",
+        "open-issuers": "Open issuers",
         "needs-document": "Needs a document",
         "needs-expiry": "Needs an expiry date",
         "default-basis": "Default basis",
@@ -3395,6 +3408,7 @@
         "revise": "Change this type",
         "policy": "Claim basis policy",
         "inactive-note": "No new certificates of this type can be added. Existing certificates and badges stay.",
+        "no-issuer-note": "No issuer is active for this type, so sellers can't send a certificate of it yet.",
         "revision-waiting": "A change to this type is waiting for a second admin.",
         "reactivation-waiting": "A reactivation is waiting for a second admin.",
         "view-only": "Your role can't change certificate types.",
@@ -15601,6 +15615,14 @@
       "agents": {
         "join-code": {
           "issue": "issue an agent join code"
+        }
+      },
+      "certification": {
+        "type": {
+          "self-approve": "approve this certificate type yourself"
+        },
+        "type-approval-rule": {
+          "change": "change whether new certificate types need a second admin"
         }
       },
       "languages": {
@@ -28417,7 +28439,8 @@
         "about": "One certificate type: who can apply, what the seller must provide, how long a certificate runs, the extra review checks and its wording.",
         "good": [
           "Preview as seller shows what a seller reads before applying.",
-          "A new type, and a change that eases a rule, need a second admin."
+          "A new type, and a change that eases a rule, need a second admin.",
+          "A type that needs an issuer can be used only once at least one of its issuers is active."
         ],
         "related": [
           {
@@ -34399,6 +34422,14 @@
       "unnamed": "Category {id}",
       "failed": "The categories could not be read."
     },
+    "collection": {
+      "add": "Add collections…",
+      "choose": "Choose a collection…",
+      "search": "Search collections by name",
+      "no-results": "No published, hand-picked collections found.",
+      "unnamed": "Collection {id}",
+      "unusable": "Cannot be used now"
+    },
     "not-live": "Not live",
     "page": {
       "add": "Add pages…",
@@ -34822,7 +34853,13 @@
       "follower": "{discount} for customers who follow the store.",
       "referral": "{referrer} store credit for the person who refers, and {friend} for the new customer.",
       "cashback": "{percent} of the goods paid comes back as store credit after delivery.",
-      "products": "{count, plural, =0 {Any product} one {# chosen product} other {# chosen products}}",
+      "goods": {
+        "ALL": "Any product",
+        "PRODUCT": "{count, plural, one {# chosen product} other {# chosen products}}",
+        "CATEGORY": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+        "BRAND": "{count, plural, one {# chosen brand} other {# chosen brands}}",
+        "COLLECTION": "{count, plural, one {# chosen collection} other {# chosen collections}}"
+      },
       "sellers": "{count, plural, =0 {Any seller} one {# chosen seller} other {# chosen sellers}}",
       "any-zone": "All zones",
       "count": "{count, number}",
@@ -34837,7 +34874,7 @@
         "cap": "Most the discount can be",
         "max-per-order": "Most off one order",
         "max-repeats": "Times in one order",
-        "products": "Products",
+        "products": "Applies to",
         "sellers": "Sellers",
         "zones": "Delivery zones",
         "total-uses": "Total uses",
@@ -34961,6 +34998,7 @@
         "platformSplitBps": "Platform share",
         "ownerSellerId": "Seller",
         "combinable": "Combines with other discounts",
+        "goodsTarget": "Applies to",
         "hasCode": "Has a code",
         "startsAt": "Starts",
         "endsAt": "Ends",
@@ -35057,11 +35095,27 @@
         "no-access": "You need access to customers to choose a group."
       },
       "min-spend": "Minimum spend ({currency})",
-      "products": {
-        "label": "Products",
-        "help": "Leave empty for all products.",
-        "help-required": "Choose at least one product for the flash sale.",
-        "no-access": "{count, plural, =0 {All products. You need access to products to choose some.} one {# chosen product. You need access to products to change it.} other {# chosen products. You need access to products to change them.}}"
+      "goods": {
+        "label": "Applies to",
+        "option": {
+          "ALL": "Any product",
+          "PRODUCT": "Products",
+          "CATEGORY": "Categories",
+          "BRAND": "Brands",
+          "COLLECTION": "Collections"
+        },
+        "help": {
+          "PRODUCT": "Only these products get the discount.",
+          "CATEGORY": "Every product in these categories and the categories under them, also products added later.",
+          "BRAND": "Every product of these brands, also products added later.",
+          "COLLECTION": "The products of a published showcase that are picked by hand. A later change to the showcase changes the promotion too."
+        },
+        "no-access": {
+          "PRODUCT": "{count, plural, =0 {You need access to products to choose some.} one {# chosen product. You need access to products to change it.} other {# chosen products. You need access to products to change them.}}",
+          "CATEGORY": "{count, plural, =0 {You need access to categories to choose some.} one {# chosen category. You need access to categories to change it.} other {# chosen categories. You need access to categories to change them.}}",
+          "BRAND": "{count, plural, =0 {You need access to brands to choose some.} one {# chosen brand. You need access to brands to change it.} other {# chosen brands. You need access to brands to change them.}}",
+          "COLLECTION": "{count, plural, =0 {You need access to collections to choose some.} one {# chosen collection. You need access to collections to change it.} other {# chosen collections. You need access to collections to change them.}}"
+        }
       },
       "sellers": {
         "label": "Sellers",
@@ -35113,8 +35167,7 @@
       "ends-required": "A flash sale needs an end.",
       "summary": {
         "title": "Summary",
-        "empty": "Fill in the discount to see it in plain words.",
-        "cart-only": "Buyers see this discount in the cart only, not on product pages."
+        "empty": "Fill in the discount to see it in plain words."
       },
       "new-orders": "Changes apply to new orders only.",
       "create": "Create promotion",
@@ -35130,7 +35183,11 @@
         "percent": "Enter a percentage above 0 and up to 100, such as 10.",
         "count": "Enter a whole number, 1 or more.",
         "split": "Enter less than 100, or make a promotion that the platform pays.",
-        "products": "Choose at least one product.",
+        "goods-PRODUCT": "Choose at least one product.",
+        "goods-CATEGORY": "Choose at least one category.",
+        "goods-BRAND": "Choose at least one brand.",
+        "goods-COLLECTION": "Choose at least one collection.",
+        "not-hand-picked": "Use only published collections whose products are picked by hand.",
         "zones": "Choose at least one zone.",
         "group": "Choose a customer group.",
         "date": "Enter a date and time.",
@@ -35341,6 +35398,7 @@
         "too-many": "More than {limit} promotions match. Add a search to see the rest.",
         "row-name": "{name}",
         "row-detail": "{type} · {count, plural, =0 {all products} one {# product} other {# products}}",
+        "row-detail-goods": "{type} · {goods}",
         "open-named": "Review {name}",
         "seller-unnamed": "Unnamed store",
         "error": {

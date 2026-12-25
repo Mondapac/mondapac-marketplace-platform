@@ -21,6 +21,8 @@ export const STEP_UP_ACTION_KEYS = [
   'catalog.photo-studio.change',
   'catalog.photo-studio.reprocess',
   'catalog.seller-category-exception.change',
+  'certification.type-approval-rule.change',
+  'certification.type.self-approve',
   'commission-payouts.commission-rate.edit',
   'commission-payouts.dispute.attribute',
   'commission-payouts.payout-hold.place',
@@ -93,6 +95,26 @@ export type StepUpAudience = 'seller' | 'admin';
 
 export function stepUpAudienceOf(action: { readonly audience?: StepUpAudience }): StepUpAudience {
   return action.audience === 'admin' ? 'admin' : 'seller';
+}
+
+/**
+ * The form of a proof's subject: an opaque name of the one record (and version) a code was given
+ * for, such as `<record id>:<version>`. Compared exactly, never parsed. It arrives in a request, so
+ * it is short and holds no free text; the `step_up_proofs_subject_check` CHECK is the same rule.
+ */
+export const STEP_UP_SUBJECT = /^[a-z0-9][a-z0-9._:-]{0,127}$/;
+
+/**
+ * What is wrong with the subject given for an action, or null when it fits: an action that binds a
+ * subject needs a well-formed one, and any other action takes none.
+ */
+export function stepUpSubjectProblem(
+  action: { readonly subjectBound?: true },
+  subject: unknown,
+): 'required' | 'unknown-field' | 'format' | null {
+  if (action.subjectBound !== true) return subject === undefined ? null : 'unknown-field';
+  if (subject === undefined) return 'required';
+  return typeof subject === 'string' && STEP_UP_SUBJECT.test(subject) ? null : 'format';
 }
 
 /** A stored proof: a code was verified in this session for this one action at `verifiedAt`. */

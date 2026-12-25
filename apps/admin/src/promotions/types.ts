@@ -110,6 +110,20 @@ export interface Reward {
   readonly amountMinor: string | null;
 }
 
+/** The goods a promotion is for, by what names them, and the field that holds their ids. */
+export const GOODS_FIELDS = {
+  PRODUCT: 'productIds',
+  CATEGORY: 'categoryIds',
+  BRAND: 'brandIds',
+  COLLECTION: 'collectionIds',
+} as const;
+export type GoodsKind = keyof typeof GOODS_FIELDS;
+export const GOODS_KINDS = ['PRODUCT', 'CATEGORY', 'BRAND', 'COLLECTION'] as const;
+/** What names the goods of a promotion; null for one on any product. */
+export const goodsKindOf = (
+  promotion: Pick<PromotionDetail, (typeof GOODS_FIELDS)[GoodsKind]>,
+): GoodsKind | null => GOODS_KINDS.find((kind) => promotion[GOODS_FIELDS[kind]].length > 0) ?? null;
+
 export interface PromotionDetail {
   readonly id: string;
   readonly type: PromotionType;
@@ -140,6 +154,10 @@ export interface PromotionDetail {
   readonly maxUsesPerCustomer: number | null;
   /** Empty is any product, any seller, any delivery zone. */
   readonly productIds: readonly string[];
+  /** Goods named by a group instead: one of the four lists is filled at most. */
+  readonly categoryIds: readonly string[];
+  readonly brandIds: readonly string[];
+  readonly collectionIds: readonly string[];
   readonly sellerIds: readonly string[];
   readonly zones: readonly string[];
   readonly tiers: readonly { readonly thresholdMinor: string; readonly reward: Reward }[];

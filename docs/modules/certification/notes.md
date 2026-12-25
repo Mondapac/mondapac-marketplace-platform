@@ -111,12 +111,107 @@ Deviations:
 - The badge artwork list is configuration, not a domain constant, so artwork names are not literals
   in core code.
 
+## One admin creates or reactivates a type (certificates build PR 0.1, 2026-12-24)
+
+Owner decision of 24 December 2026: with one admin in the team nobody could approve a new type. A
+Market can now let the proposer approve alone, for a new type and for the reactivation of a type,
+and for nothing else.
+
+- **The rule.** `GET` and `PUT certification/admin/type-approval-rule`:
+  `{ secondAdminRequired, version, updatedAt, updatedBy }`. On (version 0, no row) until an admin
+  changes it. Reading needs `certification.type.view`, changing `certification.type.edit`, the version
+  read and a two-step code (`certification.type-approval-rule.change`), in both directions. Audited as
+  `certification.type-approval-rule.changed`. A save that changes nothing needs no code. It is not
+  the `certification` area of Approval rules, which reviews an edit after it is published.
+- **The approval.** Same routes as a second admin's: `POST types/:typeId/creations/:proposalId/approve`
+  and `.../reactivations/:proposalId/approve`, body `{ version, reason }`. For the proposer the
+  reason is required (400 `reason`/`required`); for a second admin it is refused
+  (`reason`/`not-expected`), so nobody believes it was stored.
+- **The code.** Action `certification.type.self-approve`, `subjectBound`. The subject is
+  `<type id>:<proposal id>:<proposal version>`. The proposal id is there because an edited proposal
+  is a new row that starts at version 1 again: with the type and version alone, a code given for the
+  first text would open the edited one. The panel does not build it: the type read returns
+  `selfApproval: { actionKey, subject }` on the pending proposal when the reader may approve alone,
+  otherwise null.
+- **Order in the unit** (`approve-type-proposal.ts`): rule, version and base revision, reason, type
+  row, proposal row, then the code, whose subject is built from the stored proposal. Any refusal
+  rolls the unit back, so a stale version never costs a code.
+- **Every other subject** (type relaxation, claim policy, issuer reactivation) still goes through
+  `closeProposal`, and product certificates through their own rule: the proposer is refused
+  whatever the setting says. The CHECK `relaxation_proposals_single_admin_check` says the same.
+- **Audit.** `certification.type.created` and `.reactivation-approved` now name the type (target), the
+  proposal id and version, `decisionMode`, whether a reason was given, and the session and time of
+  the code (null for a second admin).
+- **A race that is accepted.** An approval reads the rule without locking it: if an admin turns the
+  rule back on at that moment, an approval already running may be stored just after it.
+- **Release.** An API node of the release before ignores the rule and keeps refusing the proposer.
+- Postponed: showing the decision and its reason on the type page
+  (`FE-20261224-type-decision-history`); telling the other admins when the rule is changed
+  (`FE-20261224-type-rule-change-notice`).
+
+## Issuer readiness (certificate structure upgrade, PR 0.4)
+
+An active type that needs a registry issuer and has no `active` one accepts no submission
+(`issuer.not-active`). Both panels now say so before anyone fills in a form.
+
+- API: `GET certification/admin/types` (each row) and `GET certification/admin/types/:typeId` carry
+  `activeIssuers`: the number of issuers in state `active`, 0 when a certificate of the type cannot
+  be sent, null when the published revision needs no registry issuer. Proposed, closed-to-new and
+  derecognised issuers do not count. The rule stays the key `certification.type.view`: the answer is
+  a number, never an issuer's name. No migration, no new permission, no new route.
+- Admin: the types list has the column "Active issuers"; an active type with 0 reads "Active, no
+  issuer" (`readinessOf`, derived in the panel; the stored status stays `active`). The count and the
+  type page link to `/certificates/issuers?type=<typeId>`, only for an admin who may view issuers.
+  That page keeps the type through the state filter and paging, and New issuer opens with it chosen.
+- Seller: in "Add a certificate" a type without an issuer (`lacksIssuer`) is not a choice; it is
+  listed under "No issuer yet" with "Suggest an issuer". The button keeps the rule that a request
+  belongs to a draft: it creates the draft of the type, then opens its form with
+  `?suggest-issuer=1`, which opens "My issuer isn't listed" once and leaves the address.
+- `form.issuer.empty` no longer promises an email: nothing is sent when a type gets its first
+  issuer. Only a seller who sent an issuer request is mailed (FE-20261224-first-issuer-seller-mail).
+- Not built here: the "Approved sellers" column of sample 1 (FE-20261224-type-approved-sellers-count);
+  Purpose, Who can apply and Requirements arrive with phases 1 and 3.
+- Screenshots: `apps/admin/test/cert-type-new-shots`, `apps/seller/test/certificate-start-shots`.
+
 ## Panel: New type screens (FE-091 PR 4)
 
 - `apps/admin/src/certificates/type-registry/type-fields.tsx` holds the shared Rules and Wording fieldsets, the artwork Select (fed by `GET certification/admin/types/new-options`) and the focus-taking `ErrorSummary`; the New type form and the change form both use them.
 - `impact-count.tsx` reads `POST catalog/admin/claim-terms/impact-count`; a failed count never blocks sending or viewing.
 - The proposed type page (`type-creation.tsx`) takes Approve/Reject/Withdraw from the proposal `actions` and the proposer. The "No one else can approve" message is keyed on `actions.approve.code === review.no-other-admin`, which the API does not send yet.
 - Screenshots: `apps/admin/test/cert-type-new-shots`.
+
+## Organic in the seed (certificate structure, PR 0.5)
+
+`config/certification-seed/AU.json` holds `organic`: active, third-party document, issuer, document
+and expiry date required, artwork `organic`, terms `organic` and `certified organic`. The worker's
+seed job creates it at the next start; `scripts/demo-seed/claim-vocabulary.mjs` no longer writes it,
+so sample and real installations get the same type. No migration.
+
+**What the words do.** From then on a text with one of the terms is refused at its next save, on
+every surface that asks `matchClaimTerms` (product, Offer, category, topic, store, blog, showcase).
+An admin's Approve is refused too (`claim-text.refused`): a product, Offer or Offer change that was
+already waiting for review with one of the words must go back to its author. What is published stays
+published. As for every term, the word is also found split (`o-r-g-a-n-i-c`), inside a longer word
+(`organically`, `inorganic`) and across a word break (`Morgan ice cream` holds "organic"): such a
+text needs other wording. Arabic and Persian words for organic are not terms
+(FE-20261224-organic-terms-ar-fa).
+
+**Before the release that brings it to a database with products**, run the read-only
+`scripts/db/reports/claim-word-product-texts.sql`: it shows the type's row, if any, and counts the
+products and Offers whose texts use the words.
+
+**If the code is already there** (the report's first answer):
+
+- `active` or `inactive` (every sample database): the job leaves it as it is, with its own texts and
+  terms.
+- `proposed` (an admin proposed it by hand): the job logs `certification.seed-types.code-not-live`
+  and fails with `type.seed-code-not-live` at each run; the other types are still created. Read the
+  proposal: a second admin approves it, and the job is quiet from the next run. Rejecting it or
+  withdrawing it closes the code for good (next line), so do that only on purpose.
+- `rejected` or `withdrawn`: a closed type is frozen by a trigger and its code is never reused, so
+  the panel cannot repair it. Organic stays missing and the job keeps failing until a reviewed
+  migration deals with the row (Mojtaba, Hassan). A new installation cannot get here: the job
+  creates `organic` at the worker's first start and the code is then reserved.
 
 ## Seller guide and requirements of a type (certificate structure PR 1.1a)
 
@@ -253,10 +348,57 @@ and the limits of the two sections above. Code: `apps/admin/src/certificates/typ
   reference: only active issuers can be chosen, and `issuer.not-active` still refuses the rest.
 - Create only, by a computed id and by the name key. Renaming, closing or derecognising an issuer is
   never undone, and removing a row from the file removes nothing from a database.
-- The same list may gain an `organic` entry once that type is in the type seed (PR 0.5); a list whose
-  type is not live is skipped, so the order of the two does not matter. NASAA is left out on purpose.
-  Kosher has no list.
+- Organic (same day, after PR 0.5): the 4 approved certifying bodies on the department's **export**
+  page, last updated 13 March 2026; the versions of 8 July and 23 December 2025 name the same four.
+  The page gives no address, so these rows have no `locality`. NASAA Certified Organic is left out on
+  purpose: it stopped certifying for the standard on 26 June 2025 (notice 2025-03).
+- Both pages, halal and organic, were read on 2026-12-24 (`readOn`) from a stored copy, not from the
+  live site. Look at the live page before activating any issuer.
+- A list whose type is not live is skipped. Kosher has no list.
 - `purpose` in the file accepts only `export`, because the note on the issuer's page says so.
 - Postponed: showing the list's source and date in the panel
   (FE-20261224-issuer-seed-source-in-panel) and a regular check of the official page
   (FE-20261224-issuer-official-list-check).
+
+## Answers to the requirements of a type (certificate structure PR 1.3)
+
+No new route; the routes under the seller's `certificates` and the review page carry more.
+
+- `PUT certificates/:id` takes `typeRevisionId` and `answers`, both or neither. `answers` is a map
+  from the requirement's key to `true` (confirmation), a text, a date `YYYY-MM-DD` or a choice key;
+  `null` or a missing key is "not answered". It replaces all answers. Without the pair the stored
+  answers stay, so a client that does not know them never erases them.
+- `typeRevisionId` is the revision whose requirements the form showed. Any revision that was ever
+  published is accepted, so typing is not lost when an admin publishes in between; a revision that
+  waits for a second admin is not.
+- `POST certificates/:id/documents` takes an optional `requirementKey`: the file then answers that
+  requirement of the published revision instead of being the certificate. At most 3 files per
+  requirement (`document.requirement-limit-reached`), 10 per certificate in all, today's quota.
+- `GET certificates/:id` has `requirements`: the published revision's `items`, `answers` (those that
+  still fit), `seenRevisionId`, `publishedRevisionId`, `changed` and `changes` (`added`, `changed`,
+  `removed` per key). Each document has `requirementKey`.
+- `POST certificates/:id/submit`: 409 `certificate.requirements-changed` when the revision seen is
+  not the published one, checked again inside the write; 422 `certificate.incomplete` with
+  `answers.<key>` and `required`, or `not-asked` for a file whose requirement is gone (the seller
+  removes it). A draft that never saw a revision is sent only while the type asks nothing.
+- Review page: `submission.requirements`, what the submission's own revision asked, each with
+  `answered` and `answer`. An answered text that cannot be opened (the seller's key is gone) is
+  `answered: true, answer: null`. The page's existing audit entry covers the reading.
+- An approval that needs a document counts files of the certificate only, not files that answer a
+  requirement.
+- While a submission waits, a save with the same answers writes nothing; a changed answer withdraws
+  it, like any other edit. A save that sends no answers never counts as a changed answer.
+- `content_schema_version` is 2; submissions of version 1 are still read and verified.
+
+Release: publish no type with requirements until every API node runs this version. An older node
+submits without checking the requirements and without the answers.
+
+Limits, on purpose:
+
+- With no malware scanner configured, a file that answers a requirement is accepted unscanned, as
+  the certificate file is today. It takes the same upload path, so a scanner covers both.
+- A reviewer's opening of a file is recorded. A seller opening their own file is not, as today.
+- A date is stored in clear and stays after the seller's key is destroyed, so an admin should not
+  ask for a personal date such as a date of birth. The admin form (PR 1.2) says so in its help.
+- A type can ask for more required files than the 10 per certificate allow, because the certificate
+  takes one itself. Nothing stops an admin yet: FE item `certificate-required-files-over-limit`.

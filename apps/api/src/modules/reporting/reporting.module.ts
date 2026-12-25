@@ -163,6 +163,23 @@ import {
   type OrderNetRevenueSources,
 } from './application/ports/order-net-revenue-sources';
 import { FacadeOrderNetRevenueSources } from './infrastructure/facade-order-net-revenue-sources';
+import {
+  ORDER_NET_REVENUE_STORE,
+  type OrderNetRevenueStore,
+} from './application/ports/order-net-revenue-store';
+import {
+  OrderNetRevenueRecorder,
+  PlatformCreditRecorder,
+} from './application/order-net-revenue-recorder';
+import type { NetRevenueBackfillDependencies } from './application/order-net-revenue-backfill';
+import type { NetRevenueReconcileDependencies } from './application/order-net-revenue-reconcile';
+import type { OrderNetRevenueDependencies } from './application/order-net-revenue-sync';
+import { BackfillNetRevenue } from './application/use-cases/backfill-net-revenue.use-case';
+import { ReconcileNetRevenue } from './application/use-cases/reconcile-net-revenue.use-case';
+import { RecordNetRevenue } from './application/use-cases/record-net-revenue.use-case';
+import { backfillNetRevenueJob } from './presentation/jobs/backfill-net-revenue.job';
+import { reconcileNetRevenueJob } from './presentation/jobs/reconcile-net-revenue.job';
+import { netRevenueSubscriptions } from './presentation/subscribers/net-revenue.subscriptions';
 import type { AdminKpiDependencies } from './application/admin-kpi-flow';
 import type { BackfillDependencies } from './application/backfill-history';
 import { FactRecorder } from './application/fact-recorder';
@@ -214,6 +231,7 @@ const LEDGER_FACTS_DEPENDENCIES = Symbol('LEDGER_FACTS_DEPENDENCIES');
 const DELIVERY_COSTS_DEPENDENCIES = Symbol('DELIVERY_COSTS_DEPENDENCIES');
 const COURIER_INVOICES_DEPENDENCIES = Symbol('COURIER_INVOICES_DEPENDENCIES');
 const DELIVERY_REPORT_DEPENDENCIES = Symbol('DELIVERY_REPORT_DEPENDENCIES');
+const ORDER_NET_REVENUE_DEPENDENCIES = Symbol('ORDER_NET_REVENUE_DEPENDENCIES');
 const LEDGER_KPI_DEPENDENCIES = Symbol('LEDGER_KPI_DEPENDENCIES');
 const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
 
@@ -226,7 +244,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
  * delivery costs from the reporting facades of ordering, shipping and commission-payouts (their
  * order, refund and courier events, a nightly reconcile and a backfill of their own); the net
  * revenue of each order from the reporting facades of ordering, commission-payouts, promotions,
- * payments and the wallet, added up with those delivery costs and ledger facts; the
+ * payments and the wallet, added up with those delivery costs and ledger facts (their events, a
+ * nightly check and a backfill of their own); the
  * shopping funnel's daily counts from ordering's checkouts and engagement's count (dashboards v2,
  * phase 2: a nightly snapshot, counts only); the zero-result searches from search's texts and
  * engagement's searcher counts (the same phase: texts at least ten customers searched); the
@@ -497,6 +516,61 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         wallet: WalletReportingFacade,
       ): OrderNetRevenueSources =>
         new FacadeOrderNetRevenueSources(ordering, ledger, promotions, payments, wallet),
+    },
+    {
+      provide: ORDER_NET_REVENUE_DEPENDENCIES,
+      inject: [
+        UNIT_OF_WORK,
+        ORDER_NET_REVENUE_SOURCES,
+        OrderNetRevenueRecorder,
+        PlatformCreditRecorder,
+        CLOCK,
+      ],
+      useFactory: (
+        unitOfWork: UnitOfWork,
+        sources: OrderNetRevenueSources,
+        orders: OrderNetRevenueRecorder,
+        credits: PlatformCreditRecorder,
+        clock: Clock,
+      ): OrderNetRevenueDependencies => ({ unitOfWork, sources, orders, credits, clock }),
+    },
+    {
+      provide: RecordNetRevenue,
+      inject: [USE_CASE_GATE, ORDER_NET_REVENUE_DEPENDENCIES],
+      useFactory: (gate: UseCaseGate, deps: OrderNetRevenueDependencies) =>
+        new RecordNetRevenue(gate, deps),
+    },
+    {
+      provide: ReconcileNetRevenue,
+      inject: [
+        USE_CASE_GATE,
+        ORDER_NET_REVENUE_DEPENDENCIES,
+        ORDER_NET_REVENUE_STORE,
+        MARKET_ZONE,
+        LEDGER_FACTS_DEPENDENCIES,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        deps: OrderNetRevenueDependencies,
+        store: OrderNetRevenueStore,
+        zone: MarketZone,
+        ledger: LedgerFactsDependencies,
+      ) => {
+        const all: NetRevenueReconcileDependencies = { ...deps, store, zone, ledger };
+        return new ReconcileNetRevenue(gate, all);
+      },
+    },
+    {
+      provide: BackfillNetRevenue,
+      inject: [USE_CASE_GATE, ORDER_NET_REVENUE_DEPENDENCIES, BACKFILL_PROGRESS_STORE],
+      useFactory: (
+        gate: UseCaseGate,
+        deps: OrderNetRevenueDependencies,
+        progress: BackfillProgressStore,
+      ) => {
+        const all: NetRevenueBackfillDependencies = { ...deps, progress };
+        return new BackfillNetRevenue(gate, all);
+      },
     },
     {
       provide: DELIVERY_COSTS_DEPENDENCIES,
@@ -867,17 +941,25 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     },
     registerSubscriptionsFrom(
       'reporting',
-      [RecordReportFacts, RecordLedgerFacts, RecordDeliveryCosts, RecordCourierInvoice],
+      [
+        RecordReportFacts,
+        RecordLedgerFacts,
+        RecordDeliveryCosts,
+        RecordCourierInvoice,
+        RecordNetRevenue,
+      ],
       (
         record: RecordReportFacts,
         ledger: RecordLedgerFacts,
         deliveryCosts: RecordDeliveryCosts,
         courierInvoices: RecordCourierInvoice,
+        netRevenue: RecordNetRevenue,
       ) => [
         ...reportFactsSubscriptions(record),
         ...ledgerFactsSubscriptions(ledger),
         ...deliveryCostsSubscriptions(deliveryCosts),
         ...courierInvoicesSubscriptions(courierInvoices),
+        ...netRevenueSubscriptions(netRevenue),
       ],
     ),
     registerJobsFrom(
@@ -892,6 +974,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ReconcileDeliveryCosts,
         BackfillDeliveryCosts,
         SyncCourierInvoices,
+        ReconcileNetRevenue,
+        BackfillNetRevenue,
       ],
       (
         reconcile: ReconcileReportFacts,
@@ -903,6 +987,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         reconcileDeliveries: ReconcileDeliveryCosts,
         backfillDeliveries: BackfillDeliveryCosts,
         syncInvoices: SyncCourierInvoices,
+        reconcileNet: ReconcileNetRevenue,
+        backfillNet: BackfillNetRevenue,
       ) => [
         reconcileReportFactsJob(reconcile),
         backfillHistoryJob(backfill),
@@ -913,6 +999,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         reconcileDeliveryCostsJob(reconcileDeliveries),
         backfillDeliveryCostsJob(backfillDeliveries),
         syncCourierInvoicesJob(syncInvoices),
+        reconcileNetRevenueJob(reconcileNet),
+        backfillNetRevenueJob(backfillNet),
       ],
     ),
   ],

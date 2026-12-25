@@ -125,6 +125,7 @@ describe('certificate revoke and full history over HTTP (integration)', () => {
           expiryDate: null,
           selfDeclared: null,
           selfDeclarationNoteCiphertext: null,
+          typeRevisionId: null,
         },
       },
       {
@@ -136,6 +137,8 @@ describe('certificate revoke and full history over HTTP (integration)', () => {
         requiresIssuerRegistry: true,
         requiresDocument: true,
         requiresExpiry: true,
+        requirements: [],
+        answers: [],
         issuer: null,
         certificateNumberCiphertext: null,
         issueDate: Temporal.PlainDate.from('2026-01-01'),

@@ -125,7 +125,11 @@ export function emptyForm(type: FormType, zone: string, now: string): DiscountFo
   };
 }
 
-/** Whether this form can open a saved discount: of a type made here, and not rejected. */
+/**
+ * Whether this form can open a saved discount: of a type made here, and not rejected. The pages also
+ * keep out one for whole categories or brands (`isForGroups`): saved from this form, which does not
+ * know them, it would cover every product of the shop.
+ */
 export const canEdit = (discount: {
   readonly type: string;
   readonly status: DiscountStatus;
@@ -455,6 +459,8 @@ export function previewTerms(
     maxUsesPerCustomer: body.maxUsesPerCustomer ?? null,
     combinable: form.combinable,
     productIds: form.productIds,
+    categoryIds: [],
+    brandIds: [],
     buyQty: body.buyQty ?? null,
     getQty: body.getQty ?? null,
     groupQty: body.groupQty ?? null,

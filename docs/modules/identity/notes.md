@@ -50,13 +50,44 @@ It follows the seller step-up (seller OTP policy, 2026-10-16) and reuses its par
   refusal makes the caller's unit commit nothing. Two units with one proof are serialised on its
   row and exactly one gets it. Seller proofs keep their five-minute window.
 - **Storage.** The existing `identity.step_up_proofs` table (keyed by Market, session and action;
-  rows go with their session) holds admin proofs as well: no migration.
+  rows go with their session) holds admin proofs as well: no migration (a subject came later, below).
 - **Guard.** `@RequiresStepUp('<key>')` covers admin routes unchanged; the guard asks
   `RequireStepUp` (read-only), which picks the rule by the action's audience. The guarded use
   case spends the proof itself before its change (ADR-0018), as wallet `setStatus` does.
 - **Acting-as.** Refused by RequireStepUp, VerifyAdminStepUp, the consumer and wallet
   `setStatus`. Over HTTP today an actor carrying the marker is not one identity minted, so the
   actor guard answers `401 session.invalid` before any of them (tested).
+
+### A proof for one subject (certificates PR 0.0, 2026-12-24)
+
+A proof covers an action for five minutes. Where the code must open one record at one version only
+(review condition R17 of the certificate structure: an admin activating a certificate type alone),
+the action declares `subjectBound: true`. The first is `certification.type.self-approve` (certificates
+PR 0.1). Every other action behaves as before.
+
+- **Subject.** An opaque string the caller chooses, `<record id>:<version>` by convention:
+  lower-case letters, digits and `. _ : -`, at most 128 characters (`STEP_UP_SUBJECT`, and the same
+  CHECK in the database). It is compared exactly and never parsed. Admin actions only; boot refuses
+  it on a seller action.
+- **Presenting the code.** `POST identity/admin/step-up/verify {actionKey, code, subject}`. The
+  subject is required for a bound action and refused for any other (`validation.failed`, path
+  `subject`), in both cases before the code is spent. The refusal `second-factor.required` names the
+  action only: the panel knows which record it is on and sends the subject itself.
+- **Spending it.** `StepUpProofConsumer.consume(context, actionKey, subject)`. Build the subject from
+  the record the unit has read, not from the request. Another subject or a changed version answers
+  `second-factor.required`. A bound action without a subject, a subject on any other action, or a
+  malformed one is a coding error: `access.unavailable`, nothing taken.
+- **Not behind the route guard.** `@RequiresStepUp` and `IdentityFacade.requireStepUp` know no
+  subject, so they answer `access.unavailable` for a bound action. List it under
+  `ENFORCED_INSIDE_THE_FLOW` in the enforcement contract test.
+- **Storage.** `identity.step_up_proofs.subject`, null for an action that binds none (migration
+  `20261225130050_identity_step_up_subject`). The key stays Market, session and action, so a session
+  holds one proof per action and a code for a second subject replaces the first. `down.sql` deletes
+  the proofs that have a subject: without the column they would open the whole action.
+- **Audit.** `identity.admin-step-up.verified` still names the session and the action, not the
+  subject, because an audit field is never free text from a request. The change's own entry names the
+  record and version, with the session and time of the proof it spent.
+- **Later:** binding today's one-record actions the same way, `FE-20261224-step-up-subject-existing-actions`.
 
 ## Admin team step-up (ops test, 2026-11-29)
 
