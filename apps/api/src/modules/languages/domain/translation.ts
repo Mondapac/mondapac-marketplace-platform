@@ -172,13 +172,15 @@ export function judgeSave(input: SaveInput): Result<SaveJudgement, readonly Save
  * the check cannot run. Always false for the other kinds, where such a text is never saved.
  */
 export function hasNewClaim(row: {
+  /** The language of `text`, as in {@link SaveInput}. */
+  readonly language: string;
   readonly kind: KeyKind;
   readonly english: string;
   readonly text: string | null;
 }): boolean {
   if (!isPanelKind(row.kind) || row.text === null) return false;
   try {
-    return hasClaimWord(row.text) && !hasClaimWord(row.english);
+    return !hasClaimWord(row.english) && hasClaimWordIn(row.language, row.text);
   } catch {
     return true;
   }

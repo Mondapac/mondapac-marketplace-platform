@@ -50,7 +50,15 @@ describe('the kinds of a key', () => {
 
 describe('judging a save', () => {
   const judge = (kind: (typeof KEY_KINDS)[number], key: string, english: string, text: string) =>
-    judgeSave({ key, kind, english, text, pluralCategories: ['one', 'other'], asDraft: false });
+    judgeSave({
+      language: 'fa',
+      key,
+      kind,
+      english,
+      text,
+      pluralCategories: ['one', 'other'],
+      asDraft: false,
+    });
   const NEW_CLAIM = ['Fresh meat', 'گوشت حلال'] as const;
 
   it.each(['site', 'email', 'page'] as const)('refuses a new claim word in a %s text', (kind) => {
@@ -69,10 +77,10 @@ describe('judging a save', () => {
       value: { status: 'reviewed', sensitive: false },
     });
     const [english, text] = NEW_CLAIM;
-    expect(hasNewClaim({ kind, english, text })).toBe(true);
-    expect(hasNewClaim({ kind, english: 'Halal meat', text })).toBe(false);
-    expect(hasNewClaim({ kind, english, text: 'گوشت تازه' })).toBe(false);
-    expect(hasNewClaim({ kind, english, text: null })).toBe(false);
+    expect(hasNewClaim({ language: 'fa', kind, english, text })).toBe(true);
+    expect(hasNewClaim({ language: 'fa', kind, english: 'Halal meat', text })).toBe(false);
+    expect(hasNewClaim({ language: 'fa', kind, english, text: 'گوشت تازه' })).toBe(false);
+    expect(hasNewClaim({ language: 'fa', kind, english, text: null })).toBe(false);
   });
 
   it('lets the key decide in a panel, and the claim word on the site', () => {
@@ -86,6 +94,13 @@ describe('judging a save', () => {
     });
   });
 
+  it("warns about the claims of the row's language, not about its ordinary words", () => {
+    const warns = (english: string, text: string) =>
+      hasNewClaim({ language: 'ms', kind: 'admin', english, text });
+    expect(warns('Order confirmed', 'Pesanan disahkan')).toBe(false);
+    expect(warns('Product', 'Produk disahkan')).toBe(true);
+  });
+
   it('still refuses every save, a panel text too, when the claim check cannot run', () => {
     checkFails = true;
     for (const kind of KEY_KINDS) {
@@ -94,8 +109,12 @@ describe('judging a save', () => {
         error: [{ code: 'claim.check-unavailable' }],
       });
     }
-    expect(hasNewClaim({ kind: 'admin', english: 'Save', text: 'ذخیره' })).toBe(true);
-    expect(hasNewClaim({ kind: 'site', english: 'Save', text: 'ذخیره' })).toBe(false);
+    expect(hasNewClaim({ language: 'fa', kind: 'admin', english: 'Save', text: 'ذخیره' })).toBe(
+      true,
+    );
+    expect(hasNewClaim({ language: 'fa', kind: 'site', english: 'Save', text: 'ذخیره' })).toBe(
+      false,
+    );
   });
 
   it('checks placeholders in a panel text like in any other', () => {

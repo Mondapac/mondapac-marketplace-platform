@@ -185,7 +185,7 @@ export type TranslationGroupListInput = Readonly<Record<string, unknown>> & {
   readonly language?: unknown;
 };
 
-function rowView(group: TranslationGroup): TranslationGroupRowView {
+function rowView(language: string, group: TranslationGroup): TranslationGroupRowView {
   return {
     id: group.id,
     keys: group.keys,
@@ -199,7 +199,7 @@ function rowView(group: TranslationGroup): TranslationGroupRowView {
     updatedAtMs: group.updatedAtMs,
     mine: group.mine,
     approvableByYou: group.approvableByYou,
-    newClaim: hasNewClaim(group),
+    newClaim: hasNewClaim({ ...group, language }),
   };
 }
 
@@ -243,7 +243,11 @@ export async function listTranslationGroups(
       return { ...page, areas };
     },
   );
-  const page = listPage(groups.map(rowView), paged.value, counts[selector.value.view]);
+  const page = listPage(
+    groups.map((group) => rowView(language, group)),
+    paged.value,
+    counts[selector.value.view],
+  );
   return ok({ ...page, language, counts, areas });
 }
 

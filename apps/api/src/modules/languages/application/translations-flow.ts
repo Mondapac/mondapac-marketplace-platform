@@ -118,6 +118,7 @@ export interface TranslationRowView {
 }
 
 function rowOf(
+  language: string,
   key: TranslationKeyRecord,
   row: TranslationRecord | undefined,
   adminId: Id<'Account'>,
@@ -135,7 +136,12 @@ function rowOf(
     mine: row !== undefined && row.authorAccountId === adminId,
     approvableByYou:
       row !== undefined && row.status === 'needs-approval' && row.authorAccountId !== adminId,
-    newClaim: hasNewClaim({ kind: key.kind, english: key.english, text: row?.text ?? null }),
+    newClaim: hasNewClaim({
+      language,
+      kind: key.kind,
+      english: key.english,
+      text: row?.text ?? null,
+    }),
   };
 }
 
@@ -250,7 +256,7 @@ export async function writeText(
       CATALOGUE_BATCH_WINDOW_MS,
     );
   }
-  return ok({ row: rowOf(key, record, adminId) });
+  return ok({ row: rowOf(target.language, key, record, adminId) });
 }
 
 export async function saveTranslation(
@@ -381,6 +387,7 @@ export async function approveTranslation(
     );
     return ok({
       row: rowOf(
+        target.language,
         key,
         { ...existing, status: 'reviewed', version, approvedByAccountId: adminId, updatedAt: now },
         adminId,
@@ -507,7 +514,7 @@ export async function listTranslations(
         language: entry.code,
         rows: listed.rows.map(({ updatedAtMs, ...row }) => ({
           ...row,
-          newClaim: hasNewClaim(row),
+          newClaim: hasNewClaim({ ...row, language: entry.code }),
           updatedAt:
             updatedAtMs === null ? null : Temporal.Instant.fromEpochMilliseconds(updatedAtMs),
         })),
