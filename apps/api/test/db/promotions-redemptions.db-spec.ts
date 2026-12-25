@@ -47,6 +47,7 @@ import { PrismaSavedCodeRepository } from '../../src/modules/promotions/infrastr
 import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
 import { PrismaDiscountUseReader } from '../../src/modules/promotions/infrastructure/prisma-discount-use.reader';
 import { PrismaCreditRepository } from '../../src/modules/promotions/infrastructure/prisma-credit.repository';
+import { PrismaGiftCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-gift-coupon.repository';
 import { PrismaMarketSettingRepository } from '../../src/modules/promotions/infrastructure/prisma-market-setting.repository';
 import { PrismaOptInRepository } from '../../src/modules/promotions/infrastructure/prisma-opt-in.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
@@ -75,6 +76,7 @@ import {
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -103,7 +105,7 @@ const UNIQUE = '23505';
 describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (code) => {
   const market = marketOf(code);
   const rules = markets.get(market.marketId).promotions!;
-  const configured = new ConfigPromotionsPolicy(markets);
+  const configured = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
   // A customer adds codes of real promotions only. The tests that need one of the platform's take the
   // Market's tax ruling as confirmed; for all the others the Market's own answer holds.
   let isRulingConfirmed = false;
@@ -204,6 +206,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
       coupons: new PrismaCouponRepository(db.service),
       savedCodes: new PrismaSavedCodeRepository(db.service),
       apologies: new PrismaApologyRepository(db.service),
+      gifts: new PrismaGiftCouponRepository(db.service),
       credits: new PrismaCreditRepository(db.service),
       referrals: new PrismaReferralRepository(db.service),
       referralTerms: new PrismaReferralTermsRepository(db.service),
@@ -489,7 +492,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
   const coupon = async (...args: Parameters<typeof grant>) => {
     const granted = await grant(...args);
     if (!granted.ok) throw new Error(`grant failed: ${JSON.stringify(granted.error)}`);
-    const { id, codeHash, promotionId } = granted.value.coupon;
+    const { id, codeHash, promotionId } = granted.value.coupon!.coupon;
     return { id, promotionId, hash: codeHash, code: couponReference(id) };
   };
   const couponState = async (account: Id<'Account'>, id: Id<'Coupon'>) => {
@@ -613,7 +616,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     const account = ids.next<'Account'>();
     const issueKey = `race:${ids.next<'Coupon'>()}`;
     const same = await Promise.all([0, 1, 2].map(() => grant(promotionId, account, { issueKey })));
-    const given = new Set(same.map((r) => (r.ok ? r.value.coupon.id : r.error.code)));
+    const given = new Set(same.map((r) => (r.ok ? r.value.coupon!.coupon.id : r.error.code)));
     expect(given.size).toBe(1);
     // The key at once for two promotions, which do not wait for each other: one coupon, no code left over.
     const key = `race:${ids.next<'Coupon'>()}`;

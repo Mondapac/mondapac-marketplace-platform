@@ -2779,7 +2779,14 @@ describe('promotions.apologyCoupons (the limits of an apology coupon)', () => {
   ) as { promotions: Record<string, unknown> };
   const load = (apologyCoupons?: unknown) =>
     loadMarketConfigs(
-      [directoryWith({ 'QQ.json': { ...VALID, promotions: { ...PROMOTIONS, apologyCoupons } } })],
+      [
+        directoryWith({
+          'QQ.json': {
+            ...VALID,
+            promotions: { ...PROMOTIONS, giftCoupons: undefined, apologyCoupons },
+          },
+        }),
+      ],
       [QQ],
     ).get(QQ)!.promotions?.apologyCoupons;
 
@@ -2802,6 +2809,33 @@ describe('promotions.apologyCoupons (the limits of an apology coupon)', () => {
     ['an unknown key', { perOrderMinor: 1, monthlyPerStaffMinor: 1, yearlyMinor: 1 }],
   ])('rejects %s', (_label, value) => {
     expect(() => load(value)).toThrow(InvalidMarketConfigError);
+  });
+});
+
+describe('promotions.giftCoupons (the limit of a gift coupon)', () => {
+  const { promotions: PROMOTIONS } = JSON.parse(
+    JSON.stringify(
+      loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).get(testMarketId('AU')),
+    ),
+  ) as { promotions: Record<string, unknown> };
+  const load = (extra: Record<string, unknown>) =>
+    loadMarketConfigs(
+      [directoryWith({ 'QQ.json': { ...VALID, promotions: { ...PROMOTIONS, ...extra } } })],
+      [QQ],
+    ).get(QQ)!.promotions?.giftCoupons;
+
+  it('is optional, and is 20.00 a customer a month in Australia', () => {
+    expect(load({ giftCoupons: undefined })).toBeUndefined();
+    expect(load({})).toEqual({ perCustomerMonthlyMinor: 2000 });
+  });
+
+  it.each([
+    ['more than one admin may give', { giftCoupons: { perCustomerMonthlyMinor: 20001 } }],
+    ['no month of the admin', { apologyCoupons: undefined }],
+    ['a zero limit', { giftCoupons: { perCustomerMonthlyMinor: 0 } }],
+    ['an unknown key', { giftCoupons: { perCustomerMonthlyMinor: 1, yearlyMinor: 1 } }],
+  ])('rejects %s', (_label, extra) => {
+    expect(() => load(extra)).toThrow(InvalidMarketConfigError);
   });
 });
 

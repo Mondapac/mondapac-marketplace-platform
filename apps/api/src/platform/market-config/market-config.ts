@@ -2394,7 +2394,10 @@ const marketSchema = z
      * exclusive customers may credit (customers phase 4c). `apologyCoupons` (marketing PR 1.4; absent
      * means no apology coupon can be given): `perOrderMinor` what one order may be given in all, and
      * `monthlyPerStaffMinor` what one admin may give in a calendar month of the Market's zone, before
-     * a second admin has to approve (AU A$20 and A$200). The credits themselves (amounts, caps, budgets) are promotion data.
+     * a second admin has to approve (AU A$20 and A$200). `giftCoupons` (absent means no gift coupon can
+     * be given; needs `apologyCoupons`): `perCustomerMonthlyMinor` what one customer may be given in a
+     * calendar month, whoever gives it (AU A$20); an admin's month is the one `monthlyPerStaffMinor`,
+     * gifts and apologies together. The credits themselves (amounts, caps, budgets) are promotion data.
      * Whether promotions are on is not config: an admin sets it at runtime
      * (`promotions.market_settings`), off by default.
      */
@@ -2483,6 +2486,11 @@ const marketSchema = z
             'monthlyPerStaffMinor must be at least perOrderMinor',
           )
           .optional(),
+        giftCoupons: z
+          .strictObject({
+            perCustomerMonthlyMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+          })
+          .optional(),
         firstOrder: z
           .strictObject({
             enabled: z.boolean(),
@@ -2502,6 +2510,13 @@ const marketSchema = z
           )
           .optional(),
       })
+      .refine(
+        ({ giftCoupons, apologyCoupons }) =>
+          giftCoupons === undefined ||
+          (apologyCoupons !== undefined &&
+            apologyCoupons.monthlyPerStaffMinor >= giftCoupons.perCustomerMonthlyMinor),
+        'giftCoupons needs apologyCoupons, whose monthlyPerStaffMinor must be at least perCustomerMonthlyMinor',
+      )
       .optional(),
     /**
      * Marketing campaigns (marketing plan PR 4.1), owned by `marketing`; without this section
