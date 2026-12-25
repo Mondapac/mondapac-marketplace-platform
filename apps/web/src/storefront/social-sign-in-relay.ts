@@ -1,4 +1,4 @@
-// Continue with Google through the buyer site's relay (buyer sign-in phase 1, PR 3). The start
+// Continue with Google or Facebook through the buyer site's relay (buyer sign-in phase 1, PR 3). The start
 // and the callback are top-level browser navigations that answer with redirects, so they follow
 // rules of their own beside the JSON relay (session-relay.ts):
 //
@@ -9,7 +9,7 @@
 //   state bound to the flow cookie, PKCE and the ID token's nonce.
 // - Only the session cookie and the flow cookie cross, both ways.
 // - The start's redirect must go to the provider's own sign-in page. The callback's redirect is
-//   rebuilt on this host as /account?social=<outcome>: nothing else of the API's target crosses.
+//   rebuilt on this host as /account?social=<outcome>&via=<provider>: nothing else of the API's target crosses.
 // - Anything else (an error answer, a lost connection, a redirect elsewhere) ends on
 //   /account?social=<failure>, never on a JSON page.
 // - Right after a sign-in, the browser's guest cart is merged into the account, as for the other
@@ -34,6 +34,7 @@ import {
 /** The providers the buyer site can start, with the only origin each start may redirect to. */
 const PROVIDER_ORIGINS: Readonly<Record<string, string>> = Object.freeze({
   google: 'https://accounts.google.com',
+  facebook: 'https://www.facebook.com',
 });
 
 /** The callback trades a code with the provider and checks its keys: it may take a while. */
@@ -85,8 +86,8 @@ export function socialQuery(url: string, step: 'start' | 'callback'): string {
 }
 
 /** The page the buyer lands on: the account page with the outcome, on this host only. */
-const landing = (host: StorefrontHost, outcome: SocialOutcome): string =>
-  `${host.origin}/account?social=${outcome}`;
+const landing = (host: StorefrontHost, provider: string, outcome: SocialOutcome): string =>
+  `${host.origin}/account?social=${outcome}&via=${encodeURIComponent(provider)}`;
 
 function redirect(location: string, setCookies: readonly string[] = []): Response {
   const headers = new Headers({
@@ -145,8 +146,8 @@ export async function relaySocialSignIn(
   const step = path[4] === 'start' ? 'start' : 'callback';
   const logged = `identity/customer/social/${provider}/${step}`;
   if (step === 'start' && !START_FETCH_SITES.has(request.headers.get('sec-fetch-site')))
-    return redirect(landing(host, 'failed'));
-  if (request.headers.has('authorization')) return redirect(landing(host, 'failed'));
+    return redirect(landing(host, provider, 'failed'));
+  if (request.headers.has('authorization')) return redirect(landing(host, provider, 'failed'));
 
   let outgoing: Headers;
   try {
@@ -154,7 +155,7 @@ export async function relaySocialSignIn(
   } catch (error) {
     if (!(error instanceof MissingClientAddressError)) throw error;
     log({ msg: 'storefront.session.client-address-missing', method: 'GET', path: logged });
-    return redirect(landing(host, 'failed'));
+    return redirect(landing(host, provider, 'failed'));
   }
   // A navigation: the API answers with a redirect, never JSON the page reads.
   outgoing.delete('content-type');
@@ -178,7 +179,7 @@ export async function relaySocialSignIn(
       path: logged,
       marketId: host.marketId,
     });
-    return redirect(landing(host, 'failed'));
+    return redirect(landing(host, provider, 'failed'));
   }
   // The flow cookie set (start) or cleared (callback), and the session a sign-in opened.
   const setCookies = passedSetCookies(upstream, host.marketId, 'social');
@@ -195,7 +196,7 @@ export async function relaySocialSignIn(
       marketId: host.marketId,
       correlationId: upstream.headers.get('x-correlation-id') ?? '',
     });
-    return redirect(landing(host, failureOf(upstream.status, step)), setCookies);
+    return redirect(landing(host, provider, failureOf(upstream.status, step)), setCookies);
   }
 
   if (step === 'start') {
@@ -206,7 +207,7 @@ export async function relaySocialSignIn(
       path: logged,
       marketId: host.marketId,
     });
-    return redirect(landing(host, 'failed'));
+    return redirect(landing(host, provider, 'failed'));
   }
 
   const outcome = outcomeOf(location);
@@ -216,14 +217,14 @@ export async function relaySocialSignIn(
       path: logged,
       marketId: host.marketId,
     });
-    return redirect(landing(host, 'failed'), setCookies);
+    return redirect(landing(host, provider, 'failed'), setCookies);
   }
   if (outcome === 'signed-in' || outcome === 'signed-up') {
     setCookies.push(
       ...(await mergeAfterSocialSignIn(config, request, host, setCookies, fetchImpl, log)),
     );
   }
-  return redirect(landing(host, outcome), setCookies);
+  return redirect(landing(host, provider, outcome), setCookies);
 }
 
 /**

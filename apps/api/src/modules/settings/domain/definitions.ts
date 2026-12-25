@@ -1488,13 +1488,17 @@ export const FOOD_DATA_CODES: readonly string[] = Object.freeze([
  * refuses a provider that is off, whatever the site shows. A switch that is on shows nothing until
  * the server also holds the provider's keys and the Market its redirect URI.
  *
- * Google is on by default (as before this setting). Every provider is off when the store cannot
+ * Google is on by default (as before this setting), Facebook off (john, 25 Dec 2026). Every provider is off when the store cannot
  * be read.
  */
 export const SIGN_IN_GOOGLE_CODE = 'buyer-sign-in-google';
+export const SIGN_IN_FACEBOOK_CODE = 'buyer-sign-in-facebook';
 export const SIGN_IN_METHOD_VALUES = ['off', 'on'] as const;
 /** The switch of each provider, in page order. */
-export const SIGN_IN_METHOD_SWITCHES = Object.freeze({ google: SIGN_IN_GOOGLE_CODE });
+export const SIGN_IN_METHOD_SWITCHES = Object.freeze({
+  google: SIGN_IN_GOOGLE_CODE,
+  facebook: SIGN_IN_FACEBOOK_CODE,
+});
 export type SwitchedSignInMethod = keyof typeof SIGN_IN_METHOD_SWITCHES;
 export const SIGN_IN_METHOD_CODES: readonly string[] = Object.freeze(
   Object.values(SIGN_IN_METHOD_SWITCHES),
@@ -1506,6 +1510,13 @@ const SIGN_IN_METHOD_DEFINITIONS: readonly SettingDefinition[] = [
     label: 'Buyer sign-in: Google',
     values: SIGN_IN_METHOD_VALUES,
     defaultValue: 'on',
+    safeValue: 'off',
+  },
+  {
+    code: SIGN_IN_FACEBOOK_CODE,
+    label: 'Buyer sign-in: Facebook',
+    values: SIGN_IN_METHOD_VALUES,
+    defaultValue: 'off',
     safeValue: 'off',
   },
 ];

@@ -247,7 +247,8 @@
       "show-password": "Show password",
       "hide-password": "Hide password",
       "providers": {
-        "google": "Google"
+        "google": "Google",
+        "facebook": "Facebook"
       },
       "continue-with": "Continue with {provider}",
       "connecting": "Connecting to {provider}…",
@@ -376,9 +377,11 @@
         "signed-up": "Welcome to Mondapac. Your account is ready. Next time, log in with Google.",
         "linked": "Google is now connected. Next time, you can log in with Google.",
         "link-required": "You already have an account with this email. Log in once with an emailed code or your password, then connect Google.",
+        "email-needed": "Google did not give us your email. Log in or sign up with an emailed code once, then connect Google.",
         "sign-in-required": "You were logged out before Google finished. Log in again, then connect Google.",
         "email-unverified": "Google has not confirmed the email of that account, so we cannot use it. Log in with your email instead.",
         "email-mismatch": "That Google account uses a different email from your Mondapac account. Choose the Google account with the same email.",
+        "session-old": "To keep your account safe, log out, log in again, then connect Google.",
         "already-linked": "That Google account is already connected to an account, or this account already has a Google account. Nothing was changed.",
         "account-disabled": "This account is not available. Contact support if you think this is a mistake.",
         "cancelled": "Google sign-in was cancelled. Try again, or log in with your email.",
@@ -389,6 +392,27 @@
         "connect-body": "Connect your Google account? Then you can log in with Google next time.",
         "connect": "Connect Google",
         "connecting": "Connecting to Google…",
+        "not-now": "Not now"
+      },
+      "facebook": {
+        "signed-up": "Welcome to Mondapac. Your account is ready. Next time, log in with Facebook.",
+        "linked": "Facebook is now connected. Next time, you can log in with Facebook.",
+        "link-required": "You already have an account with this email. Log in once with an emailed code or your password, then connect Facebook.",
+        "email-needed": "Facebook does not give us your email. Log in or sign up with an emailed code once, then connect Facebook.",
+        "sign-in-required": "You were logged out before Facebook finished. Log in again, then connect Facebook.",
+        "email-unverified": "Facebook has not confirmed the email of that account, so we cannot use it. Log in with your email instead.",
+        "email-mismatch": "That Facebook account uses a different email from your Mondapac account. Choose the Facebook account with the same email.",
+        "session-old": "To keep your account safe, log out, log in again, then connect Facebook.",
+        "already-linked": "That Facebook account is already connected to an account, or this account already has a Facebook account. Nothing was changed.",
+        "account-disabled": "This account is not available. Contact support if you think this is a mistake.",
+        "cancelled": "Facebook sign-in was cancelled. Try again, or log in with your email.",
+        "expired": "That took too long. Press Continue with Facebook again.",
+        "not-configured": "Facebook sign-in is not available right now. Log in with your email instead.",
+        "failed": "We could not log you in with Facebook. Try again, or log in with your email.",
+        "connect-title": "Connect Facebook",
+        "connect-body": "Connect your Facebook account? Then you can log in with Facebook next time.",
+        "connect": "Connect Facebook",
+        "connecting": "Connecting to Facebook…",
         "not-now": "Not now"
       }
     },

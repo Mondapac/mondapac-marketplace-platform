@@ -1,4 +1,4 @@
-// The outcomes of a Google round trip, as the API's callback names them (identity,
+// The outcomes of a provider round trip, as the API's callback names them (identity,
 // `SOCIAL_OUTCOMES` in customer-social-sign-in.controller.ts). Shared by the relay, which reads
 // them from the API's redirect, and the account page, which shows them.
 
@@ -7,9 +7,11 @@ export const SOCIAL_OUTCOMES = [
   'signed-up',
   'linked',
   'link-required',
+  'email-needed',
   'sign-in-required',
   'email-unverified',
   'email-mismatch',
+  'session-old',
   'already-linked',
   'account-disabled',
   'cancelled',

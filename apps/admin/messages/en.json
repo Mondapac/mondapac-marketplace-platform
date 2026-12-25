@@ -61,6 +61,7 @@
       "support-email": "Support email address",
       "support-email-words": "contact, help, customer support, email address",
       "buyer-sign-in-google": "Google sign-in for buyers",
+      "buyer-sign-in-facebook": "Facebook sign-in for buyers",
       "food-buyer-display": "Diet and allergen data shown to buyers",
       "assistant-enabled": "Assistant switched on",
       "assistant-audience": "Show to",
@@ -73,6 +74,7 @@
       "wallet-state-words": "store credit, pause, freeze, turn off",
       "two-step": "Two-step sign-in",
       "buyer-sign-in-google-words": "sign up, log in, social login, buyer accounts, on, off",
+      "buyer-sign-in-facebook-words": "sign up, log in, social login, buyer accounts, Meta, on, off",
       "food-buyer-display-words": "allergens, allergy, diet, food preferences, buyer site, on, off",
       "assistant-enabled-words": "smart assistant, on, off, chat",
       "assistant-audience-words": "smart assistant, who sees, visitors, rollout",
@@ -9788,7 +9790,7 @@
         "promotions": "Promotions,discounts,free delivery,first order",
         "review-policy": "Review policy,System requests,second admin,review",
         "offer-review": "Offers,approval,probation,new sellers,price check,sampling,Approval required,queue alert,backlog",
-        "buyer-sign-in": "sign up,log in,login,register,Google,social login,buyer accounts",
+        "buyer-sign-in": "sign up,log in,login,register,Google,Facebook,social login,buyer accounts",
         "food-data": "Allergens,allergy,diet,food,nutrition,Food preferences,label photo,barcode,low sugar,low salt,low carb,free from",
         "order-acceptance": "accept orders,automatic acceptance,manual acceptance,business hours,acceptance time,not ready,store hours,opening hours,pause,busy,closed days,special days",
         "order-alerts": "Sound,ring,alert,volume,repeat,silence,mute,new order,notification",
@@ -31869,6 +31871,11 @@
       "label": "Google",
       "help": "Shows \"Continue with Google\" on the sign-up and log-in pages.",
       "missing": "Not set up: the Google keys are missing on the server. Buyers can't use it until they are added."
+    },
+    "facebook": {
+      "label": "Facebook",
+      "help": "Shows \"Continue with Facebook\" on the sign-up and log-in pages. Facebook gives us no email, so the first time buyers also confirm an email code.",
+      "missing": "Not set up: the Facebook keys are missing on the server. Buyers can't use it until they are added."
     },
     "error": {
       "invalid": "This change isn't allowed. Reload the page and try again.",

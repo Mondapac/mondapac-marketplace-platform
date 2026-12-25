@@ -68,7 +68,7 @@ export function AccountArea({
     );
   return (
     <AccountProvider source={effective}>
-      {/* The way back from Google: what happened, or "Connect Google" after a link-required. */}
+      {/* The way back from a provider: what happened, or "Connect" after a link-required. */}
       {source.live ? <SocialOutcomeNotice signedIn /> : null}
       {children}
     </AccountProvider>

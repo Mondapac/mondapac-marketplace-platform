@@ -179,6 +179,38 @@ describe('social sign-in (database integration)', () => {
       ).toBeNull();
     });
 
+    it('holds a Facebook identity beside the Google one, and no unknown provider', async () => {
+      const subject = `sub-${randomUUID()}`;
+      person = { subject, email: `${subject}@example.com`, emailVerified: true };
+      expect((await attempt()).ok).toBe(true);
+      const row = (await read(() => identities.findBySubject(market, 'google', subject)))!;
+
+      const added = await db.unitOfWork.run(market, () =>
+        identities.add(market, { ...row, provider: 'facebook', subject: '9988776655' }),
+      );
+
+      expect(added.ok).toBe(true);
+      const found = await read(() => identities.findBySubject(market, 'facebook', '9988776655'));
+      expect(found!.accountId).toBe(row.accountId);
+      await expect(
+        sql.query(
+          `INSERT INTO identity.external_identities
+             (market_id, tenant_id, provider, subject, account_id, created_at)
+           SELECT market_id, tenant_id, 'myspace', subject, account_id, created_at
+           FROM identity.external_identities WHERE market_id = $1 AND subject = $2`,
+          [market.marketId, subject],
+        ),
+      ).rejects.toMatchObject({ constraint: 'external_identities_provider_check' });
+    });
+
+    it('answers email-needed for an unknown person without an email, and writes a record', async () => {
+      const subject = `sub-${randomUUID()}`;
+      person = { subject, email: null, emailVerified: false };
+
+      expect(await attempt()).toEqual({ ok: false, error: { code: 'email-needed' } });
+      expect(await read(() => identities.findBySubject(market, 'google', subject))).toBeNull();
+    });
+
     it('refuses a second row for the subject or for the account and provider', async () => {
       const subject = `sub-${randomUUID()}`;
       person = { subject, email: `${subject}@example.com`, emailVerified: true };

@@ -971,6 +971,7 @@ function useCaseProvider<D, U>(
       creditConfirmations: true,
       accounts: true,
       externalIdentities: true,
+      sessions: true,
       signInProviders: true,
       signInSwitches: true,
       flowSecrets: true,

@@ -385,3 +385,22 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 - The owner approved the text of the code mail and of the sentence about the lock in the "password
   changed" and "email changed" mails on 25 Dec 2026. The sentence is written only where credit can be
   spent.
+
+## Facebook sign-in for buyers (25 Dec 2026)
+
+- Built and switched off (Settings › Buyer accounts › Buyer sign-in). It works only with the admin switch,
+  `FACEBOOK_SIGN_IN_APP_ID` / `_SECRET` on the server and the Market's `socialSignIn.facebook.redirectUri`.
+- Facebook does not say whether it verified an address, so we ask for no email and never use one. A Facebook
+  user we do not know opens and joins no account: the callback answers `email-needed`, the buyer logs in or
+  signs up with an emailed code, and then connects Facebook once (the `link` flow). Later log-ins are direct.
+- Because no email can be compared, a connect needs a session signed in at most 60 minutes ago
+  (`session.not-recent`, shown as `session-old`). It also locks store credit for a while, like any change of
+  the sign-in details.
+- Proof of the person: `debug_token` called as the app (valid, our app, a user) and the ID token's nonce,
+  audience, expiry and the same user. Its signature is not checked: it comes over TLS from Facebook's token
+  endpoint (OpenID Connect Core 3.1.3.7) and Meta documents no key set for this flow.
+- Data deletion: Meta accepts the address of a page with instructions; there is no callback route. We hold only
+  the app-scoped user id, and it goes with the account.
+- The Graph API version is one constant (`facebook-sign-in-provider.ts`). Meta retires a version about two
+  years after its release; this one must be raised before then.
+- Before the switch goes on: FE-20261225-buyer-facebook-before-on.

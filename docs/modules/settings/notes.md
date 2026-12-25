@@ -494,10 +494,11 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 ### Buyer sign-in providers (owner request of 25 Dec 2026)
 
 - Settings › Buyer accounts › Buyer sign-in decides which sign-in providers the buyer site offers: one switch
-  per provider, `buyer-sign-in-google` (`off`/`on`; on by default, as before the setting; safe value off).
+  per provider, `buyer-sign-in-google` (`off`/`on`; on by default, as before the setting; safe value off)
+  and `buyer-sign-in-facebook` (off by default, owner decision; safe value off).
   No migration (definitions in code, rows in `market_settings`).
 - Email (one-time code or password) has no switch, so no buyer is ever locked out. A buyer who joined with a
-  provider that is off now logs in with a code sent to the account's email, which that provider had verified. A Market with
+  provider that is off now logs in with a code sent to the account's email, which that provider or an emailed code had verified. A Market with
   `socialSignIn` must have `emailCode` (checked at start-up). Codes share the Market's hourly mail cap, so
   after a provider with many buyers goes off, watch the cap. Open sessions stay open when a provider goes
   off, and connected accounts work again when it is back on.
