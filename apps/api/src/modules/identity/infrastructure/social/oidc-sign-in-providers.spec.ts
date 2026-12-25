@@ -9,7 +9,8 @@ import {
 } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { HmacFlowSecrets } from './hmac-flow-secrets';
-import { GOOGLE_OIDC, OidcSignInProviders, type FetchLike } from './oidc-sign-in-providers';
+import { GOOGLE_OIDC, OidcSignInProviders } from './oidc-sign-in-providers';
+import type { FetchLike } from './provider-http';
 
 const AU = testMarketContext('AU', 'default');
 const ZZ = testMarketContext('ZZ', 'default');

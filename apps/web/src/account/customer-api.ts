@@ -524,8 +524,8 @@ export function readPasswordRules(): Promise<ApiResult<PasswordRules>> {
 }
 
 /**
- * `GET identity/customer/social/providers`: the providers configured for the Market (Google, once
- * john's Google Cloud client is set). Empty, or any failure, shows no provider button.
+ * `GET identity/customer/social/providers`: the providers the Market offers: switched on by an
+ * admin, with their keys on the server. Empty, or any failure, shows no provider button.
  */
 export async function readSignInProviders(): Promise<readonly string[]> {
   const result = await call('GET', 'identity/customer/social/providers', undefined, (json) =>

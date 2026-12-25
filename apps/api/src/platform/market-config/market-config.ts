@@ -699,6 +699,7 @@ const identitySchema = z
     socialSignIn: z
       .strictObject({
         google: z.strictObject({ redirectUri: pageUrl }).optional(),
+        facebook: z.strictObject({ redirectUri: pageUrl }).optional(),
       })
       .optional(),
     /** A never-verified account is deleted this many days after its latest sign-up (M5: 7). */
@@ -743,6 +744,14 @@ const identitySchema = z
         code: 'custom',
         message: 'creditConfirmation needs emailCode (the code rules)',
         path: ['creditConfirmation'],
+      });
+    }
+    // A provider can be switched off in the admin panel; its buyers then log in with an email code.
+    if (identity.socialSignIn !== undefined && identity.emailCode === undefined) {
+      context.addIssue({
+        code: 'custom',
+        message: 'socialSignIn needs emailCode (the way in when a provider is switched off)',
+        path: ['socialSignIn'],
       });
     }
     // Admin sign-in is configured whole or not at all (slice 7b): an admin session needs the

@@ -185,6 +185,7 @@ import { AcceptAgentInvitation } from './application/use-cases/accept-agent-invi
 import { AgentJoinAccount } from './application/use-cases/agent-join-account.use-case';
 import { FindAgentJoinInvitation } from './application/use-cases/find-agent-join-invitation.use-case';
 import { StartAgentInvitationAcceptance } from './application/use-cases/start-agent-invitation-acceptance.use-case';
+import { IDENTITY_SIGN_IN_SWITCHES } from './contracts/sign-in-switches.binding';
 import { IDENTITY_AGENT_JOIN } from './contracts/agent-join.facade';
 import { AgentJoinFacadeImplementation } from './presentation/agent-join.facade';
 import { ResendAdminInvitation } from './application/use-cases/resend-admin-invitation.use-case';
@@ -297,6 +298,7 @@ import {
   SIGN_IN_PROVIDER_FLOW_SECRETS,
   SIGN_IN_PROVIDERS_PORT,
 } from './application/ports/sign-in-providers';
+import { SIGN_IN_METHOD_SWITCHES_PORT } from './application/ports/sign-in-method-switches';
 import { socialSignInProviders } from './infrastructure/social/social-sign-in-providers';
 import { emailMarkProviders } from './infrastructure/email-marks/email-mark-providers';
 import { emailCodeProviders } from './infrastructure/email-code/email-code-providers';
@@ -438,6 +440,7 @@ const PORT = {
   stepUpActions: StepUpActionRegistry,
   stepUpConsumer: STEP_UP_CONSUMER_SOURCE,
   signInProviders: SIGN_IN_PROVIDERS_PORT,
+  signInSwitches: SIGN_IN_METHOD_SWITCHES_PORT,
   flowSecrets: SIGN_IN_PROVIDER_FLOW_SECRETS,
   externalIdentities: EXTERNAL_IDENTITY_REPOSITORY,
   emailChanges: EMAIL_CHANGE_STORE,
@@ -844,8 +847,17 @@ function useCaseProvider<D, U>(
       clock: true,
       ids: true,
     }),
-    useCaseProvider(DescribeSocialSignIn, { signInProviders: true, targets: true }),
-    useCaseProvider(StartSocialSignIn, { signInProviders: true, flowSecrets: true, targets: true }),
+    useCaseProvider(DescribeSocialSignIn, {
+      signInProviders: true,
+      signInSwitches: true,
+      targets: true,
+    }),
+    useCaseProvider(StartSocialSignIn, {
+      signInProviders: true,
+      signInSwitches: true,
+      flowSecrets: true,
+      targets: true,
+    }),
     useCaseProvider(SignInWithProvider, {
       unitOfWork: true,
       accounts: true,
@@ -857,6 +869,7 @@ function useCaseProvider<D, U>(
       tokens: true,
       outbox: true,
       signInProviders: true,
+      signInSwitches: true,
       flowSecrets: true,
       policy: true,
       clock: true,
@@ -961,7 +974,9 @@ function useCaseProvider<D, U>(
       creditConfirmations: true,
       accounts: true,
       externalIdentities: true,
+      sessions: true,
       signInProviders: true,
+      signInSwitches: true,
       flowSecrets: true,
       clock: true,
     }),
@@ -2672,6 +2687,7 @@ function useCaseProvider<D, U>(
         AdminRevealCustomerSignIn,
         AdminSignOutCustomer,
         AdminSendCustomerPasswordReset,
+        DescribeSocialSignIn,
       ],
       useFactory: (
         describeActor: DescribeActor,
@@ -2718,6 +2734,7 @@ function useCaseProvider<D, U>(
         adminRevealCustomerSignIn: AdminRevealCustomerSignIn,
         adminSignOutCustomer: AdminSignOutCustomer,
         adminSendCustomerPasswordReset: AdminSendCustomerPasswordReset,
+        describeSocialSignIn: DescribeSocialSignIn,
       ) =>
         new IdentityFacadeImplementation({
           describeActor,
@@ -2764,6 +2781,7 @@ function useCaseProvider<D, U>(
           adminRevealCustomerSignIn,
           adminSignOutCustomer,
           adminSendCustomerPasswordReset,
+          describeSocialSignIn,
         }),
     },
     {
@@ -2885,6 +2903,8 @@ function useCaseProvider<D, U>(
     SELLER_ACCESS_CONTRACT,
     STEP_UP_SOURCE,
     STEP_UP_CONSUMER_SOURCE,
+    // Bound by settings' SignInSwitchesBindingModule (settings keeps the switches).
+    IDENTITY_SIGN_IN_SWITCHES,
   ],
 })
 export class IdentityModule {}

@@ -18,10 +18,16 @@ import {
   type ExternalIdentity,
   type ExternalIdentityRepository,
 } from '../../src/modules/identity/application/ports/external-identity.repository';
+import type { SignInSwitchesBinding } from '../../src/modules/identity/contracts/sign-in-switches.binding';
+import {
+  SIGN_IN_METHOD_SWITCHES_PORT,
+  type SignInMethodSwitches,
+} from '../../src/modules/identity/application/ports/sign-in-method-switches';
 import {
   SIGN_IN_PROVIDERS_PORT,
   type ProviderExchangeFailure,
   type ProviderIdentity,
+  type SignInProviderName,
   type SignInProviders,
 } from '../../src/modules/identity/application/ports/sign-in-providers';
 import {
@@ -309,26 +315,38 @@ export class IdentityFakes {
    * exchange returns, `failure` makes it fail; every exchange is recorded.
    */
   readonly provider: {
+    /** Which provider it stands for; Google unless a test says Facebook. */
+    name: SignInProviderName;
     configured: boolean;
+    /** The admin's switch of the provider (Settings › Buyer sign-in); on by default. */
+    switchedOn: boolean;
     identity: ProviderIdentity;
     failure: ProviderExchangeFailure | null;
+    /** Runs during an exchange: what happens while the provider answers. */
+    onExchange: (() => void) | null;
     readonly exchanges: { code: string; codeVerifier: string; nonce: string }[];
   } = {
+    name: 'google',
     configured: false,
+    switchedOn: true,
     identity: { subject: 'google-sub-1', email: 'shopper@example.com', emailVerified: true },
     failure: null,
+    onExchange: null,
     exchanges: [],
   };
 
   reset(): void {
     this.externalIdentities.clear();
+    this.provider.name = 'google';
     this.provider.configured = false;
+    this.provider.switchedOn = true;
     this.provider.identity = {
       subject: 'google-sub-1',
       email: 'shopper@example.com',
       emailVerified: true,
     };
     this.provider.failure = null;
+    this.provider.onExchange = null;
     this.provider.exchanges.length = 0;
     this.accounts.clear();
     this.emailChangeNotices.clear();
@@ -1825,14 +1843,21 @@ export class IdentityFakes {
     },
   };
 
+  /** The admin's switches; `bind` is what settings' binding module calls at start. */
+  readonly signInSwitches: SignInMethodSwitches & SignInSwitchesBinding = {
+    switchedOn: () => Promise.resolve(this.provider.switchedOn ? [this.provider.name] : []),
+    bind: () => undefined,
+  };
+
   readonly signInProviders: SignInProviders = {
-    configured: () => (this.provider.configured ? ['google'] : []),
+    configured: () => (this.provider.configured ? [this.provider.name] : []),
     authorizationUrl: (_market, _provider, flow) =>
       this.provider.configured
         ? `https://provider.test/auth?state=${flow.state}&nonce=${flow.nonce}&code_challenge=${flow.codeChallenge}`
         : null,
     exchange: (_market, _provider, code, flow) => {
       this.provider.exchanges.push({ code, codeVerifier: flow.codeVerifier, nonce: flow.nonce });
+      this.provider.onExchange?.();
       return Promise.resolve(
         this.provider.failure === null ? ok(this.provider.identity) : err(this.provider.failure),
       );
@@ -2596,6 +2621,8 @@ export class IdentityFakes {
       .useValue(this.externalIdentityRepository)
       .overrideProvider(SIGN_IN_PROVIDERS_PORT)
       .useValue(this.signInProviders)
+      .overrideProvider(SIGN_IN_METHOD_SWITCHES_PORT)
+      .useValue(this.signInSwitches)
       .overrideProvider(AGENT_ACCESS_READER)
       .useValue(this.agentAccessReader)
       .overrideProvider(AGENT_ACCESS_WRITER)

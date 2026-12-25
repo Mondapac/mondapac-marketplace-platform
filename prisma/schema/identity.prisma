@@ -781,7 +781,7 @@ model IdentityStepUpProof {
 model IdentityExternalIdentity {
   marketId  String          @map("market_id") @db.VarChar(8)
   tenantId  String          @map("tenant_id")
-  /// google (more providers by name later).
+  /// google or facebook (more providers by name later).
   provider  String          @db.VarChar(16)
   /// Personal. The provider's `sub`: its stable id of the person.
   subject   String          @db.VarChar(255)

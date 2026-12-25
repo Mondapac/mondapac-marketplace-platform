@@ -1,7 +1,7 @@
 import type { MarketContext, Result } from '@mondapac/shared-kernel';
 
 /** The sign-in providers a customer may use (social sign-in). Others are added here by name. */
-export const SIGN_IN_PROVIDERS = ['google'] as const;
+export const SIGN_IN_PROVIDERS = ['google', 'facebook'] as const;
 export type SignInProviderName = (typeof SIGN_IN_PROVIDERS)[number];
 
 /** What a flow is for: a sign-in (or sign-up), or connecting the provider to the signed-in account. */
@@ -41,12 +41,13 @@ export interface SignInProviderFlowSecrets {
 /** Nest token of the {@link SignInProviderFlowSecrets}. */
 export const SIGN_IN_PROVIDER_FLOW_SECRETS = Symbol('SIGN_IN_PROVIDER_FLOW_SECRETS');
 
-/** Who the provider says signed in: its stable subject id and the email it vouches for. */
+/** Who the provider says signed in: its stable subject id and the email it vouches for, if any. */
 export interface ProviderIdentity {
   /** The provider's stable id of the person (`sub`); never shown, logged or put in an event. */
   readonly subject: string;
-  readonly email: string;
-  /** Whether the provider verified the email (`email_verified`). */
+  /** Null for a provider that vouches for no email (Facebook). */
+  readonly email: string | null;
+  /** Whether the provider verified the email (`email_verified`); false without one. */
   readonly emailVerified: boolean;
 }
 
@@ -70,8 +71,8 @@ export interface SignInProviders {
     flow: SignInProviderFlow,
   ): string | null;
   /**
-   * Exchanges the code (with the PKCE verifier) and verifies the ID token: signature, issuer,
-   * audience, expiry and `nonce`.
+   * Exchanges the code (with the PKCE verifier) and proves who signed in: that the answer is for
+   * this server's client, is live, and carries the flow's `nonce`.
    */
   exchange(
     market: MarketContext,

@@ -661,8 +661,8 @@ subject key (D 11.3); `basis_id uuid` nullable (C4; the submission id of `seller
 
 ### 3.12 `identity.external_identities` (social sign-in, 19 Oct 2026)
 
-A customer account's identity at a sign-in provider (Google first). Columns: `market_id`,
-`tenant_id`, `provider` (`google`; CHECK), `subject` (the provider's `sub`, printable ASCII, at most
+A customer account's identity at a sign-in provider (Google, then Facebook). Columns: `market_id`,
+`tenant_id`, `provider` (`google` or `facebook`; CHECK), `subject` (the provider's `sub`, for Facebook the app-scoped user id; printable ASCII, at most
 255; personal data), `account_id`, `created_at`. Primary key `(market_id, provider, subject)`: the
 sign-in lookup. Unique `(market_id, account_id, provider)`: one identity per account and provider.
 Foreign key `(market_id, account_id)` to `accounts` with `ON DELETE CASCADE`: the rows go with

@@ -747,6 +747,13 @@ export interface IdentityFacade {
     accountId: Id<'Account'>,
     requestId: Id<'AccountDeletionRequest'>,
   ): Promise<Result<{ readonly code: 'erased' | 'already-erased' }, AccessDenied>>;
+
+  /**
+   * The buyer sign-in providers the server is set up for in the Market (keys, redirect URI and a
+   * page to return to), whatever their switches in settings. Names only, for the admin page.
+   * Throws when it cannot be told.
+   */
+  readySignInProviders(context: CallContext): Promise<readonly string[]>;
 }
 
 /** Nest token of the {@link IdentityFacade}, provided and exported by `IdentityModule`. */
