@@ -15,6 +15,7 @@ import {
 import { sellerCaller } from './caller';
 import { factsInside, readGoodsFacts } from './goods-facts';
 import type { PromotionsFailure } from './failures';
+import { hoursZoneOf } from './hours';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { promotionsForCart } from './quote-flow';
@@ -70,6 +71,8 @@ export async function viewOwn(
 export interface OwnPromotionFormOptions {
   readonly currency: string;
   readonly timeZone: string;
+  /** Whose clock the hours of a discount are on: the seller's zone as a save would store it. */
+  readonly hoursTimeZone: string;
   readonly sellerMaxDiscountBps: number;
   /** A percent discount above this waits for an admin's approval. */
   readonly approvalAboveBps: number;
@@ -92,6 +95,8 @@ export async function ownFormOptions(
   const { currency, timeZone, rules, maxActivePromotionsPerSeller } = switched.value;
   const now = deps.clock.now();
   const owner = { kind: 'seller', sellerId: seller.sellerId } as const;
+  const hoursTimeZone = await hoursZoneOf(deps, context, owner, switched.value);
+  if (hoursTimeZone === null) return err({ code: 'promotions.unavailable' });
   const days = await sellerActiveDays(deps, context, owner, now);
   // The rule itself, asked for the smallest discount: only the seller's age can hold that back.
   const reason =
@@ -107,6 +112,7 @@ export async function ownFormOptions(
   return ok({
     currency,
     timeZone,
+    hoursTimeZone,
     sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
     approvalAboveBps: rules.priorApprovalDiscountBps,
     newSeller: reason === 'NEW_SELLER',
@@ -220,6 +226,8 @@ export async function sampleOwnSale(
       : approvalReason({ sellerActiveDays: days, reward: approvalRewardOf(draft) }, settings.rules);
   const record: PromotionRecord = {
     ...draft,
+    // Priced as it is while it runs, like its dates.
+    hours: null,
     id: deps.ids.next<'Promotion'>(),
     status: 'ACTIVE',
     ownerSellerId: seller.sellerId,

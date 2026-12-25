@@ -372,6 +372,7 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       value: {
         currency: settings.currency,
         timeZone: settings.timeZone,
+        hoursTimeZone: settings.timeZone,
         sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
         approvalAboveBps: rules.priorApprovalDiscountBps,
         newSeller: false,

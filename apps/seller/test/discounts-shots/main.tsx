@@ -103,6 +103,7 @@ const base: DiscountDetail = {
   budgetUse: { percent: 84, level: 'warning' },
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: { weekdays: [2, 5], from: '18:00', until: '21:00', timeZone: 'Australia/Brisbane' },
   productIds: [],
   categoryIds: [],
   brandIds: [],
@@ -173,6 +174,7 @@ const PAGES: Readonly<Record<string, DiscountDetail>> = {
 const OPTIONS: FormOptions = {
   currency: 'AUD',
   timeZone: ZONE,
+  hoursTimeZone: ZONE,
   sellerMaxDiscountBps: 7000,
   approvalAboveBps: 5000,
   newSeller: params.has('new'),

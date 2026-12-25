@@ -52,6 +52,8 @@ export type OfferHold =
   | 'promotions-off'
   | 'first-order-off'
   | 'tax-ruling'
+  /** It runs in given hours or weekdays, and this is not one of them; it comes back by itself. */
+  | 'outside-hours'
   /** A test promotion, never used on a real order; answered only when asked for (`includeTest`). */
   | 'test-mode';
 

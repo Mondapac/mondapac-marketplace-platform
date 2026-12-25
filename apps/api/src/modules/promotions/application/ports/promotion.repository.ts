@@ -144,7 +144,8 @@ export interface PromotionRepository {
   /**
    * ACTIVE promotions that have started and not ended at `now` and that can apply to a cart with
    * these sellers and products: the platform's promotions and the promotions of a seller in the
-   * cart, each without a product target or with one of the cart's products.
+   * cart, each without a product target or with one of the cart's products. One with hours is left
+   * out while its owner's clock is outside them.
    */
   listLive(
     market: MarketContext,
@@ -153,7 +154,7 @@ export interface PromotionRepository {
   ): Promise<readonly PromotionRecord[]>;
   /**
    * ACTIVE promotions of these types that have started and not ended at `now`, any owner, by id.
-   * For the wallet-credit types, which are not tied to a cart's sellers or products.
+   * For what is not tied to a cart's sellers or products. One with hours is left out outside them.
    */
   listLiveOfTypes(
     market: MarketContext,

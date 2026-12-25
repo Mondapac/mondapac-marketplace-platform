@@ -7402,6 +7402,7 @@
         "good": [
           "A new store’s discounts, and high percentages, wait for approval first. The page says so before you save.",
           "Set a budget to limit what the discount can cost you.",
+          "Only on certain days or hours: outside them buyers do not get the discount. The hours are on your store’s clock.",
           "The type and the code cannot be changed after you create the discount."
         ],
         "related": [
@@ -8484,6 +8485,7 @@
       "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
       "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
+        "hours": "Runs only on",
         "products": "Products",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
@@ -8777,6 +8779,7 @@
       "starts": "Starts",
       "ends": "Ends",
       "no-end": "No end date",
+      "hours": "Runs only on",
       "joined": "You joined"
     },
     "detail": {
@@ -8814,6 +8817,7 @@
         "not-started": "You can leave until it starts on {start}. After that you cannot leave it yourself.",
         "ends": "It ends on {end}.",
         "no-end": "It has no end date.",
+        "hours": "Buyers get the discount only at these times: {hours}.",
         "terms-change": "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again."
       },
       "leave": {

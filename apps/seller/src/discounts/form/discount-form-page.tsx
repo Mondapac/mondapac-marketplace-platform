@@ -12,8 +12,11 @@ import {
   SegmentedControl,
   SwitchRow,
   TextField,
+  WeeklyHoursFields,
   toast,
+  weeklyHoursText,
   useUnsavedChangesGuard,
+  type WeeklyHoursProblem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -40,6 +43,7 @@ import {
   MAX_PRODUCTS,
   approvalOf,
   choosesKind,
+  hasHours,
   hasMinSpend,
   hasRepeats,
   isBundleQuantity,
@@ -167,6 +171,10 @@ export function DiscountFormPage({
     onChange: (event: { target: { value: string } }) =>
       change({ [field]: event.target.value }, field),
   });
+  // Shown after a Save that failed: while the fields are being filled in, half of it is no mistake.
+  const hoursProblem = (refused.hours ??
+    (attempts > 0 ? problems.hours : undefined) ??
+    null) as WeeklyHoursProblem | null;
   const optional = { optionalLabel: tf('optional') };
   const amount = (field: TextFieldName) => ({
     ...text(field),
@@ -227,7 +235,12 @@ export function DiscountFormPage({
   }
 
   const terms = previewTerms(form, options, zone);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+  };
   const when = (local: string) => {
     const instant = instantOfZoned(local, zone);
     return instant === null ? null : formatInstant(instant, locale, zone);
@@ -490,6 +503,16 @@ export function DiscountFormPage({
                 {...text('endsAt')}
               />
             </div>
+            {hasHours(type) ? (
+              <WeeklyHoursFields
+                value={form.hours}
+                zone={options.hoursTimeZone}
+                savedZone={saved?.hours?.timeZone ?? null}
+                problem={hoursProblem}
+                locale={locale}
+                onChange={(hours) => change({ hours }, 'hours')}
+              />
+            ) : null}
           </Card>
         </form>
 

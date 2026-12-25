@@ -10,6 +10,7 @@ import {
   ListThumb,
   PageHeader,
   toast,
+  weeklyHoursText,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -69,7 +70,12 @@ export function DiscountPage({
   const number = (value: number) => numberFormat(locale, {}).format(value);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+  };
 
   const forGroups = isForGroups(discount);
   const items =

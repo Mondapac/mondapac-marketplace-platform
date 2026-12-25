@@ -1277,7 +1277,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect([...reviewQueue.entries.values()][0]?.reason).toBe('NEW_SELLER');
 
       // An unknown age (never approved, or the read failed) is treated as new (fail closed).
-      deps = { ...deps, sellerActivity: { activeSince: () => Promise.resolve(null) } };
+      deps = { ...deps, sellerActivity: new FakeSellerActivity() };
       const unknown = await make(CreateOwnPromotion).execute(seller(), sale());
       expect(unknown.ok && unknown.value.status).toBe('PENDING_APPROVAL');
     });

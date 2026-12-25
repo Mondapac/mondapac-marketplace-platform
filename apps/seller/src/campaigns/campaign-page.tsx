@@ -118,6 +118,7 @@ export function CampaignPage({
               },
               { label: t('terms.starts'), value: words.starts },
               { label: t('terms.ends'), value: words.ends },
+              ...(words.hours === null ? [] : [{ label: t('terms.hours'), value: words.hours }]),
               ...(campaign.optedInAt === null
                 ? []
                 : [{ label: t('terms.joined'), value: words.instant(campaign.optedInAt) }]),

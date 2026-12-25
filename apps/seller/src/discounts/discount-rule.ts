@@ -1,3 +1,4 @@
+import type { WeeklyHours } from '@mondapac/ui';
 import type { DiscountTerms, Reward } from './types.ts';
 
 /** What the words need: the translator of `discounts.rule`, and how money and percents read. */
@@ -6,6 +7,8 @@ export interface RuleWords {
   readonly money: (minor: string) => string;
   /** Basis points as a percent ("12.5%"). */
   readonly percent: (bps: number) => string;
+  /** The hours and weekdays, with whose clock they are on. */
+  readonly hours: (hours: WeeklyHours) => string;
 }
 
 /** "15% off" or "$10.00 off". */
@@ -76,6 +79,7 @@ export function ruleRows(terms: DiscountTerms, words: RuleWords): readonly RuleR
   const count = (value: number | null) =>
     value === null ? t('no-limit') : t('count', { count: value });
   return [
+    ...(terms.hours === null ? [] : [{ key: 'hours', value: words.hours(terms.hours) }]),
     ...(terms.type === 'BUNDLE' ? [] : [{ key: 'products', value: goodsOf(terms, t) }]),
     ...(terms.minSpendMinor === null
       ? []
