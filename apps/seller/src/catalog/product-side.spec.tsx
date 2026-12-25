@@ -53,3 +53,35 @@ describe('StatusCard Submit for review button', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
+
+describe('StatusCard before the approval of the seller', () => {
+  const show = (priceHref: string | null) =>
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <StatusCard
+          status="draft"
+          waiting={false}
+          published={false}
+          blockers={null}
+          canSubmit
+          pending={false}
+          onSubmit={vi.fn()}
+          replacePending={null}
+          beforeApproval
+          priceHref={priceHref}
+        />
+      </NextIntlClientProvider>,
+    );
+
+  it('leads to the price of the draft and offers no submit', () => {
+    show('/offers/o1/prices');
+    const link = screen.getByRole('link', { name: 'Set the price' });
+    expect(link.getAttribute('href')).toBe('/offers/o1/prices');
+    expect(screen.queryByRole('button', { name: 'Submit for review' })).toBeNull();
+  });
+
+  it('has no link when the price cannot be opened', () => {
+    show(null);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});

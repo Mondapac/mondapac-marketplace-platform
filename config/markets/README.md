@@ -98,8 +98,9 @@ while the assistant is off.
   300 for AU), the optional `emailCode` of the customer email sign-in code (buyer sign-in
   phase 1; it requires `challenges`, whose attempts and lifetime the code uses): `resendSeconds` 30
   to 300, `signUpWindowMinutes` 5 to 60, `failedThrottle` (`limit` 1 to 10, `windowMinutes` and
-  `blockMinutes` 1440 to 10080) and `hourlyCap` (codes per hour in the Market, an alert when
-  reached); 45, 30, 10/1440/1440 and 500 for AU; a Market without it answers
+  `blockMinutes` 1440 to 10080), `hourlyCap` (codes per hour in the Market; the admins are told at
+  half, at 80% and when it is reached) and `popupSharePercent` (1 to 80: the part of `hourlyCap`
+  that the sign-up popup may use); 45, 30, 10/1440/1440, 500 and 40 for AU; a Market without it answers
   `email-code.unavailable` and `secondFactorThrottles.account` (`limit` 1 to 10, `windowMinutes` and
   `blockMinutes` 1440 to 10080, never 0: the block is the lock; 10, 1440 and 1440 for AU;
   identity design 6.8, HF2). The optional `signOutOthersThrottle` (`limit` 1 to 20,
@@ -292,6 +293,9 @@ conditions, review reasons, photo limits, import limits and the rest of 7.1.
   import file may hold (categories C7). More is refused before any row is read.
 - `maxCategoryImportBytes` (required, 1 KiB to 10 MiB; AU 5 MiB): the largest category tree import
   file. The platform-wide import ceiling (10 MiB, 5,000 rows) still applies above it.
+- `maxProductsBeforeApproval` (optional, 0 to 50; AU 20, ZZ 2; missing means none): the most
+  products a seller may hold while its application waits for a decision (ADR-0071 decision 2, seller
+  sign-up PR 3.1b). Exact: one seller's creates are serialised by a lock. The approval ends the limit.
 - `maxPendingCategoryProposals` (optional, 1 to 50; AU 5, ZZ 3; default 5): the most category
   proposals one seller may have waiting (CAT-54). Exact: one seller's proposals are serialised by a
   lock.

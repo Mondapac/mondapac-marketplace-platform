@@ -75,6 +75,7 @@ import type {
 } from '../domain/published-store';
 import type { DraftingEligibility } from '../domain/drafting';
 import type { DraftingEligibilityOwn } from '../application/use-cases/drafting-eligibility.use-case';
+import type { RequestedBusinessActivitiesOwn } from '../application/use-cases/requested-business-activities-own.use-case';
 import type { PublishedStoreRead } from '../application/use-cases/published-store-read.use-case';
 
 /** The use cases behind the facade, a pair per method. */
@@ -86,6 +87,7 @@ export interface SellersFacadeUseCases {
   readonly sellingEligibility: SellingEligibility;
   readonly sellingEligibilitySystem: SellingEligibilitySystem;
   readonly draftingEligibility: DraftingEligibilityOwn;
+  readonly requestedBusinessActivities: RequestedBusinessActivitiesOwn;
   readonly allowedProductTypes: AllowedProductTypes;
   readonly allowedProductTypesSystem: AllowedProductTypesSystem;
   readonly sellerBusinessActivities: SellerBusinessActivities;
@@ -190,6 +192,12 @@ export class SellersFacadeImplementation implements SellersFacade {
   async draftingEligibility(context: CallContext): Promise<DraftingEligibility> {
     const answer = await this.useCases.draftingEligibility.execute(context, {});
     return answer.ok ? answer.value : 'closed';
+  }
+
+  requestedBusinessActivities(
+    context: CallContext,
+  ): Promise<Result<readonly Id<'BusinessActivity'>[], AccessDenied | SellersUnavailable>> {
+    return this.useCases.requestedBusinessActivities.execute(context, {});
   }
 
   allowedProductTypesOf(

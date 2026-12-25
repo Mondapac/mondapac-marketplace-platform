@@ -15,6 +15,11 @@ import {
 } from '../application/ports/held-labels';
 import { CatalogHeldUnitLabels } from './catalog-held-unit-labels';
 import { SellersStoreNames } from './sellers-store-names';
+import { SellersSellerDraftingReader } from './sellers-seller-drafting.reader';
+import {
+  SELLER_DRAFTING_READER,
+  type SellerDraftingReader,
+} from '../application/ports/seller-drafting.reader';
 import {
   OFFER_SELL_UNITS_SOURCE,
   type OfferSellUnitsSource,
@@ -118,6 +123,12 @@ export const pricingProviders: readonly FactoryProvider[] = [
     provide: SELLER_STORE_NAMES,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerStoreNames => new SellersStoreNames(sellers),
+  },
+  {
+    provide: SELLER_DRAFTING_READER,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerDraftingReader =>
+      new SellersSellerDraftingReader(sellers),
   },
   {
     // R4 of the risk-based Offer approval (ADR-0051): pricing's own prices and checks, sellers'

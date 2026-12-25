@@ -492,6 +492,39 @@
           "warning": "Near limit",
           "used-up": "Used up"
         }
+      },
+      "referrals": {
+        "title": "Referrals",
+        "definition": "What invites brought in the period. Held for a check now is as of today, whatever the period.",
+        "friends": {
+          "title": "Friends invited by buyers",
+          "action": "View buyer referrals",
+          "definition": "Invites: friends who joined with a buyer's invite in the period. First orders: those of them with a delivered first order large enough for the reward, so far. New buyers counts orders paid in the period, so its number differs. Rewards given: store credit given and invite coupons used. The coupons are already in Marketing cost; the store credit is not yet.",
+          "invites": "Invites",
+          "first-orders": "First orders",
+          "of-invites": "{share} of invites",
+          "rewards": "Store credit and coupons, to both sides"
+        },
+        "shops": {
+          "title": "Shops referred by sellers",
+          "action": "View seller referrals",
+          "definition": "Joined: shops that signed up with another shop's invite in the period. Reached the goal: shops that reached it in the period, whenever they joined. The goal shown is today's; a shop keeps the goal of the day it joined. Rewards given: commission Mondapac did not charge on orders paid in the period, after refunds. It is already in Marketing cost.",
+          "joined": "Joined",
+          "reached": "Reached the goal",
+          "goal": "{amount} in {days, plural, one {# day} other {# days}}",
+          "rewards": "Commission not charged, part of Marketing cost"
+        },
+        "rewards": {
+          "label": "Rewards given",
+          "none": "None in this period",
+          "few": "Shown once {minimum} or more were given"
+        },
+        "held": {
+          "label": "Held for a check now",
+          "of": "Held for a check now: {of}",
+          "about": "Needs review by an admin"
+        },
+        "refunds-not-counted": "Older orders are still being read, so coupons given back by refunds are still in the rewards."
       }
     }
   },
@@ -16101,6 +16134,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
+      "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
@@ -16108,6 +16142,7 @@
     },
     "category": {
       "certificates": "Certificates",
+      "sign-in": "Buyer sign-in",
       "products": "Products",
       "sellers": "Sellers",
       "prices": "Prices",
@@ -29114,7 +29149,7 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, and how coupons are used.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
         "good": [
           "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Every discount is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
@@ -29123,7 +29158,8 @@
           "Running discounts lists up to five, by sales. An order with two discounts is in both rows, so the rows do not add up.",
           "Near limit means a discount used 80% or more of its budget.",
           "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
-          "A figure from fewer than 5 orders or buyers is not shown.",
+          "Referrals shows friends invited by buyers and shops referred by sellers. Each part needs access to its own page and is left out while it is off with nothing to show.",
+          "An amount or share from fewer than 5 orders, buyers or rewards is not shown. Referrals still shows its small counts.",
           "The page needs access to both sales figures and promotions management."
         ],
         "related": [
@@ -32695,6 +32731,7 @@
       "page-schedule-alert": "A scheduled page needs attention",
       "push-delivery-failing": "Phone notifications aren't reaching sellers",
       "wallet-books-mismatch": "Store credit records do not match",
+      "email-code-cap": "Log-in code emails are near or at the hourly limit",
       "cancels-held": "Sellers cannot accept orders because of a fault",
       "order-credit-stuck": "Store credit of an order is stuck",
       "system-request-overdue": "A system request is overdue",

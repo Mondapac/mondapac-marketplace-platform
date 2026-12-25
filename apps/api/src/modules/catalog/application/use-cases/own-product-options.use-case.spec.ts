@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Temporal } from '@mondapac/shared-kernel';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
@@ -53,12 +54,16 @@ describe.each(['AU', 'ZZ'] as const)('own-product.options in market %s', (code) 
       return Promise.resolve(categories);
     },
   } as unknown as OwnCatalogReader;
+  const products = { countOfSeller: () => Promise.resolve(3) };
+  const drafting = draftingAnswers();
   const allowedTypes: AllowedProductTypesReader = { allowedFor: () => Promise.resolve('all') };
 
   it('lists the Market tax categories and the platform categories, as the product read does', async () => {
     const result = await new OwnProductOptions(gate, {
       policy,
       allowedTypes,
+      products,
+      drafting,
       unitOfWork,
       ownReader,
     }).execute(context, {});
@@ -77,6 +82,8 @@ describe.each(['AU', 'ZZ'] as const)('own-product.options in market %s', (code) 
     const result = await new OwnProductOptions(gate, {
       policy,
       allowedTypes,
+      products,
+      drafting,
       unitOfWork: failing,
       ownReader,
     }).execute(context, {});
@@ -93,10 +100,29 @@ describe.each(['AU', 'ZZ'] as const)('own-product.options in market %s', (code) 
     const result = await new OwnProductOptions(gate, {
       policy,
       allowedTypes,
+      products,
+      drafting,
       unitOfWork,
       ownReader: throwing,
     }).execute(context, {});
     if (!result.ok) throw new Error('expected ok');
     expect(result.value.categories).toEqual([]);
+  });
+
+  it.each([
+    ['drafting', { products: 3, maxProducts: code === 'AU' ? 20 : 2 }],
+    ['approved', null],
+    ['closed', null],
+  ] as const)('tells a seller that is %s what it may prepare', async (answer, expected) => {
+    const result = await new OwnProductOptions(gate, {
+      policy,
+      allowedTypes,
+      products,
+      drafting: draftingAnswers(answer),
+      unitOfWork,
+      ownReader,
+    }).execute(context, {});
+    if (!result.ok) throw new Error('expected ok');
+    expect(result.value.beforeApproval).toEqual(expected);
   });
 });

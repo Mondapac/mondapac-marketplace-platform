@@ -16,7 +16,7 @@ vi.mock('@mondapac/ui', async (original) => ({
 
 import { callApi } from '../api/client.ts';
 import { AdminNotifications } from './admin-notifications.tsx';
-import { showsNoticeBell, type AdminNotice } from './types.ts';
+import { showsNoticeBell, type AdminNotice, type AdminNoticeParams } from './types.ts';
 
 const call = vi.mocked(callApi);
 const OLD = '0190a000-0000-7000-8000-000000000001';
@@ -787,6 +787,38 @@ describe('AdminNotifications held cancels notice', () => {
     ] as const) {
       const link = await screen.findByRole('link', { name });
       expect(link.getAttribute('href')).toBe(href);
+    }
+  });
+});
+
+describe('AdminNotifications log-in code notice', () => {
+  it('says how full the hour is, or that only the popup stopped, and links to Buyer sign-in', async () => {
+    const alerts: AdminNoticeParams[] = [
+      { share: 'market', level: 'half' },
+      { share: 'market', level: 'most' },
+      { share: 'market', level: 'reached' },
+      { share: 'popup', level: 'reached' },
+    ];
+    const items = alerts.map((params, index) =>
+      notice(`e${index}`, { kind: 'admin.email-code-cap', params }),
+    );
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const name of [
+      /^(?=.*Half of this hour's)/,
+      /80% of this hour's/,
+      /code emails are used up/,
+      /sign-up popup used its share/,
+    ]) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe('/settings/buyer-sign-in');
     }
   });
 });

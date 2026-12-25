@@ -54,4 +54,9 @@ export interface OfferSellUnitRepository {
   >;
 }
 
+/** Frees the variant SKUs of an Offer that is deleted in the same unit; its rows stay. */
+export interface OfferSkuReleaser {
+  releaseSkus(market: MarketContext, offerId: Id<'Offer'>, now: Temporal.Instant): Promise<void>;
+}
+
 export const OFFER_SELL_UNIT_REPOSITORY = Symbol('OFFER_SELL_UNIT_REPOSITORY');

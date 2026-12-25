@@ -45,6 +45,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { FakeOfferSellUnits } from '../support/pricing-fakes';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -354,7 +355,10 @@ describe.each(TEST_MARKETS)('storefront reads in market %s (database)', (code) =
         deleted: false,
         priceableVariantIds: [variantId],
       });
-      const regular = await new SetRegularPrice(gate, writeDeps()).execute(context, {
+      const regular = await new SetRegularPrice(gate, {
+        ...writeDeps(),
+        drafting: draftingAnswers(),
+      }).execute(context, {
         offerId,
         variantId,
         price: { amount: base.toString(), currency },

@@ -29,7 +29,11 @@ import {
   SellerCertificationRevoked,
   SellerCertificationSubmitted,
 } from '../../../certification';
-import { SellerAccessApproved, SellerAccessReinstated } from '../../../identity';
+import {
+  EmailCodeCapAlerted,
+  SellerAccessApproved,
+  SellerAccessReinstated,
+} from '../../../identity';
 import { LowStockReached } from '../../../inventory';
 import {
   AutomaticCancelsHeld,
@@ -57,6 +61,7 @@ import {
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
   ADMIN_PLATFORM_IMPORT_FINISHED,
@@ -122,6 +127,7 @@ export const ADMIN_PAGE_SCHEDULE_NOTICE_SUBSCRIBER = 'notifications.admin-page-s
 export const ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER = 'notifications.admin-slider-alert-notice';
 export const ADMIN_CAMPAIGN_BUDGET_NOTICE_SUBSCRIBER = 'notifications.admin-campaign-budget-notice';
 export const ADMIN_WALLET_BOOKS_NOTICE_SUBSCRIBER = 'notifications.admin-wallet-books-notice';
+export const ADMIN_EMAIL_CODE_CAP_NOTICE_SUBSCRIBER = 'notifications.admin-email-code-cap-notice';
 export const ADMIN_CANCELS_HELD_NOTICE_SUBSCRIBER = 'notifications.admin-cancels-held-notice';
 export const ADMIN_ORDER_CREDIT_NOTICE_SUBSCRIBER = 'notifications.admin-order-credit-notice';
 export const ADMIN_ORDER_PAYMENT_NOTICE_SUBSCRIBER = 'notifications.admin-order-payment-notice';
@@ -187,6 +193,7 @@ export function inAppNoticeSubscriptions(
   const sliderAlert = review(ADMIN_SLIDER_ALERT_NOTICE_SUBSCRIBER);
   const campaignBudget = review(ADMIN_CAMPAIGN_BUDGET_NOTICE_SUBSCRIBER);
   const walletBooks = review(ADMIN_WALLET_BOOKS_NOTICE_SUBSCRIBER);
+  const emailCodeCap = review(ADMIN_EMAIL_CODE_CAP_NOTICE_SUBSCRIBER);
   const cancelsHeld = review(ADMIN_CANCELS_HELD_NOTICE_SUBSCRIBER);
   const orderCredit = review(ADMIN_ORDER_CREDIT_NOTICE_SUBSCRIBER);
   const orderPayment = review(ADMIN_ORDER_PAYMENT_NOTICE_SUBSCRIBER);
@@ -755,6 +762,12 @@ export function inAppNoticeSubscriptions(
           delivery,
           context,
         ),
+    }),
+    subscription({
+      name: ADMIN_EMAIL_CODE_CAP_NOTICE_SUBSCRIBER,
+      event: EmailCodeCapAlerted,
+      handle: (event, delivery, context) =>
+        emailCodeCap({ kind: ADMIN_EMAIL_CODE_CAP, ...event.payload }, delivery, context),
     }),
     subscription({
       name: ADMIN_CANCELS_HELD_NOTICE_SUBSCRIBER,

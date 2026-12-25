@@ -18,6 +18,7 @@ import {
   RecordingAuditWriter,
   RecordingOutbox,
 } from '../../../../../test/support/pricing-fakes';
+import { draftingAnswers } from '../../../../../test/support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import type { AuthorisationCheck } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -73,6 +74,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.preview-regular-prices in market %
     const common = { unitOfWork, series, counters, offers, policies, clock, ids };
     const preview = new PreviewRegularPrices(gate, { ...common, reference: reference.ports });
     const save = new SetRegularPrice(gate, {
+      drafting: draftingAnswers(),
       ...common,
       throttles: new InMemoryRefusalThrottles(),
       audit,

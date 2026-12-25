@@ -336,6 +336,7 @@ import type { SellerFileRepository } from './application/ports/seller-file.repos
 import { AllowedProductTypesSystem } from './application/use-cases/allowed-product-types-system.use-case';
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
 import { DraftingEligibilityOwn } from './application/use-cases/drafting-eligibility.use-case';
+import { RequestedBusinessActivitiesOwn } from './application/use-cases/requested-business-activities-own.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
 import { SellingEligibility } from './application/use-cases/selling-eligibility.use-case';
 import { SELLERS_PERMISSIONS } from './contracts/permissions';
@@ -1439,6 +1440,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(SellingEligibility, SELLING_ELIGIBILITY_PORTS),
     useCaseProvider(SellingEligibilitySystem, SELLING_ELIGIBILITY_PORTS),
     useCaseProvider(DraftingEligibilityOwn, DRAFTING_PORTS),
+    useCaseProvider(RequestedBusinessActivitiesOwn, { unitOfWork: true, activityRequests: true }),
     useCaseProvider(AllowedProductTypes, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(AllowedProductTypesSystem, { unitOfWork: true, sellingFacts: true }),
     // The blog switch of a seller (blog package 1): the read pair and the admin's set.
@@ -1755,6 +1757,7 @@ const REVIEW_DECISION_PORTS = {
         SellingEligibility,
         SellingEligibilitySystem,
         DraftingEligibilityOwn,
+        RequestedBusinessActivitiesOwn,
         AllowedProductTypes,
         AllowedProductTypesSystem,
         SellerBusinessActivities,
@@ -1807,6 +1810,7 @@ const REVIEW_DECISION_PORTS = {
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
         draftingEligibility: DraftingEligibilityOwn,
+        requestedBusinessActivities: RequestedBusinessActivitiesOwn,
         allowedProductTypes: AllowedProductTypes,
         allowedProductTypesSystem: AllowedProductTypesSystem,
         sellerBusinessActivities: SellerBusinessActivities,
@@ -1859,6 +1863,7 @@ const REVIEW_DECISION_PORTS = {
           sellingEligibility,
           sellingEligibilitySystem,
           draftingEligibility,
+          requestedBusinessActivities,
           allowedProductTypes,
           allowedProductTypesSystem,
           sellerBusinessActivities,

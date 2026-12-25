@@ -53,6 +53,7 @@ import { PrismaTagReevaluationRequests } from '../../src/modules/catalog/infrast
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
 import { fixedFamilyResolver } from '../support/family-resolver';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 
 // Catalog slice 13 (product photos) on PostgreSQL, for both Market fixtures: upload, list, read
 // and delete as a seller over the real stores and the real image library, and the photos of a
@@ -134,6 +135,7 @@ describe.each(TEST_MARKETS)(
         axisAdded: true,
       }),
       maxVariantsPerProduct: () => 10,
+      maxProductsBeforeApproval: () => 0,
       maxVariantAttributes: () => 2,
       units: () => [],
       maxCategoryDepth: () => 4,
@@ -262,6 +264,7 @@ describe.each(TEST_MARKETS)(
         ...common,
         imageProcessor: new SharpImageProcessor(),
         eligibility: { isEligible: () => Promise.resolve(true) },
+        drafting: draftingAnswers(),
         save,
         clock,
         ids: { next: <K extends string>() => uuid7() as Id<K> },
@@ -294,7 +297,7 @@ describe.each(TEST_MARKETS)(
         images,
       });
       read = new OwnProductImageRead(gate, common);
-      remove = new OwnProductImageDelete(gate, common);
+      remove = new OwnProductImageDelete(gate, { ...common, drafting: draftingAnswers() });
       events = [];
       takeDown = new ProductImageTakeDown(gate, {
         unitOfWork: persistence.unitOfWork,

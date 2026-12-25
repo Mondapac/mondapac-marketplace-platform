@@ -12,6 +12,15 @@ export interface ProductRepository {
    */
   nextProductCode(market: MarketContext): Promise<string>;
 
+  /**
+   * Takes the lock of this seller's product count until the unit ends (named statement
+   * `catalog.lock-seller-products`). Taken first in the unit, before {@link countOfSeller}.
+   */
+  lockSellerProducts(market: MarketContext, sellerId: Id<'Seller'>): Promise<void>;
+
+  /** The seller's own products that are not deleted (neither discarded nor withdrawn). */
+  countOfSeller(market: MarketContext, sellerId: Id<'Seller'>): Promise<number>;
+
   /** Inserts a product built by `Product.create`, with its variants. */
   add(market: MarketContext, product: Product): Promise<void>;
 

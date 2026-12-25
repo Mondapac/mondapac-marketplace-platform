@@ -89,6 +89,8 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
   });
 
   let assigned: Result<readonly Id<'BusinessActivity'>[], { code: 'access.unavailable' }>;
+  /** What the seller asked for at sign-up (ADR-0071). */
+  let requested: typeof assigned;
   let rows: Map<string, BusinessActivityState>;
   let nodes: readonly StoredCategoryNode[];
   let treeFault: boolean;
@@ -99,6 +101,7 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
   let exceptionFault: boolean;
   const NOW = T0.add({ hours: 1 });
   const sellerActivities: SellerActivityReader = {
+    requestedActivityIds: () => Promise.resolve(requested),
     activityIdsOf: () => Promise.resolve(assigned),
     usageOf: () => Promise.resolve({ ok: false, error: { code: 'access.unavailable' } }),
     moveOff: () => Promise.resolve({ ok: false, error: { code: 'access.unavailable' } }),
@@ -158,6 +161,7 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
 
   beforeEach(() => {
     assigned = ok([FOOD]);
+    requested = ok([]);
     rows = new Map([
       [FOOD, activity(FOOD, 'active', [c('pantry')])],
       [TOOLS, activity(TOOLS, 'active', [c('tools')])],
@@ -185,6 +189,20 @@ describe.each(FIXTURES)('allowedCategoryIdsForSeller in market $code', ({ code, 
         c('legacy'),
       ].sort(),
     );
+  });
+
+  it('reads the requested activities only for drafting, and never mixes the two (ADR-0071)', async () => {
+    const forDrafting = async () => {
+      const answer = await scope.requestedCategoryIdsForSeller(context, SELLER);
+      return answer.ok ? [...answer.value].sort() : answer.error.code;
+    };
+    expect(await forDrafting()).toEqual([]);
+    requested = ok([TOOLS, OLD]);
+    expect(await forDrafting()).toEqual([c('tools'), c('hand'), c('saws')].sort());
+    assigned = ok([]);
+    expect(await allowed()).toEqual([]);
+    requested = err({ code: 'access.unavailable' });
+    expect(await forDrafting()).toBe('access.unavailable');
   });
 
   it('follows a chain of merges to the live target, and not into another scope', () => {

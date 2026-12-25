@@ -6,6 +6,8 @@ import { CATALOG_OWN_PRODUCT_EDIT } from '../../contracts/permissions';
 import { OFFER_STATUSES } from '../../domain/offer';
 import { PRODUCT_STATUSES } from '../../domain/product';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import type { ProductRepository } from '../ports/product.repository';
+import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
 import type { OwnCatalogReader, ProductFormCategory } from '../ports/own-catalog.reader';
 import type { AllowedProductTypesReader } from '../ports/allowed-product-types.reader';
 import type { CatalogMarketPolicy, TaxCategoryOption } from '../ports/catalog-market-policy';
@@ -25,6 +27,11 @@ export interface OwnProductOptionsOutput {
   readonly categories: readonly ProductFormCategory[];
   /** Whether the Market lets a seller create a product of their own; false on a read fault. */
   readonly sellerCanCreateProduct: boolean;
+  /**
+   * Present while the seller may prepare drafts before its approval (ADR-0071 decision 2): how many
+   * products it holds and how many it may. Null for every other seller, approved ones included.
+   */
+  readonly beforeApproval: { readonly products: number; readonly maxProducts: number } | null;
   /** The statuses a seller sees on products in lists (discarded and withdrawn are not listed). */
   readonly productStatuses: readonly string[];
   /** The statuses a seller sees on Offers in lists (deleted Offers are not listed). */
@@ -39,6 +46,8 @@ export interface OwnProductOptionsDependencies {
   readonly allowedTypes: AllowedProductTypesReader;
   readonly unitOfWork: UnitOfWork;
   readonly ownReader: OwnCatalogReader;
+  readonly products: Pick<ProductRepository, 'countOfSeller'>;
+  readonly drafting: SellerDraftingReader;
 }
 
 const HIDDEN_PRODUCT_STATUSES: ReadonlySet<string> = new Set(['discarded', 'withdrawn']);
@@ -107,7 +116,20 @@ export class OwnProductOptions extends UseCase<
     } catch {
       this.#warnCategories(context);
     }
+    let beforeApproval: OwnProductOptionsOutput['beforeApproval'] = null;
     try {
+      if ((await this.deps.drafting.draftingEligibility(context)) === 'drafting') {
+        const held = await this.deps.unitOfWork.run(
+          market,
+          async () => ok(await this.deps.products.countOfSeller(market, sellerId)),
+          { readOnly: true },
+        );
+        if (!held.ok) return err({ code: 'access.unavailable' });
+        beforeApproval = {
+          products: held.value,
+          maxProducts: policy.maxProductsBeforeApproval(market),
+        };
+      }
       const locales = policy.locales(market);
       return ok({
         productTypes: policy
@@ -118,6 +140,7 @@ export class OwnProductOptions extends UseCase<
         taxCategories: policy.taxCategories(market).map((category) => ({ ...category })),
         categories,
         sellerCanCreateProduct: canCreate,
+        beforeApproval,
         productStatuses: PRODUCT_STATUSES.filter((status) => !HIDDEN_PRODUCT_STATUSES.has(status)),
         offerStatuses: OFFER_STATUSES.filter((status) => status !== 'deleted'),
       });

@@ -58,6 +58,16 @@ describe('the use cases drafting before approval opens', () => {
     expect(asking.sort()).toEqual([...LIST.asksTheContract].sort());
   });
 
+  it('are listed for every module whose adapter carries the question to the facade', () => {
+    const modulesAsking = files
+      .filter(({ file, text }) => /^modules\/[^/]+\/infrastructure\//.test(file) && ASKS.test(text))
+      .map(({ file }) => file.split('/')[1]!);
+    expect(modulesAsking).toContain('catalog');
+    for (const module of modulesAsking) {
+      expect(LIST.asksTheContract.some((name) => name.startsWith(`${module}.`))).toBe(true);
+    }
+  });
+
   it('let a seller that is not approved through the gate, and only then decide', () => {
     for (const name of [...LIST.asksTheContract, ...LIST.readsItsOwnState]) {
       expect(DECLARATIONS.find((entry) => entry.name === name)).toMatchObject({

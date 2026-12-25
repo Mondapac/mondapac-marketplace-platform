@@ -4,6 +4,7 @@ import {
   CUTOUT_MODES,
   type CutoutMode,
   type PhotoStudioRepository,
+  type UncheckedPhotoQueue,
   type StoredMaster,
   type StudioJobRequest,
   type StudioReprocessCandidate,
@@ -71,7 +72,7 @@ function reprocessWhere(market: MarketContext, work: StudioWorkVersion) {
 }
 
 /** The photo studio's tables: settings, masters and the job queue. */
-export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
+export class PrismaPhotoStudioRepository implements PhotoStudioRepository, UncheckedPhotoQueue {
   constructor(private readonly prisma: PrismaService) {}
 
   async currentSettings(market: MarketContext): Promise<StudioSettings | null> {
@@ -175,6 +176,26 @@ export class PrismaPhotoStudioRepository implements PhotoStudioRepository {
       skipDuplicates: true,
     });
     return count === 1;
+  }
+
+  async photosWithoutJob(
+    market: MarketContext,
+    productId: Id<'Product'>,
+    imageIds: readonly string[],
+  ): Promise<readonly Id<'ProductImage'>[]> {
+    const rows = await this.prisma.tx(market).catalogProductImage.findMany({
+      where: {
+        marketId: market.marketId,
+        productId,
+        id: { in: [...imageIds] },
+        state: 'clean',
+        masters: { some: {} },
+        studioJobs: { none: {} },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map((row) => row.id as Id<'ProductImage'>);
   }
 
   async reprocessCandidates(

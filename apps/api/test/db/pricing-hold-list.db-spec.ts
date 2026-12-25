@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { FakeOfferSellUnits } from '../support/pricing-fakes';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { SetRegularPrice } from '../../src/modules/pricing/application/use-cases/set-regular-price.use-case';
 import { SetSpecialPrice } from '../../src/modules/pricing/application/use-cases/set-special-price.use-case';
@@ -160,20 +161,26 @@ describe.each(TEST_MARKETS)('held-price list in market %s (database)', (code) =>
     const mine = [];
     for (let i = 0; i < 4; i += 1) {
       const s = seller();
-      await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base, null));
+      await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+        s.context,
+        s.regular(base, null),
+      );
       clock.set(clock.now().add({ seconds: 5 }));
       // Four and five times the base: held rises of different amounts (ties on purpose).
-      const held = await new SetRegularPrice(gate, deps).execute(
-        s.context,
-        s.regular(base * (i % 2 === 0 ? 4n : 5n), 2),
-      );
+      const held = await new SetRegularPrice(gate, {
+        ...deps,
+        drafting: draftingAnswers(),
+      }).execute(s.context, s.regular(base * (i % 2 === 0 ? 4n : 5n), 2));
       if (!held.ok) throw new Error(JSON.stringify(held.error));
       mine.push(s);
       clock.set(clock.now().add({ seconds: 5 }));
     }
     if (code === 'AU') {
       const s = seller();
-      await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base, null));
+      await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+        s.context,
+        s.regular(base, null),
+      );
       clock.set(clock.now().add({ seconds: 5 }));
       const special = await new SetSpecialPrice(gate, deps).execute(
         s.context,
@@ -241,9 +248,15 @@ describe.each(TEST_MARKETS)('held-price list in market %s (database)', (code) =>
   it('counts the views and finds chosen records, leaving a foreign or unknown id out', async () => {
     const deps = dependencies();
     const s = seller();
-    await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base, null));
+    await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+      s.context,
+      s.regular(base, null),
+    );
     clock.set(clock.now().add({ seconds: 5 }));
-    const held = await new SetRegularPrice(gate, deps).execute(s.context, s.regular(base * 4n, 2));
+    const held = await new SetRegularPrice(gate, { ...deps, drafting: draftingAnswers() }).execute(
+      s.context,
+      s.regular(base * 4n, 2),
+    );
     if (!held.ok || held.value.recordId === null) throw new Error('no hold');
     const read = await persistence.unitOfWork.run(
       market,

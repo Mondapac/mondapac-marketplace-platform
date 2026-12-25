@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { FakeOfferSellUnits } from '../support/pricing-fakes';
+import { draftingAnswers } from '../support/seller-drafting-fake';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { REFUSAL_ROWS_PER_ACTOR } from '../../src/modules/pricing/application/refusals/offer-write-refusal';
 import { PurgeWriteRefusalThrottles } from '../../src/modules/pricing/application/use-cases/purge-write-refusal-throttles.use-case';
@@ -114,6 +115,7 @@ describe.each(TEST_MARKETS)(
       events.register('pricing', PRICING_EVENTS);
       events.seal();
       return new SetRegularPrice(gate, {
+        drafting: draftingAnswers(),
         unitOfWork: persistence.unitOfWork,
         series: seriesRepository,
         throttles,

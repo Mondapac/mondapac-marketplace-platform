@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-copied-photo-hint-skips-waiting-sellers",
+  "area": "catalog",
+  "title": "عکس فروشنده تأییدنشده منبع هشدار عکس تکراری نشود",
+  "desc": "پس از Re-process all ادمین، عکس پیش‌نویس فروشنده‌ای که منتظر تأیید است می‌تواند در صفحه بازبینی به عنوان منبع عکس تکراری (copiedFrom) دیده شود، در حالی که ADR-0071 تصمیم ۲ می‌گوید پیش‌نویس به صف بازبینی نمی‌رسد. محصول draft را از منبع‌های #copiedFrom کنار بگذارید.",
+  "src": "docs/modules/catalog/notes.md, \"Product drafts before approval\" (seller sign-up PR 3.1b)",
+  "date": "2026-12-25",
+  "trig": "شرط روشن کردن آماده‌سازی پیش از تأیید در محیط واقعی (PR 0.6b) وقتی استودیوی عکس روشن است",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -10,6 +10,7 @@ import { liveOrScheduledSpecial } from '../../domain/special-price';
 import type { PricingPolicyProvider } from '../ports/pricing-policy-provider';
 import type { OfferSellUnitsSource } from '../ports/offer-sell-units';
 import type { PriceSeriesRepository } from '../ports/price-series.repository';
+import type { SellerDraftingReader } from '../ports/seller-drafting.reader';
 
 export interface ViewOfferPricesInput {
   readonly offerId: string;
@@ -73,6 +74,8 @@ export type ViewOfferPricesFailure =
       readonly fields: readonly { readonly path: string; readonly code: string }[];
     }
   | { readonly code: 'access.denied' }
+  /** Not approved and not preparing its store before approval either, or that could not be read. */
+  | { readonly code: 'seller.not-eligible' }
   /** Unknown, another seller's, another Market's or deleted: one answer. */
   | { readonly code: 'pricing.offer-not-found' };
 
@@ -80,6 +83,8 @@ export interface ViewOfferPricesDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly series: PriceSeriesRepository;
   readonly offers: OfferSellUnitsSource;
+  /** Approved, or preparing its store before approval (ADR-0071 decision 2). */
+  readonly drafting: SellerDraftingReader;
   readonly policies: PricingPolicyProvider;
   readonly clock: Clock;
 }
@@ -89,7 +94,8 @@ const NOT_FOUND = Object.freeze({ code: 'pricing.offer-not-found' as const });
 /**
  * `pricing.view-offer-prices` (seller panel price page): per priceable Variant of one of the
  * acting seller's Offers, the version the write needs, the regular price in force and a held
- * one. Rule `permissions [pricing.price.view]`, approved sellers only. The Offer is checked like
+ * one. Rule `permissions [pricing.price.view]`, approved sellers, and a seller that prepares its
+ * store before approval (ADR-0071) for an own product nobody has seen yet. The Offer is checked like
  * the write: the actor's seller, not deleted; anything else answers `pricing.offer-not-found`.
  * One read-only unit and no write (ADR-0025). Cost is never read.
  */
@@ -101,7 +107,7 @@ export class ViewOfferPrices extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'pricing.view-offer-prices',
     rule: { kind: 'permissions', allOf: [PRICING_PRICE_VIEW.key] },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   readonly #logger = new Logger('ViewOfferPrices');
@@ -125,6 +131,8 @@ export class ViewOfferPrices extends UseCase<
     ) {
       return err({ code: 'access.denied' });
     }
+    const standing = await this.deps.drafting.draftingEligibility(context);
+    if (standing === 'closed') return err({ code: 'seller.not-eligible' });
     const offerId = parseId<'Offer'>(input?.offerId);
     if (!offerId.ok) {
       return err({ code: 'validation.failed', fields: [{ path: 'offerId', code: 'format' }] });
@@ -132,7 +140,12 @@ export class ViewOfferPrices extends UseCase<
 
     const offers = await this.deps.offers.sellUnitsOf(context, [offerId.value]);
     const offer = offers.get(offerId.value);
-    if (offer === undefined || offer.sellerId !== actor.sellerId || offer.deleted) {
+    if (
+      offer === undefined ||
+      offer.sellerId !== actor.sellerId ||
+      offer.deleted ||
+      (standing === 'drafting' && !offer.neverPublished)
+    ) {
       this.#logger.log({
         msg: 'pricing.view-offer-prices.refused',
         marketId: market.marketId,

@@ -8,12 +8,18 @@ import { PrismaCouponFiguresReader } from '../../src/modules/promotions/infrastr
 import { PrismaCouponRepository } from '../../src/modules/promotions/infrastructure/prisma-coupon.repository';
 import { PrismaPromotionRepository } from '../../src/modules/promotions/infrastructure/prisma-promotion.repository';
 import { PrismaSavedCodeRepository } from '../../src/modules/promotions/infrastructure/prisma-saved-code.repository';
+import { PrismaReferralFiguresReader } from '../../src/modules/promotions/infrastructure/prisma-referral-figures.reader';
 import { PrismaRedemptionRepository } from '../../src/modules/promotions/infrastructure/prisma-redemption.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
-import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import {
+  createPersistence,
+  marketOf,
+  otherMarketOf,
+  type Persistence,
+} from './persistence-support';
 import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
@@ -91,7 +97,7 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
       readonly endsAt?: Temporal.Instant;
       readonly cancelled?: boolean;
       readonly testMode?: boolean;
-      readonly source?: 'GIFT' | 'APOLOGY';
+      readonly source?: 'GIFT' | 'APOLOGY' | 'INVITE';
     };
   }
   const code = async (promotionId: string, { uses = 0, maxUses = 1, grant }: CodeFields = {}) => {
@@ -109,7 +115,8 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
         `INSERT INTO promotions.promotion_coupon_grants (id, market_id, tenant_id, code_hash,
            customer_account_id, source, issue_key, test_mode, ends_at, granted_at,
            granted_by_account_id)
-         VALUES ($1::uuid, $2, $3, $4, $5, $6, $1::text, $7, $8, $9, $1::uuid)`,
+         VALUES ($1::uuid, $2, $3, $4, $5, $6, $1::text, $7, $8, $9,
+           CASE WHEN $6 = 'INVITE' THEN NULL ELSE $1::uuid END)`,
         [
           id,
           market.marketId,
@@ -254,6 +261,20 @@ describe.each(TEST_MARKETS)('the coupon figures in market %s (database)', (marke
       run(() =>
         reader.apologyUses(market, { window: { from: FROM, to: TO }, currency: inCurrency }),
       );
+    // The coupons of friends' invites are read the same way, and are never among the apologies.
+    const invited = await paid(sorry, { source: 'INVITE' }, INSIDE);
+    const invites = (target = market) =>
+      db.unitOfWork.run(target, async () =>
+        ok(
+          await new PrismaReferralFiguresReader(db.service).inviteCouponUses(target, {
+            window: { from: FROM, to: TO },
+            currency,
+          }),
+        ),
+      );
+    expect(await invites()).toEqual(ok([{ orderId: invited, key: sorry, amount: 500n }]));
+    const elsewhere = await invites(marketOf(otherMarketOf(marketCode)));
+    expect(elsewhere).toEqual(ok([]));
     const found = await uses(currency);
     expect(new Map(found.map((use) => [use.orderId, use]))).toEqual(
       new Map([first, second].map((orderId) => [orderId, { orderId, key: sorry, amount: 500n }])),

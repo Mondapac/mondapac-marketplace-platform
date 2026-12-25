@@ -104,6 +104,8 @@ describe('claim-text control behind the platform product routes (integration, sl
                 found === undefined ? null : Product.restore({ ...found.state }),
               );
             },
+            lockAtVersion: (_m: unknown, productId: string, version: number) =>
+              Promise.resolve(products.get(productId)?.state.version === version),
             save: (_m: unknown, product: Product) => {
               products.set(product.state.id, Product.restore({ ...product.state }));
               return Promise.resolve();

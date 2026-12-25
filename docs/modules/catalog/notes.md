@@ -1430,3 +1430,45 @@ FE-20261222-related-products-picked-follow-match.
 - Listed is catalog's own state: published without an off-sale cause. Stock, price, culture, switched-off Variants and whether the seller may sell now are not read; the caller joins the seller's status.
 - One grouped count. Measured with 500,000 Offers of 5,000 sellers: about 0.15 s for all of them, 10 ms for 100, so no new index.
 - Future item: FE-20261225-active-offer-count-switched-off-variants.
+
+## Product drafts before approval (ADR-0071 decision 2; seller sign-up PR 3.1b, 2026-12-25)
+
+- **Who.** A seller whose application waits for a decision, when `SellersFacade.draftingEligibility`
+  answers `drafting`. Catalog asks through its own port, `SellerDraftingReader`; it never reads the
+  seller's state. `sellingEligibility` does not change, and an eligible seller is never asked.
+- **What it opens.** `own-product-create`, `own-product-save-draft`, `own-product-image-upload`,
+  `own-product-image-delete` and `own-product-delete`. Their gate rule is now
+  `whenSellerNotApproved: 'allow'` and the use case itself refuses with `seller.not-eligible` (403), so a
+  waiting seller with the switch off reads that code instead of the gate's `access.seller-not-approved`.
+  The category picker offers the categories of the activities the seller **asked for**; a submit still
+  checks the approved ones. Submit, Offer edits, own brand, Add sizes, proposals, the AI writer and label
+  reader, background removal, studio choice and import stay `deny`.
+- **The cap.** `catalog.maxProductsBeforeApproval` (Market configuration; missing means none). The create
+  counts the seller's products that are not discarded or withdrawn, in its own unit, under the lock
+  `catalog.lock-seller-products` (advisory class 1714, per Market and seller). At the cap the answer is
+  `product.before-approval-limit` (409, `max`). An eligible seller takes no lock and has no cap.
+- **Delete.** `DELETE catalog/seller/products/:productId` (design 4.1, `own-product.delete`) is new for every
+  seller. Only a product never submitted: in one unit it becomes `discarded`, its draft content is deleted, its
+  Offer is `deleted` and frees its SKU and its variant SKUs; its photos go with their files after the unit.
+  Anything else is `product.not-a-draft` (409). `SaveWorkingCopy` now locks the product's row at the version
+  it read before it writes the draft, so a save that lost to a delete is `conflict.stale` and brings nothing back.
+- **Photos.** A drafting seller's photo keeps its private master but gets no studio job. That job also finds the
+  quality flags and the copied-photo hint, so a seller's submit queues the ordinary upload job for every photo
+  of the revision that has a master and never had a job (`UncheckedPhotoQueue`), in the submit unit.
+- **The panel's signal.** `GET catalog/seller/products/options` answers `beforeApproval`
+  (`products`, `maxProducts`) while the seller may draft, else null. `/products`, `/products/new` and `/products/:id` open for
+  a waiting seller only then. Nothing links to them yet: that is the waiting page (PR 3.2).
+- **Nothing is public.** A draft has no revision, so the site, search, feeds and the review queue, which
+  read published or pending revisions, never see it. One admin number does: the impact of retiring an
+  attribute counts every working copy, also these, because the change would touch them.
+- **Future items.** FE-20261225-platform-discard-keeps-draft-content, FE-20261225-offer-delete-frees-variant-skus,
+  FE-20261225-copied-photo-hint-skips-waiting-sellers (a condition of PR 0.6b while the studio is on).
+- **Its price (PR 3.1c)** belongs to `pricing` (docs/design/domain/pricing.md 2.4): the regular price of an
+  Offer never published, read and set through `GET .../prices` and `PUT .../regular-price`. The panel opens
+  `/offers/:id/prices` from the Status card of the draft. Before the switch goes on: PR 0.6b purges these
+  price series too (their records and first-price checks have no-delete triggers and no DELETE grant, so that
+  needs a migration and a handler in `pricing`), FE-20261225-price-review-flag-of-drafts-before-approval and
+  FE-20261225-was-price-counts-unpublished-days.
+- **After a rejection** the drafts stay readable and cannot be changed or deleted; PR 0.6b purges them.
+- **Tests.** `test/db/catalog-own-product-drafts.db-spec.ts` (cap under concurrency, delete) and "product
+  drafts" in `test/db/sellers-store-profile-http.db-spec.ts` (every state of the seller over HTTP).

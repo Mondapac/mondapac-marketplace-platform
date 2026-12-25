@@ -24,6 +24,8 @@ import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-mar
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
 import type { CampaignLinkSalesAnswer } from '../application/use-cases/view-marketplace-campaign-link-sales.use-case';
+import type { FriendReferralsAnswer } from '../application/use-cases/view-marketplace-friend-referrals.use-case';
+import type { ShopReferralsAnswer } from '../application/use-cases/view-marketplace-shop-referrals.use-case';
 import type { CouponsAnswer } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { NewBuyersAnswer } from '../application/use-cases/view-marketplace-new-buyers.use-case';
 import type { RunningDiscountsAnswer } from '../application/use-cases/view-marketplace-running-discounts.use-case';
@@ -98,6 +100,7 @@ export type { NetRevenuePart, RangeCommission } from '../domain/net-revenue-figu
 export { NET_REVENUE_PARTS } from '../domain/net-revenue-figure';
 export type { DiscountCostAnswer };
 export type { CampaignLinkSalesAnswer, CouponsAnswer, NewBuyersAnswer, RunningDiscountsAnswer };
+export type { FriendReferralsAnswer, ShopReferralsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
 export type {
@@ -114,6 +117,7 @@ export type { AbandonedCarts } from '../domain/abandoned-carts';
 export type { BoughtAgain, FirstOrderEffect, NewBuyers } from '../domain/new-buyers';
 export type { RunningFigures } from '../domain/running-discounts';
 export type { CampaignLinkSales, LinkSalesRow } from '../domain/campaign-link-sales';
+export type { FriendReferrals, RewardsGiven, ShopReferrals } from '../domain/referrals';
 export type { CouponUse } from '../domain/coupons';
 export type {
   CostKind,
@@ -268,6 +272,21 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<CampaignLinkSalesAnswer, KpiFailure>>;
+
+  /**
+   * How friends invited by buyers did (marketing plan PR 3.10). The same keys as the coupons and
+   * `promotions.referral.view`.
+   */
+  marketplaceFriendReferrals(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<FriendReferralsAnswer, KpiFailure>>;
+
+  /** How shops referred by shops did. The same two keys and `marketing.seller-referral.view`. */
+  marketplaceShopReferrals(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<ShopReferralsAnswer, KpiFailure>>;
 
   /**
    * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the
