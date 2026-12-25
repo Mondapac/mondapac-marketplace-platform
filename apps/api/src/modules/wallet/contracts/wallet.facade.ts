@@ -92,11 +92,21 @@ export interface PlaceHoldRequest {
   readonly amount: Money;
   /** When an unsettled hold is released by the expiry job. */
   readonly expiresAt: Temporal.Instant;
+  /**
+   * True: take no promo credit, only credit from refunds. Ordering sets it when the buyer belongs to a
+   * shop of the order: a shop never sells to itself with the platform's promo credit (R7).
+   */
+  readonly withoutPromo?: boolean;
   readonly idempotencyKey: string;
 }
 
-/** As {@link PlaceHoldRequest}, for the calling customer's own wallet. */
-export type HoldOwnCreditRequest = Omit<PlaceHoldRequest, 'customerAccountId'>;
+/**
+ * As {@link PlaceHoldRequest}, for the calling customer's own wallet. The caller always says whether
+ * promo credit may be taken, so that none forgets to ask.
+ */
+export type HoldOwnCreditRequest = Omit<PlaceHoldRequest, 'customerAccountId' | 'withoutPromo'> & {
+  readonly withoutPromo: boolean;
+};
 
 /** As {@link SettleHoldRequest}, for the calling customer's own wallet. */
 export type SettleOwnHoldRequest = Omit<SettleHoldRequest, 'customerAccountId'>;
@@ -104,6 +114,8 @@ export type SettleOwnHoldRequest = Omit<SettleHoldRequest, 'customerAccountId'>;
 /** What a customer could hold for an order now, and what their unfinished orders hold already. */
 export interface SpendableCredit {
   readonly spendable: Money;
+  /** The part of `spendable` that is not promo credit: all a hold `withoutPromo` can take. */
+  readonly withoutPromo: Money;
   readonly held: Money;
 }
 

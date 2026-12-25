@@ -40,6 +40,10 @@ export const isExpired = (lot: Lot, now: Temporal.Instant): boolean =>
 export const spendable = (lots: readonly Lot[], now: Temporal.Instant): Lot[] =>
   lots.filter((lot) => lot.remaining > 0n && !isExpired(lot, now)).sort(spendOrder);
 
+/** The lots that are not promo credit: only credit from refunds, also when another source is added. */
+export const notPromo = (lots: readonly Lot[]): Lot[] =>
+  lots.filter((lot) => lot.source === 'refund');
+
 /**
  * Splits `amount` over the spendable lots in spend order. Null when the spendable lots hold less
  * than `amount` (or `amount` is not positive).
