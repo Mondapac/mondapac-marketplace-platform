@@ -366,6 +366,48 @@ describe('certification registry routes over HTTP (integration)', () => {
       expect(everything).not.toContain('Canary-Memo');
     }, 30_000);
 
+    it('registers and retires a contact of an issuer, for the edit key only', async () => {
+      await boot();
+      await seeded(code);
+      const a = sessionOf(code, EDITOR_A, 3);
+      const created = await http()
+        .post(issuers)
+        .set(a)
+        .send({ typeId: TYPE, displayName: 'Example Certifiers' })
+        .expect(201);
+      const { issuerId } = created.body as { issuerId: string };
+      const contacts = `${issuers}/${issuerId}/contacts`;
+      const body = { version: 1, kind: 'web-page', value: 'canary.example/verify' };
+      const reviewer = sessionOf(code, REVIEWER, 2);
+      await http().post(contacts).set(reviewer).send(body).expect(403);
+      await http()
+        .post(contacts)
+        .set(a)
+        .send({ ...body, issuerId })
+        .expect(400);
+      const added = await http().post(contacts).set(a).send(body).expect(201);
+      const { contactId } = added.body as { contactId: string };
+      expect(added.body).toEqual({ issuerId, contactId, version: 2 });
+      const twice = await http()
+        .post(contacts)
+        .set(a)
+        .send({ ...body, version: 2 })
+        .expect(409);
+      expect(twice.body).toMatchObject({ code: 'issuer.contact-exists' });
+
+      const page = await http().get(`${issuers}/${issuerId}`).set(reviewer).expect(200);
+      expect((page.body as { contacts: unknown[] }).contacts).toEqual([
+        expect.objectContaining({ contactId, value: 'https://canary.example/verify' }),
+      ]);
+      const retire = `${contacts}/${contactId}/retire`;
+      await http().post(retire).set(reviewer).send({ version: 2 }).expect(403);
+      await http().post(retire).set(a).send({ version: 2 }).expect(200);
+      const gone = await http().post(retire).set(a).send({ version: 3 }).expect(404);
+      expect(gone.body).toMatchObject({ code: 'issuer.contact-not-found' });
+      const everything = JSON.stringify({ logged, events: outbox.events, audits: fakes.audits });
+      expect(everything).not.toContain('canary.example');
+    }, 30_000);
+
     it('deactivates a type and reactivates it with a second editor (H1)', async () => {
       await boot();
       await seeded(code);

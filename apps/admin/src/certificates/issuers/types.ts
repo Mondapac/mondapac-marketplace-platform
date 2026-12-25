@@ -9,6 +9,11 @@ export const ACCREDITATION_MAX = 64;
 export const CONFIRMED_BY_MAX = 120;
 export const REFERENCE_MAX = 300;
 export const REASON_MAX = 500;
+export const CONTACT_MAX = 255;
+/** Contacts of one issuer in use at a time (the API refuses one more). */
+export const CONTACTS_MAX = 20;
+export const CONTACT_KINDS = ['email-domain', 'phone', 'web-page'] as const;
+export type ContactKind = (typeof CONTACT_KINDS)[number];
 
 /** The issuers page with its filters in the address; a filter that is off is left out. */
 export function issuersPath(filters: {
@@ -64,11 +69,20 @@ export interface Proposal {
   };
 }
 
+/** A registered contact in use: the only ones a reviewer confirms a certificate through. */
+export interface IssuerContact {
+  readonly contactId: string;
+  readonly kind: ContactKind;
+  readonly value: string;
+}
+
 export interface IssuerDetail extends IssuerRow {
   readonly stateChangedByKind: 'admin' | 'seed';
   readonly expertReferenceRecorded: boolean;
   /** Approved certificates naming this issuer now. */
   readonly affectedCertificates: number;
+  /** Absent from an API older than this screen: the card is then left out. */
+  readonly contacts?: readonly IssuerContact[];
   readonly pendingReactivation: Proposal | null;
   readonly createdAt: string;
 }

@@ -3050,7 +3050,9 @@
           "reactivation-asked": "Reactivation sent. A second admin has to approve it.",
           "approved": "Issuer reactivated. Sellers can choose it again.",
           "rejected": "Reactivation rejected.",
-          "withdrawn": "Request withdrawn."
+          "withdrawn": "Request withdrawn.",
+          "contact-added": "Contact added. Reviewers can now use it to confirm certificates.",
+          "contact-removed": "Contact removed."
         }
       },
       "error": {
@@ -3074,7 +3076,11 @@
         "proposal-pending": "A reactivation is already waiting. Reload the page.",
         "proposal-closed": "This reactivation was already answered. Reload the page.",
         "proposal-gone": "This reactivation no longer exists. Reload the page.",
-        "second-admin": "A different admin has to answer this reactivation."
+        "second-admin": "A different admin has to answer this reactivation.",
+        "derecognised": "This issuer was derecognised, so it takes no new contacts. Reload the page.",
+        "contact-exists": "This issuer already has this contact.",
+        "contact-limit": "This issuer already has the most contacts allowed. Reload the page.",
+        "contact-gone": "This contact was already removed. Reload the page."
       },
       "close": {
         "button": "Close to new certificates",
@@ -3148,6 +3154,42 @@
             "button": "Withdraw request"
           }
         }
+      },
+      "contacts": {
+        "title": "Registered contacts",
+        "help": "Reviewers use only these to confirm certificates with the issuer.",
+        "empty": "No contacts yet. Until you add one, reviewers can't record a confirmation from this issuer.",
+        "empty-view": "No contacts yet. Reviewers can't record a confirmation from this issuer until one is added.",
+        "empty-derecognised": "No contacts. This issuer is derecognised, so none can be added.",
+        "add": "Add contact",
+        "add-title": "Add a contact",
+        "full": "This issuer has {max} contacts, the most allowed. Remove one to add another.",
+        "source-note": "Take the contact from the official website of {name} or its accreditation record. Don't use one a seller gave you.",
+        "kind-label": "Kind of contact",
+        "kind": {
+          "email-domain": "Email domain",
+          "phone": "Phone",
+          "web-page": "Web page"
+        },
+        "value-help": {
+          "email-domain": "The part after @ in the issuer's own email addresses, such as example.org. Not a mail service anyone can join, such as gmail.com or bigpond.com: add the issuer's phone or web page instead.",
+          "phone": "Include the country code, such as +61 7 5550 0000. Leave it off for a number that doesn't take one, such as a 1300 number.",
+          "web-page": "A secure page (https) on the issuer's own website, such as example.org/verify."
+        },
+        "value-required": "Enter the contact.",
+        "value-long": "Use 255 characters or fewer.",
+        "invalid": {
+          "email-domain": "Enter only the issuer's own domain, such as example.org. A full email address or a shared mail service such as gmail.com can't be used.",
+          "phone": "Enter a phone number of 6 to 15 digits. It can start with +.",
+          "web-page": "Enter a full web address that starts with https://, without a sign-in name or a port number."
+        },
+        "remove": "Remove",
+        "remove-for": "Remove {value}",
+        "remove-title": "Remove {value}?",
+        "remove-body": "Reviewers can no longer confirm certificates through this contact. Confirmations already recorded stay. You can add the contact again later.",
+        "remove-body-derecognised": "Reviewers can no longer confirm certificates through this contact. Confirmations already recorded stay. This issuer is derecognised, so you can't add the contact again.",
+        "cancel": "Cancel",
+        "reload": "Reload"
       }
     },
     "review": {
@@ -3236,9 +3278,9 @@
         "title": "Issuer confirmation",
         "none": "No confirmation recorded.",
         "done": "Confirmed with the issuer on {date}.",
-        "help": "Record that you confirmed this certificate with {issuer}. Choose one of the channels the issuer has registered. Plain text only.",
-        "channel": "Channel used",
-        "channel-placeholder": "Choose a channel",
+        "help": "Record that you confirmed this certificate with {issuer}. Choose one of the issuer's registered contacts. Plain text only.",
+        "channel": "Contact used",
+        "channel-placeholder": "Choose a contact",
         "channel-kind": {
           "email-domain": "Email domain",
           "phone": "Phone",
@@ -3253,7 +3295,9 @@
         "both-required": "Tick both. Without both, the confirmation is not recorded.",
         "required": "This is required.",
         "save": "Record confirmation",
-        "saved": "Confirmation recorded."
+        "saved": "Confirmation recorded.",
+        "no-contact": "{issuer} has no registered contact, so you can't record a confirmation yet. Someone who can edit issuers must add one on the <link>issuer's page</link>.",
+        "no-contact-derecognised": "{issuer} is derecognised and has no registered contact, so a confirmation can't be recorded."
       },
       "duplicates": {
         "title": "Possible duplicates",
@@ -28860,7 +28904,7 @@
       },
       "certificates-issuers-issuerId": {
         "title": "Issuer",
-        "about": "One issuer's details and the certificate types it can issue.",
+        "about": "One issuer's details, the certificate types it can issue and the registered contacts reviewers use to confirm certificates.",
         "good": [],
         "related": [
           {
