@@ -111,7 +111,7 @@ export function BrowseMenuPreview({
               className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm"
             >
               <span className="min-w-0 break-words">{line.name}</span>
-              <Icon name="chevron-right" className="rtl:rotate-180" />
+              <Icon name="chevron-right" />
             </li>
           ))}
         </ul>

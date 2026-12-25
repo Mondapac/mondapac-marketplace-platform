@@ -80,6 +80,10 @@ describe("a schedule as ordering's hours", () => {
     expect(hours.deliverySpans(T, T.add({ hours: 24 }))).toEqual([
       { start: nine, end: T.add({ hours: 17 }) },
     ]);
+    const until = T.add({ hours: 2 });
+    expect(hours.isWeekKeptBetween(T, until)).toBe(true);
+    const paused = storeHoursOf(schedule({ shortStatus: { kind: 'paused', startsAt: T, until } }));
+    expect(paused.isWeekKeptBetween(T, until)).toBe(false);
   });
 
   it('adds minutes only while busy, from its start up to its end', () => {
