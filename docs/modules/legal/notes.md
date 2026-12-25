@@ -119,7 +119,7 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
 - A second channel, `push`, with its own record and history. It covers `offers` and `news`, has the
   words `phone-1`, and is given and taken back only through `ownPushConsent` and `setOwnPushConsent`
   of `LegalFacade` (rule `own-resources`), which notifications calls from the switch of a device. A
-  CHECK keeps the words of one channel off the other (migration `20261225183010`).
+  CHECK keeps the words of one channel off the other (migration `20261225178054`).
 - The admin customer page names it only for a customer who ever chose; `email` is always named.
 - Devices, routes and the switch: docs/modules/notifications/customer-push.md.
 

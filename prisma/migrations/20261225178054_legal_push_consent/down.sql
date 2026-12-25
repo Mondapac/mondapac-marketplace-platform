@@ -1,4 +1,4 @@
--- Reverses 20261225183010_legal_push_consent. The version before knows no `push` channel, so those
+-- Reverses 20261225178054_legal_push_consent. The version before knows no `push` channel, so those
 -- consents and their history are deleted: export them first if any notification was ever sent.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';

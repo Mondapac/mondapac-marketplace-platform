@@ -58,9 +58,9 @@ key, only its SHA-256 is readable, and it is never in an answer or a log.
 
 ## Deploy
 
-Migrations `20261225183000` (new empty table) and `20261225183010` (wider CHECKs), then **API and
+Migrations `20261225178052` (new empty table) and `20261225178054` (wider CHECKs), then **API and
 worker together**: the event `legal.marketing-consent-changed.v1` can now say `channel: push`, which a
 worker of the version before does not read. With the switch off nobody can create such an event.
-Rolling back `20261225183010` deletes the `push` consents and their history; export them first if any
+Rolling back `20261225178054` deletes the `push` consents and their history; export them first if any
 notification was ever sent, and let the outbox deliver its `push` events before the older version
 starts.
