@@ -14,11 +14,18 @@ strategies are ADR-0039.
 - `TaxSettings.builtIn` is the one source of these rates for every path: `calculateTax` (checkout),
   `categoryRates` (previews) and the included tax of a cart.
 - A strategy an admin activated still wins, whatever its kind. An active `flat-rate` strategy taxes
-  GST-free goods too; switching it off brings the per-category rates back. The local loaders
-  (`scripts/ops-data`, `scripts/demo-seed`) and the pilot create no strategy, so they run on the
-  built-in one and their GST-free goods now carry no GST.
+  GST-free goods too; switching it off brings the per-category rates back. No loader
+  (`scripts/ops-data`, `scripts/demo-seed`, the pilot data) or migration creates a strategy, so on
+  their data GST-free goods now carry no GST. Where a person may have activated one, look in
+  Settings > Tax: a row in force with one flat rate keeps taxing them.
+- The Market file and the code ship, and roll back, together: the section is a strict object, so new
+  code refuses the old file and old code the new one.
 - Placed orders keep the rate frozen on them. Their `tax_strategy_id` is null for the built-in
   strategy of both times: read the line's frozen rate, never the strategy, to tell them apart.
 - `builtInCategoryRatesBps` of `GET /tax/admin/strategies` is new; the panel shows one rate for an
   older API that does not send it.
+- Still estimated at the default or provisional rate, never charged: an admin's promotion test cart
+  and the sample of a seller's own discount (FE-20261225-promotion-previews-category-rate). A stored
+  by-category strategy that leaves a category out taxes it at its own default
+  (FE-20261225-tax-strategy-names-every-category).
 - The AU rates are not tax advice: they wait for the tax adviser's written answer.

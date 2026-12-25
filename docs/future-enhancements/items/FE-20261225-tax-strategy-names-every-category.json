@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-tax-strategy-names-every-category",
+  "area": "admin",
+  "title": "A by-category tax strategy names every tax category",
+  "desc": "The admin form asks for a rate of every tax category, but the API accepts a by-category strategy that leaves one out, and a category added to the Market file later is missing from stored strategies; both are then taxed at the strategy's default rate. Refuse such a draft, and answer tax.unavailable when the strategy in force has no rate for a line's category.",
+  "src": "Tax section PR 0.2, review by Hassan (M3)",
+  "date": "2026-12-25",
+  "trig": "In tax section PR 0.3, which replaces strategies with rate versions",
+  "prio": "متوسط",
+  "status": "موکول"
+}
