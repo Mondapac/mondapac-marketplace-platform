@@ -12,7 +12,7 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../../../api/client.ts';
 import { longDay } from '../../../dashboard/kpi-format.ts';
 import { dayInZone } from '../../../shared/format.ts';
@@ -96,7 +96,7 @@ export function InvoiceCheck({
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
 
   // "Enter GST" is gone once a GST is on show: the focus goes to the button that took its place.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!gstSaved.current || invoice.gst.entered === null) return;
     gstSaved.current = false;
     changeGst.current?.focus();
