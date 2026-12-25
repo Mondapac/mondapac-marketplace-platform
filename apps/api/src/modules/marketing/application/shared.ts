@@ -2,7 +2,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor, type ConsumedStepUp } from '../../../platform/authz';
 import { MARKETING_CAMPAIGN_BUDGET_STEP_UP } from '../contracts/step-up';
-import type { FieldIssue } from '../domain/campaign';
+import type { CampaignRecord, FieldIssue } from '../domain/campaign';
 import type { MarketingFailure } from './failures';
 import type { MarketingDependencies } from './marketing-dependencies';
 import type { MarketingSettings } from './ports/marketing-policy';
@@ -69,4 +69,30 @@ export async function spendBudgetProof(
   return err({
     code: error.code === 'access.unavailable' ? 'access.unavailable' : 'access.denied',
   });
+}
+
+export interface VersionedInput {
+  readonly campaignId?: unknown;
+  readonly expectedVersion?: unknown;
+}
+
+export function targetOf(
+  input: VersionedInput,
+): Result<{ readonly id: Id<'Campaign'>; readonly version: number }, MarketingFailure> {
+  const id = campaignIdOf(input.campaignId);
+  if (!id.ok) return id;
+  const version = versionOf(input.expectedVersion);
+  return version.ok ? ok({ id: id.value, version: version.value }) : version;
+}
+
+/** The campaign at the version the caller read, or why there is none. Inside a unit. */
+export async function atVersion(
+  deps: MarketingDependencies,
+  context: CallContext,
+  id: Id<'Campaign'>,
+  version: number,
+): Promise<Result<CampaignRecord, MarketingFailure>> {
+  const found = await deps.campaigns.find(context.market, id);
+  if (found === null) return err({ code: 'marketing.not-found' });
+  return found.version === version ? ok(found) : err({ code: 'marketing.changed' });
 }

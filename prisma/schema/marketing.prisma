@@ -40,6 +40,7 @@ model MarketingCampaign {
   promotions         MarketingCampaignPromotion[]
   links              MarketingCampaignLink[]
   partners           MarketingCampaignPartner[]
+  contents           MarketingCampaignContent[]
 
   @@unique([marketId, id])
   @@index([marketId, startsAt])
@@ -158,6 +159,27 @@ model MarketingOrderSource {
   @@index([marketId, partnerId, recordedAt])
   @@index([marketId, linkId, recordedAt])
   @@map("order_sources")
+  @@schema("marketing")
+}
+
+/// A landing page, popup, slide or showcase of the storefront that belongs to a campaign. The same
+/// piece may be in several campaigns, as it is used again the next year.
+model MarketingCampaignContent {
+  marketId         String            @map("market_id") @db.VarChar(8)
+  tenantId         String            @map("tenant_id")
+  campaignId       String            @map("campaign_id") @db.Uuid
+  /// PAGE, POPUP, SLIDE or SHOWCASE.
+  kind             String
+  /// The storefront's id of it; for a SLIDE the slide's own id.
+  contentId        String            @map("content_id") @db.Uuid
+  /// The slider that holds the slide; null for the other kinds.
+  sliderId         String?           @map("slider_id") @db.Uuid
+  addedAt          DateTime          @map("added_at") @db.Timestamptz(3)
+  addedByAccountId String            @map("added_by_account_id") @db.Uuid
+  campaign         MarketingCampaign @relation(fields: [marketId, campaignId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, campaignId, kind, contentId])
+  @@map("campaign_contents")
   @@schema("marketing")
 }
 

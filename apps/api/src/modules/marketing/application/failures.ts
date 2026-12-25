@@ -26,4 +26,6 @@ export type MarketingFailure =
   /** Promotions are off, or cannot be read now. */
   | { readonly code: 'marketing.promotions-off' }
   | { readonly code: 'marketing.promotions-unavailable' }
+  /** Pages, popups, slides or showcases cannot be read now. */
+  | { readonly code: 'marketing.content-unavailable' }
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };

@@ -19,12 +19,15 @@ import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IdentityModule } from '../identity';
 import { ListsModule, registerLists } from '../lists';
 import { PromotionsModule } from '../promotions';
+import { StorefrontModule } from '../storefront';
 import type { BudgetCheckDependencies } from './application/budget-check-flow';
 import type { CampaignLinkDependencies } from './application/campaign-link-flow';
 import type { OrderSourceDependencies } from './application/order-source-flow';
 import { CAMPAIGN_LINK_REPOSITORY } from './application/ports/campaign-link.repository';
+import { CAMPAIGN_CONTENT } from './application/ports/campaign-content';
 import { CAMPAIGN_OFFERS } from './application/ports/campaign-offers';
 import { CAMPAIGN_REPOSITORY } from './application/ports/campaign.repository';
+import { DELIVERY_ZONES } from './application/ports/delivery-zones';
 import { MARKETING_POLICY } from './application/ports/marketing-policy';
 import { OFFER_SPEND } from './application/ports/offer-spend';
 import { OCCASION_DATES_REPOSITORY } from './application/ports/occasion-dates.repository';
@@ -47,6 +50,7 @@ import { RemoveCampaignLink } from './application/use-cases/remove-campaign-link
 import { RemoveCampaignPartner } from './application/use-cases/remove-campaign-partner.use-case';
 import { RenameCampaignPartner } from './application/use-cases/rename-campaign-partner.use-case';
 import { ScheduleCampaign } from './application/use-cases/schedule-campaign.use-case';
+import { SetCampaignContent } from './application/use-cases/set-campaign-content.use-case';
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewLinkCounting } from './application/use-cases/view-link-counting.use-case';
@@ -76,6 +80,8 @@ const PORTS: readonly [keyof CampaignLinkDependencies, InjectionToken][] = [
   ['links', CAMPAIGN_LINK_REPOSITORY],
   ['occasionDates', OCCASION_DATES_REPOSITORY],
   ['offers', CAMPAIGN_OFFERS],
+  ['content', CAMPAIGN_CONTENT],
+  ['zones', DELIVERY_ZONES],
   ['policy', MARKETING_POLICY],
   ['stepUp', STEP_UP_CONSUMER],
   ['audit', AUDIT_WRITER],
@@ -103,11 +109,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Marketing (marketing plan PR 4.1; docs/modules/marketing/notes.md): campaigns, one name, time,
  * goal and budget over some of the platform's promotions, and the occasion calendar. It reads
  * promotions through their campaign facade as the caller and never prices or starts one; only the
- * budget check stops them, as the system, when the campaign's budget is used up.
+ * budget check stops them, as the system, when the campaign's budget is used up. The pages, popups,
+ * slides and showcases of a campaign (PR 4.2) are read from storefront the same way.
  * Its links open a page of the buyer site, and checkout tells it where an order came from (PR 4.3).
  */
 @Module({
-  imports: [IdentityModule, ListsModule, PromotionsModule],
+  imports: [IdentityModule, ListsModule, PromotionsModule, StorefrontModule],
   controllers: [
     AdminCampaignListController,
     AdminCampaignsController,
@@ -146,6 +153,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AddCampaignPartner,
       RenameCampaignPartner,
       RemoveCampaignPartner,
+      SetCampaignContent,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[OpenCampaignLink, RecordOrderSource, ViewLinkCounting].map((type) => ({
       provide: type,

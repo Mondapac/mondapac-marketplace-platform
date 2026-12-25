@@ -3496,6 +3496,7 @@ describe('relay of the sliders super list (slider PR 3.1)', () => {
       ['storefront/admin/sliders/counts', 'q=eid&kind=peek'],
       ['storefront/admin/sliders/export', 'format=xlsx&ids=a&view=paused'],
       ['storefront/admin/sliders/schedule', ''],
+      ['storefront/admin/sliders/slide-choices', ''],
     ] as const) {
       const upstream = upstreamOk();
       const asked = keep === '' ? `${path}?x=1` : `${path}?${keep}&x=1`;
@@ -7978,6 +7979,7 @@ describe('relay of the Campaigns pages (marketing plan PR 4.1)', () => {
     ['POST', `${one}/end`],
     ['PATCH', one],
     ['PUT', `${one}/promotions`],
+    ['PUT', `${one}/content`],
     ['PUT', occasion],
     ['DELETE', `${one}?expectedVersion=3`],
     ['GET', `${one}/links`],

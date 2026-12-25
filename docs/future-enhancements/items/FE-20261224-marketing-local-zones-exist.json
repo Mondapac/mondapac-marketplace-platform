@@ -2,10 +2,10 @@
   "id": "FE-20261224-marketing-local-zones-exist",
   "area": "admin",
   "title": "Check that the delivery zones of a local campaign exist",
-  "desc": "A local campaign keeps delivery zone codes that are checked for their shape only. Compare them with the Market's service areas when the campaign is saved, so that a zone that does not exist is refused before buyers see local campaigns.",
+  "desc": "A local campaign keeps delivery zone codes that are checked for their shape only. Compare them with the Market's service areas when the campaign is saved, so that a zone that does not exist is refused before buyers see local campaigns. Done in Marketing PR 4.2, part 1.",
   "src": "Marketing PR 2278 (Mohammad's review)",
   "date": "2026-12-24",
   "trig": "Marketing PR 4.2, before a campaign is shown on the site",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

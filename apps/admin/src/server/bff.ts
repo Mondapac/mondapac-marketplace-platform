@@ -119,6 +119,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/sliders/counts',
     'storefront/admin/sliders/export',
     'storefront/admin/sliders/schedule',
+    // Every slide of the sliders by name, for the picker of a campaign (marketing plan PR 4.2).
+    'storefront/admin/sliders/slide-choices',
     // The buyer site's two fixed menus (storefront, CMS › Menus): both, each menu with its draft
     // and versions, and the pages a link of theirs may go to (query as link-pages; the route asks
     // their edit key, storefront.navigation.edit).
@@ -1318,8 +1320,10 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/free-shipping-mode/sellers/:id',
     // The total budget of a platform promotion; a large one asks a fresh two-step code.
     'promotions/admin/promotions/:id/budget',
-    // The promotions of a campaign as a set, with the version seen (marketing plan PR 4.1).
+    // The promotions of a campaign as a set, with the version seen (marketing plan PR 4.1), and
+    // its landing pages, popups, slides and showcases (PR 4.2).
     'marketing/admin/campaigns/:id/promotions',
+    'marketing/admin/campaigns/:id/content',
     // An admin approves or rejects a seller's promotion (marketing plan PR 0.5).
     'promotions/admin/reviews/:id',
     // Which version of a platform product's photo the shop shows (catalog, photo studio 1d).

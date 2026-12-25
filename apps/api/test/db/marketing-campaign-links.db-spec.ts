@@ -112,6 +112,8 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
       links: new PrismaCampaignLinkRepository(db.service),
       occasionDates: new PrismaOccasionDatesRepository(db.service),
       offers: { describe: () => Promise.resolve(ok(offers)) },
+      content: { describe: () => Promise.resolve(ok(new Map())) },
+      zones: { codesOf: () => Promise.resolve(new Set<string>()) },
       policy,
       stepUp: new FakeStepUp(() => clock.now()),
       audit: {

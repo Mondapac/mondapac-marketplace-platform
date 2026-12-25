@@ -24,6 +24,7 @@ import { EndCampaign } from '../src/modules/marketing/application/use-cases/end-
 import { ExportCampaigns } from '../src/modules/marketing/application/use-cases/export-campaigns.use-case';
 import { ListCampaigns } from '../src/modules/marketing/application/use-cases/list-campaigns.use-case';
 import { ScheduleCampaign } from '../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
+import { SetCampaignContent } from '../src/modules/marketing/application/use-cases/set-campaign-content.use-case';
 import { SetCampaignPromotions } from '../src/modules/marketing/application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from '../src/modules/marketing/application/use-cases/unschedule-campaign.use-case';
 import { ViewCampaignFormOptions } from '../src/modules/marketing/application/use-cases/view-campaign-form-options.use-case';
@@ -55,6 +56,7 @@ const LINK = id<'CampaignLink'>(0xb001);
 const PARTNER = id<'CampaignPartner'>(0xb002);
 const LINK_TERMS = { label: 'Instagram bio', path: '/offers', active: true };
 const CREATED = { createdAt: START.toString() };
+const PAGE = { kind: 'PAGE', id: id<'StorefrontPage'>(0xb001) };
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 const BASE = '/marketing/admin';
@@ -77,6 +79,7 @@ it('maps every refusal code of the marketing routes to its exact status', () => 
     'access.unavailable': 503,
     'marketing.unavailable': 503,
     'marketing.promotions-unavailable': 503,
+    'marketing.content-unavailable': 503,
   });
 });
 
@@ -117,6 +120,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     ['partner-remove', RemoveCampaignPartner],
     ['open', OpenCampaignLink],
     ['counting', ViewLinkCounting],
+    ['content', SetCampaignContent],
   ] as const;
 
   let session: Record<string, string>;
@@ -238,11 +242,12 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       await call('post', `${ONE}/unschedule`, version),
       await call('post', `${ONE}/end`, version),
       await call('put', `${ONE}/promotions`, { ...version, promotionIds: [PROMOTION] }),
+      await call('put', `${ONE}/content`, { ...version, content: [PAGE] }),
       await call('delete', `${ONE}?expectedVersion=2`),
     ];
-    expect(sent.map((one) => one.status)).toEqual([201, 200, 200, 200, 200, 200, 204]);
+    expect(sent.map((one) => one.status)).toEqual([201, 200, 200, 200, 200, 200, 200, 204]);
     for (const one of sent) expect(one.headers['cache-control']).toBe('no-store');
-    for (const one of sent.slice(0, 6)) expect(one.body).toEqual(BODY);
+    for (const one of sent.slice(0, 7)) expect(one.body).toEqual(BODY);
     const on = { campaignId: CAMPAIGN, ...version };
     expect(calls.map(({ name, input }) => [name, input])).toEqual([
       ['create', { terms: TERMS }],
@@ -251,6 +256,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       ['unschedule', on],
       ['end', on],
       ['promotions', { ...on, promotionIds: [PROMOTION] }],
+      ['content', { ...on, content: [PAGE] }],
       ['delete', on],
     ]);
   });
@@ -265,6 +271,7 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
       ['post', `${ONE}/unschedule`],
       ['post', `${ONE}/end`],
       ['put', `${ONE}/promotions`],
+      ['put', `${ONE}/content`],
       ['put', `${BASE}/occasions/ramadan/2027`],
       ['post', `${ONE}/links`],
       ['patch', `${BASE}/campaign-links/${CAMPAIGN}`],
@@ -447,7 +454,26 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
     };
     const items = [{ promotionId: PROMOTION, offer, countedMinor: 700n, issues: ['paused'] }];
     const read = { state: 'read', items, notReady: 1 };
-    next = ok({ ...details, parts: read });
+    const facts = {
+      ...PAGE,
+      slideId: null,
+      name: 'Ramadan page',
+      detail: '/l/ramadan',
+      status: 'draft',
+      startsAt: START,
+      endsAt: null,
+      placed: true,
+      areas: null,
+    };
+    const gone = { kind: 'POPUP', id: PROMOTION, slideId: null };
+    const content = {
+      items: [
+        { ...PAGE, slideId: null, state: 'read', content: facts, issues: ['not-published'] },
+        { ...gone, state: 'denied', content: null, issues: [] },
+      ],
+      notReady: 1,
+    };
+    next = ok({ ...details, parts: read, content });
     const shown = await call('get', ONE);
     expect(shown.status).toBe(200);
     expect(shown.body).toMatchObject({
@@ -466,8 +492,28 @@ describe.each(TEST_MARKETS)('marketing over HTTP in market %s', (code) => {
           },
         ],
       },
+      content: {
+        notReady: 1,
+        items: [
+          {
+            ...PAGE,
+            slideId: null,
+            state: 'read',
+            content: {
+              name: 'Ramadan page',
+              detail: '/l/ramadan',
+              status: 'draft',
+              startsAt: START.toString(),
+              endsAt: null,
+              areas: null,
+            },
+            issues: ['not-published'],
+          },
+          { ...gone, state: 'denied', content: null, issues: [] },
+        ],
+      },
     });
-    next = ok({ ...details, occasion: null, parts: { state: 'off', count: 2 } });
+    next = ok({ ...details, occasion: null, parts: { state: 'off', count: 2 }, content });
     expect((await call('get', ONE)).body).toMatchObject({
       occasionName: null,
       offers: { state: 'off', count: 2, notReady: null, items: [] },
