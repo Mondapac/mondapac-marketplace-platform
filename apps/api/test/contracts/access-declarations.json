@@ -1116,7 +1116,13 @@
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
   { "name": "promotions.discount-uses-of-orders", "rule": "system" },
   { "name": "promotions.discounted-orders", "rule": "system" },
+  { "name": "promotions.forget-coupon-owner", "rule": "system" },
   { "name": "promotions.grant-due-credits", "rule": "system" },
+  {
+    "name": "promotions.list-my-coupons",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.list-public-offers", "rule": "anonymous" },
   { "name": "promotions.list-sale-prices", "rule": "anonymous" },
   { "name": "promotions.list-stale-redemptions", "rule": "system" },
@@ -1137,6 +1143,11 @@
   { "name": "promotions.referral-credits", "rule": "system" },
   { "name": "promotions.referral-credits-given", "rule": "system" },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
+  {
+    "name": "promotions.save-code",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
   { "name": "promotions.view-automatic-discount", "rule": "anonymous" },

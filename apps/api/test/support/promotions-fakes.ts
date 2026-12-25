@@ -7,6 +7,12 @@ import type {
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
+import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
+import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
+import type { SavedCodeRepository } from '../../src/modules/promotions/application/ports/saved-code.repository';
+import type { CodeTryCounters } from '../../src/modules/promotions/contracts/code-tries';
+import type { SavedCode, SavedCodeRecord } from '../../src/modules/promotions/domain/saved-code';
+import type { CouponRecord } from '../../src/modules/promotions/domain/coupon';
 import type { ReviewRejection } from '../../src/modules/promotions/domain/review-rejection';
 import type {
   BatchCodeCount,
@@ -754,6 +760,8 @@ export class FakeStepUp implements StepUpProofConsumer {
 /** The generated codes in memory: unique per Market by hash, never deleted. */
 export class MemoryBatchCodes implements BatchCodeRepository {
   readonly rows = new Map<string, BatchCodeRecord & { readonly batchId: Id<'PromotionBatch'> }>();
+  /** The account a single-use code is tied to ({@link MemorySavedCodes}). */
+  readonly tied = new Map<string, string>();
   /** The uses that hold, by order: the code and the account. */
   readonly held = new Map<string, { readonly codeHash: string; readonly accountId: string }>();
   find(_market: MarketContext, codeHash: string) {
@@ -802,6 +810,7 @@ export class MemoryBatchCodes implements BatchCodeRepository {
   take(hash: string, orderId: string, accountId: string): boolean {
     const holds = this.held.get(orderId);
     if (holds !== undefined) return holds.codeHash === hash;
+    if ((this.tied.get(hash) ?? accountId) !== accountId) return false;
     const row = this.rows.get(hash);
     const own = [...this.held.values()].filter(
       (use) => use.codeHash === hash && use.accountId === accountId,
@@ -817,6 +826,173 @@ export class MemoryBatchCodes implements BatchCodeRepository {
     this.held.delete(orderId);
     const row = this.rows.get(use.codeHash)!;
     this.rows.set(use.codeHash, { ...row, uses: row.uses - 1 });
+  }
+}
+
+/** The codes in customers' accounts, on the code rows of a {@link MemoryBatchCodes}. */
+export class MemorySavedCodes implements SavedCodeRepository {
+  readonly rows = new Map<string, SavedCode>();
+  /** The orders whose use is final (the order is paid). */
+  readonly paid = new Set<string>();
+  /** The customer's own live uses of each public code's promotion. */
+  readonly publicUses = new Map<string, number>();
+  constructor(readonly codes = new MemoryBatchCodes()) {}
+  private now(row: SavedCode): SavedCodeRecord {
+    const { codeHash, customerAccountId } = row;
+    if (codeHash === null) {
+      const ownUses = this.publicUses.get(row.promotionId) ?? 0;
+      return { ...row, limits: null, ownUses, ownConfirmedUses: 0 };
+    }
+    const { maxUses, maxUsesPerAccount, uses } = this.codes.rows.get(codeHash)!;
+    const own = [...this.codes.held].filter(
+      ([, use]) => use.codeHash === codeHash && use.accountId === customerAccountId,
+    );
+    return {
+      ...row,
+      limits: { maxUses, maxUsesPerAccount, uses },
+      ownUses: own.length,
+      ownConfirmedUses: own.filter(([orderId]) => this.paid.has(orderId)).length,
+    };
+  }
+  private own(accountId: Id<'Account'>) {
+    return [...this.rows.values()].filter((row) => row.customerAccountId === accountId);
+  }
+  async save(market: MarketContext, saved: SavedCode) {
+    const { codeHash, customerAccountId } = saved;
+    const generated = codeHash === null ? null : this.codes.rows.get(codeHash);
+    if (generated === undefined) return 'taken' as const;
+    if (generated !== null && codeHash !== null) {
+      const holder = this.codes.tied.get(codeHash) ?? customerAccountId;
+      if (generated.uses >= generated.maxUses || holder !== customerAccountId) return 'taken';
+      if (generated.maxUses === 1) this.codes.tied.set(codeHash, customerAccountId);
+    }
+    if ((await this.findOwn(market, customerAccountId, saved)) === null) {
+      this.rows.set(saved.id, saved);
+    }
+    return 'saved';
+  }
+  findOwn(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    { code, codeHash }: Pick<SavedCode, 'code' | 'codeHash'>,
+  ) {
+    const row = this.own(accountId).find((r) => r.code === code && r.codeHash === codeHash);
+    return Promise.resolve(row === undefined ? null : this.now(row));
+  }
+  hashOf(_market: MarketContext, accountId: Id<'Account'>, id: Id<'SavedCode'>) {
+    return Promise.resolve(this.own(accountId).find((row) => row.id === id)?.codeHash ?? null);
+  }
+  holdOf(_market: MarketContext, codeHash: string, accountId: Id<'Account'> | null) {
+    if (accountId !== null && this.own(accountId).some((row) => row.codeHash === codeHash)) {
+      return Promise.resolve('own' as const);
+    }
+    return Promise.resolve(this.codes.tied.has(codeHash) ? ('other' as const) : ('none' as const));
+  }
+  listOf(_market: MarketContext, accountId: Id<'Account'>, limit: number) {
+    const rows = this.own(accountId).sort((a, b) => (a.id < b.id ? 1 : -1));
+    return Promise.resolve(rows.slice(0, limit).map((row) => this.now(row)));
+  }
+  forget(_market: MarketContext, accountId: Id<'Account'>) {
+    const rows = this.own(accountId).filter(
+      ({ codeHash }) => codeHash === null || !this.codes.tied.has(codeHash),
+    );
+    for (const row of rows) this.rows.delete(row.id);
+    return Promise.resolve(rows.length);
+  }
+}
+
+/** The counters of code tries, in memory; `down` makes every read fail. */
+export class FakeCodeTries implements CodeTryCounters {
+  readonly counts = new Map<string, number>();
+  down = false;
+  count(subject: string) {
+    if (this.down) return Promise.reject(new Error('counters unreachable'));
+    const count = (this.counts.get(subject) ?? 0) + 1;
+    this.counts.set(subject, count);
+    return Promise.resolve({ count, retryAfterSeconds: 60 });
+  }
+  giveBack(subject: string) {
+    this.counts.set(subject, (this.counts.get(subject) ?? 0) - 1);
+    return Promise.resolve();
+  }
+}
+
+/** Personal coupons in memory, on the code rows (and so the uses) of a {@link MemoryBatchCodes}. */
+export class MemoryCoupons implements CouponRepository {
+  readonly rows = new Map<string, CouponRecord>();
+  /** The orders whose use is final (the order is paid). */
+  readonly paid = new Set<string>();
+  constructor(readonly codes = new MemoryBatchCodes()) {}
+  private now(row: CouponRecord): CouponRecord {
+    const confirmedUses = [...this.codes.held].filter(
+      ([orderId, use]) => use.codeHash === row.codeHash && this.paid.has(orderId),
+    ).length;
+    return { ...row, uses: this.codes.rows.get(row.codeHash)!.uses, confirmedUses };
+  }
+  private where(match: (row: CouponRecord) => boolean): CouponRecord | null {
+    const row = [...this.rows.values()].find(match);
+    return row === undefined ? null : this.now(row);
+  }
+  find(_market: MarketContext, id: Id<'Coupon'>) {
+    return Promise.resolve(this.where((row) => row.id === id));
+  }
+  findByIssueKey(_market: MarketContext, source: string, issueKey: string) {
+    return Promise.resolve(this.where((row) => row.source === source && row.issueKey === issueKey));
+  }
+  async insert(market: MarketContext, coupon: CouponRecord) {
+    if (await this.findByIssueKey(market, coupon.source, coupon.issueKey)) return 'duplicate';
+    const batchId = coupon.id as string as Id<'PromotionBatch'>;
+    const limits = { maxUses: coupon.maxUses, maxUsesPerAccount: coupon.maxUses };
+    await this.codes.insertMany(
+      market,
+      coupon.promotionId,
+      batchId,
+      [coupon.codeHash],
+      coupon.grantedAt,
+      limits,
+    );
+    this.rows.set(coupon.id, coupon);
+    return 'inserted';
+  }
+  cancel(_market: MarketContext, id: Id<'Coupon'>, by: Id<'Account'>, at: Temporal.Instant) {
+    const row = this.rows.get(id);
+    if (row === undefined || row.cancelledAt !== null) return Promise.resolve(false);
+    this.rows.set(id, { ...row, cancelledAt: at, cancelledByAccountId: by, cancelReason: 'ADMIN' });
+    return Promise.resolve(true);
+  }
+  cancelAllOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    cancelReason: 'ACCOUNT_DELETED',
+    at: Temporal.Instant,
+  ) {
+    const open = [...this.rows.values()].filter(
+      (row) => row.customerAccountId === accountId && row.cancelledAt === null,
+    );
+    for (const row of open) this.rows.set(row.id, { ...row, cancelledAt: at, cancelReason });
+    return Promise.resolve(open.length);
+  }
+  listOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    limit: number,
+    after: Id<'Coupon'> | null,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((row) => row.customerAccountId === accountId && (after === null || row.id < after))
+        .sort((a, b) => (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((row) => this.now(row)),
+    );
+  }
+}
+
+/** Every account is an active customer, unless a test says otherwise. */
+export class FakeCustomerAccounts implements CustomerAccounts {
+  answer: 'active' | 'not-found' | 'unknown' = 'active';
+  isActiveCustomer() {
+    return Promise.resolve(this.answer);
   }
 }
 
@@ -1792,6 +1968,10 @@ export function phase3Fakes() {
   payoutAnchors.sellerOf = (sellerOrderId) => orderFacts.orders.get(sellerOrderId)?.sellerId;
   return {
     ...NO_ACTIVITY,
+    coupons: new MemoryCoupons(),
+    customerAccounts: new FakeCustomerAccounts(),
+    savedCodes: new MemorySavedCodes(),
+    codeTries: new FakeCodeTries(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

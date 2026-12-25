@@ -717,6 +717,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Promotions: the uses of one generated code that an account holds (its limit per account).
   'promotions.promotion_code_uses_account_live_idx':
     "CREATE INDEX promotion_code_uses_account_live_idx ON promotions.promotion_code_uses USING btree (market_id, code_hash, customer_account_id) WHERE (status <> 'RELEASED'::text)",
+  // Promotions: a single-use code added to an account is that account's alone.
+  'promotions.promotion_saved_codes_exclusive_key':
+    'CREATE UNIQUE INDEX promotion_saved_codes_exclusive_key ON promotions.promotion_saved_codes USING btree (market_id, code_hash) WHERE exclusive',
   // Promotions T2: the redemption counts read over the rows that hold, the open reservations of the
   // sweep, and the backstop of one live first-order discount per customer.
   'promotions.redemptions_confirmed_idx':
