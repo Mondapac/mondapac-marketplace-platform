@@ -57,6 +57,14 @@ export type AddCourierInvoiceFailure =
   | { readonly code: 'shipping.courier-invoice-number-taken' }
   | { readonly code: 'shipping.unavailable' };
 
+/** An amount an admin typed: minor units as a string, `-` in front below zero; null when it is none. */
+export function parseSignedMinor(raw: unknown): bigint | null {
+  const text = typeof raw === 'string' ? raw : '';
+  const digits = parseMinorUnits(text.replace(/^-(?=[1-9])/, ''), MAX_TOTAL_DIGITS);
+  if (!digits.ok) return null;
+  return text.startsWith('-') ? -digits.value : digits.value;
+}
+
 interface Head {
   readonly fleet: CourierInvoice['fleet'];
   readonly number: string;
@@ -89,12 +97,10 @@ function parseHead(
     issues.push({ path: 'issuedOn', code: 'format' });
   } else if (issuedOn > today) issues.push({ path: 'issuedOn', code: 'future' });
 
-  const totalText = typeof input?.totalMinor === 'string' ? input.totalMinor : '';
-  const digits = parseMinorUnits(totalText.replace(/^-(?=[1-9])/, ''), MAX_TOTAL_DIGITS);
-  if (!digits.ok) issues.push({ path: 'totalMinor', code: 'format' });
+  const totalMinor = parseSignedMinor(input?.totalMinor);
+  if (totalMinor === null) issues.push({ path: 'totalMinor', code: 'format' });
 
-  if (issues.length > 0 || fleet === null || !digits.ok) return err(issues);
-  const totalMinor = totalText.startsWith('-') ? -digits.value : digits.value;
+  if (issues.length > 0 || fleet === null || totalMinor === null) return err(issues);
   return ok({ fleet, number, issuedOn, totalMinor });
 }
 
@@ -224,6 +230,8 @@ export async function addCourierInvoice(
         undecidedCount: checked.undecidedCount,
         ...periodOf(dated.length > 0 ? dated : booked),
         amountsIncludedGst: mapping.value.amountsIncludeGst,
+        noGst: mapping.value.noGst,
+        enteredGst: null,
         version: 1,
         createdAt: now,
         createdBy: actor.accountId,
@@ -267,6 +275,7 @@ export async function addCourierInvoice(
             fleet: auditCode(fleet),
             lineCount: invoice.lineCount,
             undecidedCount: invoice.undecidedCount,
+            noGst: invoice.noGst,
           },
         }),
       );

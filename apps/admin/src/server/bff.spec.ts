@@ -7950,7 +7950,7 @@ describe('relay of the courier invoice lists', () => {
     },
   );
 
-  it.each(['lines/decisions', 'confirm', 'void'])(
+  it.each(['lines/decisions', 'confirm', 'void', 'gst'])(
     'passes a same-origin POST of %s',
     async (path) => {
       const target = `${LIST}/${ID}/${path}`;

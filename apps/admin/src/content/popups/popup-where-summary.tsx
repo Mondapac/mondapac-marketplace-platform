@@ -18,7 +18,7 @@ export function PopupWhereSummary({
   storeNameOf,
   landingNameOf,
 }: {
-  readonly form: Pick<PopupFormState, 'pages' | 'devices' | 'areas'>;
+  readonly form: Pick<PopupFormState, 'pages' | 'devices' | 'areas' | 'layout' | 'holdoutPercent'>;
   readonly categories: SiteCategories;
   /** A product's name; null while it is not known. */
   readonly productNameOf: (id: string) => string | null;
@@ -93,6 +93,9 @@ export function PopupWhereSummary({
           devices: t(`devices.${form.devices}`),
           areas: t('areas', { count: areas }),
         })}
+      {hidden === null && form.layout === 'sign-up'
+        ? ` ${t('guests', { percent: Number(form.holdoutPercent) || 0 })}`
+        : null}
     </p>
   );
 }

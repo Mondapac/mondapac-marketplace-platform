@@ -12,7 +12,7 @@ import {
   toast,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../../../api/client.ts';
 import { longDay } from '../../../dashboard/kpi-format.ts';
 import { dayInZone } from '../../../shared/format.ts';
@@ -20,6 +20,7 @@ import type { ListPagingMode } from '../../../shared/paged-list/types.ts';
 import { formatMinor } from '../../../shipping/money.ts';
 import { isStepUpCancelled, useGuardedCall } from '../../../step-up/step-up.tsx';
 import { signedMinor } from '../report/report-format.ts';
+import { InvoiceGstDialog } from './invoice-gst-dialog.tsx';
 import { InvoiceLines } from './invoice-lines.tsx';
 import { InvoiceBadge, useFleetName, usePeriodLabel } from './invoice-parts.tsx';
 import {
@@ -70,6 +71,9 @@ export function InvoiceCheck({
   /** The last read of the header failed: the figures on show may be old. */
   const [stale, setStale] = useState(false);
   const [dialog, setDialog] = useState<'confirm' | 'void' | null>(null);
+  const [gstOpen, setGstOpen] = useState(false);
+  const changeGst = useRef<HTMLButtonElement>(null);
+  const gstSaved = useRef(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -90,6 +94,13 @@ export function InvoiceCheck({
     return result.body.counts;
   }, [invoice.id]);
   const refresh = useCallback(() => setRefreshKey((key) => key + 1), []);
+
+  // "Enter GST" is gone once a GST is on show: the focus goes to the button that took its place.
+  useEffect(() => {
+    if (!gstSaved.current || invoice.gst.entered === null) return;
+    gstSaved.current = false;
+    changeGst.current?.focus();
+  }, [invoice]);
 
   function open(next: 'confirm' | 'void') {
     setProblem(null);
@@ -134,7 +145,9 @@ export function InvoiceCheck({
     if (why === 'changed') refresh();
   }
 
-  const { counts, currency, status, undecidedCount } = invoice;
+  const { counts, currency, gst, status, undecidedCount } = invoice;
+  const gstUnknown = gst.unknownCount > 0 && gst.entered === null;
+  const canEnterGst = canManage && status !== 'voided' && gst.unknownCount > 0;
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const matches = totalMatches(invoice);
   const waiting =
@@ -150,6 +163,16 @@ export function InvoiceCheck({
     { label: t('fact.courier'), value: fleetName(invoice.fleet) },
     { label: t('fact.issued'), value: longDay(invoice.issuedOn, locale) },
     { label: t('fact.deliveries'), value: periodLabel(invoice) ?? t('fact.no-days') },
+    {
+      label: t('fact.gst'),
+      value: gst.none
+        ? t('gst.none')
+        : gst.entered !== null
+          ? t('gst.entered', { amount: money(gst.entered.minor) })
+          : gstUnknown
+            ? t('gst.unknown')
+            : money(gst.knownMinor),
+    },
     ...(invoice.notOnInvoiceCount === null
       ? []
       : [
@@ -161,6 +184,15 @@ export function InvoiceCheck({
     ...(invoice.confirmedAt === null
       ? []
       : [{ label: t('fact.confirmed'), value: dayInZone(invoice.confirmedAt, locale, zone) }]),
+    ...(gst.entered === null
+      ? []
+      : [
+          {
+            label: t('fact.gst-entered'),
+            value: dayInZone(gst.entered.at, locale, zone),
+          },
+          { label: t('fact.gst-reason'), value: gst.entered.reason },
+        ]),
   ];
 
   const actions =
@@ -228,6 +260,26 @@ export function InvoiceCheck({
         <Banner tone="attention">{t('disputes', { count: invoice.disputedCount })}</Banner>
       ) : null}
 
+      {gstUnknown && status !== 'voided' ? (
+        <Banner tone="attention" title={t('gst.unknown-title')}>
+          <p>
+            {gst.unknownCount === invoice.lineCount
+              ? t('gst.unknown-all')
+              : t('gst.unknown-some', {
+                  unknown: gst.unknownCount,
+                  lines: invoice.lineCount,
+                  known: money(gst.knownMinor),
+                })}{' '}
+            {canEnterGst ? t('gst.unknown-do') : null}
+          </p>
+          {canEnterGst ? (
+            <Button variant="secondary" className="mt-2" onClick={() => setGstOpen(true)}>
+              {t('gst.enter')}
+            </Button>
+          ) : null}
+        </Banner>
+      ) : null}
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
           icon="receipt"
@@ -290,6 +342,16 @@ export function InvoiceCheck({
             </div>
           ))}
         </dl>
+        {canEnterGst && !gstUnknown ? (
+          <Button
+            variant="secondary"
+            ref={changeGst}
+            className="mt-4 self-start"
+            onClick={() => setGstOpen(true)}
+          >
+            {t('gst.change')}
+          </Button>
+        ) : null}
       </Card>
 
       <InvoiceLines
@@ -305,6 +367,17 @@ export function InvoiceCheck({
         onChanged={refresh}
       />
 
+      {gstOpen ? (
+        <InvoiceGstDialog
+          invoice={invoice}
+          csrfToken={csrfToken}
+          onClose={() => setGstOpen(false)}
+          onChanged={(saved) => {
+            gstSaved.current = saved;
+            refresh();
+          }}
+        />
+      ) : null}
       {dialog === null ? null : (
         <Dialog
           open

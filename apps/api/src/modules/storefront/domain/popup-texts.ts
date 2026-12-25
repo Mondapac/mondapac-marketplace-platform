@@ -1,5 +1,6 @@
 import { icuLiteral, wordsOf, type PageText } from './page-texts';
 import {
+  BENEFIT_MAX,
   BODY_MAX,
   CTA_MAX,
   DESCRIPTION_MAX,
@@ -26,6 +27,10 @@ export const POPUP_TEXT_PARTS = [
   'alt',
   /** Of a picture-only popup, whose only other word is `dismiss`. */
   'description',
+  /** Of a sign-up form (three lines at most), by their place. */
+  'benefit-1',
+  'benefit-2',
+  'benefit-3',
 ] as const;
 type PopupTextPart = (typeof POPUP_TEXT_PARTS)[number];
 
@@ -40,7 +45,11 @@ const LIMITS: Readonly<Record<PopupTextPart, number>> = {
   dismiss: CTA_MAX,
   alt: ALT_MAX,
   description: DESCRIPTION_MAX,
+  'benefit-1': BENEFIT_MAX,
+  'benefit-2': BENEFIT_MAX,
+  'benefit-3': BENEFIT_MAX,
 };
+const BENEFIT_PARTS = ['benefit-1', 'benefit-2', 'benefit-3'] as const;
 
 const keyOf = (popupId: string, part: PopupTextPart): string =>
   `${popupTextPrefix(popupId)}${part}`;
@@ -53,6 +62,9 @@ const englishOf = (content: PopupContent): Readonly<Record<PopupTextPart, string
   dismiss: content.dismissLabel,
   alt: content.image === null || content.image.decorative ? null : content.image.alt,
   description: content.picture?.description ?? null,
+  'benefit-1': content.benefits[0] ?? null,
+  'benefit-2': content.benefits[1] ?? null,
+  'benefit-3': content.benefits[2] ?? null,
 });
 
 /** Every word of a popup's version as translatable texts (ICU literals). */
@@ -84,6 +96,10 @@ export function popupWordsIn(
     eyebrow: say('eyebrow', content.eyebrow),
     headline: say('headline', content.headline),
     body: say('body', content.body),
+    benefits: content.benefits.map((text, index) => {
+      const part = BENEFIT_PARTS[index];
+      return part === undefined ? text : say(part, text);
+    }),
     ctaLabel: say('button', content.ctaLabel),
     dismissLabel: say('dismiss', content.dismissLabel),
     image: image === null || image.decorative ? image : { ...image, alt: say('alt', image.alt) },

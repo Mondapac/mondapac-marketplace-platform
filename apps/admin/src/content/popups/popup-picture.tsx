@@ -120,7 +120,7 @@ export function PopupDesignFields({
             text={t('description-help')}
             value={form.description}
             max={DESCRIPTION_MAX}
-            warnNumbers
+            warnNumbers="offer"
           />
         }
         onChange={(event) => change({ description: event.target.value }, 'description')}

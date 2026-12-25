@@ -7,7 +7,7 @@ import {
   FileButton,
   LinkButton,
   Select,
-  SwitchRow,
+  RadioGroup,
   TextField,
   flashToast,
 } from '@mondapac/ui';
@@ -21,12 +21,14 @@ import { numberFormat } from '../../../shared/intl.ts';
 import { formatMinor } from '../../../shipping/money.ts';
 import {
   DATE_FORMATS,
+  GST_CHOICES,
   MAX_FILE_BYTES,
   NUMBER_MAX,
   ROLES,
   addProblemOf,
   columnOf,
   draftOf,
+  gstNotStated,
   kindsOf,
   mappingOf,
   missingOf,
@@ -344,9 +346,9 @@ export function AddInvoice({
                           value={draft.roles[column.index] ?? ''}
                           disabled={pending}
                           placeholder={t('role.none')}
-                          options={ROLES.filter((role) => role !== 'gst' || !draft.includesGst).map(
-                            (role) => ({ value: role, label: t(`role.${role}`) }),
-                          )}
+                          options={ROLES.filter(
+                            (role) => role !== 'gst' || draft.gst !== 'none',
+                          ).map((role) => ({ value: role, label: t(`role.${role}`) }))}
                           onChange={(event) =>
                             void setRole(
                               column.index,
@@ -399,12 +401,21 @@ export function AddInvoice({
             </fieldset>
           )}
 
-          <SwitchRow
-            label={t('gst.label')}
-            help={t(draft.includesGst ? 'gst.on' : 'gst.off')}
-            checked={draft.includesGst}
-            onCheckedChange={(on) => setDraft(withGst(draft, on))}
+          <RadioGroup
+            legend={t('gst.label')}
+            name="gst"
+            value={draft.gst ?? ''}
+            options={GST_CHOICES.map((value) => ({
+              value,
+              label: t(`gst.${value}`),
+              help: t(`gst.${value}-help`),
+            }))}
+            onChange={(value) => {
+              const gst = GST_CHOICES.find((choice) => choice === value);
+              if (gst !== undefined) setDraft(withGst(draft, gst));
+            }}
           />
+          {gstNotStated(draft) ? <Banner tone="info">{t('gst.not-stated')}</Banner> : null}
 
           {tried && missing.length > 0 ? (
             <div role="alert">

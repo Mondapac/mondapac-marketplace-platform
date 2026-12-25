@@ -1,0 +1,335 @@
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
+import type { EventDelivery } from '../../../platform/events/event-delivery';
+import { MailSendError, type MailMessage } from '../../../platform/mail/mail-transport';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
+import type {
+  ApprovedSeller,
+  SellerFirstDaysRepository,
+} from './ports/seller-first-days.repository';
+import type { SellerFirstDaysDependencies } from './seller-first-days-flow';
+import { RecordApprovedSeller } from './use-cases/record-approved-seller.use-case';
+import { SendFirstProductLiveMail } from './use-cases/send-first-product-live-mail.use-case';
+import { SendNoProductReminders } from './use-cases/send-no-product-reminders.use-case';
+
+// The mails of a seller's first days (seller sign-up PR 3.4) in memory on both Market fixtures: one
+// mail when the first product goes on sale, however many follow or arrive together, and one
+// reminder a week after the approval to a seller without a product.
+
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const id = <T extends string>(n: number): Id<T> => {
+  const parsed = parseId(`01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`);
+  if (!parsed.ok) throw new Error('bad id');
+  return parsed.value as Id<T>;
+};
+const SELLER = id<'Seller'>(0x51);
+const OTHER = id<'Seller'>(0x52);
+const APPROVED = Temporal.Instant.from('2026-12-28T01:00:00Z');
+
+interface Row {
+  readonly marketId: string;
+  readonly sellerId: Id<'Seller'>;
+  readonly approvedAt: Temporal.Instant;
+  liveEvent: string | null;
+  reminded: boolean;
+}
+
+class MemoryFirstDays implements SellerFirstDaysRepository {
+  readonly rows: Row[] = [];
+  /** Runs between the open check and the take, as a second worker would. */
+  beforeTake: () => void = () => undefined;
+  #find(market: MarketContext, sellerId: Id<'Seller'>) {
+    return this.rows.find((row) => row.marketId === market.marketId && row.sellerId === sellerId);
+  }
+  record(market: MarketContext, seller: ApprovedSeller) {
+    if (this.#find(market, seller.sellerId) !== undefined) return Promise.resolve(false);
+    this.rows.push({ ...seller, marketId: market.marketId, liveEvent: null, reminded: false });
+    return Promise.resolve(true);
+  }
+  firstLiveOpenFor(market: MarketContext, sellerId: Id<'Seller'>, eventId: string) {
+    const row = this.#find(market, sellerId);
+    return Promise.resolve(
+      row !== undefined && (row.liveEvent === null || row.liveEvent === eventId),
+    );
+  }
+  takeFirstLive(market: MarketContext, sellerId: Id<'Seller'>, eventId: string) {
+    this.beforeTake();
+    const row = this.#find(market, sellerId);
+    if (row === undefined || (row.liveEvent !== null && row.liveEvent !== eventId)) {
+      return Promise.resolve(false);
+    }
+    row.liveEvent = eventId;
+    return Promise.resolve(true);
+  }
+  dueReminders(
+    market: MarketContext,
+    query: Parameters<SellerFirstDaysRepository['dueReminders']>[1],
+  ) {
+    const { after } = query;
+    return Promise.resolve(
+      this.rows
+        .filter(
+          (row) =>
+            row.marketId === market.marketId &&
+            !row.reminded &&
+            row.liveEvent === null &&
+            Temporal.Instant.compare(row.approvedAt, query.approvedFrom) >= 0 &&
+            Temporal.Instant.compare(row.approvedAt, query.approvedTo) < 0 &&
+            (after === null || row.sellerId > after.sellerId),
+        )
+        .sort((a, b) => (a.sellerId < b.sellerId ? -1 : 1))
+        .slice(0, query.limit),
+    );
+  }
+  takeReminder(market: MarketContext, sellerId: Id<'Seller'>) {
+    const row = this.#find(market, sellerId);
+    if (row === undefined || row.reminded || row.liveEvent !== null) return Promise.resolve(false);
+    row.reminded = true;
+    return Promise.resolve(true);
+  }
+  purgeApprovedBefore(market: MarketContext, cutoff: Temporal.Instant) {
+    const old = this.rows.filter(
+      (row) =>
+        row.marketId === market.marketId && Temporal.Instant.compare(row.approvedAt, cutoff) < 0,
+    );
+    for (const row of old) this.rows.splice(this.rows.indexOf(row), 1);
+    return Promise.resolve(old.length);
+  }
+}
+
+describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const system = testCallContext(market, 'system');
+  const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
+  const base = new ConfigNotificationsPolicy(markets);
+  const signIn = 'https://seller.example.test/sign-in';
+
+  let firstDays: MemoryFirstDays;
+  let sent: MailMessage[];
+  let failSend: boolean;
+  let selling: Set<string>;
+  let sellersDown: boolean;
+  let withProducts: Set<string>;
+  let owners: Map<string, string>;
+  let panelUrl: string | null;
+  let names: Map<string, string>;
+  let clock: FixedClock;
+  let deps: SellerFirstDaysDependencies;
+
+  const delivery = (subscriber: string, n: number, attempt = 1): EventDelivery => ({
+    eventId: id<'event'>(0xe000 + n),
+    subscriber,
+    attempt,
+  });
+  const approve = (sellerId = SELLER, approvedAt = APPROVED, n = 900) =>
+    new RecordApprovedSeller(gate, deps).execute(system, {
+      delivery: delivery('notifications.record-approved-seller', n),
+      sellerId,
+      approvedAt,
+    });
+  const publish = (n: number, sellerId = SELLER, context: CallContext = system) =>
+    new SendFirstProductLiveMail(gate, deps).execute(context, {
+      delivery: delivery('notifications.first-product-live-mail', n),
+      offerId: id<'Offer'>(n),
+      sellerId,
+    });
+  const remindAfter = (hours: number) => {
+    clock.set(APPROVED.add({ hours }));
+    return new SendNoProductReminders(gate, deps).execute(system, {});
+  };
+  const WEEK = 7 * 24;
+
+  beforeEach(() => {
+    firstDays = new MemoryFirstDays();
+    sent = [];
+    failSend = false;
+    selling = new Set([SELLER, OTHER]);
+    sellersDown = false;
+    withProducts = new Set();
+    owners = new Map([
+      [SELLER, 'owner@example.test'],
+      [OTHER, 'other@example.test'],
+    ]);
+    panelUrl = signIn;
+    names = new Map([[id<'Offer'>(1), 'Medjool dates, 1 kg']]);
+    clock = new FixedClock(APPROVED);
+    deps = {
+      unitOfWork: new FakeUnitOfWork(),
+      firstDays,
+      catalog: {
+        offerNames: () => Promise.resolve(ok(names)),
+        sellersWithProducts: () => Promise.resolve(ok(withProducts)),
+      },
+      sellers: {
+        sellingEligibility: (_context: CallContext, ids: readonly string[]) =>
+          Promise.resolve(
+            sellersDown
+              ? err({ code: 'sellers.unavailable' })
+              : ok(new Map(ids.map((seller) => [seller, { eligible: selling.has(seller) }]))),
+          ),
+      },
+      identity: {
+        contactEmailOf: (_context: CallContext, target: { sellerId: string }) =>
+          Promise.resolve(ok(owners.get(target.sellerId) ?? null)),
+      },
+      transport: {
+        send: (mail: MailMessage) => {
+          if (failSend) return Promise.reject(new MailSendError('mail.transport-unreachable'));
+          sent.push(mail);
+          return Promise.resolve();
+        },
+      },
+      policy: Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
+        sellerSignInPage: () => panelUrl,
+      }),
+      clock,
+    } as unknown as SellerFirstDaysDependencies;
+  });
+
+  it('tells the owner once that the first product is live', async () => {
+    expect(await approve()).toEqual(ok('recorded'));
+    expect(await publish(1)).toEqual(ok({ code: 'first-product-live-mail.sent' }));
+    expect(await publish(2)).toEqual(
+      ok({ code: 'first-product-live-mail.skipped', reason: 'not-first' }),
+    );
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({
+      to: 'owner@example.test',
+      family: 'account',
+      marketId: code,
+      subject: 'Your first product is live on Mondapac',
+    });
+    expect(sent[0]!.text).toContain('Product: Medjool dates, 1 kg');
+    expect(sent[0]!.text).toContain(signIn);
+  });
+
+  it('sends one mail when two products go live at the same moment', async () => {
+    await approve();
+    firstDays.beforeTake = () => {
+      firstDays.rows[0]!.liveEvent ??= id(0xe002);
+    };
+    expect(await publish(1)).toEqual(
+      ok({ code: 'first-product-live-mail.skipped', reason: 'not-first' }),
+    );
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends again when the delivery of the same event is retried after a failed send', async () => {
+    await approve();
+    failSend = true;
+    await expect(publish(1)).rejects.toThrow();
+    failSend = false;
+    expect(await publish(2)).toMatchObject({ value: { reason: 'not-first' } });
+    expect(await publish(1)).toEqual(ok({ code: 'first-product-live-mail.sent' }));
+    expect(sent).toHaveLength(1);
+  });
+
+  it('leaves the product line out when it has no name', async () => {
+    await approve();
+    names.clear();
+    await publish(1);
+    expect(sent[0]!.text).not.toContain('Product:');
+  });
+
+  it('sends nothing, and keeps the mail for later, to a seller who may not sell', async () => {
+    await approve();
+    selling.delete(SELLER);
+    expect(await publish(1)).toMatchObject({ value: { reason: 'seller.not-selling' } });
+    selling.add(SELLER);
+    expect(await publish(2)).toEqual(ok({ code: 'first-product-live-mail.sent' }));
+  });
+
+  it('retries when sellers cannot answer, and never takes that for a no', async () => {
+    await approve();
+    sellersDown = true;
+    await expect(publish(1)).rejects.toThrow('sellers.unavailable');
+    expect(firstDays.rows[0]!.liveEvent).toBeNull();
+  });
+
+  it('sends nothing without a record, an address or a panel page', async () => {
+    expect(await publish(1)).toMatchObject({ value: { reason: 'not-first' } });
+    await approve();
+    owners.clear();
+    expect(await publish(2)).toMatchObject({ value: { reason: 'recipient.none' } });
+    panelUrl = null;
+    expect(await publish(3)).toMatchObject({ value: { reason: 'link.unconfigured' } });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('reminds a seller without a product once, a week after the approval', async () => {
+    await approve();
+    expect(await remindAfter(WEEK - 1)).toMatchObject({ value: { outcomes: { sent: 0 } } });
+    expect(await remindAfter(WEEK + 1)).toMatchObject({ value: { outcomes: { sent: 1 } } });
+    expect(await remindAfter(WEEK + 2)).toMatchObject({ value: { outcomes: { sent: 0 } } });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: 'owner@example.test', family: 'account' });
+    expect(sent[0]!.text).toContain(signIn);
+  });
+
+  it('never reminds a seller who has a product, even when it is deleted later', async () => {
+    await approve();
+    withProducts.add(SELLER);
+    expect(await remindAfter(WEEK + 1)).toMatchObject({
+      value: { outcomes: { 'has-product': 1 } },
+    });
+    withProducts.clear();
+    await remindAfter(WEEK + 2);
+    expect(sent).toHaveLength(0);
+  });
+
+  it('waits for a suspended seller, and gives up after two weeks', async () => {
+    await approve();
+    selling.delete(SELLER);
+    expect(await remindAfter(WEEK + 1)).toMatchObject({
+      value: { outcomes: { 'not-selling': 1 } },
+    });
+    selling.add(SELLER);
+    expect(await remindAfter(2 * WEEK + 1)).toMatchObject({ value: { outcomes: { sent: 0 } } });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('ends the run at the first failed send and repeats no reminder', async () => {
+    await approve();
+    await approve(OTHER, APPROVED, 901);
+    failSend = true;
+    expect(await remindAfter(WEEK + 1)).toEqual(
+      err({ code: 'notifications.no-product-reminders-failed' }),
+    );
+    failSend = false;
+    expect(await remindAfter(WEEK + 2)).toMatchObject({ value: { outcomes: { sent: 1 } } });
+    expect(sent.map((mail) => mail.to)).toEqual(['other@example.test']);
+  });
+
+  it('forgets a seller a year after the approval', async () => {
+    await approve();
+    expect(await remindAfter(366 * 24)).toMatchObject({ value: { purged: 1 } });
+    expect(firstDays.rows).toEqual([]);
+  });
+
+  it('serves the system actor only', async () => {
+    const person = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'admin',
+        accountId: id<'Account'>(0xa1),
+        sessionId: id<'Session'>(0xa2),
+        sellerId: null,
+      }),
+    );
+    expect(await publish(1, SELLER, person)).toEqual(err({ code: 'access.denied' }));
+    expect(await new SendNoProductReminders(gate, deps).execute(person, {})).toEqual(
+      err({ code: 'access.denied' }),
+    );
+  });
+});

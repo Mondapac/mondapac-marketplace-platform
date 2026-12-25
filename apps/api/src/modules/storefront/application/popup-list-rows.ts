@@ -6,6 +6,7 @@ import {
   readTargeting,
   type PopupContent,
   type PopupDevices,
+  type PopupLayout,
   type PopupOfferRef,
   type PopupPage,
   type PopupPageScope,
@@ -61,6 +62,8 @@ export interface PopupRowView extends PopupSummaryView {
   /** Null only for a stored targeting that no longer passes the checks. */
   readonly where: readonly PopupWhere[] | null;
   readonly devices: PopupDevices | null;
+  /** Null for a stored content that no longer passes the checks. */
+  readonly layout: PopupLayout | null;
   /** The offer it advertises as it stands now; null: none. */
   readonly offer: PopupOfferView | null;
   /** The last {@link POPUP_VIEW_DAYS} days, approximate; null: the numbers could not be read. */
@@ -86,6 +89,7 @@ interface Stored {
   readonly shown: PopupVersionRecord | null;
   readonly summary: PopupSummaryView;
   readonly targeting: PopupTargeting | null;
+  readonly layout: PopupLayout | null;
   readonly offer: PopupOfferRef | null;
   /** The live version with its offer, for the `offer-*` reasons; null: no offer, or not {@link active}. */
   readonly liveOffer: LiveOffer | null;
@@ -297,6 +301,7 @@ export async function readPopupRows(
             shown,
             summary: summaryOf(popup, now, popup.liveVersionId === null ? null : shown),
             targeting: shown === null ? null : readTargeting(shown.targeting),
+            layout: content?.layout ?? null,
             offer,
             liveOffer: active && offer !== null ? { ...shown, offer } : null,
             liveContent: active ? content : null,
@@ -365,6 +370,7 @@ export async function readPopupRows(
         attention: POPUP_ATTENTION.filter((reason) => reasons.includes(reason)),
         where,
         devices: row.targeting?.devices ?? null,
+        layout: row.layout,
         offer:
           row.offer === null
             ? null

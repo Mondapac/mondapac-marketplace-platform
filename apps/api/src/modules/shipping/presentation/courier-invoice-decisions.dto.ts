@@ -31,6 +31,16 @@ export class VoidCourierInvoiceRequest {
   @ApiProperty({ maxLength: 500 }) reason!: string;
 }
 
+export class EnterCourierInvoiceGstRequest {
+  @ApiProperty({ description: 'The version the admin saw' }) version!: number;
+  @ApiProperty({
+    description:
+      "The GST printed on the invoice, minor units of its currency as a string; '-' in front for a credit note; zero, or less than the total",
+  })
+  gstMinor!: string;
+  @ApiProperty({ maxLength: 500 }) reason!: string;
+}
+
 export class CourierInvoiceStateBody {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: ['open', 'confirmed', 'voided'] }) status!: string;

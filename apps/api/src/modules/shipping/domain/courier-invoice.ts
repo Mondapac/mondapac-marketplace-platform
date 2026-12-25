@@ -40,12 +40,17 @@ export interface CourierInvoiceMapping {
     readonly orderReference: number | null;
     readonly kind: number | null;
     readonly date: number | null;
-    /** Mapped only when `amountsIncludeGst` is false. */
+    /**
+     * The file's own GST column. Needed when the amounts are without GST; it may be mapped when they
+     * include it, and then says how much of each amount it is.
+     */
     readonly gst: number | null;
   };
   /** Set exactly when `columns.date` is. */
   readonly dateFormat: InvoiceDateFormat | null;
   readonly amountsIncludeGst: boolean;
+  /** The admin says the fleet charged no GST on this invoice; then the amounts include none. */
+  readonly noGst: boolean;
   readonly kindWords: readonly KindWord[];
 }
 
@@ -93,6 +98,48 @@ export const ONCE_PER_DELIVERY: readonly CourierChargeKind[] = [
   'cancel',
 ];
 
+/**
+ * The GST of a whole invoice as an admin read it on the paper, for a file that did not state it. It
+ * is never split over the lines: those stay unknown.
+ */
+export interface EnteredGst {
+  /** Minor units of the invoice's currency; below zero on a credit note. */
+  readonly minor: bigint;
+  readonly at: Temporal.Instant;
+  readonly by: Id<'Account'>;
+  readonly reason: string;
+}
+
+/** What the lines say about GST: the sum of those that state it, and how much the others bill. */
+export interface InvoiceLineGst {
+  readonly knownMinor: bigint;
+  readonly unknownCount: number;
+  /** The charges and the credits (zero or less) among the lines that do not state it. */
+  readonly unknownChargesMinor: bigint;
+  readonly unknownCreditsMinor: bigint;
+}
+
+/** The GST of an invoice lies between these two: what is known, and less than all of the rest. */
+export interface GstRange {
+  readonly fromMinor: bigint;
+  readonly toMinor: bigint;
+}
+
+export const gstRangeOf = (lines: InvoiceLineGst): GstRange => ({
+  fromMinor: lines.knownMinor + lines.unknownCreditsMinor,
+  toMinor: lines.knownMinor + lines.unknownChargesMinor,
+});
+
+/**
+ * Whether an admin's GST can stand beside the lines: the known part, or that and less than what the
+ * other lines bill. The invoice's total does not bound it, because a credit may hold no GST. No rate
+ * is checked: what a fleet charged is on its paper.
+ */
+export function gstFitsLines(gstMinor: bigint, lines: InvoiceLineGst): boolean {
+  const { fromMinor, toMinor } = gstRangeOf(lines);
+  return gstMinor === lines.knownMinor || (gstMinor > fromMinor && gstMinor < toMinor);
+}
+
 export interface CourierInvoice {
   readonly id: Id<'CourierInvoice'>;
   readonly fleet: FleetCode;
@@ -113,6 +160,10 @@ export interface CourierInvoice {
   readonly periodFrom: string | null;
   readonly periodTo: string | null;
   readonly amountsIncludedGst: boolean;
+  /** The admin said the fleet charged no GST: every line has a GST of zero, a known one. */
+  readonly noGst: boolean;
+  /** Set only when an admin entered the GST from the paper. */
+  readonly enteredGst: EnteredGst | null;
   readonly version: number;
   readonly createdAt: Temporal.Instant;
   readonly createdBy: Id<'Account'>;
@@ -133,6 +184,7 @@ export interface CourierInvoiceLine {
   readonly orderReference: string | null;
   readonly kind: CourierChargeKind;
   readonly billedMinor: bigint;
+  /** The GST in `billedMinor`; null when the file did not state it. Never worked out. */
   readonly gstMinor: bigint | null;
   readonly chargedOn: string | null;
   readonly result: InvoiceLineResult;
