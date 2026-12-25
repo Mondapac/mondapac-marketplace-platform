@@ -1,4 +1,4 @@
--- Reverses 20261225141000_certification_single_admin_activation. The old rule says that a decider is
+-- Reverses 20261225161880_certification_single_admin_activation. The old rule says that a decider is
 -- never the proposer, and a decided proposal cannot be changed (trigger), so a `single-admin`
 -- proposal cannot be kept as it is: those rows are DELETED, with their encrypted reasons. The types
 -- they activated stay active, and the audit log keeps who approved what, when, with which code, and
