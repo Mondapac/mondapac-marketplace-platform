@@ -81,7 +81,7 @@ export class PrismaStepUpRepository implements StepUpRepository {
     actionKey: string,
   ): Promise<Temporal.Instant | null> {
     const row = await this.prisma.tx(market).identityStepUpProof.findFirst({
-      where: { marketId: market.marketId, sessionId, actionKey },
+      where: { marketId: market.marketId, sessionId, actionKey, subject: null },
       select: { verifiedAt: true },
     });
     return row === null ? null : toInstant(row.verifiedAt);
@@ -91,9 +91,10 @@ export class PrismaStepUpRepository implements StepUpRepository {
     market: MarketContext,
     sessionId: Id<'Session'>,
     actionKey: string,
+    subject?: string,
   ): Promise<Temporal.Instant | null> {
     const proofs = this.prisma.tx(market).identityStepUpProof;
-    const where = { marketId: market.marketId, sessionId, actionKey };
+    const where = { marketId: market.marketId, sessionId, actionKey, subject: subject ?? null };
     const row = await proofs.findFirst({ where, select: { verifiedAt: true } });
     if (row === null) return null;
     // The delete takes the row lock: a unit that took the same proof first and committed leaves
@@ -108,6 +109,7 @@ export class PrismaStepUpRepository implements StepUpRepository {
     sessionId: Id<'Session'>,
     actionKey: string,
     now: Temporal.Instant,
+    subject?: string,
   ): Promise<void> {
     await this.prisma.tx(market).identityStepUpProof.upsert({
       where: {
@@ -119,9 +121,10 @@ export class PrismaStepUpRepository implements StepUpRepository {
         tenantId: market.tenantId,
         sessionId,
         actionKey,
+        subject: subject ?? null,
         verifiedAt: toDate(now),
       },
-      update: { verifiedAt: toDate(now) },
+      update: { subject: subject ?? null, verifiedAt: toDate(now) },
       select: { actionKey: true },
     });
   }

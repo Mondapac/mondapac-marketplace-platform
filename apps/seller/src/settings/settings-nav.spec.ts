@@ -63,10 +63,10 @@ describe('seller settings map', () => {
     ]);
     expect(view('invite-customers')).toEqual(['customers.seller-invite-link.manage']);
     expect(view('exclusive-perks')).toEqual([
-      'promotions.promotion.view',
-      'promotions.promotion.manage',
+      'promotions.own-promotion.manage',
       'commission-payouts.earnings.view',
     ]);
+    expect(manage('exclusive-perks')).toEqual(['promotions.own-promotion.manage']);
     expect(view('order-alerts')).toEqual([
       'ordering.seller-order.view',
       'sellers.store-settings.edit',
@@ -75,7 +75,7 @@ describe('seller settings map', () => {
     expect(manage('store-hours')).toEqual(['sellers.store-hours.manage']);
     expect(view('certificates')).toEqual(['certification.own-certificate.view']);
     expect(manage('certificates')).toEqual(['certification.own-certificate.manage']);
-    expect(settingsViewKeys).toHaveLength(11);
+    expect(settingsViewKeys).toHaveLength(10);
   });
 
   it('opens only the certificates before approval (FL1): every other page is setup-gated', () => {

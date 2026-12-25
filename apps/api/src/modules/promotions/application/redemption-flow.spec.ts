@@ -504,7 +504,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
         amount: 500n,
         platformShare: 500n,
       });
-      expect(batchCodes.rows.get(hash)?.usedAt).not.toBeNull();
+      expect(batchCodes.rows.get(hash)?.uses).toBe(1);
 
       const lost = await second.redeem();
       expect(lost).toMatchObject({ ok: false, error: { code: 'promotions.quote-changed' } });
@@ -516,11 +516,53 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
 
       // The first order is cancelled: the code is free again and the counters are back to zero.
       expect(await cancel(order(10))).toEqual({ ok: true, value: { outcome: 'released' } });
-      expect(batchCodes.rows.get(hash)?.usedAt).toBeNull();
+      expect(batchCodes.rows.get(hash)?.uses).toBe(0);
       expect(promotions.usage.get(p.id)).toMatchObject({ usesCount: 0, spentMinor: 0n });
       const retry = await priced(order(12), cart(BUYER_2), BUYER_2);
       expect(retry.quoted.code).toBe('APPLIED');
       expect(await retry.redeem()).toEqual({ ok: true, value: { outcome: 'redeemed' } });
+    });
+
+    it('lets a code for several uses serve that many orders, and one account no more than its own limit', async () => {
+      const p = await created(
+        make(CreatePromotion).execute(
+          admin(),
+          platform({
+            type: 'BATCH_CODE',
+            name: 'Family card',
+            reward: { kind: 'FIXED', amountMinor: '500' },
+          }),
+        ),
+      );
+      const generated = await make(GenerateBatchCodes).execute(admin(), {
+        promotionId: p.id,
+        count: 1,
+        maxUses: 3,
+        maxUsesPerAccount: 2,
+      });
+      if (!generated.ok) throw new Error('generate failed');
+      const [card] = generated.value.codes;
+      const cart = (who: Id<'Account'>) =>
+        request([line(1, 5000n, 1)], { code: card!, customerAccountId: who });
+      const redeemed = { ok: true, value: { outcome: 'redeemed' } };
+      // The third order of the first account was priced while it still had a use left.
+      const early = await priced(order(23), cart(BUYER));
+      expect(await (await priced(order(20), cart(BUYER))).redeem()).toEqual(redeemed);
+      expect(await (await priced(order(21), cart(BUYER))).redeem()).toEqual(redeemed);
+      expect(await early.redeem()).toMatchObject({
+        ok: false,
+        error: { code: 'promotions.quote-changed', quote: { code: 'NOT_APPLIED' } },
+      });
+      expect((await priced(order(24), cart(BUYER))).quoted.code).toBe('NOT_APPLIED');
+      // Another account takes the last use; then nobody has one.
+      expect(await (await priced(order(22), cart(BUYER_2), BUYER_2)).redeem()).toEqual(redeemed);
+      const hash = codeCrypto.hash(card!);
+      expect(batchCodes.rows.get(hash)?.uses).toBe(3);
+      expect((await priced(order(25), cart(BUYER_2), BUYER_2)).quoted.code).toBe('NOT_APPLIED');
+      // A cancelled order gives back exactly one use, to the code and to its account.
+      expect(await cancel(order(20))).toEqual({ ok: true, value: { outcome: 'released' } });
+      expect(batchCodes.rows.get(hash)?.uses).toBe(2);
+      expect((await priced(order(26), cart(BUYER))).quoted.code).toBe('APPLIED');
     });
   });
 

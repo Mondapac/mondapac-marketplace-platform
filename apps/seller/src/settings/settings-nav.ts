@@ -4,6 +4,10 @@ import {
   CERTIFICATE_VIEW_PERMISSION,
   CERTIFICATES_PATH,
 } from '../certificates/types.ts';
+import {
+  OWN_PROMOTION_MANAGE_PERMISSION,
+  PERKS_VIEW_PERMISSIONS,
+} from '../customers/perk-access.ts';
 import { INVITE_LINK_PERMISSION } from '../customers/types.ts';
 import {
   ORDER_ALERTS_DEVICE_PERMISSION,
@@ -134,13 +138,10 @@ export const settingsGroups: readonly SettingsGroup[] = [
         id: 'exclusive-perks',
         labelKey: 'settings.hub.link.exclusive-perks',
         href: '/settings/exclusive-perks',
-        // Held by any seller role that sees or manages promotions; each card hides on its own key.
-        view: [
-          'promotions.promotion.view',
-          'promotions.promotion.manage',
-          'commission-payouts.earnings.view',
-        ],
-        manage: ['promotions.promotion.manage'],
+        // The discount and cashback cards need the promotions key, the commission card the earnings
+        // key; each card hides on its own key.
+        view: PERKS_VIEW_PERMISSIONS,
+        manage: [OWN_PROMOTION_MANAGE_PERMISSION],
       },
     ],
   },

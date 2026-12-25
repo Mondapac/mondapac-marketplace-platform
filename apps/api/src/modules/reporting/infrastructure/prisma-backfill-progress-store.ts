@@ -124,6 +124,16 @@ export class PrismaBackfillProgressStore implements BackfillProgressStore {
     return toProgress(started, [kind]);
   }
 
+  async finishedOf(
+    market: MarketContext,
+    kinds: readonly BackfillKind[],
+  ): Promise<readonly BackfillKind[]> {
+    const rows = await this.prisma.tx(market).reportingBackfillProgress.findMany({
+      where: { marketId: market.marketId, kind: { in: [...kinds] }, finishedAt: { not: null } },
+    });
+    return rows.map((row) => toProgress(row, kinds).kind);
+  }
+
   async advance<K extends BackfillKind>(
     market: MarketContext,
     from: BackfillProgress<K>,

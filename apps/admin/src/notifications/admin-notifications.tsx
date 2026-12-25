@@ -25,6 +25,7 @@ import {
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
   SLIDER_ALERT,
+  CAMPAIGN_BUDGET_ALERT,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
   PRODUCT_REVISION_SUBMITTED,
@@ -74,6 +75,7 @@ const LOOK: Readonly<
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
+  [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [PUSH_DELIVERY_FAILING]: {
     icon: 'alert-circle',
     tone: 'attention',
@@ -134,6 +136,13 @@ function hrefOf(notice: AdminNotice): string | null {
     UUID.test(notice.params.sliderId)
   ) {
     return `/content/sliders/${notice.params.sliderId}`;
+  }
+  if (
+    notice.kind === CAMPAIGN_BUDGET_ALERT &&
+    notice.params.campaignId !== undefined &&
+    UUID.test(notice.params.campaignId)
+  ) {
+    return `/campaigns/${notice.params.campaignId}`;
   }
   if (notice.kind === PUSH_DELIVERY_FAILING) {
     const { service } = notice.params;
@@ -268,6 +277,11 @@ export function AdminNotifications({
         return t.rich('kind.slider-alert', {
           strong,
           // ICU select keys take no dash.
+          alert: (notice.params.alert ?? 'other').replaceAll('-', '_'),
+        });
+      case CAMPAIGN_BUDGET_ALERT:
+        return t.rich('kind.campaign-budget-alert', {
+          strong,
           alert: (notice.params.alert ?? 'other').replaceAll('-', '_'),
         });
       case PUSH_DELIVERY_FAILING:

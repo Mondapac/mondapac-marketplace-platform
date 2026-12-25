@@ -31,6 +31,10 @@ describe('StepUpActionRegistry', () => {
       () => [{ ...action('pricing.price.change', true, false), audience: 'admin' as const }],
     ],
     [
+      'a seller action that binds a subject',
+      () => [{ ...action('pricing.price.change', true, true), subjectBound: true as const }],
+    ],
+    [
       'an unknown audience',
       () => [{ ...action('pricing.price.change', true, true), audience: 'customer' as never }],
     ],

@@ -56,9 +56,8 @@ export interface SeedCertificationTypesDependencies {
  * exists live (active or inactive) is skipped whatever its revisions, so an edit by an admin is
  * never undone. A seed code held by a proposed, rejected or withdrawn type is a fault
  * (`type.seed-code-not-live`, logged; the other types are still created): a new type never takes a
- * seed code (`type.code-reserved`), so only a hand-made row gets there. No
- * issuer is seeded (none is known; an issuer is `proposed` with no expert reference, design
- * 5.2, and needs real data). A concurrent run converges on the unique `(market, code)`.
+ * seed code (`type.code-reserved`), so only a hand-made row gets there. The
+ * starting issuers are `SeedCertificationIssuers`. A concurrent run converges on the unique `(market, code)`.
  */
 export class SeedCertificationTypes extends UseCase<
   Record<string, never>,

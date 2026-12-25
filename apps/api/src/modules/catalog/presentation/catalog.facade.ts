@@ -21,6 +21,8 @@ import type { PickedProductsSystemQuery } from '../application/use-cases/picked-
 import type { PublishedProductImagesQuery } from '../application/use-cases/published-product-images.use-case';
 import type { PendingProductRevisionsQuery } from '../application/use-cases/pending-product-revisions.use-case';
 import type { PublishedProductCardsQuery } from '../application/use-cases/published-product-cards.use-case';
+import type { ProductGroupsQuery } from '../application/use-cases/product-groups.use-case';
+import type { ProductGroupsSystemQuery } from '../application/use-cases/product-groups-system.use-case';
 import type { ProductsForLinkingQuery } from '../application/use-cases/products-for-linking.use-case';
 import type { OfferPostReviewRefer } from '../application/use-cases/offer-post-review-refer.use-case';
 import type { SellerProductOwnersQuery } from '../application/use-cases/seller-product-owners.use-case';
@@ -35,6 +37,7 @@ import type {
   OfferListingsMap,
   OfferPostReviewReferral,
   OfferSellUnitsMap,
+  ProductGroups,
   ProductLinkFacts,
   PublishedProductCard,
   PublishedImageRef,
@@ -70,6 +73,8 @@ export interface CatalogFacadeUseCases {
   readonly pendingProductRevisions: PendingProductRevisionsQuery;
   readonly sellerProductOwners: SellerProductOwnersQuery;
   readonly productsForLinking: ProductsForLinkingQuery;
+  readonly productGroups: ProductGroupsQuery;
+  readonly productGroupsSystem: ProductGroupsSystemQuery;
   readonly publishedProductCards: PublishedProductCardsQuery;
   readonly offerPostReviewRefer: OfferPostReviewRefer;
 }
@@ -287,6 +292,23 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     >
   > {
     return this.useCases.productsForLinking.execute(context, { productIds, sellerId });
+  }
+
+  productGroups(
+    context: CallContext,
+    productIds: readonly Id<'Product'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Product'>, ProductGroups>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge | CatalogUnavailable
+    >
+  > {
+    // Which of the pair; the gate still checks the rule.
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.productGroupsSystem
+        : this.useCases.productGroups;
+    return useCase.execute(context, { productIds });
   }
 
   publishedProductCards(

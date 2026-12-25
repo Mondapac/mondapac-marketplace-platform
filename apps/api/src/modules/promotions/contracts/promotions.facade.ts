@@ -133,7 +133,7 @@ export interface QuoteResult extends CalculationOutput {
  *
  * `not-usable` is one identical answer for every code this buyer cannot use and may not learn
  * about: one that does not exist, a customer group's code for somebody outside the group, another
- * person's code, a single-use code (used or not), a paused one or one that has not started. The
+ * person's code, a generated code (used or not), a paused one or one that has not started. The
  * other reasons are given only for a public code, or for one that is this buyer's own.
  */
 export const CODE_REFUSAL_REASONS = [
@@ -243,7 +243,7 @@ export interface PromotionsFacade {
    * The checkout saga's redemption (package T2, rule `system`): after ordering stored the order
    * with the discounts of a {@link quote}, this reserves them in one unit under row locks (usage
    * counters, budgets, the per-customer and flash-sale limits, the first-order month budget, a
-   * single-use code), or answers `promotions.quote-changed` with the fresh quote and reserves
+   * generated code), or answers `promotions.quote-changed` with the fresh quote and reserves
    * nothing. Idempotent per order. `ordering.order-paid.v1` confirms the reservation and
    * `ordering.order-cancelled.v1` releases it. In-process.
    */

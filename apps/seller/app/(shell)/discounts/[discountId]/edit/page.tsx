@@ -2,7 +2,12 @@ import { EmptyState, LinkButton } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { DiscountFormPage } from '../../../../../src/discounts/form/discount-form-page.tsx';
 import { canEdit, formOf, zoneOf } from '../../../../../src/discounts/form/discount-form.ts';
-import { DISCOUNTS_MANAGE, OFFERS_VIEW, discountHref } from '../../../../../src/discounts/types.ts';
+import {
+  DISCOUNTS_MANAGE,
+  OFFERS_VIEW,
+  discountHref,
+  isForGroups,
+} from '../../../../../src/discounts/types.ts';
 import { catalogGate } from '../../../../../src/server/catalog-page.ts';
 import { discountsPage } from '../../../../../src/server/discounts-page.tsx';
 
@@ -24,13 +29,14 @@ export default async function EditDiscountPage({
     gate,
     ({ session, options, discount, marketId }) => {
       if (discount === null) return null;
-      if (!canEdit({ type: discount.type, status: discount.displayStatus })) {
+      const forGroups = isForGroups(discount);
+      if (forGroups || !canEdit({ type: discount.type, status: discount.displayStatus })) {
         return (
           <EmptyState
             size="page"
             icon="tag"
             title={t('form.cannot-edit')}
-            body={t('form.cannot-edit-body')}
+            body={t(forGroups ? 'detail.groups' : 'form.cannot-edit-body')}
             action={<LinkButton href={discountHref(discount.id)}>{t('form.back-one')}</LinkButton>}
           />
         );

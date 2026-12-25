@@ -5,7 +5,7 @@ import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
 import { adminAccountId } from '../caller';
 import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
-import { parseQuoteRequest, parseSimulatedCustomer } from '../quote-input';
+import { parseInsideProducts, parseQuoteRequest, parseSimulatedCustomer } from '../quote-input';
 import { quoteDraft, type PreviewResult } from '../draft-preview-flow';
 import { quote } from '../quote-flow';
 
@@ -46,11 +46,14 @@ export class PreviewQuote extends UseCase<unknown, PreviewResult, PromotionsFail
     const customer = parseSimulatedCustomer(raw.customer);
     if (!customer.ok) return err({ code: 'validation.failed', fields: customer.error });
     if (raw.promotion !== undefined && raw.promotion !== null) {
+      const inside = parseInsideProducts(raw.insideProductIds);
+      if (!inside.ok) return err({ code: 'validation.failed', fields: inside.error });
       return quoteDraft(this.deps, context, {
         request: request.value,
         customer: customer.value,
         promotion: raw.promotion,
         promotionId: raw.promotionId,
+        insideProductIds: inside.value,
       });
     }
     const priced = await quote(this.deps, context, request.value, true, customer.value);

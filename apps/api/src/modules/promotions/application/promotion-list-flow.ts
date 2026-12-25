@@ -190,24 +190,33 @@ export function readSearchText(query: Query, fields: FieldIssue[]): string | nul
   return null;
 }
 
+/** A filter with several values, comma-separated: each from the closed list, each once. */
+export function someOf<T extends string>(
+  query: Query,
+  key: string,
+  allowed: readonly T[],
+  fields: FieldIssue[],
+): readonly T[] {
+  const found = new Set<T>();
+  if (absent(query[key])) return [];
+  for (const part of String(query[key]).split(',')) {
+    const value = allowed.find((candidate) => candidate === part);
+    if (value === undefined) {
+      fields.push({ path: key, code: 'value' });
+      break;
+    }
+    found.add(value);
+  }
+  return [...found];
+}
+
 /** The type filter: names from `allowed`, comma-separated, each once. */
 export function readTypes(
   query: Query,
   allowed: readonly CreatableType[],
   fields: FieldIssue[],
 ): readonly CreatableType[] {
-  const types = new Set<CreatableType>();
-  if (!absent(query['type'])) {
-    for (const part of String(query['type']).split(',')) {
-      const type = allowed.find((candidate) => candidate === part);
-      if (type === undefined) {
-        fields.push({ path: 'type', code: 'value' });
-        break;
-      }
-      types.add(type);
-    }
-  }
-  return [...types];
+  return someOf(query, 'type', allowed, fields);
 }
 
 /** The tab, search and filters the list, its counts, its file and its saved filters all share. */
@@ -256,6 +265,8 @@ export interface PromotionListRow {
   readonly endsAt: Temporal.Instant | null;
   readonly usesCount: number;
   readonly createdAt: Temporal.Instant;
+  /** The entry of the review queue that waits for a decision; a manager's fact, else null. */
+  readonly openReviewId: Id<'PromotionReview'> | null;
   /** Null for a caller without `promotions.promotion.manage`. */
   readonly money: PromotionListMoney | null;
 }
@@ -324,6 +335,7 @@ type UnnamedRow = Omit<PromotionListRow, 'seller'> & { readonly sellerId: Id<'Se
 function rowOf(
   record: PromotionRecord,
   usage: UsageRecord | undefined,
+  openReviewId: Id<'PromotionReview'> | null,
   manager: boolean,
   now: Temporal.Instant,
 ): UnnamedRow {
@@ -342,6 +354,7 @@ function rowOf(
     endsAt: record.endsAt,
     usesCount: usage?.usesCount ?? 0,
     createdAt: record.createdAt,
+    openReviewId,
     money: manager
       ? {
           funding: record.funding,
@@ -371,7 +384,15 @@ async function rowsOf(
       records.map((record) => record.id),
     ),
   );
-  return records.map((record) => rowOf(record, usage.get(record.id), manager, now));
+  const open = manager
+    ? await deps.reviews.openOf(
+        context.market,
+        records.map((record) => record.id),
+      )
+    : null;
+  return records.map((record) =>
+    rowOf(record, usage.get(record.id), open?.get(record.id) ?? null, manager, now),
+  );
 }
 
 /** The rows with their sellers' store names; a name that cannot be read is null, never a refusal. */

@@ -5,6 +5,7 @@ import {
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../contracts/permissions';
 import { ListAdminPromotions } from '../use-cases/list-admin-promotions.use-case';
+import { ListReviewQueue } from '../use-cases/list-review-queue.use-case';
 import { ListOwnPromotionPage } from '../use-cases/list-own-promotion-page.use-case';
 import { PROMOTIONS_LISTS } from './list-definitions';
 
@@ -12,7 +13,7 @@ import { PROMOTIONS_LISTS } from './list-definitions';
 // reader and guarded by the key of the list.
 
 const LIST = PROMOTIONS_LISTS[0]!;
-const OWN = PROMOTIONS_LISTS[1]!;
+const OWN = PROMOTIONS_LISTS[2]!;
 const SAVED = { v: 1, view: 'all', sort: 'created', direction: 'desc' };
 
 describe('the saved filters of the Promotions list', () => {
@@ -56,6 +57,46 @@ describe('the saved filters of the Promotions list', () => {
     [{ ...SAVED, filters: { page: '2' } }, 'payload.filters.page'],
   ])('refuse %j', (payload, path) => {
     expect(LIST.parsePayload(payload)).toMatchObject({ ok: false, error: { fields: [{ path }] } });
+  });
+});
+
+describe('the saved filters of the review queue', () => {
+  const QUEUE = PROMOTIONS_LISTS[1]!;
+  const saved = { v: 1, view: 'open', sort: 'opened', direction: 'asc' };
+
+  it('are guarded and shared by the key of the queue, and in the audit words', () => {
+    expect(QUEUE).toMatchObject({
+      listKey: 'admin.promotions.reviews',
+      population: 'admin',
+      viewKey: PROMOTIONS_PROMOTION_MANAGE.key,
+      shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+    });
+    expect(ListReviewQueue.access.rule).toEqual({ kind: 'permissions', allOf: [QUEUE.viewKey] });
+    expect(LISTS_AUDIT_LIST_KEYS as readonly string[]).toContain(QUEUE.listKey);
+  });
+
+  it('keep a document the queue accepts and refuse any other', () => {
+    const filled = {
+      ...saved,
+      q: 'sale',
+      filters: {
+        reason: 'NEW_SELLER,HIGH_DISCOUNT',
+        type: 'SELLER_SALE',
+        seller: '01990000-0000-7000-8000-000000000001',
+      },
+    };
+    expect(QUEUE.parsePayload(filled)).toEqual({ ok: true, value: filled });
+    for (const [payload, path] of [
+      [{ ...saved, view: 'soon' }, 'payload.view'],
+      [{ ...saved, sort: 'name' }, 'payload.sort'],
+      [{ ...saved, filters: { reason: 'X' } }, 'payload.filters.reason'],
+      [{ ...saved, filters: { seller: 'x' } }, 'payload.filters.seller'],
+    ] as const) {
+      expect(QUEUE.parsePayload(payload)).toMatchObject({
+        ok: false,
+        error: { fields: [{ path }] },
+      });
+    }
   });
 });
 

@@ -5,12 +5,14 @@ import {
   CampaignCreated,
   CampaignDeleted,
   CampaignEdited,
+  CampaignEnded,
   CampaignPromotionsChanged,
   CampaignScheduled,
   CampaignUnscheduled,
   auditStatusOf,
   auditTermsOf,
 } from '../domain/audit';
+import { NOTHING_SPENT } from '../domain/budget';
 import {
   MAX_CAMPAIGN_PROMOTIONS,
   budgetGrows,
@@ -67,6 +69,7 @@ export async function createCampaign(
     id: deps.ids.next<'Campaign'>(),
     status: 'DRAFT',
     currency: settings.currency,
+    spend: NOTHING_SPENT,
     version: 1,
     createdByAccountId: accountId,
     createdAt: now,
@@ -107,13 +110,16 @@ export async function editCampaign(
   const { settings } = open.value;
   const target = targetOf(input);
   if (!target.ok) return target;
-  const terms = parseCampaignTerms(input.terms, occasionKeys(settings));
-  if (!terms.ok) return invalid(terms.error);
   const now = deps.clock.now();
   return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
     const found = await atVersion(deps, context, target.value.id, target.value.version);
     if (!found.ok) return found;
     const before = found.value;
+    // The occasion it already has stays allowed, also once its template left Market config.
+    const keys = occasionKeys(settings);
+    if (before.occasion !== null) keys.push(before.occasion.key);
+    const terms = parseCampaignTerms(input.terms, keys);
+    if (!terms.ok) return invalid(terms.error);
     if (campaignStateOf(before, now) === 'ENDED') return err({ code: 'marketing.invalid-state' });
     const locked = lockedFieldIssues(before, terms.value, now);
     if (locked.length > 0) return invalid(locked);
@@ -208,6 +214,40 @@ export const unscheduleCampaign = (
   input: VersionedInput,
 ) => moveCampaign(deps, context, input, 'DRAFT');
 
+/** Ends a running campaign now, for example when it went wrong. Its promotions go on. */
+export async function endCampaign(
+  deps: MarketingDependencies,
+  context: CallContext,
+  input: VersionedInput,
+): Promise<Result<CampaignRecord, MarketingFailure>> {
+  const open = opened(deps, context);
+  if (!open.ok) return open;
+  const target = targetOf(input);
+  if (!target.ok) return target;
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<CampaignRecord, MarketingFailure>(context.market, async () => {
+    const found = await atVersion(deps, context, target.value.id, target.value.version);
+    if (!found.ok) return found;
+    const before = found.value;
+    // At its very first instant it has no length yet, so it cannot end either.
+    if (campaignStateOf(before, now) !== 'RUNNING' || before.startsAt.equals(now)) {
+      return err({ code: 'marketing.invalid-state' });
+    }
+    const after = { ...before, endsAt: now, version: before.version + 1, updatedAt: now };
+    if (!(await deps.campaigns.update(context.market, after))) {
+      return err({ code: 'marketing.changed' });
+    }
+    await deps.audit.record(
+      context,
+      CampaignEnded.entry(after.id, {
+        before: { endsAt: before.endsAt },
+        after: { endsAt: after.endsAt },
+      }),
+    );
+    return ok(after);
+  });
+}
+
 /** Only a draft is deleted; its promotions stay as they are and are free for another campaign. */
 export async function deleteCampaign(
   deps: MarketingDependencies,
@@ -285,7 +325,8 @@ export async function setCampaignPromotions(
       if (campaignStateOf(found.value, now) === 'ENDED') {
         return err({ code: 'marketing.invalid-state' });
       }
-      return ok(await deps.campaigns.promotionIdsOf(context.market, id));
+      const links = await deps.campaigns.linksOf(context.market, id);
+      return ok(links.map((link) => link.promotionId));
     },
     { readOnly: true },
   );

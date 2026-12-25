@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { uuidV7 } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
+import { statementsOf } from './migration-support';
 import { migrationDatabaseUrl, REPO_ROOT } from './test-database';
 
 // Migration 20261206001000_language_bare_codes (language module phase 1, ADR-0057 decisions 3
@@ -16,44 +17,6 @@ const MIGRATION = '20261206001000_language_bare_codes';
 let sequence = 0;
 const uuid7 = (): string =>
   uuidV7(Date.now() + sequence++, crypto.getRandomValues(new Uint8Array(10)));
-
-/**
- * The statements of a migration file. One query with several statements runs in an implicit
- * transaction, which `CREATE INDEX CONCURRENTLY` refuses; Prisma sends them one by one. Splits at
- * semicolons outside quotes, comments and dollar-quoted bodies.
- */
-function statementsOf(sql: string): string[] {
-  const out: string[] = [];
-  let start = 0;
-  let i = 0;
-  while (i < sql.length) {
-    const c = sql[i]!;
-    if (c === '-' && sql[i + 1] === '-') {
-      const end = sql.indexOf('\n', i);
-      i = end === -1 ? sql.length : end;
-    } else if (c === '/' && sql[i + 1] === '*') {
-      const end = sql.indexOf('*/', i + 2);
-      i = end === -1 ? sql.length : end + 2;
-    } else if (c === "'" || c === '"') {
-      let j = i + 1;
-      while (j < sql.length && sql[j] !== c) j += 1;
-      i = j + 1;
-    } else if (c === '$') {
-      const tag = /^\$[A-Za-z_0-9]*\$/.exec(sql.slice(i))?.[0];
-      if (tag === undefined) i += 1;
-      else {
-        const end = sql.indexOf(tag, i + tag.length);
-        i = end === -1 ? sql.length : end + tag.length;
-      }
-    } else if (c === ';') {
-      out.push(sql.slice(start, i + 1));
-      start = i + 1;
-      i += 1;
-    } else i += 1;
-  }
-  out.push(sql.slice(start));
-  return out.filter((statement) => statement.replace(/--.*$/gm, '').trim() !== '');
-}
 
 describe('language bare codes migration (database integration)', () => {
   const name = `langmig_${randomUUID().replaceAll('-', '').slice(0, 12)}`;

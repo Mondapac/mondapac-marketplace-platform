@@ -2,13 +2,14 @@ import type { PreviewResult } from '../application/use-cases/preview-quote.use-c
 import type { PromotionFormOptions } from '../application/use-cases/view-promotion-form-options.use-case';
 import type { FreeShippingModeView } from '../application/use-cases/view-free-shipping-mode.use-case';
 import type { UpcomingCashbackView } from '../application/use-cases/view-my-upcoming-cashback.use-case';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { CalculationOutput } from '../domain/calculation/types';
 import type { CreditPage } from '../application/use-cases/list-promotion-credits.use-case';
 import type { UsagePage } from '../application/use-cases/list-customer-promotion-usages.use-case';
 import { REDEMPTION_STATUSES, RELEASE_REASONS } from '../domain/redemption';
 import type { AppliedReferral } from '../application/use-cases/apply-referral-code.use-case';
 import type { MyReferralView } from '../application/use-cases/view-my-referral.use-case';
+import { REJECTION_NOTE_MAX, REJECTION_REASONS } from '../domain/review-rejection';
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
 import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
 import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES } from '../domain/promotion';
@@ -109,6 +110,19 @@ class PromotionCommonBody {
   @ApiProperty({ nullable: true, type: Number }) maxTotalUses!: number | null;
   @ApiProperty({ nullable: true, type: Number }) maxUsesPerCustomer!: number | null;
   @ApiProperty({ type: [String], description: 'Empty is any product.' }) productIds!: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'Categories, each with every category below it. A promotion names one kind of goods: ' +
+      'products, categories, brands or collections.',
+  })
+  categoryIds!: string[];
+  @ApiProperty({ type: [String], description: 'Brands.' }) brandIds!: string[];
+  @ApiProperty({
+    type: [String],
+    description: 'Showcases with hand-picked products: their published list.',
+  })
+  collectionIds!: string[];
   @ApiProperty({ type: [String], description: 'Empty is any seller.' }) sellerIds!: string[];
   @ApiProperty({ type: [String], description: 'Empty is any delivery zone.' }) zones!: string[];
   @ApiProperty({ type: [TierBody], description: 'TIERED_CART only, lowest threshold first.' })
@@ -137,7 +151,9 @@ class PromotionCommonBody {
   @ApiProperty({
     nullable: true,
     type: SegmentBody,
-    description: 'CUSTOMER_GROUP: the segment; a DELIVERY_ZONE segment uses `zones`.',
+    description:
+      'CUSTOMER_GROUP: the segment; a DELIVERY_ZONE segment uses `zones`. CART_CODE and ' +
+      'BATCH_CODE: a MANUAL_GROUP whose members alone may use the code, or null for everybody.',
   })
   segment!: SegmentBody | null;
   @ApiProperty({
@@ -193,6 +209,12 @@ export class OwnPromotionBody extends PromotionCommonBody {
   @ApiProperty({ nullable: true, type: String }) budgetMinor!: string | null;
   @ApiProperty() usesCount!: number;
   @ApiProperty({ type: String }) spentMinor!: string;
+  @ApiProperty({
+    nullable: true,
+    type: () => ReviewRejectionBody,
+    description: 'Why Mondapac rejected it, with the note to the seller; null when it was not.',
+  })
+  rejection!: ReviewRejectionBody | null;
 }
 
 export class PromotionRowBody extends PromotionBody {
@@ -218,6 +240,19 @@ export class PromotionDetailBody extends PromotionRowBody {
     description: "Null: the platform's own.",
   })
   seller!: PromotionOwnerBody | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'The entry of the review queue that waits for a decision on it.',
+  })
+  openReviewId!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: () => ReviewRejectionBody,
+    description: 'Why an admin rejected it; null when it was not.',
+  })
+  rejection!: ReviewRejectionBody | null;
 }
 
 export class PromotionUsageRowBody extends PromotionUsageBody {
@@ -359,6 +394,21 @@ export class PromotionRequest {
   budgetMinor?: string;
   @ApiProperty({ required: false }) minSpendMinor?: string;
   @ApiProperty({ required: false, type: [String] }) productIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description:
+      'Categories, each with every category below it. A promotion names one kind of goods: ' +
+      'products, categories, brands or collections.',
+  })
+  categoryIds?: string[];
+  @ApiProperty({ required: false, type: [String], description: 'Brands.' }) brandIds?: string[];
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description: 'Showcases with hand-picked products (admin; not for a co-funded campaign).',
+  })
+  collectionIds?: string[];
   @ApiProperty({ required: false, type: [String] }) sellerIds?: string[];
   @ApiProperty({ required: false, type: [String] }) zones?: string[];
 }
@@ -374,12 +424,27 @@ export class PromotionEditRequest extends PromotionRequest {
 export class GenerateBatchCodesRequest {
   @ApiProperty({ description: "How many codes to make; at most the Market's `maxPerBatch`." })
   count!: number;
+  @ApiProperty({
+    required: false,
+    default: 1,
+    maximum: 1000,
+    description: 'How many orders may use each code.',
+  })
+  maxUses?: number;
+  @ApiProperty({
+    required: false,
+    default: 1,
+    description: 'How many of them one account may place; at most `maxUses`.',
+  })
+  maxUsesPerAccount?: number;
 }
 
 export class BatchCodeSummaryBody {
   @ApiProperty({ format: 'uuid' }) promotionId!: string;
   @ApiProperty() total!: number;
-  @ApiProperty() used!: number;
+  @ApiProperty({ description: 'Codes that at least one order holds.' }) used!: number;
+  @ApiProperty({ description: 'The uses that hold, over all the codes.' }) uses!: number;
+  @ApiProperty({ description: 'The most uses all the codes together allow.' }) maxUses!: number;
   @ApiProperty({ description: 'The most codes the Market lets one promotion hold.' })
   maxPerPromotion!: number;
   @ApiProperty({ description: 'The most codes one call makes; 0 where the Market makes none.' })
@@ -393,6 +458,11 @@ export class BudgetRequest {
 
 export class OptInRequest {
   @ApiProperty() optIn!: boolean;
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'The `updatedAt` of the campaign the seller read; required when joining.',
+  })
+  expectedUpdatedAt?: string;
 }
 
 export class SellerCampaignBody {
@@ -413,16 +483,35 @@ export class SellerCampaignBody {
   @ApiProperty({ nullable: true, type: Number, description: 'PERCENT: basis points of the price.' })
   platformPaysBps!: number | null;
   @ApiProperty({ nullable: true, type: String }) minSpendMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String }) capMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String }) maxPerOrderMinor!: string | null;
+  @ApiProperty() combinable!: boolean;
   @ApiProperty() currency!: string;
+  @ApiProperty({ format: 'date-time', description: 'The version of the terms; see the opt-in.' })
+  updatedAt!: string;
   @ApiProperty() optedIn!: boolean;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) optedInAt!: string | null;
   @ApiProperty({
+    format: 'date-time',
+    nullable: true,
+    type: String,
+    description: 'When the seller left, or was taken out because the terms changed.',
+  })
+  leftAt!: string | null;
+  @ApiProperty({
     type: Object,
     description:
-      '`{ scope: "ALL" | "LISTED", count }`: ALL has no count; LISTED counts the campaign products ' +
-      'the seller sells (null when unknown).',
+      '`{ scope: "ALL" | "LISTED" | "CATEGORIES" | "BRANDS", count, productIds, groupIds }`: LISTED ' +
+      'counts the campaign products the seller sells (null when unknown) and names at most 100 of ' +
+      "them; CATEGORIES and BRANDS name them in `groupIds` (the seller's products there, now and " +
+      'later).',
   })
-  eligible!: { scope: 'ALL' | 'LISTED'; count: number | null };
+  eligible!: {
+    scope: 'ALL' | 'LISTED' | 'CATEGORIES' | 'BRANDS';
+    count: number | null;
+    productIds: readonly string[];
+    groupIds: readonly string[];
+  };
 }
 
 export class SellerCampaignsBody {
@@ -466,6 +555,11 @@ export class SellerPayoutPreviewBody {
   })
   sellerReceivesMinor!: string;
   @ApiProperty({
+    type: String,
+    description: '`sellerReceivesMinor` of the same sale at the full price, without the discount.',
+  })
+  sellerReceivesWithoutMinor!: string;
+  @ApiProperty({
     nullable: true,
     type: Object,
     description: '`{ eligible }` when an Offer was asked about, else null.',
@@ -478,6 +572,12 @@ export class OptInBody {
   @ApiProperty() optedIn!: boolean;
 }
 
+export class ReviewRejectionBody {
+  @ApiProperty({ enum: [...REJECTION_REASONS] }) reason!: string;
+  @ApiProperty({ nullable: true, type: String, description: "The admin's words to the seller." })
+  note!: string | null;
+}
+
 export class ReviewDecisionRequest {
   @ApiProperty({ enum: ['APPROVE', 'REJECT'] }) decision!: string;
   @ApiProperty({
@@ -486,6 +586,18 @@ export class ReviewDecisionRequest {
       'The `updatedAt` of the promotion in the queue item the admin looked at. A promotion changed since answers promotions.invalid-state (409).',
   })
   promotionVersion!: string;
+  @ApiProperty({
+    required: false,
+    enum: [...REJECTION_REASONS],
+    description: 'Required with REJECT, refused with APPROVE.',
+  })
+  rejectionReason?: string;
+  @ApiProperty({
+    required: false,
+    maxLength: REJECTION_NOTE_MAX,
+    description: 'A note the seller reads; only with REJECT, and required with OTHER.',
+  })
+  rejectionNote?: string;
 }
 
 export class ReviewEntryBody {
@@ -496,6 +608,12 @@ export class ReviewEntryBody {
   @ApiProperty({ enum: ['OPEN', 'APPROVED', 'REJECTED'] }) status!: string;
   @ApiProperty({ format: 'date-time' }) openedAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) decidedAt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: ReviewRejectionBody,
+    description: 'Null unless it was rejected with a reason.',
+  })
+  rejection!: ReviewRejectionBody | null;
 }
 
 export class ReviewItemBody {
@@ -639,6 +757,14 @@ export class QuoteRequestBody {
   promotion?: PromotionRequest;
   @ApiProperty({
     required: false,
+    type: [String],
+    description:
+      "Products of the cart that count as goods of the unsaved promotion's categories, brands or " +
+      'collections; read only with `promotion`.',
+  })
+  insideProductIds?: string[];
+  @ApiProperty({
+    required: false,
     format: 'uuid',
     description: 'With `promotion`: the saved promotion it replaces (what it spent still counts).',
   })
@@ -712,6 +838,9 @@ function common(view: Common) {
     maxTotalUses: view.maxTotalUses,
     maxUsesPerCustomer: view.maxUsesPerCustomer,
     productIds: [...view.productIds],
+    categoryIds: [...view.categoryIds],
+    brandIds: [...view.brandIds],
+    collectionIds: [...view.collectionIds],
     sellerIds: [...view.sellerIds],
     zones: [...view.zones],
     tiers: view.tiers.map((tier) => ({
@@ -771,6 +900,8 @@ export const promotionDetailBody = (view: PromotionDetailView): PromotionDetailB
   ...promotionBody(view),
   displayStatus: view.displayStatus,
   seller: view.seller,
+  openReviewId: view.openReviewId,
+  rejection: view.rejection,
 });
 
 export const ownBody = (view: OwnPromotionView): OwnPromotionBody => ({
@@ -781,6 +912,7 @@ export const ownBody = (view: OwnPromotionView): OwnPromotionBody => ({
   budgetMinor: minorOrNull(view.budgetMinor),
   usesCount: view.usesCount,
   spentMinor: minor(view.spentMinor),
+  rejection: view.rejection,
 });
 
 export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody => ({
@@ -795,10 +927,15 @@ export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody
   sellerPaysBps: view.sellerPaysBps,
   platformPaysBps: view.platformPaysBps,
   minSpendMinor: minorOrNull(view.minSpendMinor),
+  capMinor: minorOrNull(view.capMinor),
+  maxPerOrderMinor: minorOrNull(view.maxPerOrderMinor),
+  combinable: view.combinable,
   currency: view.currency,
+  updatedAt: iso(view.updatedAt),
   optedIn: view.optedIn,
   optedInAt: isoOrNull(view.optedInAt),
-  eligible: { scope: view.eligible.scope, count: view.eligible.count },
+  leftAt: isoOrNull(view.leftAt),
+  eligible: { ...view.eligible },
 });
 
 export const sellerPayoutPreviewBody = (
@@ -815,6 +952,7 @@ export const sellerPayoutPreviewBody = (
   commissionMinor: minor(view.commission),
   sellerGetsMinor: minor(view.sellerGets),
   sellerReceivesMinor: minor(view.sellerReceives),
+  sellerReceivesWithoutMinor: minor(view.sellerReceivesWithout),
   taxRateBps: view.taxRateBps,
   taxRateEstimated: view.taxRateEstimated,
   wasPrice: view.wasPrice === null ? null : { eligible: view.wasPrice.eligible },
@@ -834,6 +972,7 @@ export const reviewItemBody = (item: ReviewItem): ReviewItemBody => ({
     status: item.review.status,
     openedAt: iso(item.review.openedAt),
     decidedAt: isoOrNull(item.review.decidedAt),
+    rejection: item.review.rejection,
   },
   promotion: promotionBody(item.promotion),
 });
@@ -1062,7 +1201,7 @@ export class CustomerUsageBody {
   @ApiProperty({ description: 'The discount, minor units, digits only.' }) amountMinor!: string;
   @ApiProperty({ nullable: true, type: String, description: 'ISO 4217.' }) currency!: string | null;
   @ApiProperty({
-    description: 'True when the order redeemed a single-use code (the code itself is not kept).',
+    description: 'True when the order redeemed a generated code (the code itself is not kept).',
   })
   usedCode!: boolean;
   @ApiProperty({
@@ -1165,7 +1304,9 @@ export class ActivityChangeBody {
 export class ActivityItemBody {
   @ApiProperty({ format: 'uuid', description: 'Also the cursor of the next page.' }) id!: string;
   @ApiProperty({ format: 'date-time' }) at!: string;
-  @ApiProperty({ enum: ['created', 'edited', 'paused', 'resumed', 'budget-changed'] })
+  @ApiProperty({
+    enum: ['created', 'edited', 'paused', 'stopped-for-budget', 'resumed', 'budget-changed'],
+  })
   kind!: string;
   @ApiProperty({ nullable: true, type: String }) byDisplayName!: string | null;
   @ApiProperty({ enum: ['member', 'platform', 'system'] }) byKind!: string;

@@ -44,6 +44,7 @@ const views = [
   ['page', 'page', 'Usage', async () => undefined, true],
   ['page-bundle', 'bundle', 'Raw honey 500 g', async () => undefined, true],
   ['page-waiting', 'waiting', 'Usage', async () => undefined, true],
+  ['page-rejected', 'rejected', 'Usage', async () => undefined, true],
   ['new-dialog', 'list', 'Honey sale', newDialog, false],
   ['form-code', 'form&type=CART_CODE', 'You receive', filled, true],
   ['form-errors', 'form&type=CART_CODE', 'You receive', create, true],
