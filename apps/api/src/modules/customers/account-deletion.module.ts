@@ -8,6 +8,11 @@ import {
   type MembershipsPrivacyFacade,
 } from '../memberships';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
+import {
+  PROMOTIONS_PRIVACY_FACADE,
+  PromotionsModule,
+  type PromotionsPrivacyFacade,
+} from '../promotions';
 import { REVIEWS_FACADE, ReviewsModule, type ReviewsFacade } from '../reviews';
 import { WALLET_FACADE, WalletModule, type WalletFacade } from '../wallet';
 import { ACCOUNT_DELETION_PEERS } from './application/ports/account-deletion-peers';
@@ -23,8 +28,8 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
  * Binds the buyer deletion flow (customers package 5b) to the modules it asks. It is a module of
  * its own because `ordering` imports `customers`: `CustomersModule` provides the use cases, the
  * routes and the job with peers that refuse (fail closed) until this module binds the real
- * `ordering`, `wallet`, `identity`, `engagement`, `reviews` and catalog's and memberships' privacy
- * facades at start, and this module (which imports all seven) is registered beside them in
+ * `ordering`, `wallet`, `identity`, `engagement`, `reviews` and the privacy facades of catalog,
+ * memberships and promotions at start, and this module (which imports them all) is registered beside them in
  * `modules/index.ts`. It is not exported from the customers entry point, so no file cycle forms.
  */
 @Module({
@@ -37,6 +42,7 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
     ReviewsModule,
     CatalogModule,
     MembershipsModule,
+    PromotionsModule,
   ],
   providers: [
     // A requested deletion cancels a pending sign-in email change in identity (Hassan R6, L2).
@@ -58,6 +64,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
     @Inject(REVIEWS_FACADE) private readonly reviews: ReviewsFacade,
     @Inject(CATALOG_PRIVACY_FACADE) private readonly catalog: CatalogPrivacyFacade,
     @Inject(MEMBERSHIPS_PRIVACY_FACADE) private readonly memberships: MembershipsPrivacyFacade,
+    @Inject(PROMOTIONS_PRIVACY_FACADE) private readonly promotions: PromotionsPrivacyFacade,
   ) {}
 
   onModuleInit(): void {
@@ -71,6 +78,7 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
       reviews: this.reviews,
       catalog: this.catalog,
       memberships: this.memberships,
+      promotions: this.promotions,
     });
   }
 }

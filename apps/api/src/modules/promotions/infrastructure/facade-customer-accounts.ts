@@ -1,0 +1,20 @@
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { IdentityFacade } from '../../identity';
+import type { CustomerAccounts } from '../application/ports/customer-accounts';
+
+/** {@link CustomerAccounts} on the identity facade. */
+export class FacadeCustomerAccounts implements CustomerAccounts {
+  constructor(private readonly identity: IdentityFacade) {}
+
+  async isActiveCustomer(context: CallContext, accountId: Id<'Account'>) {
+    const found = await this.identity.customerAccountOf(context, accountId);
+    if (!found.ok) return 'unknown';
+    return found.value === null ? 'not-found' : 'active';
+  }
+
+  async isOwnAccount(context: CallContext, accountId: Id<'Account'>) {
+    const own = await this.identity.customerAccountIsOwn(context, accountId);
+    if (!own.ok) return 'unknown';
+    return own.value ? 'own' : 'other';
+  }
+}

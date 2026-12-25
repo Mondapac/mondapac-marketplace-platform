@@ -48,6 +48,7 @@ const ALLOWED = [
   'rating',
   'free',
   'offers',
+  'open',
   'sort',
   'page',
   'pageSize',
@@ -99,6 +100,7 @@ function requestOf(
     rating: text('rating'),
     free: text('free'),
     offers: text('offers'),
+    open: text('open'),
     sort: text('sort'),
     page: whole('page'),
     pageSize: whole('pageSize'),
@@ -156,7 +158,8 @@ export class StoreDirectoryController {
       'certification type held now (`cert`, all), delivery method (`delivery`, any), minimum-order ' +
       'bucket (`min`, any), new stores (`new=1`, first approved in the last 60 days), buyer ' +
       'rating (`rating=4`, only while ratings are on), free delivery over an amount (`free=1`) and ' +
-      'something on offer now (`offers=1`). Comma lists, at most 20 values. Every option ' +
+      'something on offer now (`offers=1`) and stores open now (`open=1`; without effect while ' +
+      '`facets.openNow` is null). Comma lists, at most 20 values. Every option ' +
       "of every group is counted under the other groups' filters. `q` (2 to 100 characters) keeps " +
       'the stores whose name matches and narrows every count. `sort` `recommended` (default: ' +
       'the buyer rating and popularity in coarse steps, and a small lift for new stores), ' +
@@ -181,6 +184,7 @@ export class StoreDirectoryController {
   @ApiQuery({ name: 'rating', required: false, enum: ['4'] })
   @ApiQuery({ name: 'free', required: false, enum: ['1'] })
   @ApiQuery({ name: 'offers', required: false, enum: ['1'] })
+  @ApiQuery({ name: 'open', required: false, enum: ['1'] })
   @ApiQuery({
     name: 'sort',
     required: false,

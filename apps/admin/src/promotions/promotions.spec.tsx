@@ -340,6 +340,7 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   tiers: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
@@ -491,10 +492,17 @@ describe('the page of one promotion', () => {
 
   it('counts single-use codes, and pages the credits of a referral', async () => {
     call.mockResolvedValue(
-      ok({ total: 500, used: 120, maxPerPromotion: 10000, maxPerBatch: 1000 }),
+      ok({
+        total: 500,
+        used: 120,
+        uses: 130,
+        maxUses: 1000,
+        maxPerPromotion: 10000,
+        maxPerBatch: 1000,
+      }),
     );
     page(detail({ type: 'BATCH_CODE' }), 'codes');
-    expect(await screen.findByText('380')).toBeTruthy();
+    expect(await screen.findByText('870')).toBeTruthy();
     cleanup();
     const credit = (n: string, patch: object = {}) => ({
       id: id(n),

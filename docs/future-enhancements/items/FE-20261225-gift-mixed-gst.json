@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-gift-mixed-gst",
+  "area": "seller",
+  "title": "Ask the tax adviser about gifts that mix GST-free and taxable goods",
+  "desc": "The gift's value is spread over the goods and the gift, and GST is taken per line on what the buyer pays. For GST-free goods with a taxable gift, and the reverse, this moves money between the two rates. The tax adviser must confirm it or give another split.",
+  "src": "marketing plan PR 2.3",
+  "date": "2026-12-25",
+  "trig": "before promotions.giftWithPurchase is switched on in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

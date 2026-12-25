@@ -2,9 +2,11 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { kindOfKey } from '../redemption';
 import { distribute, floorShare } from './allocation';
+import { giftOf, giftSellerOf, type GiftResult } from './gift';
 import { LAYERS } from './types';
 import type {
   Allocation,
+  AppliedGift,
   AppliedPromotion,
   CalculationError,
   CalculationInput,
@@ -56,6 +58,13 @@ import type {
 //   the smaller line id), only by lines the offer wins.
 // - A tiered cart discount takes the highest tier its goods amount reaches.
 // - A generated code with no use left matches the entered code and gives nothing.
+//
+// Gift with purchase (marketing plan PR 2.3, see gift.ts): the first step of its cart layer, at most
+// one gift per store and one of the platform, the one worth most (ties: the smaller id). A line in
+// the pool of a multi-unit offer that applied never holds a gift. The gift is spread over the goods
+// that earned it, so a later minimum spend or tier is read on those goods as they were before the
+// spread and without the gift units: adding a gift never costs the buyer another offer, and a gift
+// never helps to reach one.
 
 interface Placed {
   readonly kind: 'line' | 'shipping';
@@ -73,6 +82,11 @@ interface State {
   platformLeft: bigint;
   /** Why each discounted shipping charge was discounted (set by the shipping layer, the last one). */
   shippingReasons: Map<string, FreeDeliveryReason>;
+  /** The lines in the pool of a multi-unit item offer that applied. */
+  pooled: Set<string>;
+  gifts: AppliedGift[];
+  /** Per line: the share of the gifts spread over it, less what its own gift units cost. */
+  giftShift: Map<string, bigint>;
 }
 
 const cloneState = (state: State): State => ({
@@ -81,6 +95,9 @@ const cloneState = (state: State): State => ({
   placed: [...state.placed],
   platformLeft: state.platformLeft,
   shippingReasons: new Map(state.shippingReasons),
+  pooled: new Set(state.pooled),
+  gifts: [...state.gifts],
+  giftShift: new Map(state.giftShift),
 });
 
 const min = (a: bigint, b: bigint): bigint => (a < b ? a : b);
@@ -208,6 +225,10 @@ function better(
   if (amount !== best.amount) return amount > best.amount;
   return byFundingThenId(promotion, best.promotion) < 0;
 }
+
+/** Buy X get Y, multi-buy and bundle: worked out over the whole pool of units they qualify. */
+const isMultiUnit = (promotion: CalculationPromotion): boolean =>
+  promotion.buyXGetY != null || promotion.multiBuy != null || promotion.bundle != null;
 
 const unitsOf = (line: CartLine): bigint => BigInt(line.quantity);
 
@@ -411,9 +432,7 @@ function applyItemLayer(
   for (let round = 0; round <= lines.length * promotions.length; round++) {
     let grew = false;
     for (const promotion of promotions) {
-      if (promotion.buyXGetY == null && promotion.multiBuy == null && promotion.bundle == null) {
-        continue;
-      }
+      if (!isMultiUnit(promotion)) continue;
       for (const line of lines) {
         const won = outcome.winner.get(line.id);
         if (won === undefined || won === promotion.id || !matchesLine(promotion, line)) continue;
@@ -431,7 +450,14 @@ function applyItemLayer(
   for (const promotion of [...promotions].sort(byFundingThenId)) {
     const perLine = outcome.chosen.get(promotion.id);
     if (perLine === undefined) continue;
-    commit(state, promotion, trim(perLine, limitOf(promotion, state, false)), 'line');
+    const amounts = trim(perLine, limitOf(promotion, state, false));
+    commit(state, promotion, amounts, 'line');
+    if (!isMultiUnit(promotion) || [...amounts.values()].every((amount) => amount === 0n)) continue;
+    for (const line of lines) {
+      if (matchesLine(promotion, line) && excluded.get(promotion.id)?.has(line.id) !== true) {
+        state.pooled.add(line.id);
+      }
+    }
   }
 }
 
@@ -446,6 +472,46 @@ function tierReward(tiers: readonly Tier[], base: bigint): Reward | null {
   return reached === null ? null : reached.reward;
 }
 
+/** What a line's goods cost now, without gift units and before any gift was spread over them. */
+const spendOf = (state: State, line: CartLine): bigint =>
+  state.remaining.get(line.id)! + (state.giftShift.get(line.id) ?? 0n);
+
+/** Gives the gifts of a layer: per owner (each store, the platform) the one that is worth most. */
+function applyGifts(
+  state: State,
+  lines: readonly CartLine[],
+  promotions: readonly CalculationPromotion[],
+): void {
+  const best = new Map<string, { promotion: CalculationPromotion; result: GiftResult }>();
+  for (const promotion of [...promotions].sort((a, b) => compareText(a.id, b.id))) {
+    const result = giftOf(promotion, {
+      lines,
+      remaining: (line) => state.remaining.get(line.id)!,
+      capLeft: (line) => state.capLeft.get(line.id)!,
+      spend: (line) => spendOf(state, line),
+      free: (line) =>
+        !state.pooled.has(line.id) &&
+        !state.gifts.some((gift) => gift.lines.some(({ lineId }) => lineId === line.id)),
+      counts: (line) => matchesLine(promotion, line),
+      limit: limitOf(promotion, state, false),
+    });
+    if (result === null) continue;
+    const owner = promotion.sellerId ?? '';
+    const known = best.get(owner);
+    if (known === undefined || result.gift.amount > known.result.gift.amount) {
+      best.set(owner, { promotion, result });
+    }
+  }
+  for (const { promotion, result } of best.values()) {
+    commit(state, promotion, result.amounts, 'line');
+    state.gifts.push(result.gift);
+    const shift = (lineId: string, by: bigint) =>
+      state.giftShift.set(lineId, (state.giftShift.get(lineId) ?? 0n) + by);
+    for (const [lineId, amount] of result.amounts) shift(lineId, amount);
+    for (const { lineId, value } of result.gift.lines) shift(lineId, -value);
+  }
+}
+
 function applyCartPromotion(
   state: State,
   lines: readonly CartLine[],
@@ -456,7 +522,9 @@ function applyCartPromotion(
   );
   const base = eligible.reduce((sum, line) => sum + state.remaining.get(line.id)!, 0n);
   if (base <= 0n) return;
-  if (promotion.minSpend !== null && base < promotion.minSpend) return;
+  // A minimum and a tier are read without the gifts, the amount on what is left to pay.
+  const spend = eligible.reduce((sum, line) => sum + spendOf(state, line), 0n);
+  if (promotion.minSpend !== null && spend < promotion.minSpend) return;
   const room = (line: CartLine) => {
     const left = min(state.remaining.get(line.id)!, state.capLeft.get(line.id)!);
     const bySeller = sellerLineLimit(promotion, lineGross(line));
@@ -464,7 +532,7 @@ function applyCartPromotion(
   };
   const capacity = eligible.reduce((sum, line) => sum + room(line), 0n);
   // A tiered promotion gives the reward of the highest tier its goods amount reaches.
-  const reward = promotion.tiers == null ? promotion.reward : tierReward(promotion.tiers, base);
+  const reward = promotion.tiers == null ? promotion.reward : tierReward(promotion.tiers, spend);
   if (reward === null) return;
   let amount = reward.kind === 'PERCENT' ? floorShare(base, reward.bps) : min(reward.amount, base);
   amount = min(amount, capacity);
@@ -491,9 +559,15 @@ const layerTotal = (state: State, layer: Layer): bigint =>
 function applyCartLayer(
   state: State,
   lines: readonly CartLine[],
-  promotions: readonly CalculationPromotion[],
+  all: readonly CalculationPromotion[],
   layer: Layer,
 ): State {
+  applyGifts(
+    state,
+    lines,
+    all.filter((promotion) => promotion.gift != null),
+  );
+  const promotions = all.filter((promotion) => promotion.gift == null);
   const run = (target: State, list: readonly CalculationPromotion[]) => {
     for (const promotion of [...list].sort(byCodeThenFundingThenId)) {
       applyCartPromotion(target, lines, promotion);
@@ -725,6 +799,9 @@ function runScenario(input: CalculationInput, promotions: readonly CalculationPr
     placed: [],
     platformLeft: input.orderCommission,
     shippingReasons: new Map(),
+    pooled: new Set(),
+    gifts: [],
+    giftShift: new Map(),
   };
   const layer = (name: Layer) => promotions.filter((promotion) => promotion.layer === name);
   applyItemLayer(state, lines, layer('ITEM'), input.rules.lineDiscountCapBps);
@@ -823,6 +900,20 @@ export function validatePhase2(promotion: CalculationPromotion): string | null {
       (bundle.maxRepeats !== null && !isCount(bundle.maxRepeats))
     ) {
       return 'promotions.bundle';
+    }
+  }
+  const gift = promotion.gift ?? null;
+  // Its reward is the highest price of a unit, not money off: without the terms it must not run.
+  if ((promotion.type === 'GIFT_WITH_PURCHASE') !== (gift !== null)) return 'promotions.gift';
+  if (gift !== null) {
+    if (
+      gift.productId === '' ||
+      !isCount(gift.quantity) ||
+      gift.maxUnitPrice < 1n ||
+      giftSellerOf(promotion) === null ||
+      (promotion.sellerId === null && promotion.sellerIds?.length !== 1)
+    ) {
+      return 'promotions.gift';
     }
   }
   const unitLimit = promotion.unitLimit ?? null;
@@ -1042,6 +1133,7 @@ function output(input: CalculationInput, state: State): CalculationOutput {
     lines,
     shipping,
     applied: appliedList,
+    gifts: [...state.gifts].sort((a, b) => compareText(a.promotionId, b.promotionId)),
     code,
     totals: {
       goodsGross,

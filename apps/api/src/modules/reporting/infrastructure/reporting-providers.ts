@@ -29,6 +29,10 @@ import { RegistryMarketZone } from './registry-market-zone';
 import { LedgerRecorder } from '../application/ledger-recorder';
 import { LEDGER_FACT_STORE, type LedgerFactStore } from '../application/ports/ledger-fact-store';
 import { LEDGER_KPI_READER, type LedgerKpiReader } from '../application/ports/ledger-kpi-reader';
+import {
+  NET_REVENUE_KPI_READER,
+  type NetRevenueKpiReader,
+} from '../application/ports/net-revenue-kpi-reader';
 import { DeliveryCostRecorder } from '../application/delivery-cost-recorder';
 import {
   OrderNetRevenueRecorder,
@@ -74,6 +78,7 @@ import { PrismaCourierInvoiceStore } from './prisma-courier-invoice-store';
 import { PrismaDeliveryCostStore } from './prisma-delivery-cost-store';
 import { PrismaLedgerFactStore } from './prisma-ledger-fact-store';
 import { PrismaLedgerKpiReader } from './prisma-ledger-kpi-reader';
+import { PrismaNetRevenueKpiReader } from './prisma-net-revenue-kpi-reader';
 import { ENGAGEMENT_STORE, type EngagementStore } from '../application/ports/engagement-store';
 import { PrismaEngagementStore } from './prisma-engagement-store';
 import { SEARCH_STORE, type SearchStore } from '../application/ports/search-store';
@@ -209,6 +214,12 @@ export const reportingProviders: readonly FactoryProvider[] = [
     provide: LEDGER_KPI_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): LedgerKpiReader => new PrismaLedgerKpiReader(prisma),
+  },
+  {
+    provide: NET_REVENUE_KPI_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): NetRevenueKpiReader =>
+      new PrismaNetRevenueKpiReader(prisma),
   },
   {
     provide: LedgerRecorder,

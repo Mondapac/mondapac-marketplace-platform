@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-certificate-status-own-revision",
+  "area": "seller",
+  "title": "Show a sent certificate with the requirements it was sent with",
+  "desc": "The status page of a waiting certificate shows the answers with the titles of the published requirements. When an admin publishes a new revision during the review, an answer whose requirement is gone is not shown to the seller. The reviewer already sees the submission's own revision. Send the same to the seller, and show the answers of an approved certificate too.",
+  "src": "Certificates build PR 1.5 (docs/modules/certification/notes.md, The form with the type's requirements)",
+  "date": "2026-12-24",
+  "trig": "Requirements of a type with waiting certificates are changed, or a seller asks what they had sent",
+  "prio": "پایین",
+  "status": "موکول"
+}

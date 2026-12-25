@@ -26,6 +26,8 @@ import {
   STOREFRONT_POPUP_READ,
 } from '../contracts/permissions';
 import { STOREFRONT_AUDIT_ACTIONS } from '../domain/audit';
+import { popupRef } from './campaign-display';
+import { MemoryCampaignDisplay } from './memory-campaign-display';
 import type { PopupDetailView } from './popup-flow';
 import type { PopupListPage } from './popup-list-flow';
 import type { PublishedPopupAnswer } from './public-popup-flow';
@@ -462,6 +464,50 @@ describe.each([
     clock.set(clock.now().add({ seconds: 11 }));
     return ask();
   };
+
+  describe('the campaigns a popup belongs to (marketing plan PR 4.2)', () => {
+    const at = (hours: number) => T0.add({ hours });
+    let campaigns: MemoryCampaignDisplay;
+    beforeEach(() => {
+      campaigns = new MemoryCampaignDisplay();
+      deps = { ...deps, campaignDisplay: campaigns };
+    });
+
+    it('shows it only while one of them runs, and says when that changes', async () => {
+      const popup = await live();
+      campaigns.hold(popupRef(popup.id), { start: at(1), end: at(2) });
+      expect(await ask()).toMatchObject({ popups: [], nextChangeAt: at(1) });
+      clock.set(at(1));
+      const running = await ask();
+      expect(running.popup?.id).toBe(popup.id);
+      expect(String(running.nextChangeAt)).toBe(String(at(2)));
+      clock.set(at(2).subtract({ seconds: 20 }));
+      expect((await ask()).maxAgeSeconds).toBe(20);
+      clock.set(at(2));
+      expect(await ask()).toMatchObject({ popup: null, popups: [] });
+    });
+
+    it('gives its place to the next popup, and leaves one without a campaign alone', async () => {
+      const first = await live({ priority: 90 });
+      const second = await live({ priority: 10 });
+      campaigns.hold(popupRef(first.id), { start: at(-5), end: at(-1) });
+      expect((await ask()).popups.map(({ id }) => id)).toEqual([second.id]);
+    });
+
+    it('never shows one outside its own dates because a campaign runs', async () => {
+      const popup = await live({ startsAt: at(3).toString() });
+      campaigns.hold(popupRef(popup.id), { start: at(-1), end: at(9) });
+      expect(await ask()).toMatchObject({ popups: [], nextChangeAt: at(3) });
+    });
+
+    it('answers no popup, uncached, while the campaigns cannot be read', async () => {
+      await live();
+      campaigns.down = true;
+      expect(await ask()).toMatchObject({ popups: [], maxAgeSeconds: 0 });
+      campaigns.down = false;
+      expect((await ask()).popups).toHaveLength(1);
+    });
+  });
 
   describe('the offer a popup advertises', () => {
     const PROMOTION = '01930000-0000-7000-8000-000000000001';

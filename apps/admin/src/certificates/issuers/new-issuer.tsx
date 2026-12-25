@@ -12,21 +12,27 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function NewIssuer({
   types,
   typeNames,
+  initialTypeId = null,
   csrfToken,
 }: {
   readonly types: readonly TypeChoice[];
   readonly typeNames: ReadonlyMap<string, string>;
+  /** The type chosen when the dialog opens (the list shows that type only). */
+  readonly initialTypeId?: string | null;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('certificates.issuers');
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t('new.button')}</Button>
+      <Button className="max-sm:w-full sm:order-last" onClick={() => setOpen(true)}>
+        {t('new.button')}
+      </Button>
       {open ? (
         <NewIssuerDialog
           types={types}
           typeNames={typeNames}
+          initialTypeId={initialTypeId}
           csrfToken={csrfToken}
           onClose={() => setOpen(false)}
         />
@@ -38,18 +44,20 @@ export function NewIssuer({
 function NewIssuerDialog({
   types,
   typeNames,
+  initialTypeId,
   csrfToken,
   onClose,
 }: {
   readonly types: readonly TypeChoice[];
   readonly typeNames: ReadonlyMap<string, string>;
+  readonly initialTypeId: string | null;
   readonly csrfToken: string;
   readonly onClose: () => void;
 }) {
   const t = useTranslations('certificates.issuers.new');
   const tr = useTranslations();
   const formId = useId();
-  const only = types.length === 1 ? types[0]!.typeId : '';
+  const only = types.length === 1 ? types[0]!.typeId : (initialTypeId ?? '');
   const [typeId, setTypeId] = useState(only);
   const [name, setName] = useState('');
   const [accreditation, setAccreditation] = useState('');

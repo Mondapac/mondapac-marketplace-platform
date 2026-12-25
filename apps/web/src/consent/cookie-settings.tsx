@@ -2,23 +2,27 @@
 
 import { useTranslations } from 'next-intl';
 import { useState, useTransition } from 'react';
+import { forgetPendingLink, pendingLink } from '../campaign-link/campaign-link.ts';
 import type { Consent } from './consent.ts';
 import { saveConsent } from './save-consent.ts';
 
 /**
- * The optional switches of the cookie settings page, Personalization and (only where the Market
- * has a measurement ID) Analytics; Necessary cookies cannot be turned off.
+ * The optional switches of the cookie settings page: Personalization, (only where the Market has a
+ * measurement ID) Analytics and (only where it counts them) Campaign links; Necessary cookies cannot be turned off.
  */
 export function CookieSettings({
   initial,
   analyticsAvailable = false,
+  campaignsAvailable = false,
 }: {
   readonly initial: Consent | null;
   readonly analyticsAvailable?: boolean;
+  readonly campaignsAvailable?: boolean;
 }) {
   const t = useTranslations('cookies');
   const [on, setOn] = useState(initial?.personalization === true);
   const [measure, setMeasure] = useState(analyticsAvailable && initial?.analytics === true);
+  const [links, setLinks] = useState(campaignsAvailable && initial?.campaigns === true);
   const [status, setStatus] = useState<'idle' | 'saved' | 'failed'>('idle');
   const [pending, startTransition] = useTransition();
 
@@ -26,7 +30,13 @@ export function CookieSettings({
     setStatus('idle');
     startTransition(async () => {
       try {
-        await saveConsent(on, analyticsAvailable && measure);
+        await saveConsent(
+          on,
+          analyticsAvailable && measure,
+          campaignsAvailable && links,
+          pendingLink(),
+        );
+        forgetPendingLink();
         setStatus('saved');
       } catch {
         setStatus('failed');
@@ -69,6 +79,23 @@ export function CookieSettings({
             checked={measure}
             onChange={(event) => {
               setMeasure(event.currentTarget.checked);
+              setStatus('idle');
+            }}
+          />
+        </label>
+      ) : null}
+      {campaignsAvailable ? (
+        <label className="cookie-switch">
+          <span className="cookie-switch-text">
+            <b>{t('campaigns')}</b>
+            <span>{t('campaigns-body')}</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={links}
+            onChange={(event) => {
+              setLinks(event.currentTarget.checked);
               setStatus('idle');
             }}
           />

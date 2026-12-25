@@ -249,7 +249,7 @@ item 4).
 |---|---|---|---|
 | 1 | (draft) → `pending` | `own-certificate.submit` (Seller Owner or Staff with the key; refused in acting-as, 7.2). Guards: no pending submission; the draft is complete for the type revision in force (issuer from the registry when required, number, dates, at least one document when required, the tick for `SELF_DECLARATION`); every document `clean` (3.8), owned by this seller and of purpose `seller-certificate` (L2; `save-draft` checks the same); the issuer is `active` and of the same type and Market; the expiry date's boundary in the seller's current zone is after now (no already-expired certificate; brief s7, AC 11); the seller has a zone (provisional allowed here, 8.5); at most the submissions of 7.5. Kind: `initial`, `resubmission` (after `changes-requested`) or `renewal` (the record is `approved` or `expired`) | Content copied immutable, documents promoted to locked storage (9.2), `contentHash`; event `seller-certification-submitted.v1`; for `SELF_DECLARATION` with `autoApproveSelfDeclaration`, the handler of 8.4 approves as the system actor (none active at launch, Q1) |
 | 2 | `pending` → `withdrawn` | The seller edits a field the pending submission holds (after a warning; brief s4 table), or cancels it; or a revoke (3.1) | Leaves the queue (AC 14); cause (`edited`, `cancelled`, `revoked`) and instant kept; a reviewer with the page open gets `review.not-current-submission` ("replaced while you reviewed", brief s4 b 6); event `seller-certification-withdrawn.v1`, except for a revoke: the revoke withdraws the pending submission in its own unit and publishes only `seller-certification-revoked.v1` (one event per transition, slice 11). A future consumer of `-withdrawn.v1` must also handle `-revoked.v1` |
-| 3 | `pending` → `approved` | `seller-certificate.approve`; the request names submission N and the record version. Re-checked in the same unit (brief s5, AC 14): N is the pending one; required review checks recorded (5.1); every document `clean`; the issuer is `active` (neither `closed-to-new` nor `derecognised`); the boundary is after now in the seller's current zone (read before the unit through `sellerSummaries`, provisional allowed, 8.5); the record is not `revoked`. The seller's zone at approval is stored (T2) | Record transition of 3.1; the previous approved submission `superseded`; history row; audit |
+| 3 | `pending` → `approved` | `seller-certificate.approve`; the request names submission N and the record version. Re-checked in the same unit (brief s5, AC 14): N is the pending one; required review checks recorded (5.1), and every extra check of the submission's own type revision (`type-check-<key>`); every document `clean`; the issuer is `active` (neither `closed-to-new` nor `derecognised`); the boundary is after now in the seller's current zone (read before the unit through `sellerSummaries`, provisional allowed, 8.5); the record is not `revoked`. The seller's zone at approval is stored (T2) | Record transition of 3.1; the previous approved submission `superseded`; history row; audit |
 | 4 | `pending` → `changes-requested` | Same key; a reason code from the Market list (5.1) is required, with optional text (brief s4 b 5) | Seller sees the reason and next step (AC 13) |
 | 5 | `pending` → `declined` | Same key; reason required | Record `declined` (terminal) only when no submission of the record was ever approved; a declined renewal leaves the record's status and approved pointer unchanged. An `expired` record stays `expired` (same rule; Hadi, Hassan, mini-review of PR #391, 2026-10-17) |
 | 6 | `approved` → `superseded` | Another submission of the record is approved | — |
@@ -366,6 +366,9 @@ a claim term in any locale or drops a locale (Hassan C2: a smaller vocabulary le
 (the rule of Q3 and AC 20); audit rows `certification.type.relaxation-requested` and
 `.relaxation-approved`. A revision that only tightens, adds terms or changes other texts is published
 at once. Reactivation of an `inactive` type (`inactive` → `active`) needs the same second admin (H1).
+**Exception (owner decision 24 Dec 2026):** while the Market's rule "New certificate types need a second
+admin" is off (default on), the proposer may approve their own `type-creation` or `type-reactivation`
+proposal, and no other subject, with a reason and a two-step code given for that one proposal.
 `requiresExpiry` and `defaultBasis` count as relaxations by 19.2 item 11 (closed): they cannot ease
 an approved certificate (2.4 rule 5) but they ease new ones.
 
@@ -588,7 +591,7 @@ ADR-0008 decision 6); types and issuers are data and are named only in seeds and
 |---|---|---|---|
 | `reviewChecks` | Codes and keys: holder name against business names, location and scope, issuer, dates, signs of tampering, legibility and language, issuer enquiry (optional); which are required (brief s4 b 3). Final texts: Reza with ux-copy; reviewer procedure document (`operations:process-doc`) | A shorter list | 3.2 rule 3 |
 | `reasons` | Codes, each naming its check and next-step key (brief s7) | Its own | 3.2 rows 4 and 5, revoke |
-| `warningThresholdsDays` | [30, 14, 1] (CERT-14); distinct whole days, each 1 to 366 | Same | 8.6 |
+| `warningThresholdsDays` | [30, 14, 1] (CERT-14); distinct whole days, each 1 to 366. A type revision's own reminder days replace them for its seller certificates (certificate structure PR 1.1b) | Same | 8.6 |
 | `renewalSubmitByDays` | Proposal 7 days before the expiry date (brief s4 c 2 "date by which to submit"); Hadi sets; whole days, 0 to 366 | 2 | 3.3, mails |
 | `fileLimits` | Set at G2 (2026-10-07): 10 MiB per file, 10 files per submission, 20 pages per PDF, 40 megapixels per image, 200 MiB of draft files per seller | Small | 9.3 |
 | `retention` | Waits for counsel (owner question 2): submitted documents (legal retention), never-submitted drafts and their files, refused files including files refused as malware. Also the evidence lock period, applied at promotion (T6 ruling) | Short | 9.1, 9.5 |
@@ -698,7 +701,9 @@ when the context cannot say whether it is acting-as (M5).
 | `seller-certificate.revoke` | `permissions [seller-certificate.revoke]` | — | Reason required (AC 16) |
 | `document.download`, `seller-certificate.history-read` | `permissions [document.view]` | — | Attachment only; audited per read (VER-14, AC 22) |
 | `types.*` (list, read, save revision, activate, deactivate) | view / edit keys | — | Save shows the number of products whose text would become claim-bearing via `catalog` (16.2) |
-| `type.approve-relaxation`, `type.approve-reactivation` | `permissions [type.edit]` | — | Actor is not the author (`review.second-admin-required`); 3.6 (H1) |
+| `type.approve-relaxation` | `permissions [type.edit]` | — | Actor is not the author (`review.second-admin-required`); 3.6 (H1) |
+| `type.approve-creation`, `type.approve-reactivation` | `permissions [type.edit]` | — | Actor is not the author, unless the Market's rule is off: then a reason and a two-step code for this proposal; 3.6 |
+| `type-approval-rule.read`, `.change` | view / edit key | — | A change spends a two-step code and is audited; 3.6 |
 | `issuers.*`, `issuer-requests.list`, `.answer` | view / edit keys | — | 3.5 |
 | `issuer.approve-reactivation` | `permissions [issuer.edit]` | — | Actor is not the requester; 3.5 (H1) |
 | `product-certificates.*` | view / edit / approve / revoke keys | — | 3.4 |
@@ -787,7 +792,9 @@ interface RelaxationProposalView {
 At most one pending proposal per subject; a new save while one is pending is refused
 (`review.proposal-pending`) until it is approved, rejected or withdrawn. `superseded` marks a pending
 proposal whose base was replaced by a tightening revision published meanwhile; it must be made again.
-The approve denial for the proposer is `review.second-admin-required`.
+The approve denial for the proposer is `review.second-admin-required`. Where the proposer may approve
+alone (3.6), `approve` is allowed and `selfApproval: { actionKey, subject }` names the two-step code to
+ask for; it is null for everyone else and for every other subject.
 
 ## 8. Boundary
 

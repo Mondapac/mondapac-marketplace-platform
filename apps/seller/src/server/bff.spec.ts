@@ -1285,6 +1285,8 @@ describe("relay of the store's opening hours", () => {
     ['POST', 'store-status/closing/preview', 200],
     ['POST', 'store-status/closing', 200],
     ['POST', 'store-status/end', 200],
+    ['POST', 'store-status/busy', 200],
+    ['POST', 'store-status/pause', 200],
     ['POST', 'store-status', 404],
     ['DELETE', 'store-status/closing', 404],
   ])('%s %s answers %i', async (method, path, status) => {
@@ -1902,7 +1904,7 @@ describe('relay allowlist for the seller discounts', () => {
   it('relays the list and its counts with their own query keys only', async () => {
     const list = 'promotions/seller/list';
     const query =
-      'q=honey&type=SELLER_SALE%2CCASHBACK&status=PENDING_APPROVAL&budget=warning&view=waiting&sort=ends&direction=asc&page=2&pageSize=50&paging=prev-next';
+      'q=honey&type=SELLER_SALE%2CGIFT_WITH_PURCHASE&status=PENDING_APPROVAL&budget=warning&view=waiting&sort=ends&direction=asc&page=2&pageSize=50&paging=prev-next';
     expect((await relayed('GET', `${list}?${query}&sellerId=${ID}&owner=SELLER`)).url).toBe(
       `http://api.test/${list}?${query}`,
     );

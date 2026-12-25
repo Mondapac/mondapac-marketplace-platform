@@ -42,6 +42,9 @@ function useBody<Body>(path: string, version: number) {
 interface CodeSummary {
   readonly total: number;
   readonly used: number;
+  /** Over all the codes, which may each be good for several orders. */
+  readonly uses: number;
+  readonly maxUses: number;
   readonly maxPerPromotion: number;
   readonly maxPerBatch: number;
 }
@@ -83,7 +86,7 @@ export function PromotionCodes({
         rows={[
           { label: tc('made'), value: number(body.total) },
           { label: tc('used'), value: number(body.used) },
-          { label: tc('left'), value: number(Math.max(0, body.total - body.used)) },
+          { label: tc('left'), value: number(Math.max(0, body.maxUses - body.uses)) },
           { label: tc('most'), value: number(body.maxPerPromotion) },
         ]}
       />

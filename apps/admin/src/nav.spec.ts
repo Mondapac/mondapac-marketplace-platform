@@ -264,6 +264,7 @@ describe('admin nav: daily work only', () => {
       'customer-attributions',
       'review-moderation',
       'promotions',
+      'coupons',
       'campaigns',
       'payouts',
       'payout-accounts',
@@ -505,6 +506,14 @@ describe('admin nav: Marketing', () => {
         anyOf: ['promotions.promotion.view'],
       },
       {
+        id: 'coupons',
+        icon: 'tag',
+        labelKey: 'nav.coupons',
+        href: '/coupons',
+        group: 'marketing',
+        anyOf: ['promotions.promotion.view'],
+      },
+      {
         id: 'campaigns',
         icon: 'tag',
         labelKey: 'nav.campaigns',
@@ -515,8 +524,8 @@ describe('admin nav: Marketing', () => {
     ]);
   });
 
-  it('shows Promotions for promotions.promotion.view, and to nobody else', () => {
-    expect(ids(['promotions.promotion.view'])).toEqual(['home', 'promotions']);
+  it('shows Promotions and Coupons for promotions.promotion.view, and to nobody else', () => {
+    expect(ids(['promotions.promotion.view'])).toEqual(['home', 'promotions', 'coupons']);
     expect(ids([])).not.toContain('promotions');
   });
 

@@ -296,13 +296,29 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [],
     },
+    // The eligible activities and extra review checks of a type revision: insert-only.
+    'certification.type_eligible_activities': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_review_checks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.issuer_contact_channels': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['retired_at'],
     },
     'certification.relaxation_proposals': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'state', 'version'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'decision_mode',
+        'decision_reason_ciphertext',
+        'state',
+        'version',
+      ],
+    },
+    // The Market's rule "New certificate types need a second admin": written on its first change,
+    // never deleted.
+    'certification.type_approval_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['second_admin_required', 'updated_at', 'updated_by_account_id', 'version'],
     },
     'certification.platform_subjects': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 3 (seller certificate submit): files are written once and deleted with an unsent
@@ -322,6 +338,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [],
     },
     'certification.seller_submission_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The answers to a type's requirements: replaced on a draft, insert-only on a submission.
+    'certification.seller_certification_draft_answers': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'certification.seller_submission_answers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.seller_certification_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 4 (admin review): checks, scope readings and issuer confirmations are insert-only
     // (triggers); the two keyed indexes also get DELETE for erasure and for a removed draft file (L4).
@@ -1058,6 +1080,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'flash_time_zone',
         'flash_unit_limit',
         'get_qty',
+        'gift_product_id',
         'group_qty',
         'hours_from_minute',
         'hours_time_zone',
@@ -1112,6 +1135,29 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'promotions.promotion_code_uses': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'released_at', 'status'],
+    },
+    // A code in a customer's account never changes and leaves with the account (a tied one stays: trigger).
+    'promotions.promotion_saved_codes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing phase 1: a personal coupon is inserted and then only cancelled, once.
+    'promotions.promotion_coupon_grants': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by_account_id'],
+    },
+    // Marketing phase 1: an apology is inserted, decided once, and loses its note with the account.
+    'promotions.promotion_apologies': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'coupon_id',
+        'decided_at',
+        'decided_by_account_id',
+        'decline_reason',
+        'note',
+        'status',
+      ],
+    },
+    'promotions.promotion_apology_locks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['locked_at'],
     },
     // Package T2: a redemption is inserted and then only changes state; it is never deleted.
     'promotions.redemptions': {
@@ -1903,6 +1949,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['spent_from_minor', 'spent_minor'],
     },
+    // Marketing plan PR 4.3: a link's address and a partner's promotion never change, opens are only
+    // added to, and where an order came from is written once.
+    'marketing.campaign_links': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['active', 'label', 'path', 'updated_at', 'version'],
+    },
+    'marketing.campaign_link_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['opens'] },
+    'marketing.campaign_partners': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['name', 'updated_at', 'version'],
+    },
+    'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],

@@ -145,13 +145,15 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
   `{ amount: string, currency }`), `taxInclusive` and `specialEndsAt`. Never Cost.
 - **Was price:** `regularPrice` is a reference price shown struck through, so it is sent only when it
   is above the special, in its currency, and promotions' was-price rule allows it
-  (`PromotionsFacade.wasPriceEligible`, rule anonymous, called with the request's context; AU: the
+  (`PromotionsFacade.wasPricesEligible`, rule anonymous, called with the request's context; AU: the
   unit sold at that price, and not on sale, on at least 28 of the last 90 days, Market settings). Otherwise it is
   `null` and the special is shown on its own. Promotions off, unavailable or failing is `null` too
   (fail closed), never 503; a refusal other than "promotions off" or a fault is logged
   (`search.was-price-check-failed`, codes only). Search never applies the rule itself (port
-  `WasPriceCheck`); the checks run at most 4 at a time, and `GET /search/specials` is in the
-  `public-search` rate-limit class because each item costs history reads. The same answer reaches
+  `WasPriceCheck`). A page asks once for all its items (at most 200, `MAX_WAS_ASKS`): promotions
+  reads its rule once, pricing's days of the whole list in one query, and the past sales with one
+  query for each seller whose unit sold long enough.
+  `GET /search/specials` stays in the `public-search` rate-limit class. The same answer reaches
   the buyer assistant's specials cards.
 - **Sale price (marketing PR 2.5, 2026-12-24):** a seller's sale is promotions' answer
   (`SalePrices` port over `promotions.salePrices`), read per request for the units an answer is priced
@@ -160,7 +162,7 @@ varies, was, endsAt }` on search items, best sellers, specials and showcase item
   `{ price, endsAt }` plus `regularPrice` on each unit of the product page. `from` is the lowest price
   now over the units of the card; null when a unit without a sale is still the cheapest. `was` (and a
   unit's `regularPrice`) is sent only when that price was the lowest before the sale and promotions'
-  was-price rule allows it: four checks at a time, 1.5 s in all (`application/sale-facts.ts`).
+  was-price rule allows it: one question for the page, 1.5 s in all (`application/sale-facts.ts`).
   A failed or late read is no sale, never a failed page. Offers of a product page and the "cheapest"
   order and price filter of a showcase follow the price now; the price filter and order of search
   follow the index, which holds pricing's price (FE-20261224-search-sale-price-filter-and-sort). The
@@ -738,6 +740,42 @@ seller_id)`). The health job skips related showcases (no product to check).
 
 `POST search/admin/showcase-preview` takes an optional `product` (a product id; a bad id is `validation.failed` at `product`). The draft is then built as on that product's page: the product leaves every list, and a related source reads for it. Without `product` a related source finds nothing (as on a page without a product).
 
+## Offers page (marketing plan PR 2.6, 25 Dec 2026)
+
+`GET /search/offers?category=&area=&store=&limit=&page=` (use case `search.list-offers`, rule
+anonymous, `public-search` rate class, `no-store`): every live offer of the Market a buyer can use.
+`limit` 1 to 24 (12), `page` 1 to 100; `area` is the code of the store's own area, `store` its slug.
+
+- **Products (`items`):** the card facts of a special plus `sale`, for every product that costs less
+  now: a special price (`pricing.offers-on-special`) or a sale every buyer gets
+  (`promotions.salePrices`, the only source of a sale price). Which goods may be on sale comes from
+  `PromotionsFacade.saleScopes`; the specials and the scopes each pick candidates in the index
+  (`OfferCandidatesReader`): up to 1000 of the 10 000 newest listed, the stores taking turns, so one
+  large sale hides neither another store nor the specials. Each unit is then priced by pricing (its
+  price now, never the index's) and promotions, at most about 5000 units. A product shows its cheapest
+  reduced unit, and the stores take turns on the page too.
+- **Composition:** `OffersReader` keeps one Market's list for 60 s from the moment its sources were
+  read (5 s from the moment it is ready when a source did not answer), and a list of its own for each
+  store asked by `store`, over the same sources. Promotions and a brand's products have a deadline;
+  sales that do not answer once are not waited for again in that composition. Every page is checked
+  again with catalog and sellers and priced again: an offer that has just ended shortens the page, it
+  never shows an old price. `total` is `null` when not every candidate was looked at (a brand longer
+  than catalog lists counts as that) or a source did not answer.
+- **`facets`:** top categories and areas, each counted with the other filters as they are.
+- **`storeOffers`** (first page without a category, at most 12): the stores' own offers that are no
+  price of one product, in the terms of `promotions.list-store-offers`; checked against what the
+  store sells (`sold-store-offers.ts`, shared with the store directory). `timeZone` is the Market's.
+  They come from the kept list: a line that has ended, or whose goods are no longer for sale, is left
+  out at once; one that was paused or used up can stay up to 60 s, as in the store directory.
+- Left out: the platform's own offers (`FE-20261225-offers-page-platform-offers`), codes, and store
+  offers on a category, brand or collection (`FE-20261224-store-offers-goods-groups`).
+- 503 `search.unavailable` when the stores, the specials, the prices or the visibility check fail. A
+  failed read of promotions leaves its offers out while something else is left to show; when nothing
+  is, that is 503 too, never "there are no offers". Promotions switched off is not a failure. Sellers
+  answers its own failed read with "nobody may sell", so 100 products or fewer of which none may be
+  shown count as not told. A collection that cannot be read is told by `goodsKnown: false` of its
+  scope; one that is gone is simply no scope.
+
 ## Store directory (storefront sellers page filters, phases 1, 3 and 4, 22 Dec 2026)
 
 `GET /search/stores/directory` (use case `search.store-directory`, rule `anonymous`,
@@ -791,6 +829,16 @@ Phase 3 adds the two sales sorts and two filters:
   (`promotions.list-store-offers`: the seller's own, or a platform one aimed at chosen or opted-in
   stores; no code, customer group, follower, credit, test or used-up one), checked against the
   store's indexed products. The answer says only that the store has offers, never which.
+
+Seller panel upgrade PR 1.6 adds **`open=1`** ("Open now", ADR-0064), behind the Market's store hours switch:
+
+- The composition keeps each store's open spans of yesterday, today and tomorrow
+  (`SellersFacade.storeSchedulesOf` in batches of 100, then `openSpans`), so a cached composition is judged
+  against the clock of each request and an opening or closing shows at once. A pause or a changed week shows
+  when the composition is rebuilt, at most 60 seconds later.
+- The facet `openNow` is `null`, and `open=1` narrows nothing, while the switch is off or the hours cannot be
+  read; the site then hides the option. A store whose own schedule cannot be read is never "open".
+- With the switch off no schedule is read.
 
 Phase 4 adds the page's Search stores box and the "Stores I follow" filter. The composition and its
 cache moved into `StoreDirectoryReader`, which both use cases call:

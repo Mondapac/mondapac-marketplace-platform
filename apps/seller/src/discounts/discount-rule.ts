@@ -50,6 +50,8 @@ export function ruleSentence(terms: DiscountTerms, words: RuleWords): string {
     }
     case 'CART_CODE':
       return t('code', { discount, code: terms.code ?? '' });
+    case 'GIFT_WITH_PURCHASE':
+      return t('gift', { spend: money(terms.minSpendMinor ?? '0'), count: terms.getQty ?? 0 });
     case 'STORE_FOLLOWER':
       return t('follower', { discount });
     case 'CUSTOMER_GROUP':
@@ -81,6 +83,9 @@ export function ruleRows(terms: DiscountTerms, words: RuleWords): readonly RuleR
   return [
     ...(terms.hours === null ? [] : [{ key: 'hours', value: words.hours(terms.hours) }]),
     ...(terms.type === 'BUNDLE' ? [] : [{ key: 'products', value: goodsOf(terms, t) }]),
+    ...(terms.type === 'GIFT_WITH_PURCHASE'
+      ? [{ key: 'gift-price', value: money(terms.reward.amountMinor ?? '0') }]
+      : []),
     ...(terms.minSpendMinor === null
       ? []
       : [{ key: 'min-spend', value: money(terms.minSpendMinor) }]),

@@ -38,6 +38,28 @@ export class PrismaCatalogReferences implements CatalogReferences {
     return new Set(result.value);
   }
 
+  async activeBusinessActivities(
+    market: MarketContext,
+    activityIds: readonly Id<'BusinessActivity'>[],
+  ): Promise<ReadonlySet<Id<'BusinessActivity'>>> {
+    const ids = [...new Set(activityIds)];
+    if (ids.length > MAX_CATALOG_REFERENCE_IDS) throw new RangeError('too many activity ids');
+    if (ids.length === 0) return new Set();
+    const result = await this.unitOfWork.run(
+      market,
+      async () => {
+        const rows = await this.prisma.tx(market).catalogBusinessActivity.findMany({
+          where: { marketId: market.marketId, id: { in: ids }, status: 'active' },
+          select: { id: true },
+        });
+        return ok(rows.map((row) => row.id as Id<'BusinessActivity'>));
+      },
+      { readOnly: true },
+    );
+    if (!result.ok) throw new Error('catalog references read failed');
+    return new Set(result.value);
+  }
+
   async publishedProductRevisions(
     market: MarketContext,
     productIds: readonly Id<'Product'>[],

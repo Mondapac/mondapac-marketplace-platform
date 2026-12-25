@@ -243,6 +243,28 @@ describe.each(TEST_MARKETS)('pricing price series in market %s (database integra
     await expect(inUnit(() => series.add(market, one), serializable)).rejects.toThrow('use save');
   });
 
+  it('reads several keys at once: only the asked (Offer, Variant) pairs of this Market', async () => {
+    const [one, two] = [created(), created()];
+    for (const row of [one, two]) await inUnit(() => series.add(market, row), serializable);
+    const keyOf = ({ state }: PriceSeries) => ({
+      offerId: state.offerId,
+      variantId: state.variantId,
+    });
+    const unknown = { offerId: ids.next<'Offer'>(), variantId: ids.next<'Variant'>() };
+    // The Offer of one with the Variant of the other is no key of either.
+    const crossed = { offerId: keyOf(one).offerId, variantId: keyOf(two).variantId };
+    const asked = [keyOf(two), unknown, keyOf(one), crossed];
+
+    const found = await inUnit(() => series.findByKeys(market, asked));
+    expect(found.map(({ state }) => state.id).sort()).toEqual([one.state.id, two.state.id].sort());
+    expect(found.find(({ state }) => state.id === one.state.id)?.state).toEqual(
+      (await load(one))?.state,
+    );
+    expect(await inUnit(() => series.findByKeys(market, [crossed]))).toEqual([]);
+    expect(await inUnit(() => series.findByKeys(market, []))).toEqual([]);
+    expect(await inUnit(() => series.findByKeys(other, asked), undefined, other)).toEqual([]);
+  });
+
   it("finds no other Market's series, and lets the same key live once in each Market", async () => {
     const here = created();
     await inUnit(() => series.add(market, here), serializable);

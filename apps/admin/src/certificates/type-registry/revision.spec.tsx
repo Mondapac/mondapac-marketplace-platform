@@ -48,6 +48,7 @@ const detail = (over: Partial<TypeDetail['published']['content']> = {}): TypeDet
   },
   pendingRevision: null,
   pendingReactivation: null,
+  activeIssuers: 1,
 });
 const form = (type = detail()) => wrap(<TypeRevisionForm type={type} csrfToken="c" />);
 const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -148,11 +149,18 @@ describe('type revision form', () => {
           defaultBasis: 'SELLER_REQUIRED',
           autoApproveSelfDeclaration: false,
           badgeIconKey: 'shield-check',
+          requirements: [],
+          eligibleActivityIds: [],
+          maxValidityMonths: null,
+          minDaysLeft: null,
+          reminderDays: [],
+          reviewChecks: [],
           locales: {
             'en-AU': {
               name: 'Halal',
               customerDescription: 'Halal certified',
               claimTerms: ['halal', 'zabiha', 'dhabiha'],
+              sellerGuide: null,
             },
           },
         },

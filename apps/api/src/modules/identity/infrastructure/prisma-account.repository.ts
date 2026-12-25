@@ -300,6 +300,24 @@ export class PrismaAccountRepository implements AccountRepository {
     return member !== null;
   }
 
+  async customerSharesAddressWithAdmin(
+    market: MarketContext,
+    customerId: Id<'Account'>,
+    adminId: Id<'Account'>,
+  ): Promise<boolean | null> {
+    const rows = await this.prisma.tx(market).identityAccount.findMany({
+      where: {
+        marketId: market.marketId,
+        OR: [
+          { population: 'customer', id: customerId },
+          { population: 'admin', id: adminId },
+        ],
+      },
+      select: { emailNormalized: true },
+    });
+    return rows.length === 2 ? rows[0]!.emailNormalized === rows[1]!.emailNormalized : null;
+  }
+
   async customerAccountsTiedToStaff(
     market: MarketContext,
   ): Promise<readonly StaffTiedCustomerAccount[]> {

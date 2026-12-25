@@ -5,8 +5,8 @@ the domain design in `docs/design/domain/ordering.md`.
 
 ## Checkout by the store's own hours (ADR-0064; seller panel upgrade PR 1.2, 2026-12-24)
 
-- **Switch.** The setting `order-acceptance-store-hours` of the Market, off by default and on no page
-  before PR 1.7. Ordering reads it as `AcceptanceRules.storeHoursEnabled`. Off: nothing here runs, no
+- **Switch.** The setting `order-acceptance-store-hours` of the Market, off by default, on the admin
+  page Order acceptance (PR 1.7). Ordering reads it as `AcceptanceRules.storeHoursEnabled`. Off: nothing here runs, no
   schedule is read, and checkout and the delivery options answer as before. Do not turn it on before
   every API and worker node runs PR 1.3 (next section).
 - **When it is judged.** Once, when the buyer places the order (`placeOrder`). A pause or a closing that
@@ -31,13 +31,13 @@ the domain design in `docs/design/domain/ordering.md`.
   `collectFrom` is an estimate of when a pickup can be collected (null: nothing to say). A closed Pickup
   has the reason `outside-business-hours`, like the fast methods.
 - **Pickup days ahead.** `pickupDaysAheadMax` is at least 7, so that a Market week with one day keeps
-  its pickup as today. Ordering's policy (`ConfigOrderingPolicy.pickupDaysAhead`) reads it from the
-  Market file: when PR 1.7 moves the limits to the admin settings, it must change this read too.
+  its pickup as today. It is the admin setting `store-hours-pickup-days-ahead` (PR 1.7), read only while
+  the switch is on; unreadable, checkout answers `ordering.check-unavailable`.
 - **One read.** The port `StoreSchedules` asks `SellersFacade.storeSchedulesOf` once for the whole cart.
 - **Deploy order.** Any: the site reads a missing `scheduledOpenTimes` as no limit, and the switch is off.
-- **Later.** The words a buyer reads about hours, `collectFrom` and a store that takes no order now are
-  PR 1.6 (FE-20261224-checkout-store-hours-words). Choosing a pickup time is
-  FE-20261224-pickup-time-choice.
+- **What the buyer reads.** The site shows each store's hours and `collectFrom`, and says what to do when a store
+  offers no method (PR 1.6; `docs/modules/storefront/storefront.md`, "Store hours for the buyer").
+- **Later.** Choosing a pickup time is FE-20261224-pickup-time-choice.
 
 ## Deadlines by the store's own hours (ADR-0064 decisions 5 to 8; seller panel upgrade PR 1.3, 2026-12-24)
 

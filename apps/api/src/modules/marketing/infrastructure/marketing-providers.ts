@@ -11,6 +11,10 @@ import { STOREFRONT_CAMPAIGN_FACADE, type StorefrontCampaignFacade } from '../..
 import { CAMPAIGN_CONTENT, type CampaignContent } from '../application/ports/campaign-content';
 import { CAMPAIGN_OFFERS, type CampaignOffers } from '../application/ports/campaign-offers';
 import {
+  CAMPAIGN_LINK_REPOSITORY,
+  type CampaignLinkRepository,
+} from '../application/ports/campaign-link.repository';
+import {
   CAMPAIGN_REPOSITORY,
   type CampaignRepository,
 } from '../application/ports/campaign.repository';
@@ -22,6 +26,7 @@ import {
 } from '../application/ports/occasion-dates.repository';
 import { OFFER_SPEND, type OfferSpend } from '../application/ports/offer-spend';
 import { ConfigMarketingPolicy } from './config-marketing-policy';
+import { PrismaCampaignLinkRepository } from './prisma-campaign-link.repository';
 import { PrismaCampaignRepository } from './prisma-campaign.repository';
 import { PrismaOccasionDatesRepository } from './prisma-occasion-dates.repository';
 import { PromotionsCampaignOffers } from './promotions-campaign-offers';
@@ -35,6 +40,12 @@ export const marketingProviders: readonly FactoryProvider[] = [
     provide: CAMPAIGN_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CampaignRepository => new PrismaCampaignRepository(prisma),
+  },
+  {
+    provide: CAMPAIGN_LINK_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CampaignLinkRepository =>
+      new PrismaCampaignLinkRepository(prisma),
   },
   {
     provide: OCCASION_DATES_REPOSITORY,

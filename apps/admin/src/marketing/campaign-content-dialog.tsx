@@ -154,6 +154,9 @@ export function CampaignContentDialog({
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <p className="text-fg-muted">{t('dialog-help')}</p>
+          {campaign.content.byCampaignDates ? (
+            <p className="text-fg-muted">{t('dialog-dates')}</p>
+          ) : null}
           <p className="font-medium">{t('total', { count: total, max: MAX_CONTENT })}</p>
         </div>
         {readable.PAGE ? <LandingPages {...field('PAGE')} /> : null}

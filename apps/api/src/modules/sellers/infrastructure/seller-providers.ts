@@ -143,7 +143,7 @@ import {
   STORE_HOURS_REPOSITORY,
   type StoreHoursRepository,
 } from '../application/ports/store-hours.repository';
-import { MarketConfigStoreHoursLimits } from './market-config-store-hours-limits';
+import { SettingsStoreHoursLimits } from './settings-store-hours-limits';
 import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
 import { STORE_OPEN_ORDERS } from '../application/ports/store-open-orders';
 import { LateBoundStoreOpenOrders } from './late-bound-store-open-orders';
@@ -669,9 +669,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: STORE_HOURS_LIMITS_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): StoreHoursLimitsPolicy =>
-      new MarketConfigStoreHoursLimits(markets),
+    inject: [MarketRegistry, SETTINGS_FACADE],
+    useFactory: (markets: MarketRegistry, settings: SettingsFacade): StoreHoursLimitsPolicy =>
+      new SettingsStoreHoursLimits(markets, settings),
   },
   { provide: STORE_OPEN_ORDERS, useFactory: () => new LateBoundStoreOpenOrders() },
   {

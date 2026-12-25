@@ -34,7 +34,9 @@ describe.each([
     price: { amount, currency: other },
     endsAt: null,
   });
-  const over = (salePrices: PromotionsFacade['salePrices']) => new FacadeSalePrices({ salePrices });
+  const noScopes = () => Promise.resolve(ok([]));
+  const over = (salePrices: PromotionsFacade['salePrices']) =>
+    new FacadeSalePrices({ salePrices, saleScopes: noScopes });
   let warned: jest.SpyInstance;
   beforeEach(() => {
     warned = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
@@ -94,5 +96,25 @@ describe.each([
     expect((await thrown.of(context, [unit(1)])).size).toBe(0);
     expect(warned).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(warned.mock.calls)).not.toMatch(/secret|1000/u);
+  });
+
+  it('answers where sales may apply; none while promotions are off, null when they fail', async () => {
+    const scope = {
+      sellerIds: null,
+      productIds: [],
+      categoryIds: [],
+      brandIds: [],
+      goodsKnown: true,
+    };
+    const scopes = (saleScopes: PromotionsFacade['saleScopes']) =>
+      new FacadeSalePrices({ salePrices: () => Promise.resolve(ok(new Map())), saleScopes }).scopes(
+        context,
+      );
+    expect(await scopes(() => Promise.resolve(ok([scope])))).toEqual([scope]);
+    expect(await scopes(() => Promise.resolve(err({ code: 'promotions.disabled' })))).toEqual([]);
+    expect(warned).not.toHaveBeenCalled();
+    expect(await scopes(() => Promise.resolve(err({ code: 'promotions.unavailable' })))).toBeNull();
+    expect(await scopes(() => Promise.reject(new Error('down')))).toBeNull();
+    expect(warned).toHaveBeenCalledTimes(2);
   });
 });

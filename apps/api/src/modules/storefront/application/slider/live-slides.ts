@@ -4,17 +4,18 @@ import type { LiveSlider } from '../../contracts/storefront.facade';
 import { MAX_SLIDERS_PER_PAGE } from '../../domain/placements';
 import { slideStatuses } from '../../domain/sliders';
 import type { SliderLinkStatus } from '../../domain/slider-targets';
+import { campaignShowings, slideRef } from '../campaign-display';
 import { sliderVersionKey } from '../ports/slider.store';
 import type { StorefrontDependencies } from '../storefront-dependencies';
 
-type Deps = Pick<StorefrontDependencies, 'unitOfWork' | 'sliders' | 'clock'>;
+type Deps = Pick<StorefrontDependencies, 'unitOfWork' | 'sliders' | 'clock' | 'campaignDisplay'>;
 
 /**
  * The slides buyers may be shown now, per slider among `ids` (at most
  * {@link MAX_SLIDERS_PER_PAGE}; anything else or a malformed id is simply not found), for
  * engagement to count only real slides (slider PR 4.1). A slider is answered when it is published,
  * not paused and not archived in the call's Market; its slides are those of the published version
- * that are switched on and inside their dates (the fallback included: it is shown while no other
+ * that are switched on, inside their dates and inside the time of their campaigns (the fallback included: it is shown while no other
  * slide is). Whether a link is still live is not asked here, so no owner is asked: a slide whose
  * link broke a moment ago may still be counted. Every other slider is left out, all alike. One
  * read-only unit, three reads.
@@ -35,7 +36,8 @@ export async function liveSlides(
   ];
   if (ids.length === 0) return ok([]);
   const { market } = context;
-  return deps.unitOfWork.run<readonly LiveSlider[], never>(
+  const now = deps.clock.now();
+  const read = await deps.unitOfWork.run<readonly LiveSlider[], never>(
     market,
     async () => {
       const shown = (await deps.sliders.findMany(market, ids)).flatMap((slider) =>
@@ -52,7 +54,6 @@ export async function liveSlides(
         market,
         shown.map(({ id }) => id),
       );
-      const now = deps.clock.now();
       return ok(
         shown.flatMap(({ id, version }): LiveSlider[] => {
           const document = versions.get(sliderVersionKey({ sliderId: id, version }))?.document;
@@ -70,5 +71,14 @@ export async function liveSlides(
       );
     },
     { readOnly: true },
+  );
+  if (!read.ok) return read;
+  const refs = read.value.flatMap(({ id, slideIds }) => slideIds.map((one) => slideRef(id, one)));
+  const campaigns = await campaignShowings(deps, context, refs, now);
+  return ok(
+    read.value.map(({ id, slideIds }) => ({
+      id,
+      slideIds: slideIds.filter((one) => campaigns.of(slideRef(id, one)).shows),
+    })),
   );
 }

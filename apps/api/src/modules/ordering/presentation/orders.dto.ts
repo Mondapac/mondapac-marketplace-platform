@@ -82,10 +82,33 @@ export class SummaryDiscountView {
     type: String,
     format: 'uuid',
     nullable: true,
-    description: 'offer only: the seller whose offer it is; null for an offer of the site.',
+    description: 'offer and gift: the seller whose offer it is; null for an offer of the site.',
   })
   sellerId!: string | null;
   @ApiProperty({ type: MoneyView }) amount!: MoneyView;
+}
+
+export class SummaryGiftView {
+  @ApiProperty({ format: 'uuid', description: 'The store of the gift.' }) sellerId!: string;
+  @ApiProperty({ format: 'uuid' }) productId!: string;
+  @ApiProperty() productName!: string;
+  @ApiProperty({
+    enum: ['given', 'earned', 'spend-more'],
+    description:
+      'given: it is in the cart and free. earned: it is free once the buyer adds it. spend-more: ' +
+      'the goods of the store that count are `remaining` short. Stock is not checked here.',
+  })
+  state!: string;
+  @ApiProperty({ description: 'The free units: those given, or those to add.' }) units!: number;
+  @ApiProperty({ type: MoneyView, nullable: true, description: 'spend-more only.' })
+  remaining!: MoneyView | null;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The highest price of one unit: a dearer size of the product is not free.',
+  })
+  maxPrice!: MoneyView;
+  @ApiProperty({ description: 'Only some goods of the store count toward the minimum.' })
+  selectedGoods!: boolean;
 }
 
 export class DiscountCodeAnswerView {
@@ -138,6 +161,54 @@ export class CheckoutCreditView {
   held!: MoneyView;
 }
 
+export class CouponRewardView {
+  @ApiProperty({ enum: ['percent', 'fixed'] }) kind!: 'percent' | 'fixed';
+  @ApiProperty({ type: Number, nullable: true, description: 'percent only: 1000 is 10%.' })
+  bps!: number | null;
+  @ApiProperty({ type: MoneyView, nullable: true, description: 'fixed only.' })
+  amount!: MoneyView | null;
+}
+
+/** One of the customer's own coupons in the summary (marketing PR 1.3). */
+export class SummaryCouponView {
+  @ApiProperty({ description: 'Send it as `code` to use the coupon: one code per order.' })
+  use!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The text of a public code the customer added to their account; else null.',
+  })
+  code!: string | null;
+  @ApiProperty({ type: CouponRewardView }) reward!: CouponRewardView;
+  @ApiProperty({ type: MoneyView, nullable: true, description: 'The most it takes off.' })
+  cap!: MoneyView | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) endsAt!: string | null;
+  @ApiProperty({ description: "The Market's IANA zone, for writing the end date." })
+  timeZone!: string;
+  @ApiProperty({ description: 'Good for some products or shops only.' }) limitedItems!: boolean;
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description:
+      'How much more comes off this cart with the coupon than with no code; null when it cannot ' +
+      'be used now.',
+  })
+  saving!: MoneyView | null;
+  @ApiProperty({
+    type: String,
+    enum: [...CODE_REFUSAL_REASONS.filter((reason) => reason !== 'not-usable'), 'held'],
+    nullable: true,
+    description: 'Why it cannot be used now (held: an unpaid order has it); null when it can.',
+  })
+  reason!: string | null;
+  @ApiProperty({
+    type: MoneyView,
+    nullable: true,
+    description: 'minimum-spend only: what is still to add.',
+  })
+  remaining!: MoneyView | null;
+}
+
 export class CheckoutSummaryView {
   @ApiProperty({
     type: MoneyView,
@@ -185,6 +256,11 @@ export class CheckoutSummaryView {
   })
   discounts!: SummaryDiscountView[];
   @ApiProperty({
+    type: [SummaryGiftView],
+    description: 'The gifts with purchase of the stores in the cart, at most one per store.',
+  })
+  gifts!: SummaryGiftView[];
+  @ApiProperty({
     type: DiscountCodeAnswerView,
     nullable: true,
     description: 'What became of the code that was sent; null without one.',
@@ -202,6 +278,15 @@ export class CheckoutSummaryView {
       'wallet is stopped or did not answer, or a goods-only ask.',
   })
   credit!: CheckoutCreditView | null;
+  @ApiProperty({
+    type: [SummaryCouponView],
+    nullable: true,
+    description:
+      "The customer's own coupons and added codes against this cart, the biggest saving first, then those that " +
+      'cannot be used with the reason. At most 50; used, cancelled and ended ones are left out. ' +
+      'Null when they could not be read.',
+  })
+  coupons!: SummaryCouponView[] | null;
 }
 
 export class CheckoutSummaryRequest {

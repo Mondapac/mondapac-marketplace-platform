@@ -20,6 +20,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'dashboard/admin/work-queue',
     'system-requests/admin/requests-count',
     'system-requests/admin/review-policy',
+    // Whether a new certificate type needs a second admin (certification; key
+    // certification.type.view), on the same settings page.
+    'certification/admin/type-approval-rule',
     // The queue as a file (CSV or XLSX): the chosen ids or the list's own filter.
     'system-requests/admin/requests/export',
     'identity/admin/session',
@@ -326,6 +329,15 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/list',
     'promotions/admin/list/counts',
     'promotions/admin/list/export',
+    // The Coupons super list, its tab counts and its file, the promotions a coupon can come from,
+    // and the apology coupons: what one admin may still give and the ones that wait for a second
+    // admin (marketing plan PR 1.4).
+    'promotions/admin/coupons/list',
+    'promotions/admin/coupons/list/counts',
+    'promotions/admin/coupons/list/export',
+    'promotions/admin/coupon-options',
+    'promotions/admin/apology-coupons/options',
+    'promotions/admin/apology-coupons/pending',
     // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
     'promotions/admin/reviews/count',
     'promotions/admin/reviews/list',
@@ -548,6 +560,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'system-requests/admin/review-policy/areas/marketplace',
     'system-requests/admin/review-policy/areas/content',
     'system-requests/admin/review-policy/review-due-days',
+    // The rule for new certificate types (certification; key certification.type.edit), behind a
+    // fresh two-step code.
+    'certification/admin/type-approval-rule',
     // A site menu's draft saved as a whole (storefront; editor key; the larger document body).
     // The older navigation form is gone: both menus have their own editor (Menus PR 3.2).
     'storefront/admin/site-menus/left/draft',
@@ -667,6 +682,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A budget above the Market limit asks a fresh two-step code.
     'promotions/admin/promotions',
     'promotions/admin/preview-quote',
+    // An apology coupon for a paid order (marketing plan PR 1.4); above a limit it waits for a
+    // second admin.
+    'promotions/admin/apology-coupons',
     // A new marketing campaign, always a draft (marketing plan PR 4.1).
     'marketing/admin/campaigns',
     // Re-process all (catalog; phase 3b): `expectedVersion`; protected key
@@ -923,11 +941,19 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A promotion taken off carts, and put back (promotions, marketing plan PR 0.3).
     'promotions/admin/promotions/:id/pause',
     'promotions/admin/promotions/:id/resume',
+    // One customer's coupon given and taken back, and an apology above a limit decided by a second
+    // admin; approving asks a fresh two-step code (promotions, marketing plan PR 1.4).
+    'promotions/admin/promotions/:id/coupons',
+    'promotions/admin/coupons/:id/cancel',
+    'promotions/admin/apology-coupons/:id/approve',
+    'promotions/admin/apology-coupons/:id/decline',
     // A campaign planned (a large budget asks a fresh two-step code), taken back to a draft or
     // ended now, each with the version seen (marketing, marketing plan PR 4.1).
     'marketing/admin/campaigns/:id/schedule',
     'marketing/admin/campaigns/:id/unschedule',
     'marketing/admin/campaigns/:id/end',
+    'marketing/admin/campaigns/:id/links',
+    'marketing/admin/campaigns/:id/partners',
     // Categories opened for one seller outside its business activities, with a reason and an
     // optional end date (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions',
@@ -1437,12 +1463,16 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'catalog/admin/categories/:id',
     // The terms of a campaign with the version seen (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
+    'marketing/admin/campaign-links/:id',
+    'marketing/admin/campaign-partners/:id',
     // A platform promotion, its whole definition with the version seen (marketing plan PR 0.4).
     'promotions/admin/promotions/:id',
   ],
   DELETE: [
     // A draft campaign; the version seen is in the query (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
+    'marketing/admin/campaign-links/:id',
+    'marketing/admin/campaign-partners/:id',
     // One seller's extra category removed (catalog, business activities v2 phase 4; two-step code).
     'catalog/admin/sellers/:id/category-exceptions/:id',
     // A business activity no seller carries (catalog; two-step code).
@@ -1664,6 +1694,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/promotions/:id/sellers',
     // The page of one campaign (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
+    'marketing/admin/campaigns/:id/links',
     'promotions/admin/promotions/:id/batch-codes',
     'promotions/admin/promotions/:id/credits',
     'promotions/admin/promotions/:id/activity',
@@ -1672,6 +1703,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Customers phase 2b, part A: the promotions a customer used (promotions; query: `limit`,
     // `cursor`).
     'promotions/admin/customers/:id/usages',
+    // The customer's coupons, newest first (promotions, marketing plan PR 1.4; query: `limit`,
+    // `after`).
+    'promotions/admin/customers/:id/coupons',
     // One dispute case, read again after a decision (commission-payouts).
     'commission-payouts/admin/disputes/:id',
     // One security alert with its delivery timeline (security), read again after an act.
@@ -2316,6 +2350,36 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
   ],
   'marketing/admin/calendar': ['from', 'to'],
   'promotions/admin/list/counts': ['q', 'type', 'owner', 'funding', 'status', 'budget'],
+  // The same for the Coupons super list.
+  'promotions/admin/coupons/list': [
+    'view',
+    'q',
+    'kind',
+    'source',
+    'status',
+    'mode',
+    'customer',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'paging',
+  ],
+  'promotions/admin/coupons/list/counts': ['q', 'kind', 'source', 'status', 'mode', 'customer'],
+  'promotions/admin/coupons/list/export': [
+    'view',
+    'q',
+    'kind',
+    'source',
+    'status',
+    'mode',
+    'customer',
+    'sort',
+    'direction',
+    'format',
+    'columns',
+    'ids',
+  ],
   'promotions/admin/list/export': [
     'view',
     'q',
@@ -3291,11 +3355,11 @@ const COURIER_INVOICE_EXPORT_SHAPES: Readonly<Record<string, RegExp>> = {
 };
 
 const PROMOTION_TYPE =
-  '(SELLER_SALE|CART_DISCOUNT|CART_CODE|FREE_SHIPPING|CO_FUNDED_CAMPAIGN|TIERED_CART|BUY_X_GET_Y|MULTI_BUY|BUNDLE|FLASH_SALE|BATCH_CODE|CUSTOMER_GROUP|STORE_FOLLOWER|REFERRAL|CASHBACK)';
+  '(SELLER_SALE|CART_DISCOUNT|CART_CODE|FREE_SHIPPING|CO_FUNDED_CAMPAIGN|TIERED_CART|BUY_X_GET_Y|MULTI_BUY|BUNDLE|FLASH_SALE|BATCH_CODE|CUSTOMER_GROUP|STORE_FOLLOWER|REFERRAL|CASHBACK|GIFT_WITH_PURCHASE)';
 /** The search and filters of the Promotions super list (list, counts and file). */
 const PROMOTION_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   q: QUEUE_SEARCH_TEXT,
-  type: new RegExp(`^${PROMOTION_TYPE}(,${PROMOTION_TYPE}){0,14}$`),
+  type: new RegExp(`^${PROMOTION_TYPE}(,${PROMOTION_TYPE}){0,15}$`),
   owner: /^(PLATFORM|SELLER)$/,
   funding: /^(PLATFORM|SELLER|CO_FUNDED)$/,
   status: /^(ACTIVE|SCHEDULED|PAUSED|PENDING_APPROVAL|REJECTED|ENDED|BUDGET_USED_UP)$/,
@@ -3321,6 +3385,23 @@ const CAMPAIGN_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
   ...CAMPAIGN_FILTER_SHAPES,
   view: /^(all|draft|scheduled|running|ended)$/,
   sort: /^(starts|ends|name|created|budget)$/,
+  direction: /^(asc|desc)$/,
+};
+
+const COUPON_KIND = '(CODE|CODES|GROUP|PERSONAL)';
+const COUPON_SOURCE = '(GIFT|APOLOGY|PACK|POINTS|INVITE)';
+const COUPON_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
+  q: QUEUE_SEARCH_TEXT,
+  kind: new RegExp(`^${COUPON_KIND}(,${COUPON_KIND}){0,3}$`),
+  source: new RegExp(`^${COUPON_SOURCE}(,${COUPON_SOURCE}){0,4}$`),
+  status: /^(ACTIVE|SCHEDULED|PAUSED|USED_UP|EXPIRED|CANCELLED)$/,
+  mode: /^(test|real)$/,
+  customer: UUID,
+};
+const COUPON_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
+  ...COUPON_FILTER_SHAPES,
+  view: /^(all|active|used-up|expired)$/,
+  sort: /^(created|uses)$/,
   direction: /^(asc|desc)$/,
 };
 
@@ -3361,6 +3442,20 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ]),
     ids: EXPORT_IDS,
   },
+  'promotions/admin/coupons/list': {
+    ...COUPON_LIST_SHAPES,
+    page: /^([1-9][0-9]?|100)$/,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    paging: /^(pages|prev-next)$/,
+  },
+  'promotions/admin/coupons/list/counts': COUPON_FILTER_SHAPES,
+  'promotions/admin/coupons/list/export': {
+    ...COUPON_LIST_SHAPES,
+    format: /^(csv|xlsx)$/,
+    columns: exportColumns(['kind', 'who', 'status', 'uses', 'cost', 'ends', 'created']),
+    ids: EXPORT_IDS,
+  },
+  'promotions/admin/customers/:id/coupons': { limit: /^[0-9]{1,3}$/, after: UUID },
   'promotions/admin/list': {
     ...PROMOTION_LIST_SHAPES,
     page: /^([1-9][0-9]?|100)$/,
@@ -5075,6 +5170,7 @@ const QUERY_KEYS_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   'promotions/admin/promotions/:id/activity': ['limit', 'after'],
   // Customers phase 2b, part A.
   'promotions/admin/customers/:id/usages': ['limit', 'cursor'],
+  'promotions/admin/customers/:id/coupons': ['limit', 'after'],
   // The older page of a certificate's history: the API's own entry id and a small page size.
   'certification/admin/seller-certificates/:id/history': ['beforeId', 'limit'],
   'customers/admin/customers/:id/notes': ['limit', 'cursor'],
@@ -5085,6 +5181,8 @@ const NOTE_SHAPE = /^[\s\S]{1,500}$/;
 const DELETE_QUERY_KEYS_WITH_ID: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
   'lists/admin/saved-filters/:id': { listKey: GENERIC_LIST_KEY },
   'marketing/admin/campaigns/:id': { expectedVersion: /^[0-9]{1,9}$/ },
+  'marketing/admin/campaign-links/:id': { expectedVersion: /^[0-9]{1,9}$/ },
+  'marketing/admin/campaign-partners/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   'ordering/admin/refund-limits/sellers/:id': { expectedVersion: /^[0-9]{1,9}$/ },
   // The note for the reviewers (System requests), 1 to 500 characters; the API checks it too.
   'commission-payouts/admin/sellers/:id/commission-rate': { note: NOTE_SHAPE },
@@ -5124,6 +5222,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'commission-payouts/admin/payouts/export:ids': 7400,
   'blog/admin/posts/export:ids': 7400,
   'promotions/admin/list/export:ids': 7400,
+  'promotions/admin/coupons/list/export:ids': 7400,
   'marketing/admin/campaign-list/export:ids': 7400,
   'promotions/admin/reviews/list/export:ids': 7400,
   'blog/admin/taxonomy/tags/export:ids': 7400,
@@ -5216,6 +5315,10 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'promotions/admin/list',
   'promotions/admin/list/counts',
   'promotions/admin/list/export',
+  // The Coupons list, its counts and its file: the same, one customer's coupons above all.
+  'promotions/admin/coupons/list',
+  'promotions/admin/coupons/list/counts',
+  'promotions/admin/coupons/list/export',
   // The Campaigns list, its counts, its file and the marketing year: the same.
   'marketing/admin/campaign-list',
   'marketing/admin/campaign-list/counts',
@@ -5609,6 +5712,8 @@ const SLIDER_DRAFT_PATH = /^storefront\/admin\/sliders\/[0-9a-f-]{36}\/draft$/i;
 /** A new slider from a slider file carries a whole document, as a draft does (slider PR 4.2). */
 const SLIDERS_PATH = 'storefront/admin/sliders';
 const CLAIM_TERMS_COUNT_PATH = 'catalog/admin/claim-terms/impact-count';
+/** A certificate type is saved whole: its wording, guide, requirements and checks per language. */
+const CERT_TYPE_SAVE_PATH = /^certification\/admin\/types(?:\/[0-9a-f-]{36}\/revisions)?$/i;
 /** A brand's page: its short description in every language, 1,000 characters each (catalog). */
 const BRAND_PAGE_PATH = /^catalog\/admin\/brands\/[0-9a-f-]{36}\/page$/i;
 const MAX_DOCUMENT_BODY_BYTES = 60 * 1024;
@@ -5695,6 +5800,7 @@ function bodyCapOf(method: string, target: string): number {
   if (method === 'PUT' && SLIDER_DRAFT_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === SLIDERS_PATH) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && target === CLAIM_TERMS_COUNT_PATH) return MAX_DOCUMENT_BODY_BYTES;
+  if (method === 'POST' && CERT_TYPE_SAVE_PATH.test(target)) return MAX_DOCUMENT_BODY_BYTES;
   if (method === 'POST' && CATEGORY_IMPORT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;
   if (method === 'PUT' && CATEGORY_IMAGE_PATH.test(target)) return MAX_IMAGE_BODY_BYTES;
   if (method === 'POST' && CERT_DOCUMENT_PATH.test(target)) return MAX_UPLOAD_BODY_BYTES;

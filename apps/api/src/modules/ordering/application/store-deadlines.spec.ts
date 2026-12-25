@@ -16,6 +16,7 @@ import {
   FakeInventory,
   FakeLabels,
   FakeOrderWallet,
+  FakeOrderSources,
   FakePickupVault,
   FakeReferences,
   FakeSellerZones,
@@ -32,6 +33,7 @@ import {
 } from '../../../../test/support/ordering-fakes';
 import {
   testAcceptance,
+  testPickupDays,
   testAreas,
   TEST_ACCEPTANCE_RULES,
 } from '../../../../test/support/ordering-policy';
@@ -115,7 +117,7 @@ const closedFrom = (startsAt: Temporal.Instant, days: number): Partial<StoreSche
 class Rules extends ConfigOrderingPolicy {
   unreadable = false;
   constructor(private readonly changes: Partial<AcceptanceRules>) {
-    super(markets, new FixedServiceAreaReader(testAreas), testAcceptance);
+    super(markets, new FixedServiceAreaReader(testAreas), testAcceptance, testPickupDays(markets));
   }
   override async acceptanceRules(context: CallContext): Promise<AcceptanceRules | null> {
     const rules = await super.acceptanceRules(context);
@@ -212,6 +214,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
       promotions: new FakePromotions(),
+      orderSources: new FakeOrderSources(),
       outbox: { append: () => Promise.resolve() },
       ids: new SequenceIdGenerator(clock),
       clock,

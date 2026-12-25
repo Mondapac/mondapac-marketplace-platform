@@ -151,7 +151,9 @@ export class PrismaIssuerRequestRepository implements IssuerRequestRepository {
       answeredAt: row.answeredAt === null ? null : toInstant(row.answeredAt),
       version: row.version,
       createdAt: toInstant(row.createdAt),
-      documents: row.documents.map((link) => toDocument(link.document, link.position)),
+      documents: row.documents.map((link) =>
+        toDocument(link.document, { position: link.position, requirementKey: null }),
+      ),
     };
   }
 

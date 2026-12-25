@@ -73,6 +73,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.shipping.courier-invoice-lines',
   'admin.promotions.promotions',
   'admin.promotions.reviews',
+  'admin.promotions.coupons',
   'seller.promotions.promotions',
   'admin.marketing.campaigns',
 ] as const;

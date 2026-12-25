@@ -1,5 +1,5 @@
 import { highlightPages } from '../analytics/pages.ts';
-import { allowedOf, type KpiSectionName } from './kpi-types.ts';
+import { allowedOf, netRevenueSections, type KpiSectionName } from './kpi-types.ts';
 
 /**
  * What the dashboard reads of the KPI answer, by name: the figures of its own cards and one light
@@ -11,6 +11,7 @@ export function dashboardSections(permissionKeys: readonly string[]): readonly K
   return [
     ...(allowed.orders ? (['operations'] as const) : []),
     ...(allowed.money ? (['finance'] as const) : []),
+    ...netRevenueSections(allowed),
     ...(allowed.target ? (['market-target'] as const) : []),
     ...highlightPages(permissionKeys).map((page) => `highlight-${page.id}` as const),
   ];

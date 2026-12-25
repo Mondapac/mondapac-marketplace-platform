@@ -15,7 +15,7 @@ model PromotionsPromotion {
   tenantId           String                     @map("tenant_id")
   /// SELLER_SALE, CART_DISCOUNT, CART_CODE, FREE_SHIPPING, CO_FUNDED_CAMPAIGN, TIERED_CART,
   /// BUY_X_GET_Y, MULTI_BUY, BUNDLE, FLASH_SALE, BATCH_CODE, CUSTOMER_GROUP, STORE_FOLLOWER,
-  /// REFERRAL or CASHBACK (CHECK). REFERRAL and CASHBACK give wallet credit, not a discount.
+  /// REFERRAL, CASHBACK or GIFT_WITH_PURCHASE (CHECK). REFERRAL and CASHBACK give wallet credit, not a discount.
   type               String
   /// PENDING_APPROVAL, ACTIVE, PAUSED or REJECTED (CHECK).
   status             String
@@ -54,8 +54,13 @@ model PromotionsPromotion {
   minSpendMinor      BigInt?                    @map("min_spend_minor")
   /// BUY_X_GET_Y: units to buy; set if and only if the type is BUY_X_GET_Y (CHECK).
   buyQty             Int?                       @map("buy_qty") @db.SmallInt
-  /// BUY_X_GET_Y: the cheapest units that get the reward per group.
+  /// BUY_X_GET_Y: the cheapest units that get the reward per group. GIFT_WITH_PURCHASE: the free
+  /// units of one order, 1 to 10.
   getQty             Int?                       @map("get_qty") @db.SmallInt
+  /// GIFT_WITH_PURCHASE: the free product (catalog; no foreign key across modules), set if and only
+  /// if that is the type (CHECK). `minSpendMinor` earns it; `rewardAmountMinor` (FIXED) is the
+  /// highest list price one gift unit may have.
+  giftProductId      String?                    @map("gift_product_id") @db.Uuid
   /// MULTI_BUY: units in one group, 2 or more; its price is `rewardAmountMinor` (FIXED).
   groupQty           Int?                       @map("group_qty") @db.SmallInt
   /// BUY_X_GET_Y, MULTI_BUY or BUNDLE: the most groups or sets in one order; null for no limit.
@@ -98,6 +103,8 @@ model PromotionsPromotion {
   tiers              PromotionsTier[]
   bundleItems        PromotionsBundleItem[]
   batchCodes         PromotionsBatchCode[]
+  savedCodes         PromotionsSavedCode[]
+  apologies          PromotionsApology[]
   referrals          PromotionsReferral[]
   creditIssuances    PromotionsCreditIssuance[]
   redemptions        PromotionsRedemption[]
@@ -187,6 +194,9 @@ model PromotionsBatchCode {
   /// The uses that hold now: 0 to `maxUses` (CHECK), moved under this row's lock.
   uses              Int                 @default(0)
   codeUses          PromotionsCodeUse[]
+  /// Set for a personal coupon: the one account the code is for.
+  couponGrant       PromotionsCouponGrant?
+  savedBy           PromotionsSavedCode[]
   promotion         PromotionsPromotion @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, codeHash])
@@ -215,6 +225,144 @@ model PromotionsCodeUse {
 
   @@id([marketId, orderId])
   @@map("promotion_code_uses")
+  @@schema("promotions")
+}
+
+/// A personal coupon (marketing phase 1, PR 1.2): a generated code that is one customer's from the
+/// start and that nobody ever types. The code's own row holds how often it may be used and how many
+/// uses are taken, and its `PromotionsCodeUse` rows say by which orders, so a coupon goes the same
+/// way as any code through checkout, payment and cancellation; its state is worked out from them.
+/// Never deleted, and only the cancellation is written later, once (trigger). `PACK` is for the
+/// packs of the membership plan, which own no coupon table of their own.
+model PromotionsCouponGrant {
+  id                   String              @id @db.Uuid
+  marketId             String              @map("market_id") @db.VarChar(8)
+  tenantId             String              @map("tenant_id")
+  codeHash             String              @map("code_hash")
+  customerAccountId    String              @map("customer_account_id") @db.Uuid
+  /// GIFT, APOLOGY, PACK, POINTS or INVITE (CHECK).
+  source               String
+  /// What it was given for, in the terms of its source (an order, a pack); null for none.
+  sourceRef            String?             @map("source_ref")
+  /// The caller's key of this one coupon: asking twice gives it once.
+  issueKey             String              @map("issue_key")
+  /// Takes this much off instead of the promotion's fixed amount; null for the promotion's reward.
+  amountMinor          BigInt?             @map("amount_minor")
+  /// Given while its promotion was in test mode: good for test orders only, for ever.
+  testMode             Boolean             @map("test_mode")
+  /// The coupon's own end; it never outlives its promotion. Null: only the promotion's end.
+  endsAt               DateTime?           @map("ends_at") @db.Timestamptz(6)
+  grantedAt            DateTime            @map("granted_at") @db.Timestamptz(6)
+  /// The admin who gave it; null when the system did.
+  grantedByAccountId   String?             @map("granted_by_account_id") @db.Uuid
+  cancelledAt          DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  cancelledByAccountId String?             @map("cancelled_by_account_id") @db.Uuid
+  /// ADMIN or ACCOUNT_DELETED (CHECK).
+  cancelReason         String?             @map("cancel_reason")
+  code                 PromotionsBatchCode @relation(fields: [marketId, codeHash], references: [marketId, codeHash], onDelete: Restrict, onUpdate: Restrict)
+  /// Set for an APOLOGY coupon: what it was given for, and who allowed it.
+  apology              PromotionsApology?
+
+  @@unique([marketId, codeHash])
+  @@unique([marketId, source, issueKey])
+  /// The admin list of coupons, newest first (the ids are in time order), and the key of an apology.
+  @@unique([marketId, id])
+  /// The coupons of one customer, newest first (the ids are in time order).
+  @@index([marketId, customerAccountId, id(sort: Desc)])
+  @@map("promotion_coupon_grants")
+  @@schema("promotions")
+}
+
+/// A code a customer has added to their account. It takes no use of the code. A generated code for
+/// one order is then this account's alone (`exclusive`, a partial unique index over the hash). Never
+/// changed; deleted with the account, except a tied one, which keeps the code from everybody else
+/// (trigger).
+model PromotionsSavedCode {
+  id                String               @id @db.Uuid
+  marketId          String               @map("market_id") @db.VarChar(8)
+  tenantId          String               @map("tenant_id")
+  customerAccountId String               @map("customer_account_id") @db.Uuid
+  promotionId       String               @map("promotion_id") @db.Uuid
+  /// The text of a public code; null for a generated one.
+  code              String?
+  /// The hash of a generated code; null for a public one (CHECK: exactly one of the two).
+  codeHash          String?              @map("code_hash")
+  exclusive         Boolean
+  savedAt           DateTime             @map("saved_at") @db.Timestamptz(6)
+  promotion         PromotionsPromotion  @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  generated         PromotionsBatchCode? @relation(fields: [marketId, codeHash], references: [marketId, codeHash], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, customerAccountId, code])
+  @@unique([marketId, codeHash, customerAccountId])
+  /// The saved codes of one customer, newest first (the ids are in time order).
+  @@index([marketId, customerAccountId, id(sort: Desc)])
+  @@index([marketId, promotionId])
+  @@map("promotion_saved_codes")
+  @@schema("promotions")
+}
+
+/// An apology (marketing phase 1, PR 1.4): an admin gives the customer of a paid order a coupon.
+/// Within the Market's limits it is GIVEN at once; above one it is PENDING until a second admin
+/// approves or declines it. Never deleted; it is decided once, and an account deletion blanks the
+/// note (trigger). The order and the accounts (other modules) are plain ids.
+model PromotionsApology {
+  id                   String                 @id @db.Uuid
+  marketId             String                 @map("market_id") @db.VarChar(8)
+  tenantId             String                 @map("tenant_id")
+  promotionId          String                 @map("promotion_id") @db.Uuid
+  customerAccountId    String                 @map("customer_account_id") @db.Uuid
+  orderId              String                 @map("order_id") @db.Uuid
+  amountMinor          BigInt                 @map("amount_minor")
+  currency             String                 @db.VarChar(3)
+  /// LATE_DELIVERY, MISSING_ITEM, WRONG_ITEM, POOR_QUALITY, SERVICE_PROBLEM or OTHER (CHECK).
+  reason               String
+  /// For the admins only; may name the customer, so an account deletion blanks it.
+  note                 String?
+  /// The end the coupon is given with; null for its promotion's end.
+  endsAt               DateTime?              @map("ends_at") @db.Timestamptz(6)
+  issueKey             String                 @map("issue_key")
+  /// `YYYY-MM` in the Market's zone: the requester's month whose limit it spends.
+  localMonth           String                 @map("local_month")
+  /// GIVEN, PENDING, APPROVED, DECLINED or CLOSED (CHECK).
+  status               String
+  /// ORDER or MONTH, the limit it passed; null for GIVEN (CHECK).
+  overLimit            String?                @map("over_limit")
+  requestedByAccountId String                 @map("requested_by_account_id") @db.Uuid
+  requestedAt          DateTime               @map("requested_at") @db.Timestamptz(6)
+  /// Never the requester (CHECK).
+  decidedByAccountId   String?                @map("decided_by_account_id") @db.Uuid
+  decidedAt            DateTime?              @map("decided_at") @db.Timestamptz(6)
+  /// Set for DECLINED only (CHECK).
+  declineReason        String?                @map("decline_reason")
+  /// The coupon; set for GIVEN and APPROVED only (CHECK).
+  couponId             String?                @map("coupon_id") @db.Uuid
+  promotion            PromotionsPromotion    @relation(fields: [marketId, promotionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  coupon               PromotionsCouponGrant? @relation(fields: [marketId, couponId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, issueKey])
+  @@unique([marketId, couponId])
+  /// What one order was given in all.
+  @@index([marketId, orderId])
+  /// What one admin gave in a month.
+  @@index([marketId, requestedByAccountId, localMonth])
+  /// The notes to blank when an account is deleted. The waiting ones have a partial index in the
+  /// migration.
+  @@index([marketId, customerAccountId])
+  @@map("promotion_apologies")
+  @@schema("promotions")
+}
+
+/// What an apology locks before it counts against a limit: one row per order and one per admin and
+/// month, so two apologies that count together run one after the other. Holds nothing else.
+model PromotionsApologyLock {
+  marketId String   @map("market_id") @db.VarChar(8)
+  tenantId String   @map("tenant_id")
+  /// `order:<order id>` or `month:<account id>:<YYYY-MM>` (CHECK).
+  lockKey  String   @map("lock_key")
+  lockedAt DateTime @map("locked_at") @db.Timestamptz(6)
+
+  @@id([marketId, lockKey])
+  @@map("promotion_apology_locks")
   @@schema("promotions")
 }
 

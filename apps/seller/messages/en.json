@@ -2527,7 +2527,10 @@
         "denied": "You don't have permission to edit offers.",
         "csrf": "Your session expired. Reload the page and try again.",
         "unknown": "The change could not be saved. Try again."
-      }
+      },
+      "need-certificate-for": "You need an approved certificate for these badges. See what each one asks for:",
+      "can-declare": "You can declare these yourself. See what each one asks for:",
+      "requirements-named": "Requirements for the {name} certificate"
     },
     "offer-actions": {
       "submit": "Submit offer",
@@ -5776,6 +5779,100 @@
       "action": "Open counter screen"
     }
   },
+  "store-status": {
+    "label": "{line}. Store status",
+    "loading": "Checking the store status…",
+    "failed": "Store status: try again",
+    "end-now": "End now",
+    "word": {
+      "open": "Open",
+      "busy": "Busy",
+      "extra": "+{minutes} min",
+      "paused": "Paused",
+      "closed": "Closed"
+    },
+    "detail": {
+      "closes": "closes {time}",
+      "opens": "opens {time}",
+      "until": "until {time}",
+      "back": "back {time}"
+    },
+    "menu": {
+      "open": "Taking orders",
+      "open-until": "Open until {time}",
+      "open-always": "Open now",
+      "opens": "Closed by your opening hours. Opens {time}",
+      "open-help": "Go back to normal now",
+      "busy": "Busy",
+      "busy-help": "Keep taking orders, with more time to prepare new ones",
+      "busy-now": "Until {time}. New orders get {minutes} more minutes",
+      "paused": "Paused",
+      "paused-help": "Stop new Instant and Same day orders for a while",
+      "paused-now": "Buyers see “{text}”",
+      "closed": "Closed for days",
+      "closed-help": "Holiday, renovation or stocktake: choose the dates",
+      "closed-now": "{range}. Choose it to change the last day",
+      "closed-planned": "Planned: {range}",
+      "cancel-planned": "Cancel the planned closing",
+      "blocked": "Your store is closed for days. Choose Taking orders first."
+    },
+    "buyers": {
+      "title": "Buyers see",
+      "back": "Back {when}",
+      "back-today": "Back at {when}",
+      "closed": "Closed now",
+      "busy": "Busy now: orders take about {minutes} min longer",
+      "later": "You can still order for later."
+    },
+    "length": {
+      "label": "For how long?",
+      "minutes": "{minutes, plural, =60 {1 hour} =120 {2 hours} other {# min}}",
+      "opening": "{days, plural, =1 {Until I open tomorrow} other {Until I open on {weekday}}}",
+      "until": "Until {time}"
+    },
+    "pause": {
+      "title": "Pause new orders?",
+      "body": "You get no new Instant or Same day orders until the pause ends. Buyers can still order for a later time, or to collect after the pause.",
+      "existing": "Orders you already have stay as they are, and so do their deadlines. Keep answering and preparing them.",
+      "no-effect": "Your store is closed until then anyway, so this pause changes nothing.",
+      "reason": "Reason",
+      "reason-help": "Only Mondapac sees it.",
+      "reasons": {
+        "too-many-orders": "Too many orders",
+        "short-staffed": "Not enough staff",
+        "out-of-stock": "Out of stock",
+        "equipment": "Equipment problem",
+        "other": "Another reason"
+      },
+      "confirm": "{minutes, plural, =60 {Pause for 1 hour} =120 {Pause for 2 hours} other {Pause for # min}}",
+      "confirm-until": "Pause until {time}"
+    },
+    "busy": {
+      "title": "Set the store to busy?",
+      "body": "You keep getting orders. Each new one gets more time to prepare.",
+      "ends-pause": "This ends the pause: new orders start coming in again.",
+      "existing": "Orders you already have keep their times and deadlines.",
+      "extra": "Extra time for each new order",
+      "extra-option": "+{minutes} min",
+      "confirm": "{minutes, plural, =60 {Set busy for 1 hour} =120 {Set busy for 2 hours} other {Set busy for # min}}",
+      "confirm-until": "Set busy until {time}"
+    },
+    "cancel": "Cancel",
+    "done": {
+      "busy": "Your store is set to busy.",
+      "paused": "New orders are paused.",
+      "open": "Your store is taking orders as normal."
+    },
+    "error": {
+      "closed-now": "Your store is closed for days. Open it again first.",
+      "past-next-opening": "Your store opens before that. Choose a shorter time.",
+      "stale": "Someone changed the store status. Check it and try again.",
+      "denied": "You don't have permission to change the store status.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many tries. Wait a moment and try again.",
+      "unavailable": "The store status was not changed. Try again."
+    }
+  },
   "store-hours": {
     "title": "Opening hours",
     "on": "On",
@@ -7641,7 +7738,20 @@
       "settings-certificates": {
         "title": "Certificates",
         "about": "The certificates you send to MondaPac, and where each one stands. A certificate badge on an offer needs an approved certificate of that type.",
-        "good": ["You don't need a certificate to submit your seller application."],
+        "good": [
+          "You don't need a certificate to submit your seller application.",
+          "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
+          "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
+        "related": []
+      },
+      "settings-certificates-requirements-typeCode": {
+        "title": "Certificate requirements",
+        "about": "What this certificate asks for, which issuers we accept and what happens after approval. Read it before you start.",
+        "good": [
+          "Starting creates a draft. Nothing is sent to MondaPac until you submit it.",
+          "If your issuer isn't listed, you can suggest it."
+        ],
         "related": []
       },
       "settings-certificates-certificateId": {
@@ -7795,16 +7905,10 @@
       "edit": "Edit certificate"
     },
     "add": {
-      "title": "Add a certificate",
-      "choose": {
-        "help": "Choose the type of certificate you hold."
-      },
       "exists": "You already have a {type} certificate.",
       "none": "No certificate types are open for new certificates.",
-      "start": "Start",
       "open-it": "Open it",
-      "all-open": "You already have a certificate of every type that is open. Open it from the list.",
-      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}, {expiry, select, yes {issue and expiry dates} other {issue date}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
+      "needs": "{issuer, select, yes {Issuer, certificate number} other {Certificate number}}{dates, select, both {, issue and expiry dates} expiry {, expiry date} other {}}{document, select, yes {, a scan or photo of the certificate} other {}}.",
       "needs-self": "Your own statement, with an optional note."
     },
     "form": {
@@ -7815,7 +7919,7 @@
       "issuer": {
         "label": "Issuer",
         "help": "Choose the body named on your certificate.",
-        "empty": "No issuers are available yet. We'll email you when you can add this certificate.",
+        "empty": "We haven't approved an issuer for this certificate yet.",
         "placeholder": "Choose an issuer"
       },
       "number": {
@@ -7855,7 +7959,14 @@
         "invalid-character": "Remove the characters that are not allowed.",
         "format": "Check this value.",
         "before-issue-date": "The expiry date must be after the issue date.",
-        "invalid": "Check this value."
+        "invalid": "Check this value.",
+        "missing": "{count, plural, one {# item is missing} other {# items are missing}}",
+        "choose": "Choose an answer.",
+        "choice-gone": "This answer is no longer offered. Choose another.",
+        "confirm": "Tick this to confirm it.",
+        "add-file": "Add a file.",
+        "not-asked": "Remove these files. They are no longer needed.",
+        "unknown-answer": "This is no longer asked. Reload the page."
       },
       "review": "Review",
       "review-wait": "Wait until your files have finished uploading.",
@@ -7863,6 +7974,33 @@
       "renew": {
         "banner": "Your current certificate stays valid until {date}. A renewal doesn't extend it until it's approved.",
         "banner-plain": "Your current certificate stays valid until its expiry date. A renewal doesn't extend it until it's approved."
+      },
+      "saved-at": "at {dateTime}",
+      "requirements": {
+        "title": "Requirements",
+        "required": "required",
+        "optional": "optional",
+        "confirm": "I confirm this",
+        "clear": "Clear answer",
+        "clear-named": "Clear answer: {title}",
+        "files": "{kinds}. Up to {count, plural, one {# file} other {# files}}.",
+        "add-file": "Add a file",
+        "no-files": "No files added yet.",
+        "choose": "Choose an answer",
+        "new": "New",
+        "changed": "Changed"
+      },
+      "requirements-changed": {
+        "title": "The requirements have changed",
+        "items": "{count, plural, one {Check the new or changed item before you submit:} other {Check the # new or changed items before you submit:}}",
+        "removed": "{count, plural, one {# item is no longer needed.} other {# items are no longer needed.}}",
+        "other": "We ask for the same items, but other conditions changed. Read them before you submit.",
+        "read": "See all requirements"
+      },
+      "old-files": {
+        "title": "Files no longer needed",
+        "help": "The requirements changed, so we don't need these files any more. Remove them before you submit.",
+        "empty": "All removed."
       }
     },
     "view-only": {
@@ -7904,7 +8042,8 @@
       "renewal-details": "Your renewal",
       "in-force": "Certificate in force",
       "declared": "Given",
-      "quote": "“{text}”"
+      "quote": "“{text}”",
+      "other-files": "Other files"
     },
     "error": {
       "type": {
@@ -7933,7 +8072,9 @@
         "scan-failed": "We couldn't check this file. Try uploading it again."
       },
       "upload": {
-        "limit": "You've added the most files allowed."
+        "limit": "You've added the most files allowed.",
+        "requirement-limit": "You've added the most files allowed for this item.",
+        "not-asked": "This file wasn't added because the requirements have changed. We've loaded the latest ones."
       },
       "request": {
         "throttled": "Too many requests. Wait a moment."
@@ -7948,7 +8089,15 @@
       "gone": "We couldn't find this. It may have been removed.",
       "stale": "This certificate has changed. We've loaded its latest state.",
       "validation": "Check the highlighted fields.",
-      "unavailable": "We couldn't reach MondaPac. Try again."
+      "unavailable": "We couldn't reach MondaPac. Try again.",
+      "limit-of-type": {
+        "validity": "This certificate runs longer than we accept. It can be valid for {max, plural, one {# month} other {# months}} at most. Check the issue and expiry dates.",
+        "validity-plain": "This certificate runs longer than we accept. Check the issue and expiry dates.",
+        "days-left": "This certificate expires too soon. It needs at least {min, plural, one {# day} other {# days}} left when you submit it.",
+        "days-left-plain": "This certificate expires too soon. Add one with more time left.",
+        "activity": "{type} certificates aren't open to your business activity."
+      },
+      "requirements-changed": "The requirements for this certificate have changed. Check them before you submit."
     },
     "issuer-request": {
       "title": "My issuer isn't listed",
@@ -7988,7 +8137,7 @@
       "line": "Certificates aren't needed to submit your application. You can add one now or later."
     },
     "upload": {
-      "title": "Documents",
+      "title": "Certificate file",
       "help": "{kinds}. Up to {maxSize} per file, {maxFiles} files, {maxPages} pages per PDF.",
       "help-plain": "Add a scan or photo of your certificate.",
       "drop": "Drop files here or",
@@ -8018,7 +8167,8 @@
         "cancel": "Cancel",
         "download": "Download",
         "download-named": "Download {name}"
-      }
+      },
+      "file": "File {number}"
     },
     "review": {
       "title": "Review your certificate",
@@ -8034,7 +8184,8 @@
       },
       "row": {
         "missing": "Missing",
-        "type": "Type"
+        "type": "Type",
+        "confirmed": "Confirmed"
       },
       "edit": "Edit",
       "edit-named": "Edit {field}",
@@ -8042,7 +8193,11 @@
       "expiry": "Valid until the end of {date}, {zoneName}",
       "expiry-plain": "Valid until the end of {date}",
       "submitting": "Submitting…",
-      "submitted": "Submitted for review"
+      "submitted": "Submitted for review",
+      "changed": {
+        "action": "Check the requirements",
+        "blocked": "Check the changed requirements first."
+      }
     },
     "awaiting": {
       "title": "We're reviewing your certificate",
@@ -8124,6 +8279,68 @@
       "choose-issuer": "Choose the correct issuer, or upload the right document.",
       "contact-support": "If you have questions, contact MondaPac support.",
       "add-new-certificate": "Add a new certificate when you have one."
+    },
+    "available": {
+      "title": "Available to you",
+      "based-on": "Based on your business activity: {activities}",
+      "search": "Search certificates",
+      "no-match": "No certificate matches your search.",
+      "count": "{count, plural, one {# certificate} other {# certificates}}",
+      "nothing": "There are no other certificates for you right now.",
+      "nothing-activity": "There are no other certificates for your activity right now.",
+      "more": "{count, plural, one {Plus # more requirement.} other {Plus # more requirements.}}",
+      "no-issuer": "No issuer yet",
+      "see": "See requirements",
+      "see-named": "See requirements: {type}"
+    },
+    "yours": {
+      "title": "Your certificates"
+    },
+    "requirements": {
+      "guide": "Before you apply",
+      "who": "Who can apply",
+      "who-listed": "Stores with one of these business activities: {activities}.",
+      "who-some": "Only stores with certain business activities.",
+      "need": "What you need",
+      "required": "Required",
+      "optional": "Optional",
+      "always": {
+        "declaration": "Your own statement that you meet the requirements",
+        "issuer": "Issuer",
+        "document": "Certificate",
+        "number": "Certificate number",
+        "issue-date": "Issue date",
+        "expiry": "Expiry date"
+      },
+      "help": {
+        "issuer": "One of the accepted issuers below.",
+        "document": "Every page, in your business name. Add a PDF or photos.",
+        "min-days": "At least {days, plural, one {# day} other {# days}} away when you apply.",
+        "max-validity": "The certificate can be valid for {months, plural, one {# month} other {# months}} at most."
+      },
+      "issuers": "Accepted issuers",
+      "after": "After approval",
+      "after-body": "You choose which offers show the badge.",
+      "after-self": "You choose which offers show it. It will show as a seller's claim, not a certificate.",
+      "back": "Back",
+      "start": "Start application",
+      "not-listed": "My issuer isn't listed",
+      "exists": {
+        "title": "You already have a {type} certificate"
+      },
+      "no-issuer": {
+        "title": "No issuer yet",
+        "body": "We haven't approved an issuer for this certificate yet. Tell us who issued yours.",
+        "suggest": "Suggest an issuer"
+      },
+      "not-eligible": {
+        "title": "Not for your business activity",
+        "listed": "This certificate is for stores with one of these activities: {activities}.",
+        "some": "Only stores with certain business activities can apply for this certificate.",
+        "yours": "Your activity: {activities}.",
+        "ask": "Ask to change your business activity"
+      },
+      "unknown": "We couldn't check your business activity just now. You can start, and we'll check it when you submit."
     }
   },
   "store-settings": {
@@ -8574,6 +8791,7 @@
       "BUNDLE": "Bundle",
       "CART_DISCOUNT": "Cart discount",
       "CART_CODE": "Discount code",
+      "GIFT_WITH_PURCHASE": "Gift with purchase",
       "STORE_FOLLOWER": "Store followers",
       "CUSTOMER_GROUP": "Exclusive discount",
       "CASHBACK": "Cashback"
@@ -8786,6 +9004,7 @@
       "combines-no": "No",
       "cart": "{discount} the products from your store in a cart.",
       "code": "{discount} the products from your store with the code {code}.",
+      "gift": "Spend {spend} in your store, get {count, plural, one {the gift} other {# units of the gift}} free.",
       "exclusive": "{discount} for customers who joined through your invite link.",
       "products": "{count, plural, =0 {All your products} one {# chosen product} other {# chosen products}}",
       "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
@@ -8793,6 +9012,7 @@
       "label": {
         "hours": "Runs only on",
         "products": "Products",
+        "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
         "max-per-order": "Most off one order",
@@ -8840,6 +9060,7 @@
       "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
+      "product-gift": "(the gift)",
       "more-products": "{count, plural, one {and # more product} other {and # more products}}"
     },
     "new": {
@@ -8860,6 +9081,7 @@
         "BUNDLE": "Money off when different products are bought together.",
         "CART_DISCOUNT": "Money off your products in the cart, from a minimum spend if you like. No code needed.",
         "CART_CODE": "One code that buyers type in the cart, such as WELCOME10.",
+        "GIFT_WITH_PURCHASE": "Buyers who spend a set amount in your store get one of your products free.",
         "STORE_FOLLOWER": "Only customers who follow your store get it."
       }
     },
@@ -8877,7 +9099,8 @@
         "title": "This discount waits for approval",
         "new-seller": "Mondapac checks every discount of a store in its first {days, plural, one {# day} other {# days}}. Buyers get it once it is approved.",
         "live": "If you save, buyers stop getting this discount until it is approved.",
-        "high-discount": "A discount of more than {percent} is checked by Mondapac first. Buyers get it once it is approved."
+        "high-discount": "A discount of more than {percent} is checked by Mondapac first. Buyers get it once it is approved.",
+        "high-gift": "A gift worth more than {percent} of the whole cart is checked by Mondapac first. Buyers get it once it is approved."
       },
       "stays-paused": "Mondapac paused this discount. You can save changes, but it stays paused until Mondapac resumes it.",
       "full": "You already have {max, plural, one {# active discount} other {# active discounts}}, as many as your market allows. Pause one before you create another.",
@@ -8910,6 +9133,24 @@
       "percent-get-help": "100 means free.",
       "amount": "Amount off ({currency})",
       "amount-bundle": "Amount off the set ({currency})",
+      "gift": {
+        "off": {
+          "title": "Gifts with purchase are not switched on yet",
+          "body": "You can create one here once Mondapac turns them on."
+        },
+        "title": "Gift",
+        "body": "The buyer adds the gift to the cart and pays nothing for it once the rest of your products in the cart reach the minimum spend.",
+        "product": "Gift product",
+        "product-help": "Choose one of your products. The buyer picks the size or type.",
+        "no-access": "You need access to offers to choose the gift.",
+        "units": "Free units in one order",
+        "units-help": "From 1 to 10.",
+        "price": "Highest price of one gift ({currency})",
+        "price-help": "If you sell the gift for more, nobody gets it free.",
+        "min-spend-help": "What the buyer must spend, without the gift and after other discounts on the products.",
+        "products": "Products that count",
+        "products-help": "Leave empty to count everything the buyer takes from your store."
+      },
       "held": "If this takes more than {percent} off the price of a product, buyers get {percent} off until Mondapac has checked the discount.",
       "followers": "Customers follow your store on its store page. They must be signed in to get this discount.",
       "limits": "Limits",
@@ -8943,6 +9184,7 @@
       "summary": {
         "title": "Summary",
         "empty": "Fill in the discount to see it in plain words.",
+        "empty-gift": "Fill in the gift and the minimum spend to see it in plain words.",
         "pays": "You pay for this discount: it comes out of what you receive."
       },
       "new-orders": "Changes apply to new orders only.",
@@ -8967,7 +9209,12 @@
         "products": "Choose at least one product.",
         "bundle": "Choose at least 2 products.",
         "units": "Enter a whole number from 1 to 1,000.",
-        "exceeds-seller-maximum": "The discount cannot be more than {max} of the price."
+        "exceeds-seller-maximum": "The discount cannot be more than {max} of the price.",
+        "gift": "Choose the gift.",
+        "gift-units": "Enter a whole number from 1 to 10.",
+        "gift-share": "The gift can be at most {max} of the whole cart. Choose a cheaper gift or a higher minimum spend.",
+        "below-one-gift": "The budget must cover at least one order: the highest price times the free units.",
+        "not-sold": "You do not sell this product now. Choose one that is on sale in your store."
       },
       "problem": {
         "fields": "Check the marked fields. Nothing was saved.",
@@ -8987,6 +9234,7 @@
         "help-required": "Choose the products this discount is for.",
         "help-bundle": "Choose 2 or more different products. Buyers must have all of them in the cart.",
         "choose": "Choose products",
+        "choose-one": "Choose a product",
         "done": "Done",
         "count": "{count, number} of {max, number} chosen",
         "count-more": "{count, number} of {max, number} chosen. There are more matches: type more of the name.",
@@ -9010,8 +9258,10 @@
       "title": "You receive",
       "body": "Try the discount on a sale. Nothing is saved.",
       "body-bundle": "Type the price of each product to try the discount. Nothing is saved.",
+      "body-gift": "Try the gift on a sale. The gift counts at its highest price. Nothing is saved.",
       "choose-first": "Choose the products of the bundle first.",
       "price": "Price of one unit ({currency})",
+      "price-gift": "Other products in the cart ({currency})",
       "price-of": "Price of {name} ({currency})",
       "quantity": "Units",
       "action": "Show what I receive",

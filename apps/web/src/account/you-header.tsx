@@ -8,7 +8,7 @@ import { Icon } from '../icons/icon.tsx';
 import type { IconName } from '../icons/icon-paths.tsx';
 import { useAccount } from './account-state.tsx';
 import { GOING } from './you-orders.tsx';
-import { useClub } from './club/club-api.ts';
+import { useStore } from '../shell/store-context.tsx';
 import { useWallet } from './wallet-api.ts';
 
 /**
@@ -57,7 +57,7 @@ export function YouProfile() {
 }
 
 interface Quick {
-  readonly key: 'orders' | 'lists' | 'stores' | 'credit' | 'club' | 'help';
+  readonly key: 'orders' | 'lists' | 'stores' | 'credit' | 'rewards' | 'help';
   readonly href: string;
   readonly icon: IconName;
 }
@@ -65,16 +65,16 @@ interface Quick {
 /**
  * Six round-icon buttons below the profile, each with its label always written (3 by 2 on a
  * phone): Your orders with the count of deliveries and pickups in progress, Store credit, Saved
- * lists, My stores and Help. Store credit shows while the Market's wallet is on: with the amount
+ * lists, Rewards, My stores and Help. Store credit shows while the Market's wallet is on: with the amount
  * and the word ("Credit A$12.50", never the amount alone) when the buyer can spend it, else the
- * plain words "Store credit"; with the wallet off the row has four buttons.
+ * plain words "Store credit"; with the wallet off the row has five buttons.
  */
 export function YouQuickButtons() {
   const t = useTranslations('account.you');
   const locale = useLocale();
   const { orders } = useAccount();
   const { state: wallet } = useWallet();
-  const { state: club } = useClub();
+  const { live } = useStore();
   // Credit the buyer can spend says its amount; credit held while the wallet is paused or frozen
   // shows the plain word, so the Store credit page (which explains why) stays one tap away now that
   // the "Your account" grid is gone.
@@ -94,10 +94,8 @@ export function YouQuickButtons() {
     // Store credit takes the place Buy again had (john, 7 Dec); Buy again stays the row below.
     ...(shown ? [{ key: 'credit', href: '/account/credit', icon: 'card' } as const] : []),
     { key: 'lists', href: '/account/lists', icon: 'heart' },
-    // Mondapac Club only while the club is on for this buyer.
-    ...(club.kind === 'ok' || club.kind === 'unknown'
-      ? [{ key: 'club', href: '/account/club', icon: 'gift' } as const]
-      : []),
+    // Coupons, store credit and the club (marketing plan PR 1.5); the sample store has none.
+    ...(live ? [{ key: 'rewards', href: '/account/rewards', icon: 'gift' } as const] : []),
     { key: 'stores', href: '/account/stores', icon: 'store' },
     { key: 'help', href: '/help', icon: 'chat' },
   ];

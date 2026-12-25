@@ -7,6 +7,7 @@ import {
   testOrderingPolicy,
   TEST_ACCEPTANCE_RULES,
   testAcceptance,
+  testPickupDays,
 } from '../../../../test/support/ordering-policy';
 import { addBusinessMinutes, type AcceptanceRules } from '../domain/acceptance';
 import { SellerAcceptOrder } from './use-cases/seller-accept-order.use-case';
@@ -48,6 +49,7 @@ import {
   FakeReferences,
   fakeReference,
   OrderingAuditWriter,
+  FakeOrderSources,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { FakeStepUp } from '../../../../test/support/reviews-fakes';
@@ -252,6 +254,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       tax,
       taxCategories,
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions,
       outbox: {
         append: (_context, events) => {
@@ -2268,7 +2271,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const turnOn = () => {
         deps = {
           ...deps,
-          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          policy: new AcceptanceOn(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          ),
         };
       };
       const verdicts = (seller: { availability: { methods: readonly unknown[] } }) =>
@@ -2323,7 +2331,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         }
         deps = {
           ...deps,
-          policy: new Unreadable(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          policy: new Unreadable(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          ),
         };
         expect(await options()).toEqual(err({ code: 'ordering.check-unavailable' }));
       });
@@ -2372,7 +2385,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
   describe("the stores' own hours (ADR-0064, seller panel upgrade PR 1.2)", () => {
     class StoreHoursOn extends ConfigOrderingPolicy {
       constructor(private readonly changes: Partial<AcceptanceRules>) {
-        super(markets, new FixedServiceAreaReader(testAreas), testAcceptance);
+        super(
+          markets,
+          new FixedServiceAreaReader(testAreas),
+          testAcceptance,
+          testPickupDays(markets),
+        );
       }
       override async acceptanceRules(c: CallContext): Promise<AcceptanceRules | null> {
         const rules = await super.acceptanceRules(c);
@@ -2817,7 +2835,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       }
       deps = {
         ...deps,
-        policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        policy: new AcceptanceOn(
+          markets,
+          new FixedServiceAreaReader(testAreas),
+          testAcceptance,
+          testPickupDays(markets),
+        ),
       };
       atWork(deps.sellerZones);
       const order = await placed();
@@ -4462,6 +4485,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
               markets,
               new FixedServiceAreaReader(testAreas),
               testAcceptance,
+              testPickupDays(markets),
             ),
           };
           atWork(deps.sellerZones);
@@ -5071,7 +5095,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const turnOn = () => {
         deps = {
           ...deps,
-          policy: new AcceptanceOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          policy: new AcceptanceOn(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          ),
         };
         atWork(deps.sellerZones);
       };
@@ -5651,6 +5680,30 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // The order holds the second quote, and the redemption repeats it.
       expect(promotions.redeems[0]!.request.request).toBe(promotions.quotes[1]!.request);
       expect(order.lines.find((l) => lineKey(l) === OFFER_1)!.discountAmount).toBe(1010n);
+    });
+
+    it('keeps the last quote its order can pay for when a gift comes and goes with the commission', async () => {
+      // Given whole or not at all: with the first commission the platform's gift fits and the seller's
+      // discount applies too; with the commission that is left it does not, and the seller's goes too.
+      let first: bigint | null = null;
+      const calculate = promotions.calculate.bind(promotions);
+      promotions.calculate = (request) => {
+        first ??= request.orderCommission.amount;
+        const fits = request.orderCommission.amount >= first;
+        promotions.lineDiscount = (l) =>
+          l.productId === (OFFER_1 as string)
+            ? fits
+              ? { sellerShare: 1000n, platformShare: 10n }
+              : { sellerShare: 0n, platformShare: 5n }
+            : null;
+        return calculate(request);
+      };
+      const order = await placed();
+
+      expect(promotions.quotes).toHaveLength(3);
+      // The second quote: its own order earns more commission than it was given.
+      expect(order.lines.find((l) => lineKey(l) === OFFER_1)!.discountAmount).toBe(5n);
+      expect(promotions.redeems[0]!.request.request).toBe(promotions.quotes[1]!.request);
     });
 
     it('takes the discount off the delivery price and charges no zero-priced delivery', async () => {
@@ -6869,7 +6922,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const read = new AdminOrderAccountOf(gate, deps);
       expect(await read.execute(adminActor(), { orderId: order.id })).toEqual({
         ok: true,
-        value: { accountId: ACCOUNT },
+        value: { accountId: ACCOUNT, paid: false },
       });
       for (const orderId of [id<'Order'>(0xdead), 'nope', 42]) {
         expect(await read.execute(adminActor(), { orderId })).toEqual({
@@ -7050,7 +7103,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         }
         deps = {
           ...deps,
-          policy: new InvoicesOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+          policy: new InvoicesOn(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          ),
         };
         expect(await bulk(sellerA, [mine])).toEqual(
           err({ code: 'ordering.invoice-numbering-unavailable' }),
@@ -7068,7 +7126,12 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       }
       deps = {
         ...deps,
-        policy: new InvoicesOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+        policy: new InvoicesOn(
+          markets,
+          new FixedServiceAreaReader(testAreas),
+          testAcceptance,
+          testPickupDays(markets),
+        ),
       };
       const numbering = err({ code: 'ordering.invoice-numbering-unavailable' });
       expect(await own(customer, order.id)).toEqual(numbering);
