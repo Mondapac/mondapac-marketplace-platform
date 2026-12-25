@@ -71,6 +71,7 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
   let rows: Map<string, StoredStoreHours>;
   let pauses: PastPause[];
   let approved: boolean;
+  let enabled: boolean;
   let orders: StoreOpenOrder[] | null;
   let spans: { from: Temporal.Instant; to: Temporal.Instant }[];
   let audits: AuditEntry[];
@@ -98,7 +99,7 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
       ),
       storeHoursLimits: configStoreHoursLimits(markets),
       marketHours: {
-        read: () => Promise.resolve({ enabled: true, week: WEEK, acceptanceMinutes: 480 }),
+        read: () => Promise.resolve({ enabled, week: WEEK, acceptanceMinutes: 480 }),
       },
       revisions: {
         approvedZones: () =>
@@ -162,6 +163,7 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
     rows = new Map();
     pauses = [];
     approved = true;
+    enabled = true;
     orders = [];
     spans = [];
     audits = [];
@@ -202,6 +204,26 @@ describe.each(TEST_MARKETS)('the status of a store in market %s', (code) => {
     expect(rest).toEqual([{ start: at(1, '09:00'), end: at(1, '17:00') }]);
     await pause(30);
     expect((await status()).openTimes).toEqual([first, ...rest]);
+  });
+
+  it('sets nothing while store hours are off in the Market, and can still end what was set', async () => {
+    const off = { ok: false, error: { code: 'store-hours.switched-off' } };
+    await pause(30);
+    await close(3, 4);
+    const before = new Map(rows);
+    audits = [];
+    enabled = false;
+    expect(await pause(60)).toEqual(off);
+    expect(await uses.set.execute(mine, { kind: 'busy', minutes: 30, extraMinutes: 15 })).toEqual(
+      off,
+    );
+    expect(await close(5, 6)).toEqual(off);
+    expect({ rows, audits }).toEqual({ rows: before, audits: [] });
+    const { shortStatus } = await status();
+    expect(await uses.end.execute(mine, { id: shortStatus!.id })).toMatchObject({
+      ok: true,
+      value: { shortStatus: null },
+    });
   });
 
   it('gives the first open time after a closing', async () => {

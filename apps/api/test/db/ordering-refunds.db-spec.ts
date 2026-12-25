@@ -2386,6 +2386,78 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           expect(await refundRowOf(answered.sellerOrderId)).toEqual([]);
         });
 
+        it('holds an order whose seller cannot answer, and never moves a deadline back', async () => {
+          const o = await waiting();
+          const schedules = new FakeStoreSchedules();
+          schedules.down = true;
+          const policy = new (class extends RefundsOn {
+            override async acceptanceRules(context: CallContext) {
+              const rules = await super.acceptanceRules(context);
+              return rules === null ? null : { ...rules, storeHoursEnabled: true };
+            }
+          })(
+            markets,
+            new FixedServiceAreaReader(testAreas),
+            testAcceptance,
+            testPickupDays(markets),
+          );
+          const blocked = { ...after(), storeSchedules: schedules, policy };
+          const deadlineOf = async () =>
+            (
+              await sql.query<{ accept_by: Date; next_accept_by: Date }>(
+                `SELECT s.accept_by, o.next_accept_by FROM ordering.seller_orders s
+                   JOIN ordering.orders o ON o.market_id = s.market_id AND o.id = s.order_id
+                  WHERE s.market_id = $1 AND s.id = $2`,
+                [market.marketId, o.sellerOrderId],
+              )
+            ).rows[0]!;
+
+          // Other tests' rows wait too: run until this one has moved.
+          const until = T0.add({ hours: 3, minutes: 35 }).epochMilliseconds;
+          for (let run = 0; run < 40; run += 1) {
+            const swept = await new ExpireUnansweredOrders(gate, blocked).execute(system, {});
+            expect(swept).toMatchObject({ ok: true, value: { expired: 0, skipped: [] } });
+            if ((await deadlineOf()).accept_by.getTime() === until) break;
+          }
+          expect((await deadlineOf()).accept_by.getTime()).toBe(until);
+          expect((await deadlineOf()).next_accept_by.getTime()).toBeLessThanOrEqual(until);
+          expect(await partOf(o.sellerOrderId)).toMatchObject({ cancelled_at: null });
+
+          const move = (deadline: 'accept' | 'ready', to: Temporal.Instant, of = o.sellerOrderId) =>
+            db.unitOfWork.run(market, async () =>
+              ok(await deps.orders.postponeDeadline(market, of, deadline, to)),
+            );
+          expect(await move('accept', T0.add({ hours: 1 }))).toEqual(ok('stale'));
+          expect(await move('ready', T0.add({ hours: 9 }))).toEqual(ok('stale'));
+          expect((await accept(o)).ok).toBe(true);
+          expect(await move('accept', T0.add({ hours: 9 }))).toEqual(ok('stale'));
+          expect(await move('ready', T0.add({ hours: 9 }))).toEqual(ok('saved'));
+
+          // The hold before the ready deadline reads the pickups only: a courier collects the other.
+          const accountId = ids.next<'Account'>();
+          const pickup = await paidOrder(undefined, true, accountId, undefined, 'pickup');
+          expect((await accept(pickup)).ok).toBe(true);
+          const pickupsDue = async (hours: number) => {
+            const read = await db.unitOfWork.run(
+              market,
+              async () =>
+                ok(await deps.orders.findPickupsReadyDueBy(market, T0.add({ hours }), 10_000)),
+              { readOnly: true },
+            );
+            if (!read.ok) throw new Error('read');
+            return read.value
+              .map(({ sellerOrderId }) => sellerOrderId)
+              .filter((id) => id === pickup.sellerOrderId || id === o.sellerOrderId);
+          };
+          // Without a stored deadline it is not one of them.
+          expect(await pickupsDue(10)).toEqual([]);
+          expect(await move('ready', T0.add({ hours: 9 }), pickup.sellerOrderId)).toEqual(
+            ok('saved'),
+          );
+          expect(await pickupsDue(8)).toEqual([]);
+          expect(await pickupsDue(10)).toEqual([pickup.sellerOrderId]);
+        });
+
         describe('the acceptance reminder', () => {
           /** `minutes` after payment: an instant order waits 30, and the reminder lead is 10. */
           const at = (minutes: number) => ({

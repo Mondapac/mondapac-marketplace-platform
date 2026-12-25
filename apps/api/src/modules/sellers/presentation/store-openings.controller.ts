@@ -86,6 +86,14 @@ export class StoreOpeningBody {
     description: 'Busy: minutes an order takes longer.',
   })
   extraMinutes!: number | null;
+  @ApiProperty({
+    type: Boolean,
+    nullable: true,
+    description:
+      'Paused or closed for days: whether a buyer can still order for after it opens, by Pickup or ' +
+      'a Scheduled delivery. Null: any other store, or not known now; say nothing then.',
+  })
+  takesOrdersForLater!: boolean | null;
   @ApiProperty({ type: [OpeningWeekPeriodBody] }) week!: OpeningWeekPeriodBody[];
   @ApiProperty({ type: [OpeningSpecialDayBody], description: 'The next 28 days, by date.' })
   specialDays!: OpeningSpecialDayBody[];
@@ -119,6 +127,7 @@ const bodyOf = ({ enabled, asOf, stores }: StoreOpenings): StoreOpeningsBody => 
     opensAt: store.opensAt?.toString() ?? null,
     changesAt: store.changesAt?.toString() ?? null,
     extraMinutes: store.extraMinutes,
+    takesOrdersForLater: store.takesOrdersForLater,
     week: store.week.map(({ startDay, startMinute, lengthMinutes }) => ({
       startDay,
       startMinute,

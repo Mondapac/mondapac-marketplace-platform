@@ -127,8 +127,8 @@ export interface OrderingDependencies {
     | 'holdOwnCredit'
     | 'releaseOwnCredit'
   >;
-  /** Whether the buyer may spend store credit now (marketing 3.1e). */
-  readonly identity: Pick<IdentityFacade, 'creditSpendCheck'>;
+  /** Whether the buyer may spend store credit now (marketing 3.1e), and whether a shop is theirs. */
+  readonly identity: Pick<IdentityFacade, 'creditSpendCheck' | 'ownAccountTiedToSeller'>;
   /** Where the order came from, for marketing (advisory; never inside a unit). */
   readonly orderSources: OrderSources;
   readonly outbox: OutboxWriter;
@@ -847,10 +847,11 @@ export async function placeOrder<T>(
   if (total <= 0n) return err({ code: 'ordering.check-unavailable' });
   // What the buyer could pay with store credit. A summary without it is still right; a payment that
   // asked for it stops.
+  const sellerIds = plan.sellers.map((seller) => seller.sellerId);
   const asked =
     step.credit === undefined || goodsOnly
       ? null
-      : await readCheckoutCredit(deps, context, money(total, plan.currency));
+      : await readCheckoutCredit(deps, context, money(total, plan.currency), sellerIds);
   if (asked === 'unreadable' && step.credit === 'spend') {
     return err({ code: 'ordering.check-unavailable' });
   }
@@ -896,13 +897,7 @@ export async function placeOrder<T>(
   if (shipToSealed === null) return err({ code: 'ordering.check-unavailable' });
 
   const spent = money(step.credit === 'spend' ? (credit?.usable.amount ?? 0n) : 0n, plan.currency);
-  if (spent.amount > 0n && creditSpend?.code !== 'allowed') {
-    return err(
-      creditSpend?.code === 'locked'
-        ? { code: 'ordering.credit-locked', until: creditSpend.until }
-        : { code: 'ordering.credit-confirmation-required' },
-    );
-  }
+  if (spent.amount > 0n && creditSpend?.code !== 'allowed') return err(creditRefusal(creditSpend));
   const creditParts = splitCredit(
     spent,
     plan.sellers.map((seller) => sellerTotals.get(seller.sellerId)!),
@@ -1115,6 +1110,23 @@ export async function placeOrder<T>(
       ? err({ code: 'ordering.already-ordered', orderId: repeatNow.value.id })
       : err({ code: 'ordering.payment-in-progress', retryAfterSeconds: AUTHORISED_RETRY_SECONDS });
   }
+  // Two orders of different carts can both pass the 24 hour limit above before either is stored. This
+  // one is stored now and counts itself, so whichever of the two stores second sees the other one; if
+  // both do, both ask for the code and nothing is held or charged.
+  if (spent.amount > 0n) {
+    const recheck = await checkCreditSpend(deps, context, accountId, money(0n, plan.currency));
+    if (recheck === 'unavailable' || recheck.code !== 'allowed') {
+      await abandon(deps, context, order, 'superseded');
+      await deps.inventory.releaseOwnReservation(context, {
+        reservationId: reservation.reservationId,
+      });
+      return err(
+        recheck === 'unavailable'
+          ? { code: 'ordering.payment-unavailable' }
+          : creditRefusal(recheck),
+      );
+    }
+  }
 
   // The order's discounts are reserved before anything is charged (package T2): promotions prices
   // the cart again under its locks and reserves exactly what the stored order holds, or refuses.
@@ -1155,14 +1167,14 @@ export async function placeOrder<T>(
 
   // The credit is held last before the card: from here only the card can still say no.
   if (spent.amount > 0n) {
-    const hold = await holdCheckoutCredit(deps, context, order);
+    const hold = await holdCheckoutCredit(deps, context, order, credit?.withoutPromo !== false);
     if (hold !== 'held') {
       await abandon(deps, context, order, 'payment-failed');
       await deps.inventory.releaseOwnReservation(context, {
         reservationId: reservation.reservationId,
       });
       if (hold === 'unknown') return err({ code: 'ordering.payment-unavailable' });
-      const again = await readCheckoutCredit(deps, context, order.total);
+      const again = await readCheckoutCredit(deps, context, order.total, sellerIds);
       return err({
         code: 'ordering.credit-changed',
         credit: again === 'unreadable' ? null : again,
@@ -1234,6 +1246,12 @@ export async function placeOrder<T>(
   });
   return ok({ order: linked.value, payBy, answer: charged.value.answer });
 }
+
+/** Why the buyer's credit cannot be spent now. */
+const creditRefusal = (check: CreditSpendCheck | null): StartCheckoutFailure =>
+  check?.code === 'locked'
+    ? { code: 'ordering.credit-locked', until: check.until }
+    : { code: 'ordering.credit-confirmation-required' };
 
 /** The promotions behind the discounts of an order, each once. */
 function promotionIdsOf(summary: DiscountSummary): readonly Id<'Promotion'>[] {

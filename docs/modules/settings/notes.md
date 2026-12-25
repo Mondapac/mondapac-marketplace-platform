@@ -153,9 +153,8 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
   spends a fresh two-step code (`settings.order-acceptance.change`).
 - `order-acceptance-store-hours` (`off`, `on`; default off; ADR-0064 decision 10, seller panel upgrade
   PR 1.2): orders follow each store's own opening hours and status instead of the business hours. It goes
-  on only when every API and worker node runs PR 1.3, FE-20261224-void-then-crash-committed-stock,
-  FE-20261224-unreadable-hours-unanswered-expiry and FE-20261225-order-for-later-needs-method (registered with PR 1.6) are closed,
-  and it was tried on the real API: the page asks before the save. A revert never switches it on. The
+  on only when every API and worker node runs the release that closed the last conditions
+  (`docs/modules/ordering/notes.md`, "Deadlines by the store's own hours"), and it was tried on the real API: the page asks before the save. A revert never switches it on. The
   facade answers it as `storeHoursEnabled`.
 - The limits of stores' hours and status (PR 1.7), on the same page and routes: `store-hours-pause-max-hours`,
   `store-hours-busy-steps` (ascending minutes, comma-separated), `store-hours-closed-days-max`,
@@ -167,8 +166,8 @@ expectedVersion}]`, each code once, all or nothing (every version checked before
   `settings.read-order-acceptance`, rule `system`, for the payment confirmation and the deadline
   jobs; its twin `settings.read-public-order-acceptance`, rule `anonymous`, for checkout and its
   delivery options read as the buyer: the Market's acceptance timings are public). It is strict: an unreadable store or a stored value outside its definition answers
-  null, never the safe value, so the payment confirmation retries and the deadline jobs skip the
-  run. Automatic means one process: the order is accepted at payment and goes on as if the seller
+  null, never the safe value, so the payment confirmation retries and the deadline jobs cancel
+  nothing (they keep the waiting deadlines ahead and tell the admins). Automatic means one process: the order is accepted at payment and goes on as if the seller
   had accepted it.
 - Checkout under Manual (owner decisions of 30 Nov 2026): Instant and Same day are not offered
   outside the business hours in the seller's zone, and a Scheduled window may not start before the

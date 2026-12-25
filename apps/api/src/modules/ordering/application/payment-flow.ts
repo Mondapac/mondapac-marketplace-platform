@@ -160,9 +160,10 @@ async function voidMoney(
 }
 
 /**
- * Takes the authorised money. `refused`: it will never be taken. The credit of an order may be taken
- * already, and the worker repeats this at any age, also after Stripe forgot the key: so for an order
- * with credit a refusal is believed only when Stripe says where the money stands.
+ * Takes the authorised money. `refused`: it was not taken; the caller voids the hold, and that void
+ * is what proves that no money can move any more. A capture that did pass, its answer
+ * lost, is refused when it is repeated after Stripe forgot the key (a day; the worker repeats an order
+ * with credit at any age): so a refusal is believed only when Stripe says where the money stands.
  */
 async function captureMoney(
   deps: OrderingDependencies,
@@ -174,9 +175,8 @@ async function captureMoney(
   const captured = await deps.gateway.capture(paymentIntentId, `capture-${order.id}`);
   if (captured.ok) return 'taken';
   if (captured.error.code === 'payment.provider-unavailable') return 'retry';
-  if (creditOf(order) === 0n) return 'refused';
   const state = await deps.gateway.paymentIntentState(paymentIntentId);
-  if (!state.ok || state.value === 'money-moving') return 'retry';
+  if (!state.ok) return 'retry';
   return state.value === 'taken' ? 'taken' : 'refused';
 }
 
@@ -370,7 +370,14 @@ export async function completePayment(
     }
     // Insufficient, released for good, unknown or mismatched: the stock cannot be had.
     if (!(await voidMoney(deps, authorised, input.paymentIntentId))) return RETRY;
-    const settled = await release(deps, context, authorised, 'stock-unavailable', 'voided');
+    const settled = await release(
+      deps,
+      context,
+      authorised,
+      'stock-unavailable',
+      'voided',
+      'give-back',
+    );
     return settled.ok ? ok('voided') : settled;
   }
 
@@ -380,12 +387,19 @@ export async function completePayment(
   if (credit === 'refused' && !(await voidMoney(deps, authorised, input.paymentIntentId))) {
     return RETRY;
   }
-  const captured =
-    credit === 'refused' ? credit : await captureMoney(deps, authorised, input.paymentIntentId);
+  let captured: 'taken' | 'refused' | 'retry' = 'taken';
+  if (credit === 'refused') captured = 'refused';
+  else if (input.captured !== true) {
+    captured = await captureMoney(deps, authorised, input.paymentIntentId);
+  }
   if (captured === 'retry') return RETRY;
   if (captured === 'refused') {
-    // Refused for good (for example the authorisation lapsed): give the stock back.
-    await giveBackCommitted(deps, context, authorised);
+    // Refused for good (for example the authorisation lapsed): give the stock back. Voided first, so
+    // that a hold that is still live is let go before any stock returns.
+    if (credit !== 'refused' && !(await voidMoney(deps, authorised, input.paymentIntentId))) {
+      return RETRY;
+    }
+    if (!(await giveBackCommitted(deps, context, authorised))) return RETRY;
     const settled = await update(
       deps,
       context,
@@ -504,21 +518,33 @@ async function reload(
   return read.ok ? read.value : null;
 }
 
-/** Gives the committed stock of an order back, line by line. */
+/**
+ * Gives the committed stock of an order back, line by line. False when a line could not be given
+ * back now: the order then stays as it is and the caller asks for a retry, because nothing looks at
+ * the stock of a cancelled unpaid order again. A line given back before answers the same again.
+ */
 async function giveBackCommitted(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
-): Promise<void> {
+): Promise<boolean> {
+  let all = true;
   for (const line of order.lines) {
-    await deps.inventory.cancelCommittedLine(context, { orderLineId: line.id });
+    const given = await deps.inventory.cancelCommittedLine(context, { orderLineId: line.id });
+    // Never committed, or shipped: there is nothing to give back.
+    all &&=
+      given.ok ||
+      given.error.code === 'inventory.line.not-found' ||
+      given.error.code === 'inventory.line.final';
   }
+  return all;
 }
 
 /**
  * Releases the stock hold and cancels a pending order. `whenCommitted`: stock already committed
- * means a confirm is in progress and asks for a retry; `give-back` only for the confirm itself, once
- * the money is voided.
+ * means a confirm is in progress and asks for a retry; `give-back` only once the one payment that can
+ * confirm the order is voided. A confirm still running then has its capture refused, and gives the
+ * same lines back.
  */
 async function release(
   deps: OrderingDependencies,
@@ -533,10 +559,12 @@ async function release(
     reservationId: order.reservationId,
     cause: reason === 'payment-failed' ? 'payment-failed' : 'cancelled',
   });
+  // Locked by another unit, which may be committing it: how it ends is not known yet.
+  if (!released.ok && released.error.code === 'conflict.retry') return RETRY;
   // Committed meanwhile: a confirm is in progress, so this cancel must not win.
   if (!released.ok && released.error.code === 'inventory.reservation.committed') {
     if (whenCommitted === 'retry') return RETRY;
-    await giveBackCommitted(deps, context, order);
+    if (!(await giveBackCommitted(deps, context, order))) return RETRY;
   }
   const settled = await update(
     deps,
@@ -563,7 +591,9 @@ export type CancelOutcome = 'cancelled' | 'ignored';
 /**
  * `cancel-payment`: the card payment failed for good (or, cause `expired`, its window ended). A
  * pending order is cancelled and its stock hold released (an authorisation still on the card is voided first). An
- * order that is already settled is left alone.
+ * order that is already settled is left alone. Once the authorisation is voided, stock that the
+ * confirmation had committed is given back too: a confirmation that stopped between its own void and
+ * the return of the stock ends here, at the provider's canceled event.
  */
 export async function cancelPayment(
   deps: OrderingDependencies,
@@ -587,7 +617,14 @@ export async function cancelPayment(
     // PaymentIntent that is already cancelled, which is the state we want.
     await voidMoney(deps, order, order.stripePaymentIntentId);
   }
-  const settled = await release(deps, context, order, input.cause, paymentState);
+  const settled = await release(
+    deps,
+    context,
+    order,
+    input.cause,
+    paymentState,
+    paymentState === 'voided' ? 'give-back' : 'retry',
+  );
   return settled.ok ? ok('cancelled') : settled;
 }
 

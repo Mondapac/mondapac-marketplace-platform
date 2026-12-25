@@ -19,7 +19,11 @@ import type { DraftValidationFailed } from '../draft/draft-view';
 import type { StoreOpenOrders } from '../ports/store-open-orders';
 import { guarded } from '../store-settings/order-alerts';
 import { publicLineProblems, type PublicLineDependencies } from '../store-settings/public-lines';
-import type { StoreHoursFailure } from '../store-settings/store-hours';
+import {
+  switchedOff,
+  type StoreHoursFailure,
+  type StoreHoursSwitchedOff,
+} from '../store-settings/store-hours';
 import {
   closingOf,
   closingPlan,
@@ -42,6 +46,7 @@ export interface StoreClosingSaveInput extends StoreClosingDates {
 
 export type StoreClosingSaveFailure =
   | StoreHoursFailure
+  | StoreHoursSwitchedOff
   | AccessUnavailable
   | DraftValidationFailed
   | RequestThrottled
@@ -61,7 +66,7 @@ const dateCode = (date: Temporal.PlainDate): number =>
  * closed for days. One that begins today begins at once and ends a busy time or pause. It takes the
  * place of the planned closing; a store closed today can only change the end. It cancels no order and
  * moves no deadline, so the member confirms the list of open orders first. Rule `permissions
- * [sellers.store-status.manage]`, approved sellers only.
+ * [sellers.store-status.manage]`, approved sellers only. Refused while the Market's switch is off.
  */
 export class StoreClosingSave extends UseCase<
   StoreClosingSaveInput,
@@ -124,6 +129,7 @@ export class StoreClosingSave extends UseCase<
     if (checked.value.length > 0) return refused(checked.value);
     const rules = await storeMarketRules(this.deps, context);
     if (rules === null) return err({ code: 'sellers.unavailable' });
+    if (!rules.market.enabled) return switchedOff;
     const now = clock.now();
     const readStore = async (): Promise<Result<StoreNow, StoreHoursFailure>> => {
       const store = await readStoreNow(this.deps, context, owner.sellerId, now, rules);

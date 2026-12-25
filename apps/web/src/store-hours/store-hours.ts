@@ -31,6 +31,8 @@ export interface StoreHours {
   /** The answer must not be shown past this instant. */
   readonly changesAt: string | null;
   readonly extraMinutes: number | null;
+  /** Paused or closed for days: whether it takes orders for after it opens. Null: not known. */
+  readonly takesOrdersForLater: boolean | null;
   readonly week: readonly (OpenPeriod & { readonly startDay: number })[];
   readonly specialDays: readonly {
     readonly date: string;
@@ -84,6 +86,7 @@ const whole = (value: unknown, min: number, max: number): number =>
     : refuse();
 const orNull = <T>(value: unknown, read: (value: unknown) => T): T | null =>
   value === null || value === undefined ? null : read(value);
+const flag = (value: unknown): boolean => (typeof value === 'boolean' ? value : refuse());
 const words = (value: unknown): string => (typeof value === 'string' ? value : refuse());
 
 const period = (value: unknown): OpenPeriod => {
@@ -110,11 +113,12 @@ function hoursOf(value: unknown, asOf: string): StoreHours {
     asOf,
     zone: zoneOf(row['zone']),
     status: STATUSES.find((one) => one === row['status']) ?? refuse(),
-    openNow: typeof row['openNow'] === 'boolean' ? row['openNow'] : refuse(),
+    openNow: flag(row['openNow']),
     closesAt: orNull(row['closesAt'], instant),
     opensAt: orNull(row['opensAt'], instant),
     changesAt: orNull(row['changesAt'], instant),
     extraMinutes: orNull(row['extraMinutes'], (n) => whole(n, 1, 1440)),
+    takesOrdersForLater: orNull(row['takesOrdersForLater'], flag),
     week: list(row['week']).map((one) => ({
       startDay: whole(record(one)['startDay'], 1, 7),
       ...period(one),
@@ -212,8 +216,18 @@ export function statusWordsOf(hours: StoreHours): StoreStatusWords {
   return { kind: status === 'paused' ? 'back' : 'opens', at: opensAt };
 }
 
-/** Whether a store that took itself off for now opens again soon enough to be worth ordering ahead. */
-export const canOrderAhead = ({ status, openNow, opensAt, asOf }: StoreHours): boolean =>
+/**
+ * Whether a store that took itself off for now takes orders for later, and opens again soon enough
+ * to be worth ordering ahead. The API must say so: a store with Instant delivery only does not.
+ */
+export const canOrderAhead = ({
+  status,
+  openNow,
+  opensAt,
+  asOf,
+  takesOrdersForLater,
+}: StoreHours): boolean =>
+  takesOrdersForLater === true &&
   !openNow &&
   (status === 'paused' || status === 'closed') &&
   opensAt !== null &&

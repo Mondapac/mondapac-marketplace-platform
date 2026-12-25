@@ -39,6 +39,7 @@ import { NO_STORE_HOURS, type StoredStoreHours } from '../ports/store-hours.repo
 import { StoreHoursRead } from './store-hours-read.use-case';
 import { StoreHoursSave } from './store-hours-save.use-case';
 import { StoreSchedulesSystem } from './store-schedules-system.use-case';
+import type { LaterOrderMethods } from '../ports/later-order-methods';
 import { STORE_OPENINGS_MAX, StoreOpeningsRead } from './store-openings.use-case';
 import { StoreSchedules } from './store-schedules.use-case';
 
@@ -48,7 +49,7 @@ import { StoreSchedules } from './store-schedules.use-case';
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const BUSINESS_HOURS = { days: [1, 2, 3, 4, 5], open: '09:00', close: '17:00' };
 const MARKET_HOURS: MarketHours = {
-  enabled: false,
+  enabled: true,
   week: weekOfBusinessHours(BUSINESS_HOURS)!,
   acceptanceMinutes: 480,
 };
@@ -71,10 +72,13 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
   let marketHours: MarketHours | null;
   let audits: AuditEntry[];
   let broken: boolean;
+  let damaged: Set<string>;
   let read: StoreHoursRead;
   let save: StoreHoursSave;
   let schedules: StoreSchedules;
   let openings: StoreOpeningsRead;
+  let later: Map<Id<'Seller'>, LaterOrderMethods> | null | 'broken';
+  let laterAsked: (readonly string[])[];
   let schedulesSystem: StoreSchedulesSystem;
   let me: Id<'Seller'>;
   let mine: CallContext;
@@ -110,6 +114,9 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     marketHours = MARKET_HOURS;
     audits = [];
     broken = false;
+    damaged = new Set();
+    later = new Map();
+    laterAsked = [];
     const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
     // A refused unit rolls back, as the real one does.
     const unitOfWork: UnitOfWork = {
@@ -124,6 +131,8 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     const storeHours = inMemoryStoreHours(
       () => rows,
       () => broken,
+      () => [],
+      damaged,
     );
     const deps = {
       unitOfWork,
@@ -144,7 +153,16 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     };
     read = new StoreHoursRead(gate, deps);
     schedules = new StoreSchedules(gate, deps);
-    openings = new StoreOpeningsRead(gate, deps);
+    openings = new StoreOpeningsRead(gate, {
+      ...deps,
+      laterMethods: {
+        of: (_context, sellerIds) => {
+          laterAsked.push(sellerIds);
+          if (later === 'broken') return Promise.reject(new Error('shipping'));
+          return Promise.resolve(later as ReadonlyMap<Id<'Seller'>, LaterOrderMethods> | null);
+        },
+      },
+    });
     schedulesSystem = new StoreSchedulesSystem(gate, deps);
     save = new StoreHoursSave(gate, {
       ...deps,
@@ -186,7 +204,6 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
   });
 
   it("carries the Market's switch, and the holidays of the store's zone from today on", async () => {
-    marketHours = { ...MARKET_HOURS, enabled: true };
     const answer = await read.execute(mine, {});
     if (!answer.ok) throw new Error(answer.error.code);
     const all = markets.get(market.marketId).sellers!.specialDayCalendar;
@@ -203,6 +220,21 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
 
     zones.set(me, 'Pacific/Chatham');
     expect(await read.execute(mine, {})).toMatchObject({ value: { calendar: { holidays: [] } } });
+    marketHours = { ...MARKET_HOURS, enabled: false };
+    expect(await read.execute(mine, {})).toMatchObject({ value: { enabled: false } });
+  });
+
+  it('saves nothing while store hours are off in the Market', async () => {
+    marketHours = { ...MARKET_HOURS, enabled: false };
+    expect(await refusal(sent())).toBe('store-hours.switched-off');
+    expect(rows.size).toBe(0);
+  });
+
+  it("fails the pages of a store whose own rows are damaged, never shows the Market's hours", async () => {
+    damaged.add(me);
+    const unavailable = { ok: false, error: { code: 'sellers.unavailable' } };
+    expect(await read.execute(mine, {})).toEqual(unavailable);
+    expect(await save.execute(mine, sent())).toEqual(unavailable);
   });
 
   it('saves the hours whole and audits them as numbers, the label only as changed', async () => {
@@ -355,6 +387,18 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       await expectSystemOnly(code, (context) => schedulesSystem.execute(context, asked));
     });
 
+    it('answers for the other stores when the rows of one are damaged', async () => {
+      const other = ids.next<'Seller'>();
+      zones.set(other, zone);
+      damaged.add(other);
+      const answer = await schedules.execute(mine, { sellerIds: [other, me] });
+      if (!answer.ok) throw new Error(answer.error.code);
+      expect(answer.value.get(other)).toEqual({ kind: 'unreadable' });
+      expect(answer.value.get(me)).toMatchObject({ kind: 'schedule' });
+      const shown = await openings.execute(mine, { sellerIds: [other, me] });
+      expect(shown.ok && shown.value.stores.map(({ sellerId }) => sellerId)).toEqual([me]);
+    });
+
     it('fails whole when the Market or the read fails, and refuses more than 100 ids', async () => {
       marketHours = null;
       const unavailable = { ok: false, error: { code: 'sellers.unavailable' } };
@@ -369,7 +413,6 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     });
 
     it('tells buyers of the stores it knows, and of no other id', async () => {
-      marketHours = { ...MARKET_HOURS, enabled: true };
       const unknown = ids.next<'Seller'>();
       const visitor = testCallContext(market, 'anonymous', 'openings-anon-abcdef');
       const answer = await openings.execute(visitor, { sellerIds: [unknown, me] });
@@ -379,7 +422,47 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
       expect(answer.value.stores[0]).toMatchObject({ zone, week: MARKET_HOURS.week });
     });
 
+    it('says whether a closed store takes orders for later, by what it offers', async () => {
+      const other = ids.next<'Seller'>();
+      zones.set(other, zone);
+      rows.set(me, {
+        ...NO_STORE_HOURS,
+        closedDays: {
+          id: ids.next(),
+          firstDate: today,
+          lastDate: today.add({ days: 2 }),
+          message: null,
+        },
+      } as StoredStoreHours);
+      const saysOf = async (offered: typeof later) => {
+        later = offered;
+        const answer = await openings.execute(mine, { sellerIds: [me, other] });
+        if (!answer.ok) throw new Error(answer.error.code);
+        expect(answer.value.stores.map(({ sellerId }) => sellerId)).toEqual([me, other]);
+        expect(answer.value.stores[1]!.takesOrdersForLater).toBeNull();
+        return answer.value.stores[0]!.takesOrdersForLater;
+      };
+      const offers = (pickup: boolean, scheduledDaysAhead: number | null) =>
+        new Map([[me, { pickup, scheduledDaysAhead }]]);
+      expect(await saysOf(offers(false, null))).toBe(false);
+      expect(await saysOf(offers(true, null))).toBe(true);
+      expect(await saysOf(offers(false, 7))).toBe(true);
+      // Opens again after the last day a window may be picked for.
+      expect(await saysOf(offers(false, 2))).toBe(false);
+      // Not known: the hours are still told.
+      expect(await saysOf(new Map())).toBeNull();
+      expect(await saysOf(null)).toBeNull();
+      expect(await saysOf('broken')).toBeNull();
+      expect(laterAsked).toEqual(Array.from({ length: 7 }, () => [me]));
+
+      rows.delete(me);
+      laterAsked = [];
+      expect(await saysOf(offers(true, 7))).toBeNull();
+      expect(laterAsked).toEqual([]);
+    });
+
     it('tells buyers nothing while store hours are off, without reading a store', async () => {
+      marketHours = { ...MARKET_HOURS, enabled: false };
       broken = true;
       expect(await openings.execute(mine, { sellerIds: [me] })).toEqual({
         ok: true,
@@ -388,7 +471,6 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     });
 
     it('refuses buyers no or too many ids, and answers unavailable when a read fails', async () => {
-      marketHours = { ...MARKET_HOURS, enabled: true };
       const many = Array.from({ length: STORE_OPENINGS_MAX + 1 }, () => ids.next<'Seller'>());
       for (const sellerIds of [[], many, ['x']]) {
         expect(await openings.execute(mine, { sellerIds })).toMatchObject({

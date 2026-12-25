@@ -2219,8 +2219,9 @@ const marketSchema = z
      * credit does not cover the whole order, the card pays at least this much, because the payment
      * provider refuses a smaller charge (AU 50). `confirmAboveMinor`: credit above this much within 24
      * hours needs a recent confirmation of the buyer (AU 20000). Absent means off. `enabled: true`
-     * needs `identity.creditConfirmation` switched on, and is refused at start-up until the
-     * linked-shop rule (FE-20261225-wallet-promo-credit-linked-shop) is built.
+     * needs `identity.creditConfirmation` switched on, and is refused at start-up until
+     * everything is deployed and tried in full with Stripe in test mode. That try runs on a branch
+     * that lifts the refusal; the pull request that switches a Market on removes it.
      */
     wallet: z
       .strictObject({
@@ -2234,7 +2235,7 @@ const marketSchema = z
           .strictObject({
             enabled: z.boolean().refine((enabled) => !enabled, {
               message:
-                'Store credit at checkout cannot be switched on before the linked-shop rule is built',
+                'Store credit at checkout cannot be switched on before a full try with Stripe in test mode',
             }),
             minimumCardMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
             confirmAboveMinor: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
