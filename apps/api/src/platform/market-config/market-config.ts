@@ -85,6 +85,9 @@ export const PAYOUT_TERMS_MAX_HOLD_DAYS = 60;
 
 export const PAYOUT_TERMS_WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const;
 
+/** A time of day, `HH:mm` (24 hour clock). */
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
 /** Payout terms of a Market (package 6b): when, how long to hold, the minimum and the approval. */
 const payoutTermsSchema = z
   .strictObject({
@@ -94,7 +97,7 @@ const payoutTermsSchema = z
       .max(7)
       .refine((days) => new Set(days).size === days.length, 'must not repeat a weekday'),
     /** HH:mm in the seller's own zone (24 hour clock). */
-    localTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    localTime: clockTime,
     holdDaysCarrier: z
       .number()
       .int()
@@ -2588,6 +2591,18 @@ const marketSchema = z
          * already chose are respected either way.
          */
         emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
+        /**
+         * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
+         * Market's time zone; the window may pass midnight. No marketing mail leaves from
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         */
+        marketingMail: z
+          .strictObject({ quietFrom: clockTime, quietUntil: clockTime })
+          .refine((hours) => hours.quietFrom !== hours.quietUntil, {
+            message: 'quietFrom and quietUntil must differ',
+            path: ['quietUntil'],
+          })
+          .optional(),
         /**
          * The abandoned-cart email (personalization 1c): a marketing mail to a signed-in customer
          * with consent whose cart has lines and sat idle about 4 hours, and again about 24 hours.

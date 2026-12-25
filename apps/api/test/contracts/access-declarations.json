@@ -1015,6 +1015,7 @@
   },
   { "name": "notifications.purge-expired-notices", "rule": "system" },
   { "name": "notifications.purge-expired-push-devices", "rule": "system" },
+  { "name": "notifications.purge-marketing-mail-slots", "rule": "system" },
   { "name": "notifications.raise-offer-queue-backlog-alert", "rule": "system" },
   { "name": "notifications.raise-push-delivery-alert", "rule": "system" },
   { "name": "notifications.record-admin-review-notice", "rule": "system" },

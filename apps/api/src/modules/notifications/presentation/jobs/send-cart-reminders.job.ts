@@ -26,6 +26,7 @@ export function sendCartRemindersJob(send: SendCartReminders): JobDefinition {
         marketId: context.market.marketId,
         correlationId: context.correlationId,
         mode: result.value.mode,
+        held: result.value.held,
         ...result.value.outcomes,
         purged: result.value.purged,
       });

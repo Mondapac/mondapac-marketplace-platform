@@ -8,6 +8,7 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
+import { MAIL_SENDER_IDENTITY } from '../../platform/mail/layout/company-details';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
@@ -18,11 +19,18 @@ import { CART_REMINDER_FACADE, CartModule } from '../cart';
 import { CATALOG_FACADE, CATALOG_WORK_QUEUE_FACADE, CatalogModule } from '../catalog';
 import { SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
+import type { Clock } from '@mondapac/shared-kernel';
 import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
 import { LANGUAGES_FACADE } from '../languages';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { LEGAL_FACADE, LegalModule } from '../legal';
 import { ORDERING_FACADE, OrderingModule } from '../ordering';
+import {
+  MARKETING_MAIL_SLOT_REPOSITORY,
+  type MarketingMailSlotRepository,
+} from './application/ports/marketing-mail-slot.repository';
+import { PurgeMarketingMailSlots } from './application/use-cases/purge-marketing-mail-slots.use-case';
+import { purgeMarketingMailSlotsJob } from './presentation/jobs/purge-marketing-mail-slots.job';
 import type { MarketingDependencies } from './application/marketing-mail-flow';
 import type { InAppNoticeDependencies } from './application/in-app-notice-flow';
 import type { PushDeviceDependencies } from './application/push-device-flow';
@@ -202,6 +210,9 @@ const MARKETING_PORTS: readonly [keyof MarketingDependencies, InjectionToken][] 
   ['transport', MAIL_TRANSPORT],
   ['policy', NOTIFICATIONS_POLICY],
   ['tokens', UNSUBSCRIBE_TOKENS],
+  ['clock', CLOCK],
+  ['slots', MARKETING_MAIL_SLOT_REPOSITORY],
+  ['sender', MAIL_SENDER_IDENTITY],
 ];
 
 /** The marketing use cases (unsubscribe link) share one dependency object. */
@@ -225,10 +236,9 @@ const CART_REMINDER_PORTS: readonly [keyof CartReminderDependencies, InjectionTo
   ...MARKETING_PORTS,
   ['carts', CART_REMINDER_FACADE],
   ['reminders', CART_REMINDER_REPOSITORY],
-  ['clock', CLOCK],
 ];
 
-/** The cart reminder (personalization 1c): the marketing ports plus cart, its record and the clock. */
+/** The cart reminder (personalization 1c): the marketing ports plus cart and its record. */
 const cartReminderProvider: FactoryProvider<SendCartReminders> = {
   provide: SendCartReminders,
   inject: [USE_CASE_GATE, ...CART_REMINDER_PORTS.map(([, token]) => token)],
@@ -245,10 +255,9 @@ const REVIEW_REQUEST_PORTS: readonly [keyof ReviewRequestDependencies, Injection
   ...MARKETING_PORTS,
   ['reviews', REVIEWS_FACADE],
   ['requests', REVIEW_REQUEST_REPOSITORY],
-  ['clock', CLOCK],
 ];
 
-/** The review request mail (reviews v2 phase 5): the marketing ports plus reviews, its record and the clock. */
+/** The review request mail (reviews v2 phase 5): the marketing ports plus reviews and its record. */
 const reviewRequestProvider: FactoryProvider<SendReviewRequests> = {
   provide: SendReviewRequests,
   inject: [USE_CASE_GATE, ...REVIEW_REQUEST_PORTS.map(([, token]) => token)],
@@ -422,7 +431,8 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
  * (package 4) the sellers' other notices (stock, certificates, catalog, prices, access);
  * (reviews v2 phase 5) the buyers' notices about their own reviews, in the storefront account.
  * Personalization 1b: the marketing mail rule (consent from `legal`, sender, contact and
- * unsubscribe link) and the one-click unsubscribe route. Personalization 1c: the abandoned-cart
+ * unsubscribe link; since marketing PR 5.3 also quiet hours, an identified sender and two mails a
+ * week) and the one-click unsubscribe route. Personalization 1c: the abandoned-cart
  * email (the job `notifications.cart-reminders`, a marketing mail at about 4 and 24 hours idle).
  * Panel sound phase 2: the sellers' phone notifications (Web Push) for a new order and a near
  * deadline, per device and only while the member may see orders; the admins are alerted when a push
@@ -482,6 +492,16 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     marketingProvider(ViewUnsubscribeLink),
     marketingProvider(UnsubscribeMarketingEmail),
     cartReminderProvider,
+    {
+      provide: PurgeMarketingMailSlots,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, MARKETING_MAIL_SLOT_REPOSITORY, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        slots: MarketingMailSlotRepository,
+        clock: Clock,
+      ) => new PurgeMarketingMailSlots(gate, { unitOfWork, slots, clock }),
+    },
     reviewRequestProvider,
     reviewHelpfulProvider,
     recordReviewRequestProvider,
@@ -610,6 +630,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         SendReviewHelpfulNotices,
         PurgeExpiredPushDevices,
         RaisePushDeliveryAlert,
+        PurgeMarketingMailSlots,
       ],
       (
         purge: PurgeExpiredNotices,
@@ -619,6 +640,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         reviewHelpful: SendReviewHelpfulNotices,
         purgePush: PurgeExpiredPushDevices,
         pushDeliveryAlert: RaisePushDeliveryAlert,
+        purgeMarketingSlots: PurgeMarketingMailSlots,
       ) => [
         purgeExpiredNoticesJob(purge),
         sendCartRemindersJob(cartReminders),
@@ -627,6 +649,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
         sendReviewHelpfulNoticesJob(reviewHelpful),
         purgeExpiredPushDevicesJob(purgePush),
         raisePushDeliveryAlertJob(pushDeliveryAlert),
+        purgeMarketingMailSlotsJob(purgeMarketingSlots),
       ],
     ),
     {
