@@ -7,5 +7,6 @@ export const SAMPLE_SELLER_SIGN_UP: SellerSignUpSetup = {
   passwordMaxLength: 128,
   serviceArea: 'Greater Brisbane',
   businessIdentifier: 'abn',
+  postcodeInput: 'numeric',
   sellerSignInUrl: 'https://seller.au.mondapac.test/sign-in',
 };

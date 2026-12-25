@@ -192,6 +192,22 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   60-day walk costs about 17 ms a store and most stores open within 4 days.
 - The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".
 
+## The postcode check of the sell page (seller sign-up PR 1.3, 2026-12-25)
+
+- `GET /sellers/onboarding-area?postcode=` (use case `sellers.onboarding-area`, rule `anonymous`) answers
+  `{ answer }`: `open` in an area with seller onboarding on, `not-yet` elsewhere, `unknown` for text that
+  is not a postcode of the Market's format. Areas that cannot be read are 503 `sellers.unavailable`,
+  never "not yet". It uses the same line rule, format and area lookup as `my-file.save-address`.
+- **Not a lock.** The address step and the submission decide. The answer does not depend on the sign-up
+  switch: a closed Market shows no check, because it shows no form.
+- The answer names no area. The postcode is not stored or logged by us; it is in the query string, so
+  infrastructure logs must drop the query, as for `shipping/delivery-area`.
+- Counted per origin (`default` class). A good answer is `public, max-age=60` with `Vary: x-market-id`; a
+  refusal is `no-store`. The buyer site does not keep it in its page-read cache.
+- Buyer site: `apps/web/src/sell/seller-area-check.tsx` under the heading of `/sell`. Postcode only; a suburb
+  name is FE-20261225-sell-area-check-suburb. The benefit "You set your own delivery" was removed: in AU an
+  admin sets a seller's delivery methods.
+
 ## The choice of activities is mandatory, and the reason of a rejection (seller sign-up PR 0.2, 2026-12-25)
 
 - The draft part `activity` (the seller's own choice, `seller_activity_requests`) is mandatory for a first

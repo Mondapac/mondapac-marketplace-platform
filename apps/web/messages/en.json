@@ -2532,11 +2532,23 @@
       "sign-in": "Sign in",
       "contact": "Have a question? <link>Contact us</link>"
     },
+    "area": {
+      "title": "Is Mondapac open in your area?",
+      "postcode": "Postcode",
+      "hint": "The postcode your store works from.",
+      "check": "Check",
+      "checking": "Checking…",
+      "open": "Yes, we take new stores in {postcode}.",
+      "go": "Create your account",
+      "not-yet": "Not yet. We don't take new stores in {postcode} now. You can still create an account, but you can't send your application unless we open there.",
+      "required": "Enter your postcode.",
+      "unknown": "That doesn't look like a postcode. Check it and try again.",
+      "throttled": "Too many checks. Please wait a minute and try again.",
+      "failed": "We could not check this just now. Please try again. You can still create your account."
+    },
     "benefits": {
       "certificate-title": "Certificate labels, checked by us",
       "certificate-body": "Upload your certificates. Once our team reviews them, shoppers see the certificate label on your products.",
-      "delivery-title": "You set your own delivery",
-      "delivery-body": "Choose the delivery methods you offer and your minimum order.",
       "store-title": "Your own store page",
       "store-body": "Your name, your products and your story, in front of shoppers who prefer small local sellers."
     },
@@ -2564,7 +2576,7 @@
     },
     "form": {
       "title": "Create a seller account",
-      "sub": "It takes a minute. You add your business details after you confirm your email.",
+      "sub": "Applying takes about 10 minutes in all. You can stop and come back. You add your business details after you confirm your email.",
       "name": "Your name",
       "email": "Email",
       "email-hint": "We send a link to confirm it.",
