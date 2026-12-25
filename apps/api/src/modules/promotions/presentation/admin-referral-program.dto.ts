@@ -140,7 +140,7 @@ export class ReferralCostBody {
 export class ReferralPreviewBody {
   @ApiProperty({ type: [ReferralIssueBody], description: 'What stops it from being published.' })
   fields!: ReferralIssueBody[];
-  @ApiProperty({ description: 'A real program cannot be switched on before the tax ruling.' })
+  @ApiProperty({ description: 'A program can leave test mode only after the tax ruling.' })
   taxRulingPending!: boolean;
   @ApiProperty({
     nullable: true,

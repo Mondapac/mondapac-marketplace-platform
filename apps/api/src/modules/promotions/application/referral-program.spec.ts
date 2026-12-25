@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { olderReferralPromotion } from '../../../../test/support/older-referral';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
   FakeBatchCodeCrypto,
@@ -52,6 +53,7 @@ import {
   viewReferralOptions,
   viewReferralProgram,
 } from './referral-program-flow';
+import { changePause } from './write-flow';
 
 // The admin side of the buyer referral reward (marketing plan PR 3.3) in memory, on both Market
 // fixtures: publishing versions, what a friend is paid under them, and the review of held referrals.
@@ -335,7 +337,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       });
     });
 
-    it('switches a real program on only after the tax ruling; test mode and off need none', async () => {
+    it('leaves test mode only after the tax ruling, and turns off without it', async () => {
       gstRulingConfirmed = false;
       stepUp.fresh = true;
       const credit = { referee: { creditMinor: '600', coupon: null } };
@@ -343,9 +345,18 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         ok: false,
         error: { code: 'promotions.tax-ruling-pending' },
       });
+      // Off too: friends of a test would be paid once the newest version is real.
+      expect(await tryPublish({ ...credit, enabled: false })).toEqual({
+        ok: false,
+        error: { code: 'promotions.tax-ruling-pending' },
+      });
       await publish({ ...credit, testMode: true });
-      await publish({ ...credit, enabled: false });
+      await publish({ ...credit, testMode: true, enabled: false });
       expect(p3.referralTerms.versions).toHaveLength(2);
+      gstRulingConfirmed = true;
+      await publish(credit);
+      gstRulingConfirmed = false;
+      expect((await turnOffReferralProgram(deps, admin)).ok).toBe(true);
     });
 
     it('takes a coupon only from a running platform promotion that can pay it', async () => {
@@ -375,6 +386,12 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         { path: 'referrer.coupon.promotionId', code: 'uses-per-customer' },
       ]);
       expect(await issue({ maxUsesPerCustomer: 1 })).toBe('published');
+      const usage = promotions.usage.get(coupon.id)!;
+      promotions.usage.set(coupon.id, { ...usage, spentMinor: 99_401n });
+      stepUp.fresh = true;
+      expect(await tryPublish()).toMatchObject({
+        error: { fields: at('promotionId', 'used-up') },
+      });
       promotions.records.set(coupon.id, { ...coupon, status: 'PAUSED' });
       stepUp.fresh = true;
       expect(await tryPublish({ testMode: true })).toMatchObject({
@@ -501,6 +518,23 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(couponsGiven()).toHaveLength(1);
     });
 
+    it('holds a referral whose coupon promotion has run out', async () => {
+      await publish();
+      await joined(FRIEND);
+      const usage = promotions.usage.get(coupon.id)!;
+      promotions.usage.set(coupon.id, { ...usage, spentMinor: 99_500n });
+      expect(await deliver(FRIEND)).toBe('held');
+      expect(referralOf(FRIEND)).toMatchObject({ holdReasons: ['REWARD_UNAVAILABLE'] });
+    });
+
+    it('pays nothing for a referral an older version of the code made on the program', async () => {
+      await publish();
+      const { id: referralId } = await joined(FRIEND);
+      p3.referrals.rows.set(referralId, { ...referralOf(FRIEND), termsId: null });
+      expect(await deliver(FRIEND)).toBe('pending');
+      expect(wallet()).toEqual([]);
+    });
+
     it('stops at the most rewards of one referrer', async () => {
       await publish({ maxRewardedPerReferrer: 1 });
       await joined(FRIEND);
@@ -579,8 +613,10 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       p3.outbox.events.length = 0;
       return referralOf(friend).id;
     };
-    const release = (referralId: Id<'Referral'>, context = admin) =>
-      requestReferralRelease(deps, context, { referralId });
+    const lastLook = (referralId: Id<'Referral'>) =>
+      p3.referrals.rows.get(referralId)?.lastCheck?.at.toString() ?? null;
+    const release = (referralId: Id<'Referral'>, seenCheckAt = lastLook(referralId)) =>
+      requestReferralRelease(deps, admin, { referralId, seenCheckAt });
     const work = async (referralId: Id<'Referral'>) => {
       const result = await checkHeldReferral(deps, system, { delivery: delivery(), referralId });
       return result.ok ? result.value.outcome : result.error.code;
@@ -625,6 +661,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
 
     it.each([
       ['one card for both', 'SAME_CARD'],
+      ['one card for both, before', 'SAME_CARD'],
       ['another source', 'OTHER_SOURCE'],
       ['goods given back', 'ORDER_RETURNED'],
       ['a payout hold', 'ORDER_ON_HOLD'],
@@ -663,6 +700,15 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
             await joined(friend);
             expect(await deliver(friend)).toBe('issued');
           }
+          break;
+        case 'one card for both, before':
+          p3.referralSignals.matches = { ...CLEAR, address: 'same', card: 'same' };
+          expect(await work(referralId)).toBe('held');
+          // This look cannot read the cards, and somebody asked again without a look at the row.
+          p3.referralSignals.matches = { ...CLEAR, address: 'same', card: 'unknown' };
+          await release(referralId);
+          expect(await work(referralId)).toBe('held');
+          await release(referralId);
           break;
         case 'no tax ruling':
           gstRulingConfirmed = false;
@@ -713,6 +759,78 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(await work(referralId)).toBe('issued');
     });
 
+    it('releases only what the admin has seen', async () => {
+      const referralId = await held();
+      p3.referralSignals.matches = { ...CLEAR, address: 'same', phone: 'same' };
+      await release(referralId);
+      expect(await work(referralId)).toBe('held');
+      // The page still shows the row as it was before that look.
+      const changed = { ok: false, error: { code: 'promotions.referral-changed' } };
+      expect(await release(referralId, null)).toEqual(changed);
+      expect(await release(referralId, T0.toString())).toEqual(changed);
+      expect(referralOf(FRIEND).releaseRequest).toBeNull();
+      expect(await release(referralId, 'yesterday')).toMatchObject({
+        error: { fields: [{ path: 'seenCheckAt', code: 'value' }] },
+      });
+      expect((await release(referralId)).ok).toBe(true);
+      expect(await work(referralId)).toBe('issued');
+    });
+
+    it('looks again at most once a minute, and not while a release waits', async () => {
+      const referralId = await held();
+      const again = () => compareReferralAgain(deps, admin, { referralId });
+      await again();
+      await work(referralId);
+      expect((await again()).ok).toBe(true);
+      expect(asked()).toHaveLength(1);
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      await again();
+      expect(asked()).toHaveLength(2);
+      await release(referralId);
+      clock.advance(Temporal.Duration.from({ minutes: 2 }));
+      await again();
+      expect(asked()).toHaveLength(3);
+    });
+
+    it('keeps the budget of an older program at a release too', async () => {
+      const older = olderReferralPromotion(
+        {
+          type: 'REFERRAL',
+          name: 'Older',
+          funding: 'PLATFORM',
+          startsAt: T0.subtract({ hours: 24 }).toString(),
+          reward: { kind: 'FIXED', amountMinor: '700' },
+          refereeRewardMinor: '600',
+          maxUsesPerCustomer: 5,
+          budgetMinor: '1300',
+          testMode: false,
+        },
+        { id: id<'Promotion'>(0x01d), currency, createdByAccountId: ADMIN, createdAt: T0 },
+      );
+      await promotions.insert(market, older);
+      await joined(FRIEND);
+      await joined(FRIEND_2);
+      p3.referralSignals.matches = { ...CLEAR, address: 'same' };
+      expect(await deliver(FRIEND)).toBe('held');
+      expect(await deliver(FRIEND_2)).toBe('held');
+      // Both were held when the budget had room for one.
+      for (const friend of [FRIEND, FRIEND_2]) await release(referralOf(friend).id);
+      expect(await work(referralOf(FRIEND).id)).toBe('issued');
+      expect(await work(referralOf(FRIEND_2).id)).toBe('held');
+      expect(referralOf(FRIEND_2).lastCheck!.findings).toContain('BUDGET_USED');
+      expect(wallet()).toHaveLength(2);
+
+      // Once a program is published an admin can still stop the older one, never the program.
+      await publish();
+      const program = p3.referralTerms.versions[0]!.promotionId;
+      const change = (promotionId: Id<'Promotion'>, pause: boolean) =>
+        changePause(deps, admin, { promotionId }, 'admin', pause);
+      const notEditable = { ok: false, error: { code: 'promotions.not-editable' } };
+      expect(await change(program, true)).toEqual(notEditable);
+      expect((await change(older.id, true)).ok).toBe(true);
+      expect(await change(older.id, false)).toEqual(notEditable);
+    });
+
     it('waits when a fact cannot be read, and finishes after a wallet fault', async () => {
       const referralId = await held();
       await release(referralId);
@@ -760,7 +878,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
 
     it('is not for one of the two people, a customer, or a referral that is not held', async () => {
       const referralId = await held();
-      const input = { referralId, reason: 'NOT_GENUINE' };
+      const input = { referralId, reason: 'NOT_GENUINE', seenCheckAt: null };
       const all = [requestReferralRelease, compareReferralAgain, refuseReferral];
       for (const [answer, error] of [
         ['own', 'promotions.own-account'],

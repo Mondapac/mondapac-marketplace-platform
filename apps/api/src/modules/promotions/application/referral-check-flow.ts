@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import {
   auditCode,
@@ -18,6 +18,7 @@ import {
   type ReferralRecord,
 } from '../domain/credit';
 import { ReferralCheckRequested } from '../domain/events';
+import { instantOf } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import { idOf, invalid, ownAccountRefusal } from './coupon-flow';
 import {
@@ -53,13 +54,18 @@ import { auditMoney, locked } from './shared';
 // people with what it found. "Compare again" is the same event without the request.
 //
 // A person can overrule a doubt they have seen (a shared address), never a block (one card for both,
-// goods given back, a cap, the budget). A doubt that is new since stops the release: nobody has
-// weighed it.
+// goods given back, a cap, the budget). A release therefore names the last look the admin saw, and a
+// doubt that is new since stops it: nobody has weighed it.
 
 const logger = new Logger('PromotionsReferralReview');
 
 /** A request the worker has not answered for this long may be made again (its event was lost). */
 export const RELEASE_RETRY_MINUTES = 60;
+/** "Compare again" this soon after a look changes nothing: one look can read ten payments at Stripe. */
+const LOOK_AGAIN_SECONDS = 60;
+
+const isAfter = (at: Temporal.Instant | undefined, limit: Temporal.Instant): boolean =>
+  at !== undefined && at.epochMilliseconds > limit.epochMilliseconds;
 
 /** Referrals somebody else decides about: never one the admin takes part in. */
 async function readHeld(
@@ -120,20 +126,36 @@ export async function compareReferralAgain(
   if (!switched.ok) return switched;
   const held = await readHeld(deps, context, input);
   if (!held.ok) return held;
+  const { id, lastCheck, releaseRequest } = held.value;
+  const now = deps.clock.now();
+  if (
+    isAfter(lastCheck?.at, now.subtract({ seconds: LOOK_AGAIN_SECONDS })) ||
+    isAfter(releaseRequest?.at, now.subtract({ minutes: RELEASE_RETRY_MINUTES }))
+  ) {
+    return ok({ referralId: id });
+  }
   return deps.unitOfWork.run<ReferralCheckAsked, PromotionsFailure>(context.market, async () => {
     await publishCheck(deps, context, held.value.id);
     return ok({ referralId: held.value.id });
   });
 }
 
-/** An admin wants a held referral released: the worker checks it once more and pays. */
+/**
+ * An admin wants a held referral released: the worker checks it once more and pays. `seenCheckAt` is
+ * the `lastCheck.at` the admin saw (null: there was none); another one is on the row by now, so what
+ * it found has not been seen.
+ */
 export async function requestReferralRelease(
   deps: PromotionsDependencies,
   context: CallContext,
-  input: { readonly referralId?: unknown },
+  input: { readonly referralId?: unknown; readonly seenCheckAt?: unknown },
 ): Promise<Result<ReferralCheckAsked, PromotionsFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
+  const seenCheckAt = input?.seenCheckAt === null ? null : instantOf(input?.seenCheckAt);
+  if (seenCheckAt === null && input?.seenCheckAt !== null) {
+    return err(invalid('seenCheckAt', 'value'));
+  }
   const switched = await activeSettings(deps, context);
   if (!switched.ok) return switched;
   const held = await readHeld(deps, context, input);
@@ -147,10 +169,11 @@ export async function requestReferralRelease(
       return err({ code: 'promotions.referral-decided' });
     }
     // Asked already: the worker is on it.
-    const since = referral.releaseRequest?.at ?? null;
-    const lost = now.subtract({ minutes: RELEASE_RETRY_MINUTES });
-    if (since !== null && since.epochMilliseconds > lost.epochMilliseconds) {
+    if (isAfter(referral.releaseRequest?.at, now.subtract({ minutes: RELEASE_RETRY_MINUTES }))) {
       return ok({ referralId: referral.id });
+    }
+    if (referral.lastCheck?.at.epochMilliseconds !== seenCheckAt?.epochMilliseconds) {
+      return err({ code: 'promotions.referral-changed' });
     }
     if (!(await deps.referrals.requestRelease(market, referral.id, adminId, now))) {
       return err({ code: 'promotions.referral-decided' });
@@ -234,6 +257,10 @@ async function lookInUnit(
   if (referral === null || referral.status !== 'HELD') return ok(null);
 
   const findings: ReferralFinding[] = check === 'same-card' ? ['SAME_CARD'] : [...check];
+  // One card for both stays proven when a later look cannot read the cards.
+  if (referral.lastCheck?.findings.includes('SAME_CARD') && findings.includes('CARD_UNKNOWN')) {
+    findings.push('SAME_CARD');
+  }
   if (broughtBy === 'no') findings.push('OTHER_SOURCE');
   if (anchor.onHold) findings.push('ORDER_ON_HOLD');
   if (anchor.disputeLost) findings.push('ORDER_DISPUTED');
@@ -262,7 +289,10 @@ async function lookInUnit(
     ...(referral.lastCheck?.findings ?? []),
   ];
   const stops = findings.some((one) => isReferralBlock(one) || !weighed.includes(one));
-  if (!(await deps.referrals.recordCheck(market, id, findings, now))) return ok(null);
+  // Decided or asked for meanwhile: the next attempt sees the row as it is then.
+  if (!(await deps.referrals.recordCheck(market, id, findings, wanted?.at ?? null, now))) {
+    return tryAgain();
+  }
   if (wanted === null) return ok(null);
   if (stops || settings === null || pay === null) {
     await deps.audit.record(

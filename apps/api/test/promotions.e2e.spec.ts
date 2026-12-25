@@ -124,6 +124,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.not-editable': 409,
     'promotions.tax-ruling-pending': 409,
     'promotions.too-many-active': 409,
+    'promotions.referral-changed': 409,
     'promotions.referral-decided': 409,
     'promotions.referral-not-eligible': 409,
     'promotions.referral-program-changed': 409,
@@ -1858,7 +1859,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       const REFUSE = { reason: 'NOT_GENUINE' };
       for (const [path, name, status, body] of [
         ['check', 'referral-check', 202, {}],
-        ['release', 'referral-release', 202, {}],
+        ['release', 'referral-release', 202, { seenCheckAt: null }],
         ['refuse', 'referral-refuse', 200, REFUSE],
       ] as const) {
         const url = `${REFERRALS}/${REFERRAL}/${path}`;

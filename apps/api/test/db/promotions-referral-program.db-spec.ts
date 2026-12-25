@@ -446,7 +446,9 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
   it('pays a held referral only after a person and the worker, exactly once', async () => {
     const one = await held();
     const by = ids.next<'Account'>();
-    await valueOf(make(ReleaseReferral).execute(as('admin', by), { referralId: one.id }));
+    await valueOf(
+      make(ReleaseReferral).execute(as('admin', by), { referralId: one.id, seenCheckAt: null }),
+    );
     expect(await referral(one.id)).toMatchObject({
       status: 'HELD',
       release_requested_by_account_id: by,
@@ -482,9 +484,30 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
     ).toHaveLength(1);
   });
 
+  it('never loses a release that is asked for while a look is under way', async () => {
+    const one = await held();
+    const by = ids.next<'Account'>();
+    const inUnit = <T>(work: () => Promise<T>) =>
+      valueOf(db.unitOfWork.run<T, never>(market, async () => ok(await work())));
+    // The look read the row before this request, and writes after it.
+    const at = clock.now();
+    await inUnit(() => deps.referrals.requestRelease(market, one.id, by, at));
+    const look = (seen: Temporal.Instant | null) =>
+      inUnit(() => deps.referrals.recordCheck(market, one.id, ['SAME_PHONE'], seen, at));
+    expect(await look(null)).toBe(false);
+    expect(await referral(one.id)).toMatchObject({
+      release_requested_by_account_id: by,
+      checked_at: null,
+    });
+    expect(await look(at)).toBe(true);
+    expect(await referral(one.id)).toMatchObject({ release_requested_at: null });
+  });
+
   it('lets one decision win when a refusal meets the release', async () => {
     const one = await held();
-    await valueOf(make(ReleaseReferral).execute(as('admin'), { referralId: one.id }));
+    await valueOf(
+      make(ReleaseReferral).execute(as('admin'), { referralId: one.id, seenCheckAt: null }),
+    );
     const [refused, checked] = await Promise.all([
       make(RefuseReferral).execute(as('admin'), { referralId: one.id, reason: 'NOT_GENUINE' }),
       make(CheckHeldReferral).execute(system, { delivery: delivery(), referralId: one.id }),

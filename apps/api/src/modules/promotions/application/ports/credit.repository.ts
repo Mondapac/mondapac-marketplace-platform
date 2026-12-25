@@ -191,11 +191,16 @@ export interface ReferralRepository {
     by: Id<'Account'>,
     at: Temporal.Instant,
   ): Promise<boolean>;
-  /** Keeps what a look at a HELD referral found and ends the wish to release it; false when not HELD. */
+  /**
+   * Keeps what a look at a HELD referral found and ends the wish to release it that the look saw
+   * (`requestedAt`; null: none). False when it is not HELD any more, or when an admin asked for the
+   * release meanwhile: that wish must not be lost.
+   */
   recordCheck(
     market: MarketContext,
     id: Id<'Referral'>,
     findings: readonly ReferralFinding[],
+    requestedAt: Temporal.Instant | null,
     at: Temporal.Instant,
   ): Promise<boolean>;
   /** A person's decision on a HELD referral; false when it is not HELD any more. */

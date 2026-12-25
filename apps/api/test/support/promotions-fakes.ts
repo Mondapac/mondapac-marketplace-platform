@@ -2202,8 +2202,11 @@ export class MemoryReferrals implements ReferralRepository {
     _market: MarketContext,
     id: Id<'Referral'>,
     findings: readonly ReferralFinding[],
+    requestedAt: Temporal.Instant | null,
     at: Temporal.Instant,
   ) {
+    const asked = this.rows.get(id)?.releaseRequest?.at.epochMilliseconds;
+    if (asked !== requestedAt?.epochMilliseconds) return Promise.resolve(false);
     return this.changeHeld(id, { lastCheck: { at, findings }, releaseRequest: null });
   }
   decideHeld(

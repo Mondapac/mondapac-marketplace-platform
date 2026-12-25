@@ -478,7 +478,7 @@ export async function changePause(
     // The referral reward is switched on its own page; a promotion older than that can be stopped here.
     if (
       before.type === 'REFERRAL' &&
-      (!pause || (await deps.referralTerms.latest(context.market)) !== null)
+      (!pause || (await deps.referralTerms.latest(context.market))?.promotionId === before.id)
     ) {
       return err({ code: 'promotions.not-editable' });
     }

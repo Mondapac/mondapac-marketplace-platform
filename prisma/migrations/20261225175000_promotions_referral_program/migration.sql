@@ -10,6 +10,14 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+-- Hand-written, and first because it takes the strongest lock on promotions: the foreign keys below
+-- would otherwise raise a weaker one and could deadlock with a running update.
+-- The referral promotion that carries the program has no budget of its own: its versions name one
+-- for each month.
+ALTER TABLE "promotions"."promotions"
+  DROP CONSTRAINT "promotions_budget_check",
+  ADD CONSTRAINT "promotions_budget_check" CHECK ("funding" = 'SELLER' OR "type" = 'REFERRAL' OR "budget_minor" IS NOT NULL);
+
 -- AlterTable
 ALTER TABLE "promotions"."referrals" ADD COLUMN     "cost_minor" BIGINT,
 ADD COLUMN     "decided_by_account_id" UUID,
@@ -69,8 +77,11 @@ ALTER TABLE "promotions"."referrals" ADD CONSTRAINT "referrals_market_id_promoti
 -- Hand-written from here.
 -- What the referrals rewarded in a month cost.
 CREATE INDEX "referrals_month_cost_idx" ON "promotions"."referrals" ("market_id", "promotion_id", "decided_at") INCLUDE ("cost_minor") WHERE "status" = 'QUALIFIED';
--- Referral credits that a stopped run left waiting for the wallet; the grant job finishes them.
-CREATE INDEX "credit_issuances_pending_referral_idx" ON "promotions"."credit_issuances" ("market_id", "created_at", "id") WHERE "status" = 'PENDING' AND "source_kind" = 'REFERRAL';
+-- The admin list searches by the id of the order; one column without an index in its OR would make
+-- PostgreSQL read the whole table for every search.
+CREATE INDEX "referrals_qualifying_order_idx" ON "promotions"."referrals" ("market_id", "qualifying_order_id") WHERE "qualifying_order_id" IS NOT NULL;
+-- The filter by hold reason, also for referrals that were decided since.
+CREATE INDEX "referrals_ever_held_idx" ON "promotions"."referrals" ("market_id", "held_at", "id") WHERE "held_at" IS NOT NULL;
 
 ALTER TABLE "promotions"."referral_terms"
   ADD CONSTRAINT "referral_terms_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
@@ -120,12 +131,6 @@ ALTER TABLE "promotions"."referrals"
   ADD CONSTRAINT "referrals_cost_check" CHECK (
     ("cost_minor" IS NOT NULL) = ("status" = 'QUALIFIED' AND "terms_id" IS NOT NULL)
     AND ("cost_minor" IS NULL OR "cost_minor" >= 1));
-
--- The referral promotion that carries the program has no budget of its own: its versions name one
--- for each month.
-ALTER TABLE "promotions"."promotions"
-  DROP CONSTRAINT "promotions_budget_check",
-  ADD CONSTRAINT "promotions_budget_check" CHECK ("funding" = 'SELLER' OR "type" = 'REFERRAL' OR "budget_minor" IS NOT NULL);
 
 CREATE TRIGGER "referral_terms_no_change" BEFORE UPDATE OR DELETE ON "promotions"."referral_terms"
   FOR EACH ROW EXECUTE FUNCTION "promotions"."reject_mutation"();

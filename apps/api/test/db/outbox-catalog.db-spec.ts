@@ -530,6 +530,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Marketing PR 3.3: what a month's rewarded referrals cost, and the referral credits left waiting.
   'promotions.credit_issuances_pending_referral_idx':
     "CREATE INDEX credit_issuances_pending_referral_idx ON promotions.credit_issuances USING btree (market_id, created_at, id) WHERE ((status = 'PENDING'::text) AND (source_kind = 'REFERRAL'::text))",
+  // ... and the search by order and the filter by hold reason of the admin list.
+  'promotions.referrals_ever_held_idx':
+    'CREATE INDEX referrals_ever_held_idx ON promotions.referrals USING btree (market_id, held_at, id) WHERE (held_at IS NOT NULL)',
+  'promotions.referrals_qualifying_order_idx':
+    'CREATE INDEX referrals_qualifying_order_idx ON promotions.referrals USING btree (market_id, qualifying_order_id) WHERE (qualifying_order_id IS NOT NULL)',
   'promotions.referrals_month_cost_idx':
     "CREATE INDEX referrals_month_cost_idx ON promotions.referrals USING btree (market_id, promotion_id, decided_at) INCLUDE (cost_minor) WHERE (status = 'QUALIFIED'::text)",
   // SOC package 2 (docs/design/data/security.md 2): one live alert per rule and key.

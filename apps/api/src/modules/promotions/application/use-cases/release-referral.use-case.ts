@@ -5,7 +5,7 @@ import type { PromotionsFailure } from '../failures';
 import type { PromotionsDependencies } from '../promotions-dependencies';
 import { requestReferralRelease, type ReferralCheckAsked } from '../referral-check-flow';
 
-type Input = { readonly referralId?: unknown };
+type Input = { readonly referralId?: unknown; readonly seenCheckAt?: unknown };
 type Output = ReferralCheckAsked;
 
 /** `promotions.release-referral`: an admin wants a held referral rewarded; the worker checks it once

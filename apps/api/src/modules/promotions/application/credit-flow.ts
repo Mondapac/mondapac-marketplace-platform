@@ -14,7 +14,6 @@ import {
   type ReferralRejectReason,
 } from '../domain/credit';
 import type { PromotionRecord } from '../domain/promotion';
-import { rewardsCost } from '../domain/referral-terms';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
@@ -604,18 +603,11 @@ async function qualifyInUnit(
   };
   if (check === 'same-card') return reject('SAME_PAYMENT');
   if (await capReached(deps, context, referral, promotion, pay)) return reject('CAP_REACHED');
-  if (
-    program.own === null &&
-    promotion.budgetMinor !== null &&
-    promotion.budgetMinor - (await deps.credits.reservedTotal(market, promotion.id)) <
-      rewardsCost(pay)
-  ) {
-    return reject('BUDGET_EXHAUSTED');
-  }
   // A lock on a coupon's promotion that cannot be taken is a fault of the moment: the delivery is
   // tried again.
   const short = await locked(() => shortageOf(deps, context, settings, program, pay, now));
   if (!short.ok) return tryAgain();
+  if (program.own === null && short.value === 'BUDGET_USED') return reject('BUDGET_EXHAUSTED');
   const reasons = short.value === null ? check : [...check, short.value];
   const order = { orderId: facts.orderId, sellerOrderId: facts.sellerOrderId };
   if (reasons.length > 0) {

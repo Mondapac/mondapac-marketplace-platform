@@ -979,11 +979,14 @@ says whether new invites are taken.
 - One REFERRAL promotion per Market carries the program: made with the first version, named "Buyer
   referral", paused while the program is off, without a budget of its own. Its row lock orders the versions
   and is held while caps and budget are counted. The general form of promotions no longer makes or edits a
-  REFERRAL; older ones without versions keep their old rule until the first publish.
+  REFERRAL; friends of an older
+  one without versions are still paid by its own rule and budget, and it can still be paused there. The
+  carrier cannot be added to a campaign.
 - The hard cap per side (AU A$20, credit and coupon together), the most friends and the most days stay in
   Market config (`promotions.referral`). A cap lowered later also cuts what is paid under older terms.
 - Publishing always needs a fresh two-step code, `expectedVersion` (409 when somebody published first) and,
-  for a real program that is on, the tax ruling. Turning off needs no code. A coupon comes from a running
+  for a program out of
+  test mode (on or off), the tax ruling. Turning off needs no code. A coupon comes from a running
   `BATCH_CODE` promotion of the platform with a fixed amount; it is given with source `INVITE` and the key
   `referral:<id>:referrer|referee`.
 - The cost check (`POST .../preview`) adds both rewards to what the friend's first order can cost anyway (the
@@ -1001,8 +1004,9 @@ a release is a request on the row and the event `promotions.referral-check-reque
 or puts the referral back with `lastCheck`.
 
 - A person can overrule a doubt they have seen (same or unknown address, phone, unknown card). They cannot
-  overrule a block: one card for both, another source, goods given back, an order on hold or in a lost dispute, the
-  cap, the budget, a coupon that cannot be given, no tax ruling. A doubt that is new since stops a release too.
+  overrule a block (one card for both stays a block when a later look cannot read the cards): one card for both, another source, goods given back, an order on hold or in a lost dispute, the
+  cap, the budget, a coupon that cannot be given, no tax ruling. A release names the last look the admin saw
+  (`seenCheckAt`; 409 `promotions.referral-changed` when there was another), and a doubt that is new since stops it.
 - Neither of the two people decides their own referral. Who they are is shown only with
   `customers.customers.view`. A refusal is final and works while promotions are off.
 - A release whose event was lost can be asked again after 60 minutes. The grant job now also finishes a
@@ -1011,8 +1015,15 @@ or puts the referral back with `lastCheck`.
   `.release-stopped`, `.refused`. Keys, all protected: `promotions.referral.view`, `promotions.referral.decide`,
   `promotions.referral-program.publish`.
 
-**Deploy**: API and worker everywhere before the first publish; the API before the panel. Migration
-`20261225175000_promotions_referral_program`; its `down` refuses once a version is published.
+- A lowered month's budget holds every friend whose older terms cost more than it leaves.
+
+**Deploy**: API and worker everywhere before the first publish; the API before the panel. Migrations
+`20261225175000_promotions_referral_program`, whose `down` refuses once a version is published, and
+`20261225175100_promotions_pending_referral_credits_index` (built CONCURRENTLY, alone in its file).
+
+**Rollback of the code after a publish**: turn the program off first. That pauses its promotion, so the
+older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
+PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
 
 **Before a real program goes live**: FE-20261225-referral-reward-after-refund-window and
 FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode

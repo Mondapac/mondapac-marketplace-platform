@@ -43,6 +43,7 @@ import {
   ReferralAskedBody,
   ReferralCountsBody,
   ReferralPageBody,
+  ReleaseReferralRequest,
   referralCountsBody,
   referralPageBody,
 } from './admin-referral-list.dto';
@@ -271,12 +272,16 @@ export class AdminReferralListController {
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiBody({ type: ReleaseReferralRequest })
   @ApiAcceptedResponse({ type: ReferralAskedBody })
   @ApiBadRequestResponse(INVALID)
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse(WRITE_DENIED)
   @ApiNotFoundResponse(NOT_FOUND)
-  @ApiConflictResponse(DECIDED)
+  @ApiConflictResponse({
+    ...ERROR,
+    description: `${DECIDED.description}, or promotions.referral-changed (looked at since)`,
+  })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   async releaseHeld(
     @Call() context: CallContext,
@@ -286,9 +291,12 @@ export class AdminReferralListController {
     @Body() requestBody: unknown,
   ): Promise<ReferralAskedBody> {
     response.setHeader('Cache-Control', 'no-store');
-    const malformed = closedBody(request, requestBody);
+    const malformed = closedBody(request, requestBody, ['seenCheckAt']);
     if (malformed !== null) throw malformed;
-    const result = await this.release.execute(context, { referralId: id });
+    const result = await this.release.execute(context, {
+      ...(requestBody as { readonly seenCheckAt?: unknown }),
+      referralId: id,
+    });
     return { id: this.settle('promotions.referral-release-route', context, result).referralId };
   }
 

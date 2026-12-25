@@ -15,7 +15,11 @@ BEGIN
   END IF;
 END $$;
 
-DROP INDEX "promotions"."credit_issuances_pending_referral_idx";
+ALTER TABLE "promotions"."promotions"
+  DROP CONSTRAINT "promotions_budget_check",
+  ADD CONSTRAINT "promotions_budget_check" CHECK ("funding" = 'SELLER' OR "budget_minor" IS NOT NULL);
+DROP INDEX "promotions"."referrals_ever_held_idx";
+DROP INDEX "promotions"."referrals_qualifying_order_idx";
 DROP INDEX "promotions"."referrals_month_cost_idx";
 CREATE OR REPLACE FUNCTION "promotions"."guard_referral_transition"() RETURNS trigger LANGUAGE plpgsql
   SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $$
@@ -40,9 +44,6 @@ BEGIN
   RAISE EXCEPTION 'promotions.referrals: % -> % is not allowed', OLD."status", NEW."status"
     USING ERRCODE = 'restrict_violation';
 END; $$;
-ALTER TABLE "promotions"."promotions"
-  DROP CONSTRAINT "promotions_budget_check",
-  ADD CONSTRAINT "promotions_budget_check" CHECK ("funding" = 'SELLER' OR "budget_minor" IS NOT NULL);
 ALTER TABLE "promotions"."referrals"
   DROP CONSTRAINT "referrals_cost_check",
   DROP CONSTRAINT "referrals_check_reasons_check",

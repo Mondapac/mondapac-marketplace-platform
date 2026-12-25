@@ -32,7 +32,10 @@ function whereOf(market: MarketContext, filter: ReferralListFilter, now: Tempora
       ],
     });
   }
-  if (holdReasons.length > 0) all.push({ holdReasons: { hasSome: [...holdReasons] } });
+  if (holdReasons.length > 0) {
+    // `heldAt` says the same again, so that the partial index can be used.
+    all.push({ heldAt: { not: null }, holdReasons: { hasSome: [...holdReasons] } });
+  }
   if (rejectReasons.length > 0) all.push({ rejectReason: { in: [...rejectReasons] } });
   if (customerAccountId !== null) all.push({ OR: eitherSide(customerAccountId) });
   return { marketId: market.marketId, AND: all };

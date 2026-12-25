@@ -2657,7 +2657,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           change('REFERRAL', {
             reward: { kind: 'FIXED', amount: limits.maxRewardMinor + 700n },
             refereeRewardMinor: limits.maxRewardMinor + 300n,
-            budgetMinor: null,
+            budgetMinor: limits.maxRewardMinor * 10n,
           });
           await applyAs(NEWBIE, await mineCode());
           await qualify(deliverOrder(1, NEWBIE, 5000n));

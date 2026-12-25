@@ -617,7 +617,9 @@ model PromotionsReferral {
   decidedByAccountId          String?                  @map("decided_by_account_id") @db.Uuid
   /// What the rewards can cost, credits and coupons together, set when a referral with terms
   /// qualifies (CHECK). The month's budget is their sum: hand-written partial index
-  /// referrals_month_cost_idx on (market_id, promotion_id, decided_at) WHERE status = 'QUALIFIED'.
+  /// referrals_month_cost_idx on (market_id, promotion_id, decided_at) WHERE status = 'QUALIFIED',
+  /// referrals_qualifying_order_idx on (market_id, qualifying_order_id) and referrals_ever_held_idx on
+  /// (market_id, held_at, id), both where the column is not null.
   costMinor                   BigInt?                  @map("cost_minor")
   /// When the referral was held for a person, and why: codes of what is shared or could not be
   /// compared (CHECK). Kept after the decision; empty when it was never held.

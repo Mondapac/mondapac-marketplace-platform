@@ -14,6 +14,7 @@ import {
 import { couponRefusal, grantCouponInUnit, type CouponTerms } from './coupon-flow';
 import { publishCreditChanges, type ChangedCredit } from './credit-events';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
+import type { UsageRecord } from './ports/promotion.repository';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { locked } from './shared';
@@ -102,12 +103,15 @@ export function payFor(
       mode,
       referrer,
       referee,
-      maxPerReferrer: own.maxRewardedPerReferrer,
+      maxPerReferrer: Math.min(own.maxRewardedPerReferrer, limits.maxRewardedPerReferrer),
       costMinor: rewardsCost({ referrer, referee }),
     };
   }
   if (
     promotion.type !== 'REFERRAL' ||
+    // Every older program has its budget. This is a program with versions whose referral was made by
+    // the code before them (a rollback).
+    promotion.budgetMinor === null ||
     !isLive(promotion, now) ||
     promotion.reward.kind !== 'FIXED' ||
     promotion.refereeRewardMinor === null ||
@@ -158,12 +162,13 @@ const couponsOf = (pay: ReferralPay): readonly ReferralCouponReward[] =>
 /** Why a coupon of a reward cannot be given now; null when it can. */
 export function rewardCouponRefusal(
   promotion: PromotionRecord | null,
+  usage: UsageRecord | null,
   coupon: ReferralCouponReward,
   settings: PromotionsSettings,
   /** Whether a promotion in test mode will do: its coupon is good for test orders only. */
   testMode: boolean,
   now: Temporal.Instant,
-): 'not-found' | 'not-fixed' | 'too-much' | 'test-mode' | 'not-available' | null {
+): 'not-found' | 'not-fixed' | 'too-much' | 'test-mode' | 'not-available' | 'used-up' | null {
   if (promotion === null || promotion.type !== 'BATCH_CODE' || promotion.funding !== 'PLATFORM') {
     return 'not-found';
   }
@@ -174,7 +179,12 @@ export function rewardCouponRefusal(
     promotion.currency !== settings.currency ||
     couponRefusal(promotion, { amountMinor: coupon.amountMinor, endsAt: null }, settings, now) !==
       null;
-  return refused ? 'not-available' : null;
+  if (refused) return 'not-available';
+  const { budgetMinor, maxTotalUses } = promotion;
+  const usedUp =
+    (budgetMinor !== null && budgetMinor - (usage?.spentMinor ?? 0n) < coupon.amountMinor) ||
+    (maxTotalUses !== null && (usage?.usesCount ?? 0) >= maxTotalUses);
+  return usedUp ? 'used-up' : null;
 }
 
 /**
@@ -189,8 +199,13 @@ export async function shortageOf(
   pay: ReferralPay,
   now: Temporal.Instant,
 ): Promise<'BUDGET_USED' | 'REWARD_UNAVAILABLE' | null> {
-  if (newest === null || pay.costMinor === null) return null;
   const { market } = context;
+  if (newest === null || pay.costMinor === null) {
+    // A program without versions has one budget for all of its credits.
+    const left =
+      (promotion.budgetMinor ?? 0n) - (await deps.credits.reservedTotal(market, promotion.id));
+    return left < rewardsCost(pay) ? 'BUDGET_USED' : null;
+  }
   const used = await deps.referrals.costSince(
     market,
     promotion.id,
@@ -203,7 +218,13 @@ export async function shortageOf(
   // promotion between this look and the coupon.
   for (const coupon of [...coupons].sort((a, b) => (a.promotionId < b.promotionId ? -1 : 1))) {
     const from = await deps.promotions.findForUpdate(market, coupon.promotionId);
-    if (rewardCouponRefusal(from, coupon, settings, pay.mode === 'RECORD', now) !== null) {
+    const usage = (await deps.promotions.usageOf(market, [coupon.promotionId])).get(
+      coupon.promotionId,
+    );
+    if (
+      rewardCouponRefusal(from, usage ?? null, coupon, settings, pay.mode === 'RECORD', now) !==
+      null
+    ) {
       return 'REWARD_UNAVAILABLE';
     }
   }

@@ -202,7 +202,15 @@ async function checkCoupons(
     const { coupon } = draft[side];
     if (coupon === null) continue;
     const promotion = await deps.promotions.find(context.market, coupon.promotionId);
-    const refused = rewardCouponRefusal(promotion, coupon, settings, draft.testMode, now);
+    const usage = await deps.promotions.usageOf(context.market, [coupon.promotionId]);
+    const refused = rewardCouponRefusal(
+      promotion,
+      usage.get(coupon.promotionId) ?? null,
+      coupon,
+      settings,
+      draft.testMode,
+      now,
+    );
     if (refused !== null) {
       const path = refused === 'too-much' ? 'amountMinor' : 'promotionId';
       fields.push({ path: `${side}.coupon.${path}`, code: refused });
@@ -247,8 +255,9 @@ function mostFirstOrderCosts(
   );
 }
 
+/** Also while it is off: friends who joined in test mode are paid once the newest version is real. */
 const needsRuling = (draft: ReferralTermsDraft, settings: PromotionsSettings): boolean =>
-  draft.enabled && !draft.testMode && !settings.rules.gstRulingConfirmed;
+  !draft.testMode && !settings.rules.gstRulingConfirmed;
 
 /** The cost check of a draft (R17). Saves nothing. */
 export async function previewReferralProgram(

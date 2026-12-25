@@ -108,6 +108,16 @@ export class RefuseReferralRequest {
   @ApiProperty({ enum: REFERRAL_REFUSAL_REASONS }) reason!: string;
 }
 
+export class ReleaseReferralRequest {
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'The `lastCheck.at` the admin saw; null: there was none.',
+  })
+  seenCheckAt!: string | null;
+}
+
 export class ReferralAskedBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
 }

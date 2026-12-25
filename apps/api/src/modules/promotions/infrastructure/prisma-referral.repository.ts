@@ -238,14 +238,20 @@ export class PrismaReferralRepository implements ReferralRepository {
     market: MarketContext,
     id: Id<'Referral'>,
     findings: readonly ReferralFinding[],
+    requestedAt: Temporal.Instant | null,
     at: Temporal.Instant,
   ): Promise<boolean> {
-    return this.changeHeld(market, id, {
-      checkedAt: toDate(at),
-      checkReasons: [...findings],
-      releaseRequestedAt: null,
-      releaseRequestedByAccountId: null,
-    });
+    return this.changeHeld(
+      market,
+      id,
+      {
+        checkedAt: toDate(at),
+        checkReasons: [...findings],
+        releaseRequestedAt: null,
+        releaseRequestedByAccountId: null,
+      },
+      { releaseRequestedAt: requestedAt === null ? null : toDate(requestedAt) },
+    );
   }
 
   decideHeld(
@@ -265,9 +271,10 @@ export class PrismaReferralRepository implements ReferralRepository {
     market: MarketContext,
     id: Id<'Referral'>,
     data: Prisma.PromotionsReferralUncheckedUpdateManyInput,
+    seen: Pick<Prisma.PromotionsReferralWhereInput, 'releaseRequestedAt'> = {},
   ): Promise<boolean> {
     const updated = await this.prisma.tx(market).promotionsReferral.updateMany({
-      where: { marketId: market.marketId, id, status: 'HELD' },
+      where: { marketId: market.marketId, id, status: 'HELD', ...seen },
       data,
     });
     return updated.count === 1;
