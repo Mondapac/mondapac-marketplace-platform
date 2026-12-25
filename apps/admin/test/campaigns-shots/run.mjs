@@ -56,6 +56,8 @@ const views = [
   ['list-empty', 'empty', 'No campaigns yet', still, true],
   ['row-menu', 'list', 'Ramadan 2027', press('Actions for Spring baskets'), false],
   ['page', 'page', 'Goal and time', still, true],
+  ['results-off', 'results-off', 'Where the orders came from', still, true],
+  ['results-few', 'results-few', 'Not enough data yet', still, true],
   ['page-ended', 'ended', 'Goal and time', still, true],
   ['page-new', 'draft', 'Goal and time', still, true],
   ['schedule', 'draft', 'Goal and time', press('Schedule…'), false],

@@ -54,6 +54,7 @@ import { SetCampaignContent } from './application/use-cases/set-campaign-content
 import { SetCampaignPromotions } from './application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from './application/use-cases/unschedule-campaign.use-case';
 import { ViewLinkCounting } from './application/use-cases/view-link-counting.use-case';
+import { ViewCampaignForReport } from './application/use-cases/view-campaign-for-report.use-case';
 import { ViewCampaignFormOptions } from './application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaignLinks } from './application/use-cases/view-campaign-links.use-case';
 import { ViewCampaign } from './application/use-cases/view-campaign.use-case';
@@ -61,6 +62,7 @@ import { ViewContentTimesSystem } from './application/use-cases/view-content-tim
 import { ViewContentTimes } from './application/use-cases/view-content-times.use-case';
 import { ViewMarketingCalendar } from './application/use-cases/view-marketing-calendar.use-case';
 import { MARKETING_ORDER_SOURCE_FACADE } from './contracts/marketing-order-source.facade';
+import { MARKETING_REPORT_FACADE } from './contracts/marketing-report.facade';
 import { MARKETING_PERMISSIONS } from './contracts/permissions';
 import { MARKETING_STEP_UP_ACTIONS } from './contracts/step-up';
 import { MARKETING_AUDIT_ACTIONS } from './domain/audit';
@@ -73,6 +75,7 @@ import { AdminMarketingCalendarController } from './presentation/admin-marketing
 import { CampaignLinksController } from './presentation/campaign-links.controller';
 import { checkCampaignBudgetsJob } from './presentation/jobs/check-campaign-budgets.job';
 import { MarketingOrderSourceFacadeImplementation } from './presentation/marketing-order-source.facade';
+import { MarketingReportFacadeImplementation } from './presentation/marketing-report.facade';
 import { StorefrontCampaignTimes } from './presentation/storefront-campaign-times';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: CampaignLinkDependencies) => U;
@@ -120,6 +123,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * Market switches it on, storefront shows those popups, slides and showcases to buyers only while a
  * planned campaign that holds them runs.
  * Its links open a page of the buyer site, and checkout tells it where an order came from (PR 4.3).
+ * Reporting asks it which orders and promotions are a campaign's, for the report (PR 4.4).
  */
 @Module({
   imports: [IdentityModule, ListsModule, PromotionsModule, StorefrontModule],
@@ -155,6 +159,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       DeleteCampaign,
       SetCampaignPromotions,
       ViewCampaignLinks,
+      ViewCampaignForReport,
       CreateCampaignLink,
       EditCampaignLink,
       RemoveCampaignLink,
@@ -181,6 +186,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       inject: [RecordOrderSource],
       useFactory: (record: RecordOrderSource) =>
         new MarketingOrderSourceFacadeImplementation(record),
+    },
+    {
+      provide: MARKETING_REPORT_FACADE,
+      inject: [ViewCampaignForReport],
+      useFactory: (view: ViewCampaignForReport) => new MarketingReportFacadeImplementation(view),
     },
     {
       provide: CheckCampaignBudgets,
@@ -219,6 +229,6 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       checkCampaignBudgetsJob(check),
     ]),
   ],
-  exports: [MARKETING_ORDER_SOURCE_FACADE],
+  exports: [MARKETING_ORDER_SOURCE_FACADE, MARKETING_REPORT_FACADE],
 })
 export class MarketingModule {}

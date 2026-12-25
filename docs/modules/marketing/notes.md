@@ -3,7 +3,7 @@
 Speed mode (CLAUDE.md): no G1/G2 document. Source: section 6 and phase 4 of the owner's marketing
 plan (in the Project, outside the repo); the owner said «ساخت» on 24 Dec 2026. This note covers PR
 4.1 (campaigns, calendar, budget), the site content of a campaign (4.2) and PR 4.3 (campaign links
-and partner codes). Results (4.4) and messages (phase 5) come later.
+and partner codes) and the results of a campaign (4.4). Messages (phase 5) come later.
 
 ## What a campaign is
 
@@ -21,7 +21,7 @@ The links have their own switch (below).
   keep a zone that was archived since, so a wrong zone never blocks another correction. A failed
   read of the areas writes nothing.
 - **Goal**: NEW_BUYERS, REPEAT_ORDERS, BIGGER_BASKET, NEW_SELLERS, CATEGORY_SALES. It only says what
-  the campaign is for; the results of PR 4.4 will measure it.
+  the campaign is for; the results of PR 4.4 mark the figure of it.
 - **State**: the row holds DRAFT or PLANNED. Scheduled, running and ended follow from the dates
   (`campaignStateOf`; the same rule in the repository's `stateWhere`).
 - **Changes** name the version they were decided on (`marketing.changed`, 409). The kind is fixed
@@ -157,7 +157,27 @@ refuses or pays anything, and no partner is paid automatically.
   read by the browser on their own, so a failure there leaves the rest of the page. Counting is a
   switch per link that saves at once; the address of a link cannot be edited; a page address copied
   from our own site loses its origin. The whole address needs the panel's `storefrontOrigin`; without
-  it the table shows `/go/<slug>`. Orders per link and partner come with the results of PR 4.4.
+  it the table shows `/go/<slug>`. The orders and sales beside them come from the results (PR 4.4).
+
+## Results of a campaign (PR 4.4)
+
+The Results card and the Orders and Sales columns of the link and partner tables read
+`GET reporting/admin/campaigns/:id`. `reporting` owns the figures (docs/modules/reporting/notes.md,
+"Results of a campaign"); marketing gives it the campaign through `MARKETING_REPORT_FACADE`: its time,
+the promotions whose discounts are its own (its own and those of its partner codes) and up to 50,000
+sourced orders. Ids only, under `marketing.campaign.view`.
+
+- A partner's order counts when it was placed while the campaign ran: the code follows its promotion's
+  dates, not the campaign's. A link's order counts for the seven days a link is remembered.
+- The card is there once the campaign has started, for an admin with `marketing.campaign.view`,
+  `commission-payouts.settlement.view` and `promotions.promotion.manage`; Net revenue also needs
+  `reporting.delivery-report.view` and is left out without it.
+- While the Market counts no links (Australia) the card says so, and the link table has no Orders and
+  Sales columns: a zero there would be wrong. Partner codes and discounts are counted as usual.
+- The figure of the goal is named. New sellers and the sales of one category are not measured, and the
+  card says so.
+- Discount cost is not the budget's spend: it has the sellers' part and is less what refunds and
+  cancellations gave back.
 
 ## Occasions
 

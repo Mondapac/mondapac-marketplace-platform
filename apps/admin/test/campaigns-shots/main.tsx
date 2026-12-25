@@ -10,6 +10,8 @@ import type { CampaignContentItem } from '../../src/marketing/campaign-content.t
 import { CampaignPage } from '../../src/marketing/campaign-page.tsx';
 import { CampaignsView } from '../../src/marketing/campaigns-view.tsx';
 import type { CampaignLinks } from '../../src/marketing/link-types.ts';
+import type { CampaignReport } from '../../src/marketing/report-types.ts';
+import { REPORT, RESULTS, withoutFigures } from '../../src/marketing/report.fixture.ts';
 import type {
   CampaignDetail,
   CampaignOptions,
@@ -201,6 +203,8 @@ const PAGES: Readonly<Record<string, CampaignDetail>> = {
   refused: detail(running, PARTS, 2, SITE),
   dates: detail(running, PARTS, 2, SITE),
   'dates-ended': detail(ROWS[3]!, PARTS.slice(0, 1), 0, SITE.slice(1, 3)),
+  'results-off': detail(running, PARTS, 2, SITE),
+  'results-few': detail(running, PARTS, 2, SITE),
   draft: detail(ROWS[2]!, [], 0, DRAFT_SITE),
   local: detail(
     { ...ROWS[3]!, state: 'DRAFT', budgetLevel: 'OK', spentMinor: '0' },
@@ -299,6 +303,42 @@ const LINKS: CampaignLinks = {
   ],
 };
 
+const RESULTS_OF: CampaignReport =
+  scenario === 'results-off'
+    ? {
+        ...REPORT,
+        countsLinks: false,
+        results: {
+          ...RESULTS,
+          bySource: { links: 0, partners: 12, discountOnly: 74 },
+          figures: { ...RESULTS.figures!, buyers: null },
+          sources: [{ kind: 'partner', id: id(31), orders: 12, sales: '96000' }],
+        },
+        margin: {
+          ...REPORT.margin!,
+          status: 'withheld',
+          reason: 'too-few-orders',
+          net: null,
+          perOrder: null,
+        },
+      }
+    : scenario === 'results-few'
+      ? withoutFigures('not-enough-data', {
+          leftOut: { cancelled: 0, refunded: 0, waiting: 1 },
+          bySource: { links: null, partners: 0, discountOnly: 0 },
+          sources: [{ kind: 'link', id: id(21), orders: null, sales: null }],
+        })
+      : {
+          ...REPORT,
+          results: {
+            ...RESULTS,
+            sources: [
+              { kind: 'link', id: id(21), orders: 41, sales: '328000' },
+              { kind: 'partner', id: id(31), orders: null, sales: null },
+            ],
+          },
+        };
+
 const shown = scenario === 'empty' ? [] : ROWS;
 const count = (state: string) => shown.filter((one) => one.state === state).length;
 const ANSWERS: Readonly<Record<string, unknown>> = {
@@ -321,6 +361,8 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
   },
   'lists/admin/saved-filters': { items: [] },
   [`marketing/admin/campaigns/${id(1)}/links`]: LINKS,
+  [`reporting/admin/campaigns/${id(1)}`]: RESULTS_OF,
+  [`reporting/admin/campaigns/${id(4)}`]: { ...RESULTS_OF, state: 'ENDED' },
   [`marketing/admin/campaigns/${id(3)}/links`]: { ...LINKS, links: [], partners: [] },
   [`marketing/admin/campaigns/${id(4)}/links`]: { ...LINKS, counting: false },
   'storefront/admin/link-pages': {
@@ -391,6 +433,7 @@ function content() {
           manage: true,
           promotions: true,
           zones: false,
+          results: true,
           content: { PAGE: scenario !== 'local', POPUP: true, SLIDE: true, SHOWCASE: true },
         }}
         csrfToken="tok"

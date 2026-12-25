@@ -22,6 +22,7 @@ import { RemoveCampaignPartner } from '../../src/modules/marketing/application/u
 import { RenameCampaignPartner } from '../../src/modules/marketing/application/use-cases/rename-campaign-partner.use-case';
 import { ScheduleCampaign } from '../../src/modules/marketing/application/use-cases/schedule-campaign.use-case';
 import { SetCampaignPromotions } from '../../src/modules/marketing/application/use-cases/set-campaign-promotions.use-case';
+import { ViewCampaignForReport } from '../../src/modules/marketing/application/use-cases/view-campaign-for-report.use-case';
 import { ViewCampaignLinks } from '../../src/modules/marketing/application/use-cases/view-campaign-links.use-case';
 import { ViewLinkCounting } from '../../src/modules/marketing/application/use-cases/view-link-counting.use-case';
 import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
@@ -441,6 +442,61 @@ describe.each(TEST_MARKETS)('campaign links in market %s (database)', (code) => 
     counting = false;
     const off = await record({ campaignLink: remembered(link.slug) });
     expect(off.result).toEqual(ok({ recorded: false }));
+  });
+
+  it('tells the report the orders of a campaign, each with its one source', async () => {
+    const campaign = await running();
+    const reported = async (id: string = campaign.id) =>
+      make(ViewCampaignForReport).execute(admin, { campaignId: id });
+    const link = await linkOf(campaign);
+    const { partner, promotionId } = await partnerOf(campaign);
+    const campaignLink = remembered(link.slug);
+    const linked = await record({ campaignLink });
+    const coded = await record({ promotionIds: [promotionId] });
+    // The code wins over the link that came before it.
+    const both = await record({ promotionIds: [promotionId], campaignLink });
+    const elsewhere = await running();
+    await record({ campaignLink: remembered((await linkOf(elsewhere)).slug) });
+    // After the end the link still counts for its seven days; a code is the promotion's own then.
+    clock.set(Temporal.Instant.from('2027-03-03T00:00:00Z'));
+    const openedLast = Temporal.Instant.from('2027-02-28T00:00:00Z');
+    const late = await record({ campaignLink: remembered(link.slug, openedLast) });
+    await record({ promotionIds: [promotionId] });
+
+    const found = unwrap(await reported());
+    expect(found).toMatchObject({
+      state: 'ENDED',
+      currency: config.defaultCurrency,
+      countsLinks: true,
+      promotionIds: [promotionId],
+    });
+    const byLink = { kind: 'CAMPAIGN_LINK', id: link.id };
+    const byCode = { kind: 'PARTNER_CODE', id: partner.id };
+    const sorted = (rows: readonly { orderId: string }[]) =>
+      [...rows].sort((a, b) => (a.orderId < b.orderId ? -1 : 1));
+    expect(sorted(found.orders!)).toEqual(
+      sorted([
+        { orderId: linked.orderId, source: byLink },
+        { orderId: coded.orderId, source: byCode },
+        { orderId: both.orderId, source: byCode },
+        { orderId: late.orderId, source: byLink },
+      ]),
+    );
+
+    expect(unwrap(await reported((await draft()).id))).toMatchObject({
+      state: 'DRAFT',
+      orders: [],
+    });
+    expect(codeOf(await reported(ids.next()))).toBe('marketing.not-found');
+    expect(codeOf(await reported('nope'))).toBe('marketing.not-found');
+    const elsewhereMarket = contextOf(otherMarketOf(code), 'admin');
+    const foreign = await make(ViewCampaignForReport).execute(elsewhereMarket, {
+      campaignId: campaign.id,
+    });
+    expect(codeOf(foreign)).toBe('marketing.not-found');
+    expect(
+      codeOf(await make(ViewCampaignForReport).execute(customer, { campaignId: campaign.id })),
+    ).toBe('access.denied');
   });
 
   it('takes the source of an order from its customer only', async () => {

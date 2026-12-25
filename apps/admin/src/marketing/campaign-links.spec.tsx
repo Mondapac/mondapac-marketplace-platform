@@ -16,6 +16,8 @@ import {
   type CampaignLinks,
   type CampaignPartner,
 } from './link-types.ts';
+import type { CampaignReport } from './report-types.ts';
+import { REPORT, RESULTS, withoutFigures } from './report.fixture.ts';
 import type { CampaignDetail } from './types.ts';
 
 const call = vi.mocked(callApi);
@@ -111,9 +113,11 @@ const show = async (
     state?: CampaignDetail['state'];
     siteOrigin?: string | null;
     offers?: CampaignDetail['offers'];
+    report?: CampaignReport | null;
   } = {},
 ) => {
   const { manage = true, state = 'RUNNING', siteOrigin = SITE, offers = campaign.offers } = patch;
+  const { report = null } = patch;
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
       <CampaignLinksSection
@@ -121,6 +125,7 @@ const show = async (
         manage={manage}
         csrfToken="csrf-1"
         siteOrigin={siteOrigin}
+        report={report}
       />
     </NextIntlClientProvider>,
   );
@@ -162,6 +167,32 @@ describe('the links of a campaign', () => {
     answers([ok(read({ counting: false }))]);
     await show();
     expect(screen.getByText(/Counting links is switched off in this market/)).toBeTruthy();
+  });
+
+  it('shows what each link and partner code brought once the results are read', async () => {
+    answers([ok(read({ links: [bio, { ...bio, id: id('c2'), label: 'Flyer' }] }))]);
+    const cells = (name: string) =>
+      [...screen.getByText(name).closest('tr')!.querySelectorAll('td, th')].map(
+        (cell) => cell.textContent,
+      );
+    const sources = [
+      { kind: 'link' as const, id: bio.id, orders: 41, sales: '328000' },
+      { kind: 'partner' as const, id: cook.id, orders: null, sales: null },
+    ];
+    const report = { ...REPORT, results: { ...RESULTS, sources } };
+    await show({ report });
+    expect(cells('Instagram bio')).toEqual(expect.arrayContaining(['41', '$3,280.00']));
+    expect(cells('Flyer')).toEqual(expect.arrayContaining(['0', '$0.00']));
+    expect(cells('Bakery page')).toEqual(expect.arrayContaining(['1 to 4', '—']));
+    cleanup();
+    // Off for the Market, the links have no such columns; a code works without counting.
+    await show({ report: { ...report, countsLinks: false } });
+    expect(screen.getAllByRole('columnheader', { name: 'Orders' })).toHaveLength(1);
+    for (const none of [null, withoutFigures('preparing')]) {
+      cleanup();
+      await show({ report: none });
+      expect(screen.queryByRole('columnheader', { name: 'Orders' })).toBeNull();
+    }
   });
 
   it('adds a link; a pasted address of our site becomes a page', async () => {

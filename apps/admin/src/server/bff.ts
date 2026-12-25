@@ -1695,6 +1695,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // The page of one campaign (marketing plan PR 4.1).
     'marketing/admin/campaigns/:id',
     'marketing/admin/campaigns/:id/links',
+    // What one campaign brought and cost (reporting, marketing plan PR 4.4).
+    'reporting/admin/campaigns/:id',
     'promotions/admin/promotions/:id/batch-codes',
     'promotions/admin/promotions/:id/credits',
     'promotions/admin/promotions/:id/activity',
