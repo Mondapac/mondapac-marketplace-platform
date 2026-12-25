@@ -61,6 +61,29 @@ describe('scheduled delivery days and windows (seller clock)', () => {
     expect(scheduleDays({ ...BRISBANE, earliestStart: null }, now)[0]!.starts[0]).toBe('08:00');
   });
 
+  it('offers only the windows that lie whole inside the open times of the store', () => {
+    const now = new Date(instantOf('Australia/Brisbane', '2026-10-27', '07:00'));
+    const time = (day: string, start: string, end: string) => ({
+      start: instantOf('Australia/Brisbane', day, start),
+      end: instantOf('Australia/Brisbane', day, end),
+    });
+    const openTimes = [
+      // A pause from 13:00 to 14:00 takes the 12:00 window; the closing at 17:00 the 16:00 one.
+      time('2026-10-27', '09:00', '13:00'),
+      time('2026-10-27', '14:00', '17:00'),
+      time('2026-10-29', '10:00', '12:00'),
+    ];
+    expect(scheduleDays({ ...BRISBANE, openTimes }, now)).toEqual([
+      { day: '2026-10-27', starts: ['10:00', '14:00'] },
+      { day: '2026-10-29', starts: ['10:00'] },
+    ]);
+    // Closed for all of the days on offer: no window. No limit: as before.
+    expect(scheduleDays({ ...BRISBANE, openTimes: [] }, now)).toEqual([]);
+    expect(scheduleDays({ ...BRISBANE, openTimes: null }, now)).toEqual(
+      scheduleDays(BRISBANE, now),
+    );
+  });
+
   it('drops today when no window is left', () => {
     const now = new Date(instantOf('Australia/Brisbane', '2026-10-27', '17:45'));
     expect(scheduleDays(BRISBANE, now)[0]!.day).toBe('2026-10-28');

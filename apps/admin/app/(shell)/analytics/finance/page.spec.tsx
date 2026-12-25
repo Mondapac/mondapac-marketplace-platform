@@ -50,6 +50,8 @@ vi.mock('../../../../src/server/admin-shell.tsx', () => ({
 const MONEY = 'commission-payouts.settlement.view';
 const ORDERS = 'ordering.order.view';
 const OTHER = 'commission-payouts.dispute.view';
+/** With the money key, what opens the whole of net revenue. */
+const PARTS = ['reporting.delivery-report.view', 'promotions.promotion.manage'];
 
 const session = (permissionKeys: string[]): AdminSession => ({
   accountId: 'a',
@@ -80,20 +82,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the Analytics > Finance page', () => {
-  it.each([[MONEY], [OTHER, ORDERS]])(
-    'opens with %s, named after its section, and reads only its own',
-    async (...keys) => {
-      await open(keys, { period: 'month' });
-      expect(screen.getByRole('navigation').textContent).toBe('Analytics / Finance');
-      expect(screen.getByRole('main').dataset.active).toBe('analytics-finance');
-      expect(await generateMetadata()).toEqual({ title: 'Analytics / Finance' });
-      expect(mocks.get).toHaveBeenCalledTimes(1);
-      const url = new URL(String(mocks.get.mock.calls[0]?.[0]), 'http://api');
-      expect(url.pathname).toBe('/dashboard/admin/kpis');
-      expect(url.searchParams.get('period')).toBe('month');
-      expect(url.searchParams.get('sections')).toBe('finance,payouts-on-hold,dispute-rate');
-    },
-  );
+  it.each([
+    [[MONEY], 'commission,payouts-on-hold,dispute-rate'],
+    [[MONEY, ...PARTS], 'net-revenue,payouts-on-hold,dispute-rate'],
+    [[MONEY, PARTS[0]!], 'commission,payouts-on-hold,dispute-rate'],
+    [[OTHER, ORDERS], 'payouts-on-hold,dispute-rate'],
+  ])('opens with %s, named after its section, and reads only its own', async (keys, sections) => {
+    await open(keys, { period: 'month' });
+    expect(screen.getByRole('navigation').textContent).toBe('Analytics / Finance');
+    expect(screen.getByRole('main').dataset.active).toBe('analytics-finance');
+    expect(await generateMetadata()).toEqual({ title: 'Analytics / Finance' });
+    expect(mocks.get).toHaveBeenCalledTimes(1);
+    const url = new URL(String(mocks.get.mock.calls[0]?.[0]), 'http://api');
+    expect(url.pathname).toBe('/dashboard/admin/kpis');
+    expect(url.searchParams.get('period')).toBe('month');
+    expect(url.searchParams.get('sections')).toBe(sections);
+  });
 
   it.each([[], [ORDERS], [OTHER]])(
     'says there is no access with [%s] alone, and reads nothing',

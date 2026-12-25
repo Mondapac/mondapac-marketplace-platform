@@ -27,6 +27,7 @@ const AU: FormOptions = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   testModeOnly: true,
+  gifts: true,
   stepUpAboveMinor: '100000',
   sellerMaxDiscountBps: 7000,
   codeWarningBps: 1000,
@@ -38,6 +39,7 @@ const ZZ: FormOptions = {
   currency: 'JPY',
   timeZone: 'Asia/Tokyo',
   testModeOnly: false,
+  gifts: true,
   returningDays: null,
   batchCodes: null,
 };
@@ -79,6 +81,7 @@ const saved = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   budgetUse: null,
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [id(7)],
   categoryIds: [],
   brandIds: [],
@@ -88,6 +91,7 @@ const saved = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   tiers: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
@@ -202,6 +206,14 @@ describe('the body', () => {
       expect(requestOf(duplicateOf(promotion, AU, NOW, 'Copy'), AU, null)).toMatchObject(kept);
     },
   );
+
+  it('opens a code to everybody again when the group is turned off, and keeps the pick', () => {
+    const segment = { kind: 'MANUAL_GROUP', minDaysSinceLastOrder: null, groupId: id(9) } as const;
+    const open = { ...formOf(saved({ segment }), AU), segment: 'RETURNING_CUSTOMER' } as const;
+    expect(open.groupId).toBe(id(9));
+    expect(problemsOf({ ...open, groupId: '' }, AU, AU.timeZone)).not.toHaveProperty('groupId');
+    expect(requestOf(open, AU, saved({ segment }))).not.toHaveProperty('segment');
+  });
 
   it('gives a saved promotion back unchanged when nothing was edited', () => {
     const promotion = saved({ specialCampaign: true });
@@ -341,6 +353,113 @@ describe('the answers and the summary', () => {
     expect(previewDetail(code({ name: '', budget: '' }), AU, AU.timeZone)).toMatchObject({
       reward: { kind: 'PERCENT', bps: 1000, amountMinor: null },
       budgetMinor: null,
+    });
+  });
+});
+
+describe('the hours it runs in', () => {
+  const hours = { weekdays: [2], from: '18:00', until: '21:00', timeZone: 'Australia/Brisbane' };
+
+  it('go back as they were saved, and null when they are turned off', () => {
+    const form = formOf(saved({ hours }), AU);
+    expect(requestOf(form, AU, null)).toMatchObject({
+      hours: { weekdays: [2], from: '18:00', until: '21:00' },
+    });
+    const off = { ...form, hours: { ...form.hours, limited: false } };
+    expect(requestOf(off, AU, null)).toMatchObject({ hours: null });
+  });
+
+  it('are neither checked nor sent for a flash sale', () => {
+    const form = {
+      ...formOf(saved({ hours }), AU),
+      type: 'FLASH_SALE' as const,
+      hours: { limited: true, weekdays: [], from: '', until: '' },
+    };
+    expect(requestOf(form, AU, null)).not.toHaveProperty('hours');
+    expect(problems(form)).not.toHaveProperty('hours');
+  });
+
+  it('take their message from the code the API names', () => {
+    expect(
+      problemsFromApi([{ path: 'promotion.hours.until', code: 'same-time' }], 'PERCENT'),
+    ).toEqual({ problems: { hours: 'same-time' }, unplaced: false });
+  });
+});
+
+describe('a gift with purchase', () => {
+  const gift = (patch: Partial<PromotionForm> = {}, options = AU): PromotionForm => ({
+    ...emptyForm('GIFT_WITH_PURCHASE', options, NOW),
+    name: 'Free dates',
+    giftProductId: id(9),
+    amount: '10',
+    minSpend: '50',
+    sellerIds: [id(5)],
+    budget: '500',
+    ...patch,
+  });
+
+  it('asks for the gift, its units, its price, the spend and exactly one store', () => {
+    expect(problems(gift())).toEqual({});
+    expect(
+      problems(
+        gift({ giftProductId: '', giftUnits: '11', amount: '', minSpend: '', sellerIds: [] }),
+      ),
+    ).toEqual({
+      giftProductId: 'gift',
+      giftUnits: 'gift-units',
+      amount: 'required',
+      minSpend: 'required',
+      sellerIds: 'one-store',
+    });
+    expect(problems(gift({ sellerIds: [id(5), id(6)] })).sellerIds).toBe('one-store');
+    expect(problems(gift({ giftUnits: '2', budget: '19.99' })).budget).toBe('below-one-gift');
+    expect(problems(gift({ giftUnits: '2', amount: '300', budget: '599' }, ZZ), ZZ).budget).toBe(
+      'below-one-gift',
+    );
+  });
+
+  it('sends the gift and never a limit per order, and says it in the summary', () => {
+    const form = gift({ giftUnits: '2', maxPerOrder: '5' });
+    const body = requestOf(form, AU, null);
+    expect(body).toMatchObject({
+      funding: 'PLATFORM',
+      giftProductId: id(9),
+      getQty: 2,
+      minSpendMinor: '5000',
+      reward: { kind: 'FIXED', amountMinor: '1000' },
+      sellerIds: [id(5)],
+    });
+    expect(body).not.toHaveProperty('maxPerOrderMinor');
+    expect(previewDetail(form, AU, AU.timeZone)).toMatchObject({
+      giftProductId: id(9),
+      getQty: 2,
+      minSpendMinor: '5000',
+    });
+    expect(previewDetail(gift({ minSpend: '' }), AU, AU.timeZone)).toBeNull();
+  });
+
+  it('opens a saved gift as it was, and places what the API refuses', () => {
+    const stored = saved({
+      type: 'GIFT_WITH_PURCHASE',
+      code: null,
+      giftProductId: id(9),
+      getQty: 2,
+      reward: { kind: 'FIXED', bps: null, amountMinor: '1000' },
+    });
+    expect(formOf(stored, AU)).toMatchObject({
+      giftProductId: id(9),
+      giftUnits: '2',
+      kind: 'FIXED',
+      amount: '10.00',
+    });
+    const fields = [
+      { path: 'getQty', code: 'value' },
+      { path: 'sellerIds', code: 'one-store' },
+      { path: 'budgetMinor', code: 'below-one-gift' },
+    ];
+    expect(problemsFromApi(fields, 'FIXED')).toEqual({
+      problems: { giftUnits: 'value', sellerIds: 'one-store', budget: 'below-one-gift' },
+      unplaced: false,
     });
   });
 });

@@ -23,8 +23,12 @@ import type {
   OperationsAnswer,
   OrderStatusAnswer,
   MarketplaceReviewsAnswer,
+  MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
+  NetRevenueBreakdownAnswer,
+  NewBuyersAnswer,
   OrdersByStateAnswer,
+  RunningDiscountsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
   AbandonedCartsAnswer,
@@ -92,58 +96,6 @@ const finance = {
   deltas: {},
   series: [{ day: '2026-11-22', gmvWithTax: 5n, gmvWithoutTax: 4n, refundedWithTax: 1n }],
   previousSeries: [],
-  net: {
-    readiness: {
-      ready: true,
-      reason: 'ready',
-      backfillFinished: true,
-      backfillFailedFacts: 0,
-      matchedSellerOrders: 9,
-      window: { from: '2026-11-15', to: '2026-11-21' },
-      days: [],
-    },
-    current: {
-      currency: 'AUD',
-      commissionCharged: 15_000n,
-      commissionRefunded: 184n,
-      components: {
-        commission: { status: 'available', amount: 14_816n },
-        deliveryMargin: { status: 'not-available', reason: 'not-reported' },
-        platformFundedDiscounts: { status: 'not-available', reason: 'not-reported' },
-        platformFundedCashback: { status: 'not-available', reason: 'not-reported' },
-        fleetFees: { status: 'not-available', reason: 'not-recorded' },
-      },
-      total: {
-        status: 'partial',
-        missing: [
-          'deliveryMargin',
-          'platformFundedDiscounts',
-          'platformFundedCashback',
-          'fleetFees',
-        ],
-      },
-    },
-    previous: null,
-    takeRate: {
-      current: {
-        status: 'partial',
-        rateBp: 1320,
-        basis: ['commission'],
-        missing: [
-          'deliveryMargin',
-          'platformFundedDiscounts',
-          'platformFundedCashback',
-          'fleetFees',
-        ],
-      },
-      previous: { status: 'no-sales' },
-    },
-    deltas: {
-      commission: { value: 0, direction: 'flat', state: 'na' },
-      total: { value: 0, direction: 'flat', state: 'na' },
-      takeRateBp: { value: 0, direction: 'flat', state: 'na' },
-    },
-  },
 } as unknown as FinanceAnswer;
 
 const topSellers = {
@@ -273,6 +225,7 @@ const discountCost: DiscountCostAnswer = {
     platformShare: 30_000n,
     sellerShare: 20_000n,
     platformShareBp: 6000,
+    gmvShareBp: 900,
     change: { value: 2500, direction: 'up', state: 'ok' },
     previousAmount: 40_000n,
     byKind: [
@@ -281,7 +234,71 @@ const discountCost: DiscountCostAnswer = {
       { kind: 'free-shipping', uses: null, amount: null, platformShare: null, shareBp: null },
     ],
     released: null,
+    returned: { orders: 5, amount: 900n },
+    refundsCounted: true,
   },
+};
+
+const newBuyers: NewBuyersAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  buyers: {
+    newBuyers: 20,
+    previousNewBuyers: 10,
+    change: { value: 10_000, direction: 'up', state: 'ok' },
+    orders: { first: 24, repeat: 30, unknown: 2 },
+    boughtAgain: {
+      withinDays: 30,
+      group: { from: '2026-10-16', to: '2026-10-22' } as never,
+      status: 'available',
+      buyers: 10,
+      boughtAgain: 3,
+      rateBp: 3000,
+    },
+    firstOrderDiscount: { status: 'available', costPerNewBuyer: 450n, orders: 12, shareBp: 6000 },
+  },
+};
+
+const runningDiscounts: RunningDiscountsAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  running: 7,
+  rows: [
+    {
+      discount: {
+        key: '01990000-0000-7000-8000-0000000000d1',
+        source: 'promotion',
+        type: 'CART_DISCOUNT',
+        name: 'Spring',
+        seller: { id: '01990000-0000-7000-8000-00000005e111' as never, storeName: 'Noor' },
+        payer: 'SELLER',
+        endsAt: Temporal.Instant.from('2026-12-01T00:00:00Z'),
+        budget: { period: 'total', amount: 10_000n, spent: 8_500n, percent: 85, level: 'warning' },
+      },
+      figures: {
+        status: 'available',
+        orders: 9,
+        sales: 90_000n,
+        salesIncomplete: false,
+        cost: 9_000n,
+      },
+    },
+    {
+      discount: {
+        key: 'free-shipping',
+        source: 'market-setting',
+        type: 'FREE_SHIPPING',
+        name: null,
+        seller: null,
+        payer: 'PLATFORM',
+        endsAt: null,
+        budget: null,
+      },
+      figures: { status: 'not-enough-data', minimum: 5 },
+    },
+  ],
 };
 
 const abandonedCarts = {
@@ -299,6 +316,54 @@ const abandonedCarts = {
 } as unknown as AbandonedCartsAnswer;
 
 const NO_CHANGE = { value: 0, direction: 'flat', state: 'na' } as const;
+const NET_DELTA = { value: 120, direction: 'up', state: 'ok' } as const;
+const netRevenue = {
+  period: finance.period,
+  currency: 'AUD',
+  generatedAt: NOW,
+  refreshedAt: NOW,
+  readiness: { ready: true, reason: 'ready' },
+  current: {
+    figure: {
+      status: 'complete',
+      total: 142_000n,
+      parts: {
+        commission: 190_000n,
+        deliveryResult: -4_000n,
+        platformDiscounts: 11_000n,
+        cashbackAndCredits: 9_000n,
+        platformRefunds: 1_000n,
+        fees: 21_500n,
+        lostDisputes: 1_500n,
+      },
+      creditsWithoutOrder: 6_000n,
+      gmv: 1_494_736n,
+      takeRateBp: 950,
+    },
+    coverage: {
+      orders: 1512,
+      counted: 1496,
+      leftOut: { waiting: 11, disputed: 2, unknown: 3, notRecorded: 0 },
+    },
+  },
+  previous: {
+    figure: { status: 'withheld', reason: 'too-few-orders', missing: [] },
+    coverage: {
+      orders: 40,
+      counted: 3,
+      leftOut: { waiting: 37, disputed: 0, unknown: 0, notRecorded: 0 },
+    },
+  },
+  deltas: { total: { ...NET_DELTA, state: 'na' }, takeRateBp: NET_DELTA },
+  estimatedDeliveries: 212,
+} as unknown as NetRevenueBreakdownAnswer;
+const commission = {
+  period: finance.period,
+  currency: 'AUD',
+  current: { figure: { status: 'complete', amount: 191_000n }, orders: 1512, known: 1500 },
+  previous: { figure: { status: 'withheld', reason: 'too-few-orders' }, orders: 40, known: 3 },
+  change: { ...NET_DELTA, state: 'na' },
+} as unknown as MarketplaceCommissionAnswer;
 const deliveryCosts = {
   period: finance.period,
   generatedAt: NOW,
@@ -532,9 +597,25 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('delivery-costs');
         return Promise.resolve(ok(deliveryCosts));
       },
+      marketplaceNetRevenueBreakdown: () => {
+        asked.push('net-revenue');
+        return Promise.resolve(ok(netRevenue));
+      },
+      marketplaceCommission: () => {
+        asked.push('commission');
+        return Promise.resolve(ok(commission));
+      },
       marketplaceDiscountCost: () => {
         asked.push('discount-cost');
         return Promise.resolve(ok(discountCost));
+      },
+      marketplaceNewBuyers: () => {
+        asked.push('new-buyers');
+        return Promise.resolve(ok(newBuyers));
+      },
+      marketplaceRunningDiscounts: () => {
+        asked.push('running-discounts');
+        return Promise.resolve(ok(runningDiscounts));
       },
       marketplaceOperations: (_context, input) => {
         asked.push('operations');
@@ -578,7 +659,6 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         return Promise.resolve(ok(paidOrders));
       },
       // Not composed by the dashboard yet (dashboards v2, PR 6 and PR 8).
-      marketplaceNetRevenue: () => Promise.reject(new Error('not used')),
       sellerNetEarnings: () => Promise.reject(new Error('not used')),
     };
   });
@@ -615,7 +695,11 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'shopping-funnel': { at: (a) => a.shoppingFunnel, reads: ['shopping-funnel'] },
       'zero-result-searches': { at: (a) => a.zeroResultSearches, reads: ['zero-result-searches'] },
       'discount-cost': { at: (a) => a.discountCost, reads: ['discount-cost'] },
+      'new-buyers': { at: (a) => a.newBuyers, reads: ['new-buyers'] },
+      'running-discounts': { at: (a) => a.runningDiscounts, reads: ['running-discounts'] },
       'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
+      'net-revenue': { at: (a) => a.netRevenue, reads: ['net-revenue'] },
+      commission: { at: (a) => a.commission, reads: ['commission'] },
       'abandoned-carts': { at: (a) => a.abandonedCarts, reads: ['abandoned-carts'] },
       reviews: { at: (a) => a.reviews, reads: ['reviews'] },
       'top-sellers': { at: (a) => a.topSellers, reads: ['top-sellers'] },
@@ -674,15 +758,20 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       return out.value;
     };
 
-    it('reads every section but the highlights when none is named', async () => {
+    it('reads every section but the highlights and the net revenue when none is named', async () => {
       const answer = await read(EVERY_KEY, null);
-      const usual = NAMES.filter((name) => !HIGHLIGHTS.includes(name));
+      const byName = [...HIGHLIGHTS, 'net-revenue', 'commission'];
+      const usual = NAMES.filter((name) => !byName.includes(name));
       expect([...asked].sort()).toEqual(
         [...new Set(usual.flatMap((n) => SECTIONS[n].reads))].sort(),
       );
       for (const name of usual) expect(SECTIONS[name].at(answer)).toMatchObject({ status: 'ok' });
-      expect(answer.highlights).toBeNull();
-      expect(adminKpisBody({ ...answer, operations: null }).highlights).toBeNull();
+      expect([answer.highlights, answer.netRevenue, answer.commission]).toEqual([null, null, null]);
+      expect(adminKpisBody({ ...answer, operations: null })).toMatchObject({
+        highlights: null,
+        netRevenue: null,
+        commission: null,
+      });
     });
 
     it.each(NAMES)('reads and answers only %s when it is the one asked for', async (name) => {
@@ -860,6 +949,77 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         marketing: { status: 'ok' },
         finance: { status: 'error' },
       });
+    });
+
+    it('maps the net revenue: amounts only of a complete range, and its coverage always', async () => {
+      const body = adminKpisBody(await read(EVERY_KEY, ['net-revenue']));
+      const money = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
+      expect(body.period).toMatchObject({ id: '7d' });
+      expect(body.commission).toBeNull();
+      expect(body.netRevenue).toEqual({
+        status: 'ok',
+        kpis: {
+          readiness: 'ready',
+          current: {
+            status: 'complete',
+            total: money('142000'),
+            parts: {
+              commission: money('190000'),
+              deliveryResult: money('-4000'),
+              platformDiscounts: money('11000'),
+              cashbackAndCredits: money('9000'),
+              platformRefunds: money('1000'),
+              fees: money('21500'),
+              lostDisputes: money('1500'),
+            },
+            creditsWithoutOrder: money('6000'),
+            takeRateBp: 950,
+            coverage: {
+              orders: 1512,
+              counted: 1496,
+              leftOut: { waiting: 11, disputed: 2, unknown: 3, notRecorded: 0 },
+            },
+          },
+          previous: {
+            status: 'withheld',
+            reason: 'too-few-orders',
+            missing: [],
+            coverage: {
+              orders: 40,
+              counted: 3,
+              leftOut: { waiting: 37, disputed: 0, unknown: 0, notRecorded: 0 },
+            },
+          },
+          deltas: { total: { ...NET_DELTA, state: 'na' }, takeRateBp: NET_DELTA },
+          estimatedDeliveries: 212,
+        },
+      });
+    });
+
+    it('answers the commission alone to a viewer with only the money key', async () => {
+      const body = adminKpisBody(await read([MONEY], ['net-revenue', 'commission']));
+      expect(asked).toEqual(['commission']);
+      expect(body.netRevenue).toBeNull();
+      expect(body.commission).toEqual({
+        status: 'ok',
+        kpis: {
+          current: {
+            status: 'complete',
+            amount: { amountMinor: '191000', currency: 'AUD' },
+            orders: 1512,
+            known: 1500,
+          },
+          previous: { status: 'withheld', reason: 'too-few-orders', orders: 40, known: 3 },
+          change: { ...NET_DELTA, state: 'na' },
+        },
+      });
+    });
+
+    it('fails the net revenue alone', async () => {
+      facade.marketplaceNetRevenueBreakdown = () => Promise.reject(new TypeError('boom'));
+      const body = adminKpisBody(await read(EVERY_KEY, ['net-revenue', 'commission']));
+      expect(body.netRevenue).toEqual({ status: 'error' });
+      expect(body.commission?.status).toBe('ok');
     });
 
     it('starts no chargeback count once the time is up', async () => {
@@ -1118,6 +1278,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         platformShare: money('30000'),
         sellerShare: money('20000'),
         platformShareBp: 6000,
+        gmvShareBp: 900,
         change: { value: 2500, direction: 'up', state: 'ok' },
         previousAmount: money('40000'),
         byKind: [
@@ -1139,6 +1300,8 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           { kind: 'free-shipping', uses: null, amount: null, platformShare: null, shareBp: null },
         ],
         released: null,
+        returned: { orders: 5, amount: money('900') },
+        refundsCounted: true,
       },
     });
     const few = {
@@ -1258,6 +1421,53 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const failed = await build([ORDERS]).execute(admin, { period: '7d' });
     expect(failed.ok && failed.value.abandonedCarts).toEqual({ status: 'error' });
     expect(failed.ok && failed.value.shoppingFunnel?.status).toBe('ok');
+  });
+
+  it('maps the new buyers and the running discounts, and leaves them out without either key', async () => {
+    const full = await build([MONEY, PROMO_MANAGE]).execute(admin, { period: '7d' });
+    if (!full.ok) throw new Error('expected an answer');
+    const body = adminKpisBody(full.value);
+    const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
+    expect(body.newBuyers).toEqual({
+      status: 'ok',
+      kpis: {
+        ...newBuyers.buyers,
+        firstOrderDiscount: {
+          status: 'available',
+          costPerNewBuyer: aud('450'),
+          orders: 12,
+          shareBp: 6000,
+        },
+      },
+    });
+    expect(body.runningDiscounts?.kpis).toMatchObject({
+      running: 7,
+      rows: [
+        {
+          name: 'Spring',
+          seller: { storeName: 'Noor' },
+          endsAt: '2026-12-01T00:00:00Z',
+          budget: { amount: aud('10000'), spent: aud('8500'), percent: 85, level: 'warning' },
+          figures: { orders: 9, sales: aud('90000'), cost: aud('9000') },
+        },
+        {
+          key: 'free-shipping',
+          name: null,
+          endsAt: null,
+          budget: null,
+          figures: { status: 'not-enough-data', minimum: 5 },
+        },
+      ],
+    });
+    expect(() => JSON.stringify(body)).not.toThrow();
+    for (const keys of [[MONEY], [PROMO_MANAGE]]) {
+      const none = await build(keys).execute(admin, { period: '7d' });
+      expect(none.ok && [none.value.newBuyers, none.value.runningDiscounts]).toEqual([null, null]);
+    }
+    facade.marketplaceNewBuyers = () => Promise.reject(new TypeError('boom'));
+    const failed = await build([MONEY, PROMO_MANAGE]).execute(admin, { period: '7d' });
+    expect(failed.ok && failed.value.newBuyers).toEqual({ status: 'error' });
+    expect(failed.ok && failed.value.runningDiscounts?.status).toBe('ok');
   });
 
   it('maps the zero-result searches section: queries, not-enough-data, error, and null without the catalogue key', async () => {
@@ -1562,31 +1772,6 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     expect(() => JSON.stringify(body)).not.toThrow();
   });
 
-  it('writes net revenue with its components, a partial total with no amount, and a labelled take rate', async () => {
-    const out = await build([MONEY]).execute(admin, { period: '7d' });
-    if (!out.ok) throw new Error('expected ok');
-    const net = adminKpisBody(out.value).finance?.kpis?.net;
-    expect(net?.readiness).toMatchObject({ ready: true, reason: 'ready' });
-    expect(net?.current?.components.commission).toEqual({
-      status: 'available',
-      amount: { amountMinor: '14816', currency: 'AUD' },
-    });
-    expect(net?.current?.components.fleetFees).toEqual({
-      status: 'not-available',
-      reason: 'not-recorded',
-    });
-    expect(net?.current?.total).toEqual({
-      status: 'partial',
-      missing: ['deliveryMargin', 'platformFundedDiscounts', 'platformFundedCashback', 'fleetFees'],
-    });
-    expect(net?.takeRate.current).toMatchObject({
-      status: 'partial',
-      rateBp: 1320,
-      basis: ['commission'],
-    });
-    expect(net?.takeRate.previous).toEqual({ status: 'no-sales' });
-    expect(net?.previous).toBeNull();
-  });
   it('refuses a seller session and a viewer of another population, and asks nobody', async () => {
     const seller = testCallContext(
       market,

@@ -3,6 +3,7 @@ import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition } from '@mondapac/shared-kernel';
 import { ALLERGEN_CODES } from '@mondapac/shared-kernel';
 import { OBSERVED_REGISTER_OUTCOMES } from '../review-check';
+import { PAUSE_REASONS, STORE_STATUS_KINDS } from '../store-status';
 import { HANDLED_ALLERGENS_MAX } from '../handled-allergens';
 
 // The audited actions of sellers (sellers design 9; platform-audit 3.2), registered at boot with
@@ -84,6 +85,66 @@ export const OrderAlertsChanged = defineAuditAction({
     repeat: auditField.optional(auditField.boolean()),
     phoneNotifications: auditField.optional(auditField.boolean()),
   },
+});
+
+/** At most seven days of the most periods a Market may allow, and the most special days of one. */
+const WEEK_PERIODS_MAX = 84;
+const SPECIAL_ENTRIES_MAX = 256;
+const storeHoursFields = {
+  /** True: the store has no hours of its own and `week` is empty. */
+  followsMarket: auditField.boolean(),
+  /** One number per period: the ISO weekday, then four digits each of start minute and length. */
+  week: auditField.listOf(auditField.integer(), WEEK_PERIODS_MAX),
+  /** Closed special days, as yyyymmdd. */
+  closedDates: auditField.listOf(auditField.integer(), SPECIAL_ENTRIES_MAX),
+  /** One number per period of an open special day: yyyymmdd, start minute, length. */
+  specialPeriods: auditField.listOf(auditField.integer(), SPECIAL_ENTRIES_MAX),
+};
+
+/**
+ * A seller changed the store's opening hours or special days (ADR-0064 decision 9). Public data;
+ * the numbers read as they are written: 105400480 is Monday, minute 540 (09:00), 480 minutes. The
+ * names of special days are free text, so the row only says that one changed.
+ */
+export const StoreHoursChanged = defineAuditAction({
+  action: 'sellers.store-hours.changed',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: storeHoursFields,
+  after: { ...storeHoursFields, labelsChanged: auditField.boolean() },
+});
+
+/**
+ * A member set the store busy, paused it or closed it for days (ADR-0064 decision 9). `replacedId`:
+ * the busy time, pause or closing it took the place of. Dates are yyyymmdd. The closing message is
+ * free text, so the row only says whether there is one; `confirmedOrders` is how many open orders
+ * the member was shown and confirmed.
+ */
+export const StoreStatusSet = defineAuditAction({
+  action: 'sellers.store-status.set',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: { replacedId: auditField.optional(auditField.id()) },
+  after: {
+    periodId: auditField.id(),
+    kind: auditField.enumOf(STORE_STATUS_KINDS),
+    startsAt: auditField.optional(auditField.instant()),
+    until: auditField.optional(auditField.instant()),
+    extraMinutes: auditField.optional(auditField.integer()),
+    reason: auditField.optional(auditField.enumOf(PAUSE_REASONS)),
+    firstDate: auditField.optional(auditField.integer()),
+    lastDate: auditField.optional(auditField.integer()),
+    hasMessage: auditField.optional(auditField.boolean()),
+    confirmedOrders: auditField.optional(auditField.integer()),
+  },
+});
+
+/** A member ended a busy time, a pause or a closing before it passed (ADR-0064 decision 9). */
+export const StoreStatusEnded = defineAuditAction({
+  action: 'sellers.store-status.ended',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: { periodId: auditField.id(), kind: auditField.enumOf(STORE_STATUS_KINDS) },
 });
 
 /**
@@ -470,6 +531,9 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   MinimumOrderChanged,
   HandledAllergensChanged,
   OrderAlertsChanged,
+  StoreHoursChanged,
+  StoreStatusSet,
+  StoreStatusEnded,
   SellerActivityExported,
   StoreProfileSaved,
   StoreImageChanged,

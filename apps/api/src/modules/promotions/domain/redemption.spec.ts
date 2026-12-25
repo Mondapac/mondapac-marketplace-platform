@@ -4,7 +4,9 @@ import {
   budgetMonthOf,
   kindOfKey,
   limitedUnits,
+  limitedUnitsByLine,
   sameDiscounts,
+  sellerSharesOf,
   summaryOf,
   type DiscountSummary,
 } from './redemption';
@@ -31,6 +33,7 @@ const output = (lines: { id: string; promo: string; amount: bigint }[]): Calcula
   })),
   shipping: [],
   applied: [],
+  gifts: [],
   code: 'NONE',
   totals: {
     goodsGross: 0n,
@@ -126,5 +129,101 @@ describe('redemption domain', () => {
     expect(limitedUnits(lines, out, 'f', 10)).toBe(5);
     expect(limitedUnits(lines, out, 'f', 4)).toBe(4);
     expect(limitedUnits(lines, out, 'f', 1)).toBe(1);
+    expect([...limitedUnitsByLine(lines, out, 'f', 4)]).toEqual([
+      ['b', 2],
+      ['a', 2],
+    ]);
+    // A line the limit does not reach is not in it.
+    expect([...limitedUnitsByLine(lines, out, 'f', 2)]).toEqual([['b', 2]]);
+  });
+
+  describe('sellerSharesOf', () => {
+    const part = (promotionId: string, sellerShare: bigint, platformShare: bigint) => ({
+      promotionId,
+      layer: 'ITEM' as const,
+      amount: sellerShare + platformShare,
+      sellerShare,
+      platformShare,
+    });
+    const goods = (lineId: string, ...allocations: ReturnType<typeof part>[]) => ({
+      lineId,
+      gross: 1000n,
+      discount: 0n,
+      net: 1000n,
+      allocations,
+    });
+    const delivery = (shippingId: string, ...allocations: ReturnType<typeof part>[]) => ({
+      shippingId,
+      gross: 1000n,
+      discount: 0n,
+      net: 1000n,
+      reason: 'threshold' as const,
+      allocations,
+    });
+    const applied = (promotionId: string, sellerShare: bigint, platformShare: bigint) =>
+      part(promotionId, sellerShare, platformShare);
+    const sellerOfLine = new Map([
+      ['l1', 'shop-b'],
+      ['l2', 'shop-a'],
+      ['l3', 'shop-b'],
+    ]);
+    const sellerOfShipping = new Map([
+      ['s1', 'shop-a'],
+      ['s2', null],
+    ]);
+
+    it('adds the lines of one seller up, keeps the payers apart and sorts', () => {
+      expect(
+        sellerSharesOf(
+          {
+            lines: [
+              goods('l1', part('promo-2', 0n, 70n), part('promo-1', 30n, 10n)),
+              goods('l2', part('promo-2', 0n, 31n)),
+              goods('l3', part('promo-2', 0n, 29n), part('promo-1', 5n, 1n)),
+            ],
+            shipping: [delivery('s1', part('free-shipping:metro', 0n, 800n))],
+            applied: [
+              applied('promo-1', 35n, 11n),
+              applied('promo-2', 0n, 130n),
+              applied('free-shipping:metro', 0n, 800n),
+            ],
+          },
+          sellerOfLine,
+          sellerOfShipping,
+        ),
+      ).toEqual({
+        unsplit: [],
+        shares: [
+          ['free-shipping:metro', 'shop-a', true, 0n, 800n],
+          ['promo-1', 'shop-b', false, 35n, 11n],
+          ['promo-2', 'shop-a', false, 0n, 31n],
+          ['promo-2', 'shop-b', false, 0n, 99n],
+        ].map(([promotionKey, sellerId, onDelivery, sellerShare, platformShare]) => ({
+          promotionKey,
+          sellerId,
+          onDelivery,
+          amount: (sellerShare as bigint) + (platformShare as bigint),
+          sellerShare,
+          platformShare,
+        })),
+      });
+    });
+
+    it('leaves a discount out whole when a part of it names no seller', () => {
+      const result = sellerSharesOf(
+        {
+          lines: [goods('l1', part('promo-1', 10n, 0n))],
+          shipping: [
+            delivery('s1', part('free-shipping:metro', 0n, 800n)),
+            delivery('s2', part('free-shipping:metro', 0n, 200n)),
+          ],
+          applied: [applied('promo-1', 10n, 0n), applied('free-shipping:metro', 0n, 1000n)],
+        },
+        sellerOfLine,
+        sellerOfShipping,
+      );
+      expect(result.shares.map((share) => share.promotionKey)).toEqual(['promo-1']);
+      expect(result.unsplit).toEqual(['free-shipping:metro']);
+    });
   });
 });

@@ -111,6 +111,14 @@ class DirectoryFacetsBody {
   freeDelivery!: number | null;
   @ApiProperty({ description: 'Stores with something on special or on offer now.' })
   offers!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Stores open at this moment. Null while the Market does not use store hours, or when they ' +
+      "can't be read now: the filter is then not on offer.",
+  })
+  openNow!: number | null;
 }
 
 export class StoreDirectoryPageBody {
@@ -186,6 +194,7 @@ export function storeDirectoryBodyOf(page: DirectoryPage): StoreDirectoryPageBod
       rating: page.facets.rating,
       freeDelivery: page.facets.freeDelivery,
       offers: page.facets.offers,
+      openNow: page.facets.openNow,
     },
   };
 }

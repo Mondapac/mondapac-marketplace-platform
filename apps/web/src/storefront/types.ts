@@ -1,5 +1,7 @@
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
+import type { StoreHoursAnswer } from '../store-hours/store-hours.ts';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
+import type { StoreOffers } from './offers.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
 import type { PictureSet, PictureSource } from './picture-set.ts';
 import type { ModulePicture, WidePicture } from './module-pictures.ts';
@@ -59,6 +61,20 @@ export interface CertificationBadge {
   readonly verifiedWithIssuer?: boolean;
 }
 
+/** The use-by or best-before date on the pack of what a near-expiry sale sells. */
+export interface PackDate {
+  readonly kind: 'USE_BY' | 'BEST_BEFORE';
+  /** The day on the pack, `YYYY-MM-DD`. */
+  readonly date: string;
+}
+
+/** The units of a cart line with a {@link PackDate}, as the server's summary says. */
+export interface LinePackDate extends PackDate {
+  readonly offerId: string;
+  readonly variantId: string;
+  readonly units: number;
+}
+
 export interface ProductCard {
   readonly id: string;
   readonly name: string;
@@ -82,6 +98,8 @@ export interface ProductCard {
    * the cart lists the unit at this price and takes the sale off as a discount.
    */
   readonly cartPrice?: Money;
+  /** The date on the pack, only when `price` is the price of a near-expiry sale. */
+  readonly packDate?: PackDate;
   readonly certifications: readonly CertificationBadge[];
   /** Units left when stock is low; absent when stock is not low. */
   readonly lowStock?: number;
@@ -700,6 +718,8 @@ export interface ProductOffer {
   readonly onSpecial?: boolean;
   /** The price the cart keeps for the unit, only when `price` is a sale price (see ProductCard). */
   readonly cartPrice?: Money;
+  /** The date on the pack, only when `price` is the price of a near-expiry sale. */
+  readonly packDate?: PackDate;
   /** Badges built by certification from evaluateClaim for this offer. */
   readonly certifications: readonly CertificationBadge[];
   readonly lowStock?: number;
@@ -870,6 +890,12 @@ export interface MethodOption {
   readonly price: MethodPrice | null;
 }
 
+/** A stretch of time: ISO instants, the end not included. */
+export interface OpenTime {
+  readonly start: string;
+  readonly end: string;
+}
+
 /** One seller's delivery options for an address. */
 export interface SellerDeliveryOptions {
   /** The seller's IANA zone: same day and the scheduled windows use its clock. */
@@ -886,6 +912,13 @@ export interface SellerDeliveryOptions {
    * time first; null: no limit.
    */
   readonly earliestWindowStart: string | null;
+  /**
+   * The stretches of time a scheduled window must lie whole inside (the store's opening hours,
+   * without its pauses and closed days); null: no limit.
+   */
+  readonly scheduledOpenTimes: readonly OpenTime[] | null;
+  /** ISO instant: from about when a pickup can be collected; null: nothing to say. */
+  readonly collectFrom: string | null;
   /**
    * The Market's methods in the fixed order; a method the Market switched off is absent, and so
    * are instant and same day outside the seller's business hours while acceptance is Manual.
@@ -1094,14 +1127,62 @@ export interface AppliedDiscount {
   readonly percentOff: number;
   /** The server's last answer to the code; absent until it answered (and on sample data). */
   readonly answer?: DiscountCodeAnswer;
+  /** The coupon as it was chosen: its name while the server lists none. Not kept over a reload. */
+  readonly coupon?: CouponTerms;
+}
+
+/** What a coupon of this buyer gives. */
+export interface CouponTerms {
+  /** Sent as the code. Not shown: it may be a reference, which is nothing the buyer knows. */
+  readonly use: string;
+  /** The text of a public code the buyer added to their account; null for the others. */
+  readonly code: string | null;
+  readonly reward:
+    | { readonly kind: 'percent'; readonly percent: number }
+    | { readonly kind: 'fixed'; readonly amount: Money };
+  /** The most a percentage takes off; null for no limit. */
+  readonly cap: Money | null;
+  /** An ISO date-time, written as a day of `timeZone`; null for no end. */
+  readonly endsAt: string | null;
+  readonly timeZone: string;
+  /** Good for some products or shops only. */
+  readonly limitedItems: boolean;
+}
+
+/** A coupon of this buyer against this cart, as the server priced it. */
+export interface CartCoupon extends CouponTerms {
+  readonly outcome:
+    /** What more comes off than with no code. */
+    | { readonly status: 'usable'; readonly saving: Money }
+    | { readonly status: 'refused'; readonly reason: 'minimum-spend'; readonly remaining: Money }
+    | {
+        readonly status: 'refused';
+        readonly reason: 'not-usable' | 'ended' | 'own-limit-reached' | 'no-saving' | 'held';
+      };
 }
 
 /** One discount of an order, for its own line in the summary. */
 export interface DiscountLine {
-  readonly kind: 'code' | 'first-order' | 'offer' | 'delivery';
-  /** The seller whose offer it is; null for a discount of the marketplace. */
+  readonly kind: 'code' | 'first-order' | 'gift' | 'offer' | 'delivery';
+  /** The seller whose offer or gift it is; null for a discount of the marketplace. */
   readonly sellerId: string | null;
   readonly amount: Money;
+}
+
+/** A gift with purchase of a store in the cart, as the server says it stands. */
+export interface CartGift {
+  readonly sellerId: string;
+  readonly productId: string;
+  readonly productName: string;
+  /** Free in this cart, earned but not in the cart, or for a bigger cart. */
+  readonly state: 'given' | 'earned' | 'spend-more';
+  readonly units: number;
+  /** `spend-more` only: what is still to add from this store. */
+  readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** Everything the cart drawer and the cart page need beside the lines themselves. */
@@ -1362,6 +1443,13 @@ export interface SellerShop {
    * read is real: the tab then pages through the cards and shows a failed read inside the tab.
    */
   readonly storeProducts?: StoreProducts;
+  /** The store's live offers; absent when it has none (or the read failed): no Offers tab. */
+  readonly offers?: StoreOffers;
+  /**
+   * When the store is open. Absent while the Market does not use store hours; `failed` when they
+   * could not be read in time: the open page then asks for them itself.
+   */
+  readonly hours?: StoreHoursAnswer | 'failed';
 }
 
 /**
@@ -1614,6 +1702,8 @@ export interface SellerFacets {
   readonly freeDelivery?: number;
   /** Stores with a special price or an offer now. Absent when the read does not count them. */
   readonly offers?: number;
+  /** Stores open now. Absent while the Market does not use store hours: the option stays hidden. */
+  readonly openNow?: number;
   /** Stores the buyer follows. Only in a signed-in buyer's own read: a visitor has no such option. */
   readonly following?: number;
   /** Only when the buyer's location is inside the delivery area. */

@@ -16,6 +16,16 @@ export interface CustomerOrderHistory {
     context: CallContext,
     accountId: Id<'Account'>,
   ): Promise<Known<Temporal.Instant | null>>;
+
+  /**
+   * The same for the customer's orders from each of these sellers (1 to 100): null for a seller they
+   * never ordered from, for a seller's own discounts for new and returning customers.
+   */
+  lastOrdersWith(
+    context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Known<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>>>;
 }
 
 export const CUSTOMER_ORDER_HISTORY = Symbol('PROMOTIONS_CUSTOMER_ORDER_HISTORY');

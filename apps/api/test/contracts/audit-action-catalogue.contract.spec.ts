@@ -183,6 +183,8 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'ordering.refund-limit.set.after.maxAmount',
   'ordering.refund-limit.set.before.maxAmount',
   'ordering.refund.requested.after.amount',
+  // Marketing 3.1b: the part of that amount that goes back as store credit.
+  'ordering.refund.requested.after.credit',
   'ordering.refund.requested.after.tax',
   'pricing.price-hold.approved.after.amount',
   'pricing.price-hold.approved.after.anchorAmount',
@@ -212,6 +214,11 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'marketing.campaign.edited.after.budget',
   'marketing.campaign.edited.before.budget',
   'marketing.campaign.scheduled.after.budget',
+  'promotions.apology-coupon.approved.after.amount',
+  'promotions.apology-coupon.declined.after.amount',
+  'promotions.apology-coupon.given.after.amount',
+  'promotions.apology-coupon.requested.after.amount',
+  'promotions.coupon.granted.after.amount',
   'promotions.first-order-settings.changed.after.amount',
   'promotions.first-order-settings.changed.after.cap',
   'promotions.first-order-settings.changed.after.minSpend',
@@ -227,10 +234,13 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'promotions.promotion.budget-changed.after.budget',
   'promotions.promotion.budget-changed.before.budget',
   'promotions.promotion.created.after.budget',
+  'promotions.promotion.created.after.giftMinSpend',
   'promotions.promotion.created.after.rewardAmount',
   'promotions.promotion.edited.after.budget',
+  'promotions.promotion.edited.after.giftMinSpend',
   'promotions.promotion.edited.after.rewardAmount',
   'promotions.promotion.edited.before.budget',
+  'promotions.promotion.edited.before.giftMinSpend',
   'promotions.promotion.edited.before.rewardAmount',
   'promotions.seller-free-shipping-threshold.changed.after.threshold',
   'promotions.seller-free-shipping-threshold.changed.before.threshold',
@@ -245,6 +255,9 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'wallet.admin-credit.approved.after.amount',
   'wallet.admin-credit.issued.after.amount',
   'wallet.admin-credit.requested.after.amount',
+  // Marketing 3.1a: the credit an order gave back to its customer, and the part that had expired.
+  'wallet.order-credit.returned.after.amount',
+  'wallet.order-credit.returned.after.expired',
 ];
 
 /** Every field of every action, as `<action>.<side>.<field>` with its kind. */
@@ -364,6 +377,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.invitation.reissued',
       'identity.invitation.reverted',
       'identity.invitation.revoked',
+      'identity.role.additions-seeded',
       'identity.role.created',
       'identity.role.creation-reverted',
       'identity.role.deleted',
@@ -389,6 +403,7 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
       'identity.seller-second-factor-reset.confirmed',
       'identity.seller-second-factor-reset.requested',
       'identity.seller-step-up-policy.changed',
+      'identity.team-access.confirmed',
     ]);
   });
 

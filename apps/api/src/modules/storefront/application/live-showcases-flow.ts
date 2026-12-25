@@ -1,5 +1,5 @@
-import { ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { LiveShowcase } from '../contracts/storefront.facade';
 import {
   showcaseTextPrefix,
@@ -7,6 +7,7 @@ import {
   translatedShowcaseTexts,
 } from '../domain/showcase-texts';
 import { MAX_SHOWCASES_PER_PAGE, readConfig, showcaseShowsAt } from '../domain/showcases';
+import { campaignShowings, showcaseRef } from './campaign-display';
 import type { ShowcaseRecord } from './ports/showcase.repository';
 import { MAX_SHOWCASES_LISTED } from './showcase-flow';
 import type { StorefrontDependencies } from './storefront-dependencies';
@@ -14,7 +15,7 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 /**
  * The live showcases among `ids` (at most {@link MAX_SHOWCASES_PER_PAGE}; anything else or a
  * malformed id is simply not found), in the order asked. A draft, paused, archived, scheduled,
- * ended, unknown or other-Market showcase is left out, all alike: the caller cannot tell them
+ * ended, unknown or other-Market showcase, and one whose campaigns do not run now, is left out, all alike: the caller cannot tell them
  * apart (Hassan, design review must 1). One read-only unit; then, with a buyer `language`, one
  * read of the Reviewed translations of their own texts (showcases phase 2).
  */
@@ -71,7 +72,7 @@ async function liveShowcasesRead(
   ];
   if (ids.length === 0) return ok([]);
   const now = deps.clock.now();
-  return deps.unitOfWork.run<readonly LiveShowcase[], never>(
+  const read = await deps.unitOfWork.run<readonly LiveShowcase[], never>(
     context.market,
     async () => {
       const found = await liveOf(
@@ -85,10 +86,28 @@ async function liveShowcasesRead(
     },
     { readOnly: true },
   );
+  if (!read.ok) return read;
+  const campaigns = await campaignShowings(
+    deps,
+    context,
+    read.value.map(({ id }) => showcaseRef(id)),
+    now,
+  );
+  return ok(
+    read.value.flatMap((showcase): LiveShowcase[] => {
+      const { shows, changesAt } = campaigns.of(showcaseRef(showcase.id));
+      if (!shows) return [];
+      const { endsAt } = showcase;
+      const sooner =
+        changesAt !== null && (endsAt === null || Temporal.Instant.compare(changesAt, endsAt) < 0);
+      return [sooner ? { ...showcase, endsAt: changesAt } : showcase];
+    }),
+  );
 }
 
 /**
- * Every showcase of the Market that is live now, oldest first (search's 15-minute health job), at
+ * Every showcase of the Market that is live now by its own dates, one that waits for its campaign
+ * too (its health is known before it shows), oldest first (search's 15-minute health job), at
  * most {@link MAX_SHOWCASES_LISTED}. One read-only unit.
  */
 export async function allLiveShowcases(

@@ -161,6 +161,8 @@ export interface SellerOrder {
   readonly shippingTax: bigint | null;
   readonly shippingTaxInclusive: boolean | null;
   readonly total: bigint;
+  /** Its part of the order's store credit, frozen at placement; absent means none. */
+  readonly credit?: bigint;
   readonly fulfilment: Fulfilment;
   readonly carrier: string | null;
   readonly trackingRef: string | null;
@@ -190,6 +192,14 @@ export interface SellerOrder {
    * payment with `acceptBy` (domain/acceptance.ts `acceptTargetOf`); null whenever `acceptBy` is.
    */
   readonly acceptTargetAt: Temporal.Instant | null;
+  /**
+   * When the platform cancels it for not being ready, fixed at the acceptance from the store's own
+   * hours (ADR-0064 decision 6). Null: not accepted, or accepted while the Market's store hours
+   * switch was off; the deadline is then worked out at each read (`readyDeadlineOf`).
+   */
+  readonly readyDeadlineAt: Temporal.Instant | null;
+  /** The same for a pickup its buyer does not collect, fixed at the ready mark (`collectDeadlineOf`). */
+  readonly collectDeadlineAt: Temporal.Instant | null;
   /** When the seller told the platform the order is ready; null until then. */
   readonly readyAt: Temporal.Instant | null;
   /**
@@ -297,6 +307,11 @@ export interface OrderState {
   readonly cancelReason: CancelReason | null;
   readonly paymentState: PaymentState;
   readonly total: Money;
+  /**
+   * The part of `total` paid with store credit (marketing 3.1), frozen at placement; the card pays the
+   * rest. Read it with {@link creditOf}: absent means none.
+   */
+  readonly credit?: bigint;
   readonly reservationId: string;
   readonly stripeIdempotencyKey: string;
   readonly stripePaymentIntentId: string | null;
@@ -319,6 +334,13 @@ export interface OrderState {
   readonly sellerOrders: readonly SellerOrder[];
   readonly lines: readonly OrderLine[];
 }
+
+/** What the order pays with store credit, in minor units of its currency. */
+export const creditOf = (order: Pick<OrderState, 'credit'>): bigint => order.credit ?? 0n;
+
+/** What the card pays: the total less the store credit. */
+export const cardDueOf = (order: Pick<OrderState, 'credit' | 'total'>): bigint =>
+  order.total.amount - creditOf(order);
 
 /**
  * What a seller order's shipping tax adds to the order tax: the recorded tax, or nothing for a
@@ -503,7 +525,11 @@ export function readyByOf(
  * off), or waiting for its seller until the deadline (null when none could be worked out).
  */
 export type PaidAcceptance =
-  | { readonly kind: 'accepted-at-payment' }
+  | {
+      readonly kind: 'accepted-at-payment';
+      /** The ready deadlines to store (ADR-0064); missing while the store hours switch is off. */
+      readonly readyDeadline?: ReadonlyMap<Id<'SellerOrder'>, Temporal.Instant>;
+    }
   | {
       readonly kind: 'awaiting';
       readonly acceptBy: ReadonlyMap<Id<'SellerOrder'>, Temporal.Instant | null>;
@@ -538,7 +564,13 @@ export function confirmOrder(
     confirmedAt: now,
     sellerOrders: order.sellerOrders.map((seller) =>
       acceptance.kind === 'accepted-at-payment'
-        ? { ...seller, acceptedAt: now, acceptBy: null, acceptTargetAt: null }
+        ? {
+            ...seller,
+            acceptedAt: now,
+            acceptBy: null,
+            acceptTargetAt: null,
+            readyDeadlineAt: acceptance.readyDeadline?.get(seller.id) ?? null,
+          }
         : awaitingSeller(seller, acceptance),
     ),
   };

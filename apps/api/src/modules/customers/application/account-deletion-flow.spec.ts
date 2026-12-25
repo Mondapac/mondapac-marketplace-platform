@@ -204,6 +204,15 @@ class Facades {
       );
     },
   };
+  promotionsOk = true;
+  readonly promotions = {
+    forgetBuyer: (_context: CallContext, accountId: Id<'Account'>) => {
+      this.calls.push(`promotions.forget-buyer:${accountId}`);
+      return Promise.resolve(
+        this.promotionsOk ? ok({ coupons: 1 }) : err({ code: 'access.denied' }),
+      );
+    },
+  };
   readonly engagement = {
     forgetAccount: (_context: CallContext, accountId: Id<'Account'>) => {
       this.calls.push(`engagement.forget:${accountId}`);
@@ -315,6 +324,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       reviews: facades.reviews,
       catalog: facades.catalog,
       memberships: facades.memberships,
+      promotions: facades.promotions,
       stepUp,
     };
   });
@@ -721,6 +731,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
         `reviews.detach:${BUYER}`,
         `catalog.forget-reporter:${BUYER}`,
         `memberships.forget-buyer:${BUYER}`,
+        `promotions.forget-buyer:${BUYER}`,
       ]);
       expect(await addresses.list(market, BUYER)).toEqual([]);
       expect(addresses.locked).toEqual([BUYER]);
@@ -784,7 +795,18 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       facades.membershipsOk = true;
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
-      expect(facades.calls.at(-1)).toBe(`memberships.forget-buyer:${BUYER}`);
+      expect(facades.calls.at(-2)).toBe(`memberships.forget-buyer:${BUYER}`);
+    });
+
+    it("a failed end of the buyer's coupons leaves the request executing", async () => {
+      await due();
+      facades.promotionsOk = false;
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      expect(rowsOf()[0]).toMatchObject({ status: 'executing' });
+      facades.promotionsOk = true;
+      staleClaim();
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+      expect(facades.calls.at(-1)).toBe(`promotions.forget-buyer:${BUYER}`);
     });
 
     it("a failed erasure of the buyer's diet reports leaves the request executing", async () => {
@@ -798,7 +820,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       facades.catalogOk = true;
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
-      expect(facades.calls.at(-2)).toBe(`catalog.forget-reporter:${BUYER}`);
+      expect(facades.calls.at(-3)).toBe(`catalog.forget-reporter:${BUYER}`);
     });
 
     it('a failed lock-out of the sessions leaves the request executing and erases nothing', async () => {

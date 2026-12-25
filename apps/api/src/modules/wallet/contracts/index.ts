@@ -1,7 +1,7 @@
 // Public contracts of the wallet module (ADR-0008): the facade interface, the permission keys and
 // the audit actions and the step-up actions. Other modules may import only what this file exports, through ../index.ts.
 export { WALLET_AUDIT_ACTIONS } from '../domain/audit';
-export { AdminCreditGiven } from '../domain/events';
+export { AdminCreditGiven, WalletBooksMismatched } from '../domain/events';
 export {
   WALLET_STATUS_REASONS,
   WALLET_STATUSES,
@@ -18,9 +18,14 @@ export {
   type ClawBackCreditResult,
   type GrantCreditRequest,
   type GrantCreditResult,
+  type HoldOwnCreditRequest,
   type HoldResult,
   type PlaceHoldRequest,
+  type ReturnCreditRequest,
+  type ReturnCreditResult,
   type SettleHoldRequest,
+  type SettleOwnHoldRequest,
+  type SpendableCredit,
   type WalletBalance,
   type WalletBalanceView,
   type WalletFacade,

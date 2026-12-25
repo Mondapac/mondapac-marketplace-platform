@@ -6,7 +6,31 @@ import type {
   CatalogGroups,
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
+import {
+  COUNTED_APOLOGY_STATUSES,
+  type ApologyRecord,
+} from '../../src/modules/promotions/domain/apology';
+import type {
+  ApologyOrderFacts,
+  ApologyOrders,
+} from '../../src/modules/promotions/application/ports/apology-orders';
+import type {
+  ApologyDecision,
+  ApologyRepository,
+} from '../../src/modules/promotions/application/ports/apology.repository';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
+import type {
+  CouponGrantFilter,
+  CouponGrantWindow,
+  CouponListReader,
+  GeneratedCodes,
+} from '../../src/modules/promotions/application/ports/coupon-list.reader';
+import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
+import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
+import type { SavedCodeRepository } from '../../src/modules/promotions/application/ports/saved-code.repository';
+import type { CodeTryCounters } from '../../src/modules/promotions/contracts/code-tries';
+import type { SavedCode, SavedCodeRecord } from '../../src/modules/promotions/domain/saved-code';
+import type { CouponRecord } from '../../src/modules/promotions/domain/coupon';
 import type { ReviewRejection } from '../../src/modules/promotions/domain/review-rejection';
 import type {
   BatchCodeCount,
@@ -59,6 +83,7 @@ import type {
   OptInRepository,
 } from '../../src/modules/promotions/application/ports/opt-in.repository';
 import type { PriceHistory } from '../../src/modules/promotions/application/ports/price-history';
+import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
 import { LockContendedError } from '../../src/modules/promotions/application/ports/promotion.repository';
@@ -71,7 +96,10 @@ import type {
   StatusCriterion,
   UsageRecord,
 } from '../../src/modules/promotions/application/ports/promotion.repository';
-import type { FirstOrderSettings } from '../../src/modules/promotions/application/ports/promotions-policy';
+import type {
+  FirstOrderSettings,
+  PromotionsPolicy,
+} from '../../src/modules/promotions/application/ports/promotions-policy';
 import type {
   ReviewEntry,
   ReviewSearch,
@@ -99,9 +127,11 @@ import {
 } from '../../src/modules/promotions/application/ports/redemption.repository';
 import type {
   RedemptionRecord,
+  RedemptionSellerShare,
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
 import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
+import { isOpenAt } from '../../src/modules/promotions/domain/promotion-hours';
 import { UNIT_SALE_TYPES } from '../../src/modules/promotions/domain/was-price';
 
 // The promotions tables in memory, with the rules the tables enforce: a Market-unique code, one
@@ -291,6 +321,7 @@ export class MemoryPromotions implements PromotionRepository {
           r.status === 'ACTIVE' &&
           r.startsAt.epochMilliseconds <= now.epochMilliseconds &&
           (r.endsAt === null || r.endsAt.epochMilliseconds > now.epochMilliseconds) &&
+          isOpenAt(r.hours, now) &&
           (r.ownerSellerId === null || scope.sellerIds.includes(r.ownerSellerId)) &&
           (r.productIds.length === 0 || r.productIds.some((p) => scope.productIds.includes(p))),
       ),
@@ -332,7 +363,8 @@ export class MemoryPromotions implements PromotionRepository {
             types.includes(r.type) &&
             r.status === 'ACTIVE' &&
             r.startsAt.epochMilliseconds <= now.epochMilliseconds &&
-            (r.endsAt === null || r.endsAt.epochMilliseconds > now.epochMilliseconds),
+            (r.endsAt === null || r.endsAt.epochMilliseconds > now.epochMilliseconds) &&
+            isOpenAt(r.hours, now),
         )
         .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     );
@@ -662,12 +694,21 @@ export class FakeSellerActivity implements SellerActivity {
   activeSince(_context: CallContext, sellerId: Id<'Seller'>) {
     return Promise.resolve(this.since.get(sellerId) ?? null);
   }
+  /** Null: no approved file. */
+  zone: string | null = null;
+  zoneUnreadable = false;
+  operatingZone() {
+    return Promise.resolve(this.zoneUnreadable ? null : { zone: this.zone });
+  }
 }
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
-  daysSoldAtPrice() {
-    return Promise.resolve(this.days);
+  /** How many asks each call held. */
+  readonly asked: number[] = [];
+  daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
+    this.asked.push(asks.length);
+    return Promise.resolve(asks.map(() => this.days));
   }
 }
 
@@ -705,6 +746,38 @@ export class FakeSellerCommission implements SellerCommission {
     });
   }
 }
+
+/** Names every product but the ones in `unknown`, which have no page. */
+export class FakeProductNames implements ProductNames {
+  readonly unknown = new Set<string>();
+  productNames(_context: CallContext, productIds: readonly Id<'Product'>[]) {
+    return Promise.resolve(
+      new Map(
+        productIds
+          .filter((id) => !this.unknown.has(id))
+          .map((id) => [id, `Product ${id.slice(-4)}`]),
+      ),
+    );
+  }
+}
+
+/** The Market's own settings with gifts with purchase switched on. */
+export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  settings: (market) => {
+    const own = policy.settings(market);
+    return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+  },
+});
+
+/** The Market's own settings with the shop's customer groups and near-expiry sales switched on. */
+export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  settings: (market) => {
+    const own = policy.settings(market);
+    return own === null
+      ? null
+      : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
+  },
+});
 
 /** A seller's catalogue: the products it sells and the sell units it owns. */
 export class FakeSellerCatalogue implements SellerCatalogue {
@@ -744,6 +817,8 @@ export class FakeStepUp implements StepUpProofConsumer {
 /** The generated codes in memory: unique per Market by hash, never deleted. */
 export class MemoryBatchCodes implements BatchCodeRepository {
   readonly rows = new Map<string, BatchCodeRecord & { readonly batchId: Id<'PromotionBatch'> }>();
+  /** The account a single-use code is tied to ({@link MemorySavedCodes}). */
+  readonly tied = new Map<string, string>();
   /** The uses that hold, by order: the code and the account. */
   readonly held = new Map<string, { readonly codeHash: string; readonly accountId: string }>();
   find(_market: MarketContext, codeHash: string) {
@@ -792,6 +867,7 @@ export class MemoryBatchCodes implements BatchCodeRepository {
   take(hash: string, orderId: string, accountId: string): boolean {
     const holds = this.held.get(orderId);
     if (holds !== undefined) return holds.codeHash === hash;
+    if ((this.tied.get(hash) ?? accountId) !== accountId) return false;
     const row = this.rows.get(hash);
     const own = [...this.held.values()].filter(
       (use) => use.codeHash === hash && use.accountId === accountId,
@@ -807,6 +883,344 @@ export class MemoryBatchCodes implements BatchCodeRepository {
     this.held.delete(orderId);
     const row = this.rows.get(use.codeHash)!;
     this.rows.set(use.codeHash, { ...row, uses: row.uses - 1 });
+  }
+}
+
+/** The codes in customers' accounts, on the code rows of a {@link MemoryBatchCodes}. */
+export class MemorySavedCodes implements SavedCodeRepository {
+  readonly rows = new Map<string, SavedCode>();
+  /** The orders whose use is final (the order is paid). */
+  readonly paid = new Set<string>();
+  /** The customer's own live uses of each public code's promotion. */
+  readonly publicUses = new Map<string, number>();
+  constructor(readonly codes = new MemoryBatchCodes()) {}
+  private now(row: SavedCode): SavedCodeRecord {
+    const { codeHash, customerAccountId } = row;
+    if (codeHash === null) {
+      const ownUses = this.publicUses.get(row.promotionId) ?? 0;
+      return { ...row, limits: null, ownUses, ownConfirmedUses: 0 };
+    }
+    const { maxUses, maxUsesPerAccount, uses } = this.codes.rows.get(codeHash)!;
+    const own = [...this.codes.held].filter(
+      ([, use]) => use.codeHash === codeHash && use.accountId === customerAccountId,
+    );
+    return {
+      ...row,
+      limits: { maxUses, maxUsesPerAccount, uses },
+      ownUses: own.length,
+      ownConfirmedUses: own.filter(([orderId]) => this.paid.has(orderId)).length,
+    };
+  }
+  private own(accountId: Id<'Account'>) {
+    return [...this.rows.values()].filter((row) => row.customerAccountId === accountId);
+  }
+  async save(market: MarketContext, saved: SavedCode) {
+    const { codeHash, customerAccountId } = saved;
+    const generated = codeHash === null ? null : this.codes.rows.get(codeHash);
+    if (generated === undefined) return 'taken' as const;
+    if (generated !== null && codeHash !== null) {
+      const holder = this.codes.tied.get(codeHash) ?? customerAccountId;
+      if (generated.uses >= generated.maxUses || holder !== customerAccountId) return 'taken';
+      if (generated.maxUses === 1) this.codes.tied.set(codeHash, customerAccountId);
+    }
+    if ((await this.findOwn(market, customerAccountId, saved)) === null) {
+      this.rows.set(saved.id, saved);
+    }
+    return 'saved';
+  }
+  findOwn(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    { code, codeHash }: Pick<SavedCode, 'code' | 'codeHash'>,
+  ) {
+    const row = this.own(accountId).find((r) => r.code === code && r.codeHash === codeHash);
+    return Promise.resolve(row === undefined ? null : this.now(row));
+  }
+  hashOf(_market: MarketContext, accountId: Id<'Account'>, id: Id<'SavedCode'>) {
+    return Promise.resolve(this.own(accountId).find((row) => row.id === id)?.codeHash ?? null);
+  }
+  holdOf(_market: MarketContext, codeHash: string, accountId: Id<'Account'> | null) {
+    if (accountId !== null && this.own(accountId).some((row) => row.codeHash === codeHash)) {
+      return Promise.resolve('own' as const);
+    }
+    return Promise.resolve(this.codes.tied.has(codeHash) ? ('other' as const) : ('none' as const));
+  }
+  listOf(_market: MarketContext, accountId: Id<'Account'>, limit: number) {
+    const rows = this.own(accountId).sort((a, b) => (a.id < b.id ? 1 : -1));
+    return Promise.resolve(rows.slice(0, limit).map((row) => this.now(row)));
+  }
+  forget(_market: MarketContext, accountId: Id<'Account'>) {
+    const rows = this.own(accountId).filter(
+      ({ codeHash }) => codeHash === null || !this.codes.tied.has(codeHash),
+    );
+    for (const row of rows) this.rows.delete(row.id);
+    return Promise.resolve(rows.length);
+  }
+}
+
+/** The counters of code tries, in memory; `down` makes every read fail. */
+export class FakeCodeTries implements CodeTryCounters {
+  readonly counts = new Map<string, number>();
+  down = false;
+  count(subject: string) {
+    if (this.down) return Promise.reject(new Error('counters unreachable'));
+    const count = (this.counts.get(subject) ?? 0) + 1;
+    this.counts.set(subject, count);
+    return Promise.resolve({ count, retryAfterSeconds: 60 });
+  }
+  giveBack(subject: string) {
+    this.counts.set(subject, (this.counts.get(subject) ?? 0) - 1);
+    return Promise.resolve();
+  }
+}
+
+/** Personal coupons in memory, on the code rows (and so the uses) of a {@link MemoryBatchCodes}. */
+export class MemoryCoupons implements CouponRepository {
+  readonly rows = new Map<string, CouponRecord>();
+  /** The orders whose use is final (the order is paid). */
+  readonly paid = new Set<string>();
+  constructor(readonly codes = new MemoryBatchCodes()) {}
+  private now(row: CouponRecord): CouponRecord {
+    const confirmedUses = [...this.codes.held].filter(
+      ([orderId, use]) => use.codeHash === row.codeHash && this.paid.has(orderId),
+    ).length;
+    return { ...row, uses: this.codes.rows.get(row.codeHash)!.uses, confirmedUses };
+  }
+  private where(match: (row: CouponRecord) => boolean): CouponRecord | null {
+    const row = [...this.rows.values()].find(match);
+    return row === undefined ? null : this.now(row);
+  }
+  find(_market: MarketContext, id: Id<'Coupon'>) {
+    return Promise.resolve(this.where((row) => row.id === id));
+  }
+  findForUpdate(market: MarketContext, id: Id<'Coupon'>) {
+    return this.find(market, id);
+  }
+  findByIssueKey(_market: MarketContext, source: string, issueKey: string) {
+    return Promise.resolve(this.where((row) => row.source === source && row.issueKey === issueKey));
+  }
+  async insert(market: MarketContext, coupon: CouponRecord) {
+    if (await this.findByIssueKey(market, coupon.source, coupon.issueKey)) return 'duplicate';
+    const batchId = coupon.id as string as Id<'PromotionBatch'>;
+    const limits = { maxUses: coupon.maxUses, maxUsesPerAccount: coupon.maxUses };
+    await this.codes.insertMany(
+      market,
+      coupon.promotionId,
+      batchId,
+      [coupon.codeHash],
+      coupon.grantedAt,
+      limits,
+    );
+    this.rows.set(coupon.id, coupon);
+    return 'inserted';
+  }
+  cancel(_market: MarketContext, id: Id<'Coupon'>, by: Id<'Account'>, at: Temporal.Instant) {
+    const row = this.rows.get(id);
+    if (row === undefined || row.cancelledAt !== null) return Promise.resolve(false);
+    this.rows.set(id, { ...row, cancelledAt: at, cancelledByAccountId: by, cancelReason: 'ADMIN' });
+    return Promise.resolve(true);
+  }
+  cancelAllOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    cancelReason: 'ACCOUNT_DELETED',
+    at: Temporal.Instant,
+  ) {
+    const open = [...this.rows.values()].filter(
+      (row) => row.customerAccountId === accountId && row.cancelledAt === null,
+    );
+    for (const row of open) this.rows.set(row.id, { ...row, cancelledAt: at, cancelReason });
+    return Promise.resolve(open.length);
+  }
+  listOf(
+    _market: MarketContext,
+    accountId: Id<'Account'>,
+    limit: number,
+    after: Id<'Coupon'> | null,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((row) => row.customerAccountId === accountId && (after === null || row.id < after))
+        .sort((a, b) => (a.id < b.id ? 1 : -1))
+        .slice(0, limit)
+        .map((row) => this.now(row)),
+    );
+  }
+}
+
+/** The reads of the admin list of coupons over the promotions and coupons in memory. */
+export class MemoryCouponList implements CouponListReader {
+  /** What the platform paid for the coupons, by code hash. */
+  readonly costs = new Map<string, bigint>();
+  /** The windows of personal coupons that were asked for. */
+  readonly windows: CouponGrantWindow[] = [];
+  constructor(
+    private readonly promotions: MemoryPromotions,
+    private readonly coupons: MemoryCoupons,
+  ) {}
+  codePromotions() {
+    return Promise.resolve(
+      [...this.promotions.records.values()]
+        .filter((r) => r.ownerSellerId === null && ['CART_CODE', 'BATCH_CODE'].includes(r.type))
+        .map((record) => ({ record, usage: this.promotions.usage.get(record.id)! })),
+    );
+  }
+  generatedCodes(_market: MarketContext, ids: readonly Id<'Promotion'>[]) {
+    const personal = new Set([...this.coupons.rows.values()].map((row) => row.codeHash));
+    const answer = new Map<Id<'Promotion'>, GeneratedCodes>();
+    for (const id of ids) {
+      const mine = [...this.coupons.codes.rows].filter(
+        ([hash, row]) => row.promotionId === id && !personal.has(hash),
+      );
+      if (mine.length === 0) continue;
+      const allowed = mine.map(([, row]) => row.maxUses);
+      answer.set(id, {
+        codes: mine.length,
+        uses: mine.reduce((sum, [, row]) => sum + row.uses, 0),
+        maxUses: allowed.reduce((sum, one) => sum + one, 0),
+        minUsesPerCode: Math.min(...allowed),
+        maxUsesPerCode: Math.max(...allowed),
+      });
+    }
+    return Promise.resolve(answer);
+  }
+  private matching(filter: CouponGrantFilter, now: Temporal.Instant): CouponRecord[] {
+    const isAt = (end: Temporal.Instant | null) =>
+      end !== null && end.epochMilliseconds <= now.epochMilliseconds;
+    const statusOf = (row: CouponRecord) => {
+      if (row.uses >= row.maxUses) return 'USED_UP';
+      if (row.cancelledAt !== null) return 'CANCELLED';
+      return isAt(row.endsAt) ? 'EXPIRED' : filter.promotionStatus.get(row.promotionId);
+    };
+    return [...this.coupons.rows.values()]
+      .map((row) => ({ ...row, uses: this.coupons.codes.rows.get(row.codeHash)!.uses }))
+      .filter(
+        (row) =>
+          (filter.promotionIds === null || filter.promotionIds.includes(row.promotionId)) &&
+          (filter.couponIds === null || filter.couponIds.includes(row.id)) &&
+          (filter.customerAccountId === null ||
+            filter.customerAccountId === row.customerAccountId) &&
+          (filter.sources.length === 0 || filter.sources.includes(row.source)) &&
+          (filter.testMode === null || filter.testMode === row.testMode) &&
+          (filter.status === null || filter.status === statusOf(row)),
+      );
+  }
+  grants(
+    _market: MarketContext,
+    filter: CouponGrantFilter,
+    window: CouponGrantWindow,
+    now: Temporal.Instant,
+  ) {
+    this.windows.push(window);
+    const sign = window.descending ? -1 : 1;
+    return Promise.resolve(
+      this.matching(filter, now)
+        .sort((a, b) => {
+          const byUses = window.sort === 'USES' ? a.uses - b.uses : 0;
+          return sign * (byUses !== 0 ? byUses : a.id < b.id ? -1 : 1);
+        })
+        .slice(window.offset, window.offset + window.limit),
+    );
+  }
+  countGrants(_market: MarketContext, filter: CouponGrantFilter, now: Temporal.Instant) {
+    return Promise.resolve(this.matching(filter, now).length);
+  }
+  costOf(_market: MarketContext, hashes: readonly string[]) {
+    return Promise.resolve(new Map([...this.costs].filter(([hash]) => hashes.includes(hash))));
+  }
+}
+
+/** Every account is an active customer, unless a test says otherwise. */
+export class FakeCustomerAccounts implements CustomerAccounts {
+  answer: 'active' | 'not-found' | 'unknown' = 'active';
+  /** Who the customer is to the admin who asks; by default somebody else. */
+  own: 'own' | 'other' | 'unknown' = 'other';
+  isActiveCustomer() {
+    return Promise.resolve(this.answer);
+  }
+  isOwnAccount() {
+    return Promise.resolve(this.own);
+  }
+}
+
+/** The apologies in memory; the locks are the database test's. */
+export class MemoryApologies implements ApologyRepository {
+  readonly rows = new Map<string, ApologyRecord>();
+  /** The coupons, to leave out one that was cancelled before its use. */
+  constructor(private readonly coupons: () => MemoryCoupons = () => new MemoryCoupons()) {}
+  private counted(match: (row: ApologyRecord) => boolean): Promise<bigint> {
+    const rows = [...this.rows.values()].filter((row) => {
+      const coupon = row.couponId === null ? undefined : this.coupons().rows.get(row.couponId);
+      const uses = coupon === undefined ? 0 : this.coupons().codes.rows.get(coupon.codeHash)!.uses;
+      const isGivenBack = coupon !== undefined && coupon.cancelledAt !== null && uses === 0;
+      return COUNTED_APOLOGY_STATUSES.includes(row.status) && !isGivenBack && match(row);
+    });
+    return Promise.resolve(rows.reduce((sum, row) => sum + row.amountMinor, 0n));
+  }
+  lockLimits() {
+    return Promise.resolve();
+  }
+  usedOnOrder(_market: MarketContext, orderId: Id<'Order'>) {
+    return this.counted((row) => row.orderId === orderId);
+  }
+  usedInMonth(_market: MarketContext, requestedBy: Id<'Account'>, localMonth: string) {
+    return this.counted((row) => row.requestedBy === requestedBy && row.localMonth === localMonth);
+  }
+  findByIssueKey(_market: MarketContext, issueKey: string) {
+    return Promise.resolve([...this.rows.values()].find((r) => r.issueKey === issueKey) ?? null);
+  }
+  async insert(market: MarketContext, apology: ApologyRecord) {
+    if ((await this.findByIssueKey(market, apology.issueKey)) !== null) return 'duplicate' as const;
+    this.rows.set(apology.id, apology);
+    return 'inserted' as const;
+  }
+  find(_market: MarketContext, id: Id<'CouponApology'>) {
+    return Promise.resolve(this.rows.get(id) ?? null);
+  }
+  findForUpdate(market: MarketContext, id: Id<'CouponApology'>) {
+    return this.find(market, id);
+  }
+  decide(_market: MarketContext, id: Id<'CouponApology'>, decision: ApologyDecision) {
+    this.rows.set(id, { ...this.rows.get(id)!, ...decision });
+    return Promise.resolve();
+  }
+  listPending(_market: MarketContext, limit: number) {
+    const all = [...this.rows.values()]
+      .filter((row) => row.status === 'PENDING')
+      .sort((a, b) => (a.id < b.id ? -1 : 1));
+    return Promise.resolve({ items: all.slice(0, limit), total: all.length });
+  }
+  ofCoupons(_market: MarketContext, couponIds: readonly Id<'Coupon'>[]) {
+    return Promise.resolve(
+      new Map(
+        [...this.rows.values()].flatMap((row) =>
+          row.couponId !== null && couponIds.includes(row.couponId)
+            ? [[row.couponId, row] as const]
+            : [],
+        ),
+      ),
+    );
+  }
+  forgetCustomer(_market: MarketContext, accountId: Id<'Account'>, now: Temporal.Instant) {
+    for (const row of this.rows.values()) {
+      if (row.customerAccountId !== accountId) continue;
+      const closed = row.status === 'PENDING' ? { status: 'CLOSED' as const, decidedAt: now } : {};
+      this.rows.set(row.id, { ...row, ...closed, note: null });
+    }
+    return Promise.resolve();
+  }
+}
+
+/** The orders an apology may be for; `known = false` is a read that failed or was refused. */
+export class FakeApologyOrders implements ApologyOrders {
+  readonly orders = new Map<string, ApologyOrderFacts>();
+  known = true;
+  read(_context: CallContext, orderId: Id<'Order'>) {
+    return Promise.resolve(
+      this.known
+        ? { known: true as const, value: this.orders.get(orderId) ?? null }
+        : { known: false as const },
+    );
   }
 }
 
@@ -958,6 +1372,22 @@ export class MemoryRedemptions implements RedemptionRepository {
       }
     }
     this.rows.push(...records);
+    return Promise.resolve();
+  }
+  /** What each discount took per seller, with its order (written after the redemptions). */
+  readonly sellerShares: (RedemptionSellerShare & { orderId: string; currency: string })[] = [];
+  insertSellerShares(
+    _market: MarketContext,
+    order: { readonly orderId: string; readonly currency: string },
+    shares: readonly RedemptionSellerShare[],
+  ) {
+    for (const share of shares) {
+      const known = this.rows.some(
+        (row) => row.orderId === order.orderId && row.promotionKey === share.promotionKey,
+      );
+      if (!known) throw new Error('foreign key violation: redemption_seller_shares');
+      this.sellerShares.push({ ...share, ...order });
+    }
     return Promise.resolve();
   }
   markReleased(
@@ -1149,6 +1579,28 @@ export class FakeCustomerOrderHistory implements CustomerOrderHistory {
       known: true,
       value: this.lastOrder.get(accountId)!,
     } as Known<Temporal.Instant | null>);
+  }
+  /** Orders per shop, `account:seller`: a customer without a `shopsRead` entry is unknown. */
+  readonly lastOrderAtShop = new Map<string, Temporal.Instant>();
+  readonly shopsRead = new Set<Id<'Account'>>();
+  readonly shopsAsked: (readonly Id<'Seller'>[])[] = [];
+  lastOrdersWith(
+    _context: CallContext,
+    accountId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<Known<ReadonlyMap<Id<'Seller'>, Temporal.Instant | null>>> {
+    this.shopsAsked.push(sellerIds);
+    if (this.throws) return Promise.reject(new Error('orders unreachable'));
+    if (this.broken || !this.shopsRead.has(accountId)) return Promise.resolve({ known: false });
+    return Promise.resolve({
+      known: true,
+      value: new Map(
+        sellerIds.map((sellerId) => [
+          sellerId,
+          this.lastOrderAtShop.get(`${accountId}:${sellerId}`) ?? null,
+        ]),
+      ),
+    });
   }
 }
 
@@ -1761,11 +2213,18 @@ const NO_ACTIVITY = {
 };
 
 export function phase3Fakes() {
+  const coupons = new MemoryCoupons();
   const orderFacts = new FakeOrderFacts();
   const payoutAnchors = new FakePayoutAnchors();
   payoutAnchors.sellerOf = (sellerOrderId) => orderFacts.orders.get(sellerOrderId)?.sellerId;
   return {
     ...NO_ACTIVITY,
+    coupons,
+    customerAccounts: new FakeCustomerAccounts(),
+    savedCodes: new MemorySavedCodes(),
+    codeTries: new FakeCodeTries(),
+    apologies: new MemoryApologies(() => coupons),
+    apologyOrders: new FakeApologyOrders(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

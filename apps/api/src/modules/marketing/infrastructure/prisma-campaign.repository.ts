@@ -7,6 +7,7 @@ import type {
   CampaignRepository,
   CampaignRow,
   CampaignWindow,
+  PlannedTime,
   WatchedCampaign,
 } from '../application/ports/campaign.repository';
 import type { BudgetLevel } from '../domain/budget';
@@ -17,6 +18,7 @@ import type {
   CampaignState,
   CampaignStatus,
 } from '../domain/campaign';
+import { contentKey, type ContentKind, type ContentRef } from '../domain/content';
 import { fromDate, toDate } from './instants';
 
 type Row = Prisma.MarketingCampaignGetPayload<object>;
@@ -53,6 +55,23 @@ const toLink = (row: LinkRow): CampaignLink => ({
   promotionId: row.promotionId as Id<'Promotion'>,
   fromMinor: row.spentFromMinor,
   spentMinor: row.spentMinor,
+});
+
+type ContentRow = Prisma.MarketingCampaignContentGetPayload<object>;
+type ContentId = ContentRef['id'];
+/** A slide is stored by its own id, with its slider beside it. */
+const toContent = (row: ContentRow): ContentRef =>
+  row.sliderId === null
+    ? { kind: row.kind as ContentKind, id: row.contentId as ContentId, slideId: null }
+    : {
+        kind: row.kind as ContentKind,
+        id: row.sliderId as ContentId,
+        slideId: row.contentId as ContentId,
+      };
+const contentColumns = ({ kind, id, slideId }: ContentRef) => ({
+  kind,
+  contentId: slideId ?? id,
+  sliderId: slideId === null ? null : id,
 });
 
 /** The columns a change may write; the spend is the budget check's. */
@@ -115,7 +134,7 @@ function orderOf(window: CampaignWindow): Prisma.MarketingCampaignOrderByWithRel
   return [primary[window.sort], { id: direction }];
 }
 
-/** {@link CampaignRepository} on `marketing.campaigns` and `marketing.campaign_promotions`. */
+/** {@link CampaignRepository} on `marketing.campaigns` and the tables of its links. */
 export class PrismaCampaignRepository implements CampaignRepository {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -146,6 +165,15 @@ export class PrismaCampaignRepository implements CampaignRepository {
       data: editable(campaign),
     });
     return count === 1;
+  }
+
+  async hasOrders(market: MarketContext, id: Id<'Campaign'>): Promise<boolean> {
+    const { marketId } = market;
+    const row = await this.prisma.tx(market).marketingOrderSource.findFirst({
+      where: { marketId, OR: [{ link: { campaignId: id } }, { partner: { campaignId: id } }] },
+      select: { orderId: true },
+    });
+    return row !== null;
   }
 
   async deleteDraft(market: MarketContext, id: Id<'Campaign'>, version: number): Promise<boolean> {
@@ -262,6 +290,67 @@ export class PrismaCampaignRepository implements CampaignRepository {
       skipDuplicates: true,
     });
     return count === change.added.length;
+  }
+
+  async contentOf(market: MarketContext, id: Id<'Campaign'>): Promise<readonly ContentRef[]> {
+    const rows = await this.prisma.tx(market).marketingCampaignContent.findMany({
+      where: { marketId: market.marketId, campaignId: id },
+      orderBy: [{ addedAt: 'asc' }, { kind: 'asc' }, { contentId: 'asc' }],
+    });
+    return rows.map(toContent);
+  }
+
+  async plannedTimesOf(
+    market: MarketContext,
+    refs: readonly ContentRef[],
+  ): Promise<ReadonlyMap<string, readonly PlannedTime[]>> {
+    const rows = await this.prisma.tx(market).marketingCampaignContent.findMany({
+      where: {
+        marketId: market.marketId,
+        contentId: { in: refs.map((ref) => contentColumns(ref).contentId) },
+        campaign: { status: 'PLANNED' },
+      },
+      include: { campaign: { select: { startsAt: true, endsAt: true } } },
+    });
+    const times = new Map<string, PlannedTime[]>();
+    for (const row of rows) {
+      const key = contentKey(toContent(row));
+      const time = { start: fromDate(row.campaign.startsAt), end: fromDate(row.campaign.endsAt) };
+      times.set(key, [...(times.get(key) ?? []), time]);
+    }
+    return times;
+  }
+
+  async changeContent(
+    market: MarketContext,
+    id: Id<'Campaign'>,
+    change: Parameters<CampaignRepository['changeContent']>[2],
+  ): Promise<void> {
+    const content = this.prisma.tx(market).marketingCampaignContent;
+    if (change.removed.length > 0) {
+      await content.deleteMany({
+        where: {
+          marketId: market.marketId,
+          campaignId: id,
+          OR: change.removed.map((ref) => {
+            const { kind, contentId } = contentColumns(ref);
+            return { kind, contentId };
+          }),
+        },
+      });
+    }
+    if (change.added.length > 0) {
+      await content.createMany({
+        data: change.added.map((ref) => ({
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          campaignId: id,
+          ...contentColumns(ref),
+          addedAt: toDate(change.at),
+          addedByAccountId: change.by,
+        })),
+      });
+    }
   }
 
   async watched(

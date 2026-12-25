@@ -20,7 +20,7 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { GenerateCodesDialog } from './generate-codes.tsx';
-import { promotionPath } from './types.ts';
+import { promotionPath, type PromotionDetail } from './types.ts';
 import { usePages } from './use-pages.ts';
 
 /** One read of a tab: loading, failed (with a retry) or its body. */
@@ -42,22 +42,25 @@ function useBody<Body>(path: string, version: number) {
 interface CodeSummary {
   readonly total: number;
   readonly used: number;
+  /** Over all the codes, which may each be good for several orders. */
+  readonly uses: number;
+  readonly maxUses: number;
   readonly maxPerPromotion: number;
   readonly maxPerBatch: number;
 }
 
 /**
- * Single-use codes: how many were made, used and left. The codes themselves are shown only once,
+ * Unique codes: how many were made, used and left. The codes themselves are shown only once,
  * when they are made (`GenerateCodesDialog`).
  */
 export function PromotionCodes({
-  id,
+  promotion,
   version,
   closed,
   csrfToken,
   onMade,
 }: {
-  readonly id: string;
+  readonly promotion: Pick<PromotionDetail, 'id' | 'maxTotalUses' | 'maxUsesPerCustomer'>;
   readonly version: number;
   /** The promotion has ended or was rejected: more codes would be of no use. */
   readonly closed: boolean;
@@ -67,7 +70,10 @@ export function PromotionCodes({
   const t = useTranslations('promotions');
   const tc = useTranslations('promotions.codes');
   const locale = useLocale();
-  const { body, retry } = useBody<CodeSummary>(`${promotionPath(id)}/batch-codes`, version);
+  const { body, retry } = useBody<CodeSummary>(
+    `${promotionPath(promotion.id)}/batch-codes`,
+    version,
+  );
   const [asking, setAsking] = useState(false);
   if (body === 'loading') return <SkeletonRows label={tc('loading')} rows={3} />;
   if (body === 'failed') {
@@ -83,7 +89,7 @@ export function PromotionCodes({
         rows={[
           { label: tc('made'), value: number(body.total) },
           { label: tc('used'), value: number(body.used) },
-          { label: tc('left'), value: number(Math.max(0, body.total - body.used)) },
+          { label: tc('left'), value: number(Math.max(0, body.maxUses - body.uses)) },
           { label: tc('most'), value: number(body.maxPerPromotion) },
         ]}
       />
@@ -98,8 +104,9 @@ export function PromotionCodes({
       )}
       {asking ? (
         <GenerateCodesDialog
-          id={id}
+          promotion={promotion}
           most={most}
+          madeUses={body.maxUses}
           csrfToken={csrfToken}
           onClose={() => setAsking(false)}
           onMade={() => {

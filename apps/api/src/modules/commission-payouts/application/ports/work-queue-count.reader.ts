@@ -42,13 +42,15 @@ export interface CommissionPayoutsWorkQueueCountReader {
    * Seller tasks (critical, live): the disputes on the seller's own orders that need a response
    * (the `needs-response` bucket), found as the admin list and the seller's dispute list find a
    * seller's disputes: through the seller's dispute holds (one per disputed seller order; active
-   * while the case is open). Overdue: the response deadline has passed; `oldestAt` the nearest
-   * deadline (null when no case of the queue has one).
+   * while the case is open). Overdue: the bank's date is before `passedBefore`, the cut-off of
+   * the seller's own deadline (`sellerDeadlinePassedBefore`); `oldestAt` the nearest bank date
+   * (null when no case of the queue has one), which the use case turns into the seller's deadline
+   * and never answers as it is.
    */
   sellerDisputesNeedingReply(
     market: MarketContext,
     sellerId: Id<'Seller'>,
-    now: Temporal.Instant,
+    passedBefore: Temporal.Instant,
   ): Promise<WorkQueueCount>;
 
   /** Seller tasks (today): the seller's own active payout holds. Overdue: placed before the age limit. */

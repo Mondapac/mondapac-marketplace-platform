@@ -26,6 +26,12 @@ export interface OrderingPolicy {
    * `tax.refundCredit.enabled`, off unless set to true (tax step 3).
    */
   refundsEnabled(market: MarketContext): boolean;
+  /**
+   * Paying with store credit (marketing 3.1): null while it is off. It needs `wallet.spendAtCheckout`
+   * and refunds switched on, because a refund must be able to give the credit back.
+   * `minimumCardMinor`: the least the card pays when the credit does not cover the whole order.
+   */
+  storeCredit(market: MarketContext): { readonly minimumCardMinor: bigint } | null;
   /** The Market's currency (ISO 4217): a refund cap is set in it. */
   currency(market: MarketContext): string;
   /**
@@ -41,6 +47,12 @@ export interface OrderingPolicy {
    * Read by the system actor (the confirmation and the jobs).
    */
   acceptanceRules(context: CallContext): Promise<AcceptanceRules | null>;
+  /**
+   * Within how many local days a closed store must open to take a pickup order (ADR-0064 decision
+   * 4), as the admin set it. Null when it cannot be read: checkout then answers unavailable. For a
+   * request of the Market, read only while the stores' own hours are on; no job reads it.
+   */
+  pickupDaysAhead(context: CallContext): Promise<number | null>;
 }
 
 export const ORDERING_POLICY = Symbol('ORDERING_POLICY');

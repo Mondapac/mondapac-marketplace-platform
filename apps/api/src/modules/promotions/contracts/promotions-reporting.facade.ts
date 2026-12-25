@@ -1,8 +1,13 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
-import type { DiscountCostTotals } from '../domain/discount-cost';
+import type {
+  WorkQueueCount,
+  WorkQueueCountQuery,
+} from '../../../platform/work-queue/work-queue-count';
+import type { DiscountCostKind, DiscountCostTotals } from '../domain/discount-cost';
+import type { BudgetLevel } from '../domain/display-status';
 import type { ReportedCreditKind } from '../domain/events';
-import type { Funding } from '../domain/promotion';
+import type { DiscountType, Funding } from '../domain/promotion';
 
 export {
   DISCOUNT_COST_KINDS,
@@ -11,6 +16,7 @@ export {
   type DiscountCostKind,
   type DiscountCostTotals,
 } from '../domain/discount-cost';
+export { BUDGET_WARNING_PERCENT, type BudgetLevel } from '../domain/display-status';
 export { REPORTED_CREDIT_KINDS, type ReportedCreditKind } from '../domain/events';
 
 /** The longest window one discount-cost read covers: 13 months of Market days, with a margin. */
@@ -73,6 +79,102 @@ export interface CreditReportPage {
   readonly next: string | null;
 }
 
+/** What one discount took from one seller of an order, in minor units. */
+export interface DiscountUseSeller {
+  readonly sellerId: Id<'Seller'>;
+  /** The discount is on the delivery price, not on the goods. */
+  readonly onDelivery: boolean;
+  readonly amount: bigint;
+  readonly sellerShare: bigint;
+  readonly platformShare: bigint;
+}
+
+/**
+ * One discount a PAID order took (marketing plan PR 0.8). Ids and money only: no customer and no
+ * code. `released`: the order was cancelled after its payment, which gave the discount back; a
+ * refund never releases it.
+ */
+export interface OrderDiscountUse {
+  readonly orderId: Id<'Order'>;
+  /** The promotion's id, `first-order` or `free-shipping:<zone>`: one use per order and key. */
+  readonly key: string;
+  readonly kind: DiscountCostKind;
+  /** The seller whose own promotion it is; null for a platform or co-funded one and the settings. */
+  readonly ownerSellerId: Id<'Seller'> | null;
+  /** The kind of discount works on the delivery price. */
+  readonly onDelivery: boolean;
+  readonly currency: string;
+  readonly amount: bigint;
+  readonly sellerShare: bigint;
+  readonly platformShare: bigint;
+  /** When the order was paid. It never changes, so the use keeps its Market day. */
+  readonly confirmedAt: Temporal.Instant;
+  readonly released: boolean;
+  /**
+   * What it took from each seller, adding up to the amounts above; null when that was not recorded
+   * (an order placed before promotions kept it), which means not known, never "no seller".
+   */
+  readonly sellers: readonly DiscountUseSeller[] | null;
+}
+
+/** The most orders one page of {@link PromotionsReportingFacade.discountedOrders} holds. */
+export const MAX_DISCOUNTED_ORDERS_PAGE = 100;
+
+export interface DiscountedOrdersPage {
+  readonly orderIds: readonly Id<'Order'>[];
+  /** The order id to pass as `after` for the next page; null on the last page. */
+  readonly next: string | null;
+}
+
+/** The key the Market's first-order discount has in {@link RunningDiscounts}. */
+export const RUNNING_FIRST_ORDER = 'first-order';
+/** The key the Market's free delivery has there: one row for every zone. */
+export const RUNNING_FREE_DELIVERY = 'free-shipping';
+/** The most rows and the most ranked keys one {@link RunningDiscounts} read takes. */
+export const MAX_RUNNING_DISCOUNTS = 50;
+export const MAX_RANKED_DISCOUNTS = 5_000;
+
+/** How far a budget is spent. */
+export interface RunningBudget {
+  /** `month`: the Market's first-order budget is of this calendar month in the Market's zone. */
+  readonly period: 'total' | 'month';
+  readonly amount: bigint;
+  readonly spent: bigint;
+  /** Whole percent, rounded down, at most 100. */
+  readonly percent: number;
+  readonly level: BudgetLevel;
+}
+
+export interface RunningDiscount {
+  /** The promotion's id, {@link RUNNING_FIRST_ORDER} or {@link RUNNING_FREE_DELIVERY}. */
+  readonly key: string;
+  /** `market-setting`: it has no promotion, an admin sets it on Settings > Promotions. */
+  readonly source: 'promotion' | 'market-setting';
+  readonly type: DiscountType | 'FIRST_ORDER';
+  /** The name an admin or the seller gave it; null for a Market setting. */
+  readonly name: string | null;
+  /** The seller whose promotion it is; the store name is null when it cannot be read now. */
+  readonly seller: { readonly id: Id<'Seller'>; readonly storeName: string | null } | null;
+  readonly payer: Funding;
+  readonly endsAt: Temporal.Instant | null;
+  /** Null: no limit. */
+  readonly budget: RunningBudget | null;
+}
+
+/**
+ * The discounts a buyer can get now (marketing plan PR 0.8). Test-mode promotions and wallet
+ * credits (referral, cashback) are not among them; with promotions off in the Market there are none.
+ */
+export interface RunningDiscounts {
+  /** Every running discount, the Market settings included. */
+  readonly running: number;
+  /** Whether the Market's own first-order discount and free delivery are on. */
+  readonly firstOrderOn: boolean;
+  readonly freeDeliveryOn: boolean;
+  /** The first ones by the asked rank; those without a rank follow, newest start first. */
+  readonly items: readonly RunningDiscount[];
+}
+
 /**
  * What `reporting` reads of promotions for the dashboards (dashboards v2, phase 2) and for Net
  * revenue. Each method is one use case with its own rule; the caller's `CallContext` passes through
@@ -123,6 +225,57 @@ export interface PromotionsReportingFacade {
       readonly limit: number;
     },
   ): Promise<Result<CreditReportPage, CreditReportFailure>>;
+
+  /**
+   * The orders with a discount that were paid in the window, or cancelled in it after they were
+   * paid, by order id after `after`, at most `limit` (1 to {@link MAX_DISCOUNTED_ORDERS_PAGE}).
+   * Rule `system`, for reporting's discount uses.
+   */
+  discountedOrders(
+    context: CallContext,
+    request: {
+      readonly window: CreditReportWindow;
+      readonly after: string | null;
+      readonly limit: number;
+    },
+  ): Promise<Result<DiscountedOrdersPage, CreditReportFailure>>;
+
+  /**
+   * Every discount each requested order took (1 to {@link MAX_CREDIT_REPORT_IDS} ids), by order id
+   * and key. An order not paid, without a discount, or of another Market has none. Rule `system`.
+   */
+  discountUsesOfOrders(
+    context: CallContext,
+    request: { readonly orderIds: readonly Id<'Order'>[] },
+  ): Promise<Result<readonly OrderDiscountUse[], CreditReportFailure>>;
+
+  /**
+   * The discounts running now, at most `limit`, those of `rankedKeys` first and in that order (the
+   * caller ranks them by its own sales). Keys as {@link discountCost}, a platform admin.
+   */
+  runningDiscounts(
+    context: CallContext,
+    request: { readonly rankedKeys: readonly string[]; readonly limit: number },
+  ): Promise<Result<RunningDiscounts, DiscountCostFailure>>;
+
+  /**
+   * The seller promotions waiting for a review, for the admin work queue. Key
+   * `promotions.promotion.manage`, platform admins only. None while promotions are off.
+   */
+  reviewsToDecide(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
+
+  /**
+   * The running discounts that used {@link BUDGET_WARNING_PERCENT}% of their budget or more, the
+   * first-order discount against this month's. The same key; nothing here has a deadline or an
+   * entry time.
+   */
+  budgetsNearLimit(
+    context: CallContext,
+    query: WorkQueueCountQuery,
+  ): Promise<Result<WorkQueueCount, AccessDenied>>;
 }
 
 /**

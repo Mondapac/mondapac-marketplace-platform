@@ -43,6 +43,8 @@ export function useSettingField(): SettingField {
 
 export interface SettingRowProps {
   readonly label: string;
+  /** The language of a label that is data (a text the Market wrote) and can differ from the page's. */
+  readonly labelLang?: string | undefined;
   /** Marks the label "(optional)"; the word comes from the caller. */
   readonly optionalLabel?: string;
   /** Help text under the label, on the start side. */
@@ -76,6 +78,7 @@ export interface SettingRowProps {
  */
 export function SettingRow({
   label,
+  labelLang,
   optionalLabel,
   help,
   error,
@@ -118,8 +121,19 @@ export function SettingRow({
   const describedBy = [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ');
   const text = (
     <>
-      {label}
-      {optionalLabel ? <span className="font-normal text-fg-muted"> ({optionalLabel})</span> : null}
+      {labelLang === undefined ? (
+        label
+      ) : (
+        <bdi lang={labelLang} className="wrap-anywhere">
+          {label}
+        </bdi>
+      )}
+      {optionalLabel ? (
+        <>
+          {' '}
+          <span className="font-normal text-fg-muted">({optionalLabel})</span>
+        </>
+      ) : null}
     </>
   );
   return (

@@ -119,6 +119,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     'identity.roles': { table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'identity.role_permissions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Seller panel upgrade 0.3 (R15): keys that wait for a store's confirmation, added or removed by
+    // the seed; and the revisions a store reached, append-only by privilege.
+    'identity.role_access_additions': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'identity.seller_team_access': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'identity.role_assignments': {
       table: ['DELETE', 'INSERT', 'SELECT', 'UPDATE'],
       columnUpdate: [],
@@ -284,13 +288,37 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // only retired; a relaxation proposal only decided; platform subject keys never change.
     'certification.type_revision_texts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.claim_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The requirements of a type revision: insert-only (6.1 triggers).
+    'certification.type_requirements': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_texts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_choices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_requirement_choice_labels': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    // The eligible activities and extra review checks of a type revision: insert-only.
+    'certification.type_eligible_activities': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'certification.type_review_checks': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.issuer_contact_channels': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['retired_at'],
     },
     'certification.relaxation_proposals': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['decided_at', 'decided_by_account_id', 'state', 'version'],
+      columnUpdate: [
+        'decided_at',
+        'decided_by_account_id',
+        'decision_mode',
+        'decision_reason_ciphertext',
+        'state',
+        'version',
+      ],
+    },
+    // The Market's rule "New certificate types need a second admin": written on its first change,
+    // never deleted.
+    'certification.type_approval_rules': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['second_admin_required', 'updated_at', 'updated_by_account_id', 'version'],
     },
     'certification.platform_subjects': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 3 (seller certificate submit): files are written once and deleted with an unsent
@@ -310,6 +338,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: [],
     },
     'certification.seller_submission_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The answers to a type's requirements: replaced on a draft, insert-only on a submission.
+    'certification.seller_certification_draft_answers': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'certification.seller_submission_answers': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'certification.seller_certification_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Migration 4 (admin review): checks, scope readings and issuer confirmations are insert-only
     // (triggers); the two keyed indexes also get DELETE for erasure and for a removed draft file (L4).
@@ -439,6 +473,22 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'version',
         'volume',
       ],
+    },
+    // A store's hours (ADR-0064): its row stays; a save replaces the periods and special days.
+    'sellers.store_hours': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['hours_version', 'updated_at', 'updated_by_account_id', 'version'],
+    },
+    // The status of a store (ADR-0064): history, never deleted; only its end is written later.
+    'sellers.store_status_periods': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['ended_at', 'ended_by_account_id'],
+    },
+    'sellers.store_hours_periods': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_days': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    'sellers.store_special_day_periods': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
     },
     'sellers.seller_admin_settings': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
     'sellers.seller_tax_profiles': { table: ['INSERT', 'SELECT', 'UPDATE'], columnUpdate: [] },
@@ -611,6 +661,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cancel_reason',
         'cancelled_at',
         'confirmed_at',
+        'credit_finish_at',
+        'credit_finish_attempts',
         'next_accept_by',
         'oldest_pickup_ready_at',
         'payment_state',
@@ -626,7 +678,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // are written once, by the unit that confirms the payment. An admin's cancellation stamps
     // cancelled_at, and the worker stock_released_at once inventory released the lines (BUG-017).
     // A seller's rejection or a buyer's cancel stamps it too, with cancel_kind and reject_reason
-    // (seller accept flow, phase 1). The late-acceptance target is written at payment (phase 2).
+    // (seller accept flow, phase 1). The late-acceptance target is written at payment (phase 2). The
+    // ready and collect deadlines are written with the acceptance and the ready mark (ADR-0064).
     'ordering.seller_orders': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -640,6 +693,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cancel_kind',
         'cancelled_at',
         'carrier',
+        'collect_deadline_at',
         'courier_booked_at',
         'delivered_at',
         'delivery_attention',
@@ -650,7 +704,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'ledger_state',
         'paid_at',
         'ready_at',
+        'ready_deadline_at',
         'refunded_amount',
+        'refunded_credit_amount',
         'refunded_in_full',
         'reject_reason',
         'shipped_at',
@@ -751,6 +807,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'wallet.journals': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.hold_lots': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing 3.1a: what a return gave back of a captured hold, lot by lot: insert-only too.
+    'wallet.hold_returns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'wallet.accounts': { table: ['INSERT', 'SELECT'], columnUpdate: ['status'] },
     'wallet.lots': { table: ['INSERT', 'SELECT'], columnUpdate: ['remaining_minor'] },
     'wallet.holds': { table: ['INSERT', 'SELECT'], columnUpdate: ['resolved_at', 'status'] },
@@ -1022,7 +1080,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'flash_time_zone',
         'flash_unit_limit',
         'get_qty',
+        'gift_product_id',
         'group_qty',
+        'hours_from_minute',
+        'hours_time_zone',
+        'hours_until_minute',
+        'hours_weekdays',
         'max_per_order_minor',
         'max_repeats_per_order',
         'max_total_uses',
@@ -1073,11 +1136,36 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'released_at', 'status'],
     },
+    // A code in a customer's account never changes and leaves with the account (a tied one stays: trigger).
+    'promotions.promotion_saved_codes': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing phase 1: a personal coupon is inserted and then only cancelled, once.
+    'promotions.promotion_coupon_grants': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by_account_id'],
+    },
+    // Marketing phase 1: an apology is inserted, decided once, and loses its note with the account.
+    'promotions.promotion_apologies': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'coupon_id',
+        'decided_at',
+        'decided_by_account_id',
+        'decline_reason',
+        'note',
+        'status',
+      ],
+    },
+    'promotions.promotion_apology_locks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['locked_at'],
+    },
     // Package T2: a redemption is inserted and then only changes state; it is never deleted.
     'promotions.redemptions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['confirmed_at', 'release_reason', 'released_at', 'status'],
     },
+    // Marketing PR 0.8: what a discount took from each seller's part of the order, insert-only.
+    'promotions.redemption_seller_shares': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Phase 3: a referral code is insert-only; a referral and a credit change state only and are
     // never deleted; the inbox of the delivery-credit handlers is appended to.
     'promotions.referral_codes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
@@ -1252,6 +1340,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Dashboards v2, phase 2: a Market day's abandoned carts are written once by the nightly
     // snapshot and never changed.
     'reporting.daily_abandoned_carts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 0.8: what a discount took off a seller order is written once; only what a
+    // cancellation or a refund gave back later changes.
+    'reporting.discount_uses': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_at', 'released', 'returned_platform_share', 'returned_seller_share'],
+    },
     // The backfill's cursor: its Market, kind, window end and start time stay.
     'reporting.backfill_progress': {
       table: ['INSERT', 'SELECT'],
@@ -1850,10 +1944,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'zones',
       ],
     },
+    'marketing.campaign_contents': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.campaign_promotions': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['spent_from_minor', 'spent_minor'],
     },
+    // Marketing plan PR 4.3: a link's address and a partner's promotion never change, opens are only
+    // added to, and where an order came from is written once.
+    'marketing.campaign_links': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['active', 'label', 'path', 'updated_at', 'version'],
+    },
+    'marketing.campaign_link_days': { table: ['INSERT', 'SELECT'], columnUpdate: ['opens'] },
+    'marketing.campaign_partners': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['name', 'updated_at', 'version'],
+    },
+    'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
       table: ['INSERT', 'SELECT'],
@@ -2171,6 +2278,9 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'attempts',
+        'card_settled_at',
+        'credit_alerted_at',
+        'credit_retry_at',
         'ledger_attempts',
         'ledger_recorded_at',
         'settled_at',

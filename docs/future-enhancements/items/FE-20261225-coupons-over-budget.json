@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-coupons-over-budget",
+  "area": "admin",
+  "title": "Warn when the coupons given out are worth more than the promotion's budget",
+  "desc": "A personal coupon is paid from its promotion's budget when it is used, not when it is given. An admin can give more coupons than the budget can pay; the last customers then find their coupon ended. Show the worth of the open coupons beside the budget left, and ask before giving one that no longer fits.",
+  "src": "Marketing PR 1.2, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "Before coupons are given to many customers at once (packs, points, segments)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

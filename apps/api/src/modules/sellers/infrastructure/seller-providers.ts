@@ -134,6 +134,20 @@ import {
   PLATFORM_ORDER_ALERTS,
   type PlatformOrderAlertsSource,
 } from '../application/ports/platform-order-alerts';
+import { MARKET_HOURS_SOURCE, type MarketHoursSource } from '../application/ports/market-hours';
+import {
+  STORE_HOURS_LIMITS_POLICY,
+  type StoreHoursLimitsPolicy,
+} from '../application/ports/store-hours-limits-policy';
+import {
+  STORE_HOURS_REPOSITORY,
+  type StoreHoursRepository,
+} from '../application/ports/store-hours.repository';
+import { SettingsStoreHoursLimits } from './settings-store-hours-limits';
+import { PrismaStoreHoursRepository } from './prisma-store-hours.repository';
+import { STORE_OPEN_ORDERS } from '../application/ports/store-open-orders';
+import { LateBoundStoreOpenOrders } from './late-bound-store-open-orders';
+import { SettingsMarketHours } from './settings-market-hours';
 import { PrismaOrderAlertsRepository } from './prisma-order-alerts.repository';
 import { SettingsPlatformOrderAlerts } from './settings-platform-order-alerts';
 import { PrismaCategoryProposalsSettingRepository } from './prisma-category-proposals-setting.repository';
@@ -646,6 +660,25 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): OrderAlertsRepository =>
       new PrismaOrderAlertsRepository(prisma),
+  },
+  {
+    provide: STORE_HOURS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): StoreHoursRepository =>
+      new PrismaStoreHoursRepository(prisma),
+  },
+  {
+    provide: STORE_HOURS_LIMITS_POLICY,
+    inject: [MarketRegistry, SETTINGS_FACADE],
+    useFactory: (markets: MarketRegistry, settings: SettingsFacade): StoreHoursLimitsPolicy =>
+      new SettingsStoreHoursLimits(markets, settings),
+  },
+  { provide: STORE_OPEN_ORDERS, useFactory: () => new LateBoundStoreOpenOrders() },
+  {
+    // The Market's business hours and acceptance minutes of the admin Settings (ADR-0064).
+    provide: MARKET_HOURS_SOURCE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): MarketHoursSource => new SettingsMarketHours(settings),
   },
   {
     // The Market's Order alerts of the admin Settings (panel sound phase 1).

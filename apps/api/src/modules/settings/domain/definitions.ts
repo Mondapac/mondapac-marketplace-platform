@@ -166,6 +166,57 @@ export const ORDER_READY_GRACE_HOURS_CODE = 'order-ready-grace-hours';
  */
 export const ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE = 'order-acceptance-reminder-minutes';
 
+/**
+ * Whether checkout and the order deadlines follow each store's own opening hours and status
+ * (ADR-0064 decision 10). Off means exactly the Market's business hours, as before. Switched on
+ * only once every API and worker node runs the version that stores the deadlines (seller panel
+ * upgrade PR 1.3): nothing here can see that, so the panel asks the admin to confirm it.
+ */
+export const ORDER_ACCEPTANCE_STORE_HOURS_CODE = 'order-acceptance-store-hours';
+export const ORDER_ACCEPTANCE_STORE_HOURS_VALUES = ['off', 'on'] as const;
+/**
+ * The limits of what a store sets as its hours and status (ADR-0064 decision 10). A Market without
+ * a row uses its own Market config value (`sellers.storeHours`); the bounds are the config's.
+ * A lower limit holds for the next save: what a store has set already stays as it is.
+ */
+/** The longest busy time or pause, in hours. */
+export const STORE_HOURS_PAUSE_MAX_HOURS_CODE = 'store-hours-pause-max-hours';
+/** The extra preparation minutes a busy store chooses from: ascending, comma-separated. */
+export const STORE_HOURS_BUSY_STEPS_CODE = 'store-hours-busy-steps';
+export const STORE_HOURS_BUSY_STEPS_MAX = 6;
+const STORE_HOURS_BUSY_STEP_BOUNDS = { min: 5, max: 240 } as const;
+/** The longest closing in days, closed special days included. */
+export const STORE_HOURS_CLOSED_DAYS_MAX_CODE = 'store-hours-closed-days-max';
+/** Within how many days a closed store must open to take a Pickup order. */
+export const STORE_HOURS_PICKUP_DAYS_AHEAD_CODE = 'store-hours-pickup-days-ahead';
+/** The open periods of one day, and the special days a store may have ahead. */
+export const STORE_HOURS_PERIODS_PER_DAY_CODE = 'store-hours-periods-per-day';
+export const STORE_HOURS_SPECIAL_DAYS_CODE = 'store-hours-special-days';
+/** The audit row of a store's save lists every special period and holds at most this many. */
+export const STORE_HOURS_SPECIAL_PERIODS_MAX = 256;
+export const STORE_HOURS_LIMIT_CODES: readonly string[] = Object.freeze([
+  STORE_HOURS_PAUSE_MAX_HOURS_CODE,
+  STORE_HOURS_BUSY_STEPS_CODE,
+  STORE_HOURS_CLOSED_DAYS_MAX_CODE,
+  STORE_HOURS_PICKUP_DAYS_AHEAD_CODE,
+  STORE_HOURS_PERIODS_PER_DAY_CODE,
+  STORE_HOURS_SPECIAL_DAYS_CODE,
+]);
+/** Up to {@link STORE_HOURS_BUSY_STEPS_MAX} decimal numbers, comma-separated. */
+const BUSY_STEPS_VALUE = /^[1-9][0-9]{0,2}(,[1-9][0-9]{0,2}){0,5}$/;
+/** The minutes of a stored busy steps value. */
+export const busyStepsOf = (value: string): number[] => value.split(',').map(Number);
+const busyStepsRise = (value: string): boolean =>
+  busyStepsOf(value).every(
+    (step, i, steps) =>
+      step >= STORE_HOURS_BUSY_STEP_BOUNDS.min &&
+      step <= STORE_HOURS_BUSY_STEP_BOUNDS.max &&
+      (i === 0 || step > steps[i - 1]!),
+  );
+/** Whether a store could then save more special periods than its audit row holds. */
+export const tooManySpecialPeriods = (periodsPerDay: number, specialDays: number): boolean =>
+  periodsPerDay * specialDays > STORE_HOURS_SPECIAL_PERIODS_MAX;
+
 /** Ascending distinct ISO weekdays, such as `1,2,3,4,5,6`. */
 const BUSINESS_DAYS_VALUE = /^(?=[1-7](,[1-7])*$)(?!.*(\d).*\2)1?,?2?,?3?,?4?,?5?,?6?,?7?$/;
 /** A local time of day, `00:00` to `23:59`. */
@@ -183,6 +234,8 @@ export const ORDER_ACCEPTANCE_CODES: readonly string[] = Object.freeze([
   ORDER_ACCEPTANCE_CLOSES_CODE,
   ORDER_READY_GRACE_HOURS_CODE,
   ORDER_ACCEPTANCE_REMINDER_MINUTES_CODE,
+  ORDER_ACCEPTANCE_STORE_HOURS_CODE,
+  ...STORE_HOURS_LIMIT_CODES,
 ]);
 
 /**
@@ -1268,6 +1321,8 @@ export const ADMIN_ALERT_KINDS = [
   'language-turned-off',
   'page-schedule-alert',
   'push-delivery-failing',
+  'wallet-books-mismatch',
+  'order-credit-stuck',
   'system-request-overdue',
   'offer-queue-backlog',
   'price-hold-opened',
@@ -1298,7 +1353,7 @@ export const ADMIN_ALERTS_CODES: readonly string[] = Object.freeze([
 ]);
 
 /** Urgent at launch: something stopped or passed a limit and waits for an admin. */
-const URGENT_AT_LAUNCH = ADMIN_ALERT_KINDS.slice(0, 7).join(',');
+const URGENT_AT_LAUNCH = ADMIN_ALERT_KINDS.slice(0, 9).join(',');
 
 const ADMIN_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
   {
@@ -2219,6 +2274,65 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: '10',
     // Never acted on: ordering reads these strictly.
     safeValue: '10',
+  },
+  {
+    code: ORDER_ACCEPTANCE_STORE_HOURS_CODE,
+    label: "Follow each store's opening hours",
+    values: ORDER_ACCEPTANCE_STORE_HOURS_VALUES,
+    defaultValue: 'off',
+    // Never acted on: ordering reads this strictly, like the settings above.
+    safeValue: 'off',
+  },
+  // The defaults below stand only in a Market whose config has no `sellers.storeHours`; the safe
+  // values are never acted on (the limits are read strictly).
+  {
+    code: STORE_HOURS_PAUSE_MAX_HOURS_CODE,
+    label: 'Longest busy time or pause of a store (hours)',
+    values: [],
+    integer: { min: 1, max: 168 },
+    defaultValue: '72',
+    safeValue: '72',
+  },
+  {
+    code: STORE_HOURS_BUSY_STEPS_CODE,
+    label: 'Extra preparation minutes a busy store chooses from',
+    values: [],
+    pattern: BUSY_STEPS_VALUE,
+    valid: busyStepsRise,
+    defaultValue: '15,30,45',
+    safeValue: '15,30,45',
+  },
+  {
+    code: STORE_HOURS_CLOSED_DAYS_MAX_CODE,
+    label: 'Longest closing of a store (days)',
+    values: [],
+    integer: { min: 1, max: 46 },
+    defaultValue: '30',
+    safeValue: '30',
+  },
+  {
+    code: STORE_HOURS_PICKUP_DAYS_AHEAD_CODE,
+    label: 'Days ahead a closed store takes a Pickup order',
+    values: [],
+    integer: { min: 7, max: 30 },
+    defaultValue: '7',
+    safeValue: '7',
+  },
+  {
+    code: STORE_HOURS_PERIODS_PER_DAY_CODE,
+    label: 'Open periods a store may have in one day',
+    values: [],
+    integer: { min: 1, max: 12 },
+    defaultValue: '4',
+    safeValue: '4',
+  },
+  {
+    code: STORE_HOURS_SPECIAL_DAYS_CODE,
+    label: 'Special days a store may have ahead',
+    values: [],
+    integer: { min: 1, max: 100 },
+    defaultValue: '60',
+    safeValue: '60',
   },
   {
     code: MONTHLY_REVENUE_TARGET_CODE,

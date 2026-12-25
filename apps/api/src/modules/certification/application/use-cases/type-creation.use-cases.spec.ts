@@ -9,10 +9,12 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeCatalogReferences } from '../../../../../test/support/certification-claim-policy-fakes';
 import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -111,8 +113,10 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
     const cipher = new FakeRegistryCipher();
     const audit = new RecordingAudit();
     const outbox = new MemoryOutbox();
+    const catalog = new FakeCatalogReferences();
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
+      stepUp: new SubjectStepUp(),
       registry,
       cipher,
       audit,
@@ -122,6 +126,7 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
       review: new RecordingReview(),
       supportedLocales: (m) => markets.get(m.marketId).supportedLocales,
       badgeArtworkKeys: loadBadgeArtworkKeys(),
+      catalog,
     };
     // A type the Market already has, and a seed code that has no type yet.
     registry.addType(
@@ -192,6 +197,8 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
       proposalId: created.proposalId,
       revisionId: created.revisionId,
       revisionNo: 1,
+      textRequirementsAdded: 0,
+      fileRequirementsAdded: 0,
       reasonGiven: true,
     });
     // No relaxation-proposed.v1: its subject enum does not name a type creation.
@@ -446,6 +453,7 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
       verificationModes: ['THIRD_PARTY_DOCUMENT', 'SELF_DECLARATION'],
       defaultBases: ['SELLER_REQUIRED', 'NOT_APPLICABLE'],
       badgeArtworkKeys: [...loadBadgeArtworkKeys()],
+      requirementKinds: ['confirmation', 'short-text', 'date', 'choice', 'file'],
       limits: {
         codeMinLength: 2,
         codeMaxLength: 32,
@@ -454,6 +462,20 @@ describe.each(['AU', 'ZZ'] as const)('a new certification type in market %s', (c
         claimTermsPerLocale: 200,
         claimTermMaxLength: 100,
         reasonMaxLength: 500,
+        sellerGuideMaxLength: 1000,
+        requirements: 12,
+        requirementTitleMaxLength: 120,
+        requirementHelpMaxLength: 300,
+        requirementChoicesMin: 2,
+        requirementChoicesMax: 10,
+        requirementChoiceLabelMaxLength: 80,
+        eligibleActivities: 100,
+        validityMonthsMax: 120,
+        minDaysLeftMax: 365,
+        reminderDays: 6,
+        reminderDaysMax: 366,
+        reviewChecks: 6,
+        reviewCheckMaxLength: 200,
       },
     });
   });

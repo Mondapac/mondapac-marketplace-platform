@@ -108,8 +108,8 @@ held holds at commit. The admin status change sets a 3 s lock timeout and answer
 (settings S4; 0 for no row, +1 per real change, under the row lock): `PUT` sends `expectedVersion`
 and a stale one answers `wallet.settings-conflict` (409). The check runs in the use case's unit before
 the two-step proof is consumed, so a stale save keeps the admin's proof; the route guard only reads
-the proof. Still open: schedule `reconcile()`
-nightly with alerting before the facade gets a caller, after its rewrite (see "Database design").
+the proof. The nightly check of the books
+runs since marketing 3.1a2 (see "Daily reconcile").
 
 Idempotency keys starting with `sys:` are the worker's; a facade caller may not send them. A
 unique violation on `(market_id, idempotency_key)` between two parallel requests is answered
@@ -120,9 +120,7 @@ Idempotent replay: a retried request with a known key returns its first answer e
 status changed since. `grantCredit`, `placeHold`, `captureHold` and `releaseHold` look the journal
 up (under the balance lock) before the switch gate; only new work meets the gate.
 
-Reconciliation: `WalletRepository.reconcile(market)` is read-only and returns the mismatches
-(postings = available = lots per wallet, held holds = held, every journal sums to zero, the
-`holds` account = all held holds). No endpoint yet; it is the base of the nightly reconciliation.
+Reconciliation: see "Daily reconcile".
 
 ## Database design (review of PR #490, 2026-10-25)
 
@@ -209,11 +207,8 @@ application role: COMMIT 8 to 11 ms warm (247 ms cold) on the AU wallet, and 210
 HV wallet. The books cost grows linearly with a wallet's history, about 45 ms per check per
 100,000 journals.
 
-Required before the nightly reconciliation job (S6): rewrite `reconcile()` as one set-based SQL
-statement per Market (one snapshot, CTEs), with a `LIMIT` on the mismatches returned and the
-unbalanced-journal check run in `created_at` chunks; run it on the worker with a
-`statement_timeout`. Today it runs six statements with separate snapshots (false drift under
-load) and loads every account and journal into Node.
+The nightly reconciliation job (S6) was rewritten to these conditions in marketing 3.1a2: see
+"Daily reconcile".
 
 Growth: `journals` and `postings` are append-only. No partitioning at launch; the composite keys
 `(market_id, id)` make time-partitioning of `journals` awkward, so the likely path is archiving
@@ -404,3 +399,159 @@ docs/modules/lists/notes.md.
   money to spend, up to the caller's limit, with `more`) answer an admin with `wallet.credit.view`.
   Both answer `wallet.disabled` while the Market's wallet is off. A customer without a wallet account
   has 0. Only the balance leaves the module, never an entry.
+
+## Return of credit an order spent (marketing 3.1a, 25 Dec 2026)
+
+`WALLET_FACADE.returnCredit` (use case `wallet.return-credit`, rule `system`) gives back credit an
+order spent, for a refund (`order-refund`) or a cancel (`order-cancelled`). Nobody calls it yet:
+ordering does from 3.1b. No admin or buyer call exists.
+
+- It names the order, not an amount of trust: the wallet finds the captured hold of that order and
+  customer, and never gives back more in all than the hold took. A hold that is held or released
+  answers `wallet.hold-not-captured`, too much answers `wallet.return-exceeds`.
+- **The same lots, no new lot.** The credit goes back in the reverse of the spending order (the
+  longest lasting first), so a lot keeps its source, its end date and its funding. A promotion's
+  credit cannot become refund credit or live longer by being spent and refunded.
+- A part whose lot has expired meanwhile goes to `breakage_income`, as if the sweep had taken it.
+  The answer says how much (`expired`); the caller decides what the buyer is told.
+- `wallet.hold_returns` (insert-only) says what each `return` journal gave back, lot by lot. The
+  journal's legs: order clearing out, customer wallet and breakage income in.
+- Owed whatever the state: allowed while the Market's wallet is active, paused or frozen (it cannot be
+  off once it has journals), on a
+  frozen customer wallet and over the balance cap. Only a closed customer wallet refuses
+  (`wallet.account-not-active`); the caller must handle it.
+- The idempotency key replays the first answer. Every new return is audited as
+  `wallet.order-credit.returned` (system).
+- The database checks it by itself: a return row only inside the unit of its return journal, on a
+  captured hold; `expired` must agree with the database clock (a difference at the very end of a
+  lot refuses the unit, and the caller tries again); at commit the legs equal the rows and no lot
+  gets back more than the hold took from it.
+- Migration `20261225161000_wallet_credit_return`; `down.sql` refuses while return journals exist.
+- Known gap: cashback that was spent before its order is refunded cannot be clawed back
+  (FE-20261225-wallet-spent-cashback-refund). Credit of a promotion spent in the shop that is
+  linked to it: FE-20261225-wallet-promo-credit-linked-shop.
+
+## Daily reconcile (marketing 3.1a2, 25 Dec 2026)
+
+Worker job `wallet.reconcile` (daily, use case `ReconcileWallet`, rule `system`) checks each hosted
+Market's books against themselves. It changes no money and repairs nothing; it runs in every state.
+
+- `wallet.balance-mismatches`: one statement, so one snapshot. Per wallet, postings = available =
+  remaining of its lots, and held holds = held; the `holds` account = all held holds.
+- `wallet.unbalanced-journals`: every journal, 10,000 at a time in id order, whose legs do not sum
+  to zero or that has none. By id, not by `created_at`: the unique index on Market and id serves it, no
+  index holds `created_at` alone. Journals are insert-only, so the pages need no shared snapshot; one
+  committed late with an id already passed is read by the next run. When a page cannot be read, what
+  was found before it is still reported and the run then fails (`job.failed`). At most 5 million journals a run, then `wallet.reconcile.incomplete`.
+- Both are named statements (`platform/persistence/named-statements.ts`): the raw read port allows no
+  `SUM`. They run in a read-write unit that writes nothing, under the login role's
+  `statement_timeout` (30 s, checked at start-up).
+- Measured on 100,000 wallets, 1 million journals and 2 million postings: 2.3 s and 48 ms a page.
+- A mismatch: one error line each (`wallet.reconcile.mismatch`: the check and the account or journal
+  id), at most 100, and one event `wallet.books-mismatched.v1` with the count only. Notifications makes
+  it one admin notice a run (`admin.wallet-books-mismatch`, urgent at launch), for admins with
+  `wallet.settings.view`. It comes again with every run until the books agree. A
+  Market that saved its list of urgent alerts before this kind existed gets it as a normal notice
+  until an admin adds it in Settings.
+- "Daily" is every 24 hours, not a fixed hour: the first run falls at a random point of the 24 hours
+  after a worker starts, and a restart or a second worker can add a run (and a notice).
+- What to do: read the error lines, find the journals of that account, and pause the wallet if new
+  mismatches appear. Never edit a balance by hand.
+
+## Store credit in ordering: refunds (marketing 3.1b, part 1, 25 Dec 2026)
+
+Spec: store credit is a way to pay, applied last; no total, tax, commission or seller ledger row
+changes. Nothing writes a credit amount yet: checkout does in a later part, behind its own switch.
+
+- Stored (20261225166000, checks validated by 166050): `orders.credit_amount`,
+  `seller_orders.credit_amount` (the parts add up to the order's, deferred trigger) and
+  `refunded_credit_amount`; `refunds.credit_amount`, `card_settled_at`, `credit_retry_at`. The credit
+  amounts are written once: the app role has no UPDATE on them.
+- Split (`cardPartOf`): the card first, up to what it paid for the seller order and has not got back;
+  the rest is credit. Fixed when the refund is reserved, under the seller order's row lock. A CHECK
+  holds that neither way of paying gets back more than it paid.
+- Order of settling: the card part (Stripe, the refund's own key), then `card_settled_at`, then
+  `WALLET_FACADE.returnCredit` with the key `ordering:<refundId>:credit-return`, then succeeded with one
+  credit note for the whole. A refund of credit only is written with `card_settled_at` set and never
+  reaches Stripe. Once the card part is settled the refund can only succeed (CHECK).
+- Only the worker (`ordering.settle-refunds`, every minute, refunds older than a minute) returns
+  credit: the wallet takes it from the system actor alone, and a request never acts as the system. So a
+  refund with a credit part answers `pending` to the person who asked and is done a minute or two later.
+- The wallet does not answer: tried again after as long as the refund waited so far (5 minutes to an
+  hour, `credit_retry_at`), at any age, so refunds that wait never fill the worker's batch of 20 and
+  keep card refunds past Stripe's 24 hour key; after two hours the admins are told. Any other refusal (the buyer's wallet is
+  closed): error line `ordering.refund-credit.refused` with the code, one event
+  `ordering.order-credit-stuck.v1` and one admin notice (`admin.order-credit-stuck`, urgent at launch, for
+  `ordering.order.refund`), and one try a day (`credit_retry_at`). One notice per refund
+  (`credit_alerted_at`). It never goes to the card instead.
+- `findPending` leaves out an order without a PaymentIntent: an order paid wholly by credit is part 3.1c.
+- The audit action `ordering.refund.requested` names the credit part of the amount.
+- Before the switch goes on: the refund emails and the order page still say "goes back to the card you
+  paid with"; they must name store credit where there is some (part 3.1d; the email text needs the
+  owner's approval).
+
+## Store credit in ordering: payment and cancel (marketing 3.1b, part 2, 25 Dec 2026)
+
+Still dormant: checkout writes no credit and places no hold before part 3.
+
+- `OrderState.credit` (absent = none); the card pays `cardDueOf(order)`. A PaymentIntent that holds
+  another amount is voided, as before.
+- Steps of `completePayment`: stock commit, `captureHold` (`ordering:<orderId>:credit-capture`), card
+  capture, confirm. Final refusals (hold expired or gone, wallet frozen, disabled, not found or
+  closed): the card is voided, the stock goes back, the order is cancelled `payment-failed`. No answer
+  is tried again; so is a fault of ours, with an error line (`ordering.order-credit.failed`).
+- For an order with credit a refused card capture is believed only after reading the PaymentIntent:
+  `taken` (Stripe forgot our key after 24 hours and the money was taken before) goes on to confirm,
+  `cancelled` or `unpaid` cancels the order, anything else is tried again. Orders without credit
+  keep the old rule (FE-20261225-card-capture-refused-check).
+- `ordering.finish-credit-orders` (worker, every minute): orders with credit still `authorised` ten
+  minutes after the card held the money (`orders.credit_finish_at`, set in the same unit). Each try is
+  claimed first (`credit_finish_attempts`), so two workers never run one order at once. Every 5 minutes
+  for ten tries, then one event `ordering.order-payment-stuck.v1` and one admin notice
+  (`admin.order-credit-stuck`, step `payment`), then waits of 10, 20, 40 minutes up to 6 hours. It never
+  gives up.
+- Cancelled before payment: the subscriber `ordering.settle-cancelled-credit` on ordering's own
+  `ordering.order-cancelled.v1` releases the hold; credit already taken is returned in full
+  (`order-cancelled`, key `ordering:<orderId>:credit-return`). A refusal is retried by the outbox and
+  dead-lettered with an alert at the end. It does not depend on `tax.refundCredit.enabled`. A paid
+  order is left to its refunds.
+- What to do on the payment notice: read the error lines of the order (`ordering.order-credit.*`,
+  `ordering.finish-credit-orders.failed`) and look at its PaymentIntent in the Stripe dashboard. Wallet
+  or Stripe unreachable: nothing by hand, the worker finishes it. One case never ends by itself: the
+  card was charged, the confirmation was not written, and another order of the same cart was confirmed
+  meanwhile. Then refund the whole PaymentIntent in the Stripe dashboard and have the order cancelled by
+  an engineer with its `ordering.order-cancelled.v1` event, which gives the credit back. Never edit the
+  wallet by hand.
+- Migrations 20261225166100 (columns, CHECKs, grants), 166120 (partial index, CONCURRENTLY) and 166150
+  (validates the CHECKs).
+
+## Store credit in ordering: checkout (marketing 3.1b, part 3, 25 Dec 2026)
+
+Everything is off: `wallet.spendAtCheckout` is `enabled: false` in Australia, and start-up refuses
+`true` until the buyer's fresh confirmation (3.1e) and FE-20261225-wallet-promo-credit-linked-shop are
+built. It also needs `tax.refundCredit.enabled`, or a refund could not give the credit back.
+
+- Three operations of the customer's own session, `own-resources`, refused to an admin acting as the
+  customer: `wallet.own-spendable-credit` (expired credit the sweep has not taken yet is not counted),
+  `wallet.hold-own-credit` and `wallet.release-own-credit`. The account is always the session's.
+- `POST /orders/summary` answers `credit` (`available`, `usable`, `cardAmount`, `held`) or null: switched
+  off, wallet stopped or not answering, a cart without an address.
+- `POST /orders/pay` takes `useCredit: true` with `expectedTotal` and `expectedCredit` (the `total` and `usable` the
+  buyer saw), both required then: the card never pays more than the buyer agreed to. Another credit
+  amount now is `409 ordering.credit-changed` with `details.credit`, before anything is reserved.
+- `usable` is the balance up to the total, lowered so the card pays at least `minimumCardMinor` (AU 50).
+  Until 3.1c the card always pays that minimum, also when the credit covers the whole order.
+- The credit is split over the seller orders by their totals (largest remainder, the earlier position
+  first) and frozen on both.
+- The hold is the last step before the card: `ordering:<orderId>:credit-hold`, until three hours after
+  the payment window, so the sweep of unpaid orders (one hour after it) always comes first. A refused
+  hold cancels the order (`payment-failed`) and answers `ordering.credit-changed`; no answer from the
+  wallet is `ordering.payment-unavailable`. The card is never charged more instead.
+- When the card is refused, checkout releases the hold itself at once, so the buyer can try again with
+  the credit. The key is the one of `ordering.settle-cancelled-credit`, which repeats it harmlessly.
+- An unfinished bank check keeps its credit in `held` until that order ends.
+- `ordering.finish-credit-orders` reads where the card's money stands before it runs the payment steps: a
+  store that gives no acceptance deadline any more (ADR-0064) cancels an order only while its card is
+  not charged.
+- Not built yet: the site (3.1d), the credit on the order page, document and admin order page, and the
+  reports (credit spent is money in; the card fee is only on the card's part).

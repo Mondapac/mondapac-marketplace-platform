@@ -27,9 +27,11 @@ import { IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
 import { INVENTORY_ORDERING_PORT } from '../inventory/contracts/ordering-port';
 import { SellersModule } from '../sellers';
+import { MarketingModule } from '../marketing';
 import { PROMOTIONS_FACADE, PromotionsModule } from '../promotions';
 import { SHIPPING_FACADE, ShippingModule } from '../shipping';
 import { TAX_FACADE, TaxModule } from '../tax';
+import { WALLET_FACADE, WalletModule } from '../wallet';
 import type { OrderingDependencies } from './application/checkout-flow';
 import {
   MARKET_ZONES,
@@ -88,6 +90,7 @@ import {
   type CarrierProgressReader,
 } from './application/ports/carrier-progress.reader';
 import { ORDER_TAX_CATEGORIES } from './application/ports/order-tax-categories';
+import { ORDER_SOURCES } from './application/ports/order-sources';
 import { ORDER_PRODUCTS } from './application/ports/order-products';
 import { ORDER_REPOSITORY, type OrderRepository } from './application/ports/order.repository';
 import { PAYMENT_ATTEMPT_LIMITS } from './application/ports/payment-attempt-limits';
@@ -143,6 +146,8 @@ import { AdminReissuePickupCode } from './application/use-cases/admin-reissue-pi
 import type { PickupReissueDependencies } from './application/pickup-reissue-flow';
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
+import { FinishCreditOrders } from './application/use-cases/finish-credit-orders.use-case';
+import { SettleCancelledCredit } from './application/use-cases/settle-cancelled-credit.use-case';
 import { SettleRefunds } from './application/use-cases/settle-refunds.use-case';
 import { RemindUnansweredOrders } from './application/use-cases/remind-unanswered-orders.use-case';
 import { ExpireUnansweredOrders } from './application/use-cases/expire-unanswered-orders.use-case';
@@ -161,6 +166,7 @@ import {
 import { AdminViewOrderDocument } from './application/use-cases/admin-view-order-document.use-case';
 import { CancelPayment } from './application/use-cases/cancel-payment.use-case';
 import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case';
+import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
@@ -253,6 +259,7 @@ import { DeliveryRowLabelsQuery } from './application/use-cases/delivery-row-lab
 import { SellerOrderReferencesQuery } from './application/use-cases/seller-order-references.use-case';
 import { CountSellerToShipToday } from './application/use-cases/count-seller-to-ship-today.use-case';
 import { SELLER_ZONES, type SellerZones } from './application/ports/seller-zones';
+import { STORE_SCHEDULES, type StoreSchedules } from './application/ports/store-schedules';
 import {
   WORK_QUEUE_COUNT_READER,
   type WorkQueueCountReader,
@@ -276,6 +283,12 @@ import {
   type DeliveryReportReader,
 } from './application/ports/delivery-report.reader';
 import { NET_REVENUE_READER, type NetRevenueReader } from './application/ports/net-revenue.reader';
+import {
+  ORDER_DISCOUNTS_READER,
+  type OrderDiscountsReader,
+} from './application/ports/order-discounts.reader';
+import { CountRepeatBuyers } from './application/use-cases/count-repeat-buyers.use-case';
+import { OrderDiscountFactsQuery } from './application/use-cases/order-discount-facts.use-case';
 import { OrderNetRevenueFactsQuery } from './application/use-cases/order-net-revenue-facts.use-case';
 import { DeliveryReportFactsQuery } from './application/use-cases/delivery-report-facts.use-case';
 import { RefundReportFactsQuery } from './application/use-cases/refund-report-facts.use-case';
@@ -337,6 +350,7 @@ import { AdminOrdersController } from './presentation/admin-orders.controller';
 import { recordLedgerJob } from './presentation/jobs/record-ledger.job';
 import { recordRefundLedgerJob } from './presentation/jobs/record-refund-ledger.job';
 import { recordShipmentsJob } from './presentation/jobs/record-shipments.job';
+import { finishCreditOrdersJob } from './presentation/jobs/finish-credit-orders.job';
 import { settleRefundsJob } from './presentation/jobs/settle-refunds.job';
 import { remindUnansweredOrdersJob } from './presentation/jobs/remind-unanswered-orders.job';
 import { expireUnansweredOrdersJob } from './presentation/jobs/expire-unanswered-orders.job';
@@ -351,6 +365,7 @@ import { AdminCustomerRefunds } from './application/use-cases/admin-customer-ref
 import { AdminRefundLimitsController } from './presentation/admin-refund-limits.controller';
 import { OrderingFacadeImplementation } from './presentation/ordering.facade';
 import { carrierSubscriptions } from './presentation/subscribers/carrier.subscriptions';
+import { cancelledCreditSubscriptions } from './presentation/subscribers/cancelled-credit.subscriptions';
 import { deliverySubscriptions } from './presentation/subscribers/delivery.subscriptions';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: OrderingDependencies) => U;
@@ -371,6 +386,8 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['taxCategories', ORDER_TAX_CATEGORIES],
   ['products', ORDER_PRODUCTS],
   ['promotions', PROMOTIONS_FACADE],
+  ['wallet', WALLET_FACADE],
+  ['orderSources', ORDER_SOURCES],
   ['outbox', OUTBOX_WRITER],
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
@@ -382,6 +399,7 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['pickupVault', PICKUP_CODE_VAULT],
   ['attempts', PAYMENT_ATTEMPT_LIMITS],
   ['sellerZones', SELLER_ZONES],
+  ['storeSchedules', STORE_SCHEDULES],
 ];
 
 /** What the Sales list exports need beside their list's reader. */
@@ -633,7 +651,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SellersModule,
     ShippingModule,
     CommissionPayoutsModule,
+    MarketingModule,
     PromotionsModule,
+    WalletModule,
     TaxModule,
     SettingsModule,
   ],
@@ -680,6 +700,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     // Payout eligibility (package 6b): a delivered seller order's facts go to commission-payouts.
     registerSubscriptionsFrom('ordering', [RecordDeliveryAnchor], (record: RecordDeliveryAnchor) =>
       deliverySubscriptions(record),
+    ),
+    // Marketing 3.1b: the store credit of a cancelled order goes back.
+    registerSubscriptionsFrom(
+      'ordering',
+      [SettleCancelledCredit],
+      (settle: SettleCancelledCredit) => cancelledCreditSubscriptions(settle),
     ),
     registerPermissions('ordering', ORDERING_PERMISSIONS),
     registerStepUpActions('ordering', ORDERING_STEP_UP_ACTIONS),
@@ -737,6 +763,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminOpenObligationsOfQuery,
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
+      OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
       BookReadyCarrierDelivery,
       RecordCarrierProgress,
@@ -748,6 +775,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminViewRefundLimits,
       AdminCustomerRefunds,
       AdminOrderAccountOf,
+      FinishCreditOrders,
+      SettleCancelledCredit,
       SettleRefunds,
       ExpireUnansweredOrders,
       RemindUnansweredOrders,
@@ -1122,6 +1151,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         WaitingOrderCounts,
         DeliveredPaidGoodsQuery,
         CapturedPaymentsQuery,
+        OwnOpenOrdersBetween,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1148,6 +1178,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         waitingCounts: WaitingOrderCounts,
         paidGoods: DeliveredPaidGoodsQuery,
         captured: CapturedPaymentsQuery,
+        openBetween: OwnOpenOrdersBetween,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1174,6 +1205,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           waitingCounts,
           paidGoods,
           captured,
+          openBetween,
         ),
     },
     {
@@ -1319,6 +1351,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ORDERING_POLICY,
         SETTINGS_FACADE,
         SELLER_ZONES,
+        STORE_SCHEDULES,
         CLOCK,
       ],
       useFactory: (
@@ -1328,9 +1361,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         policy: OrderingPolicy,
         settings: SettingsFacade,
         zones: SellerZones,
+        storeSchedules: StoreSchedules,
         clock: Clock,
       ) =>
-        new SellerViewWaitingOrders(gate, { unitOfWork, orders, policy, settings, zones, clock }),
+        new SellerViewWaitingOrders(gate, {
+          unitOfWork,
+          orders,
+          policy,
+          settings,
+          zones,
+          storeSchedules,
+          clock,
+        }),
     },
     {
       provide: SellerViewCounterOrders,
@@ -1453,6 +1495,16 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         netRevenue: NetRevenueReader,
       ) => new OrderNetRevenueFactsQuery(gate, { unitOfWork, netRevenue }),
     },
+    // Marketing plan PR 0.8: the goods discounts of an order, and the buyers who came back.
+    ...[OrderDiscountFactsQuery, CountRepeatBuyers].map((type) => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_DISCOUNTS_READER],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: ReportingChangesDependencies['unitOfWork'],
+        discounts: OrderDiscountsReader,
+      ) => new type(gate, { unitOfWork, discounts }),
+    })),
     ...[DeliveryRowLabelsQuery, DeliveriesMatchingQuery].map((type) => ({
       provide: type,
       inject: [USE_CASE_GATE, UNIT_OF_WORK, DELIVERY_REPORT_READER, ORDER_LABELS],
@@ -1477,6 +1529,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         DeliveriesMatchingQuery,
         DeliveriesOverCostCapQuery,
         OrderNetRevenueFactsQuery,
+        OrderDiscountFactsQuery,
+        CountRepeatBuyers,
       ],
       useFactory: (
         sellerOrderFacts: SellerOrderReportFactsQuery,
@@ -1490,6 +1544,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         matches: DeliveriesMatchingQuery,
         overCap: DeliveriesOverCostCapQuery,
         netRevenue: OrderNetRevenueFactsQuery,
+        discounts: OrderDiscountFactsQuery,
+        repeatBuyers: CountRepeatBuyers,
       ) =>
         new OrderingReportingFacadeImplementation(
           sellerOrderFacts,
@@ -1503,6 +1559,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           matches,
           overCap,
           netRevenue,
+          discounts,
+          repeatBuyers,
         ),
     },
     {
@@ -1548,6 +1606,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RemindUnansweredOrders,
         CancelUnreadyOrders,
         CancelUncollectedPickups,
+        FinishCreditOrders,
       ],
       (
         shipments: RecordShipments,
@@ -1563,6 +1622,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         remindUnanswered: RemindUnansweredOrders,
         cancelUnready: CancelUnreadyOrders,
         cancelUncollected: CancelUncollectedPickups,
+        finishCredit: FinishCreditOrders,
       ) => [
         recordShipmentsJob(shipments),
         recordLedgerJob(ledger),
@@ -1577,6 +1637,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         remindUnansweredOrdersJob(remindUnanswered),
         cancelUnreadyOrdersJob(cancelUnready),
         cancelUncollectedPickupsJob(cancelUncollected),
+        finishCreditOrdersJob(finishCredit),
       ],
     ),
   ],

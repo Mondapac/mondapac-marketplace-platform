@@ -18,7 +18,14 @@ export type MarketingFailure =
   | { readonly code: 'marketing.invalid-state' }
   /** A named promotion already belongs to another campaign. */
   | { readonly code: 'marketing.promotion-taken' }
+  /** The address of the link is taken, or the code already belongs to a partner. */
+  | { readonly code: 'marketing.link-taken' }
+  | { readonly code: 'marketing.partner-taken' }
+  /** It was opened, or an order came from it, so it cannot be removed. */
+  | { readonly code: 'marketing.in-use' }
   /** Promotions are off, or cannot be read now. */
   | { readonly code: 'marketing.promotions-off' }
   | { readonly code: 'marketing.promotions-unavailable' }
+  /** Pages, popups, slides or showcases cannot be read now. */
+  | { readonly code: 'marketing.content-unavailable' }
   | { readonly code: 'batch.too-large'; readonly max: number; readonly total?: number };

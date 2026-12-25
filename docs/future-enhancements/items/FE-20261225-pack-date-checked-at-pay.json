@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-pack-date-checked-at-pay",
+  "area": "orders",
+  "title": "Refuse Pay when the date on a pack is not the one the buyer saw",
+  "desc": "Pay compares only the total. When another sale of the same amount takes over between the summary and Pay (a store with two near-expiry sales of one product, or an ordinary sale that ends), the buyer pays for units with another date than the page said. Pay should send back the dates of the summary (line, kind, date, units) and be refused when the fresh quote says others.",
+  "src": "marketing plan PR 2.4",
+  "date": "2026-12-25",
+  "trig": "before promotions.nearExpirySale is switched on in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

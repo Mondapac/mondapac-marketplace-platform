@@ -45,6 +45,8 @@ const views = [
   ['budget', 'campaign', 'Local Produce Week', budget, false],
   ['page', 'page', 'Rule', async () => undefined, true],
   ['page-seller', 'seller', 'Rule', async () => undefined, true],
+  ['page-near-expiry', 'near-expiry', 'Rule', async () => undefined, true],
+  ['page-new-customers', 'new-customers', 'Rule', async () => undefined, true],
   ['page-sellers-tab', 'campaign', 'Kuraby Fresh Halal', async () => undefined, true],
   ['page-activity', 'activity', 'Budget changed', async () => undefined, true],
   ['reviews', 'reviews', 'Organic honey 20% off', async () => undefined, true],
@@ -69,7 +71,11 @@ const views = [
   ['form-campaign', 'form&type=CO_FUNDED_CAMPAIGN', 'Try a cart', async () => undefined, true],
   ['form-group', 'form&type=CUSTOMER_GROUP', 'Try a cart', async () => undefined, true],
   ['form-delivery', 'form&type=FREE_SHIPPING', 'Try a cart', async () => undefined, true],
+  ['form-hours', 'form&type=CART_DISCOUNT', 'Try a cart', hours, true],
+  ['form-hours-errors', 'form&type=CART_DISCOUNT', 'Try a cart', hoursErrors, true],
   ['form-flash', 'form&type=FLASH_SALE', 'Try a cart', async () => undefined, true],
+  ['form-gift', 'form&type=GIFT_WITH_PURCHASE', 'Try a cart', async () => undefined, true],
+  ['form-gift-errors', 'form&type=GIFT_WITH_PURCHASE', 'Try a cart', create, true],
   ['form-category', 'form&type=CART_CODE', 'Try a cart', goods('Categories', 'Spices'), true],
   ['form-brand', 'form&type=CART_DISCOUNT', 'Try a cart', goods('Brands', 'Zar'), true],
   [
@@ -81,7 +87,7 @@ const views = [
   ],
   ['form-goods-open', 'form&type=CART_DISCOUNT', 'Try a cart', goods('Categories'), false],
   ['form-edit', 'edit', 'Try a cart', async () => undefined, true],
-  ['codes', 'codes', 'Single-use codes', generate, false],
+  ['codes', 'codes', 'Unique codes', generate, false],
 ];
 function review(name) {
   return async (page) => {
@@ -135,11 +141,28 @@ async function create(page) {
 }
 async function generate(page) {
   await page.getByRole('button', { name: 'Generate more…' }).click();
+  await page.getByRole('textbox', { name: 'How many codes' }).fill('100');
+  await page.getByRole('textbox', { name: 'Orders per code' }).fill('5');
+  await page.getByRole('textbox', { name: 'Orders per customer with the same code' }).fill('2');
 }
 async function budget(page) {
   await page.getByRole('tab', { name: 'Overview' }).click();
   await page.getByRole('button', { name: 'Change budget…' }).click();
   await page.getByRole('textbox', { name: 'New total budget (AUD)' }).fill('4000');
+}
+async function hours(page) {
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Tuesday night');
+  await page.getByRole('textbox', { name: 'Percentage off (%)' }).fill('10');
+  await page.getByRole('switch', { name: 'Only on certain days or hours' }).click();
+  for (const day of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']) {
+    await page.getByRole('checkbox', { name: day }).click();
+  }
+  await page.getByLabel('From', { exact: true }).fill('22:00');
+  await page.getByLabel('To', { exact: true }).fill('02:00');
+}
+async function hoursErrors(page) {
+  await page.getByRole('switch', { name: 'Only on certain days or hours' }).click();
+  await create(page);
 }
 const only = process.argv[3]?.split(',');
 const page = await browser.newPage({ deviceScaleFactor: 1 });

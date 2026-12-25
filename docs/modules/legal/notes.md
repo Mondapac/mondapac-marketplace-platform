@@ -89,7 +89,7 @@ G1/G2 brief. Package 1b of that plan includes customers package 4 (consent recor
   to a customer who agreed to that kind. A new kind of mail needs a new kind here and a new choice by
   the customer; an older consent never covers it.
 - **Record.** `kinds` and `wording` on both consent tables (migration
-  `20261225162000_legal_consent_email_kinds`, additive and nullable, so API nodes of the version before
+  `20261225171000_legal_consent_email_kinds`, additive and nullable, so API nodes of the version before
   keep writing). `wording` is the version of the words the customer agreed to: `sign-up-1` (the
   unticked box "Email me offers and news"), `settings-1` (the one switch), `kinds-1` (a switch per
   kind). Changing those words needs a new version; `apps/web/test/consent-wording.spec.ts` pins them.

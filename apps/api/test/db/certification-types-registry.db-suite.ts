@@ -172,6 +172,11 @@ export function registerTypesRegistrySuite(): void {
           { customer_description: 'Halal ' },
           'customer_description_check',
         ],
+        ['an empty guide', { seller_guide: '' }, 'seller_guide_check'],
+        ['an over-long guide', { seller_guide: 'x'.repeat(1001) }, 'seller_guide_check'],
+        ['a guide ending in a line break', { seller_guide: 'Ask.\n' }, 'seller_guide_check'],
+        ['a tab in the guide', { seller_guide: 'a\tb' }, 'seller_guide_check'],
+        ['a bidi character in the guide', { seller_guide: 'a\u202eb' }, 'seller_guide_check'],
         ['a bad locale (lower-case region)', { locale: 'en-au' }, 'locale_check'],
         ['a bad locale (underscore)', { locale: 'en_AU' }, 'locale_check'],
         ['a bad market id', { market_id: 'au' }, 'market_id_check'],
@@ -339,6 +344,247 @@ export function registerTypesRegistrySuite(): void {
         expect(
           (await failure(owner, 'TRUNCATE certification.type_revision_texts CASCADE'))?.code,
         ).toBe('23001');
+      });
+    });
+
+    describe('requirements', () => {
+      const requirement = (revisionId: string, overrides: Record<string, unknown> = {}) => ({
+        ...base(),
+        type_revision_id: revisionId,
+        requirement_key: 'scope',
+        kind: 'choice',
+        required: true,
+        position: 1,
+        ...overrides,
+      });
+      const keyOf = (revisionId: string) => ({
+        ...base(),
+        type_revision_id: revisionId,
+        requirement_key: 'scope',
+      });
+      /** A valid row of each table, parents first. */
+      const ROWS: readonly (readonly [string, Record<string, unknown>])[] = [
+        ['type_requirements', { kind: 'choice', required: true, position: 1 }],
+        ['type_requirement_texts', { locale: 'en', title: 'Scope', help: 'One.\nTwo.' }],
+        ['type_requirement_choices', { choice_key: 'all', position: 1 }],
+        ['type_requirement_choice_labels', { choice_key: 'all', locale: 'en', label: 'All' }],
+      ];
+      async function allRows(revisionId: string): Promise<void> {
+        for (const [table, row] of ROWS) await insert(table, { ...keyOf(revisionId), ...row });
+      }
+
+      it.each([
+        ['type_requirements', { market_id: 'au' }, 'market_id'],
+        ['type_requirements', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirements', { requirement_key: 'Scope' }, 'requirement_key'],
+        ['type_requirements', { requirement_key: 'x'.repeat(33) }, 'requirement_key'],
+        ['type_requirements', { kind: 'email' }, 'kind'],
+        ['type_requirements', { position: 0 }, 'position'],
+        ['type_requirements', { position: 13 }, 'position'],
+        ['type_requirement_texts', { market_id: 'au' }, 'market_id'],
+        ['type_requirement_texts', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirement_texts', { locale: 'en_AU' }, 'locale'],
+        ['type_requirement_texts', { title: '' }, 'title'],
+        ['type_requirement_texts', { title: 'x'.repeat(121) }, 'title'],
+        ['type_requirement_texts', { title: ' Scope' }, 'title'],
+        ['type_requirement_texts', { title: 'a\nb' }, 'title'],
+        ['type_requirement_texts', { help: '' }, 'help'],
+        ['type_requirement_texts', { help: 'x'.repeat(301) }, 'help'],
+        ['type_requirement_texts', { help: 'a\rb' }, 'help'],
+        ['type_requirement_choices', { market_id: 'au' }, 'market_id'],
+        ['type_requirement_choices', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirement_choices', { choice_key: 'All' }, 'choice_key'],
+        ['type_requirement_choices', { position: 0 }, 'position'],
+        ['type_requirement_choices', { position: 11 }, 'position'],
+        ['type_requirement_choice_labels', { market_id: 'au' }, 'market_id'],
+        ['type_requirement_choice_labels', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_requirement_choice_labels', { locale: 'en-au' }, 'locale'],
+        ['type_requirement_choice_labels', { label: '' }, 'label'],
+        ['type_requirement_choice_labels', { label: 'x'.repeat(81) }, 'label'],
+        ['type_requirement_choice_labels', { label: 'a\u2066b' }, 'label'],
+      ] as const)(
+        'names the violated check of %s: %j',
+        rolled(async (table, overrides, column) => {
+          const { revisionId } = await type();
+          const row = ROWS.find(([name]) => name === table)![1];
+          expect(
+            await insertFailure(table, { ...keyOf(revisionId), ...row, ...overrides }),
+          ).toEqual({ code: '23514', constraint: `${table}_${column}_check` });
+        }),
+      );
+
+      it(
+        'holds one requirement per key and per place, and one choice per key and per place',
+        rolled(async () => {
+          const { revisionId } = await type();
+          await allRows(revisionId);
+          expect(
+            await insertFailure('type_requirements', requirement(revisionId, { position: 2 })),
+          ).toEqual({ code: '23505', constraint: 'type_requirements_pkey' });
+          expect(
+            await insertFailure(
+              'type_requirements',
+              requirement(revisionId, { requirement_key: 'other' }),
+            ),
+          ).toEqual({
+            code: '23505',
+            constraint: 'type_requirements_market_id_type_revision_id_position_key',
+          });
+          const place = (choice_key: string, position: number) =>
+            insertFailure('type_requirement_choices', {
+              ...keyOf(revisionId),
+              choice_key,
+              position,
+            });
+          expect((await place('all', 2))?.constraint).toBe('type_requirement_choices_pkey');
+          expect(await place('part', 1)).toEqual({
+            code: '23505',
+            constraint: 'type_requirement_choices_market_id_type_revision_id_require_key',
+          });
+          expect(await place('part', 2)).toBeNull();
+        }),
+      );
+
+      it(
+        'binds each row to its parent in the same Market (CE4)',
+        rolled(async () => {
+          const { revisionId } = await type();
+          await allRows(revisionId);
+          for (const [table, row] of ROWS) {
+            const result = await insertFailure(table, {
+              ...keyOf(revisionId),
+              ...row,
+              ...base(other.marketId, other.tenantId),
+            });
+            expect(result?.code).toBe('23503');
+          }
+        }),
+      );
+
+      it('refuses content for a revision saved in an earlier transaction (Hassan M2)', async () => {
+        const { revisionId } = await committed(async () => {
+          const saved = await type();
+          await allRows(saved.revisionId);
+          return saved;
+        });
+        for (const [table, row] of ROWS) {
+          const result = await insertFailure(table, {
+            ...keyOf(revisionId),
+            ...row,
+            requirement_key: 'late',
+          });
+          expect(result?.code).toBe('23001');
+        }
+      });
+
+      it('is insert-only for the application and the owner alike (CE3)', async () => {
+        const { revisionId } = await committed(async () => {
+          const saved = await type();
+          await allRows(saved.revisionId);
+          return saved;
+        });
+        for (const [table] of ROWS) {
+          for (const client of [sql, owner]) {
+            for (const statement of [
+              `UPDATE certification.${table} SET requirement_key = 'x1' WHERE type_revision_id = $1`,
+              `DELETE FROM certification.${table} WHERE type_revision_id = $1`,
+            ]) {
+              const result = await failure(client, statement, [revisionId]);
+              expect(result?.code).toBe(client === sql ? '42501' : '23001');
+            }
+          }
+          expect((await failure(owner, `TRUNCATE certification.${table} CASCADE`))?.code).toBe(
+            '23001',
+          );
+        }
+      });
+    });
+
+    describe('limits (build brief 1.1b)', () => {
+      const ACTIVITY = '01990000-0000-7000-8000-00000000b001';
+      const ROWS: readonly (readonly [string, Record<string, unknown>])[] = [
+        ['type_eligible_activities', { activity_id: ACTIVITY }],
+        ['type_review_checks', { check_key: 'seal', text: 'Look at the seal', position: 1 }],
+      ];
+      const keyOf = (revisionId: string) => ({ ...base(), type_revision_id: revisionId });
+
+      it.each([
+        ['type_eligible_activities', { market_id: 'au' }, 'market_id'],
+        ['type_eligible_activities', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_review_checks', { market_id: 'au' }, 'market_id'],
+        ['type_review_checks', { tenant_id: 'Default' }, 'tenant_id'],
+        ['type_review_checks', { check_key: 'Seal' }, 'check_key'],
+        ['type_review_checks', { position: 0 }, 'position'],
+        ['type_review_checks', { position: 7 }, 'position'],
+        ['type_review_checks', { text: '' }, 'text'],
+        ['type_review_checks', { text: 'x'.repeat(201) }, 'text'],
+        ['type_review_checks', { text: 'a\nb' }, 'text'],
+        ['type_review_checks', { text: 'a\u2066b' }, 'text'],
+      ] as const)(
+        'names the violated check of %s: %j',
+        rolled(async (table, overrides, column) => {
+          const { revisionId } = await type();
+          const row = ROWS.find(([name]) => name === table)![1];
+          expect(
+            await insertFailure(table, { ...keyOf(revisionId), ...row, ...overrides }),
+          ).toEqual({ code: '23514', constraint: `${table}_${column}_check` });
+        }),
+      );
+
+      it(
+        'holds one check per place, and binds each row to a revision of the same Market (CE4)',
+        rolled(async () => {
+          const { revisionId } = await type();
+          for (const [table, row] of ROWS) {
+            await insert(table, { ...keyOf(revisionId), ...row });
+            const elsewhere = await insertFailure(table, {
+              ...keyOf(revisionId),
+              ...row,
+              ...base(other.marketId, other.tenantId),
+            });
+            expect(elsewhere?.code).toBe('23503');
+          }
+          expect(
+            await insertFailure('type_review_checks', {
+              ...keyOf(revisionId),
+              check_key: 'site',
+              text: 'Look at the site',
+              position: 1,
+            }),
+          ).toEqual({
+            code: '23505',
+            constraint: 'type_review_checks_market_id_type_revision_id_position_key',
+          });
+        }),
+      );
+
+      it('refuses content for a revision saved in an earlier transaction, and any change (CE3)', async () => {
+        const { revisionId } = await committed(async () => {
+          const saved = await type();
+          for (const [table, row] of ROWS)
+            await insert(table, { ...keyOf(saved.revisionId), ...row });
+          return saved;
+        });
+        const late = { activity_id: '01990000-0000-7000-8000-00000000b002', check_key: 'late' };
+        for (const [table, row] of ROWS) {
+          const [column] = Object.keys(row) as ('activity_id' | 'check_key')[];
+          const insertLate = await insertFailure(table, {
+            ...keyOf(revisionId),
+            ...row,
+            [column!]: late[column!],
+          });
+          expect(insertLate?.code).toBe('23001');
+          for (const client of [sql, owner]) {
+            for (const statement of [
+              `UPDATE certification.${table} SET tenant_id = 'other' WHERE type_revision_id = $1`,
+              `DELETE FROM certification.${table} WHERE type_revision_id = $1`,
+            ]) {
+              const result = await failure(client, statement, [revisionId]);
+              expect(result?.code).toBe(client === sql ? '42501' : '23001');
+            }
+          }
+          expect((await failure(owner, `TRUNCATE certification.${table}`))?.code).toBe('23001');
+        }
       });
     });
 
@@ -614,6 +860,16 @@ export function registerTypesRegistrySuite(): void {
         created_at: T0,
         ...overrides,
       });
+      /** The proposer approved their own type reactivation (migration 20261225161880). */
+      const SINGLE = {
+        subject_kind: 'type-reactivation',
+        proposed_revision_id: null,
+        state: 'approved',
+        decided_at: T1,
+        decided_by_account_id: proposer,
+        decision_mode: 'single-admin',
+        decision_reason_ciphertext: CIPHERTEXT,
+      };
 
       it.each([
         [
@@ -708,6 +964,64 @@ export function registerTypesRegistrySuite(): void {
         ['a bad market id', { market_id: 'au' }, 'market_id_check'],
         ['a bad tenant id', { tenant_id: 'Default' }, 'tenant_id_check'],
         ['version zero', { version: 0 }, 'version_check'],
+        ['an unknown decision mode', { decision_mode: 'nobody' }, 'decision_mode_check'],
+        [
+          'a pending single-admin proposal',
+          { ...SINGLE, state: 'pending', decided_at: null, decided_by_account_id: null },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision that is a rejection',
+          { ...SINGLE, state: 'rejected' },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision by another admin',
+          { ...SINGLE, decided_by_account_id: uuid7() },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision of a type revision',
+          { ...SINGLE, subject_kind: 'type-revision', proposed_revision_id: uuid7() },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision of a claim policy',
+          { ...SINGLE, subject_kind: 'claim-policy-revision', proposed_revision_id: uuid7() },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision of an issuer reactivation',
+          {
+            ...SINGLE,
+            subject_kind: 'issuer-reactivation',
+            proposed_expert_reference_ciphertext: CIPHERTEXT,
+          },
+          'single_admin_check',
+        ],
+        [
+          'a single-admin decision without a reason',
+          { ...SINGLE, decision_reason_ciphertext: null },
+          'decision_reason_check',
+        ],
+        [
+          'a second admin with a decision reason',
+          { ...SINGLE, decision_mode: 'second-admin', decided_by_account_id: uuid7() },
+          'decision_reason_check',
+        ],
+        [
+          'the proposer as decider of a type reactivation without the mode',
+          { ...SINGLE, decision_mode: 'second-admin', decision_reason_ciphertext: null },
+          'second_admin_check',
+        ],
+        [
+          'a decision reason that is not an envelope',
+          {
+            ...SINGLE,
+            decision_reason_ciphertext: 'plain reason text that is long enough to pass the length',
+          },
+          'decision_reason_ciphertext_check',
+        ],
       ])('names the violated check: %s', async (_label, overrides, name) => {
         expect(await insertFailure('relaxation_proposals', proposal(overrides))).toEqual({
           code: '23514',
@@ -744,6 +1058,11 @@ export function registerTypesRegistrySuite(): void {
             }),
           ),
         ).toBeNull();
+        for (const subject_kind of ['type-creation', 'type-reactivation']) {
+          expect(
+            await insertFailure('relaxation_proposals', proposal({ ...SINGLE, subject_kind })),
+          ).toBeNull();
+        }
       });
 
       it('holds one pending proposal per subject, and a new one once it is decided', async () => {

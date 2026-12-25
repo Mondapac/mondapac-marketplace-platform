@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-offers-menu-name",
+  "area": "storefront",
+  "title": "Name the Offers page the same in the menu",
+  "desc": "The default Browse shortcut and the sample menu say 'Special prices' for /offers, while the page, the footer and the store tab say 'Offers' and the page now holds more than special prices. The default name lives in the site menu rules of the API and in the buyer app, and a Market can have saved the old one, so both change together with a look at the saved menus.",
+  "src": "apps/api/src/modules/storefront/domain/site-menu.ts",
+  "date": "2026-12-25",
+  "trig": "With the next change of the site menus",
+  "prio": "پایین",
+  "status": "موکول"
+}

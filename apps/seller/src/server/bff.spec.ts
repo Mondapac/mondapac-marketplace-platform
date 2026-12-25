@@ -1275,6 +1275,37 @@ describe('relay of the shop order alerts', () => {
   });
 });
 
+describe("relay of the store's opening hours", () => {
+  it.each([
+    ['GET', 'store-hours', 200],
+    ['PUT', 'store-hours', 200],
+    ['POST', 'store-hours', 404],
+    ['DELETE', 'store-hours', 404],
+    ['GET', 'store-status', 200],
+    ['POST', 'store-status/closing/preview', 200],
+    ['POST', 'store-status/closing', 200],
+    ['POST', 'store-status/end', 200],
+    ['POST', 'store-status/busy', 200],
+    ['POST', 'store-status/pause', 200],
+    ['POST', 'store-status', 404],
+    ['DELETE', 'store-status/closing', 404],
+  ])('%s %s answers %i', async (method, path, status) => {
+    const upstream = upstreamOk();
+    const answer = await relay(
+      config,
+      new Request(`http://seller.localhost:3001/api/sellers/${path}`, {
+        method,
+        headers: sameOrigin,
+        ...(method === 'GET' ? {} : { body: '{}' }),
+      }),
+      ['sellers', ...path.split('/')],
+      upstream,
+    );
+    expect(answer.status).toBe(status);
+    expect(upstream).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
+  });
+});
+
 describe('relay of phone notifications', () => {
   const ID = '0190a000-0000-7000-8000-0000000000a1';
   const send = async (method: string, extra: readonly string[] = []) => {
@@ -1538,6 +1569,19 @@ describe('relay of the seller team routes', () => {
     );
     expect(upstream.mock.calls.at(-1)?.[0]).toBe('http://api.test/identity/seller/roles');
     expect((await relay(config, post('identity/seller/roles'), roles, upstream)).status).toBe(404);
+  });
+
+  it('reads and confirms the team access update, without a query, and nothing near it', async () => {
+    const upstream = upstreamOk();
+    const path = 'identity/seller/team-access-update';
+    expect((await relay(config, get(`${path}?x=1`), path.split('/'), upstream)).status).toBe(200);
+    expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}`);
+    expect((await relay(config, post(path), path.split('/'), upstream)).status).toBe(200);
+    expect(upstream.mock.calls.at(-1)?.[0]).toBe(`http://api.test/${path}`);
+    for (const near of [`${path}/x`, `${path}s`]) {
+      expect((await relay(config, post(near), near.split('/'), upstream)).status).toBe(404);
+    }
+    expect(upstream).toHaveBeenCalledTimes(2);
   });
 
   it('posts an invitation and the anonymous acceptance, and nothing near them', async () => {
@@ -1860,7 +1904,7 @@ describe('relay allowlist for the seller discounts', () => {
   it('relays the list and its counts with their own query keys only', async () => {
     const list = 'promotions/seller/list';
     const query =
-      'q=honey&type=SELLER_SALE%2CCASHBACK&status=PENDING_APPROVAL&budget=warning&view=waiting&sort=ends&direction=asc&page=2&pageSize=50&paging=prev-next';
+      'q=honey&type=SELLER_SALE%2CGIFT_WITH_PURCHASE&status=PENDING_APPROVAL&budget=warning&view=waiting&sort=ends&direction=asc&page=2&pageSize=50&paging=prev-next';
     expect((await relayed('GET', `${list}?${query}&sellerId=${ID}&owner=SELLER`)).url).toBe(
       `http://api.test/${list}?${query}`,
     );

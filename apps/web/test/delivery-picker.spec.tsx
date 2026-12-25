@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
+import { CLOSED_NOW, openingOf, openingsOf } from './fixtures/store-hours.ts';
 import { forgetCsrfToken, readDeliveryOptions } from '../src/account/customer-api.ts';
 import { viewCart, type Cart } from '../src/cart/cart.ts';
 import {
@@ -296,6 +297,7 @@ describe('reading the delivery options through the relay', () => {
         scheduledDaysAhead: 7,
         scheduledWindowMinutes: 120,
         pickupPostcode: '4031',
+        collectFrom: null,
         methods: [
           { method: 'pickup', available: true, reason: null, price: { state: 'free' } },
           {
@@ -365,6 +367,37 @@ describe('reading the delivery options through the relay', () => {
     expect(seller.methods[2]).toMatchObject({ available: false, reason: 'past-cut-off' });
   });
 
+  it('reads the open times of a store, and no limit from an API that sends none', async () => {
+    const withTimes = (scheduledOpenTimes: unknown) => ({
+      sellers: [{ ...body.sellers[0]!, scheduledOpenTimes }],
+    });
+    const timesOf = async (answer: unknown) => {
+      answerWith(200, answer);
+      const result = await readDeliveryOptions('22222222-2222-4222-8222-222222222222');
+      return result.kind === 'ok' ? result.value['seller-1']!.scheduledOpenTimes : result.kind;
+    };
+    const times = [{ start: '2026-10-26T23:00:00Z', end: '2026-10-27T07:00:00Z' }];
+    expect(await timesOf(withTimes(times))).toEqual(times);
+    expect(await timesOf(withTimes([]))).toEqual([]);
+    expect(await timesOf(withTimes(null))).toBeNull();
+    expect(await timesOf(body)).toBeNull();
+    // Anything else fails the whole answer: a limit that cannot be read is not "no limit".
+    expect(await timesOf(withTimes([{ start: 'soon', end: times[0]!.end }]))).toBe('failed');
+    expect(await timesOf(withTimes('always'))).toBe('failed');
+  });
+
+  it('reads from when a pickup can be collected, and nothing from an API that does not say', async () => {
+    const fromOf = async (over: object) => {
+      answerWith(200, { sellers: [{ ...body.sellers[0]!, ...over }] });
+      const result = await readDeliveryOptions('22222222-2222-4222-8222-222222222222');
+      return result.kind === 'ok' ? result.value['seller-1']!.collectFrom : result.kind;
+    };
+    const at = '2026-10-26T23:00:00Z';
+    expect(await fromOf({ collectFrom: at })).toBe(at);
+    expect(await fromOf({ collectFrom: undefined })).toBeNull();
+    expect(await fromOf({ collectFrom: 'soon' })).toBe('failed');
+  });
+
   it('refuses an answer of the wrong shape, and tells a signed-out session', async () => {
     const broken = structuredClone<typeof body>(body);
     (broken.sellers[0]!.methods[1]!.price as { total: unknown }).total = {
@@ -392,5 +425,66 @@ describe('a method that is off', () => {
     expect(off.getAttribute('aria-describedby')).not.toBeNull();
     fireEvent.click(off);
     expect((off as HTMLInputElement).checked).toBe(false);
+  });
+});
+
+describe('the opening hours of the stores at checkout', () => {
+  const SELLER = '0198a2c4-7d1e-7b3a-9c55-2f6e8a1b4d90';
+  const options = sampleOptionsOf('kedron');
+  const show = (state: OptionsState, sellers = 1) => {
+    const view = viewCart(MET, SAMPLE_CART_SOURCE)!;
+    const groups = view.groups
+      .slice(0, sellers)
+      .map((g, n) => (n === 0 ? { ...g, seller: { ...g.seller, id: SELLER } } : g));
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider cartSource={SAMPLE_CART_SOURCE}>
+          <DeliverySection
+            view={{ ...view, groups }}
+            states={{ [SELLER]: state }}
+            onRetry={() => undefined}
+          />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+  };
+  const answer = (body: unknown) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(Response.json(body))),
+    );
+
+  it('says when a closed store opens, and what to do when it offers no method', async () => {
+    answer(openingsOf(openingOf(SELLER, CLOSED_NOW)));
+    show({ kind: 'options', options: { ...options, methods: [] } });
+    expect(await screen.findByText('Closed now. Opens Wed 10:00 am')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      "This store can't take your order right now. Try again later.",
+    );
+    cleanup();
+    answer(openingsOf(openingOf(SELLER, CLOSED_NOW)));
+    show({ kind: 'options', options: { ...options, methods: [] } }, 2);
+    expect(
+      await screen.findByText(/remove its items to order from your other stores/),
+    ).toBeTruthy();
+  });
+
+  it('is as before while the Market does not use store hours', async () => {
+    answer({ enabled: false });
+    show({ kind: 'options', options: { ...options, methods: [] } });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('.sh-now')).toBeNull();
+    expect(screen.queryByText(/can't take your order/)).toBeNull();
+    expect(screen.getByRole('radiogroup')).toBeTruthy();
+  });
+
+  it('says from about when a pickup can be collected', () => {
+    answer({ enabled: false });
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    const collectFrom = '2026-10-27T00:20:00Z';
+    show({ kind: 'options', options: { ...options, collectFrom } });
+    expect(
+      screen.getByText('Collect it from the seller, postcode 4031, from about Tue 10:20 am'),
+    ).toBeTruthy();
   });
 });

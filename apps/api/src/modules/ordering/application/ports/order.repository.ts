@@ -1,3 +1,4 @@
+import type { OpenSellerOrder } from '../../domain/open-between';
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   Fulfilment,
@@ -202,6 +203,12 @@ export interface AccountSellerTotals {
   readonly currency: string;
 }
 
+export interface CreditToFinish {
+  readonly orderId: Id<'Order'>;
+  /** The worker's tries so far. */
+  readonly attempts: number;
+}
+
 export interface OrderRepository {
   /**
    * One row per seller the account has a confirmed order with: how many seller orders, the first
@@ -276,6 +283,30 @@ export interface OrderRepository {
     before: Temporal.Instant,
     limit: number,
   ): Promise<readonly Id<'Order'>[]>;
+
+  /** When the worker finishes the payment of an order with store credit, if nobody did before. */
+  scheduleCreditFinish(
+    market: MarketContext,
+    orderId: Id<'Order'>,
+    at: Temporal.Instant,
+  ): Promise<void>;
+
+  /** The orders with credit whose card holds the money and whose time to finish came, oldest first. */
+  findCreditToFinish(
+    market: MarketContext,
+    now: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly CreditToFinish[]>;
+
+  /**
+   * Takes one try of such an order and sets the time of the next one. False when another run took it
+   * or the order is no longer waiting. The order's version does not change.
+   */
+  claimCreditFinish(
+    market: MarketContext,
+    waiting: CreditToFinish,
+    next: Temporal.Instant,
+  ): Promise<boolean>;
 
   /**
    * What is still open for the account, for a decision that must not strand a customer (account
@@ -428,6 +459,16 @@ export interface OrderRepository {
       readonly limit: number;
     },
   ): Promise<readonly DeliveredPaidGoods[]>;
+
+  /**
+   * The paid seller orders of one seller that are still to ship: not cancelled, not refunded in
+   * full. Oldest payment first, at most `limit`. References and times only.
+   */
+  openOrdersOfSeller(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly OpenSellerOrder[]>;
 
   /**
    * The seller health feed: when the seller's orders were paid in `[from, to)` and which were
@@ -606,7 +647,7 @@ export interface OrderRepository {
    * (one process), paid and refundable (confirmed, captured, with its PaymentIntent), still
    * `to-ship`, not ready and not cancelled, and their ready-by promise (the window start of a
    * scheduled one, else the acceptance plus the frozen prep minutes) plus `graceHours` at or before
-   * `now`, and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
+   * `now`, or their stored ready deadline (ADR-0064) at or before `now`; and only where the automatic cancels apply (`auto_cancel_applies`: paid by a release that
    * has them, never a seller order paid before; owner decision of 30 Nov 2026). Oldest acceptance
    * first, at most `limit`; a non-scheduled order is looked for among the
    * oldest few batches, so one behind many long-prep orders not due yet waits a run or two (they
@@ -624,7 +665,8 @@ export interface OrderRepository {
 
   /**
    * Ready pickup seller orders whose buyer has not collected them (seller accept flow, phase 2, part
-   * B2): pickup, accepted, ready at or before `now - graceHours`, still `to-ship` and not cancelled,
+   * B2): pickup, accepted, ready at or before `now - graceHours` (or with a stored collect deadline,
+   * ADR-0064, at or before `now`), still `to-ship` and not cancelled,
    * paid and refundable (confirmed, captured, with its PaymentIntent), with no refund still waiting
    * for Stripe (it would be refused, and starve the batch), and only where the automatic cancels
    * apply (`auto_cancel_applies`: never a seller order paid before them). Oldest ready mark first, at

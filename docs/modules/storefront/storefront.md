@@ -431,7 +431,7 @@ platform[], more, chosen}`. Keys: `first-order`, `promotion:<id>`, `product-spec
   `platform` holds the newest 100 matching platform promotions that need no code and are not over.
 - Each offer is a `PopupOfferView`: state (`live`, `scheduled`, `held`, `waiting`, `ended`,
   `unknown`), the reason it is held (`paused`, `pending-approval`, `promotions-off`,
-  `first-order-off`, `tax-ruling`, `test-mode`), and `offerText` and `terms` as the buyer site
+  `first-order-off`, `tax-ruling`, `test-mode`, `outside-hours`), and `offerText` and `terms` as the buyer site
   writes them. A popup's detail and every command answer carry the same for its draft and live
   version in `offers`, so an admin with only the read key sees the linked offer too.
 - One source: the shared site offers of the sliders (`SITE_OFFERS`, `describeMany`). It gained `list`
@@ -1299,7 +1299,7 @@ Design: `/mnt/project-files/design/storefront/related-products/related-products-
 ### Page editor phase 0: the other pages draw their modules (PR 0.2, 22 Dec 2026)
 
 - Offers, category, search, seller, sellers, product and cart draw every module their slots allow, in slot order, through `apps/web/src/storefront/page-sections.ts` (`loadPageSlots`) and `LoadedShowcases` (now a slot of any module). Showcases keep their own pipeline (category, product, de-duplication, the 8 per page cap); banners (all promos, none the hero), shelves, text and questions are read and drawn as the home page draws them (`homeFrom` options `firstBannerIsHero`, `skipShelfKinds`, `views`).
-- Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list is the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
+- Offers: the `main` slot sits under the list; a shelf of specials is not repeated there (the list holds the specials). Search: the `top` slot (a banner) shows with every search; `no-results` only when nothing was found, so its default shelf of best sellers now shows. Sellers: the `top` slot above the list. The product `after-details` slot is still drawn by the product page's own render.
 - `express` is not drawn: the page does not exist yet, so the registry lists it as not offered. A page never holds more than 8 showcases whatever its slots add up to.
 
 ### Page editor: section editor (PR 2.3)
@@ -1721,6 +1721,25 @@ still accepts them).
 Each has its own draft, publish and versions under `storefront/admin/site-menus`: see [site-menus.md](site-menus.md).
 Buyers get them since PR 2.2 and admins edit them since PRs 3.1 and 3.2; the navigation page's routes went in PR 3.3.
 
+## Content of a marketing campaign (marketing plan PR 4.2, 24 Dec 2026)
+
+`STOREFRONT_CAMPAIGN_FACADE.contentOf(context, kind, refs)` tells `marketing` the state of landing
+pages, popups, slides and showcases linked to a campaign: name, status, own dates, whether a
+published page shows it (sliders and showcases) and the delivery areas of a popup. It runs as the
+caller with the read key of the kind and at most 50 pieces per call. An approved popup answers for
+its approved version, a published slide for its published one. `GET storefront/admin/sliders/slide-choices`
+(`storefront.slide.read`) lists every slide of the working copies for the campaign's picker. A slide
+that follows an offer is judged by its slider and switch alone
+(FE-20261224-marketing-slide-offer-state).
+
+### Shown by the campaign's dates (part 2)
+
+`CAMPAIGN_DISPLAY` is a registry like `SITE_OFFERS`: marketing registers a `CampaignDisplaySource`,
+storefront imports nothing of marketing. `application/campaign-display.ts` holds the rule and is asked
+outside any unit by the public popup read, the slides of a page, `liveShowcases`, `liveSlides` and
+`livePopup`. A slide outside its campaign counts as switched off, so the fallback slide takes its
+place. The rule itself and its switch: `docs/modules/marketing/notes.md`.
+
 ## Brand references follow a merge (Brands upgrade PR 2.2, 24 Dec 2026)
 
 Content names a brand by its id in four kinds of place: a slide's link and a slider's "See all"; a showcase's source,
@@ -1755,6 +1774,25 @@ Deferred (register): FE-20261223-storefront-brand-references-old-merges (merges 
 FE-20261223-storefront-restore-version-merged-brand (restoring an old version that names a merged brand),
 FE-20261223-storefront-brand-references-full-history (a panel warning for a skipped slider or showcase).
 
+## Store hours for the buyer (ADR-0064; seller panel upgrade PR 1.6, 24 Dec 2026)
+
+Behind the Market's store hours switch (settings `order-acceptance-store-hours`). Off: the site shows nothing new.
+
+- **Where.** Store page: a status line in the header and "Opening hours" in the About tab. All stores: the "Open now"
+  chip and drawer option (`open=1`, `docs/modules/search/search.md`). Cart and checkout: a status line under each
+  seller; checkout also says from about when a pickup can be collected (`collectFrom`) and what to do when a store
+  offers no method. Order page: a status line in the pickup address card.
+- **Never old on the page.** The state comes from `GET sellers/store-openings` through the site's own
+  `/api/store-hours?ids=`, both `no-store`. `useStoreHours` reads again at the next change of state, at least every
+  60 seconds while the tab is visible, and when it is shown again. An answer that is out of date is hidden, not kept.
+- **Never slows a page.** The store page reads the hours beside its other reads, for at most 800 ms; after that the
+  browser asks. "Off", and an API without the route, are remembered for 60 seconds per Market on the site's server.
+- **Words.** `messages/en.json`, `store-hours`; the same state words as the seller panel (PR 1.5). Times are on the
+  store's own clock. "You can still order for later." shows only for a paused store or one closed for days that opens
+  again within a week; before the switch goes on, FE-20261225-order-for-later-needs-method. A store without hours of its own shows the Market's week, as checkout judges it.
+- **Payment** is never refused because a store closed. An order nobody could accept is cancelled with a reason the
+  buyer page words neutrally (FE-20261224-no-deadline-cancel-reason keeps an own reason for later).
+
 ## Variant choice of the product page (panel to site links PR 6, 24 Dec 2026)
 
 - `product/variant-picker.tsx` draws one choice per variant type of the API (`variantTypes`), in the API's order: `buttons` and `swatches` are radio groups, `dropdown` is a labelled select. A swatch always has its name beside the dot; an option without a colour shows its name only. A colour is checked again (`#RRGGBB`) before it reaches a style. The site never sorts options.
@@ -1767,3 +1805,17 @@ FE-20261223-storefront-brand-references-full-history (a panel warning for a skip
 The buyer's own level in the buyer club, on the account home, in the account menu and on
 `/account/club`. Nothing of it shows, and the page is a 404, while the club is off. The API, the parts
 and the rules are in docs/modules/memberships/notes.md, "The buyer's own club card".
+
+## Offers page and a store's Offers tab (marketing plan PR 2.6, 25 Dec 2026)
+
+- `/offers` reads `GET search/offers` (search.md "Offers page"): the stores' own offers as short lines,
+  then every product that costs less now. Chips by category and by the area of the store, with counts;
+  a group with one choice is left out, and the choice in use is always shown, with 0 when nothing is
+  under it. The filters are in the address (`?category=<slug>&area=<code>&store=<slug>`),
+  Load more keeps them, and the page stays out of the search index. `src/offers/`.
+- A line is written from the offer's facts (`src/offers/store-offer-lines.tsx`), with every limit it
+  has; one with a part that cannot be read is left out, never shown with fewer terms. The block says
+  that the cart shows the final price. An end is written as the last day it runs, in the Market's zone.
+- `/s/<slug>` has an Offers tab when the store has a live offer: its lines, its first 24 products that
+  cost less, and a link to `/offers?store=<slug>`. No offer, or a failed read, means no tab.
+- Deploy the API before the site: without the route the page says it could not load.

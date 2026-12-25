@@ -145,6 +145,7 @@ type AccountPage =
   | 'notifications'
   | 'credit'
   | 'club'
+  | 'rewards'
   | 'food'
   | 'delete';
 

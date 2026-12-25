@@ -14,6 +14,23 @@ export {
   type ShowcaseHealthReport,
   type StorefrontFacade,
 } from './storefront.facade';
+// Content shown by campaign dates (marketing plan PR 4.2, part 2): marketing registers its source.
+export {
+  CAMPAIGN_DISPLAY,
+  campaignContentKey,
+  type CampaignDisplayRegistry,
+  type CampaignDisplaySource,
+  type CampaignTime,
+} from './campaign-display';
+// The site content of a marketing campaign (marketing plan PR 4.2), read by marketing.
+export {
+  CAMPAIGN_CONTENT_KINDS,
+  STOREFRONT_CAMPAIGN_FACADE,
+  type CampaignContentFacts,
+  type CampaignContentKind,
+  type CampaignContentRef,
+  type StorefrontCampaignFacade,
+} from './storefront-campaign.facade';
 // The closed showcase settings (design v5): search builds a showcase's products from them and the
 // admin preview parses an unsaved draft with the same schema the save uses.
 export {

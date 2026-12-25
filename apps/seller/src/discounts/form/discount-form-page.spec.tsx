@@ -32,12 +32,17 @@ const ID = id('a1');
 const OPTIONS: FormOptions = {
   currency: 'AUD',
   timeZone: ZONE,
+  hoursTimeZone: ZONE,
   sellerMaxDiscountBps: 7000,
   approvalAboveBps: 5000,
   newSeller: false,
   newSellerDays: 30,
   activeCount: 1,
   maxActive: 20,
+  gifts: true,
+  shopCustomerGroups: true,
+  returningDays: 60,
+  nearExpirySale: true,
 };
 const SALE: SampleSale = {
   currency: 'AUD',
@@ -90,15 +95,18 @@ const saved: DiscountDetail = {
   budgetUse: null,
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
   flash: null,
+  segment: null,
   usesCount: 3,
   spentMinor: '1000',
 };
@@ -201,6 +209,26 @@ describe('the discount form', () => {
     fill('Percentage off (%)', '51');
     expect(screen.getByText(/A discount of more than 50% is checked by Mondapac/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send for approval' })).toBeTruthy();
+  });
+
+  it('limits a discount to hours on the clock the server will put them on', async () => {
+    answer(ok({ id: ID }));
+    page('CART_CODE', { options: { ...OPTIONS, hoursTimeZone: 'Australia/Perth' } });
+    spring();
+    fireEvent.click(screen.getByRole('switch', { name: 'Only on certain days or hours' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '22:00' } });
+    press('Create discount');
+    expect(await screen.findByText('Enter an end time, or leave both times empty.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '02:00' } });
+    expect(
+      screen.getByText(/^Every day, 10:00.pm to 2:00.am the next day \(Australia\/Perth time\)$/),
+    ).toBeTruthy();
+    press('Create discount');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({
+      hours: { weekdays: [1, 2, 3, 4, 5, 6, 7], from: '22:00', until: '02:00' },
+    });
   });
 
   it('puts what the API refuses on its field', async () => {
@@ -323,5 +351,103 @@ describe('"You receive"', () => {
     press('Show what I receive');
     expect(screen.getByText('Enter a price.')).toBeTruthy();
     expect(sent()).toHaveLength(0);
+  });
+});
+
+describe('a gift with purchase', () => {
+  it('says it in plain words, warns about a dear gift and prices the sale that earns it', async () => {
+    answer(ok({}));
+    page('GIFT_WITH_PURCHASE', { patch: { giftProductId: id('b1') } });
+    fill('Minimum spend on your products (AUD)', '50');
+    fill('Highest price of one gift (AUD)', '60');
+    expect(screen.getByText(/A gift worth more than 50% of the whole cart/)).toBeTruthy();
+    fill('Highest price of one gift (AUD)', '10');
+    expect(screen.queryByText(/of the whole cart is checked/)).toBeNull();
+    expect(screen.getByText('Spend $50.00 in your store, get the gift free.')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /^Most off one order/ })).toBeNull();
+    press('Show what I receive');
+    expect(await screen.findByText('$36.12')).toBeTruthy();
+    expect(sent()[0]?.[2]).toMatchObject({
+      lines: [
+        { unitPriceMinor: '5000', quantity: 1 },
+        { productId: id('b1'), unitPriceMinor: '1000', quantity: 1 },
+      ],
+    });
+  });
+
+  it('asks for the gift before anything is sent', async () => {
+    answer(ok({}));
+    page('GIFT_WITH_PURCHASE');
+    press('Create discount');
+    expect(await screen.findByText('Choose the gift.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+  });
+});
+
+describe('a near-expiry sale (PR 2.4)', () => {
+  const near = {
+    ...saved,
+    type: 'FLASH_SALE' as const,
+    code: null,
+    flash: {
+      unitLimit: 12,
+      timeZone: ZONE,
+      packDate: { kind: 'USE_BY' as const, date: '2026-12-27' },
+    },
+    productIds: [id('b1')],
+    endsAt: '2026-12-27T13:59:00Z',
+  };
+  const endField = () => screen.getByLabelText<HTMLInputElement>(/^Ends/);
+
+  it('ends the sale with the day on the pack until the seller types another end', async () => {
+    answer(ok({ id: ID }));
+    page('NEAR_EXPIRY_SALE', { patch: { productIds: [id('b1')] } });
+    fill('Name', 'Last loaves');
+    fill('Percentage off (%)', '40');
+    fill('Units on sale', '12');
+    const day = screen.getByLabelText<HTMLInputElement>('Date');
+    fireEvent.change(day, { target: { value: '2026-12-27' } });
+    expect(endField().value).toBe('2026-12-27T23:59');
+    fireEvent.change(day, { target: { value: '2026-12-28' } });
+    expect(endField().value).toBe('2026-12-28T23:59');
+    fireEvent.change(endField(), { target: { value: '2026-12-26T18:00' } });
+    fireEvent.change(day, { target: { value: '2026-12-27' } });
+    expect(endField().value).toBe('2026-12-26T18:00');
+    // Nobody is guessed to mean "use by": the date is locked after creation.
+    press('Create discount');
+    expect(await screen.findByText('Choose what the pack says.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Use by' }));
+    expect(screen.getByText('27 Dec 2026')).toBeTruthy();
+    press('Create discount');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({
+      type: 'FLASH_SALE',
+      flash: { packDate: { kind: 'USE_BY', date: '2026-12-27' } },
+    });
+  });
+
+  it('cannot change the date buyers were told', () => {
+    answer(ok({}));
+    page('NEAR_EXPIRY_SALE', { edit: near });
+    expect(screen.getByText(/^Buyers were told this date/)).toBeTruthy();
+    expect(screen.queryByLabelText('Date')).toBeNull();
+  });
+
+  it('says that the type was switched off since the form was opened', async () => {
+    answer(
+      no(400, 'validation.failed', { fields: [{ path: 'flash.packDate', code: 'unavailable' }] }),
+    );
+    page('NEAR_EXPIRY_SALE', { edit: near });
+    press('Save changes');
+    expect(await screen.findByText(/^This type of discount is switched off/)).toBeTruthy();
+  });
+});
+
+describe('new customers (PR 2.4)', () => {
+  it('has no number of uses to fill in, and says who is new', () => {
+    page('NEW_CUSTOMERS');
+    expect(screen.queryByRole('textbox', { name: /^Uses per customer/ })).toBeNull();
+    expect(screen.getByText(/^A new customer has never had an order confirmed/)).toBeTruthy();
   });
 });

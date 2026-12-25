@@ -15,6 +15,7 @@ import {
 import { sellerCaller } from './caller';
 import { factsInside, readGoodsFacts } from './goods-facts';
 import type { PromotionsFailure } from './failures';
+import { hoursZoneOf } from './hours';
 import { activeSettings } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { promotionsForCart } from './quote-flow';
@@ -70,6 +71,9 @@ export async function viewOwn(
 export interface OwnPromotionFormOptions {
   readonly currency: string;
   readonly timeZone: string;
+  /** Whose clock the hours of a discount are on: the seller's zone as a save would store it.
+   * Null when it cannot be read: the form opens, and a discount with hours cannot be saved. */
+  readonly hoursTimeZone: string | null;
   readonly sellerMaxDiscountBps: number;
   /** A percent discount above this waits for an admin's approval. */
   readonly approvalAboveBps: number;
@@ -79,6 +83,14 @@ export interface OwnPromotionFormOptions {
   /** Live and waiting promotions, and how many the Market allows. */
   readonly activeCount: number;
   readonly maxActive: number;
+  /** Whether the Market has gifts with purchase. */
+  readonly gifts: boolean;
+  /** Whether it has discounts for a shop's new and returning customers. */
+  readonly shopCustomerGroups: boolean;
+  /** The days that make a customer a returning one when the seller says none; null: they must say. */
+  readonly returningDays: number | null;
+  /** Whether it has flash sales with a use-by or best-before date. */
+  readonly nearExpirySale: boolean;
 }
 
 export async function ownFormOptions(
@@ -92,6 +104,7 @@ export async function ownFormOptions(
   const { currency, timeZone, rules, maxActivePromotionsPerSeller } = switched.value;
   const now = deps.clock.now();
   const owner = { kind: 'seller', sellerId: seller.sellerId } as const;
+  const hoursTimeZone = await hoursZoneOf(deps, context, owner, switched.value);
   const days = await sellerActiveDays(deps, context, owner, now);
   // The rule itself, asked for the smallest discount: only the seller's age can hold that back.
   const reason =
@@ -107,12 +120,17 @@ export async function ownFormOptions(
   return ok({
     currency,
     timeZone,
+    hoursTimeZone,
     sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
     approvalAboveBps: rules.priorApprovalDiscountBps,
     newSeller: reason === 'NEW_SELLER',
     newSellerDays: rules.newSellerDays,
     activeCount: count.value,
     maxActive: maxActivePromotionsPerSeller,
+    gifts: rules.giftWithPurchase === true,
+    shopCustomerGroups: rules.shopCustomerGroups === true,
+    returningDays: rules.customerGroupReturningDays ?? null,
+    nearExpirySale: rules.nearExpirySale === true,
   });
 }
 
@@ -220,6 +238,8 @@ export async function sampleOwnSale(
       : approvalReason({ sellerActiveDays: days, reward: approvalRewardOf(draft) }, settings.rules);
   const record: PromotionRecord = {
     ...draft,
+    // Priced as it is while it runs, like its dates.
+    hours: null,
     id: deps.ids.next<'Promotion'>(),
     status: 'ACTIVE',
     ownerSellerId: seller.sellerId,
@@ -268,6 +288,10 @@ export async function sampleOwnSale(
         daysSinceLastOrder: null,
         followedSellerIds: [seller.sellerId],
         exclusiveSellerId: seller.sellerId,
+        // New to the shop, or away for exactly as long as the discount asks.
+        daysSinceLastOrderBySeller: new Map([
+          [seller.sellerId, record.segmentKind === 'SELLER_NEW' ? null : record.segmentMinDays],
+        ]),
       },
       // Limits platform money only; there is none here.
       orderCommission: 0n,

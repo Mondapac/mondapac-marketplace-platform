@@ -11,10 +11,12 @@ import {
   Tabs,
   tabIdOf,
   toast,
+  weeklyHoursText,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { formatDay } from '../catalog/product-form/certificate-types.ts';
 import { formatInstantInZone } from '../shared/format.ts';
 import { numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
@@ -108,7 +110,13 @@ export function PromotionPage({
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+    day: (date) => formatDay(date, locale),
+  };
 
   const select = (next: string) => {
     const chosen = tabs.find((candidate) => candidate === next) ?? 'overview';
@@ -309,7 +317,7 @@ export function PromotionPage({
         {tab === 'overview' ? overview : null}
         {tab === 'codes' ? (
           <PromotionCodes
-            id={promotion.id}
+            promotion={promotion}
             version={version}
             closed={displayStatus === 'REJECTED' || displayStatus === 'ENDED'}
             csrfToken={csrfToken}

@@ -6,20 +6,25 @@ export interface PricedUnit {
   readonly variantId: Id<'Variant'>;
 }
 
+/** One question of {@link PriceHistory}. */
+export interface PriceDaysAsk {
+  readonly unit: PricedUnit;
+  readonly price: Money;
+}
+
 /**
- * How many whole days of the last `windowDays` days a priced unit sold at exactly `price`: the
- * fact behind the was-price rule (a struck-through earlier price is shown only if the unit sold at
- * it on at least 28 of the last 90 days; the system decides, a seller cannot type it). Null when
- * it is not known (no price history, or the read failed); the rule then answers "not eligible"
- * (fail closed). Bound to `pricing`'s `daysAtPrice`.
+ * For each ask, in their order: how many whole days of the last `windowDays` days the unit sold at
+ * exactly `price`: the fact behind the was-price rule (a struck-through earlier price is shown only
+ * if the unit sold at it on at least 28 of the last 90 days; the system decides, a seller cannot
+ * type it). Null when it is not known (no price history, or the read failed); the rule then answers
+ * "not eligible" (fail closed). Bound to `pricing`'s `daysAtPrice`, one read for the whole list.
  */
 export interface PriceHistory {
   daysSoldAtPrice(
     context: CallContext,
-    unit: PricedUnit,
-    price: Money,
+    asks: readonly PriceDaysAsk[],
     windowDays: number,
-  ): Promise<number | null>;
+  ): Promise<readonly (number | null)[]>;
 }
 
 export const PRICE_HISTORY = Symbol('PROMOTIONS_PRICE_HISTORY');

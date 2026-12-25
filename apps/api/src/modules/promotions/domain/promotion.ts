@@ -2,6 +2,15 @@ import { err, ok, parseId, parseMinorUnits, Temporal } from '@mondapac/shared-ke
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { PromotionType, Reward } from './calculation/types';
 import { goodsKindsOf, GOODS_FIELDS, hasGoodsTarget, type GoodsTargets } from './goods-target';
+import { endOfPackDate, PACK_DATE_KINDS, packDayOf, type PackDate } from './pack-date';
+import {
+  isAlways,
+  minuteOf,
+  MINUTES_PER_DAY,
+  WEEKDAYS,
+  type HoursRule,
+  type PromotionHours,
+} from './promotion-hours';
 
 // The promotion aggregate's vocabulary and rules (promotions package T1): what a promotion is,
 // how a draft from a seller or an admin is parsed and checked, which layer a type belongs to,
@@ -27,14 +36,30 @@ export const isCreditType = (type: string): type is CreditType =>
 /**
  * The segments of a customer-group discount. SELLER_EXCLUSIVE (customers phase 4a) is a seller's
  * own discount for the customers who joined through its invite link: seller-funded, on its items.
+ * So are SELLER_NEW (their first order from this shop, not from the platform) and SELLER_RETURNING
+ * (no order from this shop for some days), marketing plan PR 2.4.
  */
 export const SEGMENT_KINDS = [
   'RETURNING_CUSTOMER',
   'DELIVERY_ZONE',
   'MANUAL_GROUP',
   'SELLER_EXCLUSIVE',
+  'SELLER_NEW',
+  'SELLER_RETURNING',
 ] as const;
 export type SegmentKind = (typeof SEGMENT_KINDS)[number];
+/** The segments of a customer-group discount only a seller makes, about its own customers. */
+export const SELLER_SEGMENTS: readonly (SegmentKind | null)[] = [
+  'SELLER_EXCLUSIVE',
+  'SELLER_NEW',
+  'SELLER_RETURNING',
+];
+/** The seller segments that read what the customer bought from the shop. */
+export const isShopHistorySegment = (kind: SegmentKind | null): boolean =>
+  kind === 'SELLER_NEW' || kind === 'SELLER_RETURNING';
+/** The segments that name a number of days since the last order. */
+const hasDays = (kind: SegmentKind | null): boolean =>
+  kind === 'RETURNING_CUSTOMER' || kind === 'SELLER_RETURNING';
 
 /** The types a person creates; the first-order discount comes from the Market's settings. */
 export const CREATABLE_TYPES = [
@@ -55,6 +80,8 @@ export const CREATABLE_TYPES = [
   'STORE_FOLLOWER',
   'REFERRAL',
   'CASHBACK',
+  // Marketing plan phase 2.
+  'GIFT_WITH_PURCHASE',
 ] as const satisfies readonly (PromotionType | CreditType)[];
 export type CreatableType = (typeof CREATABLE_TYPES)[number];
 /** A creatable type that is a discount (everything but the credit types). */
@@ -81,6 +108,15 @@ export interface PromotionRules {
   readonly newSellerDays: number;
   readonly platformBudgetStepUpMinor: bigint;
   readonly gstRulingConfirmed: boolean;
+  /** Market config `promotions.giftWithPurchase`: gifts may be made and given. Absent: they may not. */
+  readonly giftWithPurchase?: boolean;
+  /**
+   * Market config `promotions.shopCustomerGroups`: a seller's discounts for its new and its returning
+   * customers may be made and are given. Absent: they are not.
+   */
+  readonly shopCustomerGroups?: boolean;
+  /** Market config `promotions.nearExpirySale`: sales with a pack date may be made and are given. */
+  readonly nearExpirySale?: boolean;
   /**
    * Phase 3 (Market config `promotions.customerGroup`): the days a customer-group promotion uses
    * when its admin gives none. Absent or null: the admin must say.
@@ -156,7 +192,7 @@ export interface PromotionDraft extends GoodsTargets {
   readonly tiers: readonly TierDraft[];
   /** BUY_X_GET_Y: buy this many units... */
   readonly buyQty: number | null;
-  /** ...and the cheapest this many more get the reward. */
+  /** ...and the cheapest this many more get the reward. GIFT_WITH_PURCHASE: the free units. */
   readonly getQty: number | null;
   /** MULTI_BUY: units in one group. */
   readonly groupQty: number | null;
@@ -164,17 +200,30 @@ export interface PromotionDraft extends GoodsTargets {
   readonly bundleItems: readonly BundleItemDraft[];
   /** BUY_X_GET_Y, MULTI_BUY, BUNDLE: the most groups or sets in one order; null for no limit. */
   readonly maxRepeatsPerOrder: number | null;
+  /**
+   * GIFT_WITH_PURCHASE: the product that is free from `minSpendMinor` in its store. `reward` is
+   * FIXED: the highest list price one gift unit may have, not money off.
+   */
+  readonly giftProductId: Id<'Product'> | null;
   /** FLASH_SALE: the units the sale may sell in all. */
   readonly flashUnitLimit: number | null;
   /** FLASH_SALE: the IANA zone of the owning party, in which the window was written. */
   readonly flashTimeZone: string | null;
+  /**
+   * FLASH_SALE of a seller: the use-by or best-before date of the units it sells, for a near-expiry
+   * sale; null for any other sale. It never changes: buyers were told it.
+   */
+  readonly packDate: PackDate | null;
   // Phase 3 parameters, set for their type only (checkDraft).
   /**
    * CUSTOMER_GROUP: the segment. DELIVERY_ZONE uses `zones`. A platform's CART_CODE or BATCH_CODE:
    * MANUAL_GROUP for a code that only the members of the group may use, else null.
    */
   readonly segmentKind: SegmentKind | null;
-  /** CUSTOMER_GROUP / RETURNING_CUSTOMER: whole days since the customer's last order. */
+  /**
+   * CUSTOMER_GROUP: whole days since the customer's last order, from anybody (RETURNING_CUSTOMER) or
+   * from the seller itself (SELLER_RETURNING).
+   */
   readonly segmentMinDays: number | null;
   /**
    * MANUAL_GROUP: the id of one of the Market's manual customer groups (owned by
@@ -187,6 +236,11 @@ export interface PromotionDraft extends GoodsTargets {
    * (a seller's own cashback, customers phase 4c: the most one of its seller orders is credited).
    */
   readonly refereeRewardMinor: bigint | null;
+  /**
+   * The hours and weekdays it runs in, on the owner's clock; null for any time between its start and
+   * end. The zone is not the caller's to choose: a stored promotion has it ({@link PromotionRecord}).
+   */
+  readonly hours: HoursRule | null;
 }
 
 /**
@@ -219,6 +273,11 @@ export interface PromotionRecord extends PromotionDraft {
   /** Null for a platform promotion. */
   readonly ownerSellerId: Id<'Seller'> | null;
   readonly currency: string;
+  /**
+   * With the zone of the owning party, read when the promotion was saved: a seller's own zone, the
+   * Market's for the platform and its campaigns (ADR-0005, marketing plan R21).
+   */
+  readonly hours: PromotionHours | null;
   /** An admin approved (or reviewed) this exact promotion; lifts the cautious limit of a seller's fixed reward. */
   readonly priorApproved: boolean;
   readonly pausedBy: PausedBy | null;
@@ -242,6 +301,8 @@ export const MAX_TIERS = 10;
 export const MAX_BUNDLE_ITEMS = 20;
 /** The most units a group, a set, a repeat limit or a quantity in a bundle may name. */
 export const MAX_UNITS = 1000;
+/** The most free units a gift with purchase may give in one order. */
+export const MAX_GIFT_UNITS = 10;
 /** The most days a customer-group segment may name (about ten years). */
 export const MAX_SEGMENT_DAYS = 3650;
 /** Types only a seller makes, types only an admin makes (the rest either, with the owner's money). */
@@ -261,7 +322,7 @@ export const ADMIN_ONLY_TYPES: readonly CreatableType[] = [
   'REFERRAL',
   'CASHBACK',
 ];
-/** Every type a seller may own (the last two only for its own exclusive customers). */
+/** Every type a seller may own (CUSTOMER_GROUP: only for its own customers, CASHBACK: only for its exclusive ones). */
 export const SELLER_TYPES: readonly CreatableType[] = [
   ...SELLER_ONLY_TYPES,
   'CART_DISCOUNT',
@@ -269,6 +330,7 @@ export const SELLER_TYPES: readonly CreatableType[] = [
   'FLASH_SALE',
   'CUSTOMER_GROUP',
   'CASHBACK',
+  'GIFT_WITH_PURCHASE',
 ];
 /** Types an owner must aim at some goods (a seller's own; the platform's flash sale names them too). */
 const NEEDS_GOODS: readonly CreatableType[] = [
@@ -307,12 +369,13 @@ export function layerOf(
       return 'ITEM';
     case 'CART_DISCOUNT':
     case 'CART_CODE':
+    case 'GIFT_WITH_PURCHASE':
       return kind === 'seller' ? 'SELLER_CART' : 'PLATFORM_CART';
     case 'FIRST_ORDER':
     case 'TIERED_CART':
     case 'BATCH_CODE':
       return 'PLATFORM_CART';
-    // A seller's customer-group discount (its exclusive customers) is on its own items only.
+    // A seller's customer-group discount (its own customers) is on its own items only.
     case 'CUSTOMER_GROUP':
       return kind === 'seller' ? 'SELLER_CART' : 'PLATFORM_CART';
     case 'STORE_FOLLOWER':
@@ -514,6 +577,59 @@ function zoneOf(raw: unknown): string | null {
   }
 }
 
+/** `{ weekdays, from?, until? }`: no times is the whole day; `until` 00:00 is the end of the day. */
+function parseHours(raw: unknown, issues: FieldIssue[]): HoursRule | null {
+  if (raw === undefined || raw === null) return null;
+  if (!isRecord(raw)) {
+    issues.push({ path: 'hours', code: 'type' });
+    return null;
+  }
+  const before = issues.length;
+  const bad = (path: string, code: string) => issues.push({ path: `hours.${path}`, code });
+  // The server decides whose clock it is; a caller that names one is told so, not ignored.
+  if (raw.timeZone !== undefined) bad('timeZone', 'not-allowed');
+  const days: readonly unknown[] = Array.isArray(raw.weekdays) ? raw.weekdays : [];
+  const weekdays = WEEKDAYS.filter((day) => days.includes(day));
+  if (days.length === 0) bad('weekdays', 'required');
+  else if (weekdays.length !== days.length) bad('weekdays', 'value');
+
+  let fromMinute = 0;
+  let untilMinute = MINUTES_PER_DAY;
+  const given = (value: unknown) => value !== undefined && value !== null;
+  if (given(raw.from) || given(raw.until)) {
+    const time = (key: 'from' | 'until'): number => {
+      const minute = minuteOf(raw[key]);
+      if (minute === null) bad(key, given(raw[key]) ? 'value' : 'required');
+      return minute ?? 0;
+    };
+    fromMinute = time('from');
+    untilMinute = time('until') || MINUTES_PER_DAY;
+    if (issues.length === before && fromMinute === untilMinute) bad('until', 'same-time');
+  }
+  const hours = { weekdays, fromMinute, untilMinute };
+  if (issues.length === before && isAlways(hours)) issues.push({ path: 'hours', code: 'always' });
+  return issues.length === before ? hours : null;
+}
+
+/** `{ kind, date }`: what the pack of a near-expiry sale says. */
+function parsePackDate(raw: unknown, issues: FieldIssue[]): PackDate | null {
+  if (raw === undefined || raw === null) return null;
+  if (!isRecord(raw)) {
+    issues.push({ path: 'flash.packDate', code: 'type' });
+    return null;
+  }
+  const kind = isIn(PACK_DATE_KINDS, raw.kind) ? raw.kind : null;
+  const date = packDayOf(raw.date);
+  if (kind === null) issues.push({ path: 'flash.packDate.kind', code: 'value' });
+  if (date === null) {
+    issues.push({
+      path: 'flash.packDate.date',
+      code: raw.date === undefined || raw.date === '' ? 'required' : 'value',
+    });
+  }
+  return kind === null || date === null ? null : { kind, date };
+}
+
 /**
  * A flash sale's wall-clock time in the owning party's zone, as an instant. A time that does not
  * exist or happens twice in that zone (a clock change) is refused, never guessed.
@@ -583,6 +699,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
   // wall-clock times in that zone (stored as the instants they are) or as instants.
   let flashUnitLimit: number | null = null;
   let flashTimeZone: string | null = null;
+  let packDate: PackDate | null = null;
   let flashStart: Temporal.Instant | null = null;
   let flashEnd: Temporal.Instant | null = null;
   const rawFlash = raw.flash;
@@ -601,6 +718,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
           code: rawFlash.timeZone === undefined ? 'required' : 'value',
         });
       }
+      packDate = parsePackDate(rawFlash.packDate, issues);
       const hasLocal = rawFlash.startsLocal !== undefined || rawFlash.endsLocal !== undefined;
       if (hasLocal && flashTimeZone !== null) {
         flashStart = localInstant(rawFlash.startsLocal, flashTimeZone);
@@ -685,6 +803,7 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
       }
     }
   }
+  const hours = parseHours(raw.hours, issues);
   const refereeRewardMinor = optionalMoney(raw.refereeRewardMinor, 'refereeRewardMinor', issues, {
     min: 1n,
   });
@@ -698,6 +817,13 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     issues,
     MAX_UNITS,
   );
+  let giftProductId: Id<'Product'> | null = null;
+  if (raw.giftProductId !== undefined && raw.giftProductId !== null) {
+    const parsed =
+      typeof raw.giftProductId === 'string' ? parseId<'Product'>(raw.giftProductId) : null;
+    if (parsed === null || !parsed.ok) issues.push({ path: 'giftProductId', code: 'value' });
+    else giftProductId = parsed.value;
+  }
   const bundleItems = parseBundleItems(raw.bundleItems, issues);
   if (type === 'BUNDLE' && raw.bundleItems === undefined) {
     issues.push({ path: 'bundleItems', code: 'required' });
@@ -779,25 +905,34 @@ export function parseDraft(raw: unknown): Result<PromotionDraft, readonly FieldI
     groupQty,
     bundleItems,
     maxRepeatsPerOrder,
+    giftProductId,
     flashUnitLimit,
     flashTimeZone,
+    packDate,
     segmentKind,
     segmentMinDays,
     segmentGroupId,
     refereeRewardMinor,
+    hours,
   });
 }
 
 /**
  * The reward the Market's percent limits are read against. A percent off a unit is that percent;
  * "buy X get Y" at a percent is the share of a full group it takes off (buy 2 get 1 free is
- * 3333 bps), so the limits mean the same for every type. A fixed amount, a group price and an
+ * 3333 bps), so the limits mean the same for every type. A gift with purchase is its highest price as
+ * a share of the smallest cart that earns it (rounded up). A fixed amount, a group price and an
  * amount off a set cannot be compared with a price here: the calculation holds them to the same
  * limits per line instead.
  */
 export function approvalRewardOf(
-  draft: Pick<PromotionDraft, 'type' | 'reward' | 'buyQty' | 'getQty'>,
+  draft: Pick<PromotionDraft, 'type' | 'reward' | 'buyQty' | 'getQty' | 'minSpendMinor'>,
 ): Reward {
+  if (draft.type === 'GIFT_WITH_PURCHASE' && draft.reward.kind === 'FIXED') {
+    const value = draft.reward.amount * BigInt(draft.getQty ?? 1);
+    const cart = (draft.minSpendMinor ?? 0n) + value;
+    return { kind: 'PERCENT', bps: Number((value * BigInt(MAX_BPS) + cart - 1n) / cart) };
+  }
   if (
     draft.type === 'BUY_X_GET_Y' &&
     draft.reward.kind === 'PERCENT' &&
@@ -813,19 +948,51 @@ export function approvalRewardOf(
 }
 
 /**
- * Fills what the Market's config supplies when the admin leaves it out: the days of a returning-
- * customer segment. Called before {@link checkDraft}, at create and at edit.
+ * Fills what is left out: the days of a returning-customer segment, from the Market's config, and
+ * the one use a first order from a shop can have. Called before {@link checkDraft}, at create and at
+ * edit.
  */
 export function withMarketDefaults(draft: PromotionDraft, rules: PromotionRules): PromotionDraft {
   if (
     draft.type === 'CUSTOMER_GROUP' &&
-    draft.segmentKind === 'RETURNING_CUSTOMER' &&
+    draft.segmentKind === 'SELLER_NEW' &&
+    draft.maxUsesPerCustomer === null
+  ) {
+    return { ...draft, maxUsesPerCustomer: 1 };
+  }
+  if (
+    draft.type === 'CUSTOMER_GROUP' &&
+    hasDays(draft.segmentKind) &&
     draft.segmentMinDays === null &&
     rules.customerGroupReturningDays != null
   ) {
     return { ...draft, segmentMinDays: rules.customerGroupReturningDays };
   }
   return draft;
+}
+
+/**
+ * A near-expiry sale (marketing plan PR 2.4): a seller's, on listed products (whoever lists them has
+ * the packs in hand, and a category would take in ones that are fresh), and over by the end of the
+ * date on the pack.
+ */
+function checkPackDate(
+  draft: PromotionDraft,
+  packDate: PackDate,
+  bad: (path: string, code: string) => unknown,
+  rules: PromotionRules,
+): void {
+  if (rules.nearExpirySale !== true) bad('flash.packDate', 'unavailable');
+  if (draft.funding !== 'SELLER') bad('flash.packDate', 'not-allowed');
+  if (draft.categoryIds.length > 0) bad('categoryIds', 'not-allowed');
+  if (draft.brandIds.length > 0) bad('brandIds', 'not-allowed');
+  if (
+    draft.endsAt !== null &&
+    draft.flashTimeZone !== null &&
+    Temporal.Instant.compare(draft.endsAt, endOfPackDate(packDate, draft.flashTimeZone)) > 0
+  ) {
+    bad('endsAt', 'after-pack-date');
+  }
 }
 
 /** The fields each type needs, allows and forbids; the numbers of the type are checked with them. */
@@ -848,16 +1015,22 @@ function checkTypeFields(
   only(draft.refereeRewardMinor !== null, 'REFERRAL', 'refereeRewardMinor');
   only(draft.tiers.length > 0, 'TIERED_CART', 'tiers');
   only(draft.buyQty !== null, 'BUY_X_GET_Y', 'buyQty');
-  only(draft.getQty !== null, 'BUY_X_GET_Y', 'getQty');
+  only(draft.getQty !== null, ['BUY_X_GET_Y', 'GIFT_WITH_PURCHASE'], 'getQty');
+  only(draft.giftProductId !== null, 'GIFT_WITH_PURCHASE', 'giftProductId');
   only(draft.groupQty !== null, 'MULTI_BUY', 'groupQty');
   only(draft.bundleItems.length > 0, 'BUNDLE', 'bundleItems');
   only(draft.flashUnitLimit !== null, 'FLASH_SALE', 'flash');
   only(draft.flashTimeZone !== null, 'FLASH_SALE', 'flash');
+  only(draft.packDate !== null, 'FLASH_SALE', 'flash');
   only(
     draft.maxRepeatsPerOrder !== null,
     ['BUY_X_GET_Y', 'MULTI_BUY', 'BUNDLE'],
     'maxRepeatsPerOrder',
   );
+  // A flash sale counts down to its real end; credit is earned by an order, whenever it was placed.
+  if (draft.hours !== null && (draft.type === 'FLASH_SALE' || isCreditType(draft.type))) {
+    bad('hours', 'not-allowed');
+  }
 
   switch (draft.type) {
     case 'TIERED_CART': {
@@ -897,11 +1070,33 @@ function checkTypeFields(
       if (draft.bundleItems.length < 2) bad('bundleItems', 'too-few');
       if (draft.reward.kind !== 'FIXED') bad('reward.kind', 'value');
       break;
+    case 'GIFT_WITH_PURCHASE': {
+      if (rules.giftWithPurchase !== true) bad('type', 'unavailable');
+      if (draft.giftProductId === null) bad('giftProductId', 'required');
+      if (draft.getQty === null) bad('getQty', 'required');
+      else if (draft.getQty > MAX_GIFT_UNITS) bad('getQty', 'value');
+      if (draft.minSpendMinor === null) bad('minSpendMinor', 'required');
+      else if (draft.minSpendMinor < 1n) bad('minSpendMinor', 'value');
+      if (draft.reward.kind !== 'FIXED') bad('reward.kind', 'value');
+      // A gift is given whole or not at all, so nothing may hold its amount down.
+      if (draft.maxPerOrderMinor !== null) bad('maxPerOrderMinor', 'not-allowed');
+      if (
+        draft.budgetMinor !== null &&
+        draft.reward.kind === 'FIXED' &&
+        draft.budgetMinor < draft.reward.amount * BigInt(draft.getQty ?? 1)
+      ) {
+        bad('budgetMinor', 'below-one-gift');
+      }
+      // The gift and the goods that earn it are of one store: a seller's own, or the one named here.
+      if (draft.funding !== 'SELLER' && draft.sellerIds.length !== 1) bad('sellerIds', 'one-store');
+      break;
+    }
     case 'FLASH_SALE':
       if (draft.flashUnitLimit === null) bad('flash.unitLimit', 'required');
       if (draft.flashTimeZone === null) bad('flash.timeZone', 'required');
       // A real end, so a countdown is never faked.
       if (draft.endsAt === null) bad('endsAt', 'required');
+      if (draft.packDate !== null) checkPackDate(draft, draft.packDate, bad, rules);
       break;
     case 'CUSTOMER_GROUP':
       if (draft.segmentKind === null) bad('segment.kind', 'required');
@@ -921,9 +1116,21 @@ function checkTypeFields(
         if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
         if (draft.zones.length > 0) bad('zones', 'not-allowed');
       }
-      if (draft.segmentKind === 'SELLER_EXCLUSIVE') {
-        if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
+      if (SELLER_SEGMENTS.includes(draft.segmentKind)) {
         if (draft.zones.length > 0) bad('zones', 'not-allowed');
+      }
+      if (isShopHistorySegment(draft.segmentKind) && rules.shopCustomerGroups !== true) {
+        bad('segment.kind', 'unavailable');
+      }
+      if (draft.segmentKind === 'SELLER_RETURNING' && draft.segmentMinDays === null) {
+        bad('segment.minDaysSinceLastOrder', 'required');
+      }
+      // Nobody has two first orders: the use holds the second of two placed at the same time.
+      if (draft.segmentKind === 'SELLER_NEW' && draft.maxUsesPerCustomer !== 1) {
+        bad('maxUsesPerCustomer', 'value');
+      }
+      if (draft.segmentKind === 'SELLER_EXCLUSIVE' || draft.segmentKind === 'SELLER_NEW') {
+        if (draft.segmentMinDays !== null) bad('segment.minDaysSinceLastOrder', 'not-allowed');
       }
       break;
     case 'CART_CODE':
@@ -1059,14 +1266,16 @@ export function checkDraft(
   }
 
   // Who may make which type, and with whose money.
-  // A seller's customer-group discount and its cashback are for its own exclusive customers
-  // (customers phases 4a and 4c), and only a seller has exclusive customers.
+  // A seller's customer-group discount is for its own customers (exclusive, new or returning) and its
+  // cashback for its exclusive ones (customers phases 4a and 4c); only a seller has such customers.
   const exclusiveSegment =
     (draft.type === 'CUSTOMER_GROUP' || draft.type === 'CASHBACK') &&
     draft.segmentKind === 'SELLER_EXCLUSIVE';
   if (seller) {
     if (draft.type === 'CUSTOMER_GROUP') {
-      if (draft.segmentKind !== null && !exclusiveSegment) bad('segment.kind', 'not-allowed');
+      if (draft.segmentKind !== null && !SELLER_SEGMENTS.includes(draft.segmentKind)) {
+        bad('segment.kind', 'not-allowed');
+      }
     } else if (draft.type === 'CASHBACK') {
       if (!exclusiveSegment) bad('segment.kind', 'required');
     } else if (ADMIN_ONLY_TYPES.includes(draft.type)) {
@@ -1081,7 +1290,12 @@ export function checkDraft(
     if (draft.sellerIds.length > 0) bad('sellerIds', 'not-allowed');
   } else {
     if (SELLER_ONLY_TYPES.includes(draft.type)) bad('type', 'not-allowed');
-    if (exclusiveSegment) bad('segment.kind', 'not-allowed');
+    if (
+      exclusiveSegment ||
+      (draft.type === 'CUSTOMER_GROUP' && isShopHistorySegment(draft.segmentKind))
+    ) {
+      bad('segment.kind', 'not-allowed');
+    }
     if (draft.type === 'CO_FUNDED_CAMPAIGN') {
       if (draft.funding !== 'CO_FUNDED') bad('funding', 'value');
     } else if (draft.funding !== 'PLATFORM') {
@@ -1123,7 +1337,14 @@ export function checkDraft(
     headline.kind === 'PERCENT' &&
     headline.bps > rules.sellerMaxDiscountBps
   ) {
-    bad(draft.type === 'BUY_X_GET_Y' ? 'getQty' : 'reward.bps', 'exceeds-seller-maximum');
+    bad(
+      draft.type === 'BUY_X_GET_Y'
+        ? 'getQty'
+        : draft.type === 'GIFT_WITH_PURCHASE'
+          ? 'reward.amountMinor'
+          : 'reward.bps',
+      'exceeds-seller-maximum',
+    );
   }
   // A co-funded percent reward: the seller pays what the platform does not, so the seller's share
   // of the discount (reward x (10000 - split)) must stay within the seller maximum too. A fixed

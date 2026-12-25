@@ -12,7 +12,9 @@ import type { MyReferralView } from '../application/use-cases/view-my-referral.u
 import { REJECTION_NOTE_MAX, REJECTION_REASONS } from '../domain/review-rejection';
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
 import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
-import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES } from '../domain/promotion';
+import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, SEGMENT_KINDS } from '../domain/promotion';
+import { PACK_DATE_KINDS } from '../domain/pack-date';
+import { clockText, isWholeDay } from '../domain/promotion-hours';
 import type { CampaignMembers } from '../application/use-cases/view-campaign-members.use-case';
 import type { PromotionsPage } from '../application/use-cases/list-promotions.use-case';
 import type { ActivityPage } from '../application/use-cases/view-promotion-activity.use-case';
@@ -64,23 +66,53 @@ export class BundleItemBody {
   @ApiProperty({ description: 'Units of the product in one set.' }) quantity!: number;
 }
 
+export class PackDateBody {
+  @ApiProperty({ enum: [...PACK_DATE_KINDS] }) kind!: string;
+  @ApiProperty({ format: 'date', description: 'The day on the pack, `YYYY-MM-DD`.' }) date!: string;
+}
+
 export class FlashBody {
   @ApiProperty({ description: 'The units the sale may sell in all.' }) unitLimit!: number;
   @ApiProperty({
     description: 'The IANA zone of the owning party, in which the window was written.',
   })
   timeZone!: string;
+  @ApiProperty({
+    type: PackDateBody,
+    nullable: true,
+    description: 'A near-expiry sale: the date on the pack of its units. Null for any other sale.',
+  })
+  packDate!: PackDateBody | null;
+}
+
+export class HoursBody {
+  @ApiProperty({ type: [Number], description: 'ISO weekdays: Monday 1 to Sunday 7.' })
+  weekdays!: number[];
+  @ApiProperty({ nullable: true, type: String, description: '`HH:mm`; null for the whole day.' })
+  from!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      '`HH:mm`, not itself included; `00:00` is the end of the day. Earlier than `from`: the ' +
+      'hours run past midnight and belong to the weekday they start on.',
+  })
+  until!: string | null;
+  @ApiProperty({
+    description: "Whose clock it is, an IANA zone: the seller's own, or the Market's.",
+  })
+  timeZone!: string;
 }
 
 export class SegmentBody {
   @ApiProperty({
-    enum: ['RETURNING_CUSTOMER', 'DELIVERY_ZONE', 'MANUAL_GROUP', 'SELLER_EXCLUSIVE'],
+    enum: [...SEGMENT_KINDS],
   })
   kind!: string;
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'RETURNING_CUSTOMER: whole days since the last order.',
+    description: 'RETURNING_CUSTOMER, SELLER_RETURNING: whole days since the last order.',
   })
   minDaysSinceLastOrder!: number | null;
   @ApiProperty({
@@ -103,6 +135,12 @@ class PromotionCommonBody {
   @ApiProperty({ nullable: true, type: String }) code!: string | null;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ format: 'date-time', nullable: true, type: String }) endsAt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: HoursBody,
+    description: 'The hours and weekdays it runs in; null for any time between its dates.',
+  })
+  hours!: HoursBody | null;
   @ApiProperty() testMode!: boolean;
   @ApiProperty({ type: RewardBody }) reward!: RewardBody;
   @ApiProperty() currency!: string;
@@ -132,9 +170,18 @@ class PromotionCommonBody {
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'BUY_X_GET_Y: cheapest units rewarded.',
+    description: 'BUY_X_GET_Y: cheapest units rewarded. GIFT_WITH_PURCHASE: free units.',
   })
   getQty!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description:
+      'GIFT_WITH_PURCHASE: the free product. `minSpendMinor` earns it and `reward.amountMinor` is ' +
+      'the highest list price one gift unit may have.',
+  })
+  giftProductId!: string | null;
   @ApiProperty({
     nullable: true,
     type: Number,
@@ -314,6 +361,16 @@ export class PromotionRequest {
   code?: string;
   @ApiProperty({ format: 'date-time', required: false }) startsAt?: string;
   @ApiProperty({ format: 'date-time', required: false }) endsAt?: string;
+  @ApiProperty({
+    required: false,
+    type: Object,
+    description:
+      '`{ weekdays, from?, until? }`: it runs only on these ISO weekdays and between these times ' +
+      "(`HH:mm`; neither is the whole day), on the clock of its owner: the seller's own zone, or " +
+      "the Market's for the platform. The server sets the zone. Not for FLASH_SALE, REFERRAL and " +
+      'CASHBACK. Left out in an edit, the hours are removed.',
+  })
+  hours?: object;
   @ApiProperty({ required: false }) testMode?: boolean;
   @ApiProperty({ required: false, description: 'Admin only; needs a fresh two-step code.' })
   specialCampaign?: boolean;
@@ -322,7 +379,8 @@ export class PromotionRequest {
     required: false,
     description:
       '`{ kind: "PERCENT", bps }` or `{ kind: "FIXED", amountMinor }`. Per unit for BUY_X_GET_Y ' +
-      'and FLASH_SALE; FIXED (the amount off one set) for BUNDLE. Not accepted for TIERED_CART ' +
+      'and FLASH_SALE; FIXED (the amount off one set) for BUNDLE; FIXED (the highest list price of one ' +
+      'gift unit) for GIFT_WITH_PURCHASE. Not accepted for TIERED_CART ' +
       '(its tiers) and MULTI_BUY (its group price).',
   })
   reward?: object;
@@ -337,9 +395,21 @@ export class PromotionRequest {
   @ApiProperty({ required: false, description: 'BUY_X_GET_Y: units to buy.' }) buyQty?: number;
   @ApiProperty({
     required: false,
-    description: 'BUY_X_GET_Y: the cheapest units that get the reward.',
+    description:
+      'BUY_X_GET_Y: the cheapest units that get the reward. GIFT_WITH_PURCHASE: the free units of ' +
+      'one order (1 to 10).',
   })
   getQty?: number;
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description:
+      'GIFT_WITH_PURCHASE: the free product, of the store that makes the offer or, for the ' +
+      'platform, of the one store in `sellerIds`. The buyer adds it to the cart; from ' +
+      '`minSpendMinor` of goods that count (without the gift) its price is taken off, whole or not ' +
+      'at all.',
+  })
+  giftProductId?: string;
   @ApiProperty({ required: false, description: 'MULTI_BUY: units in one group (2 or more).' })
   groupQty?: number;
   @ApiProperty({ required: false, description: 'MULTI_BUY: the price of one group, minor units.' })
@@ -363,7 +433,10 @@ export class PromotionRequest {
       'zone of the owning party; with `startsLocal` and `endsLocal` (wall-clock `YYYY-MM-DDTHH:mm`) ' +
       'the window is written in that zone and stored as UTC instants, and `startsAt` and `endsAt` ' +
       'are not sent. A local time that does not exist or happens twice is refused. A flash sale ' +
-      'always has an end.',
+      "always has an end. `packDate` (a seller's, on listed products, where the Market has it): " +
+      '`{ kind: "USE_BY" | "BEST_BEFORE", date: "YYYY-MM-DD" }`, the date on the pack of the units, ' +
+      'shown to buyers with the price. The sale ends no later than the end of that day in ' +
+      '`timeZone`, and the date never changes.',
   })
   flash?: object;
   @ApiProperty({
@@ -374,8 +447,10 @@ export class PromotionRequest {
       'Market\'s default days when left out), `{ kind: "DELIVERY_ZONE" }` with `zones`, or ' +
       '`{ kind: "MANUAL_GROUP", groupId }` (a manual customer group; a customer gets it only ' +
       'while the group is live and they are in it, fail closed). CUSTOMER_GROUP (seller): ' +
-      '`{ kind: "SELLER_EXCLUSIVE" }` only: the seller\'s own discount, on its items and with its ' +
-      'money, for the customers who joined through its invite link (fail closed).',
+      '`{ kind: "SELLER_EXCLUSIVE" }`, the customers who joined through its invite link, or, where ' +
+      'the Market has them, `{ kind: "SELLER_NEW" }`, a first order from this shop (always one use ' +
+      'per customer), and `{ kind: "SELLER_RETURNING", minDaysSinceLastOrder? }`, no order from ' +
+      'this shop for that many days. On its own items, with its own money (fail closed).',
   })
   segment?: object;
   @ApiProperty({
@@ -474,6 +549,8 @@ export class SellerCampaignBody {
     description: 'The campaign has started; leaving it is then a matter for support.',
   })
   started!: boolean;
+  @ApiProperty({ nullable: true, type: HoursBody, description: 'When it runs; null for any time.' })
+  hours!: HoursBody | null;
   @ApiProperty() testMode!: boolean;
   @ApiProperty({ type: RewardBody }) reward!: RewardBody;
   @ApiProperty({ description: 'The platform part of the discount, basis points of the discount.' })
@@ -805,6 +882,7 @@ export class PromotionFormOptionsBody {
     description: 'Platform money must stay in test mode until the Market confirms its tax ruling.',
   })
   testModeOnly!: boolean;
+  @ApiProperty({ description: 'Whether the Market has gifts with purchase.' }) gifts!: boolean;
   @ApiProperty({ type: String, description: 'Platform money above it needs a fresh code.' })
   stepUpAboveMinor!: string;
   @ApiProperty() sellerMaxDiscountBps!: number;
@@ -817,6 +895,17 @@ const rewardBody = (reward: PromotionUsageView['reward']): RewardBody =>
   reward.kind === 'PERCENT'
     ? { kind: 'PERCENT', bps: reward.bps, amountMinor: null }
     : { kind: 'FIXED', bps: null, amountMinor: minor(reward.amount) };
+
+const hoursBody = (hours: PromotionUsageView['hours']): HoursBody | null => {
+  if (hours === null) return null;
+  const whole = isWholeDay(hours);
+  return {
+    weekdays: [...hours.weekdays],
+    from: whole ? null : clockText(hours.fromMinute),
+    until: whole ? null : clockText(hours.untilMinute),
+    timeZone: hours.timeZone,
+  };
+};
 
 type Common = PromotionUsageView | PromotionView | OwnPromotionView;
 function common(view: Common) {
@@ -831,6 +920,7 @@ function common(view: Common) {
     code: view.code,
     startsAt: iso(view.startsAt),
     endsAt: isoOrNull(view.endsAt),
+    hours: hoursBody(view.hours),
     testMode: view.testMode,
     reward: rewardBody(view.reward),
     currency: view.currency,
@@ -849,6 +939,7 @@ function common(view: Common) {
     })),
     buyQty: view.buyQty,
     getQty: view.getQty,
+    giftProductId: view.giftProductId,
     groupQty: view.groupQty,
     bundleItems: view.bundleItems.map((item) => ({
       productId: item.productId,
@@ -858,7 +949,11 @@ function common(view: Common) {
     flash:
       view.flash === null
         ? null
-        : { unitLimit: view.flash.unitLimit, timeZone: view.flash.timeZone },
+        : {
+            unitLimit: view.flash.unitLimit,
+            timeZone: view.flash.timeZone,
+            packDate: view.flash.packDate,
+          },
     segment:
       view.segment === null
         ? null
@@ -921,6 +1016,7 @@ export const sellerCampaignBody = (view: SellerCampaignView): SellerCampaignBody
   startsAt: iso(view.startsAt),
   endsAt: isoOrNull(view.endsAt),
   started: view.started,
+  hours: hoursBody(view.hours),
   testMode: view.testMode,
   reward: rewardBody(view.reward),
   platformShareBps: view.platformShareBps,
@@ -1026,6 +1122,7 @@ export const formOptionsBody = (view: PromotionFormOptions): PromotionFormOption
   currency: view.currency,
   timeZone: view.timeZone,
   testModeOnly: view.testModeOnly,
+  gifts: view.gifts,
   stepUpAboveMinor: minor(view.stepUpAbove),
   sellerMaxDiscountBps: view.sellerMaxDiscountBps,
   codeWarningBps: view.codeWarningBps,

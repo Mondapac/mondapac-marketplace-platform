@@ -43,7 +43,12 @@ import {
   type Query,
   type SortField,
 } from './query.ts';
-import { CUSTOMER_VIEWS, type CustomerView, type SellerCustomerPage } from './types.ts';
+import {
+  CUSTOMER_VIEWS,
+  INVITE_CUSTOMERS_HREF,
+  type CustomerView,
+  type SellerCustomerPage,
+} from './types.ts';
 
 const OPEN_ENDED = Number.MAX_SAFE_INTEGER;
 const LIST_PATH = 'customers/seller/customers/list';
@@ -325,7 +330,7 @@ export function CustomersList({
       body={t('empty.body')}
       action={
         canInvite ? (
-          <a className="font-medium text-link underline" href="/settings/invite-customers">
+          <a className="font-medium text-link underline" href={INVITE_CUSTOMERS_HREF}>
             {t('empty.invite')}
           </a>
         ) : undefined

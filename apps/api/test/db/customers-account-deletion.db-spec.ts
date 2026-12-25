@@ -420,6 +420,9 @@ describe.each(TEST_MARKETS)(
         memberships: {
           forgetBuyer: () => Promise.resolve(ok({ orders: 0 })),
         },
+        promotions: {
+          forgetBuyer: () => Promise.resolve(ok({ coupons: 0 })),
+        },
         stepUp: new RecordingStepUp(clock.now()),
       };
     };

@@ -1,6 +1,8 @@
 // What `GET dashboard/admin/kpis` answers (apps/api AdminKpisBody). Money is minor units as a
 // string with its currency; rates are basis points; a section the session has no key for is null.
 
+import type { Funding, PromotionType } from '../promotions/types.ts';
+
 export const KPI_PERIODS = ['today', '7d', '30d', 'month'] as const;
 export type KpiPeriod = (typeof KPI_PERIODS)[number];
 /** A preset, or `custom` (a from/to range in the address). */
@@ -13,7 +15,7 @@ export const isKpiPeriod = (value: unknown): value is KpiPeriod =>
 /**
  * The sections `GET dashboard/admin/kpis?sections=` takes (the API's closed set, ADMIN_KPI_SECTIONS;
  * any other name is a 400). A section not asked for is null, like one without its key. The
- * `highlight-` names are read only when named.
+ * `highlight-` names, `net-revenue` and `commission` are read only when named.
  */
 export type KpiSectionName =
   | 'operations'
@@ -24,7 +26,11 @@ export type KpiSectionName =
   | 'shopping-funnel'
   | 'zero-result-searches'
   | 'discount-cost'
+  | 'new-buyers'
+  | 'running-discounts'
   | 'delivery-costs'
+  | 'net-revenue'
+  | 'commission'
   | 'abandoned-carts'
   | 'reviews'
   | 'top-sellers'
@@ -89,6 +95,11 @@ export interface KpiAllowed {
   readonly reviews: boolean;
   /** The delivery costs card: `reporting.delivery-report.view`. */
   readonly deliveryCosts: boolean;
+  /**
+   * Net revenue and its parts: the money key, the delivery costs key and
+   * `promotions.promotion.manage`, all three. With the money key alone the commission shows instead.
+   */
+  readonly netRevenue: boolean;
   /** The dispute rate: `commission-payouts.dispute.view` and the orders key. */
   readonly disputes: boolean;
 }
@@ -104,9 +115,24 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
     discounts: keys.has(KPI_MONEY_PERMISSION) && keys.has(KPI_PROMOTIONS_PERMISSION),
     reviews: keys.has(KPI_REVIEWS_PERMISSION),
     deliveryCosts: keys.has(KPI_DELIVERY_COSTS_PERMISSION),
+    netRevenue: [
+      KPI_MONEY_PERMISSION,
+      KPI_DELIVERY_COSTS_PERMISSION,
+      KPI_PROMOTIONS_PERMISSION,
+    ].every((key) => keys.has(key)),
     disputes: keys.has(KPI_DISPUTES_PERMISSION) && keys.has(KPI_ORDERS_PERMISSION),
   };
 };
+
+/**
+ * The section the net revenue card reads: the whole figure with its three keys, the commission alone
+ * with the money key. Never both.
+ */
+export const netRevenueSections = ({
+  netRevenue,
+  money,
+}: Pick<KpiAllowed, 'netRevenue' | 'money'>): readonly KpiSectionName[] =>
+  netRevenue ? ['net-revenue'] : money ? ['commission'] : [];
 
 /** True when the session may be shown any of the KPI cards (the page then reads them). */
 export const wantsKpis = (allowed: KpiAllowed): boolean =>
@@ -183,8 +209,6 @@ export interface FinanceKpis {
   readonly deltas: Readonly<Record<keyof FinanceValues, KpiDelta>>;
   readonly series: readonly FinancePoint[];
   readonly previousSeries: readonly FinancePoint[];
-  /** Net revenue and take rate; null when only this read failed (GMV still shows). */
-  readonly net: FinanceNet | null;
 }
 
 export interface TopSellerRow {
@@ -230,46 +254,79 @@ export type NotRecorded = {
   readonly reason: 'not-reported' | 'not-recorded';
 };
 
-export type KpiLedgerReason =
-  | 'ready'
-  | 'backfill-not-finished'
-  | 'backfill-refused-rows'
-  | 'days-not-matching'
-  | 'insufficient-activity';
+/**
+ * The parts of net revenue in the order they are read (the API's NET_REVENUE_PARTS). The first two
+ * are added, the other five are costs sent as positive amounts.
+ */
+export const NET_REVENUE_PARTS = [
+  'commission',
+  'deliveryResult',
+  'platformDiscounts',
+  'cashbackAndCredits',
+  'platformRefunds',
+  'fees',
+  'lostDisputes',
+] as const;
+export type NetRevenuePart = (typeof NET_REVENUE_PARTS)[number];
 
-export interface NetComponent {
-  readonly status: 'available' | 'not-available';
-  readonly amount?: KpiMoney;
-  readonly reason?: 'not-reported' | 'not-recorded';
+/** Why a range has no amount. */
+export type NetRevenueReason = 'history-not-loaded' | 'ledger-not-ready' | 'too-few-orders';
+
+export interface NetRevenueCoverage {
+  /** The orders paid in the range. */
+  readonly orders: number;
+  /** The orders in the amounts; the others are left out whole. */
+  readonly counted: number;
+  readonly leftOut: {
+    readonly waiting: number;
+    readonly disputed: number;
+    readonly unknown: number;
+    readonly notRecorded: number;
+  };
 }
 
-/** The total of net revenue: `partial` carries no amount, only what is missing. */
-export type NetTotal =
+/** One range: whole, or withheld with its reason. Never a partial sum, never a zero in its place. */
+export type NetRevenueRange =
+  | {
+      readonly status: 'complete';
+      readonly total: KpiMoney;
+      readonly parts: Readonly<Record<NetRevenuePart, KpiMoney>>;
+      /** The part of `cashbackAndCredits` given in the range without an order. */
+      readonly creditsWithoutOrder: KpiMoney;
+      /** Of the GMV without GST of the counted orders; null with no sales. */
+      readonly takeRateBp: number | null;
+      readonly coverage: NetRevenueCoverage;
+    }
+  | {
+      readonly status: 'withheld';
+      readonly reason: NetRevenueReason;
+      /** The parts that are not read yet; only with `history-not-loaded`. */
+      readonly missing: readonly string[];
+      readonly coverage: NetRevenueCoverage;
+    };
+
+export interface NetRevenueKpis {
+  readonly current: NetRevenueRange;
+  readonly previous: NetRevenueRange;
+  readonly deltas: { readonly total: KpiDelta; readonly takeRateBp: KpiDelta };
+  /** Deliveries in the delivery result whose cost is an estimate; null while withheld. */
+  readonly estimatedDeliveries: number | null;
+}
+
+export type CommissionRange = {
+  readonly orders: number;
+  /** Of them, the orders whose commission is known. */
+  readonly known: number;
+} & (
   | { readonly status: 'complete'; readonly amount: KpiMoney }
-  | { readonly status: 'partial'; readonly missing: readonly string[] };
+  | { readonly status: 'withheld'; readonly reason: NetRevenueReason }
+);
 
-export interface NetRevenue {
-  readonly currency: string;
-  readonly commissionCharged: KpiMoney;
-  readonly commissionRefunded: KpiMoney;
-  readonly components: Readonly<Record<string, NetComponent>>;
-  readonly total: NetTotal;
-}
-
-export interface TakeRate {
-  readonly status: 'complete' | 'partial' | 'no-sales';
-  readonly rateBp?: number;
-  readonly basis?: readonly string[];
-  readonly missing?: readonly string[];
-}
-
-export interface FinanceNet {
-  readonly readiness: { readonly ready: boolean; readonly reason: KpiLedgerReason };
-  /** Null until the ledger is ready. */
-  readonly current: NetRevenue | null;
-  readonly previous: NetRevenue | null;
-  readonly takeRate: { readonly current: TakeRate | null; readonly previous: TakeRate | null };
-  readonly deltas: Readonly<Record<string, KpiDelta>>;
+/** What a viewer without all three keys of net revenue sees in its place. */
+export interface CommissionKpis {
+  readonly current: CommissionRange;
+  readonly previous: CommissionRange;
+  readonly change: KpiDelta;
 }
 
 export type SameDayShare =
@@ -450,11 +507,103 @@ export interface DiscountCostKpis {
   readonly platformShare?: KpiMoney;
   readonly sellerShare?: KpiMoney;
   readonly platformShareBp?: number | null;
+  /** `amount` of the period's GMV; null without sales. */
+  readonly gmvShareBp?: number | null;
   readonly change?: KpiDelta;
   readonly previousAmount?: KpiMoney;
   readonly byKind?: readonly DiscountKindCost[];
-  /** Null when 1 to 4 orders gave a discount back (held back). */
+  /** By cancelled orders. Null when 1 to 4 orders gave a discount back (held back). */
   readonly released?: { readonly orders: number; readonly amount: KpiMoney } | null;
+  /** By refunds. Null when held back, and while `refundsCounted` is false. */
+  readonly returned?: { readonly orders: number; readonly amount: KpiMoney } | null;
+  /** False while the older orders are read: a refunded discount is then still in `amount`. */
+  readonly refundsCounted?: boolean;
+}
+
+/** Whether an earlier group of new buyers bought again; the group's days are always told. */
+export type BoughtAgainKpi = {
+  readonly withinDays: number;
+  readonly group: { readonly from: string; readonly to: string };
+} & (
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  /** Only this figure could not be read. */
+  | { readonly status: 'unavailable' }
+  | {
+      readonly status: 'available';
+      readonly buyers: number;
+      readonly boughtAgain: number;
+      readonly rateBp: number;
+    }
+);
+
+/** What the first-order discount did for the new buyers. */
+export type FirstOrderEffectKpi =
+  /** The older orders are still being read. */
+  | { readonly status: 'preparing' }
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  | {
+      readonly status: 'available';
+      readonly costPerNewBuyer: KpiMoney;
+      readonly orders: number;
+      readonly shareBp: number;
+    };
+
+export interface NewBuyersKpis {
+  /** Each checkout once, however many sellers it had. */
+  readonly newBuyers: number;
+  readonly previousNewBuyers: number;
+  readonly change: KpiDelta;
+  /** Paid seller orders; `unknown` were paid before it was recorded and belong in neither. */
+  readonly orders: { readonly first: number; readonly repeat: number; readonly unknown: number };
+  readonly boughtAgain: BoughtAgainKpi;
+  /** Null: the discount is off and was not used, so its figures are left out. */
+  readonly firstOrderDiscount: FirstOrderEffectKpi | null;
+}
+
+export interface RunningBudget {
+  /** `month`: the budget of this calendar month, whatever the period. */
+  readonly period: 'total' | 'month';
+  readonly amount: KpiMoney;
+  readonly spent: KpiMoney;
+  /** Whole percent, at most 100. */
+  readonly percent: number;
+  /** `warning` from 80%. */
+  readonly level: 'ok' | 'warning' | 'used-up';
+}
+
+export type RunningFigures =
+  | { readonly status: 'preparing' }
+  | { readonly status: 'not-enough-data'; readonly minimum: number }
+  | {
+      readonly status: 'available';
+      readonly orders: number;
+      /** Null: not known for any of the orders. */
+      readonly sales: KpiMoney | null;
+      /** Some older orders are missing from `sales`. */
+      readonly salesIncomplete: boolean;
+      readonly cost: KpiMoney;
+    };
+
+export interface RunningDiscount {
+  readonly key: string;
+  /** A Market setting has no name and no promotion page: it is edited in Settings > Promotions. */
+  readonly source: 'promotion' | 'market-setting';
+  readonly type: PromotionType | 'FIRST_ORDER';
+  readonly name: string | null;
+  /** Null: the platform's own. */
+  readonly seller: { readonly id: string; readonly storeName: string | null } | null;
+  readonly payer: Funding;
+  readonly endsAt: string | null;
+  /** Null: no limit. */
+  readonly budget: RunningBudget | null;
+  readonly figures: RunningFigures;
+}
+
+export interface RunningDiscountsKpis {
+  /** Every discount running now, also those not in `rows`. */
+  readonly running: number;
+  /** At most five, the most sales first. */
+  readonly rows: readonly RunningDiscount[];
 }
 
 export interface AbandonedCartsKpis {
@@ -609,6 +758,9 @@ export interface AdminKpis {
   } | null;
   readonly operations: KpiSection<OperationsKpis> | null;
   readonly finance: KpiSection<FinanceKpis> | null;
+  /** Read only by name; one of the two at most ({@link netRevenueSections}). */
+  readonly netRevenue?: KpiSection<NetRevenueKpis> | null;
+  readonly commission?: KpiSection<CommissionKpis> | null;
   readonly ordersByStatus: KpiSection<OrdersByStatusKpis> | null;
   // Phase 2 sections: optional so an answer of an older API reads as "left out".
   readonly ordersByState?: KpiSection<OrdersByStateKpis> | null;
@@ -616,6 +768,8 @@ export interface AdminKpis {
   readonly shoppingFunnel?: KpiSection<ShoppingFunnelKpis> | null;
   readonly zeroResultSearches?: KpiSection<ZeroResultSearchesKpis> | null;
   readonly discountCost?: KpiSection<DiscountCostKpis> | null;
+  readonly newBuyers?: KpiSection<NewBuyersKpis> | null;
+  readonly runningDiscounts?: KpiSection<RunningDiscountsKpis> | null;
   readonly abandonedCarts?: KpiSection<AbandonedCartsKpis> | null;
   /** Always the last 30 Market days, whatever period the page shows. */
   readonly reviews?: (KpiSection<ReviewsKpis> & { readonly period?: ReviewsWindow }) | null;

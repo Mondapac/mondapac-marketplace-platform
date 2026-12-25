@@ -12,12 +12,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+// It reads by itself and has its own spec (campaign-links.spec.tsx).
+vi.mock('./campaign-links.tsx', () => ({ CampaignLinksSection: () => null }));
 
 import { callApi } from '../api/client.ts';
 import { CampaignCalendar, spanOf } from './campaign-calendar.tsx';
 import { campaignProblemOf } from './campaign-commands.ts';
 import { emptyCampaign, campaignFormOf } from './campaign-form.ts';
 import { CampaignFormPage } from './campaign-form-page.tsx';
+import { readableContent, type CampaignContentItem } from './campaign-content.ts';
 import { CampaignPage } from './campaign-page.tsx';
 import { CampaignsView } from './campaigns-view.tsx';
 import { isCampaignId } from './types.ts';
@@ -89,9 +92,44 @@ const PARTS: readonly CampaignPart[] = [
     issues: ['paused', 'no-sellers'],
   },
 ];
+const content = (
+  patch: Partial<NonNullable<CampaignContentItem['content']>> = {},
+): NonNullable<CampaignContentItem['content']> => ({
+  name: 'Ramadan page',
+  detail: null,
+  status: 'live',
+  startsAt: null,
+  endsAt: null,
+  areas: null,
+  ...patch,
+});
+const SITE: readonly CampaignContentItem[] = [
+  {
+    kind: 'PAGE',
+    id: id('c1'),
+    slideId: null,
+    state: 'read',
+    content: content({ detail: '/l/ramadan' }),
+    issues: [],
+  },
+  {
+    kind: 'SLIDE',
+    id: id('c2'),
+    slideId: id('d2'),
+    state: 'read',
+    content: content({
+      name: 'Home hero',
+      detail: 'Iftar boxes',
+      status: 'pending',
+      endsAt: '2027-02-20T14:00:00Z',
+    }),
+    issues: ['waiting-approval', 'outside-dates'],
+  },
+];
 const detail = (patch: Partial<CampaignDetail> = {}): CampaignDetail => ({
   ...row('a1', { name: 'Ramadan 2027' }),
   offers: { state: 'read', count: 2, notReady: 1, items: PARTS },
+  content: { notReady: 1, byCampaignDates: false, items: SITE },
   ...patch,
 });
 const OPTIONS: CampaignOptions = {
@@ -154,8 +192,11 @@ const list = (manager = true) =>
       zone={ZONE}
     />,
   );
-const page = (initial = detail(), gates = { manage: true, promotions: true, zones: true }) =>
-  wrap(<CampaignPage initial={initial} gates={gates} csrfToken="csrf-1" zone={ZONE} />);
+const ALL_CONTENT = { PAGE: true, POPUP: true, SLIDE: true, SHOWCASE: true };
+const page = (
+  initial = detail(),
+  gates = { manage: true, promotions: true, zones: true, content: ALL_CONTENT },
+) => wrap(<CampaignPage initial={initial} gates={gates} csrfToken="csrf-1" zone={ZONE} />);
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const dialog = () => within(screen.getByRole('dialog'));
 const menuOf = async (name: string) => {
@@ -258,6 +299,7 @@ describe('the page of a campaign', () => {
       manage: false,
       promotions: false,
       zones: false,
+      content: ALL_CONTENT,
     });
     expect(
       screen.getByText(/2 promotions\. You need permission to manage promotions/),
@@ -271,7 +313,8 @@ describe('the page of a campaign', () => {
     page(detail({ state: 'DRAFT', budgetMinor: null, budgetLevel: 'OK' }));
     press('Schedule…');
     expect(dialog().getByText(/no total limit, so a fresh sign-in code/)).toBeTruthy();
-    expect(dialog().getByText(/1 promotion is not ready/)).toBeTruthy();
+    // A promotion and a slide.
+    expect(dialog().getByText(/2 items in this campaign are not ready/)).toBeTruthy();
     fireEvent.click(dialog().getByRole('button', { name: 'Schedule campaign' }));
     await waitFor(() =>
       expect(commands()).toEqual([['POST', `${path('a1')}/schedule`, { expectedVersion: 3 }]]),
@@ -323,6 +366,182 @@ describe('the page of a campaign', () => {
   });
 });
 
+describe('the site content of a campaign', () => {
+  // jsdom has no matchMedia; an open dropdown asks it whether to be a sheet. A wide window here.
+  beforeEach(() =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'),
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    })),
+  );
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says what each piece is, where to edit it and what is not ready', () => {
+    page();
+    const landing = screen.getByRole('link', { name: 'Ramadan page' });
+    expect(landing.getAttribute('href')).toBe(`/content/pages/${id('c1')}`);
+    expect(landing.closest('tr')!.textContent).toContain('Landing page · /l/ramadan');
+    expect(landing.closest('tr')!.textContent).toContain('No dates of its own');
+    const slide = screen.getByRole('link', { name: 'Iftar boxes' });
+    expect(slide.getAttribute('href')).toBe(`/content/sliders/${id('c2')}`);
+    const row = slide.closest('tr')!.textContent;
+    expect(row).toContain('Slide in Home hero');
+    expect(row).toContain('It waits for approval.');
+    expect(row).toContain('Its dates do not cover the whole campaign.');
+    expect(row).toContain('Until 21 Feb');
+    expect(screen.getByText(/1 item is not ready\./)).toBeTruthy();
+    expect(screen.queryByText(/Only popups can be limited/)).toBeNull();
+  });
+
+  it('names what is gone or may not be seen, and says what a local campaign can limit', () => {
+    const items: readonly CampaignContentItem[] = [
+      { ...SITE[0]!, content: null, issues: ['missing'] },
+      { ...SITE[1]!, kind: 'POPUP', slideId: null, state: 'denied', content: null, issues: [] },
+    ];
+    answers(() => ({ defaultLanguage: 'en', areas: [] }));
+    page(
+      detail({
+        kind: 'LOCAL',
+        zones: ['north'],
+        content: { notReady: 1, byCampaignDates: false, items },
+      }),
+    );
+    expect(screen.getByText('It can’t be found any more.')).toBeTruthy();
+    expect(screen.getByText('You need permission to see this')).toBeTruthy();
+    expect(screen.getByText(/Only popups can be limited to delivery areas/)).toBeTruthy();
+  });
+
+  it('saves all kinds as one set, and keeps those the admin may not choose', async () => {
+    const slide = {
+      sliderId: id('c2'),
+      sliderName: 'Home hero',
+      slideId: id('d3'),
+      position: 2,
+      words: 'Dates week',
+    };
+    answers((target) => {
+      if (target === 'storefront/admin/sliders/slide-choices') return { items: [slide] };
+      if (target.startsWith('marketing/')) return detail();
+      return { items: [], total: 0 };
+    });
+    const readable = readableContent(['storefront.popup.read', 'storefront.slide.read']);
+    page(detail(), { manage: true, promotions: true, zones: true, content: readable });
+    press('Choose site content…');
+    expect(dialog().getByText(/permission to choose: Landing pages, Showcases/)).toBeTruthy();
+    fireEvent.click(dialog().getByRole('combobox', { name: /Slides/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Dates week/ }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Save site content' }));
+    await waitFor(() =>
+      expect(commands()).toEqual([
+        [
+          'PUT',
+          `${path('a1')}/content`,
+          {
+            expectedVersion: 3,
+            content: [
+              { kind: 'PAGE', id: id('c1'), slideId: null },
+              { kind: 'SLIDE', id: id('c2'), slideId: id('d2') },
+              { kind: 'SLIDE', id: id('c2'), slideId: id('d3') },
+            ],
+          },
+        ],
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('offers popups that are not archived, by the search of the server', async () => {
+    answers((target) =>
+      target.startsWith('storefront/admin/popups')
+        ? {
+            items: [
+              { id: id('e1'), internalName: 'Iftar offer', status: 'draft' },
+              { id: id('e2'), internalName: 'Old offer', status: 'archived' },
+            ],
+            total: 2,
+          }
+        : { items: [], total: 0 },
+    );
+    page();
+    press('Choose site content…');
+    fireEvent.click(dialog().getByRole('combobox', { name: /Popups/ }));
+    const option = await screen.findByRole('option', { name: /Iftar offer/ });
+    expect(option.textContent).toContain('Draft');
+    expect(screen.queryByRole('option', { name: /Old offer/ })).toBeNull();
+  });
+
+  it('brings a refused save into view and names the item to take out', async () => {
+    const scrolled = vi.fn();
+    const before = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value(this: Element) {
+        scrolled(this.textContent);
+      },
+    });
+    try {
+      answers(
+        (target) =>
+          target.startsWith('storefront/admin/popups')
+            ? { items: [{ id: id('e1'), internalName: 'Eid gifts', status: 'live' }], total: 1 }
+            : { items: [], total: 0 },
+        () => no(400, 'validation.failed', { fields: [{ path: 'content.1', code: 'archived' }] }),
+      );
+      page();
+      press('Choose site content…');
+      expect(dialog().getByText('2 of 50 items')).toBeTruthy();
+      fireEvent.click(dialog().getByRole('combobox', { name: /Popups/ }));
+      fireEvent.click(await screen.findByRole('option', { name: /Eid gifts/ }));
+      expect(dialog().getByText('3 of 50 items')).toBeTruthy();
+      fireEvent.click(dialog().getByRole('button', { name: 'Save site content' }));
+      const text = /“Eid gifts” was archived or can’t be found\. Take it out and save again\./;
+      expect(await dialog().findByText(text)).toBeTruthy();
+      expect(scrolled).toHaveBeenCalledWith(expect.stringMatching(text));
+    } finally {
+      if (before === undefined) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      else Object.defineProperty(Element.prototype, 'scrollIntoView', before);
+    }
+  });
+
+  it('says that the dates of the campaign decide, and gives the content of an ended one back', async () => {
+    answers(() => detail());
+    const dated = { notReady: 1, byCampaignDates: true, items: SITE };
+    page(detail({ state: 'ENDED', content: dated }));
+    expect(screen.getByText(/show only while a scheduled campaign they are in/)).toBeTruthy();
+    press('Take all content out…');
+    const text = dialog().getByText(/The 2 items leave the campaign/).textContent;
+    expect(text).toContain('shows by its own dates again');
+    fireEvent.click(dialog().getByRole('button', { name: 'Take all content out' }));
+    await waitFor(() =>
+      expect(commands()).toEqual([
+        ['PUT', `${path('a1')}/content`, { expectedVersion: 3, content: [] }],
+      ]),
+    );
+    cleanup();
+    page(detail({ state: 'ENDED', content: dated }), {
+      manage: false,
+      promotions: true,
+      zones: true,
+      content: ALL_CONTENT,
+    });
+    expect(screen.queryByRole('button', { name: 'Take all content out…' })).toBeNull();
+  });
+
+  it('gives no choice to a viewer, without a key to read content, and after the end', () => {
+    const gates = { manage: true, promotions: true, zones: true, content: ALL_CONTENT };
+    for (const [initial, change] of [
+      [detail(), { manage: false }],
+      [detail(), { content: readableContent([]) }],
+      [detail({ state: 'ENDED' }), {}],
+    ] as const) {
+      page(initial, { ...gates, ...change });
+      expect(screen.queryByRole('button', { name: 'Choose site content…' })).toBeNull();
+      cleanup();
+    }
+  });
+});
+
 describe('the answers of a refused command', () => {
   it.each([
     [no(0, 'network'), 'network'],
@@ -333,6 +552,15 @@ describe('the answers of a refused command', () => {
       no(400, 'validation.failed', { fields: [{ path: 'promotionIds.0', code: 'owner' }] }),
       'not-usable',
     ],
+    [
+      no(400, 'validation.failed', { fields: [{ path: 'content.0', code: 'not-found' }] }),
+      'content-not-usable',
+    ],
+    [
+      no(400, 'validation.failed', { fields: [{ path: 'zones.1', code: 'not-found' }] }),
+      'zones-gone',
+    ],
+    [no(503, 'marketing.content-unavailable'), 'content-unavailable'],
     [no(500, 'internal'), 'generic'],
   ])('words them by code', ({ failure }, problem) => {
     expect(campaignProblemOf(failure as never)).toBe(problem);

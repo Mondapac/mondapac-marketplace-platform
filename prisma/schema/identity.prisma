@@ -306,6 +306,7 @@ model IdentitySellerAccess {
   createdAt      DateTime                     @map("created_at") @db.Timestamptz(6)
   memberships    IdentitySellerMembership[]
   stepUpPolicies IdentitySellerStepUpPolicy[]
+  teamAccess     IdentitySellerTeamAccess[]
   roles          IdentityRole[]
   sessions       IdentitySession[]
   invitations    IdentityInvitation[]
@@ -401,6 +402,7 @@ model IdentityRole {
   sellerAccess   IdentitySellerAccess?    @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
   permissions    IdentityRolePermission[]
   assignments    IdentityRoleAssignment[]
+  additions      IdentityRoleAccessAddition[]
 
   /// The target of composite foreign keys (data design C3).
   @@unique([marketId, id])
@@ -424,6 +426,44 @@ model IdentityRolePermission {
 
   @@id([marketId, roleId, permissionKey])
   @@map("role_permissions")
+  @@schema("identity")
+}
+
+/// One key a default seller role gained after stores already used it (seller panel upgrade 0.3;
+/// Hassan R15). It is not in role_permissions, because that row reaches every store at once: a
+/// member holds it only when the store's seller_team_access has reached the revision. Written by
+/// the seed routine only; added or removed, never updated. The CHECKs are hand-written.
+model IdentityRoleAccessAddition {
+  marketId      String       @map("market_id") @db.VarChar(8)
+  tenantId      String       @map("tenant_id")
+  roleId        String       @map("role_id") @db.Uuid
+  /// `<module>.<resource>.<action>` (PF 6.1).
+  permissionKey String       @map("permission_key")
+  /// The team access revision that brings the key; 1 or higher.
+  revision      Int
+  role          IdentityRole @relation(fields: [marketId, roleId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, roleId, permissionKey])
+  @@map("role_access_additions")
+  @@schema("identity")
+}
+
+/// A team access revision a store reached (seller panel upgrade 0.3; Hassan R15): written when the
+/// store is created (no confirming account) or when its owner confirms "Update team access" once.
+/// The store is at its highest revision; a store without a row is at 0 and keeps the original keys.
+/// Append-only by privilege. The cascade serves the unverified purge, which deletes seller_access.
+model IdentitySellerTeamAccess {
+  marketId             String               @map("market_id") @db.VarChar(8)
+  tenantId             String               @map("tenant_id")
+  sellerId             String               @map("seller_id") @db.Uuid
+  revision             Int
+  /// Plain id (C4) of the Seller Owner who confirmed; NULL for a store created at this revision.
+  confirmedByAccountId String?              @map("confirmed_by_account_id") @db.Uuid
+  reachedAt            DateTime             @map("reached_at") @db.Timestamptz(6)
+  sellerAccess         IdentitySellerAccess @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, sellerId, revision])
+  @@map("seller_team_access")
   @@schema("identity")
 }
 

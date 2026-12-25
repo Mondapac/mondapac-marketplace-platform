@@ -14,6 +14,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { DiscountPage } from './discount-page.tsx';
+import { NewDiscount } from './form/new-discount.tsx';
 import { DiscountsView } from './discounts-view.tsx';
 import {
   DISCOUNT_STATUSES,
@@ -31,6 +32,8 @@ const row = (n: string, patch: Partial<DiscountRow> = {}): DiscountRow => ({
   name: `Discount ${n}`,
   code: null,
   type: 'CART_DISCOUNT',
+  segmentKind: null,
+  packDate: null,
   status: 'ACTIVE',
   pausedBy: null,
   startsAt: '2026-11-01T00:00:00Z',
@@ -254,6 +257,16 @@ describe('the Discounts list', () => {
     expect(links[0]?.getAttribute('href')).toBe('/discounts/new?type=SELLER_SALE');
     expect(screen.queryByText(/at least 80%/)).toBeNull();
   });
+
+  it('offers a gift with purchase only where the Market has them on', async () => {
+    call.mockResolvedValue(ok({ gifts: true, shopCustomerGroups: false, nearExpirySale: false }));
+    wrap(<NewDiscount />);
+    fireEvent.click(screen.getByRole('button', { name: 'New discount' }));
+    const link = await screen.findByRole('link', { name: /^Gift with purchase/ });
+    expect(link.getAttribute('href')).toBe('/discounts/new?type=GIFT_WITH_PURCHASE');
+    expect(screen.queryByRole('link', { name: /^(Near-expiry|New customers)/ })).toBeNull();
+    expect(call).toHaveBeenCalledWith('GET', 'promotions/seller/form-options');
+  });
 });
 
 const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
@@ -278,15 +291,18 @@ const detail = (patch: Partial<DiscountDetail> = {}): DiscountDetail => ({
   budgetUse: { percent: 84, level: 'warning' },
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
   flash: null,
+  segment: null,
   usesCount: 312,
   spentMinor: '168040',
   ...patch,
@@ -393,10 +409,42 @@ describe('the page of one discount', () => {
     expect(screen.getByText('1 chosen product')).toBeTruthy();
   });
 
+  it('names a near-expiry sale and a discount for some customers for what they are', () => {
+    page(
+      detail({
+        type: 'FLASH_SALE',
+        code: null,
+        flash: {
+          unitLimit: 12,
+          timeZone: 'UTC',
+          packDate: { kind: 'BEST_BEFORE', date: '2026-12-31' },
+        },
+      }),
+    );
+    expect(screen.getByText('Near-expiry sale')).toBeTruthy();
+    expect(screen.getByText('Best before')).toBeTruthy();
+    expect(screen.getByText('31 Dec 2026')).toBeTruthy();
+    cleanup();
+    page(
+      detail({
+        type: 'CUSTOMER_GROUP',
+        code: null,
+        segment: { kind: 'SELLER_RETURNING', minDaysSinceLastOrder: 60 },
+      }),
+    );
+    expect(
+      screen.getByText(
+        '15% off for customers who last ordered from your store 60 days ago or longer.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Open Exclusive perks' })).toBeNull();
+  });
+
   it('sends an exclusive perk to its own settings page', () => {
     page(detail({ type: 'CASHBACK', code: null }));
     expect(screen.getByRole('link', { name: 'Open Exclusive perks' }).getAttribute('href')).toBe(
-      '/settings/exclusive-perks',
+      '/exclusive-perks',
     );
     expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Duplicate' })).toBeNull();

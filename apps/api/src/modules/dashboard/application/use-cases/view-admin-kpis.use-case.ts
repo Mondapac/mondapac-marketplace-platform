@@ -24,7 +24,10 @@ import type {
   DiscountCostAnswer,
   FinanceAnswer,
   KpiFailure,
+  MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
+  NetRevenueBreakdownAnswer,
+  NewBuyersAnswer,
   OperationsAnswer,
   OrderStatusAnswer,
   MarketplaceReviewsAnswer,
@@ -33,6 +36,7 @@ import type {
   PeriodRefused,
   PeriodRequest,
   ReportingKpiFacade,
+  RunningDiscountsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
   AbandonedCartsAnswer,
@@ -45,7 +49,7 @@ import type {
 } from '../../../../platform/work-queue/work-queue-count';
 import {
   ADMIN_KPI_SECTION_KEYS,
-  isHighlightSection,
+  isReadOnlyByName,
   type AdminKpiSectionName,
 } from '../admin-kpi-sections';
 import {
@@ -158,7 +162,7 @@ export interface AdminKpisInput {
   readonly period: PeriodRequest;
   /**
    * Only these sections are read, the others answer null; absent or null: every section but the
-   * highlights, which are read only by name.
+   * highlights, the net revenue and the commission, which are read only by name.
    */
   readonly sections?: ReadonlySet<AdminKpiSectionName> | null;
 }
@@ -208,10 +212,28 @@ export interface AdminKpisAnswer {
    */
   readonly discountCost: KpiSection<DiscountCostAnswer> | null;
   /**
+   * The new buyers of the period and how many of an earlier group bought again; null without both
+   * keys of {@link discountCost}, for it tells what the first-order discount cost.
+   */
+  readonly newBuyers: KpiSection<NewBuyersAnswer> | null;
+  /** The discounts running now, by their sales of the period; null without the same two keys. */
+  readonly runningDiscounts: KpiSection<RunningDiscountsAnswer> | null;
+  /**
    * What the period's courier deliveries brought in and cost (the delivery cost report's totals);
    * null without `reporting.delivery-report.view`, which the Viewer role does not hold.
    */
   readonly deliveryCosts: KpiSection<DeliveryCostsAnswer> | null;
+  /**
+   * Mondapac's net revenue of the period with its seven parts; null unless asked for by name and
+   * without all three of `commission-payouts.settlement.view`, `reporting.delivery-report.view` and
+   * `promotions.promotion.manage`.
+   */
+  readonly netRevenue: KpiSection<NetRevenueBreakdownAnswer> | null;
+  /**
+   * The commission of the period alone; null unless asked for by name and without
+   * `commission-payouts.settlement.view`.
+   */
+  readonly commission: KpiSection<MarketplaceCommissionAnswer> | null;
   /**
    * The open deliveries whose replacement courier costs more than the cap, now, whatever the
    * period. Null without the delivery costs or `ordering.order.view`.
@@ -255,8 +277,8 @@ const logger = new Logger('AdminKpis');
  * strip and trend, orders by status, net revenue, the supply and health numbers and the month against the
  * Market's monthly revenue target (dashboards v2 phase 2). Rule
  * `own-resources` and a platform admin acting as themselves, like the work queue. Each section is
- * read only when it is asked for (`sections`, analytics section PR 1; every one but the highlights
- * when left out) and
+ * read only when it is asked for (`sections`, analytics section PR 1; left out, every one but those
+ * read only by name) and
  * the viewer holds its keys ({@link ADMIN_KPI_SECTION_KEYS}), and its owner checks the key again. Nothing is cached here.
  */
 export class ViewAdminKpis extends UseCase<
@@ -292,7 +314,7 @@ export class ViewAdminKpis extends UseCase<
     const input = { period };
     const held = new Set<string>(viewer.value.permissionKeys);
     const may = (name: AdminKpiSectionName) =>
-      (sections === null ? !isHighlightSection(name) : sections.has(name)) &&
+      (sections === null ? !isReadOnlyByName(name) : sections.has(name)) &&
       ADMIN_KPI_SECTION_KEYS[name].every((key) => held.has(key));
     const { reporting, timeoutMs } = this.deps;
     const ask = <T>(
@@ -321,9 +343,13 @@ export class ViewAdminKpis extends UseCase<
       reviews,
       zeroResultSearches,
       discountCost,
+      newBuyers,
+      runningDiscounts,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,
+      netRevenue,
+      commission,
       highlights,
     ] = await Promise.all([
       ask('operations', () => reporting.marketplaceOperations(context, input)),
@@ -338,6 +364,8 @@ export class ViewAdminKpis extends UseCase<
       ask('reviews', () => reporting.marketplaceReviews(context)),
       ask('zero-result-searches', () => reporting.marketplaceZeroResultSearches(context, input)),
       ask('discount-cost', () => reporting.marketplaceDiscountCost(context, input)),
+      ask('new-buyers', () => reporting.marketplaceNewBuyers(context, input)),
+      ask('running-discounts', () => reporting.marketplaceRunningDiscounts(context, input)),
       ask('abandoned-carts', () => reporting.marketplaceAbandonedCarts(context, input)),
       ask('delivery-costs', () => reporting.marketplaceDeliveryCosts(context, input)),
       may('delivery-costs') && held.has(ORDERING_ORDER_VIEW.key)
@@ -345,6 +373,8 @@ export class ViewAdminKpis extends UseCase<
             this.deps.queues.ordering.costOverCap(context, query),
           )
         : null,
+      ask('net-revenue', () => reporting.marketplaceNetRevenueBreakdown(context, input)),
+      ask('commission', () => reporting.marketplaceCommission(context, input)),
       readAnalyticsHighlights(this.deps, context, input, may),
     ]);
     return ok({
@@ -359,9 +389,13 @@ export class ViewAdminKpis extends UseCase<
       reviews,
       zeroResultSearches,
       discountCost,
+      newBuyers,
+      runningDiscounts,
       abandonedCarts,
       deliveryCosts,
       deliveryCostsToCheck,
+      netRevenue,
+      commission,
       topSellers,
       topCategories,
       health,

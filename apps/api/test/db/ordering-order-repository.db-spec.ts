@@ -128,6 +128,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -173,6 +175,78 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     expect(read).toEqual(order);
     expect(own).toEqual(order);
     expect(foreign).toBeNull();
+  });
+
+  describe('an order paid partly with store credit (marketing 3.1b)', () => {
+    /** Checkout writes no credit yet: the owner role sets it on an order the card holds. */
+    const authorised = async (credit: bigint) => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      await owner.query('UPDATE ordering.orders SET credit_amount = $2 WHERE id = $1', [
+        order.id,
+        credit,
+      ]);
+      await value(market, () =>
+        repository.save(market, {
+          ...order,
+          paymentState: 'authorised',
+          stripePaymentIntentId: `pi_${order.id.replaceAll('-', '')}`,
+        }),
+      );
+      return order;
+    };
+    const due = async (at: Temporal.Instant, target = market) =>
+      value(target, () => repository.findCreditToFinish(target, at, 50));
+    const now = T0.add({ minutes: 10 });
+
+    it('reads the credit, and queues the order for the worker until it is settled', async () => {
+      const order = await authorised(1000n);
+      const mine = async (at: Temporal.Instant, target = market) =>
+        (await due(at, target)).filter((row) => row.orderId === order.id);
+      const found = await value(market, () => repository.findById(market, order.id));
+      expect(found?.credit).toBe(1000n);
+      expect(await mine(now)).toEqual([]);
+
+      await value(market, () => repository.scheduleCreditFinish(market, order.id, now));
+      expect(await mine(now.subtract({ seconds: 1 }))).toEqual([]);
+      expect(await mine(now, other)).toEqual([]);
+      const waiting = { orderId: order.id, attempts: 0 };
+      expect(await mine(now)).toEqual([waiting]);
+
+      // One of two runs at once gets it, and the version of the order stays.
+      const next = now.add({ minutes: 5 });
+      const claim = () => value(market, () => repository.claimCreditFinish(market, waiting, next));
+      expect((await Promise.all([claim(), claim()])).sort()).toEqual([false, true]);
+      expect(await mine(now)).toEqual([]);
+      expect(await mine(next)).toEqual([{ orderId: order.id, attempts: 1 }]);
+      const after = await value(market, () => repository.findById(market, order.id));
+      expect(after?.version).toBe(found!.version);
+
+      await value(market, () =>
+        repository.save(market, {
+          ...after!,
+          status: 'cancelled',
+          cancelReason: 'payment-failed',
+          paymentState: 'voided',
+          cancelledAt: now,
+        }),
+      );
+      expect(await mine(next)).toEqual([]);
+      expect(
+        await value(market, () =>
+          repository.claimCreditFinish(market, { orderId: order.id, attempts: 1 }, next),
+        ),
+      ).toBe(false);
+    });
+
+    it('never queues an order without credit', async () => {
+      const order = await authorised(0n);
+      await value(market, () => repository.scheduleCreditFinish(market, order.id, now));
+      expect((await due(now)).map((row) => row.orderId)).not.toContain(order.id);
+      await expect(
+        sql.query('UPDATE ordering.orders SET credit_finish_at = now() WHERE id = $1', [order.id]),
+      ).rejects.toMatchObject({ code: CHECK });
+    });
   });
 
   it('keeps the frozen shipping tax with its rate and price basis', async () => {
@@ -1602,6 +1676,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         acceptedAt: null,
         acceptBy: T0.add({ minutes: 31 }),
         acceptTargetAt: null,
+        readyDeadlineAt: null,
+        collectDeadlineAt: null,
       });
       const accepted = { ...seller, acceptedAt: T0.add({ minutes: 3 }) };
       expect(await value(market, () => repository.saveAccepted(market, accepted))).toBe('saved');
@@ -1745,6 +1821,153 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(read?.sellerOrders[0]?.readyAt).toEqual(ready.readyAt);
       // Another Market's id of the same value finds nothing.
       expect(await value(other, () => repository.saveReady(other, ready))).toBe('stale');
+    });
+
+    describe("the deadlines by the store's own hours (ADR-0064)", () => {
+      const GRACE = 24;
+      const NOW = T0.add({ hours: 200 });
+      /** An accepted order; `ready` also marks it ready. The deadlines are as given. */
+      const accepted = async (
+        over: Partial<SellerOrder> = {},
+        ready: Partial<SellerOrder> | null = null,
+      ) => {
+        const base = newOrder();
+        const order = {
+          ...base,
+          sellerOrders: base.sellerOrders.map((s) => ({
+            ...s,
+            deliveryMethod: over.deliveryMethod ?? s.deliveryMethod,
+          })),
+        };
+        await value(market, () => repository.insert(market, order));
+        const seller: SellerOrder = {
+          ...order.sellerOrders[0]!,
+          acceptedAt: T0.add({ minutes: 1 }),
+          ...over,
+        };
+        const paid = {
+          ...order,
+          status: 'confirmed' as const,
+          paymentState: 'captured' as const,
+          stripePaymentIntentId: `pi_test_${order.id}`,
+          confirmedAt: T0.add({ minutes: 1 }),
+          sellerOrders: [seller],
+        };
+        expect(await value(market, () => repository.save(market, paid))).toBe('saved');
+        if (ready !== null) {
+          const marked = { ...seller, readyAt: T0.add({ minutes: 2 }), ...ready };
+          expect(await value(market, () => repository.saveReady(market, marked))).toBe('saved');
+        }
+        return order.sellerOrders[0]!.id;
+      };
+      const idsOf = (found: readonly { readonly sellerOrderId: string }[]) =>
+        found.map((entry) => entry.sellerOrderId);
+      const overdue = async (now: Temporal.Instant, target = market) =>
+        idsOf(await value(target, () => repository.findReadyOverdue(target, now, GRACE, 500)));
+      const uncollected = async (now: Temporal.Instant, target = market) =>
+        idsOf(await value(target, () => repository.findPickupUncollected(target, now, GRACE, 500)));
+
+      it('stores each deadline with its own step', async () => {
+        const { order, seller } = await awaitingAcceptance();
+        const taken = {
+          ...seller,
+          acceptedAt: T0.add({ minutes: 3 }),
+          readyDeadlineAt: T0.add({ hours: 60 }),
+        };
+        expect(await value(market, () => repository.saveAccepted(market, taken))).toBe('saved');
+        const read = await value(market, () => repository.findById(market, order.id));
+        expect(read?.sellerOrders[0]).toMatchObject({
+          readyDeadlineAt: taken.readyDeadlineAt,
+          collectDeadlineAt: null,
+        });
+
+        // At payment (Automatic), and the ready mark of a pickup.
+        const readyDeadlineAt = T0.add({ hours: 70 });
+        const collectDeadlineAt = T0.add({ hours: 80 });
+        const id = await accepted(
+          { deliveryMethod: 'pickup', readyDeadlineAt },
+          { collectDeadlineAt },
+        );
+        const { rows } = await sql.query<{ ready_deadline_at: Date; collect_deadline_at: Date }>(
+          'SELECT ready_deadline_at, collect_deadline_at FROM ordering.seller_orders WHERE id = $1',
+          [id],
+        );
+        expect(rows).toEqual([
+          {
+            ready_deadline_at: new Date(readyDeadlineAt.epochMilliseconds),
+            collect_deadline_at: new Date(collectDeadlineAt.epochMilliseconds),
+          },
+        ]);
+      });
+
+      it('finds an unready order by its stored deadline, else by the grace', async () => {
+        const waits = await accepted({ readyDeadlineAt: NOW.add({ seconds: 1 }) });
+        const due = await accepted({ readyDeadlineAt: NOW });
+        const plain = await accepted();
+        const made = await accepted({ readyDeadlineAt: NOW }, {});
+
+        const found = await overdue(NOW);
+        expect(found).toEqual(expect.arrayContaining([due, plain]));
+        expect(found).not.toContain(waits);
+        expect(found).not.toContain(made);
+        expect(await overdue(NOW.add({ seconds: 1 }))).toContain(waits);
+        // A stored deadline earlier than the grace counts too; the plain order still has time.
+        const early = await accepted({ readyDeadlineAt: T0.add({ hours: 2 }) });
+        const soon = await overdue(T0.add({ hours: 3 }));
+        expect(soon).toContain(early);
+        expect(soon).not.toContain(plain);
+        expect(await overdue(NOW, other)).not.toContain(due);
+      });
+
+      it('finds an uncollected pickup by its stored deadline, else by the grace', async () => {
+        const pickup = { deliveryMethod: 'pickup' as const };
+        const waits = await accepted(pickup, { collectDeadlineAt: NOW.add({ seconds: 1 }) });
+        const due = await accepted(pickup, { collectDeadlineAt: NOW });
+        const plain = await accepted(pickup, {});
+
+        const found = await uncollected(NOW);
+        expect(found).toEqual(expect.arrayContaining([due, plain]));
+        expect(found).not.toContain(waits);
+        expect(await uncollected(NOW.add({ seconds: 1 }))).toContain(waits);
+        const soon = await uncollected(T0.add({ hours: 3 }));
+        expect(soon).not.toContain(due);
+        expect(soon).not.toContain(plain);
+        expect(await uncollected(NOW, other)).not.toContain(due);
+      });
+
+      it('refuses a deadline without its step or before it, and one to collect a delivery', async () => {
+        const set = (id: string, column: string, at: Temporal.Instant) =>
+          sql
+            .query(`UPDATE ordering.seller_orders SET ${column} = $2 WHERE id = $1`, [
+              id,
+              new Date(at.epochMilliseconds),
+            ])
+            .then(
+              () => 'allowed',
+              (error: { constraint?: string }) => error.constraint,
+            );
+        const waiting = (await awaitingAcceptance()).seller.id;
+        const pickup = await accepted({ deliveryMethod: 'pickup' }, {});
+        const unready = await accepted({ deliveryMethod: 'pickup' });
+        const courier = await accepted({}, {});
+
+        expect(await set(waiting, 'ready_deadline_at', NOW)).toBe(
+          'seller_orders_ready_deadline_check',
+        );
+        expect(await set(pickup, 'ready_deadline_at', T0)).toBe(
+          'seller_orders_ready_deadline_check',
+        );
+        for (const [id, at] of [
+          [unready, NOW],
+          [courier, NOW],
+          [pickup, T0],
+        ] as const) {
+          expect(await set(id, 'collect_deadline_at', at)).toBe(
+            'seller_orders_collect_deadline_check',
+          );
+        }
+        expect(await set(pickup, 'collect_deadline_at', NOW)).toBe('allowed');
+      });
     });
 
     it('saves the platform-attention state once', async () => {

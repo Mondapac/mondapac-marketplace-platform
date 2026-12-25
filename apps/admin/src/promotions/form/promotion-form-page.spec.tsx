@@ -33,6 +33,7 @@ const OPTIONS: FormOptions = {
   currency: 'AUD',
   timeZone: 'Australia/Brisbane',
   testModeOnly: true,
+  gifts: true,
   stepUpAboveMinor: '100000',
   sellerMaxDiscountBps: 7000,
   codeWarningBps: 1000,
@@ -58,7 +59,7 @@ const wrap = (node: React.ReactNode) =>
       <StepUpProvider>{node}</StepUpProvider>
     </NextIntlClientProvider>,
   );
-const page = (type: FormType, saved: PromotionDetail | null = null) =>
+const page = (type: FormType, saved: PromotionDetail | null = null, customers = false) =>
   wrap(
     <PromotionFormPage
       initial={saved === null ? emptyForm(type, OPTIONS, NOW) : formOf(saved, OPTIONS)}
@@ -69,7 +70,7 @@ const page = (type: FormType, saved: PromotionDetail | null = null) =>
         brands: false,
         collections: false,
         sellers: false,
-        customers: false,
+        customers,
       }}
       csrfToken="csrf-1"
     />,
@@ -112,6 +113,7 @@ const saved: PromotionDetail = {
   budgetUse: null,
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: null,
   productIds: [],
   categoryIds: [],
   brandIds: [],
@@ -121,6 +123,7 @@ const saved: PromotionDetail = {
   tiers: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
@@ -146,12 +149,15 @@ afterEach(() => {
 });
 
 describe('New promotion', () => {
-  it('asks what the promotion does, grouped by goal, and links to its form', () => {
+  it('asks what the promotion does, grouped by goal, and links to its form', async () => {
+    call.mockResolvedValue(ok({ gifts: true }));
     wrap(<NewPromotion />);
     press('New promotion');
     const dialog = screen.getByRole('dialog', { name: 'New promotion' });
     const cart = within(dialog).getByRole('region', { name: 'Get bigger or more orders' });
+    // A gift with purchase only where the Market has them on.
     expect(within(cart).getAllByRole('link')).toHaveLength(4);
+    await waitFor(() => expect(within(cart).getAllByRole('link')).toHaveLength(5));
     expect(
       within(dialog)
         .getByRole('link', { name: /^Free delivery/ })
@@ -213,7 +219,7 @@ describe('the form', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it('opens the Codes tab after single-use codes are created', async () => {
+  it('opens the Codes tab after a promotion with unique codes is created', async () => {
     answer(ok({ id: ID }));
     page('BATCH_CODE');
     expect(screen.queryByRole('textbox', { name: 'Code' })).toBeNull();
@@ -222,6 +228,54 @@ describe('the form', () => {
     fill('Total budget (AUD)', '100');
     press('Create promotion');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/promotions/${ID}?tab=codes`));
+  });
+
+  it('makes a code for one customer group, and asks which one before it saves', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path === 'customers/admin/groups'
+          ? ok({ items: [{ groupId: 'g-1', name: 'Staff', memberCount: 4, archived: false }] })
+          : method === 'GET'
+            ? ok({ items: [] })
+            : ok({ id: ID }),
+      ),
+    );
+    page('CART_CODE', null, true);
+    spring();
+    const onlyGroup = screen.getByRole('switch', { name: 'Only for one customer group' });
+    expect(screen.queryByRole('combobox', { name: /^Customer group/ })).toBeNull();
+    fireEvent.click(onlyGroup);
+    expect(
+      screen.getByText(/the code SPRING15, only for the customers of one customer group\./),
+    ).toBeTruthy();
+    press('Create promotion');
+    expect(await screen.findByText('Choose a customer group.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('combobox', { name: /^Customer group/ }));
+    fireEvent.click(await screen.findByRole('option', { name: /Staff/ }));
+    // The test cart asks whether its customer is in the group.
+    expect(screen.getByRole('switch', { name: 'The customer belongs to the group' })).toBeTruthy();
+    press('Create promotion');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({ segment: { kind: 'MANUAL_GROUP', groupId: 'g-1' } });
+  });
+
+  it('keeps the group of a saved code for an admin who may not read the groups', () => {
+    page('CART_CODE', {
+      ...saved,
+      segment: { kind: 'MANUAL_GROUP', minDaysSinceLastOrder: null, groupId: 'g-1' },
+    });
+    const onlyGroup = screen.getByRole<HTMLButtonElement>('switch', {
+      name: 'Only for one customer group',
+    });
+    expect(onlyGroup.getAttribute('aria-checked')).toBe('true');
+    expect(onlyGroup.disabled).toBe(true);
+    expect(screen.getByText('You need access to customers to choose a group.')).toBeTruthy();
   });
 
   it('empties the discounts of the steps when the kind changes', () => {
@@ -238,6 +292,32 @@ describe('the form', () => {
     expect(first().getByRole<HTMLInputElement>('textbox', { name: 'Cart from (AUD)' }).value).toBe(
       '50',
     );
+  });
+
+  it('limits a promotion to days and hours on the clock of the Market', async () => {
+    answer(ok({ id: ID }));
+    page('CART_CODE');
+    spring();
+    fireEvent.click(screen.getByRole('switch', { name: 'Only on certain days or hours' }));
+    press('Create promotion');
+    expect(await screen.findByText(/This leaves no time out/)).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Monday' }));
+    expect(screen.queryByText(/This leaves no time out/)).toBeNull();
+    expect(
+      screen.getByText(`Days and hours are on the clock of ${OPTIONS.timeZone}.`),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Tue, .* and Sun, all day \(/)).toBeTruthy();
+    press('Create promotion');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]?.[2]).toMatchObject({
+      hours: { weekdays: [2, 3, 4, 5, 6, 7], from: null, until: null },
+    });
+  });
+
+  it('has no hours for a flash sale', () => {
+    page('FLASH_SALE');
+    expect(screen.queryByRole('switch', { name: 'Only on certain days or hours' })).toBeNull();
   });
 
   it('asks before a step of a tiered cart is removed', async () => {
@@ -452,9 +532,16 @@ describe('the test cart', () => {
 });
 
 describe('Generate codes', () => {
-  const dialog = (onMade = vi.fn()) => {
+  const dialog = (onMade = vi.fn(), madeUses = 0) => {
     wrap(
-      <GenerateCodesDialog id={ID} most={500} csrfToken="c" onClose={vi.fn()} onMade={onMade} />,
+      <GenerateCodesDialog
+        promotion={{ id: ID, maxTotalUses: 300, maxUsesPerCustomer: 1 }}
+        most={500}
+        madeUses={madeUses}
+        csrfToken="c"
+        onClose={vi.fn()}
+        onMade={onMade}
+      />,
     );
     return onMade;
   };
@@ -478,7 +565,61 @@ describe('Generate codes', () => {
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     const [address, init] = send.mock.calls[0] as unknown as [string, RequestInit];
     expect(address).toBe(`/api/promotions/admin/promotions/${ID}/batch-codes`);
-    expect(init).toMatchObject({ method: 'POST', body: '{"count":200}' });
+    expect(init).toMatchObject({
+      method: 'POST',
+      body: '{"count":200,"maxUses":1,"maxUsesPerAccount":1}',
+    });
+  });
+
+  it('makes codes for several orders, and says what they allow before it does', async () => {
+    const send = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            code: 'validation.failed',
+            details: { fields: [{ path: 'maxUsesPerAccount', code: 'too-many' }] },
+          }),
+          { status: 400 },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', send);
+    dialog();
+    const each = 'Orders per customer with the same code';
+    // One order has one customer, so there is nothing more to ask.
+    expect(screen.queryByRole('textbox', { name: each })).toBeNull();
+    fill('How many codes', '200');
+    expect(screen.getByText(/^200 codes, each good for one order\./)).toBeTruthy();
+    fill('Orders per code', '1001');
+    press('Generate and download');
+    expect(screen.getByText('Enter a whole number from 1 to 1,000.')).toBeTruthy();
+    // The wrong field takes the focus, so it is seen on a phone and read out.
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Orders per code' }));
+    fill('Orders per code', '5');
+    fill(each, '6');
+    press('Generate and download');
+    expect(screen.getByText('Enter a whole number from 1 to 5.')).toBeTruthy();
+    expect(send).not.toHaveBeenCalled();
+    fill(each, '2');
+    expect(
+      screen.getByText(/^200 codes, each good for 5 orders, at most 2 by the same customer/)
+        .textContent,
+    ).toContain('up to 1,000 orders. You can’t change this');
+    // The limits of the promotion are tighter than the codes.
+    expect(screen.getByText(/^Not all of these orders .* stops after 300 orders/)).toBeTruthy();
+    expect(screen.getByText(/^Each customer gets the discount on 1 order at most/)).toBeTruthy();
+    press('Generate and download');
+    expect(await screen.findByText('Enter a whole number from 1 to 5.')).toBeTruthy();
+    const [, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.body).toBe('{"count":200,"maxUses":5,"maxUsesPerAccount":2}');
+  });
+
+  it('counts the codes made before when it compares with the total limit', () => {
+    dialog(vi.fn(), 200);
+    fill('How many codes', '100');
+    expect(screen.queryByText(/^Not all of these orders/)).toBeNull();
+    fill('How many codes', '101');
+    expect(screen.getByText(/^Not all of these orders .* stops after 300 orders/)).toBeTruthy();
   });
 
   it('tells to look at the number made when the answer is lost', async () => {
@@ -491,5 +632,54 @@ describe('Generate codes', () => {
     press('Generate and download');
     expect(await screen.findByText(/Check the number of codes made on this tab/)).toBeTruthy();
     expect(onMade).not.toHaveBeenCalled();
+  });
+});
+
+describe('a gift with purchase', () => {
+  it('says it in plain words, warns about the commission and tries it with and without the gift', async () => {
+    answer(ok(quote));
+    wrap(
+      <PromotionFormPage
+        initial={{
+          ...emptyForm('GIFT_WITH_PURCHASE', OPTIONS, NOW),
+          giftProductId: 'gift-1',
+          sellerIds: ['store-1'],
+        }}
+        saved={null}
+        options={OPTIONS}
+        gates={{
+          products: false,
+          brands: false,
+          collections: false,
+          sellers: false,
+          customers: false,
+        }}
+        csrfToken="csrf-1"
+      />,
+    );
+    fill('Highest price of one gift (AUD)', '10');
+    fill('Minimum spend (AUD)', '50');
+    fill('Total budget (AUD)', '500');
+    expect(screen.getByText('Spend $50.00 at the store, get the gift free.')).toBeTruthy();
+    expect(screen.getByText(/only when its commission on the order covers/)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /^Most off one order/ })).toBeNull();
+    press('Try this cart');
+    expect(await screen.findByText(/does not cover the gift/)).toBeTruthy();
+    expect(sent()[0]?.[2]).toMatchObject({
+      lines: [
+        { id: 'goods', sellerId: 'store-1' },
+        {
+          id: 'gift',
+          productId: 'gift-1',
+          sellerId: 'store-1',
+          unitPriceMinor: '1000',
+          quantity: 1,
+        },
+      ],
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'The gift is in the cart' }));
+    press('Try this cart');
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect((sent()[1]?.[2] as { lines: unknown[] }).lines).toHaveLength(1);
   });
 });

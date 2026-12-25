@@ -3,9 +3,16 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { CERTIFICATION_OWN_CERTIFICATE_MANAGE } from '../../contracts/permissions';
 import { UNAPPROVED_UPLOAD_LIMITS, UPLOAD_LIMITS } from '../../domain/rate-limits';
+import { fileRequirementOf, MAX_DOCUMENTS_PER_REQUIREMENT } from '../../domain/requirement-answer';
 import { draftEditVerdict, MAX_DOCUMENTS_PER_CERTIFICATE } from '../../domain/seller-certificate';
+import { REQUIREMENT_KEY_PATTERN } from '../../domain/type-requirement';
 import { MAX_DOCUMENT_BYTES, type DocumentRefusalCode } from '../intake/document-inspection';
 import type { VaultedDocument } from '../ports/document-ports';
+import type {
+  NewDocument,
+  StoredCertificate,
+  StoredDocument,
+} from '../ports/seller-certificate.repository';
 import {
   invalid,
   ownerOf,
@@ -26,6 +33,11 @@ export interface OwnCertificateUploadDocumentInput {
   readonly certificateId: unknown;
   /** The file as standard base64 text; the type comes from the decoded content. */
   readonly data: unknown;
+  /**
+   * The `file` requirement of the type's published revision the file answers; absent or null for a
+   * file of the certificate itself.
+   */
+  readonly requirementKey?: unknown;
   /** The seller confirmed that the change withdraws the pending submission (design 3.2 row 2). */
   readonly withdrawPending?: unknown;
 }
@@ -42,11 +54,19 @@ export type OwnCertificateUploadDocumentFailure =
   | { readonly code: 'certificate.not-editable' }
   | EditWithdrawsFailure
   | { readonly code: 'document.limit-reached' }
+  | { readonly code: 'document.requirement-limit-reached' }
   | { readonly code: 'draft-quota.exceeded' }
   | { readonly code: 'conflict.stale' }
   | { readonly code: DocumentRefusalCode }
   | RateFailure
   | ValidationFailure;
+
+/** The certificate that takes the file, the files it has and what the new one answers. */
+interface Room {
+  readonly stored: StoredCertificate;
+  readonly documents: readonly StoredDocument[];
+  readonly requirement: NewDocument['requirement'];
+}
 
 /** Seconds a seller is told to wait when the file intake queue is full. */
 const INTAKE_BUSY_RETRY_SECONDS = 5;
@@ -59,7 +79,7 @@ const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
  * metadata, a PDF with active content, encryption or too many pages is refused, and a refused file
  * is not stored. An accepted file is `clean` at once (no scanner yet), encrypted with its own data
  * key wrapped under the seller's key, and counted against the draft quota. Limits: 10 MiB a file,
- * 10 files a certificate, 30 uploads a day (10 for a seller not yet approved). While a submission
+ * 10 files a certificate of which 3 on one `file` requirement of the type, 30 uploads a day (10 for a seller not yet approved). While a submission
  * is pending this is withdraw by edit (design 3.2 row 2): refused with
  * `certificate.edit-withdraws-submission` before the file is read until the seller confirms with
  * `withdrawPending`, then the submission is withdrawn (cause `edited`) in the unit that adds the
@@ -100,6 +120,13 @@ export class OwnCertificateUploadDocument extends UseCase<
     if (input.data.length % 4 !== 0 || !BASE64.test(input.data)) return invalid('data', 'format');
     const withdrawConfirmed = parseWithdrawPending(input.withdrawPending);
     if (withdrawConfirmed === null) return invalid('withdrawPending', 'type');
+    const requirementKey = input.requirementKey ?? null;
+    if (
+      requirementKey !== null &&
+      (typeof requirementKey !== 'string' || !REQUIREMENT_KEY_PATTERN.test(requirementKey))
+    ) {
+      return invalid('requirementKey', 'format');
+    }
 
     const { deps } = this;
     const { market } = context;
@@ -108,13 +135,18 @@ export class OwnCertificateUploadDocument extends UseCase<
     // edit (an edit of a pending submission needs the seller's confirmation) and has room. A refused
     // upload costs no attempt (Hassan L3); the write unit checks all of it again.
     const checked = await deps.unitOfWork
-      .run<
-        | { ok: true; typeId: Id<'CertificationType'> }
-        | { refusal: OwnCertificateUploadDocumentFailure },
-        never
-      >(
+      .run<Room | { refusal: OwnCertificateUploadDocumentFailure }, never>(
         market,
-        async () => ok(await this.#room(context, owner.sellerId, certificateId, withdrawConfirmed)),
+        async () =>
+          ok(
+            await this.#room(
+              context,
+              owner.sellerId,
+              certificateId,
+              requirementKey,
+              withdrawConfirmed,
+            ),
+          ),
         { readOnly: true },
       )
       .catch((error: unknown) => storeFailure(context, 'certification.upload.read', error));
@@ -152,7 +184,7 @@ export class OwnCertificateUploadDocument extends UseCase<
     const file = inspected.value;
 
     // The keyed index of the bytes (design 10.2), computed outside the unit with the other crypto.
-    const indexHmac = deps.indexKeys.documentHmac(market, checked.value.typeId, file.bytes);
+    const indexHmac = deps.indexKeys.documentHmac(market, checked.value.stored.typeId, file.bytes);
     const documentId = deps.ids.next<'UploadedDocument'>();
     const sealed = await this.#seal(context, owner.sellerId, documentId, file.bytes);
     if (!sealed.ok) return sealed;
@@ -161,21 +193,15 @@ export class OwnCertificateUploadDocument extends UseCase<
     const now = deps.clock.now();
     const written = await deps.unitOfWork
       .run<UploadedDocumentView, OwnCertificateUploadDocumentFailure>(market, async () => {
-        const stored = await deps.certificates.findOwn(market, owner.sellerId, certificateId);
-        if (stored === null) return err({ code: 'certificate.not-found' } as const);
-        const verdict = draftEditVerdict(
-          stored.status,
-          stored.pendingSubmissionId,
+        const room = await this.#room(
+          context,
+          owner.sellerId,
+          certificateId,
+          requirementKey,
           withdrawConfirmed,
         );
-        if (verdict === 'closed') return err({ code: 'certificate.not-editable' } as const);
-        if (verdict === 'confirm-withdraw') {
-          return err({ code: 'certificate.edit-withdraws-submission' } as const);
-        }
-        const documents = await deps.certificates.listDocuments(market, certificateId);
-        if (documents.length >= MAX_DOCUMENTS_PER_CERTIFICATE) {
-          return err({ code: 'document.limit-reached' } as const);
-        }
+        if ('refusal' in room) return err(room.refusal);
+        const { stored, documents, requirement } = room;
         const reserved = await deps.certificates.reserveQuota(
           market,
           owner.sellerId,
@@ -186,7 +212,7 @@ export class OwnCertificateUploadDocument extends UseCase<
         if (!reserved) return err({ code: 'draft-quota.exceeded' } as const);
         let version = stored.version;
         let withdrawnSubmissionId: string | null = null;
-        if (verdict === 'withdraw-then-edit') {
+        if (stored.pendingSubmissionId !== null) {
           withdrawnSubmissionId = stored.pendingSubmissionId;
           version = await withdrawForEdit(deps, context, owner, stored, now);
         }
@@ -206,6 +232,7 @@ export class OwnCertificateUploadDocument extends UseCase<
           dataKeyEnvelope: vaulted.dataKeyEnvelope,
           cleanSha256: vaulted.cleanSha256,
           indexHmac,
+          requirement,
           now,
         });
         return ok({
@@ -215,6 +242,7 @@ export class OwnCertificateUploadDocument extends UseCase<
           byteSize: file.bytes.length,
           pageCount: file.pageCount,
           createdAt: now.toString(),
+          requirementKey,
           withdrawnSubmissionId,
         });
       })
@@ -227,16 +255,16 @@ export class OwnCertificateUploadDocument extends UseCase<
     return written;
   }
 
+  /** Whether the certificate takes this file now, in the caller's open unit; else the refusal. */
   async #room(
     context: CallContext,
     sellerId: Id<'Seller'>,
     certificateId: Id<'SellerCertification'>,
+    requirementKey: string | null,
     withdrawConfirmed: boolean,
-  ): Promise<
-    { ok: true; typeId: Id<'CertificationType'> } | { refusal: OwnCertificateUploadDocumentFailure }
-  > {
+  ): Promise<Room | { refusal: OwnCertificateUploadDocumentFailure }> {
     const { market } = context;
-    const { certificates } = this.deps;
+    const { certificates, types } = this.deps;
     const stored = await certificates.findOwn(market, sellerId, certificateId);
     if (stored === null) return { refusal: { code: 'certificate.not-found' } };
     const verdict = draftEditVerdict(stored.status, stored.pendingSubmissionId, withdrawConfirmed);
@@ -244,11 +272,27 @@ export class OwnCertificateUploadDocument extends UseCase<
     if (verdict === 'confirm-withdraw') {
       return { refusal: { code: 'certificate.edit-withdraws-submission' } };
     }
+    let requirement: Room['requirement'] = null;
+    if (requirementKey !== null) {
+      const type = await types.typeById(market, stored.typeId);
+      if (type === null) return { refusal: { code: 'access.unavailable' } };
+      if (fileRequirementOf(type.requirements, requirementKey) === null) {
+        return { refusal: invalid('requirementKey', 'unknown').error };
+      }
+      requirement = { typeRevisionId: type.revisionId, key: requirementKey };
+    }
     const documents = await certificates.listDocuments(market, certificateId);
     if (documents.length >= MAX_DOCUMENTS_PER_CERTIFICATE) {
       return { refusal: { code: 'document.limit-reached' } };
     }
-    return { ok: true, typeId: stored.typeId };
+    if (
+      requirementKey !== null &&
+      documents.filter((document) => document.requirementKey === requirementKey).length >=
+        MAX_DOCUMENTS_PER_REQUIREMENT
+    ) {
+      return { refusal: { code: 'document.requirement-limit-reached' } };
+    }
+    return { stored, documents, requirement };
   }
 
   async #seal(

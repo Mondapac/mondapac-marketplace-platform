@@ -92,6 +92,7 @@ const quotes = {
       scheduledDaysAhead: 7,
       scheduledWindowMinutes: 120,
       pickupPostcode: null,
+      collectFrom: null,
       methods: [
         {
           method: 'instant',
@@ -497,6 +498,30 @@ describe('live checkout', () => {
     });
   });
 
+  it("opens the phone's folded summary when a line has a use-by date to see before Pay", async () => {
+    stubStripe({});
+    const fold = () => screen.getByRole('button', { name: /Order summary/ });
+    answers['POST orders/summary'] = {
+      status: 200,
+      body: {
+        ...summaryOf('3240', '250').body,
+        lines: [
+          {
+            offerId: OFFER,
+            variantId: VARIANT,
+            packDate: { kind: 'USE_BY', date: '2026-12-31', units: 1 },
+          },
+        ],
+      },
+    };
+    renderCard();
+    await readyToPay();
+    await waitFor(() => expect(fold().getAttribute('aria-expanded')).toBe('true'));
+    expect(screen.getAllByText(/use by Dec 31, 2026/iu).length).toBeGreaterThan(0);
+    fireEvent.click(fold());
+    expect(fold().getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('asks the server again after "total changed", so the next Pay goes through (BUG-054)', async () => {
     stubStripe({});
     // The summary could not be read at first: the page shows the cart's own total.
@@ -567,6 +592,51 @@ describe('live checkout', () => {
         code: 'SPRING10',
         expectedTotal: aud('3240'),
       });
+    });
+
+    it("lists the buyer's coupons, pays with the one chosen and never shows its reference", async () => {
+      const use = 'COUPON-01A17280-B500-7000-8000-000000000001';
+      const coupons = [
+        {
+          use,
+          reward: { kind: 'fixed', bps: null, amount: aud('150') },
+          cap: null,
+          endsAt: null,
+          timeZone: 'Australia/Brisbane',
+          limitedItems: false,
+          saving: aud('150'),
+          reason: null,
+          remaining: null,
+        },
+      ];
+      stubStripe({});
+      answers['POST orders/summary'] = priced('3390', '100', { discounts: [], coupons });
+      answers['POST orders/pay'] = {
+        status: 422,
+        body: {
+          statusCode: 422,
+          code: 'ordering.discount-code-not-applied',
+          details: { reason: 'own-limit-reached', remaining: null },
+        },
+      };
+      const { container } = renderCard();
+      await readyToPay();
+      // Beside the total, and folded behind their number above the address (phone).
+      const uses = await screen.findAllByRole('button', { name: 'Use coupon: A$1.50 off' });
+      expect(uses).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Your coupons (1)' })).toBeTruthy();
+      answers['POST orders/summary'] = {
+        ...applied,
+        body: { ...applied.body, coupons },
+      };
+      fireEvent.click(uses[0]!);
+
+      expect((await screen.findAllByText('Coupon')).length).toBeGreaterThan(0);
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$32.40'));
+      fireEvent.click(payButtons()[0]!);
+      expect(await screen.findByText('Your coupon does not apply to this order now.')).toBeTruthy();
+      expect(posted('orders/pay')[0]!.body).toMatchObject({ code: use });
+      expect(container.innerHTML).not.toContain('COUPON-');
     });
 
     it('keeps the code after a declined card', async () => {

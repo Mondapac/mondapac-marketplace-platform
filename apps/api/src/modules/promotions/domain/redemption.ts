@@ -3,7 +3,7 @@
 // Plain data and pure functions: no I/O, no Market lookup, amounts in integer minor units.
 
 import type { Temporal } from '@mondapac/shared-kernel';
-import type { CalculationOutput, CartLine } from './calculation/types';
+import type { Allocation, CalculationOutput, CartLine } from './calculation/types';
 
 export const REDEMPTION_KINDS = ['PROMOTION', 'FIRST_ORDER', 'FREE_SHIPPING', 'ORDER'] as const;
 export type RedemptionKind = (typeof REDEMPTION_KINDS)[number];
@@ -157,12 +157,12 @@ export function sameDiscounts(a: DiscountSummary, b: DiscountSummary): boolean {
  * limited promotion the dearest lines first (ties: the line id) and covers at most the units left
  * on each, so the same walk over the lines it allocated to gives the units it counted.
  */
-export function limitedUnits(
+export function limitedUnitsByLine(
   lines: readonly CartLine[],
   output: CalculationOutput,
   promotionId: string,
   unitsLeft: number,
-): number {
+): ReadonlyMap<string, number> {
   const allocated = new Set(
     output.lines
       .filter((line) =>
@@ -176,11 +176,90 @@ export function limitedUnits(
       a.unitPrice === b.unitPrice ? byText(a.id, b.id) : a.unitPrice > b.unitPrice ? -1 : 1,
     );
   let left = unitsLeft;
-  let units = 0;
+  const units = new Map<string, number>();
   for (const line of ordered) {
     const covered = Math.min(line.quantity, left);
-    units += covered;
+    if (covered > 0) units.set(line.id, covered);
     left -= covered;
   }
   return units;
+}
+
+/** All the units of {@link limitedUnitsByLine}: what an order takes from the limit. */
+export const limitedUnits = (...args: Parameters<typeof limitedUnitsByLine>): number =>
+  [...limitedUnitsByLine(...args).values()].reduce((sum, units) => sum + units, 0);
+
+/**
+ * What one discount of an order took from one seller's part of it. An order holds one seller order
+ * per seller, so the order and the seller name the seller order.
+ */
+export interface RedemptionSellerShare {
+  readonly promotionKey: string;
+  readonly sellerId: string;
+  /** The discount is on the seller's delivery price, not on its goods. */
+  readonly onDelivery: boolean;
+  readonly amount: bigint;
+  readonly sellerShare: bigint;
+  readonly platformShare: bigint;
+}
+
+/**
+ * Splits every discount of a calculation by the seller whose lines or delivery it lowered, by
+ * promotion key then seller. The parts of a discount add up to what the order took of it; a discount
+ * whose parts would not (a delivery charge of the whole order, which names no seller) is left out
+ * whole and named in `unsplit`: the report then says "not known" instead of a guess.
+ */
+export function sellerSharesOf(
+  output: Pick<CalculationOutput, 'lines' | 'shipping' | 'applied'>,
+  sellerOfLine: ReadonlyMap<string, string>,
+  sellerOfShipping: ReadonlyMap<string, string | null>,
+): { readonly shares: readonly RedemptionSellerShare[]; readonly unsplit: readonly string[] } {
+  const parts = new Map<string, Map<string, RedemptionSellerShare>>();
+  const add = (sellerId: string | null | undefined, onDelivery: boolean, a: Allocation) => {
+    if (sellerId === null || sellerId === undefined || a.amount <= 0n) return;
+    const bySeller = parts.get(a.promotionId) ?? new Map<string, RedemptionSellerShare>();
+    const before = bySeller.get(sellerId);
+    bySeller.set(sellerId, {
+      promotionKey: a.promotionId,
+      sellerId,
+      onDelivery,
+      amount: (before?.amount ?? 0n) + a.amount,
+      sellerShare: (before?.sellerShare ?? 0n) + a.sellerShare,
+      platformShare: (before?.platformShare ?? 0n) + a.platformShare,
+    });
+    parts.set(a.promotionId, bySeller);
+  };
+  for (const line of output.lines) {
+    for (const a of line.allocations) add(sellerOfLine.get(line.lineId), false, a);
+  }
+  for (const charge of output.shipping) {
+    for (const a of charge.allocations) add(sellerOfShipping.get(charge.shippingId), true, a);
+  }
+  const shares: RedemptionSellerShare[] = [];
+  const unsplit: string[] = [];
+  for (const applied of output.applied) {
+    if (applied.amount <= 0n) continue;
+    const own = [...(parts.get(applied.promotionId)?.values() ?? [])];
+    const total = own.reduce(
+      (sum, part) => ({
+        sellerShare: sum.sellerShare + part.sellerShare,
+        platformShare: sum.platformShare + part.platformShare,
+      }),
+      { sellerShare: 0n, platformShare: 0n },
+    );
+    if (
+      total.sellerShare === applied.sellerShare &&
+      total.platformShare === applied.platformShare
+    ) {
+      shares.push(...own);
+    } else {
+      unsplit.push(applied.promotionId);
+    }
+  }
+  return {
+    shares: shares.sort(
+      (a, b) => byText(a.promotionKey, b.promotionKey) || byText(a.sellerId, b.sellerId),
+    ),
+    unsplit: unsplit.sort(byText),
+  };
 }

@@ -11,6 +11,7 @@ import {
   type OrderReferences,
 } from '../account/customer-api.ts';
 import { SummaryTotals } from '../cart/cart-parts.tsx';
+import { isCouponReference } from '../cart/discount-code.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
@@ -262,7 +263,7 @@ function PlacedConfirmation({
                   total,
                 })
               : order.discountCode && codeDiscount.amount > 0
-                ? t('placed-discount', {
+                ? t(isCouponReference(order.discountCode) ? 'placed-coupon' : 'placed-discount', {
                     has,
                     reference: shownReference,
                     total,

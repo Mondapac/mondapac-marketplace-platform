@@ -25,6 +25,8 @@ import {
   MemoryReviewQueue,
   MemoryThresholds,
   phase3Fakes,
+  withGifts,
+  withShopOffers,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AccessDecision } from '../../../platform/authz';
@@ -195,6 +197,27 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
         budgetUse: { percent: 90, level: 'warning' },
         currency: settings.currency,
       });
+    });
+
+    it('says which customers a discount is for, and the date on a pack', async () => {
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      activity.zone = 'UTC';
+      const packDate = { kind: 'USE_BY', date: at(24).slice(0, 10) };
+      await create(
+        sale({ name: 'New here', type: 'CUSTOMER_GROUP', segment: { kind: 'SELLER_NEW' } }),
+      );
+      await create(
+        sale({
+          name: 'Last loaves',
+          type: 'FLASH_SALE',
+          endsAt: at(1),
+          flash: { unitLimit: 5, timeZone: 'UTC', packDate },
+        }),
+      );
+      const facts = (await list({})).items.map((row) => [row.name, row.segmentKind, row.packDate]);
+      expect(facts).toContainEqual(['New here', 'SELLER_NEW', null]);
+      expect(facts).toContainEqual(['Last loaves', null, packDate]);
+      expect(facts).toContainEqual(['Big sale', null, null]);
     });
 
     it('has tabs, filters, sorts and both paging modes', async () => {
@@ -372,19 +395,34 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       value: {
         currency: settings.currency,
         timeZone: settings.timeZone,
+        hoursTimeZone: settings.timeZone,
         sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
         approvalAboveBps: rules.priorApprovalDiscountBps,
         newSeller: false,
         newSellerDays: rules.newSellerDays,
         activeCount: 1,
         maxActive: settings.maxActivePromotionsPerSeller,
+        gifts: false,
+        shopCustomerGroups: false,
+        returningDays: settings.rules.customerGroupReturningDays ?? null,
+        nearExpirySale: false,
       },
     });
+    const policy = deps.policy;
+    deps = { ...deps, policy: withShopOffers(policy) };
+    expect(await options()).toMatchObject({
+      ok: true,
+      value: { shopCustomerGroups: true, nearExpirySale: true },
+    });
+    deps = { ...deps, policy };
     activity.since.set(SELLER, T0.subtract({ hours: 24 * (rules.newSellerDays - 1) }));
     expect(await options()).toMatchObject({ ok: true, value: { newSeller: true } });
     // An age that cannot be read is a new seller, as at create.
     activity.since.delete(SELLER);
     expect(await options()).toMatchObject({ ok: true, value: { newSeller: true } });
+    // The form opens without the seller's zone; only a discount with hours needs it.
+    activity.zoneUnreadable = true;
+    expect(await options()).toMatchObject({ ok: true, value: { hoursTimeZone: null } });
   });
 
   describe('"You receive" of a sample sale', () => {
@@ -452,6 +490,14 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
       expect(result.sellerReceives).toBe(result.buyerPays - result.commission);
     });
 
+    it('prices a discount for new and for returning customers on such a customer', async () => {
+      deps = { ...deps, policy: withShopOffers(deps.policy) };
+      for (const kind of ['SELLER_NEW', 'SELLER_RETURNING']) {
+        const promotion = sale({ type: 'CUSTOMER_GROUP', segment: { kind } });
+        expect(await sample(promotion, one)).toMatchObject({ discount: 1000n });
+      }
+    });
+
     it('prices a bundle on its own products', async () => {
       const result = await sample(
         sale({
@@ -469,6 +515,23 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
         ],
       );
       expect(result).toMatchObject({ goods: 10000n, discount: 1000n });
+    });
+
+    it('prices a gift with purchase: the goods that earn it and the gift', async () => {
+      deps = { ...deps, policy: withGifts(policy) };
+      const gift = sale({
+        type: 'GIFT_WITH_PURCHASE',
+        productIds: undefined,
+        giftProductId: product(3),
+        getQty: 2,
+        minSpendMinor: '10000',
+        reward: { kind: 'FIXED', amountMinor: '1000' },
+      });
+      const dates = { productId: product(3), unitPriceMinor: '900', quantity: 2 };
+      const result = await sample(gift, [...one, dates]);
+      expect(result).toMatchObject({ goods: 11800n, discount: 1800n, buyerPays: 10000n });
+      expect(result.sellerReceives).toBe(result.buyerPays - result.commission);
+      expect(await sample(gift, one)).toMatchObject({ discount: 0n });
     });
 
     it('says when the promotion waits for approval, and why', async () => {

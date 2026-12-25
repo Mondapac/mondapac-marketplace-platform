@@ -12,6 +12,7 @@ import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-
 import { budgetUsedUp } from '../domain/display-status';
 import { hasGoodsTarget } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
+import { isOpenAt } from '../domain/promotion-hours';
 import type { PromotionsFailure } from './failures';
 import type { UsageRecord } from './ports/promotion.repository';
 import { activeSettings } from './market-switch';
@@ -85,7 +86,10 @@ export async function describeOffer(
 }
 
 /** The public facts of the Market's first-order discount (its settings, whether on or off). */
-function firstOrderOffer(first: FirstOrderSettings, settings: PromotionsSettings): PublicOffer {
+export function firstOrderOffer(
+  first: FirstOrderSettings,
+  settings: PromotionsSettings,
+): PublicOffer {
   return {
     ref: { kind: 'first-order' },
     reward:
@@ -136,6 +140,7 @@ function publicOfferOf(
     record.status === 'ACTIVE' &&
     started &&
     open &&
+    isOpenAt(record.hours, now) &&
     !record.testMode &&
     (record.funding === 'SELLER' || settings.rules.gstRulingConfirmed) &&
     (record.maxTotalUses === null || used < record.maxTotalUses) &&
@@ -281,6 +286,7 @@ function standingOf(
   if (record.funding !== 'SELLER' && !ask.settings.rules.gstRulingConfirmed) {
     return held('tax-ruling');
   }
+  if (!isOpenAt(record.hours, ask.now)) return held('outside-hours');
   return { ...base, standing: 'open', heldBy: null };
 }
 

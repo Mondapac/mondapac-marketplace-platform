@@ -22,6 +22,8 @@ export const LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 export const PAGE_SCHEDULE_ALERT = 'admin.page-schedule-alert';
 export const SLIDER_ALERT = 'admin.slider-alert';
 export const CAMPAIGN_BUDGET_ALERT = 'admin.campaign-budget-alert';
+export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
+export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
 export const PUSH_DELIVERY_FAILING = 'admin.push-delivery-failing';
 
 /** The areas of a system request; one overdue-reminder kind per area. */
@@ -85,11 +87,13 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'catalog.platform-import.run',
   'reviews.moderation.queue',
   'ordering.refund-limits.view',
+  'ordering.order.refund',
   'assistant.settings.view',
   'settings.ai-models.manage',
   'languages.language.manage',
   'storefront.page.publish',
   'marketing.campaign.view',
+  'wallet.settings.view',
   'settings.order-alerts.view',
   'system-requests.people.review',
   'system-requests.money.review',
@@ -167,6 +171,11 @@ export interface AdminNoticeParams {
   readonly sliderId?: string;
   /** admin.campaign-budget-alert (with `alert`): the marketing campaign (its page). */
   readonly campaignId?: string;
+  /** admin.wallet-books-mismatch: how many places disagree (at most 100). */
+  readonly mismatches?: number;
+  /** admin.order-credit-stuck: the order, and what waits (the credit of a refund, or the payment). */
+  readonly orderId?: string;
+  readonly step?: 'refund' | 'payment';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: 'en' | 'fa' | 'ar';
 }

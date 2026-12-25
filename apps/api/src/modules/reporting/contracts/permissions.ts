@@ -31,8 +31,8 @@ export const REPORTING_DELIVERY_REPORT_VIEW = definePermission('reporting', {
 
 /**
  * Download the shop's own daily figures (sales, orders, refunds, shipping) for a range as a CSV
- * or XLSX file. Also needs `ordering.seller-order.view`. A seller key; no default seller role
- * lists it, so the Seller Owner holds it and grants it to a role.
+ * or XLSX file. Also needs `ordering.seller-order.view`. A seller key; the Bookkeeper has it as
+ * an addition of identity's role seed (seller panel upgrade 0.3).
  */
 export const REPORTING_SELLER_REPORT_EXPORT = definePermission('reporting', {
   key: 'reporting.seller-report.export',

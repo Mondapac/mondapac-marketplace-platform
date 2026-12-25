@@ -1,3 +1,5 @@
+import { PENDING_LINK_PARAM } from '../campaign-link/campaign-link.ts';
+
 // The path a page view reports. The query string is dropped where it can carry personal data
 // (search words, account and checkout state, the token of a mail's link), so none of it reaches Google.
 
@@ -31,10 +33,18 @@ export function reportedReferrer(referrer: string, origin: string): string {
   }
 }
 
+/** The campaign link of a buyer who has not agreed to it yet is nobody else's to know. */
+function withoutPendingLink(query: string): string {
+  const params = new URLSearchParams(query);
+  if (!params.has(PENDING_LINK_PARAM)) return query;
+  params.delete(PENDING_LINK_PARAM);
+  return `?${params.toString()}`;
+}
+
 export function reportedPath(pathname: string, search: string): string {
   // The token is part of the path itself, so the path is cut, not just its query.
   if (isInvitePath(pathname)) return '/invite';
   const bare = isPrivateRoute(pathname);
-  const query = search.startsWith('?') ? search : search === '' ? '' : `?${search}`;
+  const query = withoutPendingLink(search.startsWith('?') ? search : `?${search}`);
   return bare || query === '?' ? pathname : `${pathname}${query}`;
 }

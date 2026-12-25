@@ -14,13 +14,17 @@ import {
   Select,
   SwitchRow,
   TextField,
+  WeeklyHoursFields,
   toast,
+  weeklyHoursText,
+  type WeeklyHoursProblem,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
 import { useSelectLabels } from '../../attributes/select-labels.ts';
+import { formatDay } from '../../catalog/product-form/certificate-types.ts';
 import { localToInstant } from '../../content/slides/zone-time.ts';
 import type { CustomerGroup, CustomerGroupsAnswer } from '../../customers/groups-types.ts';
 import { bpsOf } from '../../promotions-settings/form.ts';
@@ -28,6 +32,7 @@ import { formatInstantInZone } from '../../shared/format.ts';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { useEditorLeave } from '../../shared/form-save-bar.tsx';
 import { numberFormat } from '../../shared/intl.ts';
+import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
 import { ServiceAreaPickerField } from '../../shared/picker/service-area-picker-field.tsx';
 import { StorePickerField } from '../../shared/picker/store-picker-field.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
@@ -50,8 +55,12 @@ import {
   MAX_ZONES,
   PROMOTIONS_WRITE_PATH,
   SEGMENTS,
+  hasGroup,
+  hasHours,
   hasTiers,
   hasZones,
+  isCode,
+  isGift,
   isLargeCode,
   needsFreshCode,
   previewDetail,
@@ -119,6 +128,7 @@ export function PromotionFormPage({
   const { currency } = options;
   const zone = zoneOf(options, saved);
   const editing = saved !== null;
+  const gift = isGift(type);
   const spent = saved?.usage.spentMinor ?? '0';
   const problems = problemsOf(form, options, zone, spent);
   const dirty = !done && JSON.stringify(form) !== JSON.stringify(initial);
@@ -167,9 +177,11 @@ export function PromotionFormPage({
       | 'goods'
       | GoodsIds
       | 'sellerIds'
+      | 'giftProductId'
       | 'zones'
       | 'combinable'
       | 'testMode'
+      | 'hours'
     >,
   ) => ({
     value: String(form[field]),
@@ -178,6 +190,10 @@ export function PromotionFormPage({
     onChange: (event: { target: { value: string } }) =>
       change({ [field]: event.target.value }, field),
   });
+  // Shown after a Save that failed: while the fields are being filled in, half of it is no mistake.
+  const hoursProblem = (refused.hours ??
+    (attempts > 0 ? problems.hours : undefined) ??
+    null) as WeeklyHoursProblem | null;
   const optional = { optionalLabel: tf('optional') };
 
   const showProblems = (found: FormProblems) => {
@@ -273,7 +289,13 @@ export function PromotionFormPage({
     />
   );
   const detail = previewDetail(form, options, zone);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+    day: (date) => formatDay(date, locale),
+  };
   const when = (local: string) => {
     const instant = localToInstant(local, zone);
     return instant === null ? null : formatInstantInZone(instant, locale, zone);
@@ -336,9 +358,51 @@ export function PromotionFormPage({
             ) : null}
           </Card>
 
-          <Card title={tf('discount')}>
-            {kindControl}
-            {hasTiers(type) ? (
+          <Card title={tf(gift ? 'gift.title' : 'discount')}>
+            {gift ? null : kindControl}
+            {gift ? (
+              <>
+                <p className="text-sm text-fg-muted">{tf('gift.body')}</p>
+                {gates.products ? (
+                  <ProductPickerField
+                    label={tf('gift.product')}
+                    help={tf('gift.product-help')}
+                    error={errorOf('giftProductId')}
+                    ids={form.giftProductId === '' ? [] : [form.giftProductId]}
+                    max={1}
+                    ordered={false}
+                    disabled={saving}
+                    onChange={([giftProductId = '']) => change({ giftProductId }, 'giftProductId')}
+                  />
+                ) : (
+                  <>
+                    <p className="text-sm text-fg-muted">
+                      {tf('goods.no-access.PRODUCT', {
+                        count: form.giftProductId === '' ? 0 : 1,
+                      })}
+                    </p>
+                    {errorOf('giftProductId') === undefined ? null : (
+                      <p className="text-sm text-critical-fg">{errorOf('giftProductId')}</p>
+                    )}
+                  </>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <TextField
+                    label={tf('gift.units')}
+                    help={tf('gift.units-help')}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    {...text('giftUnits')}
+                  />
+                  <MoneyField
+                    label={tf('gift.price', { currency })}
+                    help={tf('gift.price-help')}
+                    {...text('amount')}
+                  />
+                </div>
+                <Banner tone="attention">{tf('gift.commission')}</Banner>
+              </>
+            ) : hasTiers(type) ? (
               <div className="flex flex-col gap-4">
                 {form.tiers.map((_, index) => (
                   <fieldset key={index} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
@@ -415,16 +479,18 @@ export function PromotionFormPage({
                 {tf('large-code', { percent: percent(options.codeWarningBps) })}
               </Banner>
             ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <MoneyField
-                label={tf('max-per-order', { currency })}
-                {...optional}
-                {...text('maxPerOrder')}
-              />
-              {kind === 'PERCENT' && initial.cap !== '' ? (
-                <MoneyField label={tf('cap', { currency })} {...optional} {...text('cap')} />
-              ) : null}
-            </div>
+            {gift ? null : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <MoneyField
+                  label={tf('max-per-order', { currency })}
+                  {...optional}
+                  {...text('maxPerOrder')}
+                />
+                {kind === 'PERCENT' && initial.cap !== '' ? (
+                  <MoneyField label={tf('cap', { currency })} {...optional} {...text('cap')} />
+                ) : null}
+              </div>
+            )}
           </Card>
 
           <Card title={tf('who')}>
@@ -450,21 +516,33 @@ export function PromotionFormPage({
                     {...text('days')}
                   />
                 ) : null}
-                {form.segment === 'MANUAL_GROUP' ? (
-                  <GroupField
-                    value={form.groupId}
-                    allowed={gates.customers}
-                    error={errorOf('groupId')}
-                    onChange={(groupId) => change({ groupId }, 'groupId')}
-                  />
-                ) : null}
               </>
+            ) : null}
+            {isCode(type) ? (
+              <SwitchRow
+                label={tf('group-only.label')}
+                help={tf(gates.customers ? 'group-only.help' : 'group.no-access')}
+                checked={hasGroup(form)}
+                disabled={!gates.customers}
+                onCheckedChange={(on) =>
+                  change({ segment: on ? 'MANUAL_GROUP' : 'RETURNING_CUSTOMER' }, 'groupId')
+                }
+              />
+            ) : null}
+            {hasGroup(form) && (gates.customers || !isCode(type)) ? (
+              <GroupField
+                value={form.groupId}
+                allowed={gates.customers}
+                error={errorOf('groupId')}
+                onChange={(groupId) => change({ groupId }, 'groupId')}
+              />
             ) : null}
             {hasTiers(type) ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
                 <MoneyField
                   label={tf('min-spend', { currency })}
-                  {...(type === 'FREE_SHIPPING' ? {} : optional)}
+                  {...(gift ? { help: tf('gift.min-spend-help') } : {})}
+                  {...(type === 'FREE_SHIPPING' || gift ? {} : optional)}
                   {...text('minSpend')}
                 />
               </div>
@@ -479,12 +557,18 @@ export function PromotionFormPage({
             {gates.sellers ? (
               <StorePickerField
                 csrfToken={csrfToken}
-                label={tf('sellers.label')}
-                addLabel={tf('sellers.add')}
-                help={tf(type === 'CO_FUNDED_CAMPAIGN' ? 'sellers.help-campaign' : 'sellers.help')}
+                label={tf(gift ? 'gift.store' : 'sellers.label')}
+                addLabel={tf(gift ? 'gift.store-add' : 'sellers.add')}
+                help={tf(
+                  gift
+                    ? 'gift.store-help'
+                    : type === 'CO_FUNDED_CAMPAIGN'
+                      ? 'sellers.help-campaign'
+                      : 'sellers.help',
+                )}
                 error={errorOf('sellerIds')}
                 ids={form.sellerIds}
-                max={MAX_SELLERS}
+                max={gift ? 1 : MAX_SELLERS}
                 ordered={false}
                 disabled={saving}
                 onChange={(sellerIds) => change({ sellerIds }, 'sellerIds', 'name', 'code')}
@@ -530,6 +614,7 @@ export function PromotionFormPage({
               ) : null}
               <TextField
                 label={tf('total-uses')}
+                {...(type === 'BATCH_CODE' ? { help: tf('total-uses-help-codes') } : {})}
                 inputMode="numeric"
                 autoComplete="off"
                 {...optional}
@@ -537,6 +622,7 @@ export function PromotionFormPage({
               />
               <TextField
                 label={tf('uses-per-customer')}
+                {...(type === 'BATCH_CODE' ? { help: tf('uses-per-customer-help-codes') } : {})}
                 inputMode="numeric"
                 autoComplete="off"
                 {...optional}
@@ -592,11 +678,13 @@ export function PromotionFormPage({
                 {editing ? <Banner tone="attention">{tf('pays.rejoin')}</Banner> : null}
               </>
             ) : (
-              <p>{tf('pays.platform')}</p>
+              <p>{tf(gift ? 'pays.platform-gift' : 'pays.platform')}</p>
             )}
-            <p className="text-sm text-fg-muted">
-              {tf(type === 'FREE_SHIPPING' ? 'pays.limit-delivery' : 'pays.limit')}
-            </p>
+            {gift ? null : (
+              <p className="text-sm text-fg-muted">
+                {tf(type === 'FREE_SHIPPING' ? 'pays.limit-delivery' : 'pays.limit')}
+              </p>
+            )}
             {options.testModeOnly ? null : (
               <SwitchRow
                 label={tf('test-mode.label')}
@@ -623,13 +711,23 @@ export function PromotionFormPage({
                 {...text('endsAt')}
               />
             </div>
+            {hasHours(type) ? (
+              <WeeklyHoursFields
+                value={form.hours}
+                zone={options.timeZone}
+                savedZone={saved?.hours?.timeZone ?? null}
+                problem={hoursProblem}
+                locale={locale}
+                onChange={(hours) => change({ hours }, 'hours')}
+              />
+            ) : null}
           </Card>
         </form>
 
         <div className="flex min-w-0 flex-col gap-4">
           <Card title={tf('summary.title')}>
             {detail === null ? (
-              <p className="text-fg-muted">{tf('summary.empty')}</p>
+              <p className="text-fg-muted">{tf(gift ? 'summary.empty-gift' : 'summary.empty')}</p>
             ) : (
               <>
                 <div className="flex flex-col gap-1">

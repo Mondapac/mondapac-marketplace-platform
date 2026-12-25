@@ -72,6 +72,12 @@ import {
   SellersModule,
   type SellersWorkQueueFacade,
 } from '../sellers';
+import {
+  PROMOTIONS_PROMOTION_MANAGE,
+  PROMOTIONS_REPORTING_FACADE,
+  PromotionsModule,
+  type PromotionsReportingFacade,
+} from '../promotions';
 import { REPORTING_KPI_FACADE, ReportingModule, type ReportingKpiFacade } from '../reporting';
 import { SEARCH_SUPPLY_FACADE, SearchModule, type SearchSupplyFacade } from '../search';
 import { VIEWER_PERMISSIONS, type ViewerPermissions } from './application/ports/viewer-permissions';
@@ -110,6 +116,7 @@ export interface WorkQueueOwners {
   readonly payments: PaymentsWorkQueueFacade;
   readonly commissionPayouts: CommissionPayoutsWorkQueueFacade;
   readonly reviews: ReviewsWorkQueueFacade;
+  readonly promotions: Pick<PromotionsReportingFacade, 'reviewsToDecide' | 'budgetsNearLimit'>;
 }
 
 /**
@@ -120,7 +127,7 @@ export interface WorkQueueOwners {
  */
 export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSource[] {
   const { ordering, catalog, pricing, sellers, security, certification, payments } = owners;
-  const { commissionPayouts, reviews } = owners;
+  const { commissionPayouts, reviews, promotions } = owners;
   return [
     {
       key: 'catalog.claims-without-certificate',
@@ -289,6 +296,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       count: (context, query) => sellers.unhealthySellers(context, query),
     },
     {
+      // Marketing plan PR 0.8: discounts at 80% of their budget or more. No deadline to pass.
+      key: 'promotions.budgets-near-limit',
+      panel: 'admin',
+      level: 'today',
+      requires: [PROMOTIONS_PROMOTION_MANAGE.key],
+      live: false,
+      count: (context, query) => promotions.budgetsNearLimit(context, query),
+    },
+    {
       // Business activities v2 phase 3: sellers asking to change their business activities.
       key: 'sellers.activity-requests',
       panel: 'admin',
@@ -337,6 +353,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       requires: [CERTIFICATION_PRODUCT_CERTIFICATE_VIEW.key],
       live: false,
       count: (context, query) => certification.productCertificates(context, query),
+    },
+    {
+      // Marketing plan PR 0.8: seller discounts waiting for an admin's decision.
+      key: 'promotions.reviews',
+      panel: 'admin',
+      level: 'review',
+      requires: [PROMOTIONS_PROMOTION_MANAGE.key],
+      live: false,
+      count: (context, query) => promotions.reviewsToDecide(context, query),
     },
     // The seller tasks (PR 6): always the session's own seller.
     {
@@ -424,6 +449,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
     PaymentsModule,
     CommissionPayoutsModule,
     ReviewsModule,
+    PromotionsModule,
     ReportingModule,
     SearchModule,
   ],
@@ -446,6 +472,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         PAYMENTS_WORK_QUEUE_FACADE,
         COMMISSION_PAYOUTS_WORK_QUEUE_FACADE,
         REVIEWS_WORK_QUEUE_FACADE,
+        PROMOTIONS_REPORTING_FACADE,
       ],
       useFactory: (
         ordering: OrderingWorkQueueFacade,
@@ -457,6 +484,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
         payments: PaymentsWorkQueueFacade,
         commissionPayouts: CommissionPayoutsWorkQueueFacade,
         reviews: ReviewsWorkQueueFacade,
+        promotions: PromotionsReportingFacade,
       ) => {
         const sources = workQueueSources({
           ordering,
@@ -468,6 +496,7 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
           payments,
           commissionPayouts,
           reviews,
+          promotions,
         });
         checkWorkQueueSources(sources);
         return sources;

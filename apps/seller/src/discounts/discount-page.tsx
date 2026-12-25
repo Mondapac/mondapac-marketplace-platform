@@ -10,13 +10,15 @@ import {
   ListThumb,
   PageHeader,
   toast,
+  weeklyHoursText,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../catalog/format.ts';
+import { formatDay, formatInstant } from '../catalog/format.ts';
 import { formatMinor } from '../price/money.ts';
 import { numberFormat } from '../shared/intl.ts';
+import { EXCLUSIVE_PERKS_HREF } from '../customers/types.ts';
 import { DiscountConfirmDialog } from './discount-dialogs.tsx';
 import { BudgetBar, DiscountStatusBadge } from './discount-labels.tsx';
 import { ruleRows, ruleSentence, type RuleWords } from './discount-rule.ts';
@@ -24,13 +26,13 @@ import { canDuplicate, canEdit, isFormType } from './form/discount-form.ts';
 import { useOwnProductNames } from './own-products.ts';
 import {
   DISCOUNTS_HREF,
-  EXCLUSIVE_PERKS_HREF,
   canPause,
   canResume,
   discountPath,
   duplicateDiscountHref,
   editDiscountHref,
   isForGroups,
+  typeOfTerms,
   type DiscountDetail,
 } from './types.ts';
 
@@ -69,13 +71,25 @@ export function DiscountPage({
   const number = (value: number) => numberFormat(locale, {}).format(value);
   const percent = (bps: number) =>
     numberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(bps / 10_000);
-  const words: RuleWords = { t: (key, values) => tr(key, values), money, percent };
+  const words: RuleWords = {
+    t: (key, values) => tr(key, values),
+    money,
+    percent,
+    hours: (hours) => weeklyHoursText(hours, locale),
+    day: (date) => formatDay(date, locale),
+  };
 
   const forGroups = isForGroups(discount);
-  const items =
+  const type = typeOfTerms(discount);
+  const goods =
     discount.type === 'BUNDLE'
       ? discount.bundleItems
       : discount.productIds.map((productId) => ({ productId, quantity: 1 }));
+  const gift = discount.giftProductId;
+  const items = [
+    ...(gift === null ? [] : [{ productId: gift, quantity: discount.getQty ?? 1, free: true }]),
+    ...goods.map((item) => ({ ...item, free: false })),
+  ];
   const shown = items.slice(0, SHOWN_PRODUCTS);
   const names = useOwnProductNames(
     shown.map((item) => item.productId),
@@ -118,12 +132,12 @@ export function DiscountPage({
         badges={<DiscountStatusBadge status={displayStatus} pausedBy={pausedBy} />}
         actions={
           <>
-            {canDuplicate(discount) && !forGroups ? (
+            {canDuplicate({ type }) && !forGroups ? (
               <LinkButton variant="secondary" href={duplicateDiscountHref(discount.id)}>
                 {td('duplicate')}
               </LinkButton>
             ) : null}
-            {canEdit({ type: discount.type, status: displayStatus }) && !forGroups ? (
+            {canEdit({ type, status: displayStatus }) && !forGroups ? (
               <LinkButton variant="secondary" href={editDiscountHref(discount.id)}>
                 {td('edit')}
               </LinkButton>
@@ -165,7 +179,7 @@ export function DiscountPage({
         </Banner>
       )}
       {forGroups ? <Banner tone="info">{td('groups')}</Banner> : null}
-      {isFormType(discount.type) ? null : (
+      {isFormType(type) ? null : (
         <Banner tone="info">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{td('exclusive')}</span>
@@ -181,7 +195,7 @@ export function DiscountPage({
           <DataList
             missing=""
             rows={[
-              { label: td('type'), value: t(`type.${discount.type}`) },
+              { label: td('type'), value: t(`type.${type}`) },
               ...ruleRows(discount, words).map((row) => ({
                 label: tr(`label.${row.key}`),
                 value: <span className="wrap-anywhere">{row.value}</span>,
@@ -240,10 +254,13 @@ export function DiscountPage({
       {items.length === 0 || !canReadProducts ? null : (
         <Card title={td('products')}>
           <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map(({ productId, quantity }) => {
+            {shown.map(({ productId, quantity, free }) => {
               const product = names.known.get(productId);
               return (
-                <li key={productId} className="flex min-w-0 items-center gap-3">
+                <li
+                  key={`${productId}${free ? '-gift' : ''}`}
+                  className="flex min-w-0 items-center gap-3"
+                >
                   <ListThumb src={product?.image ?? null} />
                   <span className="min-w-0 wrap-anywhere">
                     {product?.label ??
@@ -257,6 +274,7 @@ export function DiscountPage({
                     {quantity === 1 ? null : (
                       <span className="text-fg-muted"> × {number(quantity)}</span>
                     )}
+                    {free ? <span className="text-fg-muted"> {td('product-gift')}</span> : null}
                   </span>
                 </li>
               );

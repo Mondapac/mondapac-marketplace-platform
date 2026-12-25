@@ -43,15 +43,17 @@ import { DeleteCampaign } from '../application/use-cases/delete-campaign.use-cas
 import { EditCampaign } from '../application/use-cases/edit-campaign.use-case';
 import { EndCampaign } from '../application/use-cases/end-campaign.use-case';
 import { ScheduleCampaign } from '../application/use-cases/schedule-campaign.use-case';
+import { SetCampaignContent } from '../application/use-cases/set-campaign-content.use-case';
 import { SetCampaignPromotions } from '../application/use-cases/set-campaign-promotions.use-case';
 import { UnscheduleCampaign } from '../application/use-cases/unschedule-campaign.use-case';
 import { ViewCampaignFormOptions } from '../application/use-cases/view-campaign-form-options.use-case';
 import { ViewCampaign } from '../application/use-cases/view-campaign.use-case';
 import { campaignStateOf, type CampaignRecord } from '../domain/campaign';
-import { DOCS, bodyOf, noStore, refuseUnknown, settle } from './http-answers';
+import { DOCS, bodyOf, noStore, settle, versionIn } from './http-answers';
 import {
   CAMPAIGN_TERM_KEYS,
   CampaignBody,
+  CampaignContentRequest,
   CampaignDetailsBody,
   CampaignEditRequest,
   CampaignFormOptionsBody,
@@ -94,6 +96,7 @@ export class AdminCampaignsController {
     private readonly end: EndCampaign,
     private readonly remove: DeleteCampaign,
     private readonly setPromotions: SetCampaignPromotions,
+    private readonly setContent: SetCampaignContent,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -336,6 +339,46 @@ export class AdminCampaignsController {
     return this.body(settle(this.#logger, 'marketing.promotions-route', context, result));
   }
 
+  @Put(':id/content')
+  @ApiOperation({
+    summary: 'Set the pages, popups, slides and showcases of a campaign (admin manager)',
+    description:
+      'Needs marketing.campaign.manage, and the storefront read key of a kind to add one of it. ' +
+      'Audited. The content itself, its dates and its approval do not change.',
+  })
+  @ApiHeader(DOCS.csrf)
+  @ApiParam(ID)
+  @ApiBody({ type: CampaignContentRequest })
+  @ApiOkResponse({ type: CampaignBody })
+  @ApiBadRequestResponse(DOCS.invalid)
+  @ApiUnauthorizedResponse(DOCS.unauthenticated)
+  @ApiForbiddenResponse(DOCS.denied)
+  @ApiNotFoundResponse(DOCS.notFound)
+  @ApiConflictResponse(CONFLICT)
+  @ApiServiceUnavailableResponse({
+    type: Object,
+    description: 'marketing.unavailable or marketing.content-unavailable',
+  })
+  async putContent(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('id') campaignId: string,
+    @Body() requestBody: unknown,
+  ): Promise<CampaignBody> {
+    noStore(response);
+    const { expectedVersion, content } = bodyOf(request, requestBody, [
+      'expectedVersion',
+      'content',
+    ]);
+    const result = await this.setContent.execute(context, {
+      campaignId,
+      expectedVersion,
+      content,
+    });
+    return this.body(settle(this.#logger, 'marketing.content-route', context, result));
+  }
+
   @Delete(':id')
   @HttpCode(204)
   @ApiOperation({
@@ -363,10 +406,7 @@ export class AdminCampaignsController {
     @Param('id') campaignId: string,
   ): Promise<void> {
     noStore(response);
-    refuseUnknown(request.query, ['expectedVersion']);
-    const { expectedVersion: raw } = request.query;
-    const expectedVersion =
-      typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : null;
+    const expectedVersion = versionIn(request);
     const result = await this.remove.execute(context, { campaignId, expectedVersion });
     settle(this.#logger, 'marketing.delete-route', context, result);
   }

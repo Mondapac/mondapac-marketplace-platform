@@ -20,6 +20,8 @@ const row = (n: number, patch: Partial<DiscountRow>): DiscountRow => ({
   name: '',
   code: null,
   type: 'CART_DISCOUNT',
+  segmentKind: null,
+  packDate: null,
   status: 'ACTIVE',
   pausedBy: null,
   startsAt: '2026-11-30T14:00:00Z',
@@ -103,15 +105,18 @@ const base: DiscountDetail = {
   budgetUse: { percent: 84, level: 'warning' },
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
+  hours: { weekdays: [2, 5], from: '18:00', until: '21:00', timeZone: 'Australia/Brisbane' },
   productIds: [],
   categoryIds: [],
   brandIds: [],
   buyQty: null,
   getQty: null,
+  giftProductId: null,
   groupQty: null,
   bundleItems: [],
   maxRepeatsPerOrder: null,
   flash: null,
+  segment: null,
   usesCount: 312,
   spentMinor: '168040',
 };
@@ -173,12 +178,17 @@ const PAGES: Readonly<Record<string, DiscountDetail>> = {
 const OPTIONS: FormOptions = {
   currency: 'AUD',
   timeZone: ZONE,
+  hoursTimeZone: ZONE,
   sellerMaxDiscountBps: 7000,
   approvalAboveBps: 5000,
   newSeller: params.has('new'),
   newSellerDays: 30,
   activeCount: 4,
   maxActive: 20,
+  gifts: true,
+  shopCustomerGroups: true,
+  returningDays: 60,
+  nearExpirySale: true,
 };
 
 const rows = scenario === 'empty' ? [] : ROWS;
@@ -245,6 +255,7 @@ createRoot(document.getElementById('root')!).render(
                   (params.get('type') ?? 'CART_CODE') as FormType,
                   ZONE,
                   '2026-12-24T00:00:00Z',
+                  OPTIONS.returningDays,
                 )
           }
           saved={editing ? bundle : null}

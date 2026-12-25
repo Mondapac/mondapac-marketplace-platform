@@ -20,6 +20,8 @@ export function withSummary(view: CartView, summary: CheckoutSummary): CartView 
     items: summary.items,
     discount: summary.discount,
     discountLines: summary.discountLines,
+    gifts: summary.gifts,
+    packDates: summary.packDates,
     total: summary.total,
     includedTax: summary.tax,
     includedTaxPending: false,

@@ -6,6 +6,8 @@ import { SellerLogo } from '../product/seller-logo.tsx';
 import type { SellerShop } from '../storefront/types.ts';
 import { BannerPicture } from './store-picture.tsx';
 import { Ring } from './rings.tsx';
+import { StoreStatus } from '../store-hours/store-hours-view.tsx';
+import type { StoreHours } from '../store-hours/store-hours.ts';
 import { ShareMenu } from './share-menu.tsx';
 
 // The seller page's header card (design option B, john 6 Dec 2026): the neutral banner, then an
@@ -24,9 +26,12 @@ export function firstSentence(about: string | undefined): string {
 export function SellerHead({
   shop,
   ratingsShown,
+  hours,
 }: {
   readonly shop: SellerShop;
   readonly ratingsShown: boolean;
+  /** Absent while they are not known or the Market does not use them. */
+  readonly hours?: StoreHours | undefined;
 }) {
   const t = useTranslations('seller');
   const tp = useTranslations('product');
@@ -51,6 +56,7 @@ export function SellerHead({
                 {t('selling-since', { year: String(shop.sellingSince) })}
               </span>
             </p>
+            <StoreStatus hours={hours} ahead message />
           </div>
           {about === '' ? null : (
             <p className="shop-about-line" dir="auto">

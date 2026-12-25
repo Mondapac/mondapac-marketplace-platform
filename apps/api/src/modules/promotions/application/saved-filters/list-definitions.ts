@@ -10,6 +10,12 @@ import {
   PROMOTIONS_PROMOTION_VIEW,
 } from '../../contracts/permissions';
 import {
+  COUPON_FILTER_KEYS,
+  COUPON_LIST_SORTS,
+  COUPON_LIST_VIEWS,
+  readCouponSelector,
+} from '../coupon-list-flow';
+import {
   REVIEW_FILTER_KEYS,
   REVIEW_LIST_SORTS,
   REVIEW_LIST_VIEWS,
@@ -85,6 +91,34 @@ const PROMOTION_REVIEWS: ListDefinition = {
   }),
 };
 
+/** The coupons (marketing plan PR 1.4). A customer in a saved filter is an id only. */
+const COUPONS: ListDefinition = {
+  listKey: 'admin.promotions.coupons',
+  population: 'admin',
+  viewKey: PROMOTIONS_PROMOTION_VIEW.key,
+  shareKey: PROMOTIONS_PROMOTION_MANAGE.key,
+  parsePayload: savedListPayloadParser({
+    views: COUPON_LIST_VIEWS,
+    filterKeys: COUPON_FILTER_KEYS,
+    sorts: COUPON_LIST_SORTS,
+    read(query) {
+      const fields: ListQueryField[] = [];
+      const selector = readCouponSelector(query, fields);
+      return {
+        fields,
+        canonical: canonicalQuery({
+          q: selector.q,
+          kind: selector.kinds.length === 0 ? null : selector.kinds.join(','),
+          source: selector.sources.length === 0 ? null : selector.sources.join(','),
+          status: selector.status,
+          mode: selector.mode,
+          customer: selector.customerAccountId,
+        }),
+      };
+    },
+  }),
+};
+
 // The seller's own list (marketing plan PR 0.6). One set of filters per store: a member who may
 // manage the store's promotions may share one with the store.
 const OWN_PROMOTIONS: ListDefinition = {
@@ -115,5 +149,6 @@ const OWN_PROMOTIONS: ListDefinition = {
 export const PROMOTIONS_LISTS: readonly ListDefinition[] = [
   PROMOTIONS,
   PROMOTION_REVIEWS,
+  COUPONS,
   OWN_PROMOTIONS,
 ];

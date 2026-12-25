@@ -16,7 +16,9 @@ import {
 } from '../application/ports/promotion.repository';
 import { UNIT_SALE_TYPES, type SaleRun } from '../domain/was-price';
 import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
+import type { PackDateKind } from '../domain/pack-date';
 import { CREDIT_TYPES } from '../domain/promotion';
+import { isOpenAt, WEEKDAYS, type PromotionHours } from '../domain/promotion-hours';
 import type {
   CreatableType,
   Funding,
@@ -61,14 +63,21 @@ interface Row {
   readonly updatedAt: Date;
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  readonly giftProductId: string | null;
   readonly groupQty: number | null;
   readonly maxRepeatsPerOrder: number | null;
   readonly flashUnitLimit: number | null;
   readonly flashTimeZone: string | null;
+  readonly packDateKind: string | null;
+  readonly packDate: Date | null;
   readonly segmentKind: string | null;
   readonly segmentMinDays: number | null;
   readonly segmentGroupId: string | null;
   readonly refereeRewardMinor: bigint | null;
+  readonly hoursWeekdays: number | null;
+  readonly hoursFromMinute: number | null;
+  readonly hoursUntilMinute: number | null;
+  readonly hoursTimeZone: string | null;
   readonly targets: readonly { readonly kind: string; readonly value: string }[];
   readonly tiers: readonly {
     readonly thresholdMinor: bigint;
@@ -81,6 +90,23 @@ interface Row {
 
 /** Every read loads a promotion with its targets, tiers and bundle items. */
 const WITH_CHILDREN = { targets: true, tiers: true, bundleItems: true } as const;
+
+/** Weekdays as bits: Monday 1, Tuesday 2, to Sunday 64. */
+const dayBits = (weekdays: readonly number[]): number =>
+  weekdays.reduce((bits, day) => bits | (1 << (day - 1)), 0);
+
+/** The hours of a row: its four columns are all set or all null (CHECK). */
+function hoursOfRow(row: Row): PromotionHours | null {
+  const { hoursWeekdays: bits, hoursFromMinute, hoursUntilMinute, hoursTimeZone } = row;
+  if (bits === null || hoursFromMinute === null) return null;
+  if (hoursUntilMinute === null || hoursTimeZone === null) return null;
+  return {
+    weekdays: WEEKDAYS.filter((day) => (bits & (1 << (day - 1))) !== 0),
+    fromMinute: hoursFromMinute,
+    untilMinute: hoursUntilMinute,
+    timeZone: hoursTimeZone,
+  };
+}
 
 function toRecord(row: Row): PromotionRecord {
   const targets = (kind: string) =>
@@ -134,6 +160,7 @@ function toRecord(row: Row): PromotionRecord {
       })),
     buyQty: row.buyQty,
     getQty: row.getQty,
+    giftProductId: row.giftProductId as Id<'Product'> | null,
     groupQty: row.groupQty,
     bundleItems: [...row.bundleItems]
       .sort((a, b) => (a.productId < b.productId ? -1 : a.productId > b.productId ? 1 : 0))
@@ -141,10 +168,19 @@ function toRecord(row: Row): PromotionRecord {
     maxRepeatsPerOrder: row.maxRepeatsPerOrder,
     flashUnitLimit: row.flashUnitLimit,
     flashTimeZone: row.flashTimeZone,
+    packDate:
+      row.packDate === null || row.packDateKind === null
+        ? null
+        : {
+            kind: row.packDateKind as PackDateKind,
+            // A DATE column: midnight UTC of that day.
+            date: row.packDate.toISOString().slice(0, 10),
+          },
     segmentKind: row.segmentKind as SegmentKind | null,
     segmentMinDays: row.segmentMinDays,
     segmentGroupId: row.segmentGroupId,
     refereeRewardMinor: row.refereeRewardMinor,
+    hours: hoursOfRow(row),
     createdByAccountId: row.createdByAccountId as Id<'Account'>,
     createdAt: fromDate(row.createdAt),
     updatedAt: fromDate(row.updatedAt),
@@ -174,6 +210,7 @@ const editable = (record: PromotionRecord) => ({
   minSpendMinor: record.minSpendMinor,
   buyQty: record.buyQty,
   getQty: record.getQty,
+  giftProductId: record.giftProductId,
   groupQty: record.groupQty,
   maxRepeatsPerOrder: record.maxRepeatsPerOrder,
   flashUnitLimit: record.flashUnitLimit,
@@ -182,6 +219,10 @@ const editable = (record: PromotionRecord) => ({
   segmentMinDays: record.segmentMinDays,
   segmentGroupId: record.segmentGroupId,
   refereeRewardMinor: record.refereeRewardMinor,
+  hoursWeekdays: record.hours === null ? null : dayBits(record.hours.weekdays),
+  hoursFromMinute: record.hours?.fromMinute ?? null,
+  hoursUntilMinute: record.hours?.untilMinute ?? null,
+  hoursTimeZone: record.hours?.timeZone ?? null,
   updatedAt: toDate(record.updatedAt),
 });
 
@@ -353,6 +394,9 @@ export class PrismaPromotionRepository implements PromotionRepository {
           ownerSellerId: record.ownerSellerId,
           code: record.code,
           currency: record.currency,
+          // Never updated: the application role has no grant to.
+          packDateKind: record.packDate?.kind ?? null,
+          packDate: record.packDate === null ? null : new Date(`${record.packDate.date}T00:00:00Z`),
           createdByAccountId: record.createdByAccountId,
           createdAt: toDate(record.createdAt),
         },
@@ -611,7 +655,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
       include: WITH_CHILDREN,
       orderBy: { id: 'asc' },
     });
-    return rows.map(toRecord);
+    return rows.map(toRecord).filter((record) => isOpenAt(record.hours, now));
   }
 
   async listSaleRuns(
@@ -683,7 +727,7 @@ export class PrismaPromotionRepository implements PromotionRepository {
       include: WITH_CHILDREN,
       orderBy: { id: 'asc' },
     });
-    return rows.map(toRecord);
+    return rows.map(toRecord).filter((record) => isOpenAt(record.hours, now));
   }
 
   async listOpenCampaigns(

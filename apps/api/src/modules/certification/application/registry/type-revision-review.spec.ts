@@ -9,10 +9,12 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeCatalogReferences } from '../../../../../test/support/certification-claim-policy-fakes';
 import { MemoryOutbox } from '../../../../../test/support/certification-fakes';
 import {
   FakeRegistryCipher,
   MemoryRegistry,
+  SubjectStepUp,
 } from '../../../../../test/support/certification-registry-fakes';
 import { RecordingAudit } from '../../../../../test/support/certification-review-fakes';
 import { RecordingReview } from '../../../../../test/support/system-request-fakes';
@@ -95,8 +97,10 @@ describe.each(['AU', 'ZZ'] as const)('type revision reviews in market %s', (code
     const review = new RecordingReview();
     if (reviewed) review.review('certification', 'medium');
     let marketLocales: readonly string[] = locales;
+    const catalog = new FakeCatalogReferences();
     const deps: RegistryDependencies = {
       unitOfWork: registry.unitOfWork,
+      stepUp: new SubjectStepUp(),
       registry,
       cipher: new FakeRegistryCipher(),
       audit,
@@ -106,6 +110,7 @@ describe.each(['AU', 'ZZ'] as const)('type revision reviews in market %s', (code
       review,
       supportedLocales: () => marketLocales,
       badgeArtworkKeys: loadBadgeArtworkKeys(),
+      catalog,
     };
     const typeId = ids.next<'CertificationType'>();
     const seedRevision = ids.next<'CertificationTypeRevision'>();
@@ -326,6 +331,21 @@ describe.each(['AU', 'ZZ'] as const)('type revision reviews in market %s', (code
   it.each([
     ['a setting it tightened', { requiresExpiry: true }, undefined],
     ['a claim term it added', {}, ['qorvane', 'qorvane seal']],
+    [
+      'a requirement it added',
+      {
+        requirements: [
+          {
+            key: 'declared',
+            kind: 'confirmation',
+            required: true,
+            locales: Object.fromEntries(locales.map((l) => [l, { title: 'Declared', help: null }])),
+            choices: [],
+          },
+        ],
+      },
+      undefined,
+    ],
   ] as const)(
     'never loosens enforcement: restoring %s is not permitted and writes nothing',
     async (_label, overrides, terms) => {

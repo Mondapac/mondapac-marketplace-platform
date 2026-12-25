@@ -45,12 +45,17 @@ import { ExpireAdminCreditRequests } from './application/use-cases/expire-admin-
 import { ExpireWalletCredit } from './application/use-cases/expire-wallet-credit.use-case';
 import { ClawBackCredit } from './application/use-cases/claw-back-credit.use-case';
 import { GrantCredit } from './application/use-cases/grant-credit.use-case';
+import { HoldOwnCredit } from './application/use-cases/hold-own-credit.use-case';
+import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
+import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
 import { PlaceHold } from './application/use-cases/place-hold.use-case';
 import { RejectAdminCredit } from './application/use-cases/reject-admin-credit.use-case';
+import { ReconcileWallet } from './application/use-cases/reconcile-wallet.use-case';
 import { ReleaseHold } from './application/use-cases/release-hold.use-case';
+import { ReturnCredit } from './application/use-cases/return-credit.use-case';
 import { SetWalletStatus } from './application/use-cases/set-wallet-status.use-case';
 import { ViewCustomerHistory } from './application/use-cases/view-customer-history.use-case';
 import { ViewCustomerWallet } from './application/use-cases/view-customer-wallet.use-case';
@@ -70,6 +75,7 @@ import { WALLET_EVENTS } from './domain/events';
 import { walletProviders } from './infrastructure/wallet-providers';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
+import { reconcileWalletJob } from './presentation/jobs/reconcile-wallet.job';
 import { AdminWalletCreditController } from './presentation/admin-credit.controller';
 import { AdminWalletController, CustomerWalletController } from './presentation/wallet.controller';
 import { WalletFacadeImplementation } from './presentation/wallet.facade';
@@ -158,7 +164,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
  * signed-in customer reads `GET /wallet/me` and `/wallet/me/history`; an admin moves the Market
  * switch (off, active, paused, frozen) at runtime and issues promo credit to customers with
  * maker-checker above the Market's caps (package 2a). Worker jobs expire holds, promo credit and
- * undecided admin credit requests.
+ * undecided admin credit requests, and check the books every night.
  * No card, bank or Stripe call exists here.
  */
 @Module({
@@ -189,14 +195,19 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       GrantCredit,
       ClawBackCredit,
       PlaceHold,
+      HoldOwnCredit,
+      ReleaseOwnCredit,
+      OwnSpendableCredit,
       CaptureHold,
       ReleaseHold,
+      ReturnCredit,
       BalanceOf,
       OwnBalanceOf,
       AdminBalanceOf,
       AdminCustomerCreditsOf,
       AdminCustomersWithCreditOf,
       ExpireWalletCredit,
+      ReconcileWallet,
       ViewMyWallet,
       ViewMyHistory,
       ViewWalletSettings,
@@ -230,6 +241,10 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         ClawBackCredit,
         AdminCustomerCreditsOf,
         AdminCustomersWithCreditOf,
+        ReturnCredit,
+        HoldOwnCredit,
+        ReleaseOwnCredit,
+        OwnSpendableCredit,
       ],
       useFactory: (
         grant: GrantCredit,
@@ -242,6 +257,10 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         clawBack: ClawBackCredit,
         customerCredits: AdminCustomerCreditsOf,
         withCredit: AdminCustomersWithCreditOf,
+        giveBack: ReturnCredit,
+        holdOwn: HoldOwnCredit,
+        releaseOwn: ReleaseOwnCredit,
+        ownSpendable: OwnSpendableCredit,
       ) =>
         new WalletFacadeImplementation(
           grant,
@@ -254,6 +273,10 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
           clawBack,
           customerCredits,
           withCredit,
+          giveBack,
+          holdOwn,
+          releaseOwn,
+          ownSpendable,
         ),
     },
     // Net revenue PR 1.2: reporting's system reads of the credits admins gave.
@@ -271,10 +294,15 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
     registerJobsFrom(
       'wallet',
-      [ExpireWalletCredit, ExpireAdminCreditRequests],
-      (expire: ExpireWalletCredit, expireRequests: ExpireAdminCreditRequests) => [
+      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet],
+      (
+        expire: ExpireWalletCredit,
+        expireRequests: ExpireAdminCreditRequests,
+        reconcile: ReconcileWallet,
+      ) => [
         expireWalletCreditJob(expire),
         expireAdminCreditRequestsJob(expireRequests),
+        reconcileWalletJob(reconcile),
       ],
     ),
   ],

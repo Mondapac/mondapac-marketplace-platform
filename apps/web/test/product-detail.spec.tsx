@@ -197,7 +197,13 @@ describe('a sale on the product page', () => {
       body([
         {
           ...first!,
-          units: [{ ...first!.units[0]!, sale: { price: aud('1500') }, regularPrice }],
+          units: [
+            {
+              ...first!.units[0]!,
+              sale: { price: aud('1500'), packDate: { kind: 'USE_BY', date: '2026-12-31' } },
+              regularPrice,
+            },
+          ],
         },
         {
           ...second!,
@@ -263,7 +269,13 @@ describe('a sale on the product page', () => {
     expect(within(box).getByText('Special price')).toBeTruthy();
     expect(box.querySelector('.bprice b.sp')?.textContent).toBe('A$15.00');
     expect(box.querySelector('.bprice s')?.textContent).toContain('A$18.90');
+    // The date on the pack of a near-expiry sale (PR 2.4), with its own price only.
+    expect(box.querySelector('.packd')?.textContent).toBe(
+      'Use by Dec 31, 2026Limited number at this price',
+    );
+    expect(document.querySelector('.buybar .packd')?.textContent).toBe('Use by Dec 31, 2026');
     const other = document.querySelector('#others .opr')!;
+    expect(other.querySelector('.packd')).toBeNull();
     expect(other.querySelector('b.sp')?.textContent).toBe('Special priceA$17.00');
     expect(other.querySelector('s')?.textContent).toContain('A$21.00');
   });

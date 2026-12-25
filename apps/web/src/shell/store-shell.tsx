@@ -6,7 +6,7 @@ import { AccountDrawer } from '../account/account-drawer.tsx';
 import { LoginModal } from '../account/login-modal.tsx';
 import { CartDrawer } from '../cart/cart-drawer.tsx';
 import { ConsentBar } from '../consent/consent-bar.tsx';
-import type { Consent } from '../consent/consent.ts';
+import { mustAsk, type Consent } from '../consent/consent.ts';
 import { DeliverModal } from '../delivery/deliver-modal.tsx';
 import type { DeliverTo } from '../delivery/deliver-to.ts';
 import { InviteJoiner } from '../invite/invite-ui.tsx';
@@ -46,6 +46,7 @@ export function StoreShell({
   deliverGuess = null,
   consent,
   analyticsAvailable = false,
+  campaignsAvailable = false,
   signIn,
   live = false,
   assistant = null,
@@ -66,6 +67,8 @@ export function StoreShell({
   readonly consent: Consent | null;
   /** The Market has a GA4 measurement ID: the cookie bar offers analytics too. */
   readonly analyticsAvailable?: boolean;
+  /** The Market counts the sales of campaign links: the cookie bar asks about it too. */
+  readonly campaignsAvailable?: boolean;
   /** The account the sample log-in signs in to, until customer sessions are wired. */
   readonly signIn: CheckoutCustomer;
   /** The storefront talks to the API: sign-in, sign-out and the session are real. */
@@ -119,12 +122,16 @@ export function StoreShell({
               supportEmail={content.supportEmail ?? null}
             />
             <Dock>
-              <ConsentBar initial={consent} analyticsAvailable={analyticsAvailable} />
+              <ConsentBar
+                initial={consent}
+                analyticsAvailable={analyticsAvailable}
+                campaignsAvailable={campaignsAvailable}
+              />
               <TabBar />
             </Dock>
           </PageFrame>
           {/* Outside the page frame: a modal popup makes the page inert, never itself. */}
-          <PromoPopup consentPending={consent === null} />
+          <PromoPopup consentPending={mustAsk(consent, campaignsAvailable)} />
           <PreviewFragmentStrip />
           {assistant ? (
             <AssistantGate base={assistant} remember={consent?.personalization === true} />

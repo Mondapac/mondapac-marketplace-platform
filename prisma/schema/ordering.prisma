@@ -26,6 +26,15 @@ model OrderingOrder {
   currency              String                    @db.VarChar(3)
   /// Sum of the seller orders (prices as pricing gives them, plus any tax a price excludes).
   totalAmount           BigInt                    @map("total_amount")
+  /// The part of the total paid with store credit (marketing 3.1), frozen at placement; the card
+  /// pays the rest. CHECK: from zero to the total. Its seller orders' parts add up to it (trigger).
+  creditAmount          BigInt                    @default(0) @map("credit_amount")
+  /// When the worker finishes the payment of an order with credit whose card holds the money, if
+  /// nobody confirmed it before (`ordering.finish-credit-orders`); set when the card holds it, moved on
+  /// at every try. Null for an order without credit (CHECK).
+  creditFinishAt        DateTime?                 @map("credit_finish_at") @db.Timestamptz(6)
+  /// The worker's tries so far; the admins are told once, when the tenth did not help.
+  creditFinishAttempts  Int                       @default(0) @map("credit_finish_attempts")
   /// The inventory reservation holding the stock while the order is pending.
   reservationId         String                    @map("reservation_id") @db.Uuid
   /// Stored before Stripe is called; never replaced by a new key (hybrid handoff, hard rules).
@@ -128,6 +137,11 @@ model OrderingSellerOrder {
   /// The gross of the refunds not failed (pending or succeeded); never above the total (CHECK).
   /// Raised under the value read, so two refunds of one seller order cannot both pass (tax step 3).
   refundedAmount         BigInt                          @default(0) @map("refunded_amount")
+  /// This seller order's part of the order's store credit, frozen at placement (marketing 3.1), and
+  /// how much of it the refunds not failed give back (part of `refundedAmount`). CHECK: neither the
+  /// credit nor the card is ever given back more than it paid.
+  creditAmount           BigInt                          @default(0) @map("credit_amount")
+  refundedCreditAmount   BigInt                          @default(0) @map("refunded_credit_amount")
   /// Refunded in full: a positive total whose refunded gross reached it (CHECK holds it to the two
   /// amounts). Kept by the refund unit; the admin Shipments list's Refunded stage reads it.
   refundedInFull         Boolean                         @default(false) @map("refunded_in_full")
@@ -149,6 +163,13 @@ model OrderingSellerOrder {
   /// payment next to `accept_by` on the same clock from the Market's target minutes. CHECK: only
   /// with a deadline, between the payment and the deadline. Null where `accept_by` is null.
   acceptTargetAt         DateTime?                       @map("accept_target_at") @db.Timestamptz(6)
+  /// When the platform cancels the accepted order for not being ready, fixed at the acceptance from
+  /// the store's own hours (ADR-0064 decision 6). CHECK: only once accepted, not before it. Null
+  /// where the Market's store hours switch was off then: the job works it out at each read.
+  readyDeadlineAt        DateTime?                       @map("ready_deadline_at") @db.Timestamptz(6)
+  /// The same for a pickup its buyer does not collect, fixed at the ready mark. CHECK: only on a
+  /// ready pickup, not before the mark. Null where the switch was off then.
+  collectDeadlineAt      DateTime?                       @map("collect_deadline_at") @db.Timestamptz(6)
   /// When the seller was reminded that the deadline is close (the minute job
   /// `ordering.remind-unanswered-orders`); set once with the reminder event, by a guarded update, on
   /// an order still waiting for its seller's answer. Null: not reminded. CHECK: only with `accept_by`.
@@ -236,7 +257,8 @@ model OrderingSellerOrder {
   /// of the seller orders still waiting for their seller's answer (the acceptance deadline job),
   /// and the partial index (market_id, accepted_at) of the accepted ones still open (the ready
   /// deadline job), and the partial index (market_id, ready_at) of the ready pickups still waiting
-  /// for their buyer (the pickup deadline job).
+  /// for their buyer (the pickup deadline job). The two stored deadlines of ADR-0064 have one each,
+  /// (market_id, ready_deadline_at) and (market_id, collect_deadline_at), over the same open rows.
   @@map("seller_orders")
   @@schema("ordering")
 }
@@ -312,6 +334,17 @@ model OrderingRefund {
   currency             String               @db.VarChar(3)
   /// What goes back to the customer, tax included (lines plus shipping); above zero.
   grossAmount          BigInt               @map("gross_amount")
+  /// The part of `grossAmount` that goes back as store credit (marketing 3.1); the card gets the
+  /// rest, always first. Fixed when the refund is written (CHECK: from zero to the gross).
+  creditAmount         BigInt               @default(0) @map("credit_amount")
+  /// When the card part of a refund that gives credit back was done: Stripe confirmed it, or there
+  /// was none (then set when the refund is written). Set once; from then on only the credit is open
+  /// and the refund can only succeed (CHECK, trigger). Null for a refund without credit.
+  cardSettledAt       DateTime?            @map("card_settled_at") @db.Timestamptz(6)
+  /// The wallet refused the credit part, or did not answer: the worker tries again from this time on.
+  creditRetryAt        DateTime?            @map("credit_retry_at") @db.Timestamptz(6)
+  /// When the admins were told that the credit part waits; at most once per refund.
+  creditAlertedAt      DateTime?            @map("credit_alerted_at") @db.Timestamptz(6)
   /// The tax inside `grossAmount` (lines plus shipping).
   taxAmount            BigInt               @map("tax_amount")
   /// The part of the shipping charge refunded (gross) and its tax; zero when none.

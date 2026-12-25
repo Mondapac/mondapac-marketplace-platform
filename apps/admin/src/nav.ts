@@ -291,11 +291,20 @@ export const adminNav: NavConfig = {
       anyOf: ['reviews.moderation.queue'],
     },
     {
-      // Marketing plan PR 0.3. Coupons and referrals follow as pages of their own.
+      // Marketing plan PR 0.3. Referrals follow as a page of their own.
       id: 'promotions',
       icon: 'tag',
       labelKey: 'nav.promotions',
       href: '/promotions',
+      group: 'marketing',
+      anyOf: ['promotions.promotion.view'],
+    },
+    {
+      // Marketing plan PR 1.4: the platform's codes and the coupons of customers.
+      id: 'coupons',
+      icon: 'tag',
+      labelKey: 'nav.coupons',
+      href: '/coupons',
       group: 'marketing',
       anyOf: ['promotions.promotion.view'],
     },

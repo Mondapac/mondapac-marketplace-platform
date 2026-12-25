@@ -9,7 +9,9 @@ import { MoneyField } from '../../wallet/money-field.tsx';
 import { exampleAmount, formatMinor, parseAmount } from '../../wallet/money.ts';
 import {
   PREVIEW_PATH,
+  hasGroup,
   hasZones,
+  isGift,
   isLimited,
   type FormOptions,
   type FormProblems,
@@ -75,6 +77,7 @@ export function TryCart({
   const [delivery, setDelivery] = useState('');
   const [inZone, setInZone] = useState('yes');
   const [inGroup, setInGroup] = useState(true);
+  const [giftIn, setGiftIn] = useState(true);
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -86,6 +89,7 @@ export function TryCart({
   );
 
   const limited = isLimited(form);
+  const gift = isGift(form.type);
   const byGoodsGroup = form.goods !== 'ALL' && form.goods !== 'PRODUCT';
   const insideProduct = byGoodsGroup
     ? INSIDE_PRODUCT
@@ -93,9 +97,10 @@ export function TryCart({
       ? form.productIds[0]
       : undefined;
   const zones = hasZones(form) ? form.zones : [];
-  const byGroup = form.type === 'CUSTOMER_GROUP' && form.segment !== 'DELIVERY_ZONE';
+  const byGroup =
+    hasGroup(form) || (form.type === 'CUSTOMER_GROUP' && form.segment === 'RETURNING_CUSTOMER');
   // What the answer belongs to: a later edit of the promotion or of the cart makes it old.
-  const key = JSON.stringify([form, price, quantity, other, delivery, inZone, inGroup]);
+  const key = JSON.stringify([form, price, quantity, other, delivery, inZone, inGroup, giftIn]);
   const latest = useRef(key);
   latest.current = key;
 
@@ -143,6 +148,15 @@ export function TryCart({
       {
         lines: [
           line('goods', price, Number(quantity), true),
+          ...(gift && giftIn
+            ? [
+                {
+                  // At the highest price it may have.
+                  ...line('gift', form.amount, Number(form.giftUnits), true),
+                  productId: form.giftProductId,
+                },
+              ]
+            : []),
           ...(limited && other.trim() !== '' ? [line('other', other, 1, false)] : []),
         ],
         // The zone of the address travels with the delivery, so a promotion with zones always gets one.
@@ -279,6 +293,9 @@ export function TryCart({
             onChange={(event) => setInZone(event.target.value)}
           />
         ) : null}
+        {gift ? (
+          <SwitchRow label={t('gift-in')} checked={giftIn} onCheckedChange={setGiftIn} />
+        ) : null}
         {byGroup ? (
           <SwitchRow label={t('in-group')} checked={inGroup} onCheckedChange={setInGroup} />
         ) : null}
@@ -324,7 +341,7 @@ export function TryCart({
             />
             {cart.draft?.limitedByCommission === true ? (
               <p className="text-sm text-fg-secondary">
-                {t('commission', {
+                {t(gift ? 'commission-gift' : 'commission', {
                   rate: numberFormat(locale, {
                     style: 'percent',
                     maximumFractionDigits: 2,

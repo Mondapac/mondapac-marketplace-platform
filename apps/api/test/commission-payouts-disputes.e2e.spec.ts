@@ -550,7 +550,7 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
     }
   });
 
-  it('serves the seller only its own disputed seller orders, with no reason or provider data', async () => {
+  it('serves the seller only its own disputed seller orders, with a reason category and no provider data', async () => {
     await boot();
     next = ok([
       {
@@ -559,6 +559,8 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
         since: START,
         open: false,
         recoveredAmount: money(250n),
+        reasonCategory: null,
+        sellerDeadline: null,
       },
       {
         sellerOrderId: id<'SellerOrder'>(0xc099),
@@ -566,6 +568,8 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
         since: START.add({ hours: 1 }),
         open: true,
         recoveredAmount: null,
+        reasonCategory: 'not-received',
+        sellerDeadline: START.add({ hours: 48 }),
       },
     ]);
     const response = await call('get', 'seller', OWN, seller());
@@ -580,6 +584,8 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
           since: START.add({ hours: 1 }).toString(),
           open: true,
           recoveredAmount: null,
+          reasonCategory: 'not-received',
+          sellerDeadline: START.add({ hours: 48 }).toString(),
         },
         {
           sellerOrderId: SELLER_ORDER,
@@ -587,10 +593,12 @@ describe.each(TEST_MARKETS)('disputes over HTTP in market %s', (code) => {
           since: START.toString(),
           open: false,
           recoveredAmount: { amountMinor: '250', currency },
+          reasonCategory: null,
+          sellerDeadline: null,
         },
       ],
     });
-    expect(JSON.stringify(response.body)).not.toMatch(/reason|dp_|evidence/i);
+    expect(JSON.stringify(response.body)).not.toMatch(/dp_|evidence|product_/i);
     next = err({ code: 'access.denied' });
     expect((await call('get', 'seller', OWN, seller())).status).toBe(403);
   });

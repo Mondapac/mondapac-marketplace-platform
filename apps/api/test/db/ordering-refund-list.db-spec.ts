@@ -1,5 +1,5 @@
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
-import { testAreas, testAcceptance } from '../support/ordering-policy';
+import { testAreas, testAcceptance, testPickupDays } from '../support/ordering-policy';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
@@ -32,6 +32,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import {
+  FakeOrderWallet,
   AllowAllDeliveryMethods,
   FakeAttemptLimits,
   FakeCart,
@@ -42,12 +43,14 @@ import {
   FakeLabels,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
   FakeTaxCategories,
   FakeReferences,
   testReference,
+  FakeOrderSources,
 } from '../support/ordering-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
@@ -132,7 +135,13 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
       orders: new PrismaOrderRepository(db.service),
       refunds: new PrismaRefundRepository(db.service),
       gateway,
-      policy: new RefundsOn(markets, new FixedServiceAreaReader(testAreas), testAcceptance),
+      wallet: new FakeOrderWallet(),
+      policy: new RefundsOn(
+        markets,
+        new FixedServiceAreaReader(testAreas),
+        testAcceptance,
+        testPickupDays(markets),
+      ),
       cart: new FakeCart(),
       customers: new FakeCustomers(),
       shipTo: new FakeShipToCipher(),
@@ -142,6 +151,7 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: { append: () => Promise.resolve() },
       audit,
@@ -152,6 +162,7 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
       pickupCodes: new PrismaPickupCodeRepository(db.service),
       pickupVault: new FakePickupVault(),
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -215,6 +226,8 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
           acceptedAt: null,
           acceptBy: null,
           acceptTargetAt: null,
+          readyDeadlineAt: null,
+          collectDeadlineAt: null,
           cancelKind: null,
           rejectReason: null,
           deliveryAttention: null,
@@ -251,6 +264,8 @@ describe.each(TEST_MARKETS)('admin refund list in market %s (database)', (code) 
     });
     if (!stored.ok) throw new Error('could not store the order');
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId,
       paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
       card: { methodType: 'card', brand: 'visa' },

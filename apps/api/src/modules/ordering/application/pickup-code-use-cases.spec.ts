@@ -12,6 +12,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeOrderWallet,
   FakeCart,
   FakeCommission,
   FakeCustomers,
@@ -21,6 +22,7 @@ import {
   FakeAttemptLimits,
   FakePickupVault,
   FakeSellerZones,
+  FakeStoreSchedules,
   AllowAllDeliveryMethods,
   FakeShipping,
   FakeShipToCipher,
@@ -33,6 +35,7 @@ import {
   OrderingAuditWriter,
   TEST_DELIVERY_ADDRESS,
   FakeReferences,
+  FakeOrderSources,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { FakeStepUp } from '../../../../test/support/reviews-fakes';
@@ -160,6 +163,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       refunds: NO_REFUNDS,
       audit: NO_AUDIT,
       gateway: new FakeGateway(),
+      wallet: new FakeOrderWallet(),
       policy: testOrderingPolicy(markets),
       cart,
       customers,
@@ -170,6 +174,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
       outbox: {
         append: (_context, events) => {
@@ -184,6 +189,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       pickupCodes: codes,
       pickupVault: vault,
       sellerZones: new FakeSellerZones(),
+      storeSchedules: new FakeStoreSchedules(),
       references: new FakeReferences(),
       attempts: new FakeAttemptLimits(),
     };
@@ -202,6 +208,8 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     if (!started.ok) throw new Error(`checkout failed: ${started.error.code}`);
     const order = orders.rows.get(started.value.orderId)!;
     const confirmed = await new ConfirmPayment(gate, deps).execute(system, {
+      captured: false,
+      attempt: 1,
       orderId: order.id,
       paymentIntentId: order.stripePaymentIntentId!,
       amount: order.total,

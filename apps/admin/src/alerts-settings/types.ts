@@ -110,6 +110,8 @@ export const ALERT_KINDS = [
   'language-turned-off',
   'page-schedule-alert',
   'push-delivery-failing',
+  'wallet-books-mismatch',
+  'order-credit-stuck',
   'system-request-overdue',
   'offer-queue-backlog',
   'price-hold-opened',

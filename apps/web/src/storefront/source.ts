@@ -5,6 +5,7 @@ import { apiGet, apiGetBytes, type ApiRead } from './api.ts';
 import { hasSessionCookie, sessionGet } from './session.ts';
 import { sessionCookieNames } from './session-relay.ts';
 import { isProductId, productDetailOf, type ProductDetailBody } from './product-detail.ts';
+import { loadPageStoreHours } from '../store-hours/store-hours-source.ts';
 import {
   publicStoreOf,
   publicStorePageOf,
@@ -20,11 +21,19 @@ import { validChatUrl, validSupportEmail, type AssistantBase } from '../assistan
 import { liveCartOf, type LiveCart } from '../cart/live-cart.ts';
 import { categoriesOf, loadHome, type HomeContent } from './home-source.ts';
 import { readOnce, treeOf } from './category-tree.ts';
-import { categoriesPath } from './language-query.ts';
 import { departmentsOf } from './departments.ts';
 import { brandImages, photoUrls } from './photo-source.ts';
 import { tileBackgroundOf } from './tile-background.ts';
-import { offersChunkOf, offersPath, type OffersPage } from './offers.ts';
+import {
+  offersChunkOf,
+  offersFacetsOf,
+  offersPath,
+  type OffersPage,
+  type StoreOffers,
+  withCurrentChoices,
+} from './offers.ts';
+import { storeOfferLinesOf } from './store-offers.ts';
+import { withOffersChoice, type OffersFilter } from '../offers/offers-filter.ts';
 import { sampleOffers } from './sample-offers.ts';
 import { sampleSuggestions } from './sample-suggest.ts';
 import { suggestOf } from './suggest-source.ts';
@@ -65,6 +74,7 @@ import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { localeParam } from '../i18n/locale.ts';
+import { categoriesPath } from './language-query.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
@@ -436,11 +446,17 @@ export async function loadInvitedStoreSlug(token: string): Promise<string | unde
   return typeof slug === 'string' && slug.length <= 50 && STORE_SLUG.test(slug) ? slug : undefined;
 }
 
+/** The store page's opening hours: absent while the Market does not use them. */
+async function pageHoursOf(sellerId: string): Promise<SellerShop['hours']> {
+  const answer = await loadPageStoreHours(sellerId);
+  return answer === undefined ? 'failed' : answer.enabled ? answer : undefined;
+}
+
 /**
  * The seller page's read: profile, terms, certificates and products, or undefined when there is
  * no such seller. With the API configured, `GET sellers/stores/:slug` gives name, area, year and
  * minimum order, and `GET search/products?store=<slug>` gives one page of its products (24 cards)
- * with their photos; the other parts stay absent until their public reads exist. Otherwise sample
+ * with their photos and `GET search/offers?store=<slug>` its live offers; the other parts stay absent until their public reads exist. Otherwise sample
  * data. Any answer but 200 or 404 for the store throws, so the page shows its error state; a
  * failed products read does not: the Products tab says so and the rest of the page stays.
  */
@@ -467,9 +483,14 @@ export async function loadSeller(
     throw new SellerReadFailed();
   }
   const store = publicStoreOf(answer.body);
-  const [areaName, storeProducts] = await Promise.all([
+  // One read of the category tree for both lists.
+  const slugs = departmentSlugs();
+  const [areaName, storeProducts, offers, hours] = await Promise.all([
     areaNames(),
-    loadStoreProducts(store.slug, page, list),
+    loadStoreProducts(store.slug, page, list, slugs),
+    loadStoreOffers(store.slug, slugs),
+    // Beside the products and with a short limit: the hours never slow the page.
+    store.sellerId === undefined ? undefined : pageHoursOf(store.sellerId),
   ]);
   const rings =
     SELLER_RATINGS_SHOWN && store.sellerId !== undefined
@@ -478,7 +499,9 @@ export async function loadSeller(
   return {
     ...shopOf(store, store.serviceAreaName ?? areaName(store.serviceAreaCode)),
     ...(rings === null ? {} : { ratings: rings }),
+    ...(hours === undefined ? {} : { hours }),
     storeProducts,
+    ...(offers === undefined ? {} : { offers }),
   };
 }
 
@@ -550,29 +573,88 @@ export interface ProductsList {
 }
 
 /**
- * The Offers page's read (`GET search/specials`, in chunks of 24): page `page` of `pageSize`, or
- * `span` pages as one list. Sample specials while the API is off. Any failure is `failed`, never
- * an exception and never an empty page that says nothing is on special.
+ * The Offers page's read (`GET search/offers`, in chunks of 24): page `page` of `pageSize`, or
+ * `span` pages as one list, under `filter`. Sample specials, without filters, while the API is off.
+ * Any failure is `failed`, never an exception and never an empty page that says there are no
+ * offers. A category that the site does not know (any more) is taken off the filter.
  */
 export async function loadOffers(
   page = 1,
   { pageSize, span }: ProductsList = { pageSize: 24, span: 1 },
+  asked: OffersFilter = {},
 ): Promise<OffersPage> {
-  const [slugs, photo] = await Promise.all([departmentSlugs(), photoUrls()]);
-  let off = false;
+  const [tree, photo, areaName] = await Promise.all([
+    apiGet<unknown>(categoriesPath(await getLocale())),
+    photoUrls(),
+    areaNames(),
+  ]);
+  if (tree.kind === 'off') return sampleOffers(page, pageSize, span);
+  const failed = { kind: 'failed', filter: asked } as const;
+  // Without the tree a category cannot be asked for; the plain list still can.
+  if (tree.kind === 'failed' && asked.category !== undefined) return failed;
+  const { top, departments } = categoriesOf(tree.kind === 'ok' ? tree.body : null);
+  const category = top.find(({ code }) => code === asked.category);
+  const others = withOffersChoice(asked, 'category', undefined);
+  const filter: OffersFilter =
+    category === undefined ? others : { ...others, category: category.code };
+  const path = category === undefined ? others : { ...others, category: category.id };
+  let first: unknown;
   const walked = await walkPage(
     async (n) => {
-      const answer = await apiGet<unknown>(offersPath(n));
-      if (answer.kind === 'off') off = true;
-      return answer.kind === 'ok' ? offersChunkOf(answer.body, slugs, photo) : undefined;
+      const answer = await apiGet<unknown>(offersPath(n, path));
+      if (answer.kind !== 'ok') return undefined;
+      if (n === 1) first = answer.body;
+      return offersChunkOf(answer.body, departments, photo);
     },
     page,
     pageSize,
     span,
   );
-  if (off) return sampleOffers(page, pageSize, span);
-  if (walked === undefined) return { kind: 'failed' };
-  return { kind: 'ok', items: walked.items, page, pageSize, hasMore: walked.hasMore };
+  if (walked === undefined) return failed;
+  const lines = storeOfferLinesOf(first);
+  const storeName =
+    filter.store === undefined
+      ? undefined
+      : (lines[0]?.storeName ?? walked.first.cards[0]?.sellerName);
+  return {
+    kind: 'ok',
+    items: walked.items,
+    page,
+    pageSize,
+    hasMore: walked.hasMore,
+    filter,
+    facets: withCurrentChoices(offersFacetsOf(first, top, areaName), filter, {
+      category: top.find((one) => one.code === filter.category)?.name,
+      // A code without a name is no area of the site.
+      area:
+        filter.area === undefined || areaName(filter.area) === filter.area
+          ? undefined
+          : areaName(filter.area),
+    }),
+    lines,
+    ...(storeName === undefined ? {} : { storeName }),
+  };
+}
+
+/**
+ * What a store's page shows of its offers: its lines and the first 24 products that cost less now;
+ * undefined when it has none and when the read failed (the page then has no Offers tab).
+ */
+async function loadStoreOffers(
+  slug: string,
+  departments: Promise<ReadonlyMap<string, string>>,
+): Promise<StoreOffers | undefined> {
+  const [answer, slugs, photo] = await Promise.all([
+    apiGet<unknown>(offersPath(1, { store: slug })),
+    departments,
+    photoUrls(),
+  ]);
+  if (answer.kind !== 'ok') return undefined;
+  const chunk = offersChunkOf(answer.body, slugs, photo);
+  if (chunk === undefined) return undefined;
+  const lines = storeOfferLinesOf(answer.body);
+  if (lines.length === 0 && chunk.cards.length === 0) return undefined;
+  return { lines, items: chunk.cards, hasMore: chunk.hasMore };
 }
 
 /**
@@ -606,12 +688,13 @@ async function loadStoreProducts(
   slug: string,
   page: number,
   list: ProductsList,
+  slugs: Promise<ReadonlyMap<string, string>> = departmentSlugs(),
 ): Promise<StoreProducts> {
   return productsPage(
     (n) => apiGet<unknown>(storeProductsPath(slug, n, WALK_CHUNK)),
     page,
     list.pageSize,
-    departmentSlugs(),
+    slugs,
     photoUrls(),
     list.span,
   );
@@ -640,9 +723,13 @@ export async function loadMoreStoreProducts(
   return asProductPage(await loadStoreProducts(slug, page, { pageSize, span: 1 }), pageSize);
 }
 
-/** The next page of the specials shelf, as {@link loadMoreBrandProducts}. */
-export async function loadMoreOffers(page: number, pageSize: number): Promise<ProductPage | null> {
-  const offers = await loadOffers(page, { pageSize, span: 1 });
+/** The next page of the offers under a filter, as {@link loadMoreBrandProducts}. */
+export async function loadMoreOffers(
+  page: number,
+  pageSize: number,
+  filter: OffersFilter,
+): Promise<ProductPage | null> {
+  const offers = await loadOffers(page, { pageSize, span: 1 }, filter);
   if (offers.kind !== 'ok') return null;
   return { items: offers.items, page, pageSize, hasMore: offers.hasMore };
 }
@@ -686,7 +773,12 @@ const anyFilter = (query: SellerQuery): boolean => {
 };
 
 /** The query of the directory read for the filters and sort of a page view. */
-function directoryParams(query: SellerQuery, page: number, ratingsOff = false): string {
+function directoryParams(
+  query: SellerQuery,
+  page: number,
+  ratingsOff = false,
+  hoursUnknown = false,
+): string {
   const { filters } = query;
   const params = new URLSearchParams();
   if (query.search !== undefined) params.set('q', query.search);
@@ -701,6 +793,7 @@ function directoryParams(query: SellerQuery, page: number, ratingsOff = false): 
   if (filters.topRated && !ratingsOff) params.set('rating', '4');
   if (filters.freeDelivery) params.set('free', '1');
   if (filters.offers) params.set('offers', '1');
+  if (filters.openNow && !hoursUnknown) params.set('open', '1');
   // Always named, so the page never leans on the API's own default. The directory has no distance.
   const unanswered = query.sort === 'nearest' || (query.sort === 'top-rated' && ratingsOff);
   params.set('sort', unanswered ? DEFAULT_SELLER_SORT : query.sort);
@@ -734,13 +827,26 @@ async function readDirectory(
   const stores: DirectoryStore[] = [];
   let first: Directory | undefined;
   let ratingsOff = false;
+  let hoursUnknown = false;
   for (let page = 1; stores.length < query.limit && page <= MAX_API_PAGES; page += 1) {
-    let answer = await read(directoryParams(query, page, ratingsOff));
-    // A rating filter or sort left in an old URL is refused while seller ratings are off: read
-    // again without it, so the page still opens.
-    if (answer.kind === 'failed' && answer.status === 400 && !ratingsOff) {
-      ratingsOff = true;
-      answer = await read(directoryParams(query, page, true));
+    let answer = await read(directoryParams(query, page, ratingsOff, hoursUnknown));
+    // Read again without what the API may refuse, so the page still opens: a rating filter or sort
+    // left in an old URL while seller ratings are off, or "Open now" with an API from before the
+    // store hours (it then sends no count, so the filter is not offered either). One at a time
+    // first: the other one is kept when it is not the refused one.
+    if (!ratingsOff && !hoursUnknown) {
+      const without: readonly (readonly [boolean, boolean])[] = query.filters.openNow
+        ? [
+            [true, false],
+            [false, true],
+            [true, true],
+          ]
+        : [[true, false]];
+      for (const [ratings, hours] of without) {
+        if (answer.kind !== 'failed' || answer.status !== 400) break;
+        [ratingsOff, hoursUnknown] = [ratings, hours];
+        answer = await read(directoryParams(query, page, ratings, hours));
+      }
     }
     if (answer.kind !== 'ok') {
       if (page === 1) return answer;

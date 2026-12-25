@@ -103,7 +103,19 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
     );
   }
 
-  async function type() {
+  /** Rows of a revision join it in the unit that writes it: the database refuses them later. */
+  async function typeChecks(revisionId: string, keys: readonly string[]) {
+    for (const [index, key] of keys.entries())
+      await insert('type_review_checks', {
+        ...base(),
+        type_revision_id: revisionId,
+        check_key: key,
+        text: `Look at ${key}`,
+        position: index + 1,
+      });
+  }
+
+  async function type(checkKeys: readonly string[] = []) {
     const typeId = uuid7();
     const revisionId = uuid7();
     await insert('certification_types', {
@@ -139,6 +151,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
       name: 'Halal',
       customer_description: 'Halal certified',
     });
+    await typeChecks(revisionId, checkKeys);
     await sql.query('COMMIT');
     await sql.query(
       `UPDATE certification.certification_types SET published_revision_id = $1 WHERE id = $2`,
@@ -190,6 +203,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
         id,
         sellerId: seller as Id<'Seller'>,
         typeId: typeId as Id<'CertificationType'>,
+        typeRevisionId: null,
         now: T0,
       }),
     );
@@ -209,6 +223,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
         dataKeyEnvelope: ENVELOPE,
         cleanSha256: sha(documentId),
         indexHmac: options.fileHmac ?? randomHmac(),
+        requirement: null,
         now: T0,
       }),
     );
@@ -232,7 +247,8 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
       submittedZone: 'Australia/Brisbane',
       submittedAt: T1,
       submittedByAccountId: uuid7() as Id<'Account'>,
-      documentIds: [documentId],
+      documents: [{ id: documentId, requirementKey: null }],
+      answers: [],
       fromStatus: 'draft',
       toStatus: 'in-review',
       numberIndexHmac: options.numberHmac ?? randomHmac(),
@@ -242,11 +258,14 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
     return { id, seller, documentId, submissionId: write.submissionId, write };
   }
 
-  async function fixture(options: Parameters<typeof submitted>[3] = {}) {
-    const { typeId, revisionId } = await type();
+  async function fixture(
+    options: Parameters<typeof submitted>[3] = {},
+    checkKeys: readonly string[] = [],
+  ) {
+    const { typeId, revisionId } = await type(checkKeys);
     const { issuerId, channelId } = await issuer(typeId);
     const sub = await submitted(typeId, revisionId, issuerId, options);
-    return { typeId, issuerId, channelId, ...sub };
+    return { typeId, revisionId, issuerId, channelId, ...sub };
   }
 
   const account = () => uuid7() as Id<'Account'>;
@@ -334,6 +353,55 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
           )
         ).rows[0],
       ).toEqual({ n: 2 });
+    });
+
+    it("reads the extra checks of the submission's own revision, not of the published one", async () => {
+      const f = await fixture({}, ['seal', 'premises']);
+      const later = uuid7();
+      await sql.query('BEGIN');
+      await sql.query(
+        `INSERT INTO certification.certification_type_revisions
+           (id, market_id, tenant_id, type_id, revision_no, verification_mode,
+            requires_issuer_registry, requires_document, requires_expiry, default_basis,
+            auto_approve_self_declaration, badge_icon_key, author_account_id, created_at)
+         SELECT $1, market_id, tenant_id, type_id, 2, verification_mode,
+            requires_issuer_registry, requires_document, requires_expiry, default_basis,
+            auto_approve_self_declaration, badge_icon_key, author_account_id, created_at
+         FROM certification.certification_type_revisions WHERE id = $2`,
+        [later, f.revisionId],
+      );
+      await insert('type_revision_texts', {
+        ...base(),
+        type_revision_id: later,
+        locale: 'en',
+        name: 'Halal',
+        customer_description: 'Halal certified',
+      });
+      await typeChecks(later, ['newer']);
+      await sql.query('COMMIT');
+      await sql.query(
+        `UPDATE certification.certification_types SET published_revision_id = $1 WHERE id = $2`,
+        [later, f.typeId],
+      );
+
+      // The longest key an admin can choose still fits the CHECK of `check_code`.
+      const code = `type-check-${'k'.repeat(32)}`;
+      await inUnit(() =>
+        reviews.recordCheck(market, {
+          id: uuid7() as Id<'ReviewCheck'>,
+          submissionId: f.submissionId,
+          code,
+          result: 'done',
+          accountId: account(),
+          now: T1,
+        }),
+      );
+      const { submission } = (await inUnit(() => reviews.snapshot(market, f.id)))!;
+      expect(submission!.typeChecks).toEqual([
+        { key: 'seal', text: 'Look at seal' },
+        { key: 'premises', text: 'Look at premises' },
+      ]);
+      expect(submission!.checks.map((c) => c.code)).toEqual([code]);
     });
 
     it('records the scope and one confirmation, which moves the version', async () => {
@@ -820,6 +888,7 @@ describe.each(TEST_MARKETS)('certification admin review in market %s (database)'
           dataKeyEnvelope: ENVELOPE,
           cleanSha256: sha(id),
           indexHmac: randomHmac(),
+          requirement: null,
           now: T2,
         };
       };

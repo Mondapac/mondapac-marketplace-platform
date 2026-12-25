@@ -1,5 +1,6 @@
 import { ChartEmpty, DashboardCard, DefinitionHint, KpiCard, formatCount } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { kpiMoney, kpiRate } from '../dashboard/kpi-format.ts';
 import {
   CardSkeleton,
@@ -11,45 +12,43 @@ import {
   type CardProps,
 } from '../dashboard/kpi-parts.tsx';
 import { failedCard, joined } from '../dashboard/kpi-phase2.tsx';
+import type { KpiSelection } from '../dashboard/kpi-range.ts';
 import {
+  NET_REVENUE_PARTS,
+  netRevenueSections,
+  type AdminKpis,
   type KpiAllowed,
   type KpiAnswer,
   type KpiMoney,
   type KpiSectionName,
   type MarketHealth,
-  type NetRevenue,
+  type NetRevenueCoverage,
+  type NetRevenuePart,
+  type NetRevenueRange,
 } from '../dashboard/kpi-types.ts';
-import { KPI_LAYOUT, NetCard, financeOf, useCommon } from '../dashboard/kpis.tsx';
-
-/** What the Finance page reads of the KPI answer, and nothing else. */
-export const FINANCE_SECTIONS = [
-  'finance',
-  'payouts-on-hold',
-  'dispute-rate',
-] as const satisfies readonly KpiSectionName[];
-
-/** The names of net revenue's parts in a sentence; a part this panel does not know keeps its own. */
-function usePartNames() {
-  const t = useTranslations('dashboard.kpis');
-  return (names: readonly string[]): string =>
-    names
-      .map((name) =>
-        t.has(`component.${name}`) ? t(`component.${name}` as 'component.commission') : name,
-      )
-      .join(', ');
-}
+import { KPI_LAYOUT, useCommon } from '../dashboard/kpis.tsx';
+import { NetCard, netRevenueOf, useWithheld } from '../dashboard/net-revenue.tsx';
+import { analyticsHref } from './pages.ts';
 
 /**
- * Net revenue as a share of GMV without GST. While a part of net revenue has no source the API
- * works the rate out from the parts it has: the card then names them, so it never passes for the
- * whole rate.
+ * What the Finance page reads of the KPI answer, and nothing else: net revenue, or the commission in
+ * its place, by what the session may see.
+ */
+export const financeSections = (allowed: KpiAllowed): readonly KpiSectionName[] => [
+  ...netRevenueSections(allowed),
+  'payouts-on-hold',
+  'dispute-rate',
+];
+
+/**
+ * Net revenue as a share of the GMV without GST of the orders it counts. It has a rate only when net
+ * revenue has an amount; the card beside it says why there is none.
  */
 export function TakeRateCard({ source, allowed, period }: CardProps) {
   const t = useTranslations('dashboard.kpis');
   const locale = useLocale();
   const stalled = useStalled();
   const delta = useDelta(period);
-  const partNames = usePartNames();
   const common = useCommon('take');
   const base = { ...common, icon: 'tag' as const, tile: 'blue' as const, scope: t('take.scope') };
   return (
@@ -59,29 +58,18 @@ export function TakeRateCard({ source, allowed, period }: CardProps) {
       fallback={<Skeleton icon="tag" label={common.label} />}
     >
       {(result) => {
-        const finance = financeOf(result, allowed);
-        if (finance.kind === 'hidden') return null;
-        if (finance.kind === 'failed' || finance.kpis.net === null) {
-          return <KpiCard {...base} error={stalled} />;
-        }
-        const { net } = finance.kpis;
-        const rate = net.takeRate.current;
-        if (!net.readiness.ready || rate === null) {
-          return <KpiCard {...base} note={t('net.not-ready')} />;
-        }
-        if (rate.status === 'no-sales' || rate.rateBp === undefined) {
-          return <KpiCard {...base} note={t('take.none')} />;
-        }
-        // The API gives a change only between two rates made of the same parts. A higher rate is
-        // not simply better (sellers pay it), so it carries no judgement colour.
-        const change = delta(net.deltas.takeRateBp, 'points', 'better');
+        const net = netRevenueOf(result, allowed);
+        if (net.kind === 'hidden') return null;
+        if (net.kind === 'failed') return <KpiCard {...base} error={stalled} />;
+        const { current, deltas } = net.kpis;
+        if (current.status === 'withheld') return <KpiCard {...base} note={t('take.withheld')} />;
+        if (current.takeRateBp === null) return <KpiCard {...base} note={t('take.none')} />;
+        // A higher rate is not simply better (sellers pay it), so it carries no judgement colour.
+        const change = delta(deltas.takeRateBp, 'points', 'better');
         return (
           <KpiCard
             {...base}
-            value={kpiRate(rate.rateBp, locale)}
-            {...(rate.status === 'partial'
-              ? { scope: t('take.scope-partial', { basis: partNames(rate.basis ?? []) }) }
-              : {})}
+            value={kpiRate(current.takeRateBp, locale)}
             {...(change === undefined ? {} : { delta: { ...change, sentiment: 'neutral' } })}
           />
         );
@@ -184,33 +172,76 @@ export function DisputeRateCard({ source, allowed }: CardProps) {
   );
 }
 
+/** The two parts that are added; the API sends the others as positive costs. */
+const ADDED: ReadonlySet<NetRevenuePart> = new Set(['commission', 'deliveryResult']);
 /**
- * The parts of net revenue in the order they are read, and whether each is taken away. The API
- * sends every part as a positive amount under its own name.
+ * The parts paid by an offer of Mondapac's that can be off. One with nothing in the period has no
+ * row; the total is not touched, since the API adds it up.
  */
-const PARTS = [
-  { name: 'commission', takenAway: false },
-  { name: 'deliveryMargin', takenAway: false },
-  { name: 'platformFundedDiscounts', takenAway: true },
-  { name: 'platformFundedCashback', takenAway: true },
-  { name: 'fleetFees', takenAway: true },
-] as const;
+const ONLY_WITH_AMOUNT: ReadonlySet<NetRevenuePart> = new Set([
+  'platformDiscounts',
+  'cashbackAndCredits',
+]);
+
+const isZero = (money: KpiMoney): boolean => /^-?0+$/.test(money.amountMinor);
 
 const negated = (money: KpiMoney): KpiMoney => ({
   ...money,
-  amountMinor: /^-/.test(money.amountMinor)
+  amountMinor: money.amountMinor.startsWith('-')
     ? money.amountMinor.slice(1)
-    : /^0+$/.test(money.amountMinor)
+    : isZero(money)
       ? money.amountMinor
       : `-${money.amountMinor}`,
 });
 
-function BreakdownTable({ net, caption }: { readonly net: NetRevenue; readonly caption: string }) {
+/** The period of an answer, for a link to another page on the same days. */
+const selectionIn = ({ periodId, period }: AdminKpis): KpiSelection | undefined =>
+  periodId !== 'custom'
+    ? { id: periodId }
+    : period === null
+      ? undefined
+      : { id: 'custom', from: period.current.from, to: period.current.to };
+
+function BreakdownTable({
+  range,
+  estimates,
+  reportHref,
+  caption,
+}: {
+  readonly range: Extract<NetRevenueRange, { readonly status: 'complete' }>;
+  readonly estimates: number | null;
+  readonly reportHref: string;
+  readonly caption: string;
+}) {
   const t = useTranslations('dashboard.kpis.breakdown');
   const locale = useLocale();
   const name = 'py-3 pe-4 text-start align-top font-normal text-fg';
-  const amount = 'py-3 text-end align-top font-medium whitespace-nowrap tabular-nums';
+  const amount = 'py-3 text-end align-top font-medium whitespace-nowrap tabular-nums text-fg';
   const hint = 'block text-xs font-normal text-fg-muted';
+  const hints: Partial<Record<NetRevenuePart, ReactNode>> = {
+    commission: t('hint.commission'),
+    deliveryResult: (
+      <>
+        {joined(
+          t('hint.deliveryResult'),
+          estimates === null || estimates === 0 ? null : t('hint.estimates', { count: estimates }),
+        )}
+        {' · '}
+        <a className="font-medium text-link underline" href={reportHref}>
+          {t('hint.report')}
+        </a>
+      </>
+    ),
+    platformDiscounts: t('hint.platformDiscounts'),
+    ...(isZero(range.creditsWithoutOrder)
+      ? {}
+      : {
+          cashbackAndCredits: t('hint.credits', {
+            amount: kpiMoney(range.creditsWithoutOrder, locale),
+          }),
+        }),
+    lostDisputes: t('hint.lostDisputes'),
+  };
   return (
     <div className="min-w-0 overflow-x-auto">
       <table className="w-full text-sm">
@@ -222,22 +253,17 @@ function BreakdownTable({ net, caption }: { readonly net: NetRevenue; readonly c
           </tr>
         </thead>
         <tbody>
-          {PARTS.map((part) => {
-            const value = net.components[part.name];
-            // A part without a figure says so: never a zero, and never left out of the list.
-            const recorded = value?.status === 'available' ? value.amount : undefined;
+          {NET_REVENUE_PARTS.map((part) => {
+            const value = range.parts[part];
+            if (ONLY_WITH_AMOUNT.has(part) && isZero(value)) return null;
             return (
-              <tr key={part.name} className="border-b border-line-row">
+              <tr key={part} className="border-b border-line-row">
                 <th scope="row" className={name}>
-                  {t(`part.${part.name}`)}
-                  {part.name === 'commission' ? (
-                    <span className={hint}>{t('commission-hint')}</span>
-                  ) : null}
+                  {t(`part.${part}`)}
+                  {hints[part] === undefined ? null : <span className={hint}>{hints[part]}</span>}
                 </th>
-                <td className={`${amount} ${recorded === undefined ? 'text-fg-muted' : 'text-fg'}`}>
-                  {recorded === undefined
-                    ? t('not-recorded')
-                    : kpiMoney(part.takenAway ? negated(recorded) : recorded, locale)}
+                <td className={amount}>
+                  {kpiMoney(ADDED.has(part) ? value : negated(value), locale)}
                 </td>
               </tr>
             );
@@ -247,15 +273,8 @@ function BreakdownTable({ net, caption }: { readonly net: NetRevenue; readonly c
           <tr>
             <th scope="row" className={`${name} font-semibold`}>
               {t('total')}
-              {net.total.status === 'partial' ? (
-                <span className={hint}>{t('total-hint')}</span>
-              ) : null}
             </th>
-            <td className={`${amount} font-semibold text-fg`}>
-              {net.total.status === 'complete'
-                ? kpiMoney(net.total.amount, locale)
-                : t('not-complete')}
-            </td>
+            <td className={`${amount} font-semibold`}>{kpiMoney(range.total, locale)}</td>
           </tr>
         </tfoot>
       </table>
@@ -263,25 +282,44 @@ function BreakdownTable({ net, caption }: { readonly net: NetRevenue; readonly c
   );
 }
 
+/** "16 orders left out: 11 are waiting for costs, ..."; nothing when every order is counted. */
+function LeftOutNote({ coverage }: { readonly coverage: NetRevenueCoverage }) {
+  const t = useTranslations('dashboard.kpis.breakdown.left-out');
+  const { leftOut } = coverage;
+  const reasons = (['waiting', 'disputed', 'unknown', 'notRecorded'] as const).filter(
+    (reason) => leftOut[reason] > 0,
+  );
+  if (reasons.length === 0) return null;
+  return (
+    <p className="mt-3 mb-0 text-xs text-fg-muted">
+      {t('lead', {
+        count: reasons.reduce((sum, reason) => sum + leftOut[reason], 0),
+        reasons: reasons.map((reason) => t(reason, { count: leftOut[reason] })).join(', '),
+      })}
+    </p>
+  );
+}
+
 /**
- * What net revenue is made of. The total is the API's own and only when it is complete: the panel
- * never adds the parts up, so a sum with a part missing cannot be read as net revenue.
+ * What net revenue is made of, and the orders that are left out of it. The total is the API's own:
+ * the panel never adds the parts up. Only for a viewer with all three keys of the figure.
  */
 export function NetBreakdownCard({ source, allowed }: CardProps) {
   const t = useTranslations('dashboard.kpis');
-  const range = useRange();
+  const days = useRange();
+  const withheld = useWithheld();
   const frame = { id: 'analytics-net-breakdown', title: t('breakdown.title') };
   return (
-    <Slot source={source} layout={{ span: 12 }} fallback={<CardSkeleton {...frame} height={280} />}>
+    <Slot source={source} layout={{ span: 12 }} fallback={<CardSkeleton {...frame} height={360} />}>
       {(result) => {
-        const finance = financeOf(result, allowed);
-        if (finance.kind === 'hidden') return null;
-        if (finance.kind === 'failed' || finance.kpis.net === null) return failedCard(frame);
-        const { readiness, current } = finance.kpis.net;
+        const net = netRevenueOf(result, allowed);
+        if (net.kind === 'hidden') return null;
+        if (net.kind === 'failed') return failedCard(frame);
+        const { current, estimatedDeliveries } = net.kpis;
         return (
           <DashboardCard
             {...frame}
-            scope={joined(t('breakdown.scope'), range(finance.value))}
+            scope={joined(days(net.value), t('breakdown.scope'))}
             titleAdornment={
               <DefinitionHint
                 label={t('def.what', { name: frame.title })}
@@ -289,11 +327,19 @@ export function NetBreakdownCard({ source, allowed }: CardProps) {
               />
             }
           >
-            {!readiness.ready || current === null ? (
-              <ChartEmpty message={t('net.not-ready')} height={160} />
+            {current.status === 'withheld' ? (
+              <ChartEmpty message={withheld(current)} height={160} />
             ) : (
-              <BreakdownTable net={current} caption={frame.title} />
+              <BreakdownTable
+                range={current}
+                estimates={estimatedDeliveries}
+                reportHref={analyticsHref('delivery-costs', selectionIn(net.value))}
+                caption={frame.title}
+              />
             )}
+            {current.status === 'complete' || current.reason === 'too-few-orders' ? (
+              <LeftOutNote coverage={current.coverage} />
+            ) : null}
           </DashboardCard>
         );
       }}
@@ -303,18 +349,18 @@ export function NetBreakdownCard({ source, allowed }: CardProps) {
 
 /** The cards of Analytics > Finance, in order. A card without its key holds no place, even loading. */
 export function FinanceCards(cards: CardProps) {
-  const { money, disputes }: KpiAllowed = cards.allowed;
+  const { money, netRevenue, disputes }: KpiAllowed = cards.allowed;
   return (
     <>
       {money ? (
         <>
-          <NetCard {...cards} />
-          <TakeRateCard {...cards} />
+          <NetCard {...cards} rateBeside />
+          {netRevenue ? <TakeRateCard {...cards} /> : null}
           <PayoutsOnHoldCard {...cards} />
         </>
       ) : null}
       {disputes ? <DisputeRateCard {...cards} /> : null}
-      {money ? <NetBreakdownCard {...cards} /> : null}
+      {netRevenue ? <NetBreakdownCard {...cards} /> : null}
     </>
   );
 }
