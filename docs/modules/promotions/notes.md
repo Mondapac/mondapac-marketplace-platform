@@ -379,7 +379,7 @@ Migration `20261116120000_promotions_redemptions`. Ordering's checkout calls it 
   with the stored rows per promotion (amount and shares); the per-line and per-shipping split is not stored
   here, it is ordering's.
 - **`promotions.redemption_seller_shares`** (marketing PR 0.8, migration
-  `20261225130300_promotions_redemption_seller_shares`): what each discount of the order took from each
+  `20261225141050_promotions_redemption_seller_shares`): what each discount of the order took from each
   seller's part of it (amount, seller and platform share, goods or delivery). One row per discount and seller;
   an order holds one seller order per seller, so the two name it. Written in the redeeming unit, right after
   the redemptions, from the allocations the price engine already calculated (`sellerSharesOf`), so the rows of
