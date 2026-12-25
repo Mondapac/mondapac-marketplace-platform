@@ -1,0 +1,237 @@
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { SellerReferralDecided, auditReferralOf } from '../domain/referral-audit';
+import {
+  REFERRAL_APPROVAL_WAIT_DAYS,
+  daysAfter,
+  verdictOf,
+  type PublishedReferralTerms,
+  type SellerReferral,
+} from '../domain/seller-referral';
+import { reachReferral, type SellerReferralDependencies } from './seller-referral-dependencies';
+
+export interface ReferralCheckReport {
+  readonly checked: number;
+  /** New shops an admin approved: their time to reach the goal began. */
+  readonly started: number;
+  readonly reached: number;
+  readonly held: number;
+  readonly rejected: number;
+  readonly expired: number;
+  /** Changed meanwhile, or not readable now: the next run takes them. */
+  readonly skipped: number;
+  /** The referrals that could not be checked, each with the name of its error (never its text). */
+  readonly failed: readonly { readonly referralId: Id<'SellerReferral'>; readonly error: string }[];
+}
+
+const PAGE = 100;
+
+type Outcome = 'waiting' | 'started' | 'reached' | 'held' | 'rejected' | 'expired' | 'skipped';
+
+/**
+ * One check of every referral of the Market that still waits (marketing plan PR 3.5): a shop that
+ * was approved starts its time, one that sold enough is compared with the shop that brought it, and
+ * one whose time is over ends. The sales are read from the ledger afresh each time, so a run that
+ * was missed changes nothing. It goes on while the program is closed or the Market's switch is off:
+ * every referral finishes on the terms of the day it joined.
+ */
+export async function checkSellerReferrals(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+): Promise<Result<ReferralCheckReport, never>> {
+  const failed: { referralId: Id<'SellerReferral'>; error: string }[] = [];
+  const report = {
+    checked: 0,
+    started: 0,
+    reached: 0,
+    held: 0,
+    rejected: 0,
+    expired: 0,
+    skipped: 0,
+    failed,
+  };
+  const settings = deps.policy.settings(context.market);
+  if (settings === null) return ok(report);
+  let after: Id<'SellerReferral'> | null = null;
+  for (;;) {
+    const from: Id<'SellerReferral'> | null = after;
+    const page: Result<readonly SellerReferral[], never> = await deps.unitOfWork.run(
+      context.market,
+      async () => ok(await deps.referrals.open(context.market, from, PAGE)),
+      { readOnly: true },
+    );
+    if (!page.ok) return page;
+    for (const referral of page.value) {
+      // One referral that cannot be checked does not keep the others waiting.
+      let outcome: Outcome;
+      try {
+        outcome = await checkOne(deps, context, referral, settings.timeZone);
+      } catch (error) {
+        failed.push({
+          referralId: referral.id,
+          error: error instanceof Error ? error.name : 'unknown',
+        });
+        continue;
+      }
+      report.checked += 1;
+      if (outcome !== 'waiting') report[outcome] += 1;
+    }
+    const last = page.value.at(-1);
+    if (last === undefined || page.value.length < PAGE) return ok(report);
+    after = last.id;
+  }
+}
+
+async function checkOne(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  referral: SellerReferral,
+  timeZone: string,
+): Promise<Outcome> {
+  const { market } = context;
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.referrals.termsAt(market, referral.termsVersion)),
+    { readOnly: true },
+  );
+  if (!read.ok || read.value === null) throw new Error('marketing: a referral without its terms');
+  const terms = read.value;
+  if (referral.status === 'JOINED')
+    return waitForApproval(deps, context, referral, terms, timeZone);
+
+  const { approvedAt, goalEndsAt } = referral;
+  if (approvedAt === null || goalEndsAt === null) {
+    throw new Error('marketing: a running referral without its time');
+  }
+  const sales = await deps.sales.releasedIn(context, {
+    sellerId: referral.sellerId,
+    from: approvedAt,
+    before: goalEndsAt,
+    currency: terms.currency,
+  });
+  if (sales === 'unavailable') return 'skipped';
+  const now = deps.clock.now();
+  const counted: SellerReferral = { ...referral, countedMinor: sales.soldMinor, countedAt: now };
+  if (sales.soldMinor >= terms.goalMinor) {
+    return judge(deps, context, counted, terms, timeZone);
+  }
+  // What was delivered in time still counts when its refund window ends later.
+  if (isBefore(now, goalEndsAt) || sales.waiting) {
+    await deps.unitOfWork.run(market, async () => {
+      await deps.referrals.recordCount(market, referral, sales.soldMinor, now);
+      return ok(null);
+    });
+    return 'waiting';
+  }
+  const ended: SellerReferral = {
+    ...counted,
+    status: 'EXPIRED',
+    decidedAt: now,
+    version: referral.version + 1,
+  };
+  return write(deps, context, referral, ended, 'expired');
+}
+
+/** A shop nobody approved: its time starts with the approval, however late the check sees it. */
+async function waitForApproval(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  referral: SellerReferral,
+  terms: PublishedReferralTerms,
+  timeZone: string,
+): Promise<Outcome> {
+  const approvedAt = await deps.shops.approvedAt(context, referral.sellerId);
+  if (approvedAt === 'unavailable') return 'skipped';
+  const version = referral.version + 1;
+  if (approvedAt !== null) {
+    const goalEndsAt = daysAfter(approvedAt, terms.goalDays, timeZone);
+    const running: SellerReferral = {
+      ...referral,
+      status: 'RUNNING',
+      approvedAt,
+      goalEndsAt,
+      version,
+    };
+    return write(deps, context, referral, running, 'started');
+  }
+  const now = deps.clock.now();
+  const waitsUntil = daysAfter(referral.joinedAt, REFERRAL_APPROVAL_WAIT_DAYS, timeZone);
+  if (isBefore(now, waitsUntil)) return 'waiting';
+  const ended: SellerReferral = { ...referral, status: 'EXPIRED', decidedAt: now, version };
+  return write(deps, context, referral, ended, 'expired');
+}
+
+/** The goal is reached: the two shops are compared (R16), and the reward is earned or not. */
+async function judge(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  counted: SellerReferral,
+  terms: PublishedReferralTerms,
+  timeZone: string,
+): Promise<Outcome> {
+  const { sellerId, referringSellerId } = counted;
+  const business = await deps.shops.sameBusiness(context, sellerId, referringSellerId);
+  const selling = await deps.shops.selling(context, [sellerId, referringSellerId]);
+  const bankAccount = await deps.bankAccounts.same(context, sellerId, referringSellerId);
+  if (business === 'unavailable' || selling === 'unavailable' || bankAccount === 'unavailable') {
+    return 'skipped';
+  }
+  const verdict = verdictOf({
+    business,
+    bankAccount,
+    shopSells: selling.has(sellerId),
+    referrerSells: selling.has(referringSellerId),
+  });
+  const now = deps.clock.now();
+  const reached: SellerReferral = { ...counted, goalReachedAt: now };
+  const version = counted.version + 1;
+  if (verdict.status === 'HELD') {
+    return write(deps, context, counted, { ...reached, ...verdict, version }, 'held');
+  }
+  if (verdict.status === 'REJECTED') {
+    const next = { ...reached, ...verdict, decidedAt: now, version };
+    return write(deps, context, counted, next, 'rejected');
+  }
+  const { market } = context;
+  const done = await deps.unitOfWork.run<null, 'again'>(market, async () => {
+    const { next, outcome } = await reachReferral(deps, context, reached, terms, timeZone, null);
+    if (outcome !== 'updated') return err('again');
+    await auditMove(deps, context, counted, next);
+    return ok(null);
+  });
+  return done.ok ? 'reached' : 'skipped';
+}
+
+async function write(
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  before: SellerReferral,
+  next: SellerReferral,
+  outcome: Exclude<Outcome, 'waiting' | 'skipped'>,
+): Promise<Outcome> {
+  const { market } = context;
+  const written = await deps.unitOfWork.run<null, 'again'>(market, async () => {
+    if ((await deps.referrals.update(market, next)) !== 'updated') return err('again');
+    // The start is read from the approval, which has its own audit row.
+    if (next.status !== 'RUNNING') await auditMove(deps, context, before, next);
+    return ok(null);
+  });
+  return written.ok ? outcome : 'skipped';
+}
+
+const auditMove = (
+  deps: SellerReferralDependencies,
+  context: CallContext,
+  before: SellerReferral,
+  next: SellerReferral,
+) =>
+  deps.audit.record(
+    context,
+    SellerReferralDecided.entry(next.id, {
+      before: { status: auditReferralOf(before).status },
+      after: auditReferralOf(next),
+    }),
+  );
+
+const isBefore = (a: Temporal.Instant, b: Temporal.Instant): boolean =>
+  a.epochMilliseconds < b.epochMilliseconds;

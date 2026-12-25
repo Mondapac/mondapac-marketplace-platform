@@ -44,7 +44,6 @@
     "rule": "anonymous",
     "reason": "The admin's preview tab on the buyer site shows the pictures of the previewed version (blog upgrade PR 4.5): an <img> has no session. Served only with the picture key minted by the spend of that link (32 random bytes, hash stored), within an hour of the spend, and only for the cover or an image block of that version; every other case is the same not-found. JPEG written by the server, sandboxed, nosniff, private no-store, never a cookie."
   },
-
   {
     "name": "blog.view-public-category",
     "rule": "anonymous",
@@ -364,6 +363,11 @@
     "name": "marketing.open-campaign-link",
     "rule": "anonymous",
     "reason": "The buyer site asks where a campaign link goes for a visitor with no session: the page (a path of our own site) of one link of the request's Market, found by its public address, and whether the opening counts. It adds one to a number per link and day while the campaign runs, never with Sec-GPC: 1; nothing about the visitor is read, stored or logged, no cookie is set, and the route is rate limited."
+  },
+  {
+    "name": "marketing.open-referral-code",
+    "rule": "anonymous",
+    "reason": "What a shop's invite code offers, for the seller sign-up page: the invited person has no account yet. The answer is the inviting shop's public store name and the published terms; an unknown, replaced or closed code gets one and the same answer, the code (60 random bits) travels in the body, the default rate limit applies and nothing is stored or counted."
   },
   {
     "name": "marketing.view-link-counting",

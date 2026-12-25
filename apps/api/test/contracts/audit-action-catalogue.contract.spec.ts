@@ -212,6 +212,13 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'marketing.campaign.edited.after.budget',
   'marketing.campaign.edited.before.budget',
   'marketing.campaign.scheduled.after.budget',
+  // Marketing PR 3.5: the published terms of the shop referral (what a new shop must sell, and the
+  // most each side saves on its commission). Every shop reads them; never Cost.
+  'marketing.seller-referral-terms.published.after.goal',
+  'marketing.seller-referral-terms.published.after.referrerAmount',
+  'marketing.seller-referral-terms.published.after.referrerRateCap',
+  'marketing.seller-referral-terms.published.after.shopAmount',
+  'marketing.seller-referral-terms.published.after.shopRateCap',
   'promotions.apology-coupon.approved.after.amount',
   'promotions.apology-coupon.declined.after.amount',
   'promotions.apology-coupon.given.after.amount',

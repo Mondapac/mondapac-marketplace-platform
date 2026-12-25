@@ -42,3 +42,12 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
 - **Known gap.** A dispute event that Stripe cannot be read for ends `failed` after 12 tries, with an
   error log but without the security event `payments.dispute.unmatched` that a `rejected` one raises.
   Net revenue then misses that dispute (register item FE-20261224-failed-dispute-event-alert).
+
+## Whether two shops share a bank account (marketing plan PR 3.5, 2026-12-25)
+
+`PAYMENTS_ACCOUNT_MATCH_FACADE.samePayoutAccount` (use case `payments.same-payout-account`, rule
+`system`) answers `same`, `different` or `unknown` for marketing's shop referral. It reads both
+connected accounts from Stripe at that moment and compares the `fingerprint` of their external
+accounts; one shared account is `same`. No fingerprint is stored, logged or returned. A shop without
+a connected account, an account Stripe refuses or a list that is not complete is `unknown`, never
+`different`. Stripe not answering is `payments.unavailable`, and the caller asks again later.

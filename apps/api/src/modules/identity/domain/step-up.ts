@@ -43,6 +43,7 @@ export const STEP_UP_ACTION_KEYS = [
   'identity.team.invite-remove',
   'languages.language.publish',
   'marketing.campaign-budget.approve',
+  'marketing.seller-referral-terms.publish',
   'memberships.member.export',
   'memberships.member.grant',
   'memberships.plan.change',

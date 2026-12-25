@@ -2720,7 +2720,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
+      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|marketing.seller-referral-terms.publish|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
       "cause": "enumOf(invalid|locked)",
       "sessionId": "id"
     }
@@ -2732,7 +2732,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
+      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|marketing.seller-referral-terms.publish|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
       "sessionId": "id"
     }
   },
@@ -3133,11 +3133,11 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
+      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|marketing.seller-referral-terms.publish|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
       "required": "boolean"
     },
     "after": {
-      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
+      "actionKey": "enumOf(agents.join-code.issue|assistant.seller-settings.change|assistant.settings.resume|blog.post.self-approve|catalog.business-activity.retire|catalog.category-review.change|catalog.offer-review-stop.change|catalog.offer.delete|catalog.photo-cutout.change|catalog.photo-studio.change|catalog.photo-studio.reprocess|catalog.seller-category-exception.change|certification.type-approval-rule.change|certification.type.self-approve|commission-payouts.commission-rate.edit|commission-payouts.dispute.attribute|commission-payouts.payout-hold.place|commission-payouts.payout-hold.release|commission-payouts.payout-terms.edit|commission-payouts.payout.approve|customers.account-deletion-settings.change|customers.buyer-account.delete|customers.customer-email.change|customers.customers.export|identity.admin-team.change-role|identity.admin-team.enable|identity.admin-team.invite|identity.admin-team.reset-second-factor|identity.platform-roles.change|identity.second-factor.manage|identity.team.change-role|identity.team.invite-remove|languages.language.publish|marketing.campaign-budget.approve|marketing.seller-referral-terms.publish|memberships.member.export|memberships.member.grant|memberships.plan.change|ordering.delivery.rebook|ordering.pickup-code.reissue|ordering.refund-limits.change|ordering.ship-to-retention.change|payments.payout-account.change|pricing.price.change|promotions.platform-funding.approve|reviews.review.moderate|sellers.business-activity.change|sellers.offer-review-stop.change|sellers.offer-review-trust.change|sellers.service-area.save|sellers.service-area.switch|sellers.store-terms.change|settings.agents.change|settings.ai-capability.resume|settings.ai-evaluation.run|settings.ai-gateway-emergency-stop.resume|settings.ai-gateway-limits.raise|settings.ai-in-house.raise|settings.ai-models.change|settings.ai-settings.revert|settings.business-details.change|settings.content.change|settings.food-data.change|settings.offer-review-emergency-stop.change|settings.offer-review.change|settings.order-acceptance.change|settings.reviews.change|shipping.courier-invoice.confirm|shipping.courier-invoice.void|storefront.legal-page.publish|storefront.seo.change-protected|system-requests.policy.change|system-requests.request.decide-high|wallet.credit.approve|wallet.credit.issue|wallet.settings.change)",
       "required": "boolean"
     }
   },
@@ -3308,8 +3308,8 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "campaignId": "id",
-      "active": "boolean"
+      "active": "boolean",
+      "campaignId": "id"
     }
   },
   {
@@ -3318,8 +3318,8 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "campaignId": "id",
-      "active": "boolean"
+      "active": "boolean",
+      "campaignId": "id"
     },
     "after": null
   },
@@ -3495,6 +3495,71 @@
       "endsAt": "instant",
       "startsAt": "instant",
       "year": "integer"
+    }
+  },
+  {
+    "action": "marketing.seller-referral-link.drawn",
+    "targetType": "marketing.seller-referral-link",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "replacedLinkId": "optional(id)",
+      "sellerId": "id"
+    }
+  },
+  {
+    "action": "marketing.seller-referral-terms.published",
+    "targetType": "marketing.seller-referral-terms",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "goal": "money",
+      "goalDays": "integer",
+      "open": "boolean",
+      "referrerAmount": "optional(money)",
+      "referrerAmountMonths": "optional(integer)",
+      "referrerRateBps": "optional(integer)",
+      "referrerRateCap": "optional(money)",
+      "referrerRateMonths": "optional(integer)",
+      "shopAmount": "optional(money)",
+      "shopAmountMonths": "optional(integer)",
+      "shopRateBps": "optional(integer)",
+      "shopRateCap": "optional(money)",
+      "shopRateMonths": "optional(integer)",
+      "shopRateStart": "enumOf(goal|approval)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "version": "integer",
+      "yearlyLimit": "integer"
+    }
+  },
+  {
+    "action": "marketing.seller-referral.decided",
+    "targetType": "marketing.seller-referral",
+    "targetId": "id",
+    "actors": ["authenticated", "system"],
+    "before": {
+      "status": "enumOf(joined|running|held|reached|expired|rejected)"
+    },
+    "after": {
+      "holdReasons": "listOf(enumOf(business-unknown|bank-account-unknown|shop-not-selling|referrer-not-selling), max 4)",
+      "referrerRewarded": "boolean",
+      "rejectReason": "optional(enumOf(same-business|same-bank-account|same-owner|fraud|other-source|other))",
+      "status": "enumOf(joined|running|held|reached|expired|rejected)"
+    }
+  },
+  {
+    "action": "marketing.seller-referral.joined",
+    "targetType": "marketing.seller-referral",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "referringSellerId": "id",
+      "sellerId": "id",
+      "termsVersion": "integer"
     }
   },
   {
@@ -7403,17 +7468,17 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "followsMarket": "boolean",
-      "week": "listOf(integer, max 84)",
       "closedDates": "listOf(integer, max 256)",
-      "specialPeriods": "listOf(integer, max 256)"
+      "followsMarket": "boolean",
+      "specialPeriods": "listOf(integer, max 256)",
+      "week": "listOf(integer, max 84)"
     },
     "after": {
-      "followsMarket": "boolean",
-      "week": "listOf(integer, max 84)",
       "closedDates": "listOf(integer, max 256)",
+      "followsMarket": "boolean",
+      "labelsChanged": "boolean",
       "specialPeriods": "listOf(integer, max 256)",
-      "labelsChanged": "boolean"
+      "week": "listOf(integer, max 84)"
     }
   },
   {
@@ -7425,16 +7490,16 @@
       "replacedId": "optional(id)"
     },
     "after": {
-      "periodId": "id",
-      "kind": "enumOf(busy|paused|closed)",
-      "startsAt": "optional(instant)",
-      "until": "optional(instant)",
+      "confirmedOrders": "optional(integer)",
       "extraMinutes": "optional(integer)",
-      "reason": "optional(enumOf(too-many-orders|short-staffed|out-of-stock|equipment|other))",
       "firstDate": "optional(integer)",
-      "lastDate": "optional(integer)",
       "hasMessage": "optional(boolean)",
-      "confirmedOrders": "optional(integer)"
+      "kind": "enumOf(busy|paused|closed)",
+      "lastDate": "optional(integer)",
+      "periodId": "id",
+      "reason": "optional(enumOf(too-many-orders|short-staffed|out-of-stock|equipment|other))",
+      "startsAt": "optional(instant)",
+      "until": "optional(instant)"
     }
   },
   {
@@ -7443,8 +7508,8 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "periodId": "id",
-      "kind": "enumOf(busy|paused|closed)"
+      "kind": "enumOf(busy|paused|closed)",
+      "periodId": "id"
     },
     "after": null
   },

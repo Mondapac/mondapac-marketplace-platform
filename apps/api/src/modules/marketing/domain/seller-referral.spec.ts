@@ -1,0 +1,162 @@
+import { Temporal } from '@mondapac/shared-kernel';
+import {
+  REFERRAL_CODE_ALPHABET,
+  REFERRAL_STATUSES,
+  daysAfter,
+  isOpenReferral,
+  normalizeReferralCode,
+  progressOf,
+  readTerms,
+  verdictOf,
+  type ReferralFacts,
+} from './seller-referral';
+
+const NOTHING = { rate: null, amount: null };
+const TERMS = {
+  open: true,
+  goalMinor: '100000',
+  goalDays: 90,
+  yearlyLimit: 10,
+  referrer: { rate: null, amount: { amountMinor: '5000', months: 12 } },
+  shop: { rate: { rateBps: 500, months: 3, capMinor: null }, amount: null },
+  shopRateStart: 'APPROVAL',
+};
+const issuesOf = (over: object, maxRateBps = 1000) => {
+  const read = readTerms({ ...TERMS, ...over }, maxRateBps);
+  return 'issues' in read ? read.issues.map(({ path, code }) => `${path}:${code}`) : [];
+};
+
+describe('the terms of the shop referral', () => {
+  it('reads both reward models, either of them, or neither', () => {
+    expect(readTerms(TERMS, 1000)).toEqual({
+      terms: {
+        ...TERMS,
+        goalMinor: 100000n,
+        referrer: { rate: null, amount: { amountMinor: 5000n, months: 12 } },
+      },
+    });
+    expect(issuesOf({ referrer: NOTHING, shop: NOTHING, shopRateStart: 'GOAL' })).toEqual([]);
+    const both = {
+      rate: { rateBps: 0, months: 24, capMinor: '1' },
+      amount: { amountMinor: '1', months: 1 },
+    };
+    expect(issuesOf({ referrer: both, shop: both })).toEqual([]);
+  });
+
+  it('keeps a rate within the commission rate of the Market', () => {
+    const rate = (rateBps: number) => ({
+      shop: { rate: { rateBps, months: 3, capMinor: null }, amount: null },
+    });
+    expect(issuesOf(rate(1000))).toEqual([]);
+    expect(issuesOf(rate(1001))).toEqual(['shop.rate.rateBps:range']);
+    expect(issuesOf(rate(-1))).toEqual(['shop.rate.rateBps:range']);
+    expect(issuesOf(rate(1.5))).toEqual(['shop.rate.rateBps:type']);
+  });
+
+  it('names every field that is wrong, missing or not known', () => {
+    expect(readTerms(null, 1000)).toEqual({
+      issues: expect.arrayContaining([
+        { path: 'open', code: 'type' },
+        { path: 'goalMinor', code: 'type' },
+        { path: 'referrer', code: 'type' },
+        { path: 'shopRateStart', code: 'value' },
+      ]) as unknown,
+    });
+    for (const goalMinor of ['0', '100000000001']) {
+      expect(issuesOf({ goalMinor })).toEqual(['goalMinor:range']);
+    }
+    for (const goalMinor of [100, '-1', '1.5', '', ' 1']) {
+      expect(issuesOf({ goalMinor })).toEqual(['goalMinor:type']);
+    }
+    expect(issuesOf({ goalDays: 6, yearlyLimit: 0 })).toEqual([
+      'goalDays:range',
+      'yearlyLimit:range',
+    ]);
+    expect(issuesOf({ referrer: null })).toEqual(['referrer:type']);
+    expect(issuesOf({ referrer: { ...NOTHING, gift: 1 } })).toEqual(['referrer:unknown-field']);
+    expect(issuesOf({ referrer: { rate: null } })).toEqual(['referrer.amount:type']);
+    expect(issuesOf({ shop: NOTHING })).toEqual(['shopRateStart:needs-rate']);
+    expect(issuesOf({ shopRateStart: 'NOW' })).toEqual(['shopRateStart:value']);
+  });
+});
+
+describe('an invite code', () => {
+  it('reads what a person types, and only the closed alphabet', () => {
+    expect(normalizeReferralCode(' 7k3m-9qrs-tvwx ')).toBe('7K3M9QRSTVWX');
+    expect(normalizeReferralCode('oil000000000')).toBe('011000000000');
+    for (const raw of [
+      '',
+      '7K3M9QRSTVW',
+      '7K3M9QRSTVWXY',
+      'U00000000000',
+      12,
+      null,
+      'A'.repeat(41),
+    ]) {
+      expect(normalizeReferralCode(raw)).toBeNull();
+    }
+    expect(new Set(REFERRAL_CODE_ALPHABET).size).toBe(32);
+  });
+});
+
+describe('one referral', () => {
+  const FACTS: ReferralFacts = {
+    business: 'different',
+    bankAccount: 'different',
+    shopSells: true,
+    referrerSells: true,
+  };
+
+  it('is earned by two shops that are known to be different and that sell', () => {
+    expect(verdictOf(FACTS)).toEqual({ status: 'REACHED' });
+  });
+
+  it('is refused for one business or one bank account, whatever else is unknown', () => {
+    expect(verdictOf({ ...FACTS, business: 'same', bankAccount: 'unknown' })).toEqual({
+      status: 'REJECTED',
+      rejectReason: 'SAME_BUSINESS',
+    });
+    expect(verdictOf({ ...FACTS, business: 'unknown', bankAccount: 'same' })).toEqual({
+      status: 'REJECTED',
+      rejectReason: 'SAME_BANK_ACCOUNT',
+    });
+  });
+
+  it('waits for a person when something cannot be compared or a shop does not sell', () => {
+    expect(
+      verdictOf({
+        business: 'unknown',
+        bankAccount: 'unknown',
+        shopSells: false,
+        referrerSells: false,
+      }),
+    ).toEqual({
+      status: 'HELD',
+      holdReasons: [
+        'BUSINESS_UNKNOWN',
+        'BANK_ACCOUNT_UNKNOWN',
+        'SHOP_NOT_SELLING',
+        'REFERRER_NOT_SELLING',
+      ],
+    });
+  });
+
+  it('tells the inviting shop the same for one that waits and one an admin looks at', () => {
+    expect(
+      REFERRAL_STATUSES.map((status) => [status, progressOf(status), isOpenReferral(status)]),
+    ).toEqual([
+      ['JOINED', 'waiting', true],
+      ['RUNNING', 'on-the-way', true],
+      ['HELD', 'waiting', true],
+      ['REACHED', 'reached', false],
+      ['EXPIRED', 'ended', false],
+      ['REJECTED', 'ended', false],
+    ]);
+  });
+
+  it('counts calendar days in the Market’s zone, also over a change of the clock', () => {
+    const from = Temporal.Instant.from('2026-10-03T00:00:00Z');
+    expect(daysAfter(from, 7, 'Australia/Brisbane').toString()).toBe('2026-10-10T00:00:00Z');
+    expect(daysAfter(from, 7, 'Australia/Sydney').toString()).toBe('2026-10-09T23:00:00Z');
+  });
+});

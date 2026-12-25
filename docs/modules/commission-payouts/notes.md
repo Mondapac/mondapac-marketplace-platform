@@ -254,3 +254,11 @@ Later (future-enhancements register): the reply with evidence inside the panel (
 `FE-20261224-seller-dispute-reply-in-panel`), the lead days as an admin setting
 (`FE-20261224-seller-dispute-lead-days-setting`), and on the Earnings card the order's MP reference
 and a hint per reason (`FE-20261224-seller-dispute-card-reference-and-examples`).
+
+## What a shop sold and keeps (marketing plan PR 3.5, 2026-12-25)
+
+`COMMISSION_PAYOUTS_RELEASED_SALES_FACADE.releasedSales` (use case `commission-payouts.released-sales`,
+rule `system`) sums a shop's goods delivered in a time, less refunds, for marketing's shop referral.
+Only seller orders whose hold time is over and that no hold covers count; one a chargeback took is
+left out. `waiting` says that something delivered in that time may still be added. Delivery fees and
+commission are never part of it.

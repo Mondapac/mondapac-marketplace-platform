@@ -1,0 +1,68 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type {
+  PublishedReferralTerms,
+  ReferrerReward,
+  SellerReferral,
+  SellerReferralLink,
+} from '../../domain/seller-referral';
+
+/** `slot-taken`: another reward took that place of the year; the unit must end without a commit. */
+export type ReferralUpdate = 'updated' | 'changed' | 'slot-taken';
+
+/** The terms, invite links and referrals of the shop referral; every call is inside a unit. */
+export interface SellerReferralRepository {
+  currentTerms(market: MarketContext): Promise<PublishedReferralTerms | null>;
+  termsAt(market: MarketContext, version: number): Promise<PublishedReferralTerms | null>;
+  /** The newest versions first. */
+  termsHistory(market: MarketContext, limit: number): Promise<readonly PublishedReferralTerms[]>;
+  /** False when that version exists already; nothing is written then. */
+  insertTerms(market: MarketContext, terms: PublishedReferralTerms): Promise<boolean>;
+
+  liveLinkOf(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerReferralLink | null>;
+  liveLinkBy(market: MarketContext, code: string): Promise<SellerReferralLink | null>;
+  /** Keeps the live link from being replaced until the unit ends; false when it is not live. */
+  lockLiveLink(market: MarketContext, linkId: Id<'SellerReferralLink'>): Promise<boolean>;
+  /** Revokes the shop's live link and adds this one; false (no commit) when another came first. */
+  replaceLink(market: MarketContext, link: SellerReferralLink): Promise<boolean>;
+
+  /** False when the new shop has a referral already. */
+  insert(market: MarketContext, referral: SellerReferral): Promise<boolean>;
+  find(market: MarketContext, id: Id<'SellerReferral'>): Promise<SellerReferral | null>;
+  /** The referral that brought this shop. */
+  findOf(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerReferral | null>;
+  /** The referrals of a referring shop, newest first, and how many there are. */
+  listBy(
+    market: MarketContext,
+    referringSellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<{ readonly items: readonly SellerReferral[]; readonly total: number }>;
+  /** The ones that wait for an approval or a goal, by id. */
+  open(
+    market: MarketContext,
+    after: Id<'SellerReferral'> | null,
+    limit: number,
+  ): Promise<readonly SellerReferral[]>;
+  /** Writes the state over the version before it. */
+  update(market: MarketContext, next: SellerReferral): Promise<ReferralUpdate>;
+  /** Writes only what was counted, at the version it was read at; the version stays. */
+  recordCount(
+    market: MarketContext,
+    referral: SellerReferral,
+    countedMinor: bigint,
+    at: Temporal.Instant,
+  ): Promise<void>;
+  /** The next free place of the referring shop's year. */
+  nextSlot(
+    market: MarketContext,
+    referringSellerId: Id<'Seller'>,
+    year: number,
+  ): Promise<ReferrerReward>;
+}
+
+export const SELLER_REFERRAL_REPOSITORY = Symbol('MARKETING_SELLER_REFERRAL_REPOSITORY');
+
+export interface ReferralCodes {
+  /** A new random code of the domain's alphabet and length. */
+  next(): string;
+}
+export const REFERRAL_CODES = Symbol('MARKETING_REFERRAL_CODES');

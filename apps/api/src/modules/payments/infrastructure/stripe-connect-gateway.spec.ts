@@ -274,6 +274,38 @@ describe('StripeConnectGateway', () => {
     expect(await read(undefined)).toBeNull();
   });
 
+  it('reads the fingerprint of every bank account, or that they are not all shown', async () => {
+    const read = (external: unknown, status = 200) =>
+      new StripeConnectGateway(
+        KEY,
+        answer(status, { ...ACCOUNT, external_accounts: external }),
+      ).fingerprintsOf('acct_test_a1');
+    const one = { id: 'ba_1', fingerprint: 'fp_1' };
+    expect(await read({ data: [one, { id: 'ba_2', fingerprint: 'fp_2' }] })).toEqual({
+      ok: true,
+      value: ['fp_1', 'fp_2'],
+    });
+    for (const hidden of [
+      undefined,
+      { data: [] },
+      { data: [one], has_more: true },
+      { data: [one, { id: 'ba_2' }] },
+      { data: [{ id: 'ba_1', fingerprint: '' }] },
+    ]) {
+      expect(await read(hidden)).toEqual({ ok: true, value: null });
+    }
+    expect(await read({ data: [one] }, 500)).toMatchObject({
+      ok: false,
+      error: { code: 'payment.provider-unavailable' },
+    });
+    const wrong = new StripeConnectGateway(KEY, answer(200, { ...ACCOUNT, id: 'acct_other' }));
+    expect((await wrong.fingerprintsOf('acct_test_a1')).ok).toBe(false);
+    expect(await wrong.fingerprintsOf('../balance')).toEqual({
+      ok: false,
+      error: { code: 'payment.provider-rejected' },
+    });
+  });
+
   it('gives up after the timeout', async () => {
     const hanging = new StripeConnectGateway(
       KEY,

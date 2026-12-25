@@ -1,0 +1,315 @@
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { Prisma } from '../../../generated/prisma/client';
+import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import type {
+  ReferralUpdate,
+  SellerReferralRepository,
+} from '../application/ports/seller-referral.repository';
+import type {
+  PublishedReferralTerms,
+  ReferralHoldReason,
+  ReferralRejectReason,
+  ReferralReward,
+  ReferralStatus,
+  RateStart,
+  SellerReferral,
+  SellerReferralLink,
+} from '../domain/seller-referral';
+import { fromDate, toDate } from './instants';
+
+type TermsRow = Prisma.MarketingSellerReferralTermsGetPayload<object>;
+type LinkRow = Prisma.MarketingSellerReferralLinkGetPayload<object>;
+type ReferralRow = Prisma.MarketingSellerReferralGetPayload<object>;
+
+const rewardOf = (
+  rateBps: number | null,
+  rateMonths: number | null,
+  capMinor: bigint | null,
+  amountMinor: bigint | null,
+  amountMonths: number | null,
+): ReferralReward => ({
+  rate: rateBps === null || rateMonths === null ? null : { rateBps, months: rateMonths, capMinor },
+  amount:
+    amountMinor === null || amountMonths === null ? null : { amountMinor, months: amountMonths },
+});
+
+const toTerms = (row: TermsRow): PublishedReferralTerms => ({
+  id: row.id as Id<'SellerReferralTerms'>,
+  version: row.version,
+  open: row.open,
+  currency: row.currency,
+  goalMinor: row.goalMinor,
+  goalDays: row.goalDays,
+  yearlyLimit: row.yearlyLimit,
+  referrer: rewardOf(
+    row.referrerRateBps,
+    row.referrerRateMonths,
+    row.referrerRateCapMinor,
+    row.referrerAmountMinor,
+    row.referrerAmountMonths,
+  ),
+  shop: rewardOf(
+    row.shopRateBps,
+    row.shopRateMonths,
+    row.shopRateCapMinor,
+    row.shopAmountMinor,
+    row.shopAmountMonths,
+  ),
+  shopRateStart: row.shopRateStart as RateStart,
+  publishedAt: fromDate(row.publishedAt),
+  publishedByAccountId: row.publishedByAccountId as Id<'Account'>,
+});
+
+const toLink = (row: LinkRow): SellerReferralLink => ({
+  id: row.id as Id<'SellerReferralLink'>,
+  sellerId: row.sellerId as Id<'Seller'>,
+  code: row.code,
+  createdByAccountId: row.createdByAccountId as Id<'Account'>,
+  createdAt: fromDate(row.createdAt),
+});
+
+const at = (date: Date | null): Temporal.Instant | null => (date === null ? null : fromDate(date));
+const date = (instant: Temporal.Instant | null): Date | null =>
+  instant === null ? null : toDate(instant);
+
+const toReferral = (row: ReferralRow): SellerReferral => ({
+  id: row.id as Id<'SellerReferral'>,
+  sellerId: row.sellerId as Id<'Seller'>,
+  referringSellerId: row.referringSellerId as Id<'Seller'>,
+  linkId: row.linkId as Id<'SellerReferralLink'>,
+  termsVersion: row.termsVersion,
+  status: row.status as ReferralStatus,
+  joinedAt: fromDate(row.joinedAt),
+  approvedAt: at(row.approvedAt),
+  goalEndsAt: at(row.goalEndsAt),
+  countedMinor: row.countedMinor,
+  countedAt: at(row.countedAt),
+  goalReachedAt: at(row.goalReachedAt),
+  holdReasons: row.holdReasons as ReferralHoldReason[],
+  rejectReason: row.rejectReason as ReferralRejectReason | null,
+  referrerReward:
+    row.referrerRewardYear === null || row.referrerRewardSlot === null
+      ? null
+      : { year: row.referrerRewardYear, slot: row.referrerRewardSlot },
+  decidedAt: at(row.decidedAt),
+  decidedByAccountId: row.decidedByAccountId as Id<'Account'> | null,
+  version: row.version,
+});
+
+/** The columns a referral's state moves. */
+const stateOf = (referral: SellerReferral) => ({
+  status: referral.status,
+  approvedAt: date(referral.approvedAt),
+  goalEndsAt: date(referral.goalEndsAt),
+  countedMinor: referral.countedMinor,
+  countedAt: date(referral.countedAt),
+  goalReachedAt: date(referral.goalReachedAt),
+  holdReasons: [...referral.holdReasons],
+  rejectReason: referral.rejectReason,
+  referrerRewardYear: referral.referrerReward?.year ?? null,
+  referrerRewardSlot: referral.referrerReward?.slot ?? null,
+  decidedAt: date(referral.decidedAt),
+  decidedByAccountId: referral.decidedByAccountId,
+  version: referral.version,
+});
+
+const isUniqueViolation = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+/** {@link SellerReferralRepository} on marketing's `seller_referral*` tables. */
+export class PrismaSellerReferralRepository implements SellerReferralRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async currentTerms(market: MarketContext) {
+    return (await this.termsHistory(market, 1))[0] ?? null;
+  }
+
+  async termsAt(market: MarketContext, version: number) {
+    const row = await this.prisma.tx(market).marketingSellerReferralTerms.findFirst({
+      where: { marketId: market.marketId, version },
+    });
+    return row === null ? null : toTerms(row);
+  }
+
+  async termsHistory(market: MarketContext, limit: number) {
+    const rows = await this.prisma.tx(market).marketingSellerReferralTerms.findMany({
+      where: { marketId: market.marketId },
+      orderBy: { version: 'desc' },
+      take: limit,
+    });
+    return rows.map(toTerms);
+  }
+
+  async insertTerms(market: MarketContext, terms: PublishedReferralTerms) {
+    const { referrer, shop } = terms;
+    const { count } = await this.prisma.tx(market).marketingSellerReferralTerms.createMany({
+      data: [
+        {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          version: terms.version,
+          id: terms.id,
+          open: terms.open,
+          currency: terms.currency,
+          goalMinor: terms.goalMinor,
+          goalDays: terms.goalDays,
+          yearlyLimit: terms.yearlyLimit,
+          referrerRateBps: referrer.rate?.rateBps ?? null,
+          referrerRateMonths: referrer.rate?.months ?? null,
+          referrerRateCapMinor: referrer.rate?.capMinor ?? null,
+          referrerAmountMinor: referrer.amount?.amountMinor ?? null,
+          referrerAmountMonths: referrer.amount?.months ?? null,
+          shopRateBps: shop.rate?.rateBps ?? null,
+          shopRateMonths: shop.rate?.months ?? null,
+          shopRateCapMinor: shop.rate?.capMinor ?? null,
+          shopAmountMinor: shop.amount?.amountMinor ?? null,
+          shopAmountMonths: shop.amount?.months ?? null,
+          shopRateStart: terms.shopRateStart,
+          publishedAt: toDate(terms.publishedAt),
+          publishedByAccountId: terms.publishedByAccountId,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+
+  async liveLinkOf(market: MarketContext, sellerId: Id<'Seller'>) {
+    const row = await this.prisma.tx(market).marketingSellerReferralLink.findFirst({
+      where: { marketId: market.marketId, sellerId, revokedAt: null },
+    });
+    return row === null ? null : toLink(row);
+  }
+
+  async liveLinkBy(market: MarketContext, code: string) {
+    const row = await this.prisma.tx(market).marketingSellerReferralLink.findFirst({
+      where: { marketId: market.marketId, code, revokedAt: null },
+    });
+    return row === null ? null : toLink(row);
+  }
+
+  async lockLiveLink(market: MarketContext, linkId: Id<'SellerReferralLink'>) {
+    // An UPDATE that changes nothing still takes the row lock until the unit ends (no raw SQL).
+    const { count } = await this.prisma.tx(market).marketingSellerReferralLink.updateMany({
+      where: { marketId: market.marketId, id: linkId, revokedAt: null },
+      data: { revokedAt: null },
+    });
+    return count === 1;
+  }
+
+  async replaceLink(market: MarketContext, link: SellerReferralLink) {
+    const links = this.prisma.tx(market).marketingSellerReferralLink;
+    await links.updateMany({
+      where: { marketId: market.marketId, sellerId: link.sellerId, revokedAt: null },
+      data: { revokedAt: toDate(link.createdAt) },
+    });
+    const { count } = await links.createMany({
+      data: [
+        {
+          id: link.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          sellerId: link.sellerId,
+          code: link.code,
+          createdByAccountId: link.createdByAccountId,
+          createdAt: toDate(link.createdAt),
+          revokedAt: null,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+
+  async insert(market: MarketContext, referral: SellerReferral) {
+    const { count } = await this.prisma.tx(market).marketingSellerReferral.createMany({
+      data: [
+        {
+          id: referral.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          sellerId: referral.sellerId,
+          referringSellerId: referral.referringSellerId,
+          linkId: referral.linkId,
+          termsVersion: referral.termsVersion,
+          joinedAt: toDate(referral.joinedAt),
+          ...stateOf(referral),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
+  }
+
+  async find(market: MarketContext, id: Id<'SellerReferral'>) {
+    const row = await this.prisma.tx(market).marketingSellerReferral.findFirst({
+      where: { marketId: market.marketId, id },
+    });
+    return row === null ? null : toReferral(row);
+  }
+
+  async findOf(market: MarketContext, sellerId: Id<'Seller'>) {
+    const row = await this.prisma.tx(market).marketingSellerReferral.findFirst({
+      where: { marketId: market.marketId, sellerId },
+    });
+    return row === null ? null : toReferral(row);
+  }
+
+  async listBy(market: MarketContext, referringSellerId: Id<'Seller'>, limit: number) {
+    const referrals = this.prisma.tx(market).marketingSellerReferral;
+    const where = { marketId: market.marketId, referringSellerId };
+    const rows = await referrals.findMany({
+      where,
+      orderBy: [{ joinedAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    const total = rows.length < limit ? rows.length : await referrals.count({ where });
+    return { items: rows.map(toReferral), total };
+  }
+
+  async open(market: MarketContext, after: Id<'SellerReferral'> | null, limit: number) {
+    const rows = await this.prisma.tx(market).marketingSellerReferral.findMany({
+      where: {
+        marketId: market.marketId,
+        status: { in: ['JOINED', 'RUNNING'] },
+        ...(after === null ? {} : { id: { gt: after } }),
+      },
+      orderBy: { id: 'asc' },
+      take: limit,
+    });
+    return rows.map(toReferral);
+  }
+
+  async update(market: MarketContext, next: SellerReferral): Promise<ReferralUpdate> {
+    try {
+      const { count } = await this.prisma.tx(market).marketingSellerReferral.updateMany({
+        where: { marketId: market.marketId, id: next.id, version: next.version - 1 },
+        data: stateOf(next),
+      });
+      return count === 1 ? 'updated' : 'changed';
+    } catch (error) {
+      if (isUniqueViolation(error)) return 'slot-taken';
+      throw error;
+    }
+  }
+
+  async recordCount(
+    market: MarketContext,
+    referral: SellerReferral,
+    countedMinor: bigint,
+    countedAt: Temporal.Instant,
+  ) {
+    await this.prisma.tx(market).marketingSellerReferral.updateMany({
+      where: { marketId: market.marketId, id: referral.id, version: referral.version },
+      data: { countedMinor, countedAt: toDate(countedAt) },
+    });
+  }
+
+  async nextSlot(market: MarketContext, referringSellerId: Id<'Seller'>, year: number) {
+    const last = await this.prisma.tx(market).marketingSellerReferral.aggregate({
+      where: { marketId: market.marketId, referringSellerId, referrerRewardYear: year },
+      _max: { referrerRewardSlot: true },
+    });
+    return { year, slot: (last._max.referrerRewardSlot ?? 0) + 1 };
+  }
+}

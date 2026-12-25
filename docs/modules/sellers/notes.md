@@ -179,3 +179,10 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
 - **Cost.** `domain/store-opening.ts` walks 4 days, then 10, then 61 only when nothing was found, because the full
   60-day walk costs about 17 ms a store and most stores open within 4 days.
 - The words a buyer reads are the site's: `docs/modules/storefront/storefront.md`, "Store hours for the buyer".
+
+## Whether two shops are one business (marketing plan PR 3.5, 2026-12-25)
+
+`SELLERS_BUSINESS_MATCH_FACADE.sameBusiness` (use case `sellers.same-business`, rule `system`) compares
+the keyed index of the business identifier in both approved revisions, for marketing's shop referral.
+It answers `same`, `different` or `unknown` (a shop without an approved revision or an identifier).
+Nothing is decrypted and the index does not leave the module.

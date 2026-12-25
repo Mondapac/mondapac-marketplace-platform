@@ -95,6 +95,7 @@
   "marketing": {
     "budgetStepUpMinor": 300000,
     "campaignLinks": { "enabled": true },
+    "sellerReferral": { "enabled": true },
     "occasions": [
       {
         "key": "harvest-week",
