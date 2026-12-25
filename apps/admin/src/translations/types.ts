@@ -33,6 +33,10 @@ export const TRANSLATION_STATUSES = [
 ] as const;
 export type TranslationStatus = (typeof TRANSLATION_STATUSES)[number];
 
+/** Where a text is shown: the buyer site, an email or a storefront page (the Where filter). */
+export const TRANSLATION_KINDS = ['site', 'email', 'page'] as const;
+export type TranslationKind = (typeof TRANSLATION_KINDS)[number];
+
 export interface TranslationKey {
   readonly key: string;
   /** 0 when nothing is saved yet; sent back as `expectedVersion`. */
@@ -43,7 +47,7 @@ export interface TranslationKey {
 export interface TranslationRow {
   readonly id: string;
   readonly keys: readonly TranslationKey[];
-  readonly kind: 'site' | 'email' | 'page';
+  readonly kind: TranslationKind;
   readonly areas: readonly string[];
   readonly english: string;
   readonly status: TranslationStatus;

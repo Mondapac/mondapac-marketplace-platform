@@ -1,15 +1,39 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import { areaOf } from '@mondapac/translation-kit';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  RawReadPort,
+  RawReadRow,
+} from '../../../platform/persistence/raw-reads/raw-read-port';
+import type {
+  CatalogueKey,
+  KeySyncState,
   RecordedRelease,
+  StatusCounts,
   TranslationChange,
+  TranslationGroupQuery,
   TranslationKeyRecord,
   TranslationRecord,
   TranslationRepository,
   TranslationRevision,
+  TranslationRowQuery,
 } from '../application/ports/translation.repository';
-import type { KeySyncPlan, KeyState, TranslationStatus } from '../domain/translation';
+import {
+  keyFacts,
+  TRANSLATION_LIST_STATUSES,
+  type KeyFacts,
+  type KeyKind,
+  type KeySyncPlan,
+  type KeyState,
+  type TranslationListStatus,
+  type TranslationStatus,
+} from '../domain/translation';
+import type {
+  TranslationGroup,
+  TranslationKeyRow,
+  TranslationViewCounts,
+} from '../domain/translation-list';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -25,6 +49,74 @@ const chunks = <T>(items: readonly T[]): T[][] => {
 
 /** The statuses a sync takes away from buyers or sets to Changed. */
 const LIVE_STATUSES: readonly TranslationStatus[] = ['draft', 'reviewed', 'needs-approval'];
+
+/** The hash of a release row that only holds a sync under way: no manifest has it. */
+const NO_HASH = '0'.repeat(12);
+
+const KEY_COLUMNS = {
+  key: true,
+  kind: true,
+  english: true,
+  fingerprint: true,
+  state: true,
+} as const;
+
+const keyOf = (row: {
+  readonly key: string;
+  readonly kind: string;
+  readonly english: string;
+  readonly fingerprint: string;
+  readonly state: string;
+}): TranslationKeyRecord => ({
+  key: row.key,
+  kind: row.kind as KeyKind,
+  english: row.english,
+  fingerprint: row.fingerprint,
+  state: row.state as KeyState,
+});
+
+/** The longest key (its column and CHECK). */
+const MAX_KEY_LENGTH = 200;
+
+/** The most rows a list read skips or returns: what fits the statement's `int4`. */
+const MAX_WHOLE = 2_000_000_000;
+const whole = (value: number): string => {
+  if (!Number.isSafeInteger(value) || value < 0) throw new RangeError('translations: page bounds');
+  return String(Math.min(value, MAX_WHOLE));
+};
+
+/**
+ * A text that no stored text can hold, for a value PostgreSQL cannot be sent: a search or an area
+ * with a NUL character matches nothing, as it did when the list was compared in memory.
+ */
+const UNMATCHABLE = '\uffff\uffff\uffff';
+const bindable = (value: string): string => (value.includes('\u0000') ? UNMATCHABLE : value);
+/** The filter value of a statement: `''` is "not set", and an empty value matches nothing. */
+const optional = (value: string | null): string =>
+  value === null ? '' : value === '' ? UNMATCHABLE : bindable(value);
+/** The pattern of "contains this text": `\\`, `%` and `_` are matched as typed. */
+const containing = (search: string | null): string =>
+  search === null ? '' : `%${bindable(search).replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+
+type TranslationGroupPageRow = RawReadRow<'languages.translation-groups'>;
+
+const groupOf = (row: NonNullable<TranslationGroupPageRow['group']>): TranslationGroup => {
+  const status = row.status as TranslationListStatus;
+  return {
+    id: row.keys[0] as string,
+    keys: row.keys.map((key, index) => ({ key, version: row.versions[index] as number })),
+    kind: row.kind as KeyKind,
+    areas: [...new Set(row.keys.map(areaOf))],
+    english: row.english,
+    status,
+    text: row.text,
+    sensitive: row.sensitive,
+    uses: row.keys.length,
+    updatedAtMs: row.updatedAt === null ? null : row.updatedAt.getTime(),
+    mine: row.mine,
+    approvableByYou: status === 'needs-approval' && !row.mine,
+  };
+};
 
 interface Row {
   readonly id: string;
@@ -62,7 +154,11 @@ const recordOf = (row: Row): TranslationRecord => ({
  * statement deletes a translation.
  */
 export class PrismaTranslationRepository implements TranslationRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /** The module's raw read port: the two list statements (ADR-0030). */
+    private readonly rawReads: RawReadPort,
+  ) {}
 
   async lockKeySync(market: MarketContext): Promise<void> {
     await this.prisma.namedQuery(market, 'languages.lock-translation-sync', {});
@@ -73,22 +169,118 @@ export class PrismaTranslationRepository implements TranslationRepository {
       where: { marketId: market.marketId },
       select: { release: true, manifestHash: true },
     });
-    return row === null ? null : { release: Number(row.release), hash: row.manifestHash };
+    return row === null || row.manifestHash === NO_HASH
+      ? null
+      : { release: Number(row.release), hash: row.manifestHash };
+  }
+
+  async syncState(market: MarketContext): Promise<KeySyncState> {
+    const row = await this.prisma.tx(market).languagesTranslationRelease.findFirst({
+      where: { marketId: market.marketId },
+      select: { release: true, manifestHash: true, syncingRelease: true },
+    });
+    if (row === null) return { recorded: null, syncing: null };
+    return {
+      recorded:
+        row.manifestHash === NO_HASH
+          ? null
+          : { release: Number(row.release), hash: row.manifestHash },
+      syncing: row.syncingRelease === null ? null : Number(row.syncingRelease),
+    };
+  }
+
+  async startSync(market: MarketContext, release: number, at: Temporal.Instant): Promise<void> {
+    const db = this.prisma.tx(market);
+    const noted = await db.languagesTranslationRelease.updateMany({
+      where: { marketId: market.marketId },
+      data: { syncingRelease: BigInt(release) },
+    });
+    if (noted.count > 0) return;
+    await db.languagesTranslationRelease.create({
+      data: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        release: 0n,
+        manifestHash: NO_HASH,
+        syncedAt: toDate(at),
+        syncingRelease: BigInt(release),
+      },
+    });
+  }
+
+  async recordRelease(
+    market: MarketContext,
+    release: RecordedRelease,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    // The row exists: `startSync` made it when the sync began.
+    const recorded = await this.prisma.tx(market).languagesTranslationRelease.updateMany({
+      where: { marketId: market.marketId },
+      data: {
+        release: BigInt(release.release),
+        manifestHash: release.hash,
+        syncedAt: toDate(at),
+        syncingRelease: null,
+      },
+    });
+    if (recorded.count !== 1) throw new Error('languages.record-release: no sync was started');
+  }
+
+  async cataloguePage(
+    market: MarketContext,
+    after: string | null,
+    limit: number,
+  ): Promise<readonly CatalogueKey[]> {
+    const rows = await this.prisma.tx(market).languagesTranslationKey.findMany({
+      where: { marketId: market.marketId, ...(after === null ? {} : { key: { gt: after } }) },
+      select: { ...KEY_COLUMNS, area: true, claimWord: true },
+      orderBy: { key: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => ({ ...keyOf(row), area: row.area, claimWord: row.claimWord }));
+  }
+
+  async catalogueKeys(
+    market: MarketContext,
+    keys: readonly string[],
+  ): Promise<readonly CatalogueKey[]> {
+    const rows = await this.prisma.tx(market).languagesTranslationKey.findMany({
+      where: { marketId: market.marketId, key: { in: [...keys] } },
+      select: { ...KEY_COLUMNS, area: true, claimWord: true },
+      orderBy: { key: 'asc' },
+    });
+    return rows.map((row) => ({ ...keyOf(row), area: row.area, claimWord: row.claimWord }));
+  }
+
+  async storeFacts(
+    market: MarketContext,
+    facts: readonly (KeyFacts & { readonly key: string })[],
+  ): Promise<void> {
+    // One statement per distinct pair of facts: a batch holds few areas and three claim answers.
+    const byFacts = new Map<string, { facts: KeyFacts; keys: string[] }>();
+    for (const { key, area, claimWord } of facts) {
+      const id = `${area}\u0000${String(claimWord)}`;
+      const entry = byFacts.get(id) ?? { facts: { area, claimWord }, keys: [] };
+      entry.keys.push(key);
+      byFacts.set(id, entry);
+    }
+    for (const entry of byFacts.values()) {
+      for (const part of chunks(entry.keys)) {
+        await this.prisma.tx(market).languagesTranslationKey.updateMany({
+          where: { marketId: market.marketId, key: { in: part } },
+          data: { ...entry.facts },
+        });
+      }
+    }
   }
 
   async keys(market: MarketContext): Promise<readonly TranslationKeyRecord[]> {
     const rows = await this.prisma.tx(market).languagesTranslationKey.findMany({
       where: { marketId: market.marketId },
-      select: { key: true, kind: true, english: true, fingerprint: true, state: true },
+      select: KEY_COLUMNS,
       orderBy: { key: 'asc' },
     });
-    return rows.map((row) => ({
-      key: row.key,
-      kind: row.kind as 'site' | 'email' | 'page',
-      english: row.english,
-      fingerprint: row.fingerprint,
-      state: row.state as KeyState,
-    }));
+    return rows.map(keyOf);
   }
 
   async keysWithPrefix(
@@ -97,43 +289,19 @@ export class PrismaTranslationRepository implements TranslationRepository {
   ): Promise<readonly TranslationKeyRecord[]> {
     const rows = await this.prisma.tx(market).languagesTranslationKey.findMany({
       where: { marketId: market.marketId, key: { startsWith: prefix } },
-      select: { key: true, kind: true, english: true, fingerprint: true, state: true },
+      select: KEY_COLUMNS,
       orderBy: { key: 'asc' },
     });
-    return rows.map((row) => ({
-      key: row.key,
-      kind: row.kind as 'site' | 'email' | 'page',
-      english: row.english,
-      fingerprint: row.fingerprint,
-      state: row.state as KeyState,
-    }));
+    return rows.map(keyOf);
   }
 
-  async applySync(
+  applySync(
     market: MarketContext,
     plan: KeySyncPlan,
-    release: RecordedRelease,
+    release: number,
     at: Temporal.Instant,
   ): Promise<readonly string[]> {
-    const db = this.prisma.tx(market);
-    const when = toDate(at);
-    const taken = await this.applyPlan(market, plan, release.release, when);
-    const recorded = await db.languagesTranslationRelease.updateMany({
-      where: { marketId: market.marketId },
-      data: { release: BigInt(release.release), manifestHash: release.hash, syncedAt: when },
-    });
-    if (recorded.count === 0) {
-      await db.languagesTranslationRelease.create({
-        data: {
-          marketId: market.marketId,
-          tenantId: market.tenantId,
-          release: BigInt(release.release),
-          manifestHash: release.hash,
-          syncedAt: when,
-        },
-      });
-    }
-    return taken;
+    return this.applyPlan(market, plan, release, toDate(at));
   }
 
   async applyPageSync(
@@ -153,7 +321,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
     when: Date,
   ): Promise<readonly string[]> {
     const db = this.prisma.tx(market);
-    const release = { release: ordinal };
+    const release = BigInt(ordinal);
     const taken = new Set<string>();
 
     for (const part of chunks(plan.insert)) {
@@ -166,57 +334,73 @@ export class PrismaTranslationRepository implements TranslationRepository {
           english: entry.english,
           fingerprint: entry.fingerprint,
           state: 'active',
-          firstRelease: BigInt(release.release),
-          lastRelease: BigInt(release.release),
+          firstRelease: release,
+          lastRelease: release,
           updatedAt: when,
+          ...keyFacts(entry.key, entry.english),
         })),
       });
     }
 
-    for (const entry of plan.changed) {
-      const losing = await db.languagesTranslation.findMany({
+    // Every changed key gets its own English, one statement each; its translations, in every
+    // language, move in one statement per part.
+    for (const part of chunks(plan.changed)) {
+      const fingerprints = new Map(part.map((entry) => [entry.key, entry.fingerprint]));
+      for (const entry of part) {
+        await db.languagesTranslationKey.updateMany({
+          where: { marketId: market.marketId, key: entry.key },
+          data: {
+            english: entry.english,
+            fingerprint: entry.fingerprint,
+            lastRelease: release,
+            updatedAt: when,
+            ...keyFacts(entry.key, entry.english),
+          },
+        });
+      }
+      const live = await db.languagesTranslation.findMany({
         where: {
           marketId: market.marketId,
-          key: entry.key,
-          status: 'reviewed',
-          englishFingerprint: { not: entry.fingerprint },
-        },
-        select: { language: true },
-      });
-      for (const row of losing) taken.add(row.language);
-      await db.languagesTranslationKey.updateMany({
-        where: { marketId: market.marketId, key: entry.key },
-        data: {
-          english: entry.english,
-          fingerprint: entry.fingerprint,
-          lastRelease: BigInt(release.release),
-          updatedAt: when,
-        },
-      });
-      await db.languagesTranslation.updateMany({
-        where: {
-          marketId: market.marketId,
-          key: entry.key,
+          key: { in: [...fingerprints.keys()] },
           status: { in: [...LIVE_STATUSES] },
-          englishFingerprint: { not: entry.fingerprint },
         },
-        data: { status: 'changed', updatedAt: when, version: { increment: 1 } },
+        select: { id: true, key: true, language: true, status: true, englishFingerprint: true },
       });
+      // A text written for exactly the new English stays as it is.
+      const stale = live.filter((row) => row.englishFingerprint !== fingerprints.get(row.key));
+      for (const row of stale) if (row.status === 'reviewed') taken.add(row.language);
+      for (const ids of chunks(stale.map((row) => row.id))) {
+        await db.languagesTranslation.updateMany({
+          where: {
+            marketId: market.marketId,
+            id: { in: ids },
+            status: { in: [...LIVE_STATUSES] },
+          },
+          data: { status: 'changed', updatedAt: when, version: { increment: 1 } },
+        });
+      }
     }
 
-    for (const entry of plan.revived) {
-      await db.languagesTranslationKey.updateMany({
-        where: { marketId: market.marketId, key: entry.key },
-        data: {
-          english: entry.english,
-          fingerprint: entry.fingerprint,
-          state: 'active',
-          lastRelease: BigInt(release.release),
-          updatedAt: when,
-        },
-      });
+    for (const part of chunks(plan.revived)) {
+      for (const entry of part) {
+        await db.languagesTranslationKey.updateMany({
+          where: { marketId: market.marketId, key: entry.key },
+          data: {
+            english: entry.english,
+            fingerprint: entry.fingerprint,
+            state: 'active',
+            lastRelease: release,
+            updatedAt: when,
+            ...keyFacts(entry.key, entry.english),
+          },
+        });
+      }
       await db.languagesTranslation.updateMany({
-        where: { marketId: market.marketId, key: entry.key, status: 'obsolete' },
+        where: {
+          marketId: market.marketId,
+          key: { in: part.map((entry) => entry.key) },
+          status: 'obsolete',
+        },
         data: { status: 'changed', updatedAt: when, version: { increment: 1 } },
       });
     }
@@ -229,7 +413,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       for (const row of losing) taken.add(row.language);
       await db.languagesTranslationKey.updateMany({
         where: { marketId: market.marketId, key: { in: part } },
-        data: { state: 'obsolete', lastRelease: BigInt(release.release), updatedAt: when },
+        data: { state: 'obsolete', lastRelease: release, updatedAt: when },
       });
       await db.languagesTranslation.updateMany({
         where: {
@@ -247,17 +431,9 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async findKey(market: MarketContext, key: string): Promise<TranslationKeyRecord | null> {
     const row = await this.prisma.tx(market).languagesTranslationKey.findFirst({
       where: { marketId: market.marketId, key },
-      select: { key: true, kind: true, english: true, fingerprint: true, state: true },
+      select: KEY_COLUMNS,
     });
-    return row === null
-      ? null
-      : {
-          key: row.key,
-          kind: row.kind as 'site' | 'email' | 'page',
-          english: row.english,
-          fingerprint: row.fingerprint,
-          state: row.state as KeyState,
-        };
+    return row === null ? null : keyOf(row);
   }
 
   async find(
@@ -269,6 +445,170 @@ export class PrismaTranslationRepository implements TranslationRepository {
       where: { marketId: market.marketId, language, key },
     });
     return row === null ? null : recordOf(row);
+  }
+
+  async listGroups(
+    market: MarketContext,
+    query: TranslationGroupQuery,
+  ): Promise<{
+    readonly counts: TranslationViewCounts;
+    readonly groups: readonly TranslationGroup[];
+  }> {
+    const { selector } = query;
+    const rows = await this.rawReads.rawRead(market, 'languages.translation-groups', {
+      language: query.language,
+      viewer: query.viewer,
+      view: selector.view,
+      area: optional(selector.area),
+      kind: selector.kind ?? '',
+      status: selector.status ?? '',
+      claim: selector.claim ? 'yes' : '',
+      placeholders: selector.placeholders ? 'yes' : '',
+      search: containing(selector.q),
+      ids: [],
+      order: `${query.sort}:${query.direction}`,
+      limit: whole(query.limit),
+      offset: whole(query.offset),
+    });
+    // The statement always answers a row: the counts, with no group when the page is empty.
+    const counts = (rows[0] as TranslationGroupPageRow).counts;
+    return {
+      counts: {
+        'to-translate': counts.toTranslate,
+        'needs-approval': counts.needsApproval,
+        'english-changed': counts.englishChanged,
+        all: counts.all,
+        'my-edits': counts.myEdits,
+      },
+      groups: rows.flatMap((row) => (row.group === null ? [] : [groupOf(row.group)])),
+    };
+  }
+
+  async groupsByIds(
+    market: MarketContext,
+    query: {
+      readonly language: string;
+      readonly viewer: Id<'Account'>;
+      readonly ids: readonly string[];
+    },
+  ): Promise<readonly TranslationGroup[]> {
+    const rows = await this.rawReads.rawRead(market, 'languages.translation-groups', {
+      language: query.language,
+      viewer: query.viewer,
+      view: 'ids',
+      area: '',
+      kind: '',
+      status: '',
+      claim: '',
+      placeholders: '',
+      search: '',
+      // A name longer than any key, or with a NUL, is no key of the list.
+      ids: query.ids.map((id) => (id.length > MAX_KEY_LENGTH ? UNMATCHABLE : bindable(id))),
+      order: 'area:asc',
+      limit: whole(query.ids.length),
+      offset: '0',
+    });
+    return rows.flatMap((row) => (row.group === null ? [] : [groupOf(row.group)]));
+  }
+
+  async listRows(
+    market: MarketContext,
+    query: TranslationRowQuery,
+  ): Promise<{
+    readonly rows: readonly TranslationKeyRow[];
+    readonly total: number;
+    readonly counts: StatusCounts;
+  }> {
+    const rows = await this.rawReads.rawRead(market, 'languages.translation-rows', {
+      language: query.language,
+      viewer: query.viewer,
+      statuses: [...new Set(query.statuses ?? TRANSLATION_LIST_STATUSES)],
+      area: optional(query.area),
+      mine: query.mine ? 'yes' : '',
+      search: containing(query.search),
+      order: query.sort,
+      limit: whole(query.limit),
+      offset: whole(query.offset),
+    });
+    const first = rows[0] as (typeof rows)[number];
+    return {
+      total: first.total,
+      counts: {
+        missing: first.missing,
+        draft: first.draft,
+        reviewed: first.reviewed,
+        'needs-approval': first.needsApproval,
+        changed: first.changed,
+        obsolete: first.obsolete,
+      },
+      rows: rows.flatMap(({ key: row }) =>
+        row === null
+          ? []
+          : [
+              {
+                key: row.key,
+                kind: row.kind as KeyKind,
+                area: areaOf(row.key),
+                english: row.english,
+                status: row.status as TranslationListStatus,
+                text: row.text,
+                sensitive: row.sensitive,
+                version: row.version,
+                updatedAtMs: row.updatedAt === null ? null : row.updatedAt.getTime(),
+                mine: row.mine,
+                approvableByYou: row.status === 'needs-approval' && !row.mine,
+              },
+            ],
+      ),
+    };
+  }
+
+  async areas(market: MarketContext, language: string): Promise<readonly string[]> {
+    // Two reads: one with an OR would look up a translation for every key. Obsolete keys are few.
+    const db = this.prisma.tx(market);
+    const [active, obsolete] = await Promise.all([
+      db.languagesTranslationKey.groupBy({
+        by: ['area'],
+        where: { marketId: market.marketId, area: { not: null }, state: 'active' },
+      }),
+      db.languagesTranslationKey.groupBy({
+        by: ['area'],
+        where: {
+          marketId: market.marketId,
+          area: { not: null },
+          state: 'obsolete',
+          translations: { some: { marketId: market.marketId, language } },
+        },
+      }),
+    ]);
+    const areas = [...active, ...obsolete].flatMap((row) => (row.area === null ? [] : [row.area]));
+    return [...new Set(areas)].sort();
+  }
+
+  async coverage(market: MarketContext): Promise<{
+    readonly activeKeys: number;
+    readonly byLanguage: ReadonlyMap<string, ReadonlyMap<TranslationStatus, number>>;
+  }> {
+    const db = this.prisma.tx(market);
+    const [activeKeys, rows] = await Promise.all([
+      db.languagesTranslationKey.count({ where: { marketId: market.marketId, state: 'active' } }),
+      db.languagesTranslation.groupBy({
+        by: ['language', 'status'],
+        where: {
+          marketId: market.marketId,
+          status: { not: 'obsolete' },
+          translationKey: { state: 'active' },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const byLanguage = new Map<string, Map<TranslationStatus, number>>();
+    for (const row of rows) {
+      const counts = byLanguage.get(row.language) ?? new Map<TranslationStatus, number>();
+      counts.set(row.status as TranslationStatus, row._count._all);
+      byLanguage.set(row.language, counts);
+    }
+    return { activeKeys, byLanguage };
   }
 
   async ofLanguage(market: MarketContext, language: string): Promise<readonly TranslationRecord[]> {

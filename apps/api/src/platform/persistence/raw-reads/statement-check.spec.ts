@@ -47,6 +47,19 @@ describe('raw read statement check', () => {
     ).toEqual([]);
   });
 
+  it('passes the four aggregates of the Translations list in their exact shapes', async () => {
+    expect(
+      await check(
+        `SELECT i.type_id, count(*) AS n, count(*) FILTER (WHERE i.state = 'active') AS active,
+                min(i.id COLLATE "C") AS first, max(i.id) AS last,
+                array_agg(i.id ORDER BY i.id COLLATE "C") AS ids
+           FROM "certification"."issuers" i WHERE i.market_id = $1
+          GROUP BY i.type_id HAVING count(*) FILTER (WHERE i.state = $2::text) > 0`,
+        [{}],
+      ),
+    ).toEqual([]);
+  });
+
   it.each([
     ['stacked statements', 'SELECT 1; SELECT 2', 'not-one-statement'],
     ['an insert', 'INSERT INTO "certification"."issuers" (id) VALUES ($1)', 'not-a-select'],
@@ -119,9 +132,54 @@ describe('raw read statement check', () => {
       `SELECT set_config('a','b',false) FROM "certification"."issuers" i WHERE i.market_id = $1`,
     ],
     [
-      'an aggregate',
-      'function-not-allowed:count',
-      `SELECT count(*) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+      'an aggregate outside the list',
+      'function-not-allowed:string_agg',
+      `SELECT string_agg(i.display_name, ',') FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'a schema-qualified aggregate',
+      'function-not-allowed:pg_catalog.count',
+      `SELECT pg_catalog.count(*) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'count of an expression',
+      'aggregate-shape:count',
+      `SELECT count(i.id) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'max of an expression',
+      'aggregate-shape:max',
+      `SELECT max(COALESCE(i.id, i.id)) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'min over the Market column',
+      'market-column-misused',
+      `SELECT min(i.market_id) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'array_agg without an order',
+      'aggregate-shape:array_agg',
+      `SELECT array_agg(i.id) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'a DISTINCT aggregate',
+      'function-not-allowed:call-form',
+      `SELECT array_agg(DISTINCT i.id ORDER BY i.id) FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'a window aggregate',
+      'function-not-allowed:call-form',
+      `SELECT count(*) OVER () FROM "certification"."issuers" i WHERE i.market_id = $1`,
+    ],
+    [
+      'an aggregate over a relation without the Market rule',
+      'market-rule:i',
+      `SELECT count(*) FROM "certification"."issuers" i`,
+    ],
+    [
+      'a function in the FILTER of an aggregate',
+      'function-not-allowed:pg_sleep',
+      `SELECT count(*) FILTER (WHERE pg_sleep(1) IS NULL) FROM "certification"."issuers" i WHERE i.market_id = $1`,
     ],
     [
       'a set-returning function in FROM',

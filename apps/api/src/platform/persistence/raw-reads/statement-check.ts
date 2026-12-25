@@ -47,6 +47,13 @@ const TEXT_SEARCH_FUNCTIONS: ReadonlySet<string> = new Set([
   'ts_rank',
 ]);
 
+/**
+ * The aggregates a statement may use, unqualified and in one exact shape each (ADR-0030 amendment
+ * 2026-12-25, `languages`; see `checkAggregate`): `count(*)`, `min(<column>)`, `max(<column>)` and
+ * `array_agg(<column> ORDER BY ...)`. All four are pure, read-only and deterministic.
+ */
+const ALLOWED_AGGREGATES: ReadonlySet<string> = new Set(['count', 'min', 'max', 'array_agg']);
+
 /** The comparison operators a statement may use; a qualified or other operator is refused. */
 const ALLOWED_OPERATORS: ReadonlySet<string> = new Set([
   '=',
@@ -299,8 +306,48 @@ function checkCast(cast: Node, walk: Walk): void {
   }
 }
 
+/** A column reference, or one with a collation (`k.key COLLATE "C"`). */
+function isCollatedColumn(node: unknown): boolean {
+  const entry = only(node);
+  if (entry !== null && entry[0] === 'CollateClause' && isNode(entry[1])) {
+    return isColumn(entry[1].arg);
+  }
+  return isColumn(node);
+}
+
+/**
+ * One allowed aggregate: `count(*)`, `min` or `max` of one column, or `array_agg` of one column
+ * with an `ORDER BY` (an unordered array would not be deterministic). A `FILTER` is allowed, and its
+ * condition is checked like any other when it is visited. `DISTINCT`, a window, `VARIADIC` and
+ * `WITHIN GROUP` are refused.
+ */
+function checkAggregate(name: string, call: Node, walk: Walk): void {
+  const args = Array.isArray(call.args) ? call.args : [];
+  const ordered = Array.isArray(call.agg_order) && call.agg_order.length > 0;
+  const shaped =
+    name === 'count'
+      ? call.agg_star === true && args.length === 0 && !ordered
+      : call.agg_star !== true &&
+        args.length === 1 &&
+        isCollatedColumn(args[0]) &&
+        ordered === (name === 'array_agg');
+  if (!shaped) walk.violations.add(`aggregate-shape:${name}`);
+  if (
+    call.agg_distinct === true ||
+    call.agg_within_group === true ||
+    call.over !== undefined ||
+    call.func_variadic === true
+  ) {
+    walk.violations.add('function-not-allowed:call-form');
+  }
+}
+
 function checkFunction(call: Node, walk: Walk): void {
   const name = strings(call.funcname);
+  if (name !== null && name.length === 1 && ALLOWED_AGGREGATES.has(name[0]!)) {
+    checkAggregate(name[0]!, call, walk);
+    return;
+  }
   const allowed =
     name !== null &&
     ALLOWED_FUNCTIONS.some((f) => f.length === name.length && f.every((p, i) => p === name[i]));

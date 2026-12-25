@@ -20,30 +20,32 @@ import {
   type ListQuerySpec,
 } from '../../../platform/list-query';
 import { supportedLanguage } from '../domain/supported-languages';
-import { TRANSLATION_LIST_STATUSES, type TranslationListStatus } from '../domain/translation';
 import {
-  groupTranslationKeys,
-  inView,
-  matchesFilters,
-  sortTranslationGroups,
+  KEY_KINDS,
+  TRANSLATION_LIST_STATUSES,
+  type KeyKind,
+  type TranslationListStatus,
+} from '../domain/translation';
+import {
   TRANSLATION_EXPORT_COLUMNS,
   type TranslationExportColumn as ExportColumn,
   TRANSLATION_FILTER_KEYS,
   TRANSLATION_SORTS,
   TRANSLATION_VIEWS,
   type TranslationGroup,
-  type TranslationKeyRow,
   type TranslationSelector,
   type TranslationSort,
   type TranslationView,
+  type TranslationViewCounts,
 } from '../domain/translation-list';
 import { adminAccountId } from './languages-flow';
 import type { TranslationsDependencies } from './translations-dependencies';
-import { joinedRows, viewTranslationCoverage, type TranslationsFailure } from './translations-flow';
+import { viewTranslationCoverage, type TranslationsFailure } from './translations-flow';
 
 // The Translations super list on the list query contract (language module build phase 7): rows
 // are groups of keys that share an English text and a translation; the views carry counts; the
-// list exports as CSV or XLSX. One language per request, named in the path.
+// list exports as CSV or XLSX. One language per request, named in the path. The database groups,
+// counts, sorts and pages (plan of the twelve languages, 0.3): no request loads a whole language.
 
 export interface TranslationListDependencies extends TranslationsDependencies {
   readonly sheetWriter: SheetWriter;
@@ -103,6 +105,12 @@ export function parseTranslationSelector(
   if (!q.ok) return q;
   const area = text(record['area'], 'area', 64);
   if (!area.ok) return area;
+  let kind: KeyKind | null = null;
+  if (!absent(record['kind'])) {
+    const found = KEY_KINDS.find((candidate) => candidate === record['kind']);
+    if (found === undefined) return listQueryInvalid('kind', 'value');
+    kind = found;
+  }
   let status: TranslationListStatus | null = null;
   if (!absent(record['status'])) {
     const found = TRANSLATION_LIST_STATUSES.find((candidate) => candidate === record['status']);
@@ -116,6 +124,7 @@ export function parseTranslationSelector(
     view,
     q: q.value === null || q.value.trim() === '' ? null : q.value.trim(),
     area: area.value,
+    kind,
     status,
     claim: record['claim'] === 'yes',
     placeholders: record['placeholders'] === 'yes',
@@ -132,42 +141,24 @@ function languageOf(
   return entry.code;
 }
 
-async function groupsOf(
+/** Reads of the list, in one read-only unit; a failed read is an error, never a refusal. */
+async function reading<T>(
   deps: TranslationsDependencies,
   context: CallContext,
-  language: string,
-  adminId: NonNullable<ReturnType<typeof adminAccountId>>,
-): Promise<readonly TranslationGroup[]> {
-  const read = await deps.unitOfWork.run<readonly TranslationKeyRow[], never>(
-    context.market,
-    async () => {
-      const rows = await joinedRows(deps, context, language, adminId);
-      return ok(
-        rows.map((row) => ({
-          key: row.key,
-          kind: row.kind,
-          area: row.area,
-          english: row.english,
-          status: row.status,
-          text: row.text,
-          sensitive: row.sensitive,
-          version: row.version,
-          updatedAtMs: row.updatedAt === null ? null : row.updatedAt.epochMilliseconds,
-          mine: row.mine,
-          approvableByYou: row.approvableByYou,
-        })),
-      );
-    },
-    { readOnly: true },
-  );
-  if (!read.ok) throw new Error('languages.list-translation-groups: the read failed');
-  return groupTranslationKeys(read.value);
+  what: string,
+  read: () => Promise<T>,
+): Promise<T> {
+  const result = await deps.unitOfWork.run<T, never>(context.market, async () => ok(await read()), {
+    readOnly: true,
+  });
+  if (!result.ok) throw new Error(`languages.${what}: the read failed`);
+  return result.value;
 }
 
 export interface TranslationGroupRowView {
   readonly id: string;
   readonly keys: readonly { readonly key: string; readonly version: number }[];
-  readonly kind: 'site' | 'email' | 'page';
+  readonly kind: KeyKind;
   readonly areas: readonly string[];
   readonly english: string;
   readonly status: TranslationListStatus;
@@ -182,7 +173,7 @@ export interface TranslationGroupRowView {
 export type TranslationGroupPage = ListPage<TranslationGroupRowView> & {
   readonly language: string;
   /** The count of every view over the rows the filters keep (the tabs). */
-  readonly counts: Readonly<Record<TranslationView, number>>;
+  readonly counts: TranslationViewCounts;
   /** The areas of every key, for the area filter. */
   readonly areas: readonly string[];
 };
@@ -208,17 +199,6 @@ function rowView(group: TranslationGroup): TranslationGroupRowView {
   };
 }
 
-function countsOf(groups: readonly TranslationGroup[]): Record<TranslationView, number> {
-  const counts = Object.fromEntries(TRANSLATION_VIEWS.map((view) => [view, 0])) as Record<
-    TranslationView,
-    number
-  >;
-  for (const group of groups) {
-    for (const view of TRANSLATION_VIEWS) if (inView(group, view)) counts[view] += 1;
-  }
-  return counts;
-}
-
 export async function listTranslationGroups(
   deps: TranslationsDependencies,
   context: CallContext,
@@ -238,22 +218,29 @@ export async function listTranslationGroups(
   const selector = parseTranslationSelector(query);
   if (!selector.ok) return selector;
 
-  const all = await groupsOf(deps, context, language, adminId);
-  const kept = all.filter((group) => matchesFilters(group, selector.value));
-  const inTab = sortTranslationGroups(
-    kept.filter((group) => inView(group, selector.value.view)),
-    paged.value.sort,
-    paged.value.direction,
-  );
   const { offset, limit } = pageWindow(paged.value);
-  const rows = inTab.slice(offset, offset + limit).map(rowView);
-  const page = listPage(rows, paged.value, inTab.length);
-  return ok({
-    ...page,
-    language,
-    counts: countsOf(kept),
-    areas: [...new Set(all.flatMap((group) => group.areas))].sort(),
-  });
+  const { counts, groups, areas } = await reading(
+    deps,
+    context,
+    'list-translation-groups',
+    async () => {
+      const [page, areas] = await Promise.all([
+        deps.translations.listGroups(context.market, {
+          language,
+          viewer: adminId,
+          selector: selector.value,
+          sort: paged.value.sort,
+          direction: paged.value.direction,
+          offset,
+          limit,
+        }),
+        deps.translations.areas(context.market, language),
+      ]);
+      return { ...page, areas };
+    },
+  );
+  const page = listPage(groups.map(rowView), paged.value, counts[selector.value.view]);
+  return ok({ ...page, language, counts, areas });
 }
 
 /** The counts of the views for the filters on show (the tabs follow them, not the page). */
@@ -261,7 +248,7 @@ export async function countTranslationGroups(
   deps: TranslationsDependencies,
   context: CallContext,
   input: TranslationGroupListInput,
-): Promise<Result<{ readonly counts: Readonly<Record<TranslationView, number>> }, ListFailure>> {
+): Promise<Result<{ readonly counts: TranslationViewCounts }, ListFailure>> {
   const adminId = adminAccountId(context);
   if (adminId === null) return err({ code: 'access.denied' });
   const record = input ?? {};
@@ -273,8 +260,18 @@ export async function countTranslationGroups(
   if (stray !== null) return listQueryInvalid(stray, 'unknown');
   const selector = parseTranslationSelector(query);
   if (!selector.ok) return selector;
-  const all = await groupsOf(deps, context, language, adminId);
-  return ok({ counts: countsOf(all.filter((group) => matchesFilters(group, selector.value))) });
+  const { counts } = await reading(deps, context, 'count-translation-groups', () =>
+    deps.translations.listGroups(context.market, {
+      language,
+      viewer: adminId,
+      selector: selector.value,
+      sort: 'area',
+      direction: 'asc',
+      offset: 0,
+      limit: 0,
+    }),
+  );
+  return ok({ counts });
 }
 
 // ---- the languages of the page -------------------------------------------------------------
@@ -408,7 +405,6 @@ export async function exportTranslationGroups(
   if (!format.ok) return format;
   const columns = parseExportColumns(query['columns'], TRANSLATION_EXPORT_COLUMNS);
   if (!columns.ok) return columns;
-  const all = await groupsOf(deps, context, language, adminId);
 
   let rows: readonly TranslationGroup[];
   if (!absent(query['ids'])) {
@@ -419,26 +415,30 @@ export async function exportTranslationGroups(
     }
     const wanted = new Set(ids);
     if (wanted.size !== ids.length) return listQueryInvalid('ids', 'duplicate');
-    rows = all.filter((group) => wanted.has(group.id));
+    rows = await reading(deps, context, 'export-translation-groups', () =>
+      deps.translations.groupsByIds(context.market, { language, viewer: adminId, ids }),
+    );
     if (rows.length !== wanted.size) return err({ code: 'translations.key-not-found' });
   } else {
     const paged = parseListQuery(query, TRANSLATION_LIST_SPEC);
     if (!paged.ok) return paged;
     const selector = parseTranslationSelector(query);
     if (!selector.ok) return selector;
-    const matching = sortTranslationGroups(
-      all.filter(
-        (group) => matchesFilters(group, selector.value) && inView(group, selector.value.view),
-      ),
-      paged.value.sort,
-      paged.value.direction,
+    const { counts, groups } = await reading(deps, context, 'export-translation-groups', () =>
+      deps.translations.listGroups(context.market, {
+        language,
+        viewer: adminId,
+        selector: selector.value,
+        sort: paged.value.sort,
+        direction: paged.value.direction,
+        offset: 0,
+        limit: LIST_EXPORT_MAX_ROWS,
+      }),
     );
-    const size = checkExportSize(
-      Math.min(matching.length, LIST_EXPORT_MAX_ROWS + 1),
-      matching.length,
-    );
+    const total = counts[selector.value.view];
+    const size = checkExportSize(Math.min(total, LIST_EXPORT_MAX_ROWS + 1), total);
     if (!size.ok) return size;
-    rows = matching;
+    rows = groups;
   }
   return ok(
     buildExportFile({

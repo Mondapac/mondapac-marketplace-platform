@@ -1792,11 +1792,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // insert-only, and the catalogue version moves.
     'languages.translation_keys': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['english', 'fingerprint', 'last_release', 'state', 'updated_at'],
+      columnUpdate: [
+        'area',
+        'claim_word',
+        'english',
+        'fingerprint',
+        'last_release',
+        'state',
+        'updated_at',
+      ],
     },
     'languages.translation_release': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['manifest_hash', 'release', 'synced_at'],
+      columnUpdate: ['manifest_hash', 'release', 'synced_at', 'syncing_release'],
     },
     'languages.translations': {
       table: ['INSERT', 'SELECT'],

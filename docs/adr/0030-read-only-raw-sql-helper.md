@@ -213,6 +213,19 @@ needs none (data catalog 6.3). Its cycle trigger is migration SQL, ruled outside
   `search.store-search`, with the same `EXISTS`). `~~*` was already an allowed operator, and `DISTINCT ON` is a select clause, not a function. No
   aggregate, no other function, no new cast.
 
+- Amended 2026-12-25 (languages, translation plan 0.3; reviews by the agents Ali, Hassan and Mojtaba
+  to be recorded on the PR): four aggregates, unqualified and in one exact shape each: `count(*)`,
+  `min(<column>)`, `max(<column>)` and `array_agg(<column> ORDER BY ...)`, where a column may carry a
+  collation. Each may have a `FILTER`, whose condition is checked like any other. `DISTINCT`, a window,
+  `VARIADIC` and `WITHIN GROUP` stay refused, and so does every other aggregate. They read only what
+  the statement's relations give, and each relation keeps its own `market_id = $1`, so an aggregate
+  never counts another Market's rows. Until now the caller counted the rows; at 37,000 keys per language
+  that would load a whole language for one page. Two statements: `languages.translation-groups` and
+  `languages.translation-rows`, both on `languages.translation_keys` LEFT JOIN
+  `languages.translations`. Limits and offsets travel as text with `::text::int4` casts, a search as a
+  bound pattern for `ILIKE` with `\`, `%` and `_` escaped by the caller, and the order as one of eight
+  bound words compared in a `CASE`. No new operator and no new cast.
+
 ## Alternatives considered
 - **Prisma with `relationLoadStrategy: 'join'` (option B):** no raw SQL, but one statement is
   not guaranteed, it needs the preview ADR-0025 decision 3 declined, and a version change can

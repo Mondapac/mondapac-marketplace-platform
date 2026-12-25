@@ -33407,7 +33407,13 @@
           "area": "Area",
           "status": "Status",
           "claim": "Has a claim word or legal text",
-          "placeholders": "Has a placeholder, plural or tag"
+          "placeholders": "Has a placeholder, plural or tag",
+          "kind": "Where"
+        },
+        "kind": {
+          "site": "Site",
+          "email": "Emails",
+          "page": "Pages"
         }
       },
       "sort": {

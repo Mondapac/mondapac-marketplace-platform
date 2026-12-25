@@ -1,6 +1,11 @@
 import { err, hasClaimWord, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
-import { checkTranslation, type Manifest, type ManifestKey } from '@mondapac/translation-kit';
+import {
+  areaOf,
+  checkTranslation,
+  type Manifest,
+  type ManifestKey,
+} from '@mondapac/translation-kit';
 import type { TranslationProblem } from '@mondapac/translation-kit';
 
 // The rules of the translation store (ADR-0057 decisions 8 and 9; language module design 6.1 and
@@ -37,7 +42,8 @@ export type KeyState = 'active' | 'obsolete';
  * pages), synced by storefront when the page is published. A release sync never touches a `page`
  * key, and a page sync never touches a code key.
  */
-export type KeyKind = 'site' | 'email' | 'page';
+export const KEY_KINDS = ['site', 'email', 'page'] as const;
+export type KeyKind = (typeof KEY_KINDS)[number];
 
 /**
  * The key prefixes a page text may use: `page.<page>.` and, for a legal page, `legal.<page>.`;
@@ -66,6 +72,26 @@ export const LEGAL_KEY_PREFIXES: readonly string[] = ['legal.'];
 
 export const isLegalKey = (key: string): boolean =>
   LEGAL_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+
+/** What the list filters a key by and only code can work out; stored on the key by the syncs. */
+export interface KeyFacts {
+  readonly area: string;
+  /**
+   * The English holds a claim word, or the key is a legal page's. Null when the claim check could
+   * not run: the list then treats the key as one that holds a claim word.
+   */
+  readonly claimWord: boolean | null;
+}
+
+export function keyFacts(key: string, english: string): KeyFacts {
+  let claimWord: boolean | null;
+  try {
+    claimWord = isLegalKey(key) || hasClaimWord(english);
+  } catch {
+    claimWord = null;
+  }
+  return { area: areaOf(key), claimWord };
+}
 
 export type SaveProblem =
   | TranslationProblem
@@ -168,6 +194,8 @@ export function planKeySync(manifest: Manifest, existing: readonly ExistingKey[]
     .map((entry) => entry.key);
   return { insert, changed, revived, obsolete };
 }
+
+export const EMPTY_PLAN: KeySyncPlan = { insert: [], changed: [], revived: [], obsolete: [] };
 
 export const planIsEmpty = (plan: KeySyncPlan): boolean =>
   plan.insert.length + plan.changed.length + plan.revived.length + plan.obsolete.length === 0;
