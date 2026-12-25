@@ -8,6 +8,7 @@ import { panelConfig } from '../../server/config.ts';
 import { serverGet } from '../../server/server-fetch.ts';
 import { requireSession } from '../../server/session.ts';
 import { localZone } from '../../shared/format.ts';
+import { CAMPAIGN_VIEW_PERMISSION } from '../campaign-dates/content-campaigns.ts';
 import { ContentNoAccess } from '../content-no-access.tsx';
 import { PreviewFrameOrigin } from '../pages/page-preview.tsx';
 import { PREVIEW_FRAME_PATH, previewFrameSource } from '../../server/security-headers.ts';
@@ -80,6 +81,7 @@ export async function SlidersRoute({ sliderId }: { readonly sliderId?: string })
             view={read.body}
             marketId={marketId}
             marketZone={marketTimezone}
+            canOpenCampaigns={permissionKeys.includes(CAMPAIGN_VIEW_PERMISSION)}
             {...screen}
           />
         </PreviewFrameOrigin>

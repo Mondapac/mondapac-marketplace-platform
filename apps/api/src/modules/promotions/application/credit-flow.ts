@@ -60,7 +60,7 @@ import { locked } from './shared';
 // wallet; platform money in a Market whose tax ruling is not confirmed, and a test order, earn
 // nothing (see `creditModeFor`). A RECORDED credit is a note, not a claim: it is chosen only when
 // no real promotion applies, holds no budget, counts toward no limit, and (for a referral) leaves
-// the referral PENDING, so a real program can still reward it later.
+// the referral PENDING: an invite made in test mode stays a test.
 //
 // Every change of a real credit (reserved, amount fixed, granted, failed) publishes
 // `promotions.credit-changed.v1` in the unit that writes it (Net revenue PR 1.2); a unit that
@@ -573,7 +573,7 @@ type Qualification =
  * is reached, a hold for a person when the abuse check was not clear or a promised reward cannot be
  * paid now, else the rewards of the referrer and of the new customer, given together.
  * In test mode (RECORD) the intended credits are only noted and the referral is left PENDING: it
- * is not counted toward the referrer's cap, and a real program may still reward it.
+ * is not counted toward the referrer's cap, and it stays a test once the program is real.
  */
 async function qualifyInUnit(
   deps: PromotionsDependencies,

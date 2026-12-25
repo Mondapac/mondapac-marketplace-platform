@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { withCampaigns } from '../campaign-dates-data.ts';
 import { ShowcaseBulkDialog } from '../../src/content/showcases/showcase-bulk-dialog.tsx';
 import {
   ShowcaseCreateDialog,
@@ -198,7 +199,7 @@ const pageSummary = {
 };
 
 const view = window.location.hash.slice(1);
-window.fetch = ((input: string, init?: RequestInit) => {
+window.fetch = withCampaigns(((input: string, init?: RequestInit) => {
   const path = input.replace(/^\/api\//, '').split('?')[0]!;
   if (view === 'editor-conflict' && init?.method === 'PUT' && path.includes('/showcases/')) {
     return Promise.resolve(
@@ -459,7 +460,7 @@ window.fetch = ((input: string, init?: RequestInit) => {
           hasNext: false,
         };
   return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
-}) as typeof fetch;
+}) as typeof fetch);
 
 const keys = [
   'storefront.showcase.read',
@@ -619,6 +620,7 @@ createRoot(document.getElementById('root')!).render(
           gates={{ edit: true, pause: true, publish: true }}
           canAddToPage
           canTranslate
+          canOpenCampaigns
           csrfToken="tok"
           zone="Australia/Brisbane"
         />

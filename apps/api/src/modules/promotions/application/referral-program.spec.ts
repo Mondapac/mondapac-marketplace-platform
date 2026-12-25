@@ -350,7 +350,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         ok: false,
         error: { code: 'promotions.tax-ruling-pending' },
       });
-      // Off too: friends of a test would be paid once the newest version is real.
+      // Off too: turned on again it would pay by these terms.
       expect(await tryPublish({ ...credit, enabled: false })).toEqual({
         ok: false,
         error: { code: 'promotions.tax-ruling-pending' },
@@ -561,7 +561,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(referralOf(FRIEND_2)).toMatchObject({ rejectReason: 'CAP_REACHED' });
     });
 
-    it('only notes the credit in test mode, until the program is real', async () => {
+    it('only notes the credit of an invite made in test mode, also once the program is real', async () => {
       await publish({ testMode: true });
       await joined(FRIEND);
       await joined(FRIEND_2);
@@ -569,8 +569,90 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(referralOf(FRIEND).status).toBe('PENDING');
       expect(couponsGiven()).toEqual([]);
       await publish();
-      expect(await deliver(FRIEND_2)).toBe('issued');
+      // The site never offered the test: whoever joined it by a direct call is paid nothing.
+      expect(await deliver(FRIEND_2)).toBe('recorded');
+      await joined(FRIEND_3);
+      expect(await deliver(FRIEND_3)).toBe('issued');
       expect(wallet()).toEqual([[REFERRER, 700n]]);
+      expect(couponsGiven()).toEqual([[FRIEND_3, 600n]]);
+    });
+
+    it('takes nobody into a real program that may pay nothing now', async () => {
+      await publish();
+      gstRulingConfirmed = false;
+      expect(await join(FRIEND)).toEqual({ ok: false, error: { code: 'promotions.not-found' } });
+      expect(p3.accountSources.rows.size).toBe(0);
+      gstRulingConfirmed = true;
+      expect((await join(FRIEND)).ok).toBe(true);
+    });
+
+    it('lets a friend in whose referrer became full after the source was claimed', async () => {
+      await publish({ maxRewardedPerReferrer: 1 });
+      await joined(FRIEND);
+      const sources = p3.accountSources;
+      const claim = jest.spyOn(sources, 'claimOwn').mockImplementationOnce(async (...args) => {
+        expect(await deliver(FRIEND)).toBe('issued');
+        return sources.claimOwn(...args);
+      });
+      // Refused, this account could join nobody any more.
+      await joined(FRIEND_2);
+      claim.mockRestore();
+      expect(await deliver(FRIEND_2)).toBe('rejected');
+      expect(referralOf(FRIEND_2)).toMatchObject({ rejectReason: 'CAP_REACHED' });
+      // A code that is full at the first look claims nothing.
+      expect(await join(FRIEND_3)).toEqual({
+        ok: false,
+        error: { code: 'promotions.referral-not-eligible' },
+      });
+      expect(p3.accountSources.rows.has(FRIEND_3)).toBe(false);
+    });
+
+    it('finishes an invite that stopped after the source was claimed, also when full since', async () => {
+      await publish({ maxRewardedPerReferrer: 1 });
+      await joined(FRIEND);
+      const insert = jest.spyOn(p3.referrals, 'insert').mockRejectedValueOnce(new Error('down'));
+      await expect(join(FRIEND_2)).rejects.toThrow('down');
+      insert.mockRestore();
+      expect(p3.accountSources.rows.has(FRIEND_2)).toBe(true);
+      expect(referralOf(FRIEND_2)).toBeUndefined();
+      expect(await deliver(FRIEND)).toBe('issued');
+      expect((await joined(FRIEND_2)).status).toBe('PENDING');
+      expect(await deliver(FRIEND_2)).toBe('rejected');
+    });
+
+    it('counts only codes nobody has, and stops the guesser before a look', async () => {
+      await publish();
+      p3.orderHistory.lastOrder.set(FRIEND, null);
+      const tryCode = (code: string, friend = FRIEND) =>
+        applyReferralCode(deps, as('customer', friend), { code, clientOrigin: '203.0.113.9' });
+      const mine = await viewMyReferral(deps, as('customer', REFERRER));
+      if (!mine.ok) throw new Error(mine.error.code);
+      const { code } = mine.value;
+      const wrong = code.slice(0, -1) + (code.endsWith('A') ? 'B' : 'A');
+      const subject = `friend-code:${market.marketId}:${FRIEND}`;
+      // No code at all is no guess.
+      expect(await tryCode('short')).toEqual({
+        ok: false,
+        error: { code: 'promotions.not-found' },
+      });
+      for (let n = 0; n < 10; n += 1) {
+        expect(await tryCode(wrong)).toEqual({
+          ok: false,
+          error: { code: 'promotions.not-found' },
+        });
+      }
+      expect(p3.codeTries.counts.get(subject)).toBe(10);
+      const throttled = { ok: false, error: { code: 'request.throttled', retryAfterSeconds: 60 } };
+      expect(await tryCode(wrong)).toEqual(throttled);
+      expect(await tryCode(code)).toEqual(throttled);
+      p3.codeTries.counts.clear();
+      expect((await tryCode(code)).ok).toBe(true);
+      expect(p3.codeTries.counts.get(subject)).toBe(0);
+      p3.codeTries.down = true;
+      expect(await tryCode(code, FRIEND_2)).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
     });
 
     it('cuts a reward to a hard cap that was lowered since', async () => {

@@ -8,6 +8,12 @@ import { callApi } from '../../api/client.ts';
 import { BlockedWordsWarning, fieldKeyOf } from '../blocked-words-warning.tsx';
 import { FormSaveBar, useEditorLeaveGuard } from '../../shared/form-save-bar.tsx';
 import { useSiteCategories } from '../../shared/picker/site-category-picker-field.tsx';
+import {
+  CampaignDatesNote,
+  HiddenByCampaignBadge,
+  useCampaignsOf,
+  useContentCampaigns,
+} from '../campaign-dates/campaign-notes.tsx';
 import { EditorCard } from './popup-fields.tsx';
 import {
   emptyForm,
@@ -95,6 +101,7 @@ export function PopupEditor({
   csrfToken,
   zone,
   canTranslate = false,
+  canOpenCampaigns = false,
   startReview = false,
   pictures = NO_PICTURE_ACCESS,
 }: {
@@ -107,6 +114,8 @@ export function PopupEditor({
   readonly zone: string;
   /** The signed-in admin may write translations (Content › Translations). */
   readonly canTranslate?: boolean;
+  /** The signed-in admin may open the page of a marketing campaign. */
+  readonly canOpenCampaigns?: boolean;
   /** The list's Review link: the approval dialog opens at once. */
   readonly startReview?: boolean;
   /** What the admin may do in the slide library; without it only the ready-made pictures. */
@@ -133,6 +142,8 @@ export function PopupEditor({
   // Pictures on their way to the library: nothing is saved or discarded meanwhile.
   const [uploads, setUploads] = useState(0);
   const [previewing, setPreviewing] = useState<PreviewSubject | null>(null);
+
+  const campaigns = useCampaignsOf(useContentCampaigns('POPUP'), detail?.id ?? null);
 
   const archived = detail?.status === 'archived';
   const editable = gates.edit && !archived;
@@ -355,6 +366,7 @@ export function PopupEditor({
               ) : (
                 <Badge tone="neutral">{t('not-live')}</Badge>
               )}
+              {status === 'live' ? <HiddenByCampaignBadge value={campaigns} /> : null}
               {detail.draft === null ? null : (
                 <Badge tone={detail.pending ? 'attention' : 'neutral'}>
                   {t(detail.pending ? 'draft-pending' : 'draft-open', {
@@ -390,6 +402,9 @@ export function PopupEditor({
           />
         )}
       </div>
+      {archived ? null : (
+        <CampaignDatesNote kind="POPUP" value={campaigns} zone={zone} canOpen={canOpenCampaigns} />
+      )}
       {detail !== null && detail.pending && !archived ? (
         <Banner tone="info" title={t('pending-title')}>
           {t('pending-body')}

@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { openCodeTry, type CodeTry } from '../contracts/code-tries';
 import type { ReferredCustomer } from '../contracts/promotions-referral.facade';
 import type { ReferralRecord } from '../domain/credit';
 import type { ReferralRules } from '../domain/promotion';
@@ -49,6 +50,8 @@ interface Offer {
    * platform's money (any more). Never offered to anybody.
    */
   readonly testMode: boolean;
+  /** Not a test, but the Market has no tax ruling for the platform's money (any more). */
+  readonly unpayable: boolean;
 }
 
 /**
@@ -76,6 +79,7 @@ async function offerOf(
       maxRewarded: Math.min(newest.maxRewardedPerReferrer, rules.maxRewardedPerReferrer),
       qualifyWithinDays: newest.qualifyWithinDays,
       testMode: newest.testMode || unruled,
+      unpayable: !newest.testMode && unruled,
     };
   }
   const live = await deps.promotions.listLiveOfTypes(context.market, now, ['REFERRAL']);
@@ -95,6 +99,7 @@ async function offerOf(
         maxRewarded: promotion.maxUsesPerCustomer ?? rules.maxRewardedPerReferrer,
         qualifyWithinDays: rules.qualifyWithinDays,
         testMode: promotion.testMode || unruled,
+        unpayable: !promotion.testMode && unruled,
       };
     }
   }
@@ -368,6 +373,12 @@ export const referredOf = (referral: ReferralRecord): ReferredCustomer => ({
   appliedAt: referral.createdAt,
 });
 
+export interface ApplyReferralInput {
+  readonly code?: unknown;
+  /** Where the request comes from, for the attempt limit; null when it is not known. */
+  readonly clientOrigin?: string | null;
+}
+
 export interface AppliedReferral {
   readonly status: 'PENDING';
   /** The instant by which the new customer's qualifying order must be delivered. */
@@ -382,11 +393,14 @@ export interface AppliedReferral {
  * shop's invite (its one source, ADR-0065; claimed from marketing before the referral is written);
  * an unknown or malformed code, and a Market with no live program, are `not-found`, so a refusal
  * does not say which codes exist.
+ *
+ * Every call that looks a code up is one try, counted before the look and by its own key; only a code
+ * nobody has stays counted. A counter that cannot be read refuses the call (fail closed).
  */
 export async function applyReferralCode(
   deps: PromotionsDependencies,
   context: CallContext,
-  input: { readonly code?: unknown },
+  input: ApplyReferralInput,
 ): Promise<Result<AppliedReferral, PromotionsFailure>> {
   const customer = customerOf(context);
   if (customer === null) return err({ code: 'access.denied' });
@@ -404,6 +418,38 @@ export async function applyReferralCode(
   if (typed.length !== rules.codeLength || [...typed].some((ch) => !rules.alphabet.includes(ch))) {
     return err({ code: 'promotions.not-found' });
   }
+  let attempt: CodeTry;
+  try {
+    attempt = await openCodeTry(
+      deps.codeTries,
+      {
+        marketId: context.market.marketId,
+        accountId: customer.accountId,
+        origin: input.clientOrigin ?? null,
+      },
+      'friend-code',
+    );
+  } catch {
+    return err({ code: 'promotions.unavailable' });
+  }
+  if (attempt.kind === 'throttled') {
+    return err({ code: 'request.throttled', retryAfterSeconds: attempt.retryAfterSeconds });
+  }
+  // A failure on the way leaves the try counted: the stricter side.
+  const applied = await applyCode(deps, context, switched.value, rules, customer, typed);
+  await attempt.settle(applied === 'unknown-code');
+  return applied === 'unknown-code' ? err({ code: 'promotions.not-found' }) : applied;
+}
+
+/** {@link applyReferralCode} for a text that can be a code. */
+async function applyCode(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+  rules: ReferralRules,
+  customer: Customer,
+  typed: string,
+): Promise<Result<AppliedReferral, PromotionsFailure> | 'unknown-code'> {
   const hash = deps.codeCrypto.referralHash(typed);
 
   // The new customer has never ordered: asked of the owner before any unit opens.
@@ -427,20 +473,26 @@ export async function applyReferralCode(
 
   const now = deps.clock.now();
   const check = async (): Promise<
-    Result<{ readonly program: Offer; readonly referrer: Id<'Account'> }, PromotionsFailure>
+    Result<
+      { readonly program: Offer; readonly referrer: Id<'Account'>; readonly isFull: boolean },
+      PromotionsFailure | 'unknown-code'
+    >
   > => {
     // The eligibility checks come before any look at the code, so a customer who may not apply
     // cannot use this route to learn which codes exist.
     if ((await deps.referrals.findByReferee(context.market, customer.accountId)) !== null) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
-    const program = await offerOf(deps, context, switched.value, rules, now);
+    const program = await offerOf(deps, context, settings, rules, now);
     if (program === null) return err({ code: 'promotions.not-found' });
+    // A real program that may pay nothing now (its Market's tax ruling was taken back) takes nobody:
+    // the invite would pay once the ruling is back. One in test mode does, and stays a test.
+    if (program.unpayable) return err({ code: 'promotions.not-found' });
     const owner = await deps.referrals.findCodeByHash(context.market, hash);
     if (held !== null && owner?.accountId !== held.accountId) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
-    if (owner === null) return err({ code: 'promotions.not-found' });
+    if (owner === null) return err('unknown-code');
     if (owner.accountId === customer.accountId) {
       return err({ code: 'promotions.referral-not-eligible' });
     }
@@ -450,17 +502,22 @@ export async function applyReferralCode(
       program.promotionId,
       'QUALIFIED',
     );
-    if (rewarded >= program.maxRewarded) {
-      return err({ code: 'promotions.referral-not-eligible' });
-    }
-    return ok({ program, referrer: owner.accountId });
+    return ok({
+      program,
+      referrer: owner.accountId,
+      isFull: rewarded >= program.maxRewarded,
+    });
   };
+  const refusalOf = (refusal: PromotionsFailure | 'unknown-code') =>
+    refusal === 'unknown-code' ? refusal : err(refusal);
 
   // The source is claimed only for a code that would be accepted, and before the referral is
   // written; the unit then checks everything again.
   const expected = await deps.unitOfWork.run(context.market, check, { readOnly: true });
-  if (!expected.ok) return expected;
-  const { referrer } = expected.value;
+  if (!expected.ok) return refusalOf(expected.error);
+  const { referrer, isFull } = expected.value;
+  // One whose source is this friend already (an earlier try stopped half way) can join nobody else.
+  if (isFull && held === null) return err({ code: 'promotions.referral-not-eligible' });
   const claimed = await deps.accountSources.claimOwn(context, {
     kind: 'FRIEND',
     accountId: referrer,
@@ -473,9 +530,13 @@ export async function applyReferralCode(
     return err({ code: 'promotions.referral-not-eligible' });
   }
 
-  return deps.unitOfWork.run<AppliedReferral, PromotionsFailure>(context.market, async () => {
+  type Refusal = PromotionsFailure | 'unknown-code';
+  const written = await deps.unitOfWork.run<AppliedReferral, Refusal>(context.market, async () => {
     const checked = await check();
     if (!checked.ok) return checked;
+    // A referrer who became full since the first look is let be: the source is this friend's by now
+    // and never changes, so a refusal would leave the customer with no invite and no other one to
+    // use. They are a friend who joined before the last place was taken, like any other.
     const { program } = checked.value;
     const expiresAt = now.add({ hours: program.qualifyWithinDays * 24 });
     const record: ReferralRecord = {
@@ -503,4 +564,5 @@ export async function applyReferralCode(
     }
     return ok({ status: 'PENDING', expiresAt });
   });
+  return written.ok ? written : refusalOf(written.error);
 }

@@ -710,6 +710,16 @@ describe('the rule in plain words', () => {
     );
   });
 
+  it('names the gift of a gift with purchase once it is read', () => {
+    const gift = (names: RuleWords['names']) =>
+      ruleRows(detail({ type: 'GIFT_WITH_PURCHASE', giftProductId: 'p-1', getQty: 1 }), {
+        ...words,
+        names,
+      }).find((row) => row.key === 'gift')?.value;
+    expect(gift({ goods: null, group: null, gift: null })).toBeUndefined();
+    expect(gift({ goods: null, group: null, gift: 'Medjool dates' })).toBe('Medjool dates');
+  });
+
   it('lists only the limits that are set, and no sellers row for a seller promotion', () => {
     const keys = (patch: Partial<PromotionDetail>) =>
       ruleRows(detail(patch), words).map((entry) => entry.key);

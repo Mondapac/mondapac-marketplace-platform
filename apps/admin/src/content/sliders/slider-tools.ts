@@ -1,5 +1,6 @@
 import type { useTranslations } from 'next-intl';
 import { isReadyPicture, readyPictureUrl } from './ready-pictures.ts';
+import type { CampaignsValue } from '../campaign-dates/content-campaigns.ts';
 import type { SliderCode } from './slider-document.ts';
 import type { Slide, SliderLimits, SlideOfferView, SlideWhen } from './slider-types.ts';
 import type { SlideFacts } from './use-slide-facts.ts';
@@ -20,6 +21,10 @@ export interface SliderTools {
   readonly canPickBrands: boolean;
   /** Platform offers are picked from the Promotions list (`promotions.promotion.view`). */
   readonly canPickPromotions: boolean;
+  /** The marketing campaigns that decide when a slide shows, by its id. */
+  readonly campaignsOf: (slideId: string) => CampaignsValue;
+  /** The signed-in admin may open the page of a marketing campaign. */
+  readonly canOpenCampaigns: boolean;
   /** What the owners of the followed offers say now, by offer key (PR 1.5). */
   readonly offers: Readonly<Record<string, SlideOfferView>>;
   /** Where a picture is shown from: a ready-made one, just uploaded, or the panel's relay. */
