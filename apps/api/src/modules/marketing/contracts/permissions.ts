@@ -33,7 +33,7 @@ export const MARKETING_SELLER_REFERRAL_MANAGE = definePermission('marketing', {
 
 /**
  * Invite another shop, see how the shop's own referrals go, and take part in one as a new shop. The
- * Seller Owner holds it; no default role does yet (it comes with the seller pages, PR 3.8).
+ * Seller Owner holds it; no default role does (FE-20261225-seller-referral-default-roles).
  */
 export const MARKETING_OWN_SELLER_REFERRAL_MANAGE = definePermission('marketing', {
   key: 'marketing.own-seller-referral.manage',

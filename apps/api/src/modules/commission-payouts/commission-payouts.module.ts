@@ -124,6 +124,7 @@ import { SELLER_RATE_REPOSITORY } from './application/ports/seller-rate.reposito
 import { GrantCommissionRewards } from './application/use-cases/grant-commission-rewards.use-case';
 import { CloseCommissionRewards } from './application/use-cases/close-commission-rewards.use-case';
 import { HoldCommissionRewards } from './application/use-cases/hold-commission-rewards.use-case';
+import { ViewOwnCommissionRewards } from './application/use-cases/view-own-commission-rewards.use-case';
 import { StaleRewardHolds } from './application/use-cases/stale-reward-holds.use-case';
 import { SettleRewardHolds } from './application/use-cases/settle-reward-holds.use-case';
 import { ReleaseCancelledRewards } from './application/use-cases/release-cancelled-rewards.use-case';
@@ -590,6 +591,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         HoldCommissionRewards,
         StaleRewardHolds,
         SettleRewardHolds,
+        ViewOwnCommissionRewards,
       ],
       useFactory: (
         grant: GrantCommissionRewards,
@@ -597,12 +599,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         hold: HoldCommissionRewards,
         stale: StaleRewardHolds,
         settle: SettleRewardHolds,
+        own: ViewOwnCommissionRewards,
       ): CommissionPayoutsRewardsFacade => ({
         grantCommissionRewards: (context, request) => grant.execute(context, request),
         closeCommissionRewards: (context, request) => close.execute(context, request),
         holdCommissionRewards: (context, request) => hold.execute(context, request),
         staleRewardHolds: (context, query) => stale.execute(context, query),
         settleRewardHolds: (context, request) => settle.execute(context, request),
+        ownCommissionRewards: (context, query) => own.execute(context, query),
       }),
     },
     {
@@ -690,6 +694,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       HoldCommissionRewards,
       StaleRewardHolds,
       SettleRewardHolds,
+      ViewOwnCommissionRewards,
       ReleaseCancelledRewards,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     ...[

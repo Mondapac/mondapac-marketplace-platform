@@ -115,6 +115,7 @@ import { ListShopReferrals } from './application/use-cases/list-shop-referrals.u
 import { PreviewReferralTerms } from './application/use-cases/preview-referral-terms.use-case';
 import { PublishReferralTerms } from './application/use-cases/publish-referral-terms.use-case';
 import { ViewOwnReferralProgress } from './application/use-cases/view-own-referral-progress.use-case';
+import { ViewOwnReferralProgram } from './application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferrals } from './application/use-cases/view-own-referrals.use-case';
 import { ViewReferralTerms } from './application/use-cases/view-referral-terms.use-case';
 import { ViewSellerReferral } from './application/use-cases/view-seller-referral.use-case';
@@ -457,6 +458,7 @@ function sourceUseCaseProvider<U>(
     referralUseCaseProvider(ViewSellerReferral),
     referralUseCaseProvider(DecideSellerReferral),
     referralUseCaseProvider(ViewOwnReferrals),
+    referralUseCaseProvider(ViewOwnReferralProgram),
     referralUseCaseProvider(DrawOwnReferralLink),
     referralUseCaseProvider(ViewOwnReferralProgress),
     referralUseCaseProvider(JoinByReferralCode),
