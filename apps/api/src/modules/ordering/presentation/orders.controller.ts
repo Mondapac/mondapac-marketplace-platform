@@ -51,7 +51,7 @@ import { ViewOrderDocument } from '../application/use-cases/view-order-document.
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
-import { closedBody, codeAnswerBody, moneyBody, refusal } from './http-answers';
+import { closedBody, codeAnswerBody, couponOfferBody, moneyBody, refusal } from './http-answers';
 import { PartCancelBody, partCancelBody } from './refunds.dto';
 import {
   CardPaymentStartedView,
@@ -267,6 +267,7 @@ export class OrdersController {
       })),
       code: answer === null ? null : codeAnswerBody(answer),
       discountCodes: result.value.discountCodes,
+      coupons: result.value.coupons?.map(couponOfferBody) ?? null,
     };
   }
 
@@ -286,6 +287,13 @@ export class OrdersController {
       'arrives. A customer has a few attempts per ten minutes.',
   })
   @ApiHeader(CSRF)
+  @ApiHeader({
+    name: 'Campaign-Link',
+    required: false,
+    description:
+      'The campaign link the site remembered for a buyer who agreed, <slug>.<unix seconds>. ' +
+      'Statistics only; one that cannot be read is ignored.',
+  })
   @ApiBody({ type: PayByCardRequest })
   @ApiOkResponse({ type: CardPaymentStartedView })
   @ApiBadRequestResponse({
@@ -359,6 +367,7 @@ export class OrdersController {
     if (invalid !== null) throw this.refused(invalid, context);
     const { addressId, sellerNotes, deliveryMethods, code, confirmationToken, expectedTotal } =
       body as Record<string, unknown>;
+    const campaignLink = request.headers['campaign-link'];
     const result = await this.pay.execute(context, {
       addressId,
       sellerNotes,
@@ -367,6 +376,7 @@ export class OrdersController {
       confirmationToken,
       expectedTotal,
       clientOrigin: clientOriginOf(clientAddressFrom(request)),
+      campaignLink: campaignLink === undefined ? null : String(campaignLink),
     });
     // Only the outcome: never the token, the secret or anything of the card.
     this.log(

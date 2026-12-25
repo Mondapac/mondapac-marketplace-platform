@@ -1,4 +1,5 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import { campaignShowings, slideRef } from './campaign-display';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isSlug, type Linked, type Seo } from '../domain/page-settings';
 import { readContent, servedLayout, type ServedSection } from '../domain/layout';
@@ -125,6 +126,23 @@ async function publishedView(
   return { view, sliders: await readPageSliders(deps, context, slots) };
 }
 
+/** The page's sliders without the slides whose campaigns do not run now, as if switched off. */
+async function byCampaigns(
+  deps: StorefrontDependencies,
+  context: CallContext,
+  sliders: PageSliders,
+): Promise<PageSliders> {
+  const refs = sliders.draw.flatMap(({ slider, document }) =>
+    document.slides.map((slide) => slideRef(slider.id, slide.id)),
+  );
+  const campaigns = await campaignShowings(deps, context, refs, deps.clock.now());
+  const off = new Map(sliders.off);
+  for (const { id, slideId } of refs.filter((ref) => !campaigns.of(ref).shows)) {
+    off.set(id, new Set([...(off.get(id) ?? []), slideId!]));
+  }
+  return { ...sliders, off };
+}
+
 /** After the unit: the texts in the buyer's language and the sliders (units do not nest). */
 async function answered(
   deps: StorefrontDependencies,
@@ -135,11 +153,10 @@ async function answered(
   place: SliderPlace = {},
 ): Promise<PublishedPageView> {
   const wanted = typeof language === 'string' && LANGUAGE.test(language) ? language : null;
+  const placed = read.sliders === null ? null : await byCampaigns(deps, context, read.sliders);
   const [translated, sliders, programs] = await Promise.all([
     slotsInLanguage(deps, context, read.view, language),
-    read.sliders === null
-      ? []
-      : drawPageSliders(deps, context, read.sliders, wanted, memory, place),
+    placed === null ? [] : drawPageSliders(deps, context, placed, wanted, memory, place),
     livePrograms(deps, context, read.view.slots, wanted),
   ]);
   return {

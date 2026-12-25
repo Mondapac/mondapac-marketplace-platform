@@ -131,6 +131,9 @@ import {
   type CarrierProgressReader,
 } from '../application/ports/carrier-progress.reader';
 import { FacadeOrderTaxCategories } from './facade-order-tax-categories';
+import { MARKETING_ORDER_SOURCE_FACADE, type MarketingOrderSourceFacade } from '../../marketing';
+import { FacadeOrderSources } from './facade-order-sources';
+import { ORDER_SOURCES, type OrderSources } from '../application/ports/order-sources';
 import { FacadeOrderProducts } from './facade-order-products';
 import { ORDER_PRODUCTS, type OrderProducts } from '../application/ports/order-products';
 import { ShippingDeliveryMethodPolicy } from './shipping-delivery-method-policy';
@@ -442,6 +445,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: ORDER_PRODUCTS,
     inject: [CATALOG_FACADE],
     useFactory: (catalog: CatalogFacade): OrderProducts => new FacadeOrderProducts(catalog),
+  },
+  {
+    provide: ORDER_SOURCES,
+    inject: [MARKETING_ORDER_SOURCE_FACADE],
+    useFactory: (marketing: MarketingOrderSourceFacade): OrderSources =>
+      new FacadeOrderSources(marketing),
   },
   {
     provide: ORDER_LABELS,

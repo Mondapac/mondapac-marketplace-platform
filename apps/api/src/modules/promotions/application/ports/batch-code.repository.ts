@@ -50,6 +50,7 @@ export interface BatchCodeRepository {
     codeHash: string,
     customerAccountId: Id<'Account'>,
   ): Promise<number>;
+  /** Of the promotion's codes; its personal coupons are not counted. */
   count(market: MarketContext, promotionId: Id<'Promotion'>): Promise<BatchCodeCount>;
 }
 

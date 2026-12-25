@@ -632,6 +632,11 @@
   { "name": "identity.contact-email-of", "rule": "system" },
   { "name": "identity.customer-account-exists", "rule": "system" },
   {
+    "name": "identity.customer-account-is-own",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "identity.customer-account-of",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -885,6 +890,15 @@
     "whenSellerNotApproved": "allow"
   },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
+  { "name": "marketing.open-campaign-link", "rule": "anonymous" },
+  {
+    "name": "marketing.record-order-source",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  { "name": "marketing.view-content-times", "rule": "anonymous" },
+  { "name": "marketing.view-content-times-system", "rule": "system" },
+  { "name": "marketing.view-link-counting", "rule": "anonymous" },
   { "name": "memberships.count-club-order", "rule": "system" },
   { "name": "memberships.evaluate-buyer", "rule": "system" },
   { "name": "memberships.forget-club-buyer", "rule": "system" },
@@ -1118,7 +1132,18 @@
   { "name": "promotions.describe-site-offers", "rule": "anonymous" },
   { "name": "promotions.discount-uses-of-orders", "rule": "system" },
   { "name": "promotions.discounted-orders", "rule": "system" },
+  { "name": "promotions.forget-coupon-owner", "rule": "system" },
   { "name": "promotions.grant-due-credits", "rule": "system" },
+  {
+    "name": "promotions.list-coupon-offers",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "promotions.list-my-coupons",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.list-public-offers", "rule": "anonymous" },
   { "name": "promotions.list-sale-prices", "rule": "anonymous" },
   { "name": "promotions.list-stale-redemptions", "rule": "system" },
@@ -1139,6 +1164,11 @@
   { "name": "promotions.referral-credits", "rule": "system" },
   { "name": "promotions.referral-credits-given", "rule": "system" },
   { "name": "promotions.release-cancelled-redemptions", "rule": "system" },
+  {
+    "name": "promotions.save-code",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "promotions.settle-redemptions", "rule": "system" },
   { "name": "promotions.stop-campaign-offers", "rule": "system" },
   { "name": "promotions.view-automatic-discount", "rule": "anonymous" },

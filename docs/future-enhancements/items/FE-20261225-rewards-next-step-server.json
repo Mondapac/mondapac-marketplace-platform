@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-rewards-next-step-server",
+  "area": "storefront",
+  "title": "Choose the best next step on the server",
+  "desc": "Phase 1 has one rule (a coupon or store credit that ends within seven days), so the Rewards page picks it itself from the server's own answers (apps/web/src/account/rewards/next-step.ts). The approved design lets the server choose, and shows two more steps after the first. Missing: one server read that applies the ordered rules and answers the steps.",
+  "src": "Marketing PR 1.5 (the Rewards page), 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "when the second rule is built (missions, points, club or invites; marketing phases 3 and 6)",
+  "prio": "متوسط",
+  "status": "موکول"
+}

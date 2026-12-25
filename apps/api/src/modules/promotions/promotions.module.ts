@@ -55,6 +55,13 @@ import {
 import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledger';
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
+import { APOLOGY_ORDERS } from './application/ports/apology-orders';
+import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
+import { COUPON_LIST_READER } from './application/ports/coupon-list.reader';
+import { COUPON_REPOSITORY } from './application/ports/coupon.repository';
+import { CODE_TRY_COUNTERS } from './application/ports/code-try-limits';
+import { SAVED_CODE_REPOSITORY } from './application/ports/saved-code.repository';
+import { CUSTOMER_ACCOUNTS } from './application/ports/customer-accounts';
 import { REFERRAL_SIGNALS } from './application/ports/referral-signals';
 import { WALLET_CREDIT } from './application/ports/wallet-credit';
 import { BATCH_CODE_REPOSITORY } from './application/ports/batch-code.repository';
@@ -76,6 +83,7 @@ import {
   FREE_SHIPPING_MODE_REPOSITORY,
 } from './application/ports/settings.repository';
 import type {
+  CouponListDependencies,
   PromotionListDependencies,
   PromotionsDependencies,
 } from './application/promotions-dependencies';
@@ -84,6 +92,7 @@ import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
 import { GrantDueCredits } from './application/use-cases/grant-due-credits.use-case';
 import { grantDueCreditsJob } from './presentation/jobs/grant-due-credits.job';
+import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { ListCustomerPromotionCredits } from './application/use-cases/list-customer-promotion-credits.use-case';
 import { ListCustomerPromotionUsages } from './application/use-cases/list-customer-promotion-usages.use-case';
@@ -134,6 +143,8 @@ import { ViewPromotionReview } from './application/use-cases/view-promotion-revi
 import { PromotionManageProbe } from './application/use-cases/promotion-manage-probe.use-case';
 import { PROMOTIONS_LISTS } from './application/saved-filters/list-definitions';
 import { PRODUCT_NAMES } from './application/ports/product-names';
+import type { MyRewardsDependencies } from './application/my-rewards-flow';
+import { PUBLIC_STORES } from './application/ports/public-stores';
 import { SELLER_NAMES } from './application/ports/seller-names';
 import { SHEET_WRITER } from '../../platform/list-export';
 import { ListsModule, registerLists } from '../lists';
@@ -167,6 +178,23 @@ import { SetFreeShippingThreshold } from './application/use-cases/set-free-shipp
 import { SetFreeShippingMode } from './application/use-cases/set-free-shipping-mode.use-case';
 import { SetSellerShippingThreshold } from './application/use-cases/set-seller-shipping-threshold.use-case';
 import { ViewFreeShippingMode } from './application/use-cases/view-free-shipping-mode.use-case';
+import { ApproveApologyCoupon } from './application/use-cases/approve-apology-coupon.use-case';
+import { CountAdminCoupons } from './application/use-cases/count-admin-coupons.use-case';
+import { CustomerDataProbe } from './application/use-cases/customer-data-probe.use-case';
+import { DeclineApologyCoupon } from './application/use-cases/decline-apology-coupon.use-case';
+import { ExportAdminCoupons } from './application/use-cases/export-admin-coupons.use-case';
+import { GiveApologyCoupon } from './application/use-cases/give-apology-coupon.use-case';
+import { ListAdminCoupons } from './application/use-cases/list-admin-coupons.use-case';
+import { ListPendingApologyCoupons } from './application/use-cases/list-pending-apology-coupons.use-case';
+import { ViewApologyCouponOptions } from './application/use-cases/view-apology-coupon-options.use-case';
+import { ViewCouponOptions } from './application/use-cases/view-coupon-options.use-case';
+import { CancelCoupon } from './application/use-cases/cancel-coupon.use-case';
+import { ForgetCouponOwner } from './application/use-cases/forget-coupon-owner.use-case';
+import { GrantCoupon } from './application/use-cases/grant-coupon.use-case';
+import { ListCustomerCoupons } from './application/use-cases/list-customer-coupons.use-case';
+import { ListCouponOffers } from './application/use-cases/list-coupon-offers.use-case';
+import { ListMyCoupons } from './application/use-cases/list-my-coupons.use-case';
+import { SaveCode } from './application/use-cases/save-code.use-case';
 import { SetPromotionBudget } from './application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from './application/use-cases/set-promotions-status.use-case';
 import { ViewFirstOrderSettings } from './application/use-cases/view-first-order-settings.use-case';
@@ -178,11 +206,19 @@ import {
   PROMOTIONS_CAMPAIGN_FACADE,
   PROMOTIONS_FACADE,
   type PromotionsFacade,
+  PROMOTIONS_PRIVACY_FACADE,
+  type PromotionsPrivacyFacade,
   PROMOTIONS_REPORTING_FACADE,
   PROMOTIONS_PERMISSIONS,
   PROMOTIONS_STEP_UP_ACTIONS,
 } from './contracts';
 import { promotionsProviders } from './infrastructure/promotions-providers';
+import { AdminApologyCouponsController } from './presentation/admin-apology-coupons.controller';
+import { AdminCouponListController } from './presentation/admin-coupon-list.controller';
+import {
+  AdminCouponsController,
+  CustomerCouponsController,
+} from './presentation/coupons.controller';
 import {
   AdminPromotionsController,
   CustomerReferralController,
@@ -220,6 +256,12 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['policy', PROMOTIONS_POLICY],
   ['batchCodes', BATCH_CODE_REPOSITORY],
   ['codeCrypto', BATCH_CODE_CRYPTO],
+  ['coupons', COUPON_REPOSITORY],
+  ['customerAccounts', CUSTOMER_ACCOUNTS],
+  ['savedCodes', SAVED_CODE_REPOSITORY],
+  ['codeTries', CODE_TRY_COUNTERS],
+  ['apologies', APOLOGY_REPOSITORY],
+  ['apologyOrders', APOLOGY_ORDERS],
   ['flashSales', FLASH_SALES],
   ['redemptions', REDEMPTION_REPOSITORY],
   ['sellerActivity', SELLER_ACTIVITY],
@@ -319,6 +361,40 @@ function discountUseProvider<U>(
   };
 }
 
+/** The use cases of the admin list of coupons: the shared ports, its reader, two probes, the file. */
+function couponListUseCaseProvider<U>(
+  type: new (gate: UseCaseGate, deps: CouponListDependencies) => U,
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [
+      USE_CASE_GATE,
+      COUPON_LIST_READER,
+      PromotionManageProbe,
+      CustomerDataProbe,
+      SHEET_WRITER,
+      ...PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      couponList: CouponListDependencies['couponList'],
+      manageProbe: PromotionManageProbe,
+      customerDataProbe: CustomerDataProbe,
+      sheetWriter: CouponListDependencies['sheetWriter'],
+      ...values: unknown[]
+    ) =>
+      new type(gate, {
+        ...(Object.fromEntries(
+          PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as PromotionsDependencies),
+        couponList,
+        manageProbe,
+        customerDataProbe,
+        sheetWriter,
+      }),
+  };
+}
+
 /**
  * Promotions (package T1): the discount domain and the pure calculation, the admin and seller
  * use cases, the review queue and the per-Market switch (off by default), in the `promotions`
@@ -349,10 +425,14 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     // Before AdminPromotionsController: `reviews/list` is not an id of its `reviews/:id`.
     AdminPromotionReviewListController,
     AdminPromotionsController,
+    AdminCouponsController,
+    AdminCouponListController,
+    AdminApologyCouponsController,
     SellerPromotionListController,
     SellerPromotionsController,
     CustomerReferralController,
     CustomerCashbackController,
+    CustomerCouponsController,
     StoreFollowGiftController,
   ],
   providers: [
@@ -368,6 +448,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     registerAuditActions('promotions', PROMOTIONS_AUDIT_ACTIONS),
     registerPermissions('promotions', PROMOTIONS_PERMISSIONS),
     registerStepUpActions('promotions', PROMOTIONS_STEP_UP_ACTIONS),
+    SubjectRateLimits,
     ...promotionsProviders,
     registerLists('promotions', PROMOTIONS_LISTS),
     {
@@ -375,6 +456,15 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new PromotionManageProbe(gate),
     },
+    {
+      provide: CustomerDataProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new CustomerDataProbe(gate),
+    },
+    couponListUseCaseProvider(ListAdminCoupons),
+    couponListUseCaseProvider(CountAdminCoupons),
+    couponListUseCaseProvider(ExportAdminCoupons),
+    couponListUseCaseProvider(ListPendingApologyCoupons),
     listUseCaseProvider(ListAdminPromotions),
     listUseCaseProvider(CountAdminPromotions),
     listUseCaseProvider(ExportAdminPromotions),
@@ -384,6 +474,21 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     listUseCaseProvider(CountReviewQueue),
     listUseCaseProvider(ExportReviewQueue),
     listUseCaseProvider(ViewPromotionReview),
+    {
+      provide: ListMyCoupons,
+      inject: [USE_CASE_GATE, PUBLIC_STORES, ...PORTS.map(([, token]) => token)],
+      useFactory: (
+        gate: UseCaseGate,
+        publicStores: MyRewardsDependencies['publicStores'],
+        ...values: unknown[]
+      ) =>
+        new ListMyCoupons(gate, {
+          ...(Object.fromEntries(
+            PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as PromotionsDependencies),
+          publicStores,
+        }),
+    },
     ...[
       ViewPromotionsSettings,
       SetPromotionsStatus,
@@ -396,6 +501,17 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       SetPromotionBudget,
       GenerateBatchCodes,
       ViewBatchCodeSummary,
+      GrantCoupon,
+      CancelCoupon,
+      ListCustomerCoupons,
+      ListCouponOffers,
+      ForgetCouponOwner,
+      SaveCode,
+      ViewCouponOptions,
+      ViewApologyCouponOptions,
+      GiveApologyCoupon,
+      ApproveApologyCoupon,
+      DeclineApologyCoupon,
       ListPromotionReviews,
       CountPromotionReviews,
       ViewCampaignMembers,
@@ -476,6 +592,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         ListAdvertisableOffers,
         ListSalePrices,
         ViewAutomaticDiscount,
+        ListCouponOffers,
       ],
       useFactory: (
         quote: QuoteDiscounts,
@@ -493,6 +610,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
         advertisable: ListAdvertisableOffers,
         salePrices: ListSalePrices,
         automaticDiscount: ViewAutomaticDiscount,
+        couponOffers: ListCouponOffers,
       ) =>
         new PromotionsFacadeImplementation(
           quote,
@@ -510,7 +628,16 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
           advertisable,
           salePrices,
           automaticDiscount,
+          couponOffers,
         ),
+    },
+    // What a buyer's account erasure asks of promotions (marketing plan R22).
+    {
+      provide: PROMOTIONS_PRIVACY_FACADE,
+      inject: [ForgetCouponOwner],
+      useFactory: (forget: ForgetCouponOwner): PromotionsPrivacyFacade => ({
+        forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
+      }),
     },
     // What a storefront popup advertises: promotions answers storefront's offers port.
     {
@@ -595,9 +722,11 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
   // ordering's events (ordering imports promotions, so this module cannot).
   exports: [
     PROMOTIONS_FACADE,
+    PROMOTIONS_PRIVACY_FACADE,
     PROMOTIONS_CAMPAIGN_FACADE,
     PROMOTIONS_REPORTING_FACADE,
     DELIVERED_ORDER_FACTS,
+    APOLOGY_ORDERS,
     CashbackOnDelivery,
     QualifyReferralOnDelivery,
     ClawBackOnRefund,

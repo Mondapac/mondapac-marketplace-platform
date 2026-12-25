@@ -3,6 +3,8 @@ import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { MemoryPopups } from '../../../../test/support/memory-popup-repository';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { popupRef } from './campaign-display';
+import { MemoryCampaignDisplay } from './memory-campaign-display';
 import { livePopup } from './live-popup';
 import type { PopupRecord } from './ports/popup.repository';
 
@@ -104,6 +106,24 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
   ])('answers null for a popup that is %s', async (_name, over) => {
     await add(over);
     expect(await read()).toBeNull();
+  });
+
+  it('answers null while the campaigns of the popup do not run, or cannot be read', async () => {
+    await add();
+    const campaignDisplay = new MemoryCampaignDisplay();
+    const answer = () =>
+      livePopup(
+        { unitOfWork, popups, clock, campaignDisplay },
+        testCallContext(market, 'anonymous'),
+        { id: POPUP },
+      );
+    const at = (minutes: number) => T0.add({ minutes });
+    campaignDisplay.hold(popupRef(POPUP), { start: at(1), end: at(2) });
+    expect(await answer()).toEqual({ ok: true, value: null });
+    clock.set(at(1));
+    expect(await answer()).toEqual({ ok: true, value: { id: POPUP, versionNo: 2 } });
+    campaignDisplay.down = true;
+    expect(await answer()).toEqual({ ok: true, value: null });
   });
 
   it('answers null for an unknown popup and one of another Market', async () => {

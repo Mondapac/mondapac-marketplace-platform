@@ -49,6 +49,7 @@ import {
   FakeReferences,
   fakeReference,
   OrderingAuditWriter,
+  FakeOrderSources,
 } from '../../../../test/support/ordering-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { FakeStepUp } from '../../../../test/support/reviews-fakes';
@@ -253,6 +254,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       tax,
       taxCategories,
       products: new FakeOrderProducts(),
+      orderSources: new FakeOrderSources(),
       promotions,
       outbox: {
         append: (_context, events) => {
@@ -6896,7 +6898,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const read = new AdminOrderAccountOf(gate, deps);
       expect(await read.execute(adminActor(), { orderId: order.id })).toEqual({
         ok: true,
-        value: { accountId: ACCOUNT },
+        value: { accountId: ACCOUNT, paid: false },
       });
       for (const orderId of [id<'Order'>(0xdead), 'nope', 42]) {
         expect(await read.execute(adminActor(), { orderId })).toEqual({

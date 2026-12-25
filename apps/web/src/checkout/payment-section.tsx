@@ -4,8 +4,10 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId, type ReactNode, type RefObject } from 'react';
 import type { CartView } from '../cart/cart.ts';
+import { isCouponReference } from '../cart/discount-code.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
+import { useStore } from '../shell/store-context.tsx';
 import type { CardSetup, Money, PayRefusal } from '../storefront/types.ts';
 import { Field } from './address-section.tsx';
 import type { CardFieldsState } from './stripe-card.ts';
@@ -186,6 +188,7 @@ function CardFields({ card }: { readonly card: CardForm }) {
 
 function Notice({ notice }: { readonly notice: PayNotice }) {
   const t = useTranslations('checkout');
+  const { discount } = useStore();
   const locale = useLocale();
   const b = (chunks: ReactNode) => <b>{chunks}</b>;
   return (
@@ -236,7 +239,14 @@ function Notice({ notice }: { readonly notice: PayNotice }) {
         </p>
       ) : notice.kind === 'refused' ? (
         <>
-          <p>{t.rich(`notice-refused-${notice.reason}`, { b })}</p>
+          <p>
+            {t.rich(
+              notice.reason === 'discount' && isCouponReference(discount?.code)
+                ? 'notice-refused-coupon'
+                : `notice-refused-${notice.reason}`,
+              { b },
+            )}
+          </p>
           {notice.reason === 'stock' ? (
             <span className="dwa">
               <Link className="btn ghost sm" href="/cart">

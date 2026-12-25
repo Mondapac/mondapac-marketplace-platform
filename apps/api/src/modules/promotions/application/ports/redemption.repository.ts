@@ -110,7 +110,8 @@ export interface RedemptionRepository {
   firstOrderSpent(market: MarketContext, budgetMonth: string): Promise<bigint>;
   /**
    * Takes one use of a generated code for an order, under the lock of the code's row: true when this
-   * call took it (or the order already holds one), false when the code or the account has none left.
+   * call took it (or the order already holds one), false when the code or the account has none left,
+   * or the code is a personal coupon that is not this account's or was cancelled meanwhile.
    */
   claimCode(
     market: MarketContext,

@@ -22,6 +22,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BuyerDeletion } from '../account-deletion/buyer-deletion.tsx';
 import { callApi } from '../api/client.ts';
 import { ClubCard } from '../memberships/members/club-card.tsx';
+import { CustomerCouponsCard } from '../coupons/customer-coupons-card.tsx';
+import { givesOf } from '../coupons/types.ts';
+import { PROMOTIONS_MANAGE, PROMOTIONS_VIEW } from '../promotions/types.ts';
 import { MEMBER_VIEW_PERMISSION } from '../memberships/members/types.ts';
 import { OrdersList } from '../orders/orders-list.tsx';
 import { numberFormat } from '../shared/intl.ts';
@@ -544,6 +547,17 @@ export function CustomerPage({
                 name={customer.displayName?.trim() || customer.email}
                 zone={zone}
                 csrfToken={csrfToken}
+              />
+            ) : null}
+            {keys.has(PROMOTIONS_VIEW) ? (
+              <CustomerCouponsCard
+                accountId={accountId}
+                name={customer.displayName?.trim() || customer.email}
+                gives={givesOf(keys)}
+                manager={keys.has(PROMOTIONS_MANAGE)}
+                csrfToken={csrfToken}
+                zone={zone}
+                onChanged={() => setActivityRefresh((value) => value + 1)}
               />
             ) : null}
             <CustomerGroupsCard

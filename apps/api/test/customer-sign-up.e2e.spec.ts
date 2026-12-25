@@ -64,6 +64,7 @@ const fakeAccounts: AccountRepository = {
   customerSummaries: () => Promise.reject(new Error('sign-up reads no customer summary')),
   customerDirectoryRows: () => Promise.reject(new Error('sign-up reads no directory')),
   customerDirectoryPage: () => Promise.reject(new Error('sign-up reads no directory')),
+  customerSharesAddressWithAdmin: () => Promise.reject(new Error('sign-up reads no admin')),
   customerSharesAddressWithSellerMember: () =>
     Promise.reject(new Error('sign-up reads no seller team')),
   customerAccountsTiedToStaff: () => Promise.reject(new Error('sign-up reads no staff ties')),
