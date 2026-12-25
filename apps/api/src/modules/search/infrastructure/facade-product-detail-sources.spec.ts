@@ -99,7 +99,12 @@ describe.each([
       },
     }).prices(context, [KEY]);
     const only = prices?.get(`${OFFER}/${VARIANT}`);
-    expect(only).toEqual({ price, taxInclusive: true, special: { endsAt: ends } });
+    expect(only).toEqual({
+      price,
+      taxInclusive: true,
+      special: { endsAt: ends },
+      regularPrice: null,
+    });
     expect(Object.keys(only ?? {})).not.toContain('recordId');
     expect(Object.keys(only ?? {})).not.toContain('basis');
   });

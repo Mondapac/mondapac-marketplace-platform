@@ -27,7 +27,7 @@ export class ViewCart extends UseCase<Record<string, never>, CartView, CartFailu
   protected async handle(context: CallContext) {
     const caller = customerCaller(context);
     if (caller === null) return err({ code: 'access.denied' } as const);
-    return viewCart(this.deps, context, caller, { withTax: true });
+    return viewCart(this.deps, context, caller, { withFigures: true });
   }
 }
 

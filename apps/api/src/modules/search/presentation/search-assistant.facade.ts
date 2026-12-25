@@ -32,8 +32,13 @@ const failureOf = (code: string): AssistantSearchFailure => ({
   code: code === 'validation.failed' ? 'validation.failed' : 'search.unavailable',
 });
 
-const lowestUnit = (units: ProductDetail['offers'][number]['units']) =>
-  units.reduce((low, unit) => (unit.price.amount < low.price.amount ? unit : low), units[0]!);
+type Unit = ProductDetail['offers'][number]['units'][number];
+
+/** What one unit costs a buyer now, the same price the site shows. */
+const costOf = (unit: Unit) => unit.sale?.price ?? unit.price;
+
+const lowestUnit = (units: readonly Unit[]) =>
+  units.reduce((low, unit) => (costOf(unit).amount < costOf(low).amount ? unit : low), units[0]!);
 
 /** The Offer as the assistant reads it: the cheapest unit's price, never a stock figure. */
 function offerOf(offer: ProductDetail['offers'][number]): AssistantOffer {
@@ -42,9 +47,9 @@ function offerOf(offer: ProductDetail['offers'][number]): AssistantOffer {
     offerId: offer.offerId,
     sellerId: offer.sellerId,
     sellerName: offer.seller.storeName,
-    price: low.price,
+    price: costOf(low),
     taxInclusive: low.taxInclusive,
-    priceFrom: offer.units.some((unit) => unit.price.amount !== low.price.amount),
+    priceFrom: offer.units.some((unit) => costOf(unit).amount !== costOf(low).amount),
     badges: offer.badges.map(({ typeCode, typeName, sellerClaim }) => ({
       typeCode,
       typeName,
@@ -119,14 +124,14 @@ export class SearchAssistantFacadeImplementation implements SearchAssistantFacad
     });
     if (!result.ok) return { ok: false, error: failureOf(result.error.code) };
     const { items } = result.value;
-    // The shelf's own price is the special; the page read adds only the public store name.
+    // The shelf's own price is the special, or the sale on top of it; the page read adds only the public store name.
     const names = await this.sellerNames(context, items.map(factsOf));
     return {
       ok: true,
       value: items.map((item) => ({
         ...factsOf(item),
         sellerName: names.get(item.sellerId) ?? null,
-        price: item.price,
+        price: item.sale?.from ?? item.price,
         regularPrice: item.regularPrice,
         taxInclusive: item.taxInclusive,
         priceFrom: false,

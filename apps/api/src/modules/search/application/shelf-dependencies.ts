@@ -8,6 +8,8 @@ import type { PublicVisibility } from './ports/public-visibility';
 import type { PublishedVariants } from './ports/published-variants';
 import type { SearchPolicy } from './ports/search-policy';
 import type { ShelfDocumentsReader } from './ports/shelf-documents.reader';
+import type { SalePrices } from './ports/sale-prices';
+import type { WasPriceCheck } from './ports/was-price-check';
 import type { ShelfSources } from './ports/shelf-sources';
 
 /** The ports of the two shelf reads (storefront reads package). */
@@ -25,4 +27,8 @@ export interface ShelfDependencies {
   readonly categories: CategorySubtreeSource;
   /** The seller name, seals and low stock a card shows (product page sources). */
   readonly cards: CardFactSource;
+  /** The sale prices of the units a card is priced from (promotions; marketing plan PR 2.5). */
+  readonly sales: SalePrices;
+  /** Whether an earlier price may be struck through (promotions). */
+  readonly wasPrice: WasPriceCheck;
 }

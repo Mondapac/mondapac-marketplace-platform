@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-seller-campaign-group-names",
+  "area": "seller",
+  "title": "Name the categories and brands of a shared campaign for the seller",
+  "desc": "The seller's campaign page says how many categories or brands a campaign is for, not which ones; a seller can only try its own products in \"You receive\". The page should name them, and count the seller's products in them.",
+  "src": "Marketing plan PR 2.1 with PR 0.7",
+  "date": "2026-12-24",
+  "trig": "Before the first shared campaign for a category or a brand opens to sellers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

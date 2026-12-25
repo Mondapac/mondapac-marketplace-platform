@@ -4,11 +4,12 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { MAX_PAGE_SIZE, type SearchValidationFailed } from '../../domain/search-query';
 import { parseShelfQuery, type ShelfRequest } from '../../domain/shelf-query';
 import type { OfferHit } from '../../domain/offer-document';
-import { matchVariants } from '../../domain/variant-match';
+import { matchingUnits, matchVariants } from '../../domain/variant-match';
 import type { Money } from '@mondapac/shared-kernel';
 import type { ShelfDependencies } from '../shelf-dependencies';
 import { withPrimaryImages } from '../product-images';
 import { withCardFacts, type CardFacts } from '../card-facts';
+import { cardSalesOf, type CardSale } from '../sale-facts';
 import type { ProductSearchItem, ProductSearchItemFacts } from './search-products.use-case';
 
 /** How many ranked Offers are asked of ordering: enough to fill a shelf after drops. */
@@ -24,6 +25,8 @@ export interface ShelfPage {
 export interface BestsellerItem extends ProductSearchItem, CardFacts {
   /** The lowest in-stock buyer price and whether the units differ ("From"); null when none. */
   readonly price: { readonly from: Money; readonly varies: boolean } | null;
+  /** What the card shows instead of `price` while a sale makes a unit the cheapest one, or null. */
+  readonly sale: CardSale | null;
   /** The only sellable unit, else null (the card then opens the product page). */
   readonly cartVariantId: Id<'Variant'> | null;
 }
@@ -145,13 +148,25 @@ export class ListBestsellers extends UseCase<ShelfRequest, BestsellersPage, Shel
           : matchVariants({ ...own, groups: [], price: null });
       return { ...itemOf(hit), price: match.price, cartVariantId: match.cartVariantId };
     });
-    const [pictured, described] = await Promise.all([
+    const pricedUnits = shown.map(({ offerId, sellerId, productId }) => {
+      const own = units.value.get(offerId);
+      return own === undefined
+        ? []
+        : matchingUnits({ ...own, groups: [], price: null }).map((unit) => ({
+            ...unit,
+            offerId,
+            sellerId,
+            productId,
+          }));
+    });
+    const [pictured, described, sales] = await Promise.all([
       withPrimaryImages(this.deps.images, context, facts),
       withCardFacts(this.deps.cards, context, facts, (item) => item.cartVariantId),
+      cardSalesOf(this.deps, context, pricedUnits),
     ]);
     const items = pictured.map((item, index) => {
       const { sellerName, badges, onlyLeft } = described[index]!;
-      return { ...item, sellerName, badges, onlyLeft };
+      return { ...item, sale: sales[index] ?? null, sellerName, badges, onlyLeft };
     });
     return ok({ items });
   }

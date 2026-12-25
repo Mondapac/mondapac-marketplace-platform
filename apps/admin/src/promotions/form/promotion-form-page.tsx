@@ -28,7 +28,6 @@ import { formatInstantInZone } from '../../shared/format.ts';
 import { useConfirmRemove } from '../../shared/confirm-remove.tsx';
 import { useEditorLeave } from '../../shared/form-save-bar.tsx';
 import { numberFormat } from '../../shared/intl.ts';
-import { ProductPickerField } from '../../shared/picker/product-picker-field.tsx';
 import { ServiceAreaPickerField } from '../../shared/picker/service-area-picker-field.tsx';
 import { StorePickerField } from '../../shared/picker/store-picker-field.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../../step-up/step-up.tsx';
@@ -37,14 +36,15 @@ import { exampleAmount, formatMinor } from '../../wallet/money.ts';
 import { problemOf, type PromotionProblem } from '../promotion-commands.ts';
 import { ruleRows, ruleSentences, type RuleWords } from '../promotion-rule.ts';
 import {
+  GOODS_FIELDS,
   PROMOTIONS_HREF,
   editPromotionHref,
   promotionHref,
   promotionPath,
+  type GoodsKind,
   type PromotionDetail,
 } from '../types.ts';
 import {
-  MAX_PRODUCTS,
   MAX_SELLERS,
   MAX_TIERS,
   MAX_ZONES,
@@ -65,15 +65,16 @@ import {
   type PromotionForm,
   type Segment,
 } from './promotion-form.ts';
+import { GoodsField, type GoodsGates } from './goods-field.tsx';
 import { TryCart } from './try-cart.tsx';
 
 /** Which pickers the admin's own keys can read; without one the picks stay as they are. */
-export interface PromotionFormGates {
-  readonly products: boolean;
+export interface PromotionFormGates extends GoodsGates {
   readonly sellers: boolean;
   readonly customers: boolean;
 }
 
+type GoodsIds = (typeof GOODS_FIELDS)[GoodsKind];
 type SaveProblem = PromotionProblem | 'fields' | 'code-taken';
 
 /**
@@ -161,7 +162,14 @@ export function PromotionFormPage({
   const text = (
     field: Exclude<
       FormField,
-      'tiers' | `tiers.${string}` | 'productIds' | 'sellerIds' | 'zones' | 'combinable' | 'testMode'
+      | 'tiers'
+      | `tiers.${string}`
+      | 'goods'
+      | GoodsIds
+      | 'sellerIds'
+      | 'zones'
+      | 'combinable'
+      | 'testMode'
     >,
   ) => ({
     value: String(form[field]),
@@ -273,7 +281,7 @@ export function PromotionFormPage({
   const split = bpsOf(form.split);
   const locked = tf('locked');
   /** Picks that stay as they are because the admin's keys do not open their list. */
-  const closed = (field: 'products' | 'sellers' | 'zones', count: number) => (
+  const closed = (field: 'sellers' | 'zones', count: number) => (
     <p className="text-sm text-fg-muted">{tf(`${field}.no-access`, { count })}</p>
   );
 
@@ -461,20 +469,13 @@ export function PromotionFormPage({
                 />
               </div>
             )}
-            {gates.products ? (
-              <ProductPickerField
-                label={tf('products.label')}
-                help={tf(type === 'FLASH_SALE' ? 'products.help-required' : 'products.help')}
-                error={errorOf('productIds')}
-                ids={form.productIds}
-                max={MAX_PRODUCTS}
-                ordered={false}
-                disabled={saving}
-                onChange={(productIds) => change({ productIds }, 'productIds', 'name', 'code')}
-              />
-            ) : (
-              closed('products', form.productIds.length)
-            )}
+            <GoodsField
+              form={form}
+              gates={gates}
+              disabled={saving}
+              errorOf={errorOf}
+              onChange={(patch) => change(patch, ...Object.values(GOODS_FIELDS), 'name', 'code')}
+            />
             {gates.sellers ? (
               <StorePickerField
                 csrfToken={csrfToken}
@@ -657,7 +658,6 @@ export function PromotionFormPage({
                 />
               </>
             )}
-            <p className="text-sm text-fg-muted">{tf('summary.cart-only')}</p>
           </Card>
           <TryCart
             form={form}

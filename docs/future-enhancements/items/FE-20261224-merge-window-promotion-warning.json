@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-merge-window-promotion-warning",
+  "area": "admin",
+  "title": "Warn about discounts when a category or brand is merged",
+  "desc": "A discount on a merged category or brand covers every product of the one that took it, also when a seller pays. The merge window should list the live promotions that name either of them.",
+  "src": "PR 2283 (Mojtaba, Mohammad, Hassan)",
+  "date": "2026-12-24",
+  "trig": "Before category or brand discounts are used with real money",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261224-promotion-combined-goods",
+  "area": "admin",
+  "title": "Combine kinds of goods in one promotion",
+  "desc": "A promotion names products, categories, brands or collections, one kind only. Allow a combination, such as one brand inside one category.",
+  "src": "Marketing plan PR 2.1",
+  "date": "2026-12-24",
+  "trig": "When one kind is not enough for a real campaign",
+  "prio": "پایین",
+  "status": "موکول"
+}

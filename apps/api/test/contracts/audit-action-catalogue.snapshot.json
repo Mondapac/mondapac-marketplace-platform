@@ -4269,6 +4269,8 @@
     "after": {
       "batchId": "id",
       "count": "integer",
+      "maxUses": "integer",
+      "maxUsesPerAccount": "integer",
       "stepUpSessionId": "optional(id)",
       "stepUpVerifiedAt": "optional(instant)"
     }
@@ -4380,6 +4382,7 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
@@ -4405,6 +4408,7 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
@@ -4422,6 +4426,7 @@
       "combinable": "boolean",
       "endsAt": "optional(instant)",
       "funding": "enumOf(seller|platform|co-funded)",
+      "goodsTarget": "optional(enumOf(product|category|brand|collection))",
       "hasCode": "boolean",
       "ownerSellerId": "optional(id)",
       "platformSplitBps": "optional(integer)",
@@ -4818,6 +4823,17 @@
     "after": {
       "on": "boolean",
       "stepUpVerifiedAt": "optional(instant)"
+    }
+  },
+  {
+    "action": "sellers.pickup-address.read-by-buyer",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisionId": "id",
+      "sellerOrderId": "id"
     }
   },
   {
