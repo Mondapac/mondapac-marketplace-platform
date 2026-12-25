@@ -14,11 +14,7 @@ interface Input {
  * Market's window (AU 28 of the last 90), as `pricing` measures it, less the days a sale ran on it. The system decides; no seller
  * input reaches the answer. Anonymous: cards and the product page ask. Unknown history is "not eligible".
  */
-export class CheckWasPrice extends UseCase<
-  Input,
-  readonly boolean[],
-  PromotionsFailure
-> {
+export class CheckWasPrice extends UseCase<Input, readonly boolean[], PromotionsFailure> {
   static override readonly access: AccessDeclaration = {
     name: 'promotions.check-was-price',
     rule: { kind: 'anonymous' },

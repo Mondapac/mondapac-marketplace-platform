@@ -1,11 +1,7 @@
 import { parseId } from '@mondapac/shared-kernel';
 import type { Id, Money } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
-import {
-  allowedWasPrices,
-  cardSalesOf,
-  SALE_DEADLINE_MS,
-} from './sale-facts';
+import { allowedWasPrices, cardSalesOf, SALE_DEADLINE_MS } from './sale-facts';
 import type { SaleUnitRef } from './ports/sale-prices';
 import { StubSalePrices } from './testing/stub-sale-prices';
 
@@ -153,7 +149,11 @@ describe.each([
     expect(await allowedWasPrices(down, context, asks)).toEqual([null, null]);
     jest.useFakeTimers();
     try {
-      const late = allowedWasPrices({ eligible: () => new Promise(() => undefined) }, context, asks);
+      const late = allowedWasPrices(
+        { eligible: () => new Promise(() => undefined) },
+        context,
+        asks,
+      );
       await jest.advanceTimersByTimeAsync(SALE_DEADLINE_MS);
       expect(await late).toEqual([null, null]);
     } finally {

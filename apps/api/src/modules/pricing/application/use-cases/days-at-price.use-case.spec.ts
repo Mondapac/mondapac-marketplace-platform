@@ -175,7 +175,9 @@ describe.each(['AU', 'ZZ'] as const)('pricing.days-at-price in market %s', (code
     } as unknown as ConstructorParameters<typeof PricingFacadeImplementation>[0]);
     const amount = money(PRICE, currency);
     expect(await facade.daysAtPrice(buyer, [{ key, price: amount }], 90)).toEqual(ok([40]));
-    expect(await facade.daysAtPrice(testCallContext(market, 'system'), [{ key, price: amount }], 90)).toEqual(ok([40]));
+    expect(
+      await facade.daysAtPrice(testCallContext(market, 'system'), [{ key, price: amount }], 90),
+    ).toEqual(ok([40]));
   });
 
   it('keeps the pair apart: the system case refuses a request actor', async () => {
