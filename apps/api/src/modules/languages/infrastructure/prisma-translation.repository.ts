@@ -7,6 +7,7 @@ import type {
   RawReadRow,
 } from '../../../platform/persistence/raw-reads/raw-read-port';
 import type {
+  CatalogueChange,
   CatalogueKey,
   KeySyncState,
   RecordedRelease,
@@ -33,6 +34,8 @@ import {
   type TranslationListStatus,
   type TranslationStatus,
 } from '../domain/translation';
+import { isSensitivePanelKey } from '../domain/panel-sensitive';
+import { surfaceOfKey, type LanguageSurface } from '../domain/surfaces';
 import type {
   TranslationGroup,
   TranslationKeyRow,
@@ -278,16 +281,13 @@ export class PrismaTranslationRepository implements TranslationRepository {
     }
   }
 
-  async keys(
-    market: MarketContext,
-    kinds: readonly KeyKind[],
-  ): Promise<readonly TranslationKeyRecord[]> {
+  async activeKeyNames(market: MarketContext, kind: KeyKind): Promise<readonly string[]> {
     const rows = await this.prisma.tx(market).languagesTranslationKey.findMany({
-      where: { marketId: market.marketId, kind: { in: [...kinds] } },
-      select: KEY_COLUMNS,
+      where: { marketId: market.marketId, kind, state: 'active' },
+      select: { key: true },
       orderBy: { key: 'asc' },
     });
-    return rows.map(keyOf);
+    return rows.map((row) => row.key);
   }
 
   async keysWithPrefix(
@@ -307,7 +307,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
     plan: KeySyncPlan,
     release: number,
     at: Temporal.Instant,
-  ): Promise<readonly string[]> {
+  ): Promise<readonly CatalogueChange[]> {
     return this.applyPlan(market, plan, release, toDate(at));
   }
 
@@ -315,21 +315,25 @@ export class PrismaTranslationRepository implements TranslationRepository {
     market: MarketContext,
     plan: KeySyncPlan,
     at: Temporal.Instant,
-  ): Promise<readonly string[]> {
+  ): Promise<readonly CatalogueChange[]> {
     // A page has no release: the sync's own time, in seconds, marks the keys it touched.
     return this.applyPlan(market, plan, Math.floor(at.epochMilliseconds / 1000), toDate(at));
   }
 
-  /** Writes a plan's key and translation changes; answers the languages that lost a Reviewed text. */
+  /** Writes a plan's key and translation changes; answers the surfaces that lost a Reviewed text. */
   private async applyPlan(
     market: MarketContext,
     plan: KeySyncPlan,
     ordinal: number,
     when: Date,
-  ): Promise<readonly string[]> {
+  ): Promise<readonly CatalogueChange[]> {
     const db = this.prisma.tx(market);
     const release = BigInt(ordinal);
-    const taken = new Set<string>();
+    const taken = new Map<string, CatalogueChange>();
+    const take = (row: { readonly key: string; readonly language: string }): void => {
+      const surface = surfaceOfKey(row.key);
+      taken.set(`${row.language} ${surface}`, { language: row.language, surface });
+    };
 
     for (const part of chunks(plan.insert)) {
       await db.languagesTranslationKey.createMany({
@@ -375,7 +379,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       });
       // A text written for exactly the new English stays as it is.
       const stale = live.filter((row) => row.englishFingerprint !== fingerprints.get(row.key));
-      for (const row of stale) if (row.status === 'reviewed') taken.add(row.language);
+      for (const row of stale) if (row.status === 'reviewed') take(row);
       const moved = await this.notBeforeTexts(market, [...fingerprints.keys()], when);
       for (const ids of chunks(stale.map((row) => row.id))) {
         await db.languagesTranslation.updateMany({
@@ -419,9 +423,9 @@ export class PrismaTranslationRepository implements TranslationRepository {
       });
       const losing = await db.languagesTranslation.findMany({
         where: { marketId: market.marketId, key: { in: part }, status: 'reviewed' },
-        select: { language: true },
+        select: { key: true, language: true },
       });
-      for (const row of losing) taken.add(row.language);
+      for (const row of losing) take(row);
       const moved = await this.notBeforeTexts(market, part, when);
       await db.languagesTranslation.updateMany({
         where: {
@@ -433,7 +437,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       });
     }
 
-    return [...taken].sort();
+    return [...taken.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, change]) => change);
   }
 
   /**
@@ -493,6 +497,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       order: `${query.sort}:${query.direction}`,
       limit: whole(query.limit),
       offset: whole(query.offset),
+      kinds: [...query.kinds],
     });
     // The statement always answers a row: the counts, with no group when the page is empty.
     const counts = (rows[0] as TranslationGroupPageRow).counts;
@@ -513,6 +518,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
     query: {
       readonly language: string;
       readonly viewer: Id<'Account'>;
+      readonly kinds: readonly KeyKind[];
       readonly ids: readonly string[];
     },
   ): Promise<readonly TranslationGroup[]> {
@@ -531,6 +537,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       order: 'area:asc',
       limit: whole(query.ids.length),
       offset: '0',
+      kinds: [...query.kinds],
     });
     return rows.flatMap((row) => (row.group === null ? [] : [groupOf(row.group)]));
   }
@@ -553,6 +560,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
       order: query.sort,
       limit: whole(query.limit),
       offset: whole(query.offset),
+      kinds: [...query.kinds],
     });
     const first = rows[0] as (typeof rows)[number];
     return {
@@ -587,18 +595,24 @@ export class PrismaTranslationRepository implements TranslationRepository {
     };
   }
 
-  async areas(market: MarketContext, language: string): Promise<readonly string[]> {
+  async areas(
+    market: MarketContext,
+    language: string,
+    kinds: readonly KeyKind[],
+  ): Promise<readonly string[]> {
     // Two reads: one with an OR would look up a translation for every key. Obsolete keys are few.
     const db = this.prisma.tx(market);
+    const kind = { in: [...kinds] };
     const [active, obsolete] = await Promise.all([
       db.languagesTranslationKey.groupBy({
         by: ['area'],
-        where: { marketId: market.marketId, area: { not: null }, state: 'active' },
+        where: { marketId: market.marketId, kind, area: { not: null }, state: 'active' },
       }),
       db.languagesTranslationKey.groupBy({
         by: ['area'],
         where: {
           marketId: market.marketId,
+          kind,
           area: { not: null },
           state: 'obsolete',
           translations: { some: { marketId: market.marketId, language } },
@@ -652,10 +666,13 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return rows.map(recordOf);
   }
 
-  async fileParts(market: MarketContext): Promise<readonly TranslationFilePart[]> {
+  async fileParts(
+    market: MarketContext,
+    kinds: readonly KeyKind[],
+  ): Promise<readonly TranslationFilePart[]> {
     const rows = await this.prisma.tx(market).languagesTranslationKey.groupBy({
       by: ['kind', 'area'],
-      where: { marketId: market.marketId, state: 'active' },
+      where: { marketId: market.marketId, kind: { in: [...kinds] }, state: 'active' },
       _count: { _all: true },
     });
     return rows.map((row) => ({
@@ -673,7 +690,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
     const where = {
       marketId: market.marketId,
       state: 'active',
-      ...(query.kind === null ? {} : { kind: query.kind }),
+      kind: { in: [...query.kinds] },
       ...(query.area === null ? {} : { area: bindable(query.area) }),
     };
     const [total, keys] = await Promise.all([
@@ -705,20 +722,27 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return { rows, total };
   }
 
-  async ofLanguage(
+  async approvedCounts(
     market: MarketContext,
-    language: string,
-    kinds: readonly KeyKind[],
-  ): Promise<readonly TranslationRecord[]> {
-    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
-      where: {
-        marketId: market.marketId,
-        language,
-        translationKey: { kind: { in: [...kinds] } },
-      },
-      orderBy: { key: 'asc' },
-    });
-    return rows.map(recordOf);
+    keys: readonly string[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const counts = new Map<string, number>();
+    for (const part of chunks(keys)) {
+      const rows = await this.prisma.tx(market).languagesTranslation.groupBy({
+        by: ['language'],
+        where: {
+          marketId: market.marketId,
+          key: { in: part },
+          status: 'reviewed',
+          approvedByAccountId: { not: null },
+        },
+        _count: { _all: true },
+      });
+      for (const row of rows) {
+        counts.set(row.language, (counts.get(row.language) ?? 0) + row._count._all);
+      }
+    }
+    return counts;
   }
 
   async holdKey(market: MarketContext, key: string, fingerprint: string): Promise<boolean> {
@@ -807,6 +831,38 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return new Map(rows.map((row) => [row.key, row.text]));
   }
 
+  async panelTexts(
+    market: MarketContext,
+    language: string,
+    kind: 'admin' | 'seller',
+    prefixes: readonly string[] | null,
+  ): Promise<ReadonlyMap<string, string>> {
+    if (prefixes?.length === 0) return new Map();
+    const rows = await this.prisma.tx(market).languagesTranslation.findMany({
+      where: {
+        marketId: market.marketId,
+        language,
+        status: 'reviewed',
+        ...(prefixes === null
+          ? {}
+          : { OR: prefixes.map((prefix) => ({ key: { startsWith: prefix } })) }),
+        translationKey: { kind, state: 'active' },
+      },
+      select: { key: true, text: true, approvedByAccountId: true },
+      orderBy: { key: 'asc' },
+    });
+    // `startsWith` is a LIKE whose pattern characters are not escaped, and this list decides what is
+    // public: a key counts only when it really begins with the prefix.
+    const named = (key: string): boolean =>
+      prefixes === null || prefixes.some((prefix) => key.startsWith(prefix));
+    // A key that joined the sensitive list after its text was saved has no second person behind it.
+    const checked = (row: { key: string; approvedByAccountId: string | null }): boolean =>
+      row.approvedByAccountId !== null || !isSensitivePanelKey(row.key);
+    return new Map(
+      rows.filter((row) => named(row.key) && checked(row)).map((row) => [row.key, row.text]),
+    );
+  }
+
   async previewTexts(
     market: MarketContext,
     language: string,
@@ -869,64 +925,94 @@ export class PrismaTranslationRepository implements TranslationRepository {
   async noteChange(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     at: Temporal.Instant,
     windowMs: number,
   ): Promise<void> {
-    const db = this.prisma.tx(market);
-    const row = await db.languagesCatalogueVersion.findFirst({
-      where: { marketId: market.marketId, language },
-    });
+    const versions = this.versionsOf(market, language, surface);
+    const row = await versions.find();
     if (row === null) {
-      const created = await db.languagesCatalogueVersion.createMany({
-        data: [
-          {
-            marketId: market.marketId,
-            tenantId: market.tenantId,
-            language,
-            version: 1,
-            bumpedAt: toDate(at),
-            pending: false,
-          },
-        ],
-        skipDuplicates: true,
-      });
-      if (created.count === 1) return;
+      if ((await versions.start(toDate(at))) === 1) return;
     } else if (at.epochMilliseconds - row.bumpedAt.getTime() >= windowMs) {
-      const bumped = await db.languagesCatalogueVersion.updateMany({
-        where: { marketId: market.marketId, language, version: row.version },
-        data: { version: row.version + 1, bumpedAt: toDate(at), pending: false },
-      });
-      if (bumped.count === 1) return;
+      if ((await versions.bump(row.version, toDate(at))) === 1) return;
     }
     // Inside the window (or another change bumped first): the next read after the window moves it.
-    await db.languagesCatalogueVersion.updateMany({
-      where: { marketId: market.marketId, language },
-      data: { pending: true },
-    });
+    await versions.markPending();
   }
 
   async settleVersion(
     market: MarketContext,
     language: string,
+    surface: LanguageSurface,
     at: Temporal.Instant,
     windowMs: number,
   ): Promise<number> {
-    const db = this.prisma.tx(market);
-    const row = await db.languagesCatalogueVersion.findFirst({
-      where: { marketId: market.marketId, language },
-    });
+    const versions = this.versionsOf(market, language, surface);
+    const row = await versions.find();
     if (row === null) return 0;
     if (!row.pending || at.epochMilliseconds - row.bumpedAt.getTime() < windowMs)
       return row.version;
-    const bumped = await db.languagesCatalogueVersion.updateMany({
-      where: { marketId: market.marketId, language, version: row.version, pending: true },
-      data: { version: row.version + 1, bumpedAt: toDate(at), pending: false },
+    if ((await versions.bump(row.version, toDate(at), true)) === 1) return row.version + 1;
+    return (await versions.find())?.version ?? row.version;
+  }
+
+  /**
+   * The version row of one surface: the site's in `catalogue_versions`, a panel's in
+   * `panel_catalogue_versions` (the release before the panels reads the first one by language alone).
+   */
+  private versionsOf(market: MarketContext, language: string, surface: LanguageSurface) {
+    const db = this.prisma.tx(market);
+    const { marketId, tenantId } = market;
+    const first = (at: Date) => ({ version: 1, bumpedAt: at, pending: false });
+    const next = (version: number, at: Date) => ({
+      version: version + 1,
+      bumpedAt: at,
+      pending: false,
     });
-    if (bumped.count === 1) return row.version + 1;
-    const again = await db.languagesCatalogueVersion.findFirst({
-      where: { marketId: market.marketId, language },
-    });
-    return again?.version ?? row.version;
+    const seen = (version: number, pending?: true) =>
+      pending === undefined ? { version } : { version, pending };
+    if (surface === 'site') {
+      const where = { marketId, language };
+      const table = db.languagesCatalogueVersion;
+      return {
+        find: () => table.findFirst({ where }),
+        start: async (at: Date) =>
+          (
+            await table.createMany({
+              data: [{ ...where, tenantId, ...first(at) }],
+              skipDuplicates: true,
+            })
+          ).count,
+        bump: async (version: number, at: Date, pending?: true) =>
+          (
+            await table.updateMany({
+              where: { ...where, ...seen(version, pending) },
+              data: next(version, at),
+            })
+          ).count,
+        markPending: () => table.updateMany({ where, data: { pending: true } }),
+      };
+    }
+    const where = { marketId, language, surface };
+    const table = db.languagesPanelCatalogueVersion;
+    return {
+      find: () => table.findFirst({ where }),
+      start: async (at: Date) =>
+        (
+          await table.createMany({
+            data: [{ ...where, tenantId, ...first(at) }],
+            skipDuplicates: true,
+          })
+        ).count,
+      bump: async (version: number, at: Date, pending?: true) =>
+        (
+          await table.updateMany({
+            where: { ...where, ...seen(version, pending) },
+            data: next(version, at),
+          })
+        ).count,
+      markPending: () => table.updateMany({ where, data: { pending: true } }),
+    };
   }
 
   private async appendRevision(

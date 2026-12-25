@@ -1,4 +1,5 @@
 import type { FactoryProvider } from '@nestjs/common';
+import { DRAFTING_SWITCH, type DraftingSwitch } from '../application/ports/drafting-switch';
 import {
   SERVICE_AREA_SET_LOCK,
   type ServiceAreaSetLock,
@@ -366,6 +367,13 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): RateCounterRepository =>
       new PrismaRateCounterRepository(prisma),
+  },
+  {
+    provide: DRAFTING_SWITCH,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): DraftingSwitch => ({
+      on: config.sellerDraftingBeforeApproval,
+    }),
   },
   {
     // The local stand-in of the sellers stack secret refuses production (data design 4.4; K1).

@@ -123,7 +123,9 @@ describe('the switch of the Market', () => {
   it('is read once a minute for each Market, and not at all for a session it cannot change', async () => {
     mocks.serverGet.mockResolvedValue(hours(false));
     await keysAfter([OTHER]);
-    expect(await keysAfter([VIEW, OTHER], 'pending')).toEqual([OTHER]);
+    expect(await keysAfter([VIEW, OTHER], 'rejected')).toEqual([OTHER]);
+    // A waiting seller's page asks the API itself (ADR-0071 decision 2).
+    expect(await keysAfter([VIEW, OTHER], 'pending')).toEqual([VIEW, OTHER]);
     expect(mocks.serverGet).toHaveBeenCalledTimes(0);
     await keysAfter([VIEW]);
     await keysAfter([VIEW]);
@@ -185,11 +187,28 @@ describe('the page', () => {
     expect((await load([VIEW])).kind).toBe('no-access');
   });
 
+  it('opens for a waiting seller when the API says so, without the status, else goes to the setup', async () => {
+    const keys = [VIEW, MANAGE, 'sellers.store-status.manage'];
+    mocks.serverGet.mockResolvedValue(hours(true));
+    expect(await load(keys, 'pending')).toMatchObject({
+      kind: 'ok',
+      canEdit: true,
+      canClose: false,
+      status: null,
+      beforeApproval: true,
+    });
+    expect(mocks.serverGet.mock.calls).toEqual([['sellers/store-hours']]);
+    mocks.serverGet.mockResolvedValue({ kind: 'forbidden' });
+    await expect(load(keys, 'pending')).rejects.toThrow('REDIRECT:/account-setup');
+    mocks.serverGet.mockClear();
+    await expect(load(keys, 'rejected')).rejects.toThrow('REDIRECT:/account-setup');
+    expect(mocks.serverGet).not.toHaveBeenCalled();
+  });
+
   it('keeps its shell when the hours fail to load, and sends others where they belong', async () => {
     mocks.serverGet.mockResolvedValue({ kind: 'ok', body: {} });
     expect(await load([VIEW])).toMatchObject({ kind: 'unavailable', session: {} });
     mocks.serverGet.mockResolvedValue({ kind: 'signed-out' });
     await expect(load([VIEW])).rejects.toThrow('REDIRECT:/session-ended');
-    await expect(load([VIEW], 'pending')).rejects.toThrow('REDIRECT:');
   });
 });

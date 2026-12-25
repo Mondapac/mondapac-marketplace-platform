@@ -12,14 +12,14 @@ export function UserMenu({
   name,
   email,
   theme,
-  approved,
+  security,
   csrfToken,
 }: {
   readonly name: string;
   readonly email: string;
   readonly theme: ThemeChoice;
-  /** Security (two-step verification) is for an approved seller, as on its page. */
-  readonly approved: boolean;
+  /** Whether Security (two-step verification) is open to the seller, as on its page. */
+  readonly security: boolean;
   readonly csrfToken: string;
 }) {
   const t = useTranslations('account-menu');
@@ -29,7 +29,7 @@ export function UserMenu({
   const links: readonly AccountMenuLink[] = [
     { id: 'profile', label: t('profile'), href: '/account/profile', icon: 'user' },
     { id: 'sessions', label: t('sessions'), href: '/account/sessions', icon: 'monitor' },
-    ...(approved
+    ...(security
       ? [
           {
             id: 'security',

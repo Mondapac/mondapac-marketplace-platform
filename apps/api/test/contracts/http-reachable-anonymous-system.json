@@ -355,6 +355,16 @@
     "reason": "The buyer site asks which languages the Market publishes (GET languages/catalogue) before it picks a catalogue. A guest has no account or session. The answer is language codes only, the default first, then the Published ones; a store that cannot be read answers the default alone; nothing changes and the answer is no-store."
   },
   {
+    "name": "languages.read-panel-languages",
+    "rule": "anonymous",
+    "reason": "The sign-in page of a panel asks which languages that panel offers (ADR-0068 decision 4). A visitor has no session yet. The answer is language codes only, English first, then the ones published on that panel; English alone when the store cannot be read; nothing changes and the answer is no-store."
+  },
+  {
+    "name": "languages.read-panel-sign-in-texts",
+    "rule": "anonymous",
+    "reason": "The texts of a panel's pages before sign-in (ADR-0068 decision 3). A visitor has no session yet. Only Reviewed texts under the closed list of domain/panel-sign-in.ts are answered, in a language published on that panel of the request's Market; every other panel text needs a session of that panel. No Draft, author or approver; the answer carries a version ETag and is revalidated each time (no-cache)."
+  },
+  {
     "name": "languages.read-translation-catalogue",
     "rule": "anonymous",
     "reason": "The Reviewed texts of a Published language, read by the buyer site. A guest has no account or session. Only Reviewed texts of a language that is Published in the request's Market are answered: no Draft, Needs-approval or Changed text, no author or approver; the site renders them escaped, never as HTML, and the answer carries a version ETag and is revalidated each time (no-cache)."

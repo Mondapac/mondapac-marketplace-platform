@@ -20,6 +20,10 @@ import {
   type TranslationStatus,
 } from '../../src/modules/languages/domain/translation';
 import {
+  LANGUAGE_SURFACES,
+  type LanguageSurface,
+} from '../../src/modules/languages/domain/surfaces';
+import {
   TRANSLATION_SORTS,
   TRANSLATION_VIEWS,
   type TranslationGroup,
@@ -127,6 +131,7 @@ export function describeTranslationListAtSize(): void {
         'translation_keys',
         'translation_release',
         'catalogue_versions',
+        'panel_catalogue_versions',
       ]) {
         await owner.query(`DELETE FROM languages.${table} WHERE market_id = $1`, [market.marketId]);
       }
@@ -170,10 +175,12 @@ export function describeTranslationListAtSize(): void {
         selector: TranslationSelector,
         sort: string,
         page: readonly [offset: number, limit: number] = [0, 100],
+        kinds: readonly KeyKind[] = KEY_KINDS,
       ) => {
         const query = {
           language: 'fa',
           viewer: me,
+          kinds,
           selector,
           sort: sort.split(':')[0] as 'area',
           direction: sort.split(':')[1] as 'asc',
@@ -294,6 +301,15 @@ export function describeTranslationListAtSize(): void {
         await same({ ...ALL, placeholders: true, area: 'checkout' }, 'english:asc');
       });
 
+      it("agree on a translator's surfaces: no text outside them is listed or counted", async () => {
+        for (const kinds of [SITE_KINDS, ['admin'], ['seller', 'admin'], []] as const) {
+          for (const view of TRANSLATION_VIEWS) {
+            await same({ ...ALL, view }, 'area:asc', [0, 100], kinds);
+          }
+          await same({ ...ALL, q: 'search', kind: 'admin' }, 'uses:desc', [0, 100], kinds);
+        }
+      });
+
       it('agree on a search: any letter case, and %, _ and \\ as typed', async () => {
         for (const q of [
           'search',
@@ -321,6 +337,7 @@ export function describeTranslationListAtSize(): void {
           store.listGroups(market, {
             language: 'fa',
             viewer: me,
+            kinds: KEY_KINDS,
             selector: { ...ALL, q: 'a\u0000b', area: '\u0000' },
             sort: 'area',
             direction: 'asc',
@@ -349,6 +366,7 @@ export function describeTranslationListAtSize(): void {
           await reference.listGroups(market, {
             language: 'fa',
             viewer: me,
+            kinds: KEY_KINDS,
             selector: ALL,
             sort: 'uses',
             direction: 'desc',
@@ -356,17 +374,20 @@ export function describeTranslationListAtSize(): void {
             limit: 20,
           })
         ).groups.map((group) => group.id);
-        const query = {
-          language: 'fa',
-          viewer: me,
-          ids: [...some, 'no.such-key', 'x'.repeat(5000), '\u0000'],
-        };
-        expect(await read(() => store.groupsByIds(market, query))).toEqual(
-          plain(await reference.groupsByIds(market, query)),
-        );
-        expect(await read(() => store.areas(market, 'fa'))).toEqual(
-          await reference.areas(market, 'fa'),
-        );
+        for (const kinds of [KEY_KINDS, SITE_KINDS, ['seller'], []] as const) {
+          const query = {
+            language: 'fa',
+            viewer: me,
+            kinds,
+            ids: [...some, 'no.such-key', 'x'.repeat(5000), '\u0000'],
+          };
+          expect(await read(() => store.groupsByIds(market, query))).toEqual(
+            plain(await reference.groupsByIds(market, query)),
+          );
+          expect(await read(() => store.areas(market, 'fa', kinds))).toEqual(
+            await reference.areas(market, 'fa', kinds),
+          );
+        }
         for (const kinds of [KEY_KINDS, SITE_KINDS, ['admin'], []] as const) {
           expect(await read(() => store.coverage(market, kinds))).toEqual(
             await reference.coverage(market, kinds),
@@ -378,6 +399,7 @@ export function describeTranslationListAtSize(): void {
         const ALL_KEYS = {
           language: 'fa',
           viewer: me,
+          kinds: KEY_KINDS as readonly KeyKind[],
           statuses: null,
           area: null,
           mine: false,
@@ -393,6 +415,9 @@ export function describeTranslationListAtSize(): void {
           { ...ALL_KEYS, statuses: ['missing' as const, 'draft' as const], offset: 10, limit: 9 },
           { ...ALL_KEYS, area: 'emails', mine: true },
           { ...ALL_KEYS, area: '' },
+          { ...ALL_KEYS, kinds: ['seller' as const] },
+          { ...ALL_KEYS, kinds: SITE_KINDS, statuses: ['reviewed' as const] },
+          { ...ALL_KEYS, kinds: [] },
           { ...ALL_KEYS, search: 'SEARCH' },
           { ...ALL_KEYS, search: '100%' },
           { ...ALL_KEYS, offset: Number.MAX_SAFE_INTEGER },
@@ -404,6 +429,59 @@ export function describeTranslationListAtSize(): void {
         }
       });
 
+      it('agree on what a panel gate counts and on what a panel reads', async () => {
+        for (const kind of KEY_KINDS) {
+          const names = await read(() => store.activeKeyNames(market, kind));
+          expect(names).toEqual(await reference.activeKeyNames(market, kind));
+          for (const keys of [names, names.slice(0, 3), []]) {
+            expect(await read(() => store.approvedCounts(market, keys))).toEqual(
+              await reference.approvedCounts(market, keys),
+            );
+          }
+        }
+        for (const kind of ['admin', 'seller'] as const) {
+          for (const prefixes of [
+            null,
+            [],
+            [`${kind}-panel.h`],
+            ['header.', `${kind}-panel.serviceAreas.T`],
+            // A pattern character is a character.
+            [`${kind}-panel.%`, `${kind}_panel.`],
+          ]) {
+            const texts = await read(() => store.panelTexts(market, 'fa', kind, prefixes));
+            expect(new Map([...texts].sort())).toEqual(
+              new Map([...(await reference.panelTexts(market, 'fa', kind, prefixes))].sort()),
+            );
+            for (const key of texts.keys()) expect(panelOfKey(key)).toBe(kind);
+          }
+        }
+        expect(
+          (await read(() => store.panelTexts(market, 'fa', 'admin', null))).size,
+        ).toBeGreaterThan(5);
+      });
+
+      it('moves the version of the changed surface alone', async () => {
+        const versions = () =>
+          read(async () => {
+            const all: number[] = [];
+            for (const surface of LANGUAGE_SURFACES) {
+              all.push(await store.settleVersion(market, 'ko', surface, clock.now(), 1000));
+            }
+            return all;
+          });
+        const note = (surface: LanguageSurface) =>
+          db.unitOfWork.run<null, never>(market, async () => {
+            await store.noteChange(market, 'ko', surface, clock.now(), 1000);
+            return { ok: true, value: null };
+          });
+        await note('seller-panel');
+        expect(await versions()).toEqual([0, 1, 0]);
+        await note('site');
+        clock.advance(Temporal.Duration.from({ seconds: 5 }));
+        await note('seller-panel');
+        expect(await versions()).toEqual([1, 2, 0]);
+      });
+
       it('never answers a key of the other Market', async () => {
         const elsewhere = marketOf(code === 'AU' ? 'ZZ' : 'AU');
         const result = await db.unitOfWork.run(
@@ -413,6 +491,7 @@ export function describeTranslationListAtSize(): void {
             value: await store.listRows(elsewhere, {
               language: 'fa',
               viewer: me,
+              kinds: KEY_KINDS,
               statuses: null,
               area: null,
               mine: false,

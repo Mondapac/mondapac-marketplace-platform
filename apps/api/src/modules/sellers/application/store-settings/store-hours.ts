@@ -3,6 +3,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import type { StoreHours, StoreHoursLimits } from '../../domain/store-hours';
 import type { SpecialDay, StoreSchedule, WeeklyPeriod } from '../../domain/store-schedule';
 import type { DraftAccessDenied, SellersUnavailable } from '../draft/draft-support';
+import type { DraftingFailure, DraftingStanding } from '../drafting/drafting-eligibility';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { MarketHours, MarketHoursSource } from '../ports/market-hours';
 import {
@@ -35,6 +36,9 @@ export interface StoreHoursView {
 
 export type StoreHoursFailure = DraftAccessDenied | SellersUnavailable;
 
+/** The page and its save are also open to a waiting seller (ADR-0071 decision 2). */
+export type StoreHoursDraftingFailure = StoreHoursFailure | DraftingFailure;
+
 /**
  * The Market's switch (R18) is off, so no page shows store hours. Hours or a status saved now would
  * be forgotten, and stop orders on the day the switch goes on. Only ending a status stays allowed.
@@ -64,6 +68,22 @@ export async function approvedZoneOf(
 ): Promise<string | null> {
   const zones = await revisions.approvedZones(market, [sellerId]);
   return zones.get(sellerId)?.operatingTimezone ?? null;
+}
+
+/**
+ * The zone the seller sets its own hours in: the approved one, or for a waiting seller
+ * (`drafting`, ADR-0071 decision 2) the zone of the file it sent last. Every reader outside the
+ * seller's own page keeps to {@link approvedZoneOf}, so a waiting seller's hours reach nobody.
+ */
+export async function ownZoneOf(
+  revisions: BusinessFileRevisionRepository,
+  market: MarketContext,
+  sellerId: Id<'Seller'>,
+  standing: DraftingStanding,
+): Promise<string | null> {
+  const approved = await approvedZoneOf(revisions, market, sellerId);
+  if (approved !== null || standing === 'approved') return approved;
+  return (await revisions.findLatest(market, sellerId))?.operatingTimezone ?? null;
 }
 
 /** One store's hours as stored. Damaged ones throw: the page fails and never shows a guess. */
