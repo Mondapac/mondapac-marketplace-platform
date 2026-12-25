@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { CallContext } from '@mondapac/shared-kernel';
-import { NOTHING_KNOWN, type ReferralSignals } from '../application/ports/referral-signals';
+import { NOTHING_READ, type ReferralSignals } from '../application/ports/referral-signals';
 import type { ReferralMatches } from '../domain/credit';
 
 const logger = new Logger('ReferralSignals');
@@ -19,7 +19,7 @@ export function logFailedComparison(module: string, code: string, context: CallC
 /**
  * The {@link ReferralSignals} promotions holds: `ordering` imports `promotions`, so promotions
  * cannot import the two facades. `PromotionsOrderEventsModule` binds the reader at start-up; until
- * then, and for any failure, nothing is known.
+ * then, and for any failure, nothing is read.
  */
 export class BoundReferralSignals implements ReferralSignals {
   #reader: ReferralSignals | null = null;
@@ -32,11 +32,11 @@ export class BoundReferralSignals implements ReferralSignals {
     const [context] = args;
     if (this.#reader === null) {
       logFailedComparison('promotions', 'not-bound', context);
-      return NOTHING_KNOWN;
+      return NOTHING_READ;
     }
     return this.#reader.compare(...args).catch(() => {
       logFailedComparison('promotions', 'threw', context);
-      return NOTHING_KNOWN;
+      return NOTHING_READ;
     });
   }
 }

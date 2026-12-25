@@ -12,29 +12,45 @@ import {
   MAX_HEADING,
   MAX_PARAGRAPH,
   MAX_PARAGRAPHS,
+  MAX_PUSH_BODY,
+  MAX_PUSH_TITLE,
   MAX_SUBJECT,
   campaignEmailsPath,
   emailPath,
   emailProblemOf,
   fieldProblemsOf,
+  isPushTexts,
   isStale,
   paragraphsOf,
   type CampaignEmail,
+  type EmailChannel,
   type EmailField,
   type EmailProblem,
   type FieldProblem,
 } from './email-types.ts';
 import type { CampaignLink } from './link-types.ts';
+import { useMessageWords } from './use-message-words.ts';
 
-/** The texts of one language as typed; the lines of `text` are its paragraphs. */
-interface TextForm {
-  readonly subject: string;
-  readonly heading: string;
-  readonly text: string;
-  readonly button: string;
-}
-const EMPTY: TextForm = { subject: '', heading: '', text: '', button: '' };
+type TextFieldName = Exclude<EmailField, 'linkId' | 'groupId'>;
+/** The texts of one language as typed; the lines of `text` are the paragraphs of an email. */
+type TextForm = Readonly<Partial<Record<TextFieldName, string>>>;
+const EMPTY: TextForm = {};
 const isEmpty = (texts: TextForm) => Object.values(texts).every((text: string) => !text.trim());
+
+const formOf = (texts: CampaignEmail['texts'][string]): TextForm => {
+  if (isPushTexts(texts)) return { title: texts.title, body: texts.body };
+  const { subject, heading, paragraphs, button } = texts;
+  return { subject, heading, text: paragraphs.join('\n'), button };
+};
+const textsOf = (channel: EmailChannel, form: TextForm): CampaignEmail['texts'][string] =>
+  channel === 'push'
+    ? { title: form.title ?? '', body: form.body ?? '' }
+    : {
+        subject: form.subject ?? '',
+        heading: form.heading ?? '',
+        paragraphs: paragraphsOf(form.text ?? ''),
+        button: form.button ?? '',
+      };
 
 export const languageName = (tag: string): string => {
   try {
@@ -45,12 +61,14 @@ export const languageName = (tag: string): string => {
 };
 
 /**
- * Writes an email of a campaign, or changes a draft (marketing plan PR 5.3). The first language of
+ * Writes an email or a phone notification of a campaign, or changes a draft (marketing plan PR 5.3
+ * and 5.5). The first language of
  * the Market is required; another one is left out as long as nothing is written in it, and its
  * customers get the first.
  */
 export function EmailFormDialog({
   campaignId,
+  channel,
   email,
   languages,
   links,
@@ -60,6 +78,7 @@ export function EmailFormDialog({
   onDone,
 }: {
   readonly campaignId: string;
+  readonly channel: EmailChannel;
   readonly email: CampaignEmail | null;
   readonly languages: readonly string[];
   readonly links: readonly CampaignLink[];
@@ -69,7 +88,7 @@ export function EmailFormDialog({
   readonly onClose: (stale: boolean) => void;
   readonly onDone: () => void;
 }) {
-  const t = useTranslations('campaigns.emails');
+  const t = useMessageWords(channel);
   const td = useTranslations('campaigns.dialog');
   const first = languages[0] ?? 'en';
   const [initial] = useState(() => ({
@@ -77,12 +96,10 @@ export function EmailFormDialog({
     linkId: email?.linkId ?? links.find((link) => link.active)?.id ?? '',
     groupId: email?.groupId ?? '',
     texts: Object.fromEntries(
-      Object.entries(email?.texts ?? {}).map(([language, { paragraphs, ...rest }]) => [
-        language,
-        { ...rest, text: paragraphs.join('\n') },
-      ]),
+      Object.entries(email?.texts ?? {}).map(([language, texts]) => [language, formOf(texts)]),
     ),
   }));
+  const saved: TextForm | undefined = initial.texts[first];
   const [form, setForm] = useState(initial);
   const [language, setLanguage] = useState(first);
   const [refused, setRefused] = useState<readonly FieldProblem[]>([]);
@@ -93,7 +110,7 @@ export function EmailFormDialog({
   const [attempts, setAttempts] = useState(0);
   const id = useId();
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
-  const leave = useEditorLeave(dirty, email?.texts[first]?.subject ?? t('new'));
+  const leave = useEditorLeave(dirty, (saved?.title ?? saved?.subject) || t('new'));
   const stale = isStale(problem);
   const texts = form.texts[language] ?? EMPTY;
 
@@ -122,11 +139,11 @@ export function EmailFormDialog({
       ? words
       : t('error.paragraph', { number: found.paragraph, problem: words });
   };
-  const text = (field: 'subject' | 'heading' | 'text' | 'button') => ({
+  const text = (field: TextFieldName) => ({
     dir: 'auto',
     lang: language,
     autoComplete: 'off',
-    value: texts[field],
+    value: texts[field] ?? '',
     error: errorOf(field),
     onChange: (event: { target: { value: string } }) => {
       const { value } = event.target;
@@ -148,14 +165,13 @@ export function EmailFormDialog({
     setProblem(null);
     const written = languages.filter((one) => one === first || !isEmpty(form.texts[one] ?? EMPTY));
     const request = {
+      // Left out for an email, so that an API of the release before still takes it.
+      ...(channel === 'push' ? { channel } : {}),
       kind: form.kind,
       linkId: form.linkId,
       groupId: form.groupId === '' ? null : form.groupId,
       texts: Object.fromEntries(
-        written.map((one) => {
-          const { text: lines, ...rest } = form.texts[one] ?? EMPTY;
-          return [one, { ...rest, paragraphs: paragraphsOf(lines) }];
-        }),
+        written.map((one) => [one, textsOf(channel, form.texts[one] ?? EMPTY)]),
       ),
     };
     const result = await (email === null
@@ -259,29 +275,48 @@ export function EmailFormDialog({
               onChange={({ target }) => setLanguage(target.value)}
             />
           ) : null}
-          <TextField
-            label={t('subject.label')}
-            help={t('subject.help')}
-            maxLength={MAX_SUBJECT}
-            {...text('subject')}
-          />
-          <TextField
-            label={t('heading.label')}
-            help={t('heading.help')}
-            maxLength={MAX_HEADING}
-            {...text('heading')}
-          />
-          <TextAreaField
-            label={t('text.label')}
-            help={t('text.help', { lines: MAX_PARAGRAPHS, max: MAX_PARAGRAPH })}
-            {...text('text')}
-          />
-          <TextField
-            label={t('button.label')}
-            help={t('button.help')}
-            maxLength={MAX_BUTTON}
-            {...text('button')}
-          />
+          {channel === 'push' ? (
+            <>
+              <TextField
+                label={t('title-field.label')}
+                help={t('title-field.help')}
+                maxLength={MAX_PUSH_TITLE}
+                {...text('title')}
+              />
+              <TextField
+                label={t('body-field.label')}
+                help={t('body-field.help', { max: MAX_PUSH_BODY })}
+                maxLength={MAX_PUSH_BODY}
+                {...text('body')}
+              />
+            </>
+          ) : (
+            <>
+              <TextField
+                label={t('subject.label')}
+                help={t('subject.help')}
+                maxLength={MAX_SUBJECT}
+                {...text('subject')}
+              />
+              <TextField
+                label={t('heading.label')}
+                help={t('heading.help')}
+                maxLength={MAX_HEADING}
+                {...text('heading')}
+              />
+              <TextAreaField
+                label={t('text.label')}
+                help={t('text.help', { lines: MAX_PARAGRAPHS, max: MAX_PARAGRAPH })}
+                {...text('text')}
+              />
+              <TextField
+                label={t('button.label')}
+                help={t('button.help')}
+                maxLength={MAX_BUTTON}
+                {...text('button')}
+              />
+            </>
+          )}
           <Select
             label={t('link.label')}
             help={t('link.help')}
@@ -308,4 +343,6 @@ const MAX_OF: Readonly<Partial<Record<EmailField, number>>> = {
   heading: MAX_HEADING,
   text: MAX_PARAGRAPH,
   button: MAX_BUTTON,
+  title: MAX_PUSH_TITLE,
+  body: MAX_PUSH_BODY,
 };

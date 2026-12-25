@@ -75,8 +75,14 @@ const SITE = {
   },
 };
 const MAIL = new Map([['notifications.order.subject', 'Your order']]);
+// The gate is about the site: no count, sign-off or answer below may move because these exist.
+const PANELS = {
+  admin: { nav: { home: 'Home' }, legal: { terms: 'Terms' } },
+  seller: { nav: { home: 'Home' } },
+};
+
 const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
-  buildManifest({ site, identityMail: {}, notifications: MAIL, release });
+  buildManifest({ site, identityMail: {}, notifications: MAIL, panels: PANELS, release });
 
 const fullLists = (): FixedListCount[] =>
   FIXED_LISTS.map((list) => ({ list, total: 3, translated: 3 }));

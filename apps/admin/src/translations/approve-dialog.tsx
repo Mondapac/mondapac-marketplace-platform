@@ -4,16 +4,17 @@ import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import type { RowStore } from './row-store.ts';
-import type { TranslationRow } from './types.ts';
+import { isPanelKind, type TranslationRow } from './types.ts';
 import { approveRow } from './writes.ts';
 
 /**
- * A second person approves sensitive texts (a claim word, a legal page): one confirmation for the
+ * A second person approves sensitive texts (a claim word, a legal page, a sensitive panel text): one confirmation for the
  * chosen rows. Each row is written in turn; a row the API refuses (it is the approver's own text,
  * or it changed meanwhile) is counted and left as it was.
  */
 export function ApproveDialog({
   rows,
+  leftOut,
   language,
   languageName,
   store,
@@ -22,6 +23,8 @@ export function ApproveDialog({
   onFinished,
 }: {
   readonly rows: readonly TranslationRow[];
+  /** Chosen rows with a new claim word, which only their own Actions menu approves. */
+  readonly leftOut: number;
   readonly language: string;
   readonly languageName: string;
   readonly store: RowStore;
@@ -34,6 +37,8 @@ export function ApproveDialog({
   const [refused, setRefused] = useState<number | null>(null);
   const inFlight = useRef(false);
   const cancel = useRef<HTMLButtonElement | null>(null);
+  const panels = rows.filter((row) => isPanelKind(row.kind)).length;
+  const buyers = rows.length - panels;
 
   async function run() {
     if (inFlight.current) return;
@@ -77,10 +82,18 @@ export function ApproveDialog({
       }
     >
       {rows.length === 0 ? (
-        <p>{t('none')}</p>
+        leftOut > 0 ? null : (
+          <p>{t('none')}</p>
+        )
       ) : (
         <>
-          <p>{t('body', { count: rows.length, language: languageName })}</p>
+          {buyers > 0 ? <p>{t('body', { count: buyers, language: languageName })}</p> : null}
+          {panels > 0 ? <p>{t('body-panel', { count: panels, language: languageName })}</p> : null}
+          {rows.some((row) => (store.get(row.id) ?? row).newClaim) ? (
+            <div className="mt-3">
+              <Banner tone="attention">{t('new-claim')}</Banner>
+            </div>
+          ) : null}
           <ul className="mt-3 flex max-h-64 list-disc flex-col gap-1 overflow-auto ps-5">
             {rows.map((row) => (
               <li key={row.id} className="wrap-anywhere">
@@ -92,6 +105,11 @@ export function ApproveDialog({
           </ul>
         </>
       )}
+      {leftOut > 0 ? (
+        <div className="mt-3">
+          <Banner tone="attention">{t('left-out', { count: leftOut })}</Banner>
+        </div>
+      ) : null}
       {refused === null ? null : (
         <div className="mt-3">
           <Banner tone="attention">{t('refused', { count: refused })}</Banner>

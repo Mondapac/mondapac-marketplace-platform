@@ -9,6 +9,7 @@ import { buildManifest, type Manifest } from '@mondapac/translation-kit';
 import ExcelJS from 'exceljs';
 import { Client } from 'pg';
 import { InMemoryMarketLanguages } from '../../src/modules/languages/application/testing/in-memory-market-languages';
+import { SITE_KINDS } from '../../src/modules/languages/domain/translation';
 import { PrismaTranslationRepository } from '../../src/modules/languages/infrastructure/prisma-translation.repository';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import type { TranslationsDependencies } from '../../src/modules/languages/application/translations-dependencies';
@@ -47,8 +48,12 @@ const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TE
 // Releases far above any a build writes (the commit time in seconds), so a worker job that ran
 // elsewhere in the run can never make this spec's releases look old.
 const BASE = 9_000_000_000;
+const PANELS = {
+  admin: { nav: { home: 'Home' }, tax: { save: 'Save rate' } },
+  seller: { help: { steps: ['Open', 'Close'] } },
+};
 const manifestOf = (release: number, site: Record<string, unknown>): Manifest =>
-  buildManifest({ site, identityMail: {}, notifications: new Map(), release });
+  buildManifest({ site, identityMail: {}, notifications: new Map(), panels: PANELS, release });
 const SITE = {
   header: { cart: '{count, plural, one {# item} other {# items}}', search: 'Search' },
   assistant: { 'quick-halal': 'Show halal meat' },
@@ -128,14 +133,14 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
   it('syncs keys once per release, for this Market only', async () => {
     expect(await sync(market)).toMatchObject({
       ok: true,
-      value: { outcome: 'synced', inserted: 3 },
+      value: { outcome: 'synced', inserted: 7 },
     });
     expect(await sync(market)).toMatchObject({ ok: true, value: { outcome: 'up-to-date' } });
     const keys = await sql.query(
       `SELECT count(*)::int AS n FROM languages.translation_keys WHERE market_id = $1`,
       [market.marketId],
     );
-    expect(keys.rows[0]).toEqual({ n: 3 });
+    expect(keys.rows[0]).toEqual({ n: 7 });
     const release = await sql.query(
       `SELECT release FROM languages.translation_release WHERE market_id = $1`,
       [market.marketId],
@@ -256,6 +261,81 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     ).rejects.toMatchObject({ code: DENIED });
   });
 
+  it('keeps panel texts private: never in the catalogue, the preview, the gate or the file', async () => {
+    const PANEL_KEYS = [
+      'admin-panel.nav.home',
+      'admin-panel.tax.save',
+      'seller-panel.help.steps.0',
+      'seller-panel.help.steps.1',
+    ];
+    const stored = await sql.query(
+      `SELECT key, kind, area FROM languages.translation_keys
+        WHERE market_id = $1 AND kind IN ('admin', 'seller') ORDER BY key`,
+      [market.marketId],
+    );
+    expect(stored.rows).toEqual([
+      { key: 'admin-panel.nav.home', kind: 'admin', area: 'nav' },
+      { key: 'admin-panel.tax.save', kind: 'admin', area: 'tax' },
+      { key: 'seller-panel.help.steps.0', kind: 'seller', area: 'help' },
+      { key: 'seller-panel.help.steps.1', kind: 'seller', area: 'help' },
+    ]);
+    for (const key of PANEL_KEYS) {
+      expect(
+        await save({ language: 'fa', key, text: 'متن پنل', expectedVersion: 0 }),
+      ).toMatchObject({ ok: true });
+    }
+    // Money waits for a second person; the rest is live after one.
+    expect(
+      await new ApproveTranslation(gate, deps).execute(as(market, checker), {
+        language: 'fa',
+        key: 'admin-panel.tax.save',
+        expectedVersion: 1,
+      }),
+    ).toMatchObject({ ok: true, value: { row: { status: 'reviewed', sensitive: true } } });
+    const read = await db.unitOfWork.run<readonly (readonly string[])[], never>(
+      market,
+      async () => ({
+        ok: true,
+        value: [
+          [...(await deps.translations.reviewedTexts(market, 'fa')).keys()],
+          [...(await deps.translations.previewTexts(market, 'fa')).keys()],
+          (await deps.translations.keys(market, SITE_KINDS)).map((row) => row.key),
+          (await deps.translations.ofLanguage(market, 'fa', SITE_KINDS)).map((row) => row.key),
+        ],
+      }),
+      { readOnly: true },
+    );
+    if (!read.ok) throw new Error('read');
+    for (const keys of read.value) {
+      expect(keys).toContain('header.search');
+      expect(keys.filter((key) => PANEL_KEYS.includes(key))).toEqual([]);
+    }
+    const body = await new ReadTranslationCatalogue(gate, deps).execute(
+      testCallContext(market, 'anonymous'),
+      { language: 'fa' },
+    );
+    expect(JSON.stringify(body)).not.toContain('متن پنل');
+  });
+
+  it('refuses a panel text under a public kind, and a public text under a panel kind (CHECK)', async () => {
+    for (const [key, kind] of [
+      ['admin-panel.nav.other', 'site'],
+      ['seller-panel.nav.other', 'admin'],
+      ['nav.other', 'seller'],
+      ['nav.other', 'sms'],
+    ]) {
+      await expect(
+        sql.query(
+          `INSERT INTO languages.translation_keys
+             (market_id, tenant_id, key, kind, english, fingerprint, state, first_release,
+              last_release, updated_at)
+           VALUES ($1, $2, $3, $4, 'Other', '0123456789ab', 'active', 1, 1, now())`,
+          [market.marketId, market.tenantId, key, kind],
+        ),
+      ).rejects.toMatchObject({ code: CHECK });
+    }
+  });
+
   it('reads the Reviewed texts of several showcases in one read, and only theirs', async () => {
     const system = testCallContext(market, 'system');
     const A = 'showcase.01990000-0000-7000-8000-00000000aaaa.';
@@ -348,9 +428,13 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       status: ['reviewed'],
     });
     expect(listed.ok && listed.value.rows.map((r) => r.key)).toEqual([
+      'admin-panel.nav.home',
+      'admin-panel.tax.save',
       'assistant.quick-halal',
       'header.cart',
       'header.search',
+      'seller-panel.help.steps.0',
+      'seller-panel.help.steps.1',
     ]);
   });
 

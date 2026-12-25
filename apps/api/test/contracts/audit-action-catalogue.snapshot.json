@@ -5153,7 +5153,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable), max 7)",
+      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared), max 11)",
       "orderId": "id",
       "reason": "enumOf(same-household|same-payment|not-genuine|order-returned|other-source|cap-reached)"
     }
@@ -5165,7 +5165,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable), max 7)",
+      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared), max 11)",
       "orderId": "id"
     }
   },
@@ -5176,7 +5176,7 @@
     "actors": ["system"],
     "before": null,
     "after": {
-      "findings": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|same-card|other-source|order-returned|order-on-hold|order-disputed|cap-reached|not-payable), max 14)",
+      "findings": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared|same-card|other-source|order-returned|order-on-hold|order-disputed|cap-reached|not-payable), max 18)",
       "requestedBy": "id"
     }
   },
@@ -5187,7 +5187,7 @@
     "actors": ["system"],
     "before": null,
     "after": {
-      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable), max 7)",
+      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared), max 11)",
       "orderId": "id",
       "requestedBy": "id",
       "total": "optional(money)"
@@ -6255,7 +6255,7 @@
       "version": "integer"
     },
     "after": {
-      "changed": "listOf(enumOf(colours|shape|fonts), max 3)",
+      "changed": "listOf(enumOf(colours|shape|fonts|header), max 4)",
       "version": "integer"
     }
   },
@@ -6343,7 +6343,7 @@
       "includeSubcategories": "boolean",
       "menuId": "optional(id)",
       "pageId": "optional(id)",
-      "pageKey": "optional(enumOf(home|offers|sellers|brands|blog|become-seller|cookie-settings|browse|express|certified|best-sellers|new|gift-cards|recipes|delivery-area|search|cart|account|help|help-delivery|help-returns|help-contact|help-certificates|about|terms|privacy|seller-guidelines|seller-terms|review-policy|club|sell-plans|all-products|all-sellers|all-brands|all-landing-pages|all-help-pages))",
+      "pageKey": "optional(enumOf(home|offers|sellers|brands|blog|become-seller|cookie-settings|browse|express|certified|best-sellers|new|gift-cards|recipes|delivery-area|search|cart|account|help|help-delivery|help-returns|help-contact|help-certificates|about|terms|privacy|cookies|seller-guidelines|seller-terms|review-policy|club|sell-plans|all-products|all-sellers|all-brands|all-landing-pages|all-help-pages))",
       "pageKind": "enumOf(site-page|info-page|landing-page|category|seller|brand|group)",
       "shows": "enumOf(default|menu|none)",
       "version": "integer"

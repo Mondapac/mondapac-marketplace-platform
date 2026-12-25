@@ -96,6 +96,18 @@ export class PrismaMembersRepository implements MembersRepository {
     }));
   }
 
+  async sourcesBegunBy(market: MarketContext, key: MemberKey, at: Temporal.Instant) {
+    const rows = await this.prisma.tx(market).membershipsMemberSource.findMany({
+      where: {
+        marketId: market.marketId,
+        memberId: key.memberId,
+        programId: key.programId,
+        startsAt: { lte: toDate(at) },
+      },
+    });
+    return rows.map((row) => ({ ...sourceOf(row), endedAt: instantOrNull(row.endedAt) }));
+  }
+
   async sourcesById(market: MarketContext, ids: readonly Id<'MembershipSource'>[]) {
     if (ids.length === 0) return [];
     const rows = await this.prisma.tx(market).membershipsMemberSource.findMany({

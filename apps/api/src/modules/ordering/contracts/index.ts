@@ -119,6 +119,17 @@ export {
   type OrderingCourierInvoiceFacade,
 } from './ordering-courier-invoice.facade';
 export {
+  MAX_PURCHASE_IDS,
+  ORDERING_PURCHASES_FACADE,
+  type OrderingPurchasesFacade,
+  type Purchase,
+  type PurchaseFailure,
+  type PurchaseIds,
+  type PurchaseIdsFailure,
+  type PurchaseIdsRequest,
+  type PurchasePart,
+} from './ordering-purchases.facade';
+export {
   MAX_DELIVERIES_OVER_CAP,
   MAX_DELIVERY_MATCHES,
   MAX_REPORT_CHANGES,

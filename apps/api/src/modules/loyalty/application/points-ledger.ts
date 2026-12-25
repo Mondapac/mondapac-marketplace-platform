@@ -1,0 +1,151 @@
+import { ok } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { closeAccount, giveOrderPoints, settleOrderPoints, type PartFacts } from '../domain/ledger';
+import type { GivenAt, OrderPoints } from '../domain/order-points';
+import type { LoyaltyDependencies } from './loyalty-dependencies';
+import type { NothingReason } from './ports/points.repository';
+
+// The writes of the points ledger, each in one unit that locks the buyer's account first. Every one
+// is safe to repeat.
+
+async function unit<T>(
+  deps: LoyaltyDependencies,
+  market: MarketContext,
+  work: (now: Temporal.Instant) => Promise<T>,
+): Promise<T> {
+  const result: Result<T, never> = await deps.unitOfWork.run<T, never>(market, async () =>
+    ok(await work(deps.clock.now())),
+  );
+  if (!result.ok) throw new Error('unreachable: the unit has no failure');
+  return result.value;
+}
+
+/** What a paid order gives, already worked out. */
+export interface OrderGift extends GivenAt {
+  readonly orderId: Id<'Order'>;
+  readonly accountId: Id<'Account'>;
+  readonly currency: string;
+  readonly placedAt: Temporal.Instant;
+  readonly parts: readonly {
+    readonly sellerOrderId: Id<'SellerOrder'>;
+    readonly goods: bigint;
+    readonly points: bigint;
+  }[];
+}
+
+export type GiveOutcome = 'given' | 'nothing' | 'decided-before';
+
+async function nothingFor(
+  deps: LoyaltyDependencies,
+  market: MarketContext,
+  orderId: Id<'Order'>,
+  reason: NothingReason,
+  now: Temporal.Instant,
+): Promise<GiveOutcome> {
+  const first = await deps.points.decide(market, orderId, { outcome: 'NOTHING', reason }, now);
+  return first ? 'nothing' : 'decided-before';
+}
+
+/** Remembers that an order gives no points, so nothing makes up for it later. */
+export function decideNothing(
+  deps: LoyaltyDependencies,
+  market: MarketContext,
+  orderId: Id<'Order'>,
+  reason: NothingReason,
+): Promise<GiveOutcome> {
+  return unit(deps, market, (now) => nothingFor(deps, market, orderId, reason, now));
+}
+
+/** Puts the points of an order in as pending: all of its parts, or none. */
+export function giveForOrder(
+  deps: LoyaltyDependencies,
+  market: MarketContext,
+  gift: OrderGift,
+): Promise<GiveOutcome> {
+  return unit(deps, market, async (now) => {
+    const { orderId, accountId, currency, placedAt, programVersion, plan, rate } = gift;
+    const parts = gift.parts
+      .filter((part) => part.points > 0n)
+      .map(({ sellerOrderId, goods, points }): OrderPoints => ({
+        sellerOrderId,
+        orderId,
+        accountId,
+        currency,
+        goods,
+        given: points,
+        reversed: 0n,
+        programVersion,
+        plan,
+        rate,
+        state: 'WAITING',
+        // At once: a refund may have come in while the order was being read.
+        checkAt: now,
+        placedAt,
+        settledAt: null,
+      }));
+    if (parts.length === 0) return nothingFor(deps, market, orderId, 'BELOW_ONE_POINT', now);
+    // The account before the decision: only it tells whether the buyer was erased meanwhile.
+    const account = await deps.points.lockAccount(market, accountId, { at: now });
+    if (account === null) throw new Error('unreachable: the account was just made');
+    if (account.closedAt !== null) {
+      return nothingFor(deps, market, orderId, 'ACCOUNT_GONE', now);
+    }
+    if (!(await deps.points.decide(market, orderId, { outcome: 'EARNED' }, now))) {
+      return 'decided-before';
+    }
+    const given = giveOrderPoints(account, parts);
+    await deps.points.addParts(market, parts);
+    await deps.points.saveMovement(market, given.account, given.entries, now);
+    return 'given';
+  });
+}
+
+export type SettleOutcome = 'unknown-part' | 'account-closed' | 'waiting' | 'final' | 'ended';
+
+/** Brings one part's points in line with its refunds, its dispute and its refund window. */
+export function settlePart(
+  deps: LoyaltyDependencies,
+  market: MarketContext,
+  sellerOrderId: Id<'SellerOrder'>,
+  facts: PartFacts,
+): Promise<SettleOutcome> {
+  return unit(deps, market, async (now) => {
+    // Read once without the lock, to know whose account to lock; then again under it.
+    const seen = await deps.points.findPart(market, sellerOrderId);
+    if (seen === null) return 'unknown-part';
+    const account = await deps.points.lockAccount(market, seen.accountId, null);
+    const part = await deps.points.findPart(market, sellerOrderId);
+    if (account === null || part === null) throw new Error('loyalty: a part without an account');
+    if (account.closedAt !== null) return 'account-closed';
+    const settled = settleOrderPoints(account, part, facts, now);
+    if (settled.entries.length > 0) {
+      await deps.points.saveMovement(market, settled.account, settled.entries, now);
+    }
+    if (settled.part !== part) await deps.points.savePart(market, settled.part);
+    return settled.part.state === 'WAITING'
+      ? 'waiting'
+      : settled.part.state === 'FINAL'
+        ? 'final'
+        : 'ended';
+  });
+}
+
+/**
+ * The buyer was erased: what is left of the points ends and the account closes, also when there was
+ * none, so that an order event that comes late writes nothing. The rows stay, with ids only.
+ */
+export function forgetBuyer(
+  deps: LoyaltyDependencies,
+  market: MarketContext,
+  accountId: Id<'Account'>,
+): Promise<{ readonly closed: boolean }> {
+  return unit(deps, market, async (now) => {
+    const account = await deps.points.lockAccount(market, accountId, { at: now });
+    if (account === null) throw new Error('unreachable: the account was just made');
+    if (account.closedAt !== null) return { closed: false };
+    const { account: closed, entries } = closeAccount(account, now);
+    await deps.points.endWaitingParts(market, accountId, now);
+    await deps.points.saveMovement(market, closed, entries, now);
+    return { closed: true };
+  });
+}

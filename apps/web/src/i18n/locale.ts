@@ -1,8 +1,8 @@
 // Which language a request is served in (ADR-0002; buyer i18n base). The site is English for
-// everyone until a Market publishes another language; a language is chosen only in the signed-in
-// buyer's profile. No URL prefix, no switcher, no Accept-Language: guests and crawlers get English.
-// ADR-0068 decision 8 amends this for guests: a picker in the store header, off by default, comes in
-// its own change. Until then guests get English; crawlers and addresses stay as they are after it.
+// everyone until a Market publishes another language; a language is chosen in the signed-in
+// buyer's profile or, for a guest, in the store header's picker (ADR-0068 decision 8, off by default;
+// ./language-choice.ts). No URL prefix, no redirect and no Accept-Language: a crawler, a shared link
+// and a guest who picked nothing get English.
 
 import { registryDirection } from './supported-languages.ts';
 

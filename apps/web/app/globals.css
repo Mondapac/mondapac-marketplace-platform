@@ -4648,6 +4648,10 @@ html[data-tile-bg] .tile .photo {
   gap: 16px;
   max-width: 720px;
 }
+.state.cookies > p a {
+  color: var(--sf-teal);
+  text-decoration: underline;
+}
 .cookie-group {
   display: grid;
   gap: 12px;

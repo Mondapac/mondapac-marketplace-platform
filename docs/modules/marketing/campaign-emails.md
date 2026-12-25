@@ -116,6 +116,13 @@ text as a paragraph and leaves out a language nothing is written in. While a job
 card reads again every 20 seconds. The second person reads the whole email in the dialog that approves
 it. Shots: `apps/admin/test/campaigns-shots` (views `email-*`).
 
+Phone notifications share the card, the table and the dialogs. While `pushMode` is `off` the card is
+about emails only; otherwise it is called **Emails and phone notifications**, has a second button
+**Write notification…**, and each channel says its own mode. A notification has a title (at most 50
+characters) and one line of text; its words are under `campaigns.emails.push` in the messages and
+replace the email ones (`use-message-words.ts`). The panel reads `pushMode` and `channel`, so the API
+goes out before the panel. Shots: views `push*`.
+
 ## The border with notifications
 
 `notifications` imports marketing (campaign facts), so marketing cannot import it. marketing publishes

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-larger-volumes",
+  "area": "users",
+  "title": "Points sweep for larger volumes",
+  "desc": "Make the points jobs ready for many orders: the sweep goes on by time where the last run ended instead of from the start, a signal when over 1000 dispute decisions fall in its window, an index on the decision time, releaseOf reads the decisions of one seller order only, a part that keeps failing moves its next look forward, and buyerPlanAt with several buyer programs.",
+  "src": "marketing PR 6.1 (code reviews)",
+  "date": "2026-12-25",
+  "trig": "when a sweep run logs unfinished, or above 20,000 paid orders in 14 days",
+  "prio": "متوسط",
+  "status": "موکول"
+}
