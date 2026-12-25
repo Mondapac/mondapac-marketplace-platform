@@ -2,10 +2,10 @@
   "id": "FE-20261205-language-guest-choice",
   "area": "content",
   "title": "Language choice for guests (footer switcher or /fa /ar URLs)",
-  "desc": "Guests and Google stay English (owner decision N1, confirmed 5 Dec Q1). Options were a cookie footer switcher or URL prefixes with hreflang.",
+  "desc": "Guests and Google stay English (owner decision N1, confirmed 5 Dec Q1). ADR-0068 decision 8 (owner, 25 Dec 2026) adds a picker in the store header behind a switch that is off; it is built in translation plan 3.2. Language in the URL with hreflang stays out.",
   "src": "Language module design 5 Dec 2026 (design/content/language-module)",
   "date": "2026-12-05",
-  "trig": "if the owner asks for guest language choice or Persian/Arabic SEO",
+  "trig": "translation plan 3.2 (picker); language in the URL only if the owner asks for Persian/Arabic SEO",
   "prio": "پایین",
   "status": "موکول"
 }

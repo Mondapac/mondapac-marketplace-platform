@@ -200,6 +200,7 @@
     "back": {
       "account": "Account",
       "settings": "Settings",
+      "rewards": "Rewards",
       "aria": "Back to {to}"
     },
     "titles": {
@@ -217,6 +218,7 @@
       "food": "Food preferences",
       "club": "Mondapac Club",
       "rewards": "Rewards",
+      "rewards-history": "Savings and activity",
       "invite": "Invite friends"
     },
     "auth": {
@@ -946,6 +948,42 @@
       "added-unread": "The code is in your coupons. We can’t show it right now. Open this page again in a moment.",
       "loading-coupons": "Loading your coupons…"
     },
+    "history": {
+      "loading": "Loading…",
+      "retry": "Try again",
+      "saved": "You saved {amount} this year",
+      "savings-title": "Your savings",
+      "savings-failed": "We can’t show your savings right now.",
+      "savings": "Your savings in {year}",
+      "savings-none": "No savings yet this year. Discounts on your orders show here.",
+      "savings-note": "Refunded items are not counted. Store credit from a refund is your own money, so it is not a saving.",
+      "discounts": "Discounts on items",
+      "delivery": "Discounts on delivery",
+      "credit": "Free store credit you used",
+      "latest": "Latest activity",
+      "see-all": "See all",
+      "see-all-named": "See all activity",
+      "activity": "Activity",
+      "failed": "We can’t show your activity right now.",
+      "more": "Show more",
+      "more-failed": "We could not load more. Try again.",
+      "none": "No activity yet",
+      "none-body": "Coupons you use and store credit you get or spend show here.",
+      "order": "View order",
+      "order-named": "View order, {what}, {day}",
+      "from-credit": "See your activity",
+      "kinds": {
+        "coupon-used": "Coupon used",
+        "credit-added": "Store credit added",
+        "credit-from-cashback": "Cashback",
+        "credit-from-invite": "Reward for an invite",
+        "credit-from-refund": "Refund to store credit",
+        "credit-used": "Store credit used",
+        "credit-returned": "Store credit returned from an order",
+        "credit-expired": "Store credit expired",
+        "credit-taken-back": "Cashback taken back after a refund"
+      }
+    },
     "invite": {
       "loading": "Loading your invites…",
       "failed": "We can’t show your invites right now.",
@@ -982,7 +1020,7 @@
       "rule-from": "They place a first order with {amount} or more of products from one store.",
       "rule-any": "They place a first order.",
       "rule-max": "{count, plural, one {You can be rewarded for # friend.} other {You can be rewarded for up to # friends.}}",
-      "rule-check": "We check every invite before a reward, so it can take a few days.",
+      "rule-check": "The reward comes once your friend’s order can no longer be returned. We check every invite first, so it can take a few days more.",
       "enter-title": "Did a friend invite you?",
       "enter": "Your friend’s code",
       "refused": {
@@ -994,7 +1032,7 @@
         "waiting-title": "You joined with a friend’s invite",
         "by": "It must be delivered by {day}.",
         "reward": "Your reward:",
-        "check": "If your order was delivered already, there is nothing to do. We check every invite before a reward, so it can take a few days.",
+        "check": "If your order was delivered already, there is nothing to do. Your reward comes once the order can no longer be returned. We check every invite first, so it can take a few days more.",
         "shop": "Start shopping",
         "rewarded-title": "Your friend’s invite is complete",
         "reward-given": "You got:",
@@ -2844,6 +2882,7 @@
       "account-stores": "The stores you follow on {store}.",
       "account-club": "Your level in the club of {store}: what it gives you and how to reach the next one.",
       "account-rewards": "Your rewards on {store}: coupons, store credit and club benefits.",
+      "account-rewards-history": "What you saved on {store} this year, and the coupons and store credit you got and used.",
       "account-invite": "Your invite link for friends on {store}, and how your invites stand."
     }
   },
@@ -2922,7 +2961,7 @@
       "step-account": "Create your account and choose to use the invite.",
       "within": "{days, plural, one {It must be delivered within # day of using the invite.} other {It must be delivered within # days of using the invite.}}",
       "step-reward": "Your reward after that:",
-      "new-only": "The invite is for people who are new here. We check every invite before a reward, so it can take a few days.",
+      "new-only": "The invite is for people who are new here. The reward comes once your order can no longer be returned. We check every invite first, so it can take a few days more.",
       "sign-up-line": "You have a friend’s invite. You can use it when your account is ready.",
       "panel": "Your friend’s invite",
       "prompt": "A friend invited you. Use the invite to get a reward after your first order is delivered.",
@@ -2935,7 +2974,12 @@
       "not-found": "This invite link is no longer valid.",
       "throttled": "Too many tries. Wait a moment and try again.",
       "failed": "We could not use the invite just now. Try again.",
-      "signed-out": "Sign in again to use the invite."
+      "signed-out": "Sign in again to use the invite.",
+      "unread-title": "We can’t open your friend’s invite just now",
+      "unread": "Something went wrong on our side. Try the link again in a moment.",
+      "unread-again": "Try again",
+      "unread-trying": "One moment…",
+      "unread-still": "It still does not open. Wait a little, then try again."
     }
   },
   "popup-preview": {

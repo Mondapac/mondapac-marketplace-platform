@@ -35,7 +35,7 @@
     "verify:static": "pnpm verify:static:no-lint && pnpm lint",
     "verify:static:no-lint": "pnpm db:generate && pnpm typecheck && pnpm boundaries && pnpm docs:register:check && pnpm db:check-reversible",
     "docs:register:check": "node scripts/check-future-enhancements.mjs",
-    "boundaries": "pnpm --filter @mondapac/api boundaries && node scripts/check-prisma-boundaries.mjs && node scripts/check-panel-boundaries.mjs && node scripts/check-boolean-controls.mjs && node scripts/check-delete-confirmation.mjs"
+    "boundaries": "pnpm --filter @mondapac/api boundaries && node scripts/check-prisma-boundaries.mjs && node scripts/check-panel-boundaries.mjs && node scripts/check-boolean-controls.mjs && node scripts/check-delete-confirmation.mjs && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-language-registry.mjs --check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

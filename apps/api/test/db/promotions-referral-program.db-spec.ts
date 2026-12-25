@@ -670,6 +670,7 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
     expect(await counts()).toEqual({
       all: 4,
       waiting: 1,
+      'return-period': 0,
       review: 1,
       rewarded: 1,
       refused: 1,

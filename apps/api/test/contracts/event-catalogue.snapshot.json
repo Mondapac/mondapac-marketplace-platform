@@ -1092,28 +1092,28 @@
     "type": "languages.language-added.v1",
     "aggregateType": "market-language",
     "fields": {
-      "language": "enumOf(en|fa|ar)"
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
     }
   },
   {
     "type": "languages.language-published.v1",
     "aggregateType": "market-language",
     "fields": {
-      "language": "enumOf(en|fa|ar)"
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
     }
   },
   {
     "type": "languages.language-removed.v1",
     "aggregateType": "market-language",
     "fields": {
-      "language": "enumOf(en|fa|ar)"
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
     }
   },
   {
     "type": "languages.language-turned-off.v1",
     "aggregateType": "market-language",
     "fields": {
-      "language": "enumOf(en|fa|ar)"
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
     }
   },
   {
@@ -1129,7 +1129,7 @@
     "aggregateType": "marketing-consent-change",
     "fields": {
       "accountId": "id",
-      "channel": "enumOf(email)"
+      "channel": "enumOf(email|push)"
     }
   },
   {

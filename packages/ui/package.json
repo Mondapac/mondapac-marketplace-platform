@@ -12,6 +12,7 @@
     "./showcase-icons": "./src/showcase-icons/showcase-icons.tsx",
     "./module-glyphs": "./src/module-glyphs/module-glyphs.tsx",
     "./storefront-modules": "./src/storefront-modules/index.ts",
+    "./languages": "./src/languages/index.ts",
     "./navigation-progress": "./src/loading/navigation-progress.tsx",
     "./styles.css": "./src/styles.css"
   },

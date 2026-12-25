@@ -5,6 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
 import { shortInstantInZone } from '../../shared/format.ts';
 import { PickedList } from '../../shared/picker/picked-list.tsx';
+import { HiddenByCampaignNote } from '../campaign-dates/campaign-notes.tsx';
+import { isHidden } from '../campaign-dates/content-campaigns.ts';
 import { sameSlide } from './slider-document.ts';
 import { slideName, whenText, type SliderTools } from './slider-tools.ts';
 import type { Slide, SliderDocument, SliderGates, SliderView } from './slider-types.ts';
@@ -156,8 +158,13 @@ export function SlideRows({
         const broken = linkProblem(slide);
         // The switch acts on the published copy, so only its own link locks it, not the draft's.
         const locked = site === 'link-problem';
-        // A slide that waits (its dates or its offer) is on, but not on the site now.
+        // Its own state would let it show, but its marketing campaign does not run now.
+        const campaigns = tools.campaignsOf(id);
+        const couldShow = (site === 'live' || site === 'standby') && view.pausedAt === null;
+        const byCampaign = couldShow && isHidden(campaigns);
+        // A slide that waits (its dates, its offer or its campaign) is on, but not on the site now.
         const waiting =
+          byCampaign ||
           site === 'scheduled' ||
           site === 'offer-waiting' ||
           site === 'offer-held' ||
@@ -211,6 +218,11 @@ export function SlideRows({
                 />
               </span>
             )}
+            {byCampaign || (couldShow && campaigns === 'failed') ? (
+              <span className="flex basis-full flex-wrap items-center gap-x-2 gap-y-1">
+                <HiddenByCampaignNote value={campaigns} zone={tools.zone} />
+              </span>
+            ) : null}
             {problem?.id === id ? (
               <p role="alert" className="m-0 basis-full text-sm text-critical-fg">
                 {problem.text}

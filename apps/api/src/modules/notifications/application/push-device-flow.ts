@@ -4,6 +4,7 @@ import type { IdentityFacade, OrderAlertSession } from '../../identity';
 import type { OrderingFacade } from '../../ordering';
 import type { SellersFacade } from '../../sellers';
 import { PUSH_DEVICE_DAYS, type PushDevice } from '../domain/push-device';
+import type { CustomerPushDeviceRepository } from './ports/customer-push-devices';
 import type { InAppNoticeRepository } from './ports/in-app-notice.repository';
 import type { PushDeliveryRepository } from './ports/push-delivery.repository';
 import type {
@@ -15,6 +16,8 @@ import type {
 export interface PushDeviceDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly devices: PushDeviceRepository;
+  /** The customers' devices, for the one daily purge of all devices. */
+  readonly customerDevices: Pick<CustomerPushDeviceRepository, 'purge'>;
   readonly delivery: PushDeliveryRepository;
   readonly notices: Pick<InAppNoticeRepository, 'add' | 'trim'>;
   readonly sealer: PushSubscriptionSealer;

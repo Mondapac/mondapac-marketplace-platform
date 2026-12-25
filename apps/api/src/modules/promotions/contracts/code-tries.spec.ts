@@ -80,6 +80,16 @@ describe('openCodeTry', () => {
     expect([...counters.counts.values()]).toEqual([0, 0]);
   });
 
+  it('counts the codes of a friend’s invite apart from discount codes', async () => {
+    const counters = new Counters();
+    const friendCode = () => openCodeTry(counters, who('a'), 'friend-code');
+    for (let n = 0; n < CODE_TRIES_PER_ACCOUNT; n += 1)
+      expect((await friendCode()).kind).toBe('open');
+
+    expect((await friendCode()).kind).toBe('throttled');
+    expect(await guess(counters, who('a'))).toBe('open');
+  });
+
   it('lets no burst of requests at the same moment past the limit', async () => {
     const counters = new Counters();
 

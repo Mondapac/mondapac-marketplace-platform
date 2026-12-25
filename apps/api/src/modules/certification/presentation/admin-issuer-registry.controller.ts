@@ -34,6 +34,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { IssuerActivate } from '../application/use-cases/issuer-activate.use-case';
+import { IssuerAddContact } from '../application/use-cases/issuer-add-contact.use-case';
 import { IssuerApproveReactivation } from '../application/use-cases/issuer-approve-reactivation.use-case';
 import { IssuerCloseToNew } from '../application/use-cases/issuer-close-to-new.use-case';
 import { IssuerCreate } from '../application/use-cases/issuer-create.use-case';
@@ -43,12 +44,15 @@ import { IssuerProposalReject } from '../application/use-cases/issuer-proposal-r
 import { IssuerProposalWithdraw } from '../application/use-cases/issuer-proposal-withdraw.use-case';
 import { IssuerRead } from '../application/use-cases/issuer-read.use-case';
 import { IssuerRequestReactivation } from '../application/use-cases/issuer-request-reactivation.use-case';
+import { IssuerRetireContact } from '../application/use-cases/issuer-retire-contact.use-case';
 import { IssuersList } from '../application/use-cases/issuers-list.use-case';
 import { pageQuery } from './http-answers';
 import { CertificationErrorBody } from './own-certificate.dto';
 import { CSRF, RegistryHttp, SECOND_ADMIN, UNAUTHORIZED } from './registry-http';
 import {
   IssuerActivateRequest,
+  IssuerContactChangedView,
+  IssuerContactRequest,
   IssuerCreateRequest,
   IssuerDerecogniseRequest,
   IssuerExpertReferenceView,
@@ -72,8 +76,8 @@ const DENIED = { type: CertificationErrorBody, description: 'access.denied, requ
 /**
  * The issuer registry admin page (certification design 3.5, 7.2; slice 12; AC 19; H1): the list,
  * one issuer, its expert reference (an audited read of its own), create, activate with an expert
- * reference, the two deactivation forms (closed-to-new, derecognised) and reactivation approved by
- * a second admin. Thin adapters over one use case each; the guard only authenticates (the admin
+ * reference, the two deactivation forms (closed-to-new, derecognised), reactivation approved by
+ * a second admin, and the registered contacts. Thin adapters over one use case each; the guard only authenticates (the admin
  * population), the permission, the second-admin rule and the not-acting-as rule are the use
  * cases'.
  */
@@ -95,6 +99,8 @@ export class AdminIssuerRegistryController {
     private readonly approveReactivation: IssuerApproveReactivation,
     private readonly reject: IssuerProposalReject,
     private readonly withdraw: IssuerProposalWithdraw,
+    private readonly addContact: IssuerAddContact,
+    private readonly retireContact: IssuerRetireContact,
   ) {}
 
   @Get()
@@ -534,6 +540,94 @@ export class AdminIssuerRegistryController {
       { required: ['version'] },
       (input) =>
         this.withdraw.execute(context, { subjectId: issuerId, proposalId, version: input.version }),
+    );
+  }
+
+  @Post(':issuerId/contacts')
+  @HttpCode(201)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Register a contact of an issuer',
+    description:
+      `${EDIT} Under the issuer version read. A reviewer confirms a certificate only through a ` +
+      'registered contact in use. Not for a derecognised issuer; at most 20 in use.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: IssuerContactRequest })
+  @ApiCreatedResponse({ type: IssuerContactChangedView })
+  @ApiBadRequestResponse(BAD_REQUEST)
+  @ApiUnauthorizedResponse({ type: CertificationErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    type: CertificationErrorBody,
+    description: 'conflict.stale, issuer.derecognised, issuer.contact-exists, issuer.contact-limit',
+  })
+  @ApiUnsupportedMediaTypeResponse(UNSUPPORTED)
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  postContact(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('issuerId') issuerId: string,
+    @Body() body: unknown,
+  ): Promise<IssuerContactChangedView> {
+    return this.#http.post(
+      'certification.issuer-add-contact',
+      context,
+      request,
+      response,
+      body,
+      { required: ['version', 'kind', 'value'] },
+      (input) =>
+        this.addContact.execute(context, {
+          issuerId,
+          version: input.version,
+          kind: input.kind,
+          value: input.value,
+        }),
+    );
+  }
+
+  @Post(':issuerId/contacts/:contactId/retire')
+  @HttpCode(200)
+  @ReadsSession()
+  @ApiOperation({
+    summary: 'Take a contact of an issuer out of use',
+    description:
+      `${EDIT} Under the issuer version read. Recorded confirmations keep naming it; it is never ` +
+      'revived (adding it again makes a new one).',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: VersionRequest })
+  @ApiOkResponse({ type: IssuerContactChangedView })
+  @ApiBadRequestResponse(BAD_REQUEST)
+  @ApiUnauthorizedResponse({ type: CertificationErrorBody, description: UNAUTHORIZED })
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse({
+    type: CertificationErrorBody,
+    description: 'issuer.not-found, issuer.contact-not-found',
+  })
+  @ApiConflictResponse({ type: CertificationErrorBody, description: 'conflict.stale' })
+  @ApiUnsupportedMediaTypeResponse(UNSUPPORTED)
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  postRetireContact(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('issuerId') issuerId: string,
+    @Param('contactId') contactId: string,
+    @Body() body: unknown,
+  ): Promise<IssuerContactChangedView> {
+    return this.#http.post(
+      'certification.issuer-retire-contact',
+      context,
+      request,
+      response,
+      body,
+      { required: ['version'] },
+      (input) =>
+        this.retireContact.execute(context, { issuerId, contactId, version: input.version }),
     );
   }
 }

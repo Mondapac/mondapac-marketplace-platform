@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-campaign-display-unavailable-alert",
+  "area": "infra",
+  "title": "Alert when the campaigns' times cannot be read",
+  "desc": "With marketing.campaignDisplay on, a failed read of the campaigns' times hides every popup, slide and showcase of that answer, also those in no campaign. Connect an alert to the log line storefront.campaign-display.unavailable, so a person hears of it at once.",
+  "src": "Marketing PR 4.2 part 2; docs/modules/marketing/notes.md",
+  "date": "2026-12-25",
+  "trig": "Before marketing.campaignDisplay is switched on in a Market",
+  "prio": "بالا",
+  "status": "موکول"
+}

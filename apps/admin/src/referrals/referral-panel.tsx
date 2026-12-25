@@ -298,6 +298,9 @@ export function ReferralPanel({
               ...(status === 'PENDING'
                 ? [{ label: tp('expires'), value: instant(row.expiresAt) }]
                 : []),
+              ...(row.dueAt === null
+                ? []
+                : [{ label: tp('due'), value: tp('due-value', { when: instant(row.dueAt) }) }]),
               ...(row.decidedAt === null
                 ? []
                 : [

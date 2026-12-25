@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-referral-second-order-during-wait",
+  "area": "infra",
+  "title": "Use a second order when the first one of a friend was returned",
+  "desc": "A friend referral waits for the end of the return period of the first order that counts. When that order is returned, the referral is open again for the friend's next order. An order that was delivered while the first one waited is not looked at again, so a friend who bought twice and returned only the first gets no reward for the second. Missing: when a waiting referral is opened again, ask ordering for the friend's delivered orders since the join and take the next one.",
+  "src": "FE-20261225-referral-reward-after-refund-window, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "a buyer or support reports a missing friend reward after a return",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -328,6 +328,7 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
     deps = {
       unitOfWork,
       devices,
+      customerDevices: { purge: () => Promise.resolve(0) },
       delivery,
       notices: {
         add: (_market, added) => {
@@ -731,7 +732,7 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
       await send(undefined, 1, 1, clock.now());
       expect(reached()).toEqual(['fresh']);
       await expect(new PurgeExpiredPushDevices(gate, deps).execute(system, {})).resolves.toEqual(
-        ok({ devices: 1, counts: 0 }),
+        ok({ devices: 1, customerDevices: 0, counts: 0 }),
       );
       expect(devices.rows.map((row) => row.device.accountId)).toEqual([MEMBER_2]);
     });
@@ -1036,9 +1037,9 @@ describe.each(TEST_MARKETS)('phone notifications in market %s', (code) => {
       await order1();
       const purge = () => new PurgeExpiredPushDevices(gate, deps).execute(system, {});
       minutes(29 * 24 * 60);
-      await expect(purge()).resolves.toEqual(ok({ devices: 0, counts: 0 }));
+      await expect(purge()).resolves.toEqual(ok({ devices: 0, customerDevices: 0, counts: 0 }));
       minutes(24 * 60 + 15);
-      await expect(purge()).resolves.toEqual(ok({ devices: 1, counts: 1 }));
+      await expect(purge()).resolves.toEqual(ok({ devices: 1, customerDevices: 0, counts: 1 }));
     });
   });
 });

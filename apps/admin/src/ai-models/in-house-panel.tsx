@@ -13,13 +13,13 @@ import {
   TextField,
   toast,
 } from '@mondapac/ui';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { gatewayProblemOf } from '../ai-gateway/errors.ts';
 import { find, historyOf, type GatewaySetting } from '../ai-gateway/types.ts';
 import { SettingHistoryCards } from '../shared/setting-history-cards.tsx';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { REVIEW_NOTE_MAX, isNoteFailure, useSentForReview } from '../shared/review-note.tsx';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import {
@@ -140,7 +140,7 @@ export function InHousePanel({
 }) {
   const t = useTranslations('ai-models.in-house');
   const tm = useTranslations('ai-models');
-  const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const sentForReview = useSentForReview();
   const [answer, setAnswer] = useState<InHouseAnswer | null>(null);
@@ -447,7 +447,7 @@ export function InHousePanel({
                           stage: isStage(rollback.stage)
                             ? t(`stage.${rollback.stage}`)
                             : rollback.stage,
-                          when: formatInstant(rollback.rolledBackAt, locale),
+                          when: instant(rollback.rolledBackAt),
                         })}
                       </p>
                       <p>

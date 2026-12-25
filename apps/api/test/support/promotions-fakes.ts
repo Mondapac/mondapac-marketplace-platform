@@ -2198,12 +2198,14 @@ export class MemoryReferrals implements ReferralRepository {
     id: Id<'Referral'>,
     decision: ReferralDecision,
     at: Temporal.Instant,
+    from: 'PENDING' | 'WAITING',
   ) {
     const row = this.rows.get(id);
-    if (row === undefined || row.status !== 'PENDING') return Promise.resolve(false);
+    if (row?.status !== from) return Promise.resolve(false);
     this.rows.set(id, {
       ...row,
       status: decision.status,
+      dueAt: null,
       rejectReason: decision.status === 'REJECTED' ? decision.reason : null,
       ...('orderId' in decision
         ? { qualifyingOrderId: decision.orderId, qualifyingSellerOrderId: decision.sellerOrderId }
@@ -2212,17 +2214,55 @@ export class MemoryReferrals implements ReferralRepository {
         ? { heldAt: at, holdReasons: decision.reasons }
         : { decidedAt: at }),
       ...(decision.status === 'QUALIFIED' ? { costMinor: decision.costMinor } : {}),
+      ...(decision.status === 'EXPIRED'
+        ? { qualifyingOrderId: null, qualifyingSellerOrderId: null }
+        : {}),
     });
     return Promise.resolve(true);
+  }
+  private change(
+    id: Id<'Referral'>,
+    from: ReferralRecord['status'],
+    change: Partial<ReferralRecord>,
+  ) {
+    const row = this.rows.get(id);
+    if (row?.status !== from) return Promise.resolve(false);
+    this.rows.set(id, { ...row, ...change });
+    return Promise.resolve(true);
+  }
+  startWaiting(...[, id, order, dueAt]: Parameters<ReferralRepository['startWaiting']>) {
+    return this.change(id, 'PENDING', {
+      status: 'WAITING',
+      dueAt,
+      qualifyingOrderId: order.orderId,
+      qualifyingSellerOrderId: order.sellerOrderId,
+    });
+  }
+  listDue(_market: MarketContext, now: Temporal.Instant, limit: number) {
+    const dueMs = (r: ReferralRecord) => r.dueAt?.epochMilliseconds ?? Infinity;
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.status === 'WAITING' && dueMs(r) <= now.epochMilliseconds)
+        .sort((a, b) => dueMs(a) - dueMs(b) || (a.id < b.id ? -1 : 1))
+        .slice(0, limit),
+    );
+  }
+  postpone(_market: MarketContext, id: Id<'Referral'>, until: Temporal.Instant) {
+    return this.change(id, 'WAITING', { dueAt: until });
+  }
+  reopen(_market: MarketContext, id: Id<'Referral'>) {
+    return this.change(id, 'WAITING', {
+      status: 'PENDING',
+      dueAt: null,
+      qualifyingOrderId: null,
+      qualifyingSellerOrderId: null,
+    });
   }
   find(_market: MarketContext, id: Id<'Referral'>) {
     return Promise.resolve(this.rows.get(id) ?? null);
   }
   private changeHeld(id: Id<'Referral'>, change: Partial<ReferralRecord>) {
-    const row = this.rows.get(id);
-    if (row?.status !== 'HELD') return Promise.resolve(false);
-    this.rows.set(id, { ...row, ...change });
-    return Promise.resolve(true);
+    return this.change(id, 'HELD', change);
   }
   requestRelease(
     _market: MarketContext,

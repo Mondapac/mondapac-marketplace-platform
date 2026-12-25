@@ -16,6 +16,8 @@ import {
   ORDER_DISCOUNTS_READER,
   type OrderDiscountsReader,
 } from '../application/ports/order-discounts.reader';
+import { OWN_SAVINGS_READER, type OwnSavingsReader } from '../application/ports/own-savings.reader';
+import { PrismaOwnSavingsReader } from './prisma-own-savings.reader';
 import { PrismaOrderDiscountsReader } from './prisma-order-discounts.reader';
 import { PrismaNetRevenueReader } from './prisma-net-revenue.reader';
 import { PrismaDeliveryReportReader } from './prisma-delivery-report.reader';
@@ -231,6 +233,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
     provide: NET_REVENUE_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): NetRevenueReader => new PrismaNetRevenueReader(prisma),
+  },
+  {
+    provide: OWN_SAVINGS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OwnSavingsReader => new PrismaOwnSavingsReader(prisma),
   },
   {
     provide: ORDER_DISCOUNTS_READER,
