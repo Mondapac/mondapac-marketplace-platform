@@ -19,6 +19,9 @@ export class ConfigWalletPolicy implements WalletPolicy {
       adminDailyCapMinor: BigInt(wallet.adminDailyCapMinor),
       adminRequestExpiryDays: wallet.adminRequestExpiryDays,
       expiringSoonDays: wallet.expiringSoonDays,
+      // The same two switches as ordering's `storeCredit`: refunds must be able to give it back.
+      spendsAtCheckout:
+        wallet.spendAtCheckout?.enabled === true && config.tax?.refundCredit?.enabled === true,
     };
   }
 }

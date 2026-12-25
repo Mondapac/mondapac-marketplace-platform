@@ -19,7 +19,7 @@ import type {
   DiscountLine,
   FreeDelivery,
 } from '../storefront/types.ts';
-import type { CartGroupLine, CartView } from './cart.ts';
+import type { CartGroupLine, CartView, CreditSplit } from './cart.ts';
 import { CouponList, useCouponTitle } from './coupon-list.tsx';
 import { isCouponReference, mayStillWork } from './discount-code.ts';
 
@@ -109,9 +109,12 @@ export function SummaryTotals({
   discountCode,
   deliveryLoading = false,
   progress = false,
+  credit = null,
 }: {
   readonly view: CartView;
   readonly discountCode?: string | null;
+  /** Checkout with store credit: how much of the total it pays, and what is left for the card. */
+  readonly credit?: CreditSplit | null;
   /** Checkout: the delivery prices are still being asked (a placeholder shows). */
   readonly deliveryLoading?: boolean;
   /** Checkout with several sellers: shows how many deliveries are chosen, and "Total so far". */
@@ -215,6 +218,21 @@ export function SummaryTotals({
             </dd>
           </div>
         ) : null}
+        {/* Store credit is a way to pay, not a discount: it stands under the total. */}
+        {credit === null ? null : (
+          <>
+            <div>
+              <dt>{t('summary-credit')}</dt>
+              <dd className="num">{money(credit.used)}</dd>
+            </div>
+            {credit.card.amount === 0 ? null : (
+              <div>
+                <dt>{t('summary-card')}</dt>
+                <dd className="num">{money(credit.card)}</dd>
+              </div>
+            )}
+          </>
+        )}
       </dl>
     </>
   );

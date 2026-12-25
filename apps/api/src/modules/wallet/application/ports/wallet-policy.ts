@@ -16,6 +16,8 @@ export interface WalletSettings {
   readonly adminRequestExpiryDays: number;
   /** Promo lots expiring within this many days are shown as "expiring soon". */
   readonly expiringSoonDays: number;
+  /** Checkout takes store credit in this Market: the switch `ordering` pays by (marketing 3.1). */
+  readonly spendsAtCheckout: boolean;
 }
 
 export interface WalletPolicy {
