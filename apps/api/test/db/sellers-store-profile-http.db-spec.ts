@@ -651,12 +651,48 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
           body: { items: [{ productId, draftName: 'Sourdough loaf' }] },
         });
 
+        // Its price, only through pricing: as often as the seller likes, and nobody reviews it (3.1c).
+        const prices = `/pricing/seller/offers/${offerId}/prices`;
+        const regular = `/pricing/seller/offers/${offerId}/variants/${variantIds[0]!}/regular-price`;
+        const unpriced = await get(prices, headers);
+        expect(unpriced).toMatchObject({
+          status: 200,
+          body: { variants: [{ variantId: variantIds[0], seriesVersion: null, inForce: null }] },
+        });
+        const { currency } = unpriced.body as { currency: string };
+        let expectedVersion: number | null = null;
+        for (const amount of ['100', '90000']) {
+          const priced = await put(regular, headers, { amount, currency, expectedVersion });
+          expect(priced).toMatchObject({ status: 200, body: { status: 'accepted' } });
+          expectedVersion = (priced.body as { seriesVersion: number }).seriesVersion;
+        }
+        expect(await get(prices, headers)).toMatchObject({
+          body: { variants: [{ seriesVersion: expectedVersion, inForce: { amount: '90000' } }] },
+        });
+        const { rows: told } = await owner.query<{ type: string }>(
+          `SELECT DISTINCT type FROM pricing.outbox WHERE payload->>'offerId' = $1`,
+          [offerId],
+        );
+        expect(told).toEqual([{ type: 'pricing.effective-price-changed.v1' }]);
+
         // What needs an approved seller stays closed.
         for (const refused of [
           await post(`${own}/submit`, headers, { replacePending: false }),
           await put(`${own}/own-brand`, headers, { ownBrand: true }),
           await post(`/catalog/seller/offers/${offerId}/submit`, headers, {}),
           await del(`/catalog/seller/offers/${offerId}`, headers),
+          await get(`/pricing/seller/offer-prices?offerIds=${offerId}`, headers),
+          await get(`/pricing/seller/offers/${offerId}/typical-prices`, headers),
+          await put(regular.replace('regular-price', 'special-price'), headers, {
+            amount: '50',
+            currency,
+            endsAt: '2099-01-01T00:00:00Z',
+            expectedVersion,
+          }),
+          await put(regular.replace('regular-price', 'cost'), headers, {
+            cost: { amount: '50', currency },
+            expectedVersion: null,
+          }),
         ]) {
           expect(refused).toMatchObject({
             status: 403,
@@ -670,6 +706,8 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
           await del(own, other.headers),
           await put(`${own}/draft`, other.headers, { content: {}, variantIds }),
           await get(`${own}/images/${imageId}/thumb`, other.headers),
+          await get(prices, other.headers),
+          await put(regular, other.headers, { amount: '1', currency, expectedVersion }),
         ]) {
           expect(missing.status).toBe(404);
         }
@@ -718,6 +756,12 @@ describe.each(TEST_MARKETS)('store profile over HTTP on PostgreSQL in market %s'
             await post(`${PRODUCTS}/${productId}/images`, headers, await imageBody(600, 400)),
             await del(`${PRODUCTS}/${productId}/images/${v7()}`, headers),
             await del(`${PRODUCTS}/${productId}`, headers),
+            await get(`/pricing/seller/offers/${v7()}/prices`, headers),
+            await put(`/pricing/seller/offers/${v7()}/variants/${v7()}/regular-price`, headers, {
+              amount: '100',
+              currency: { AU: 'AUD', ZZ: 'JPY' }[code],
+              expectedVersion: null,
+            }),
           ]) {
             expect(refused).toMatchObject({ status: 403, body: { code: 'seller.not-eligible' } });
           }

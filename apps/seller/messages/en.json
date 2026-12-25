@@ -2454,6 +2454,7 @@
         "title": "Status",
         "waiting": "Waiting for review",
         "draft-help": "We check your product before buyers can find it. Save draft keeps your work.",
+        "price": "Set the price",
         "before-approval-help": "Save draft keeps your work. You can send this product for review after we approve your store.",
         "published-help": "Changes you submit are checked before they replace what buyers see.",
         "pending-help": "Your latest version is waiting for review. You can still edit and submit again.",
@@ -4774,6 +4775,7 @@
       "pending-review": "Saved. The change is large, so it waits for review.",
       "unchanged": "This is already the current price."
     },
+    "before-approval": "Buyers can't see this price yet. It shows after we approve your store and this product. You can still change it.",
     "no-variants": "This offer has no variants to price yet.",
     "error": {
       "invalid": "Enter a price above zero, with at most the decimals the currency allows.",

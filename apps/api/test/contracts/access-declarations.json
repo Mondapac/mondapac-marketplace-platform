@@ -1309,8 +1309,10 @@
   { "name": "pricing.refer-offer-for-post-review", "rule": "system" },
   { "name": "pricing.retire-series-for-removed-offer", "rule": "system" },
   { "name": "pricing.retire-series-for-removed-variant", "rule": "system" },
+  { "name": "pricing.set-regular-price", "rule": "permissions", "whenSellerNotApproved": "allow" },
   { "name": "pricing.specials-in-force", "rule": "anonymous" },
   { "name": "pricing.specials-in-force-system", "rule": "system" },
+  { "name": "pricing.view-offer-prices", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {
     "name": "promotions.apply-referral-code",
     "rule": "own-resources",

@@ -77,6 +77,25 @@ describe.each(PRICING_FIXTURES)('PriceSeries special prices in market $code', (f
   const discounted = (percent: bigint) => (fixture.base * (100n - percent)) / 100n;
 
   describe('setSpecialPrice', () => {
+    it('measures no special against a price tried before the approval of the seller', () => {
+      const series = newSeries(fixture, clock, ids);
+      for (const minor of [policy.maxUnitPrice.amount, fixture.base]) {
+        const set = series.setRegularPrice({
+          recordId: ids.next<'RegularPriceRecord'>(),
+          amount: amountOf(fixture, minor),
+          submittedBy: seller,
+          taxInclusive: fixture.taxInclusive,
+          now: clock.now(),
+          policy,
+          beforeApproval: true,
+        });
+        expect(set.ok).toBe(true);
+        advance(1000);
+      }
+      const record = accepted(series, discounted(10n), { endsAt: inHours(24) });
+      expect(record.status).toBe('ACCEPTED');
+    });
+
     it('accepts a special below the regular price: effective from its start, and the buyer pays it', () => {
       const series = priced();
       const before = series.state.version;

@@ -42,6 +42,7 @@ import { RegularPriceRequest, RegularPriceWritten } from './regular-price.dto';
 /** The HTTP status of each refusal of the seller regular-price route. */
 export const REGULAR_PRICE_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
+  'seller.not-eligible': 403,
   'pricing.offer-not-found': 404,
   'pricing.currency-mismatch': 422,
   'pricing.amount-out-of-range': 422,
@@ -78,7 +79,8 @@ export class SellerRegularPriceController {
   @ApiOperation({
     summary: 'Set the regular price of one Variant of an own Offer',
     description:
-      'Needs pricing.price.edit and a seller who may sell. The amount is a string of minor ' +
+      'Needs pricing.price.edit and a seller who may sell, or one that waits for its approval, for ' +
+      'an own draft product. The amount is a string of minor ' +
       'units in the Market currency. pending-review means a large jump is held for review.',
   })
   @ApiHeader(CSRF)
@@ -90,7 +92,7 @@ export class SellerRegularPriceController {
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
   @ApiForbiddenResponse({
     ...ERROR,
-    description: 'access.denied, access.seller-not-approved or request.csrf',
+    description: 'access.denied, seller.not-eligible or request.csrf',
   })
   @ApiNotFoundResponse({ ...ERROR, description: 'pricing.offer-not-found' })
   @ApiConflictResponse({
