@@ -8,7 +8,7 @@ import {
   type MemberSnapshot,
   type ProgramPlans,
 } from './member-evaluation';
-import { mayHaveMore, planInForce } from './member-reads';
+import { planInForce } from './member-reads';
 import type { MembershipsDependencies } from './memberships-dependencies';
 import type { MemberState } from './ports/members.repository';
 
@@ -25,6 +25,7 @@ async function stateAt(
 ): Promise<MemberState> {
   const key = { programId: program.id, memberId };
   const { member } = await deps.members.state(market, key);
+  const seenSince = member !== null && until(at, member.evaluatedAt);
   const begun = await deps.members.sourcesBegunBy(market, key, at);
   return {
     memberId,
@@ -32,9 +33,10 @@ async function stateAt(
       member !== null && !until(member.pause?.at ?? null, at) ? { ...member, pause: null } : member,
     sources: begun
       .filter(({ endedAt }) => !until(endedAt, at))
-      // One that was ended later counted then: without its version no refund since takes it back.
+      // One that was ended later, or that an evaluation since then left open, counted then: without its
+      // version no refund since takes it back.
       .map(({ endedAt, ...source }) =>
-        endedAt === null ? source : { ...source, planVersionId: null },
+        endedAt === null && !seenSince ? source : { ...source, planVersionId: null },
       ),
   };
 }
@@ -43,7 +45,7 @@ async function stateAt(
  * The plan a buyer was on at a past moment: the evaluator's own rules, as `buyerLevel` applies them,
  * at that moment. So a level that was reached or renewed by then counts, also when no evaluation had
  * written it yet. The oldest program that gave a plan answers. `unknown` while the purchases that
- * decide it cannot be read: ask again later.
+ * decide it cannot be read: ask again later. A pause that was lifted since is not known here.
  */
 export async function buyerPlanAt(
   deps: MembershipsDependencies,
@@ -66,7 +68,7 @@ export async function buyerPlanAt(
   if (!read.ok) throw new Error('unreachable: the unit has no failure');
   for (const snapshot of read.value) {
     const member = await decide(deps, market, snapshot);
-    if (mayHaveMore(member)) return { state: 'unknown' };
+    if (member.decision.uncertain) return { state: 'unknown' };
     const then = planInForce(member);
     if (then === null) continue;
     // A level that had run out and could not be reviewed: the review may end it from that moment.

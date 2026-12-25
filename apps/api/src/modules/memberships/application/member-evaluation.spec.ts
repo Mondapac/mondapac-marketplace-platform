@@ -365,10 +365,32 @@ describe.each([['AU'], ['ZZ']] as const)('members of plans in market %s', (code)
       expect(await at(placed)).toEqual(plan('silver'));
     });
 
-    it('is unknown for a buyer nobody evaluated while the purchases cannot be read', async () => {
+    it('is unknown while the purchases cannot be read, for a buyer evaluated before too', async () => {
       await openClub();
       ledger.failure = 'unavailable';
       expect(await at(T0)).toEqual({ state: 'unknown' });
+      ledger.failure = null;
+      await evaluate();
+      ledger.buy(T0.add({ hours: 1 }), 250 * unit);
+      clock.advance(hours(2));
+      ledger.failure = 'throws';
+      expect(await at(clock.now())).toEqual({ state: 'unknown' });
+      ledger.failure = null;
+      expect(await at(clock.now())).toEqual(plan('silver'));
+    });
+
+    it('keeps a level that newer orders hold open after a refund of the order that gave it', async () => {
+      await openClub();
+      ledger.buy(hourAgo(), 250 * unit);
+      await evaluate();
+      const placed = clock.now().add({ hours: 1 });
+      clock.advance(hours(2));
+      ledger.buy(clock.now(), 250 * unit);
+      clock.advance(hours(2));
+      ledger.refund(0, 250 * unit);
+      await evaluate();
+      expect(members.sources).toMatchObject([{ planId: planId('silver'), ended: null }]);
+      expect(await at(placed)).toEqual(plan('silver'));
     });
 
     it('is no plan from the moment an admin paused the buyer', async () => {

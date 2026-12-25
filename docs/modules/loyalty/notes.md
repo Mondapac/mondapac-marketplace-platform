@@ -76,6 +76,8 @@ What to know:
   memberships is in `LoyaltyOrderEventsModule`.
 - An order that never gets an answer stays without a decision and the sweep's job fails on it every six
   hours. The alert for it (FE-20261225-points-daily-sum-check) must be there before `loyalty.enabled`.
+- The plan of a late lookup uses today's published plans, and a pause of the buyer that was lifted since is
+  not seen: an order placed during it then earns at the plan of the day.
 - Logs carry ids and outcomes only.
 
 ## An erased buyer (R22)
