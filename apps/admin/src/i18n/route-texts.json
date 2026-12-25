@@ -328,6 +328,7 @@
   ],
   "(shell)/content/popups": [
     "attributes.select",
+    "content.campaign-dates",
     "content.pages.editor.upload",
     "content.pages.preview",
     "content.picture-library",
@@ -359,6 +360,7 @@
   "(shell)/wallet/credits": ["wallet"],
   "(shell)/content/sliders": [
     "attributes.select",
+    "content.campaign-dates",
     "content.mega-menus.type",
     "content.pages.editor.upload",
     "content.pages.preview",
@@ -391,6 +393,7 @@
   "(shell)/settings/reviews": ["reviews-settings", "setting-history"],
   "(shell)/content/showcases": [
     "attributes.select",
+    "content.campaign-dates",
     "content.pages.editor.slot",
     "content.showcases",
     "picker",
@@ -560,6 +563,7 @@
   "(shell)/settings/photo-studio": ["photo-cutout"],
   "(shell)/campaigns/[campaignId]": [
     "campaigns",
+    "content.campaign-dates",
     "content.popups.status",
     "dashboard.kpis.by-state",
     "dashboard.kpis.carts",
