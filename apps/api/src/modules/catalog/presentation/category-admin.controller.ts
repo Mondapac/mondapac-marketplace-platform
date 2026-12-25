@@ -136,6 +136,12 @@ export const CATEGORY_ADMIN_STATUS: Readonly<Record<string, number>> = Object.fr
   'category.no-products': 409,
   'category.move-in-progress': 409,
   'category.referenced-by-policy': 409,
+  'category.tax-changes': 409,
+  'category.tax-rule-unchanged': 409,
+  'category.tax-draft-not-needed': 409,
+  'category.tax-draft-not-found': 404,
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'age-rule.region-unknown': 422,
   'category.check-unavailable': 503,
   'category.depth-exceeded': 422,
@@ -192,7 +198,9 @@ const WAITS_FOR_APPROVAL =
   '(details.pendingNumber) while another proposal of the category waits.';
 const RESTRUCTURE_409 =
   'conflict.stale, category.not-editable, category.move-unchanged, category.has-subcategories, ' +
-  'category.sibling-name-taken (details.fields) or category.referenced-by-policy (details.typeCodes)';
+  'category.sibling-name-taken (details.fields), category.referenced-by-policy ' +
+  '(details.typeCodes) or category.tax-changes (details.total: live categories that would inherit ' +
+  'another tax rule)';
 const RESTRUCTURE_422 =
   'category.cycle, category.depth-exceeded (details.max), category.products-on-upper-level or ' +
   'category.only-platform-category (details.total), category.impact-too-large (details.max)';
@@ -1037,7 +1045,10 @@ export class CategoryAdminController {
     summary: 'Move a category under a new parent',
     description:
       `${RESTRUCTURES} The category and its subcategories go under the new parent (null: a ` +
-      `department), last among its children. Badges under it are checked again. ${REVIEWED_AFTER}`,
+      `department), last among its children. Badges under it are checked again. ${REVIEWED_AFTER} ` +
+      'A move that changes the tax rule a live category inherits also needs the key ' +
+      'catalog.category-tax.manage, `taxDraftId` from POST move/tax-draft, and a two-step code ' +
+      "given for the draft's `subject` (action catalog.category-tax.change).",
   })
   @ApiParam(CATEGORY_PARAM)
   @ApiHeader(CSRF)
@@ -1045,10 +1056,15 @@ export class CategoryAdminController {
   @ApiOkResponse({ type: CategoryWriteWrapBody })
   @ApiBadRequestResponse({ type: ApiErrorBody, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ type: ApiErrorBody, description: UNAUTHORIZED })
-  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'access.denied or request.csrf' })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'access.denied, request.csrf or second-factor.required',
+  })
   @ApiNotFoundResponse({
     type: ApiErrorBody,
-    description: 'category.not-found or category.parent-not-found',
+    description:
+      'category.not-found, category.parent-not-found or category.tax-draft-not-found (unknown, used, ' +
+      "older than 30 minutes or another admin's)",
   })
   @ApiConflictResponse({ type: ApiErrorBody, description: RESTRUCTURE_409 })
   @ApiUnprocessableEntityResponse({ type: ApiErrorBody, description: RESTRUCTURE_422 })
@@ -1063,7 +1079,7 @@ export class CategoryAdminController {
   ): Promise<CategoryWriteWrapBody> {
     return this.write('catalog.category-move', context, response, request, body, {
       keys: ['treeVersion', 'parentId', 'reason'],
-      optional: ['note'],
+      optional: ['note', 'taxDraftId'],
       run: (input) => this.moveCategory.execute(context, { ...input, categoryId }),
     });
   }

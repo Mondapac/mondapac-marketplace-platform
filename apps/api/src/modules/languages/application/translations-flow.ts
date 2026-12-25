@@ -847,7 +847,7 @@ export async function syncTranslationKeys(
 // ---- page texts ----------------------------------------------------------------------------
 
 export interface PageTextsInput {
-  /** `page.<page>.` or, for a legal page, `legal.<page>.` (its texts need a second person). */
+  /** `page.<page>.` (a legal page has no texts here: it is never translated). */
   readonly prefix: unknown;
   /** Every text the page shows now: its key under the prefix and its English. */
   readonly texts: unknown;

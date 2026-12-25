@@ -8,7 +8,7 @@ import {
   type TranslationsFailure,
 } from '../translations-flow';
 
-/** `languages.approve-translation`: a second person approves a sensitive text that waits for approval (a claim word, or a legal page). The approver is never the author (`translations.own-text`); the checks run again before it goes live. Refused in acting-as. Rule `permissions [languages.translation.approve]`. */
+/** `languages.approve-translation`: a second person approves a sensitive text that waits for approval (a claim word, or a sensitive panel text). The approver is never the author (`translations.own-text`); the checks run again before it goes live. Refused in acting-as. Rule `permissions [languages.translation.approve]`. */
 export class ApproveTranslation extends UseCase<
   { readonly language?: unknown; readonly key?: unknown; readonly expectedVersion?: unknown },
   { readonly row: TranslationRowView },

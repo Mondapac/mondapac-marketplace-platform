@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { EnglishOnlyLinks } from '../info/english-only.tsx';
 import {
   cartKey,
   viewCart,
@@ -397,7 +398,7 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
       // The session ended: the log-in dialog opens; the cart is kept and merged at log-in.
       setAsking(false);
       setCustomer(null);
-      setLoginOpen(true);
+      setLoginOpen(true, { for: 'pay' });
       setNotice(answer);
     } else if (answer.kind === 'total-changed') {
       // A price moved on the server: the cart shows the prices of now, and the server's summary
@@ -711,7 +712,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
             {block !== null && block !== 'stock' ? (
               <small id={`${reason}-side`}>{t(`pay-block-${block}`)}</small>
             ) : null}
-            <small className="legal">{t.rich('agree-order', legalLinks)}</small>
+            <small className="legal">
+              {t.rich('agree-order', legalLinks)}
+              <EnglishOnlyLinks />
+            </small>
           </div>
           <HelpCard />
         </div>
@@ -806,7 +810,10 @@ function PayBar({
         onPay={onPay}
         reasonId={reasonId}
       />
-      <small className="legal">{t.rich('agree-order', legalLinks)}</small>
+      <small className="legal">
+        {t.rich('agree-order', legalLinks)}
+        <EnglishOnlyLinks />
+      </small>
     </div>
   );
 }
@@ -1015,7 +1022,10 @@ function AccountStep({ onSignedIn }: { readonly onSignedIn: () => void }) {
                 autoComplete="new-password"
                 hint={t('password-hint')}
               />
-              <p className="legal">{t.rich('agree-account', legalLinks)}</p>
+              <p className="legal">
+                {t.rich('agree-account', legalLinks)}
+                <EnglishOnlyLinks />
+              </p>
             </>
           )}
           <div className="infob">

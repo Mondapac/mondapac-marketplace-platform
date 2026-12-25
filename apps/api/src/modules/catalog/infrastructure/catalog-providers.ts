@@ -512,6 +512,11 @@ import { PrismaCategoryImageStore } from './prisma-category-image.store';
 import { SharpBrandImageProcessor } from './sharp-brand-image-processor';
 import { PrismaCategoryAgeRuleStore } from './prisma-category-age-rule.store';
 import { PrismaCategoryAllergenPresetStore } from './prisma-category-allergen-preset.store';
+import { PrismaCategoryTaxRuleStore } from './prisma-category-tax-rule.store';
+import {
+  CATEGORY_TAX_RULE_STORE,
+  type CategoryTaxRuleStore,
+} from '../application/ports/category-tax-rule.store';
 import { PrismaProductLinksStore } from './prisma-product-links.store';
 import {
   PRODUCT_LINKS_STORE,
@@ -1057,6 +1062,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryAllergenPresetStore =>
       new PrismaCategoryAllergenPresetStore(prisma),
+  },
+  {
+    provide: CATEGORY_TAX_RULE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CategoryTaxRuleStore =>
+      new PrismaCategoryTaxRuleStore(prisma),
   },
   {
     provide: CATEGORY_AGE_RULE_STORE,
