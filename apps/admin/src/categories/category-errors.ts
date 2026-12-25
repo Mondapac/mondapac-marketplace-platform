@@ -29,6 +29,9 @@ const KNOWN = new Set([
   'category.depth-exceeded',
   'category.required-locale-missing',
   'category.cascade-too-large',
+  'category.tax-rule-unchanged',
+  'category.tax-draft-not-found',
+  'category.tax-draft-not-needed',
   'category.claim-word',
   'category.locale-uncheckable',
   'age-rule.region-unknown',
@@ -55,6 +58,9 @@ const RELOAD = new Set([
   'category.not-editable',
   'category.not-discardable',
   'category.reorder-edge',
+  'category.tax-rule-unchanged',
+  'category.tax-draft-not-found',
+  'category.tax-draft-not-needed',
 ]);
 
 export function categoryProblemOf(
@@ -96,6 +102,7 @@ const RESTRUCTURE_CODES = new Set([
   'category.move-unchanged',
   'category.target-not-found',
   'category.parent-not-found',
+  'category.tax-changes',
 ]);
 /** The codes after which the page read old data. */
 const RESTRUCTURE_RELOAD = new Set([

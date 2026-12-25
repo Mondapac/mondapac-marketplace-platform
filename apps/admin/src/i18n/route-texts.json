@@ -434,6 +434,7 @@
   "(shell)/catalog/categories": [
     "bulk-decide",
     "catalog.import",
+    "catalog.tax",
     "categories",
     "confirm-remove",
     "settings.bar",

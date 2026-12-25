@@ -272,6 +272,26 @@ export class ImpactBlockerBody {
   details?: Record<string, unknown>;
 }
 
+export class CategoryTaxChangeBody {
+  @ApiProperty({ format: 'uuid' }) categoryId!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: the seller must choose.' })
+  from!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'Null: the seller must choose.' })
+  to!: string | null;
+}
+
+export class CategoryTaxEffectBody {
+  @ApiProperty({ description: 'Live categories whose new products would start with another tax.' })
+  categoriesChanged!: number;
+  @ApiProperty({ type: [CategoryTaxChangeBody], description: 'The first 50 of them.' })
+  changes!: CategoryTaxChangeBody[];
+  @ApiProperty({
+    description:
+      'Published products there that carry another tax category than the new value. They keep it.',
+  })
+  productsDiffer!: number;
+}
+
 export class CategoryImpactBody {
   @ApiProperty({ enum: ['move', 'merge', 'archive'] }) action!: string;
   @ApiProperty({ description: 'Published products in the subtree.' }) products!: number;
@@ -289,6 +309,14 @@ export class CategoryImpactBody {
     description: 'With `targetId`: published products whose feature set would change.',
   })
   featureSetChanges?: number;
+  @ApiProperty({
+    required: false,
+    type: CategoryTaxEffectBody,
+    description:
+      'A move with `targetId`: what it changes of inherited tax. With `categoriesChanged` above 0 ' +
+      'the move needs a tax draft and a two-step code. Absent when the tree refuses the move.',
+  })
+  tax?: CategoryTaxEffectBody;
   @ApiProperty({
     required: false,
     type: [ImpactBlockerBody],
@@ -409,6 +437,12 @@ export class CategoryMoveRequest extends CategoryArchiveRequest {
     description: 'The new parent; null makes the category a department.',
   })
   parentId!: string | null;
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description: 'The draft of POST move/tax-draft, when the move changes inherited tax.',
+  })
+  taxDraftId?: string;
 }
 
 export class CategoryMergeRequest extends CategoryArchiveRequest {

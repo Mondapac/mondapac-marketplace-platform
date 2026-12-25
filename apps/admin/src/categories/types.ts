@@ -1,9 +1,15 @@
 // Answers of the admin category read routes (apps/api category-admin.dto.ts) and the facts the
 // page keeps about them. Names are text an admin entered: rendered as plain text only.
 
+import type { TaxCategory } from '../shared/tax-category-options.ts';
+
 export const READ_PERMISSION = 'catalog.category-tree.view';
 export const EDIT_PERMISSION = 'catalog.category-tree.edit';
 export const RESTRUCTURE_PERMISSION = 'catalog.category-tree.restructure';
+/** The tax rule of a category, and a move that changes inherited tax (protected; ADR-0073). */
+export const TAX_PERMISSION = 'catalog.category-tax.manage';
+/** The two-step action whose code covers one tax draft. */
+export const TAX_STEP_UP_ACTION = 'catalog.category-tax.change';
 export const CATEGORIES_PATH = '/catalog/categories';
 export const API_CATEGORIES = 'catalog/admin/categories';
 
@@ -164,6 +170,69 @@ export interface AllergenPresetBody {
     (AllergenPresetLists & { readonly categoryId: string; readonly inherited: boolean }) | null;
 }
 
+export type TaxRuleChoice = 'tax-category' | 'seller-chooses' | 'parent';
+
+/** A starting tax and the category that sets it; a null code: the seller must choose. */
+export interface TaxValue {
+  readonly taxCategoryCode: string | null;
+  /** Null: no category on the way up has a rule. */
+  readonly sourceCategoryId: string | null;
+}
+
+/** The tax rule of a category (apps/api CategoryTaxRuleBody). */
+export interface TaxRuleBody {
+  readonly categoryId: string;
+  /** The tree version a change must name. */
+  readonly treeVersion: number;
+  readonly offered: readonly TaxCategory[];
+  readonly own: {
+    readonly choice: TaxRuleChoice;
+    readonly taxCategoryCode: string | null;
+    /** 0 when the category never had a rule. */
+    readonly version: number;
+  };
+  /** What "Use parent category" gives; null for a department. */
+  readonly parent: TaxValue | null;
+  readonly effective: TaxValue;
+  /** Live categories below it that follow it. */
+  readonly followers: number;
+  /** Published products of the category and its followers, by the tax they carry now. */
+  readonly products: readonly { readonly taxCategoryCode: string; readonly products: number }[];
+}
+
+/** What a tax change or a move does to the starting tax (apps/api CategoryTaxEffectBody). */
+export interface TaxEffect {
+  readonly categoriesChanged: number;
+  /** The first 50. */
+  readonly changes: readonly {
+    readonly categoryId: string;
+    readonly from: string | null;
+    readonly to: string | null;
+  }[];
+  readonly productsDiffer: number;
+}
+
+/** A stored draft and the `subject` its two-step code is asked for. */
+export interface TaxDraftBody extends TaxEffect {
+  readonly draftId: string;
+  readonly subject: string;
+  readonly expiresAt: string;
+}
+
+export interface TaxRuleVersion {
+  readonly version: number;
+  readonly choice: TaxRuleChoice;
+  readonly taxCategoryCode: string | null;
+  readonly reason: string;
+  readonly at: string;
+  readonly by: { readonly kind: string; readonly displayName: string | null };
+}
+
+export interface TaxRuleHistoryBody {
+  readonly items: readonly TaxRuleVersion[];
+  readonly next: number | null;
+}
+
 /** The ages a rule may name (apps/api AGE_RULE_MINIMUMS). */
 export const AGE_MINIMUMS = [16, 18, 21] as const;
 
@@ -232,6 +301,8 @@ export interface ImpactBody {
   readonly complete: boolean;
   /** Present when a target was named: the products whose feature set would change. */
   readonly featureSetChanges?: number;
+  /** A move with a target: what it changes of inherited tax; above 0 it needs a two-step code. */
+  readonly tax?: TaxEffect;
   /** What the server alone knows will refuse the change (holders of the restructure key only). */
   readonly blockers?: readonly {
     readonly code: string;
