@@ -516,17 +516,27 @@ export function DiscountFormPage({
                 />
               ) : (
                 <>
-                  <SegmentedControl
-                    label={tf('pack-date.kind')}
-                    value={form.packKind}
-                    options={PACK_DATE_KINDS.map((value) => ({
-                      value,
-                      label: tr(`label.${value}`),
-                    }))}
-                    onChange={(next) =>
-                      change({ packKind: next === 'BEST_BEFORE' ? next : 'USE_BY' }, 'packDate')
-                    }
-                  />
+                  <div className="flex flex-col gap-1">
+                    <span aria-hidden="true" className="text-sm font-medium">
+                      {tf('pack-date.kind')}
+                    </span>
+                    <SegmentedControl
+                      label={tf('pack-date.kind')}
+                      value={form.packKind}
+                      options={PACK_DATE_KINDS.map((value) => ({
+                        value,
+                        label: tr(`label.${value}`),
+                      }))}
+                      onChange={(next) =>
+                        change({ packKind: next === 'BEST_BEFORE' ? next : 'USE_BY' }, 'packKind')
+                      }
+                    />
+                    {errorOf('packKind') === undefined ? null : (
+                      <p role="alert" className="text-sm text-critical-fg">
+                        {errorOf('packKind')}
+                      </p>
+                    )}
+                  </div>
                   <TextField
                     type="date"
                     label={tf('pack-date.date')}

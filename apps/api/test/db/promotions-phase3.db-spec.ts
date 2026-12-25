@@ -425,6 +425,8 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       for (const refused of [
         { ...fresh, ...platformMoney },
         { ...fresh, segment_min_days: 60 },
+        { ...fresh, max_uses_per_customer: null },
+        { ...fresh, max_uses_per_customer: 2 },
         { ...fresh, segment_group_id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b' },
         { ...returning, ...platformMoney },
         { ...returning, segment_min_days: null },

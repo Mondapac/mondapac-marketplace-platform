@@ -367,10 +367,11 @@ describe('a near-expiry sale (PR 2.4)', () => {
 
   it('wants the date on the pack, and an end by the end of that day', () => {
     expect(problems(near())).toEqual({});
-    expect(problems(near({ packDate: '', endsAt: '' }))).toEqual({
+    expect(problems(near({ packKind: '', packDate: '', endsAt: '' }))).toEqual({
+      packKind: 'pack-kind',
       packDate: 'required',
-      endsAt: 'required',
     });
+    expect(problems(near({ endsAt: '' }))).toEqual({ endsAt: 'required' });
     expect(problems(near({ packDate: '2026-02-30' })).packDate).toBe('day');
     expect(problems(near({ packDate: '2026-12-23' })).packDate).toBe('pack-date-past');
     expect(problems(near({ endsAt: '2026-12-28T00:30' })).endsAt).toBe('after-pack-date');

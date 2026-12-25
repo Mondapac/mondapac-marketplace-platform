@@ -497,6 +497,30 @@ describe('live checkout', () => {
     });
   });
 
+  it("opens the phone's folded summary when a line has a use-by date to see before Pay", async () => {
+    stubStripe({});
+    const fold = () => screen.getByRole('button', { name: /Order summary/ });
+    answers['POST orders/summary'] = {
+      status: 200,
+      body: {
+        ...summaryOf('3240', '250').body,
+        lines: [
+          {
+            offerId: OFFER,
+            variantId: VARIANT,
+            packDate: { kind: 'USE_BY', date: '2026-12-31', units: 1 },
+          },
+        ],
+      },
+    };
+    renderCard();
+    await readyToPay();
+    await waitFor(() => expect(fold().getAttribute('aria-expanded')).toBe('true'));
+    expect(screen.getAllByText(/use by Dec 31, 2026/iu).length).toBeGreaterThan(0);
+    fireEvent.click(fold());
+    expect(fold().getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('asks the server again after "total changed", so the next Pay goes through (BUG-054)', async () => {
     stubStripe({});
     // The summary could not be read at first: the page shows the cart's own total.

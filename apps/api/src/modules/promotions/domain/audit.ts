@@ -2,7 +2,13 @@ import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
 import { PACK_DATE_KINDS } from './pack-date';
-import { CREATABLE_TYPES, FUNDINGS, PROMOTION_STATUSES, REWARD_KINDS } from './promotion';
+import {
+  CREATABLE_TYPES,
+  FUNDINGS,
+  PROMOTION_STATUSES,
+  REWARD_KINDS,
+  SEGMENT_KINDS,
+} from './promotion';
 import { REJECTION_REASONS } from './review-rejection';
 
 // The audited actions of promotions, registered at boot with
@@ -68,6 +74,10 @@ const terms = {
   giftProductId: auditField.optional(auditField.id()),
   giftUnits: auditField.optional(auditField.integer()),
   giftMinSpend: auditField.optional(auditField.money()),
+  /** Who a customer-group discount is for (never which group), and the days without an order. */
+  segmentKind: auditField.optional(auditField.enumOf(codesOf(SEGMENT_KINDS))),
+  segmentMinDays: auditField.optional(auditField.integer()),
+  maxUsesPerCustomer: auditField.optional(auditField.integer()),
   /** A near-expiry sale only: what the pack says, and the end of that day on the seller's clock. */
   packDateKind: auditField.optional(auditField.enumOf(codesOf(PACK_DATE_KINDS))),
   packDateEndsAt: auditField.optional(auditField.instant()),

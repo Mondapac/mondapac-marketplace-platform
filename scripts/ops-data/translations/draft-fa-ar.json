@@ -4056,7 +4056,11 @@
       ["pack-date.USE_BY", "a24684530fc5", "مصرف تا {date}"],
       ["pack-date.BEST_BEFORE", "1a9fc3d5756f", "بهترین کیفیت تا {date}"],
       ["pack-date.some-USE_BY", "0974fc093fe8", "{units} عدد از {total}: مصرف تا {date}"],
-      ["pack-date.some-BEST_BEFORE", "faca2910e580", "{units} عدد از {total}: بهترین کیفیت تا {date}"],
+      [
+        "pack-date.some-BEST_BEFORE",
+        "faca2910e580",
+        "{units} عدد از {total}: بهترین کیفیت تا {date}"
+      ],
       ["pack-date.limited", "f51922bb5975", "تعداد محدود با این قیمت"]
     ],
     "ar": [
@@ -7830,8 +7834,12 @@
       ],
       ["pack-date.USE_BY", "a24684530fc5", "يُستهلك قبل نهاية {date}"],
       ["pack-date.BEST_BEFORE", "1a9fc3d5756f", "يُفضّل استهلاكه قبل {date}"],
-      ["pack-date.some-USE_BY", "0974fc093fe8", "{units} من {total}: يُستهلك قبل نهاية {date}"],
-      ["pack-date.some-BEST_BEFORE", "faca2910e580", "{units} من {total}: يُفضّل استهلاكها قبل {date}"],
+      ["pack-date.some-USE_BY", "0974fc093fe8", "{units} من {total}: تُستهلك قبل نهاية {date}"],
+      [
+        "pack-date.some-BEST_BEFORE",
+        "faca2910e580",
+        "{units} من {total}: يُفضّل استهلاكها قبل {date}"
+      ],
       ["pack-date.limited", "f51922bb5975", "كمية محدودة بهذا السعر"]
     ]
   }

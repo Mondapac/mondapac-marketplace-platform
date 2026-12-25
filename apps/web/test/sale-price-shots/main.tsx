@@ -100,7 +100,7 @@ const detail: ProductDetailBody = {
       regularPrice: aud('1250'),
     }),
     offer(2, 'Kedron Butchers', '1300', {
-      sale: { price: aud('1105') },
+      sale: { price: aud('1105'), packDate: { kind: 'BEST_BEFORE', date: '2027-01-15' } },
       regularPrice: aud('1300'),
     }),
     offer(3, 'Logan Road Meats', '1190', {}),

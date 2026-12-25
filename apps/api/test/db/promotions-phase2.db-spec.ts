@@ -379,6 +379,8 @@ describe.each(TEST_MARKETS)('promotions phase 2 types in market %s (database)', 
         { pack_date: null },
         { funding: 'PLATFORM', owner_seller_id: null, budget_minor: 100000 },
         { type: 'SELLER_SALE', flash_unit_limit: null, flash_time_zone: null },
+        { ends_at: new Date('2026-12-02T12:00:01Z') },
+        { ends_at: null },
       ]) {
         expect(await attempt(promotionSql({ ...nearExpiry, ...refused }))).toBe(CHECK);
       }

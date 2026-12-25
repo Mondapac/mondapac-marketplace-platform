@@ -82,6 +82,9 @@ export function auditTerms(record: PromotionRecord) {
     giftProductId: record.giftProductId,
     giftUnits: isGift ? record.getQty : null,
     giftMinSpend: isGift ? auditMoney(record.minSpendMinor, record.currency) : null,
+    segmentKind: record.segmentKind === null ? null : auditCode(record.segmentKind),
+    segmentMinDays: record.segmentMinDays,
+    maxUsesPerCustomer: record.maxUsesPerCustomer,
     packDateKind: record.packDate === null ? null : auditCode(record.packDate.kind),
     packDateEndsAt:
       record.packDate === null || record.flashTimeZone === null

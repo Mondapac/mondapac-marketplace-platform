@@ -201,6 +201,7 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
 
     it('says which customers a discount is for, and the date on a pack', async () => {
       deps = { ...deps, policy: withShopOffers(deps.policy) };
+      activity.zone = 'UTC';
       const packDate = { kind: 'USE_BY', date: at(24).slice(0, 10) };
       await create(
         sale({ name: 'New here', type: 'CUSTOMER_GROUP', segment: { kind: 'SELLER_NEW' } }),

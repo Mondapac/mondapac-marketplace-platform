@@ -413,6 +413,11 @@ describe('a near-expiry sale (PR 2.4)', () => {
     fireEvent.change(endField(), { target: { value: '2026-12-26T18:00' } });
     fireEvent.change(day, { target: { value: '2026-12-27' } });
     expect(endField().value).toBe('2026-12-26T18:00');
+    // Nobody is guessed to mean "use by": the date is locked after creation.
+    press('Create discount');
+    expect(await screen.findByText('Choose what the pack says.')).toBeTruthy();
+    expect(sent()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Use by' }));
     expect(screen.getByText('27 Dec 2026')).toBeTruthy();
     press('Create discount');
     await waitFor(() => expect(sent()).toHaveLength(1));

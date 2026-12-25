@@ -4,6 +4,9 @@
 -- pauses them and leaves this migration in place.
 SET lock_timeout = '5s';
 
+-- Before the look, so that nothing is stored between the look and the change.
+LOCK TABLE "promotions"."promotions" IN ACCESS EXCLUSIVE MODE;
+
 DO $$
 BEGIN
   IF EXISTS (

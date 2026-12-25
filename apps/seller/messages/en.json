@@ -8669,18 +8669,18 @@
       "ends-help": "Leave empty for no end.",
       "ends-required": "A flash sale needs an end.",
       "ends-pack": "At the latest at the end of the date on the pack.",
-      "new-customers": "A new customer has never had an order confirmed in your store. They must be signed in, and get this discount once.",
+      "new-customers": "A new customer has never had an order confirmed in your store. They must be signed in, and get this discount once. They see it at checkout, not on your product pages.",
       "min-days": {
         "label": "Days since their last order",
-        "help": "Customers get the discount when their last order from your store is at least this old. They must be signed in."
+        "help": "Customers get the discount when their last order from your store is at least this old. They must be signed in, and see it at checkout, not on your product pages."
       },
       "pack-date": {
         "title": "Date on the pack",
-        "body": "Buyers see this date with the sale price and before they pay. Use one discount for each date.",
+        "body": "Buyers see this date with the sale price and before they pay. Use one discount for each date. You can’t change the date later.",
         "locked": "Buyers were told this date, so it can’t be changed after creation.",
         "kind": "What the pack says",
         "date": "Date",
-        "date-help": "The sale ends by the end of this day."
+        "date-help": "The sale ends by the end of this day. After a use-by date, take unsold units out of your stock."
       },
       "optional": "optional",
       "not-set": "Not set",
@@ -8720,6 +8720,7 @@
         "not-sold": "You do not sell this product now. Choose one that is on sale in your store.",
         "days": "Enter a whole number from 1 to 3,650.",
         "day": "Enter a date.",
+        "pack-kind": "Choose what the pack says.",
         "pack-date-past": "The date on the pack is before the start of the sale.",
         "after-pack-date": "The sale must end by the end of the date on the pack."
       },

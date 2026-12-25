@@ -72,6 +72,7 @@ describe('the date on the pack', () => {
       { kind: 'PACKED_ON', date: '2026-12-31' },
       { kind: 'USE_BY', date: '31/12/2026' },
       { kind: 'USE_BY', date: '2026-13-31' },
+      { kind: 'USE_BY', date: '2026-02-30' },
       { kind: 'USE_BY' },
     ])
       expect(packDateOf(bad)).toBeUndefined();
@@ -80,14 +81,16 @@ describe('the date on the pack', () => {
   it('shows with the sale price on a card, and only with it', () => {
     const aud = (amount: string) => ({ amount, currency: 'AUD' });
     const item = { productId: id(3), name: 'Lamb mince 500 g', price: aud('1250') };
-    const card = (from: string) =>
+    const card = (from: string, packDate: unknown = USE_BY) =>
       cardOf(
-        { ...item, sale: { from: aud(from), varies: false, was: null, packDate: USE_BY } },
+        { ...item, sale: { from: aud(from), varies: false, was: null, packDate } },
         new Map(),
       )!;
     expect(card('1000').packDate).toEqual(USE_BY);
     // Not a lower price, so no sale: the date is not said of ordinary stock.
     expect(card('1250')).not.toHaveProperty('packDate');
+    // A date that does not read: the ordinary price, never the sale price on its own.
+    expect(card('1000', { kind: 'USE_BY', date: 'soon' }).price?.amount).toBe(1250);
     show(<ProductCard product={card('1000')} />);
     expect(screen.getByText('Use by Dec 31, 2026')).toBeTruthy();
   });

@@ -29,7 +29,8 @@ export function askedSellers(raw: unknown): readonly Id<'Seller'>[] | null {
  * The account's last confirmed order with each of these sellers, from `customers.seller_customers`.
  * "Never ordered here" is only said when it is known: a customer without a directory row, and one
  * whose newest order is not in the per-seller rows yet (the two read models are synced by separate
- * deliveries), are `customers.customer-unknown`.
+ * deliveries), are `customers.customer-unknown`. While both are behind, for the moment after a first
+ * order, it is still "never": the caller bounds that with its own limit per customer.
  */
 export function readSellerLastOrders(
   deps: Pick<SellerCustomerDependencies, 'unitOfWork' | 'readModels' | 'sellerCustomers'>,

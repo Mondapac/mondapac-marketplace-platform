@@ -5,7 +5,7 @@ import { isBrandSlug } from './brands.ts';
 import { categoryTrailOf, type CategoryNode } from './category-path.ts';
 import { imageRefsOf, photoSetOf, zoomPhotoOf, type PhotoUrl } from './photos.ts';
 import { defaultVariantOf } from './variants.ts';
-import { packDateOf } from './pack-date.ts';
+import { isShowableSale, packDateOf } from './pack-date.ts';
 import { onSale } from './sale.ts';
 import type {
   CertificationBadge,
@@ -329,7 +329,7 @@ function offerOf(
   };
   return onSale(
     shown,
-    sale === null
+    sale === null || !isShowableSale(unit.sale?.packDate)
       ? undefined
       : {
           price: sale,

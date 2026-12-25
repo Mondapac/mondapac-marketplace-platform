@@ -273,6 +273,7 @@ describe('a sale on the product page', () => {
     expect(box.querySelector('.packd')?.textContent).toBe(
       'Use by Dec 31, 2026Limited number at this price',
     );
+    expect(document.querySelector('.buybar .packd')?.textContent).toBe('Use by Dec 31, 2026');
     const other = document.querySelector('#others .opr')!;
     expect(other.querySelector('.packd')).toBeNull();
     expect(other.querySelector('b.sp')?.textContent).toBe('Special priceA$17.00');

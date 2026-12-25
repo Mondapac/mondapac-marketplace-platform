@@ -2207,7 +2207,8 @@ const marketSchema = z
      * be created and applied in test mode only. `giftWithPurchase` (absent means off): gifts with
      * purchase may be made and are given; off also stops the ones that exist. `shopCustomerGroups`
      * and `nearExpirySale` (absent means off) are the same switch for a seller's discounts for its new
-     * and returning customers, and for its flash sales with a use-by or best-before date. `firstOrder`: the first-order discount an admin
+     * and returning customers, and for its flash sales with a use-by or best-before date; before
+     * `nearExpirySale` goes on, see the items named in the promotions notes. `firstOrder`: the first-order discount an admin
      * has not yet edited (the stored settings win): switch, `kind` (PERCENT uses `percentBps`,
      * FIXED uses `amountMinor`), optional `capMinor`, `minSpendMinor` and `monthlyBudgetMinor`.
      * `batchCodes` (phase 2, single-use code batches; absent means an admin cannot generate

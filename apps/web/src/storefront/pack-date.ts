@@ -12,8 +12,19 @@ export function packDateOf(value: unknown): PackDate | undefined {
   const { kind, date } = value as Record<string, unknown>;
   if (kind !== 'USE_BY' && kind !== 'BEST_BEFORE') return undefined;
   if (typeof date !== 'string' || !DAY.test(date)) return undefined;
-  return Number.isNaN(Date.parse(`${date}T00:00:00Z`)) ? undefined : { kind, date };
+  // A day that no month has (30 February) reads as another one, or as none.
+  const at = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(date)
+    ? { kind, date }
+    : undefined;
 }
+
+/**
+ * Whether a sale can be shown: one whose date does not read is not, because its price must never be
+ * seen without it.
+ */
+export const isShowableSale = (packDate: unknown): boolean =>
+  packDate === null || packDate === undefined || packDateOf(packDate) !== undefined;
 
 /** The dates of the lines of a summary; a line of ordinary stock has none. */
 export function linePackDatesOf(lines: unknown): readonly LinePackDate[] {

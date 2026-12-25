@@ -20,7 +20,7 @@ import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import { emptySet, legacySlideOf, PLACEHOLDER_KEYS } from './slides.ts';
 import { slidersOf } from './slider-source.ts';
 import { planProgramsOf, planSectionOf } from './plan-source.ts';
-import { packDateOf } from './pack-date.ts';
+import { isShowableSale, packDateOf } from './pack-date.ts';
 import { onSale, type Sale } from './sale.ts';
 import type {
   CertificationBadge,
@@ -214,7 +214,7 @@ const uuidOf = (value: unknown): string | undefined =>
 function saleOf(raw: unknown): Sale | undefined {
   if (!isObject(raw)) return undefined;
   const price = moneyOf(raw.from);
-  return price === undefined
+  return price === undefined || !isShowableSale(raw.packDate)
     ? undefined
     : {
         price,

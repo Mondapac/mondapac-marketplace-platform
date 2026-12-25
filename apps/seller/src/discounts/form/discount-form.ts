@@ -93,7 +93,7 @@ export interface DiscountForm {
   readonly repeats: string;
   readonly unitLimit: string;
   /** A near-expiry sale: what the pack says, and the day (`2026-10-27`). */
-  readonly packKind: PackDateKind;
+  readonly packKind: PackDateKind | '';
   readonly packDate: string;
   /** Returning customers: the days since their last order from the store. */
   readonly minDays: string;
@@ -109,7 +109,7 @@ export interface DiscountForm {
 }
 
 export type FormField =
-  Exclude<keyof DiscountForm, 'type' | 'kind' | 'packKind' | 'combinable'> | 'bundleQuantity';
+  Exclude<keyof DiscountForm, 'type' | 'kind' | 'combinable'> | 'bundleQuantity';
 /** The fields that hold one text. */
 export type TextFieldName = Exclude<
   FormField,
@@ -192,7 +192,7 @@ export function emptyForm(
     cap: '',
     repeats: '',
     unitLimit: '',
-    packKind: 'USE_BY',
+    packKind: '',
     packDate: '',
     minDays: type === 'RETURNING_CUSTOMERS' && returningDays !== null ? String(returningDays) : '',
     budget: '',
@@ -257,7 +257,7 @@ export function formOf(saved: DiscountDetail, zone: string): DiscountForm {
     cap: money(saved.capMinor),
     repeats: count(saved.maxRepeatsPerOrder),
     unitLimit: count(saved.flash?.unitLimit),
-    packKind: saved.flash?.packDate?.kind ?? 'USE_BY',
+    packKind: saved.flash?.packDate?.kind ?? '',
     packDate: saved.flash?.packDate?.date ?? '',
     minDays: count(saved.segment?.minDaysSinceLastOrder),
     budget: money(saved.budgetMinor),
@@ -283,6 +283,7 @@ export const duplicateOf = (
   ...formOf(saved, zone),
   name: name.slice(0, MAX_NAME),
   code: '',
+  packKind: '',
   packDate: '',
   startsAt: localOfInstant(now, zone),
   endsAt: '',
@@ -439,12 +440,16 @@ export function problemsOf(
   if (form.startsAt === '') problems.startsAt = 'required';
   else if (starts === null) problems.startsAt = 'date';
   if (form.endsAt === '') {
-    if (isFlash(type)) problems.endsAt = 'required';
+    // The end of a near-expiry sale follows the date on the pack: without one, only that is said.
+    if (isFlash(type) && !(type === 'NEAR_EXPIRY_SALE' && form.packDate === '')) {
+      problems.endsAt = 'required';
+    }
   } else if (ends === null) problems.endsAt = 'date';
   else if (starts !== null && Date.parse(ends) <= Date.parse(starts)) {
     problems.endsAt = 'before-start';
   }
   if (type === 'NEAR_EXPIRY_SALE') {
+    if (form.packKind === '') problems.packKind = 'pack-kind';
     if (form.packDate === '') problems.packDate = 'required';
     else if (!isDay(form.packDate)) problems.packDate = 'day';
     else if (endOfPackDay(form.packDate) < form.startsAt) problems.packDate = 'pack-date-past';
@@ -608,6 +613,7 @@ const RULE_FIELDS: readonly FormField[] = [
   'bundle',
   'bundleQuantity',
   'unitLimit',
+  'packKind',
   'packDate',
   'minDays',
   'hours',

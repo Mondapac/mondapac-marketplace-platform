@@ -298,6 +298,7 @@ export function SelectedBuyBar() {
           {isSpecial(offer) ? <span className="sr-only">{t('special-price')}</span> : null}
           {formatMoney(offer.price, locale)}
         </b>
+        <PackDateLine packDate={offer.packDate} />
         <small>
           {variant === undefined
             ? t('including-gst')

@@ -78,6 +78,7 @@ async function filled(page) {
 async function nearExpiry(page) {
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Last yoghurts of the week');
   await field(page, 'Percentage off (%)').fill('40');
+  await page.getByRole('radio', { name: 'Use by' }).click();
   await page.getByLabel('Date', { exact: true }).fill('2027-01-08');
 }
 async function create(page) {

@@ -581,7 +581,10 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
 function SummaryDisclosure({ view }: { readonly view: CartView }) {
   const t = useTranslations('checkout');
   const locale = useLocale();
-  const [open, setOpen] = useState(false);
+  // Folded, until the buyer opens it; open from the start when a line has a use-by or best-before
+  // date, which has to be seen before Pay (marketing plan PR 2.4).
+  const [chosen, setOpen] = useState<boolean | null>(null);
+  const open = chosen ?? view.packDates.length > 0;
   const panel = useId();
   const count = view.groups.reduce(
     (sum, g) => sum + g.lines.reduce((lines, l) => lines + l.quantity, 0),

@@ -1080,8 +1080,9 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 
 ## A customer's last order per store (marketing plan PR 2.4, 2026-12-25)
 
-Facade read `sellerLastOrders` (own, for a signed-in customer, and a `system` one for the payment
+Facade reads `ownLastOrdersWithSellers` (a signed-in customer) and `lastOrdersWithSellers` (the payment
 flow): for 1 to 100 sellers, when this account last had an order confirmed there, or null for never.
 It reads `customers.seller_customers`. "Never" is only said when it is known: without a directory row,
 or while the newest order of the customer is not in the per-seller rows yet, the answer is
-`customers.customer-unknown` and promotions gives no discount for it.
+`customers.customer-unknown` and promotions gives no discount for it. When both read models are behind,
+a just confirmed first order still reads as "never".

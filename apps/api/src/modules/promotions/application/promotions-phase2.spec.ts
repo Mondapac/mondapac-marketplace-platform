@@ -561,6 +561,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       flash({ flash: { ...flash().flash, packDate }, ...extra });
     beforeEach(() => {
       deps = { ...deps, policy: withShopOffers(policy) };
+      activity.zone = 'Australia/Brisbane';
     });
 
     it('tells the units of the cart that are sold with the date, and only those', async () => {
@@ -586,6 +587,27 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 2 types in market %s'
       const out = await quote(request([line(1, 1000n, 1)], { testMode: false }));
       expect(out.totals.goodsDiscount).toBe(400n);
       expect(out.packDates).toEqual([]);
+    });
+
+    it("is on its own shop's clock, so no zone further west adds hours to the day", async () => {
+      const elsewhere = nearExpiry(PACK, {
+        flash: { unitLimit: 5, timeZone: 'Etc/GMT+12', packDate: PACK },
+        startsAt: '2026-10-25T09:00:00Z',
+        endsAt: '2026-10-26T11:00:00Z',
+      });
+      const tried = await make(CreateOwnPromotion).execute(seller(), elsewhere);
+      expect(fields(tried)).toEqual(['flash.timeZone:not-allowed']);
+      const made = await sellerCreate(nearExpiry());
+      const edit = (body: Record<string, unknown>) =>
+        make(EditOwnPromotion).execute(seller(), { promotionId: made.id, ...body });
+      expect(fields(await edit(elsewhere))).toEqual(['flash.timeZone:not-allowed']);
+      // The shop moved: the clock the sale was made on stays good, and nothing is guessed.
+      activity.zone = 'Australia/Sydney';
+      expect((await edit(nearExpiry())).ok).toBe(true);
+      activity.zoneUnreadable = true;
+      expect(await make(CreateOwnPromotion).execute(seller(), nearExpiry())).toMatchObject({
+        error: { code: 'promotions.unavailable' },
+      });
     });
 
     it('never changes its date, and cannot be given one later', async () => {
