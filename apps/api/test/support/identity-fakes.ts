@@ -317,6 +317,8 @@ export class IdentityFakes {
     switchedOn: boolean;
     identity: ProviderIdentity;
     failure: ProviderExchangeFailure | null;
+    /** Runs during an exchange: what happens while the provider answers. */
+    onExchange: (() => void) | null;
     readonly exchanges: { code: string; codeVerifier: string; nonce: string }[];
   } = {
     name: 'google',
@@ -324,6 +326,7 @@ export class IdentityFakes {
     switchedOn: true,
     identity: { subject: 'google-sub-1', email: 'shopper@example.com', emailVerified: true },
     failure: null,
+    onExchange: null,
     exchanges: [],
   };
 
@@ -338,6 +341,7 @@ export class IdentityFakes {
       emailVerified: true,
     };
     this.provider.failure = null;
+    this.provider.onExchange = null;
     this.provider.exchanges.length = 0;
     this.accounts.clear();
     this.emailChangeNotices.clear();
@@ -1823,6 +1827,7 @@ export class IdentityFakes {
         : null,
     exchange: (_market, _provider, code, flow) => {
       this.provider.exchanges.push({ code, codeVerifier: flow.codeVerifier, nonce: flow.nonce });
+      this.provider.onExchange?.();
       return Promise.resolve(
         this.provider.failure === null ? ok(this.provider.identity) : err(this.provider.failure),
       );

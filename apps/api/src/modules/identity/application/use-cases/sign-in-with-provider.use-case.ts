@@ -163,8 +163,7 @@ export class SignInWithProvider extends UseCase<
         );
         if (known !== null) return ok(await this.openFor(context, known.accountId, input, now));
         if (person.email === null) {
-          // The record's closed outcome list has one value for "sign in first, then connect".
-          await this.record(context, input, null, 'link-required', null, now);
+          await this.record(context, input, null, 'email-needed', null, now);
           return ok({ kind: 'refused', code: 'email-needed' });
         }
         const holder = await accounts.findByEmail(market, 'customer', person.email.normalized);

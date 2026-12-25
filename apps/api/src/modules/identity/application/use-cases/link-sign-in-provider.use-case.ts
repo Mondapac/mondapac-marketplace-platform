@@ -112,7 +112,12 @@ export class LinkSignInProvider extends UseCase<
           if (person.email === null) {
             const session = await this.deps.sessions.findById(market, actor.sessionId);
             const oldest = now.subtract({ minutes: RECENT_SIGN_IN_MINUTES });
-            if (session === null || Temporal.Instant.compare(session.createdAt, oldest) < 0) {
+            // Read again: the session may have ended while Facebook answered.
+            if (
+              session === null ||
+              session.revokedAt !== null ||
+              Temporal.Instant.compare(session.createdAt, oldest) < 0
+            ) {
               return err({ code: 'session.not-recent' });
             }
           } else if (account.state.email.normalized !== person.email.normalized) {

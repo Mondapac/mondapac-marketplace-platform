@@ -11529,7 +11529,8 @@ button.login {
   width: 20px;
   height: 20px;
 }
-.ac-sbtn.google {
+.ac-sbtn.google,
+.ac-sbtn.facebook {
   border-color: var(--sf-slate);
 }
 /* The outcome of a Google round trip, above the log-in form or the account page. */

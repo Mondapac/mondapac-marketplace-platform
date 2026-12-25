@@ -31874,7 +31874,7 @@
     },
     "facebook": {
       "label": "Facebook",
-      "help": "Shows \"Continue with Facebook\" on the sign-up and log-in pages. Facebook gives us no email, so the first time buyers also confirm an email code.",
+      "help": "Shows \"Continue with Facebook\" on the sign-up and log-in pages. Facebook gives us no email, so the first time, buyers log in or sign up with their email, then connect Facebook.",
       "missing": "Not set up: the Facebook keys are missing on the server. Buyers can't use it until they are added."
     },
     "error": {

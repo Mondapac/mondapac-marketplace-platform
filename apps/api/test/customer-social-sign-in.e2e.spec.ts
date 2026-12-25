@@ -448,9 +448,8 @@ describe('customer social sign-in over HTTP (integration)', () => {
         expect(cookiesOf(response.headers['set-cookie'])[session]).toBeUndefined();
         expect(fakes.accounts.size).toBe(1);
         expect(fakes.externalIdentities.size).toBe(0);
-        // A value the record's closed list has, without an account.
         expect(fakes.records.map((r) => [r.outcome, r.accountId])).toEqual([
-          ['provider.link-required', null],
+          ['provider.email-needed', null],
         ]);
       });
 
@@ -486,6 +485,37 @@ describe('customer social sign-in over HTTP (integration)', () => {
 
         expect(await connect(sessionPair)).toBe('session-old');
         expect(fakes.externalIdentities.size).toBe(0);
+      });
+
+      it('connects nothing to a session that ended while Facebook answered', async () => {
+        await boot();
+        useFacebook();
+        seed(code);
+        const sessionPair = await logIn();
+        // "Sign out everywhere" (or a password reset) lands during the exchange.
+        fakes.provider.onExchange = () => {
+          for (const [key, row] of fakes.sessions) {
+            fakes.sessions.set(key, {
+              ...row,
+              session: { ...row.session, revokedAt: Temporal.Now.instant() },
+            });
+          }
+        };
+
+        expect(await connect(sessionPair)).toBe('session-old');
+        expect(fakes.externalIdentities.size).toBe(0);
+      });
+
+      it('is refused on the way back when the admin switched it off meanwhile', async () => {
+        await boot();
+        useFacebook();
+        const { flow, state } = await start(code);
+        fakes.provider.switchedOn = false;
+
+        const response = await callback(code, `code=c&state=${state}`, flow);
+
+        expect(outcomeOf(code, response)).toBe('not-configured');
+        expect(fakes.provider.exchanges).toHaveLength(0);
       });
 
       it('never moves a Facebook user from one account to another', async () => {

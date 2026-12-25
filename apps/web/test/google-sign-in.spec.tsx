@@ -219,7 +219,6 @@ describe('Continue with Google', () => {
     const connect = await screen.findByRole('button', { name: 'Connect Google' });
     fireEvent.click(connect);
     expect(assign).toHaveBeenCalledWith('/api/identity/customer/social/google/start?intent=link');
-    expect(window.sessionStorage.getItem('mp.social-link')).toBeNull();
   });
 
   it('"Not now" drops the waiting connect', async () => {
@@ -287,8 +286,9 @@ describe('Continue with Facebook', () => {
 
   it.each([
     ['linked', 'Facebook is now connected'],
-    ['session-old', 'log out, log in again'],
-    ['already-linked', 'That Facebook account is already connected'],
+    ['session-old', 'we need a recent log-in'],
+    ['not-configured', 'Facebook cannot be connected right now'],
+    ['already-linked', 'That Facebook account is connected to another'],
   ])('signed in: says %s in its own name', async (outcome, words) => {
     signedIn = true;
     window.history.replaceState(null, '', `/account?social=${outcome}&via=facebook`);
@@ -297,6 +297,21 @@ describe('Continue with Facebook', () => {
     await settle();
     expect(main().textContent).toContain(words);
     expect(screen.queryByRole('button', { name: /Connect/ })).toBeNull();
+  });
+
+  it.each([
+    ['cancelled', 'Facebook was not connected'],
+    ['expired', 'That took too long'],
+    ['failed', 'We could not connect Facebook'],
+  ])('a connect that ended as %s can be tried again', async (outcome, words) => {
+    signedIn = true;
+    window.sessionStorage.setItem('mp.social-link', `facebook:${Date.now()}`);
+    window.history.replaceState(null, '', `/account?social=${outcome}&via=facebook`);
+    renderLive();
+    await screen.findByText('the account');
+    expect((await screen.findByRole('alert')).textContent).toContain(words);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Facebook' }));
+    expect(assign).toHaveBeenCalledWith('/api/identity/customer/social/facebook/start?intent=link');
   });
 
   it('reads an unknown provider in the address as Google', async () => {

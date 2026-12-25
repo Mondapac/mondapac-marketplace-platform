@@ -209,6 +209,12 @@ describe('social sign-in (database integration)', () => {
 
       expect(await attempt()).toEqual({ ok: false, error: { code: 'email-needed' } });
       expect(await read(() => identities.findBySubject(market, 'google', subject))).toBeNull();
+      const records = await sql.query(
+        `SELECT account_id FROM identity.sign_in_records
+         WHERE market_id = $1 AND outcome = 'provider.email-needed'`,
+        [market.marketId],
+      );
+      expect(records.rows).toEqual([{ account_id: null }]);
     });
 
     it('refuses a second row for the subject or for the account and provider', async () => {

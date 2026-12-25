@@ -64,6 +64,23 @@ const REFUSALS: ReadonlySet<SocialOutcome> = new Set([
   'failed',
 ]);
 
+/** Outcomes after which a waiting connect is over: done, or not possible by pressing again. */
+const CONNECT_ENDED: ReadonlySet<SocialOutcome> = new Set([
+  'linked',
+  'already-linked',
+  'email-mismatch',
+  'session-old',
+  'not-configured',
+]);
+
+/** Outcomes with words of their own when a connect ended with them (the buyer is signed in). */
+const CONNECT_WORDS: ReadonlySet<SocialOutcome> = new Set([
+  'cancelled',
+  'expired',
+  'failed',
+  'not-configured',
+]);
+
 /** Outcomes that ask the buyer to log in first, then connect the provider. */
 const CONNECT_AFTER: ReadonlySet<SocialOutcome> = new Set([
   'link-required',
@@ -104,13 +121,7 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
     );
     if (!isSocialOutcome(value)) return;
     if (CONNECT_AFTER.has(value)) keepPendingLink(from);
-    if (
-      value === 'session-old' ||
-      value === 'linked' ||
-      value === 'already-linked' ||
-      value === 'email-mismatch'
-    )
-      clearPendingLink();
+    if (CONNECT_ENDED.has(value)) clearPendingLink();
     setProvider(from);
     setOutcome(value);
   }, []);
@@ -161,7 +172,7 @@ export function SocialOutcomeNotice({ signedIn }: { readonly signedIn: boolean }
               onClick={() => {
                 if (connecting) return;
                 setConnecting(true);
-                clearPendingLink();
+                // Still waiting until it is connected: a cancelled try offers it again.
                 void startProviderSignIn(linkWaiting, 'link');
               }}
             >
@@ -197,5 +208,5 @@ function signedOutMessage(outcome: SocialOutcome): string | null {
 /** The message key for an outcome while signed in (above the account page), or none. */
 function signedInMessage(outcome: SocialOutcome): string | null {
   if (outcome === 'signed-in' || CONNECT_AFTER.has(outcome)) return null;
-  return outcome;
+  return CONNECT_WORDS.has(outcome) ? `connect-${outcome}` : outcome;
 }
