@@ -3,12 +3,15 @@
 import { Badge, DataList, type BadgeTone } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback } from 'react';
+import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import {
+  SIDES,
   isBeingPaid,
   type ReferralRow,
   type ReferralStatus,
   type RewardTerms,
+  type Side,
   type TermsDraft,
 } from './types.ts';
 
@@ -40,20 +43,37 @@ export function useRewardWords(): (reward: RewardTerms, currency: string) => str
 export function TermsSummary({
   terms,
   currency,
+  nameOf,
 }: {
   readonly terms: TermsDraft;
   readonly currency: string;
+  /** The name of a promotion the admin may choose; any other shows by its short id. */
+  readonly nameOf?: ((promotionId: string) => string | undefined) | undefined;
 }) {
   const t = useTranslations('buyer-referral.terms');
   const locale = useLocale();
   const reward = useRewardWords();
   const money = (minor: string) => formatMinor(minor, currency, locale);
+  const side = (name: Side) => {
+    const { coupon } = terms[name];
+    return [
+      { label: t(name), value: reward(terms[name], currency) },
+      ...(coupon === null
+        ? []
+        : [
+            {
+              label: t(`${name}-coupon`),
+              value:
+                nameOf?.(coupon.promotionId) ?? t('promotion', { id: shortId(coupon.promotionId) }),
+            },
+          ]),
+    ];
+  };
   return (
     <DataList
       missing=""
       rows={[
-        { label: t('referrer'), value: reward(terms.referrer, currency) },
-        { label: t('referee'), value: reward(terms.referee, currency) },
+        ...SIDES.flatMap(side),
         {
           label: t('first-order'),
           value:

@@ -23,7 +23,11 @@ export function CostCheckCard({
   const cost = check?.cost ?? null;
   return (
     <Card title={t('title')}>
-      <div aria-live="polite" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
+        {/* Read out after a change: the total only, not every line. */}
+        <p role="status" className="sr-only">
+          {cost === null ? '' : t('total', { amount: money(cost.totalMinor) })}
+        </p>
         {state.kind === 'loading' ? (
           <SkeletonRows label={t('loading')} rows={3} />
         ) : state.kind === 'failed' ? (

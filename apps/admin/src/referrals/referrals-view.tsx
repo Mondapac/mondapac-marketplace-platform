@@ -1,6 +1,6 @@
 'use client';
 
-import { Banner, LinkButton, PageHeader, Tabs, tabIdOf, toast } from '@mondapac/ui';
+import { Banner, LinkButton, PageHeader, Spinner, Tabs, tabIdOf, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
@@ -63,6 +63,10 @@ export function ReferralsView({
   const [counts, setCounts] = useState<ReferralCounts | null>(null);
   const [opened, setOpened] = useState<ReferralRow | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [comparing, setComparing] = useState<{
+    readonly at: number;
+    readonly count: number;
+  } | null>(null);
   const reload = useCallback(() => setRefresh((value) => value + 1), []);
 
   // The numbers on the page tabs; the lists bring newer ones.
@@ -93,12 +97,14 @@ export function ReferralsView({
       : t(`tab.${one}`);
   };
   const compare = async (rows: readonly ReferralRow[]) => {
+    if (comparing !== null) return;
     let asked = 0;
-    for (const row of rows) {
+    for (const [at, row] of rows.entries()) {
+      setComparing({ at: at + 1, count: rows.length });
       const answer = await command.run(`${REFERRALS_PATH}/${encodeURIComponent(row.id)}/check`, {});
-      if (answer.kind === 'silent') return;
       if (answer.kind === 'done') asked += 1;
     }
+    setComparing(null);
     if (asked === rows.length) toast.success(t('compare.done', { count: asked }));
     else toast.error(t('compare.partly', { done: asked, failed: rows.length - asked }));
     reload();
@@ -116,6 +122,12 @@ export function ReferralsView({
               </LinkButton>
             </div>
           </Banner>
+        )}
+        {comparing === null ? null : (
+          <p role="status" className="inline-flex items-center gap-2 text-sm text-fg-muted">
+            <Spinner />
+            {t('compare.progress', comparing)}
+          </p>
         )}
         <ReferralsList
           key={tab}

@@ -266,7 +266,7 @@ export function PromotionPage({
                 {td('pause')}
               </Button>
             ) : null}
-            {canResume(displayStatus) && !reward ? (
+            {canResume(displayStatus) && promotion.type !== 'REFERRAL' ? (
               <Button onClick={() => setDialog('resume')}>{td('resume')}</Button>
             ) : null}
             {openReviewId === null ? null : (

@@ -85,6 +85,15 @@ export function ProgramView({
     if (!keepForm) setRound((count) => count + 1);
   };
 
+  const historyWith = (nameOf: NameOf | undefined) =>
+    history ? (
+      <HistoryPanel
+        currency={currency}
+        zone={zone}
+        nameOf={nameOf}
+        onClose={() => setHistory(false)}
+      />
+    ) : null;
   const status = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 flex-col gap-1">
@@ -122,6 +131,7 @@ export function ProgramView({
           key={round}
           program={program}
           status={status}
+          history={historyWith}
           csrfToken={csrfToken}
           onPublished={published}
           onReload={() => void reload()}
@@ -132,24 +142,26 @@ export function ProgramView({
           {current === null ? null : <TermsSummary terms={current} currency={currency} />}
         </Card>
       )}
-      {history ? (
-        <HistoryPanel currency={currency} zone={zone} onClose={() => setHistory(false)} />
-      ) : null}
+      {publisher ? null : historyWith(undefined)}
     </div>
   );
 }
 
+type NameOf = (promotionId: string) => string | undefined;
 type Asked = { readonly kind: 'publish'; readonly draft: TermsDraft } | { readonly kind: 'off' };
 
 function ProgramEditor({
   program,
   status,
+  history,
   csrfToken,
   onPublished,
   onReload,
 }: {
   readonly program: Program;
   readonly status: React.ReactNode;
+  /** The open history, with the names of the promotions that are read here. */
+  readonly history: (nameOf: NameOf) => React.ReactNode;
   readonly csrfToken: string;
   /** `keepForm`: only the state changed, so what is typed stays. */
   readonly onPublished: (terms: Terms, keepForm: boolean) => void;
@@ -158,6 +170,7 @@ function ProgramEditor({
   const t = useTranslations('buyer-referral');
   const tp = useTranslations('buyer-referral.program');
   const tf = useTranslations('buyer-referral.form');
+  const tc = useTranslations('buyer-referral.cost');
   const locale = useLocale();
   const command = useCouponCommand(csrfToken);
   const { read, retry } = useRead<CouponOptions>(`${PROGRAM_PATH}/options`);
@@ -170,6 +183,8 @@ function ProgramEditor({
   const [refused, setRefused] = useState<ProgramProblems>({});
   const [problem, setProblem] = useState<ReferralProblem | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
+  /** Another admin's version came in while this draft was open: publishing it would undo theirs. */
+  const [overtaken, setOvertaken] = useState(false);
   const body = useRef<HTMLFormElement>(null);
 
   // The first version turns the reward on; later ones leave the switch where it is.
@@ -180,6 +195,8 @@ function ProgramEditor({
   const found = cost.state.kind === 'ready' ? programProblemsFromApi(cost.state.check.fields) : {};
   const local: ProgramProblems = answer.ok ? {} : answer.problems;
   const dirty = !isSameProgram(form, saved);
+  const nameOf: NameOf = (id) =>
+    read.state === 'ready' ? read.body.promotions.find((one) => one.id === id)?.name : undefined;
   const guard = useEditorLeaveGuard(dirty, t('title'));
   const most = formatMinor(limits.maxRewardMinor, currency, locale);
 
@@ -225,6 +242,10 @@ function ProgramEditor({
   });
 
   function ask(on: boolean) {
+    if (overtaken) {
+      setProblem('program-changed');
+      return;
+    }
     const next = readProgramForm(form, program, on);
     if (!next.ok || Object.keys(found).length > 0) {
       setProblem('check');
@@ -246,7 +267,13 @@ function ProgramEditor({
     if (result.kind === 'done') {
       setAsked(null);
       toast.success(tp(off ? 'done-off' : 'done-publish', { version: result.body.version }));
-      onPublished(result.body, off);
+      // Turning off keeps the terms published last, and those may be another admin's by now.
+      const same = isSameProgram(programFormOf({ ...program, current: result.body }), saved);
+      if (off && dirty && !same) {
+        setOvertaken(true);
+        setProblem('program-changed');
+      }
+      onPublished(result.body, off && (same || dirty));
       return;
     }
     const named = referralProblemOf(result.failure);
@@ -262,6 +289,15 @@ function ProgramEditor({
     setAsked(null);
     setProblem(null);
   };
+  const turnsOn = asked?.kind === 'publish' && asked.draft.enabled && current?.enabled === false;
+  const costLine =
+    cost.state.kind === 'loading'
+      ? tc('loading')
+      : cost.state.kind === 'ready' && cost.state.check.cost !== null
+        ? tc('total', {
+            amount: formatMinor(cost.state.check.cost.totalMinor, currency, locale),
+          })
+        : tc('failed');
   const reloadButton =
     problem === 'program-changed' ? (
       <Button variant="secondary" onClick={onReload}>
@@ -270,157 +306,175 @@ function ProgramEditor({
     ) : null;
 
   return (
-    <form
-      ref={body}
-      noValidate
-      className="flex min-w-0 flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        ask(enabled);
-      }}
-    >
-      <Card title={tp('title')}>
-        {status}
-        {current === null ? null : (
-          <SwitchRow
-            label={tp('switch')}
-            help={tp('switch-help')}
-            caption={tp('switch-caption')}
-            checked={current.enabled}
-            disabled={command.pending}
-            onCheckedChange={(on) => (on ? ask(true) : setAsked({ kind: 'off' }))}
-          />
-        )}
-        <SwitchRow
-          label={tp('test.label')}
-          help={tp(program.testModeOnly ? 'test.locked' : 'test.help')}
-          checked={form.testMode}
-          // A real version from before the ruling was withdrawn may still go back to test mode.
-          disabled={program.testModeOnly && form.testMode}
-          changed={form.testMode !== saved.testMode}
-          onCheckedChange={(testMode) =>
-            change({ testMode }, 'referrer.promotion', 'referee.promotion')
-          }
-        />
-      </Card>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        {SIDES.map((side) => (
-          <SideCard
-            key={side}
-            side={side}
-            value={form[side]}
-            options={read.state === 'ready' ? read.body : null}
-            optionsFailed={
-              read.state === 'failed' || read.state === 'hidden'
-                ? { retry: () => void retry() }
-                : null
-            }
-            currency={currency}
-            maxReward={most}
-            errorOf={errorOf}
-            onChange={changeSide(side)}
-            onTouched={touch}
-          />
-        ))}
-        <Card title={tf('limits')}>
-          <MoneyField
-            label={tf('first-order', { currency })}
-            help={tf('first-order-help')}
-            {...text('minFirstOrder')}
-          />
-          <TextField
-            label={tf('days')}
-            help={tf('days-help', { most: limits.qualifyWithinDays })}
-            inputMode="numeric"
-            autoComplete="off"
-            dir="ltr"
-            maxLength={3}
-            {...text('days')}
-          />
-          <TextField
-            label={tf('friends')}
-            help={tf('friends-help', { most: limits.maxRewardedPerReferrer })}
-            inputMode="numeric"
-            autoComplete="off"
-            dir="ltr"
-            maxLength={4}
-            {...text('maxFriends')}
-          />
-          <MoneyField
-            label={tf('budget', { currency })}
-            help={tf('budget-help')}
-            {...text('budget')}
-          />
-        </Card>
-        <CostCheckCard state={cost.state} currency={currency} onRetry={cost.retry} />
-      </div>
-      {problem === null || asked !== null ? null : (
-        <Banner tone="critical">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{t(`problem.${problem}`)}</span>
-            {reloadButton}
-          </div>
-        </Banner>
-      )}
-      <FormSaveBar
-        dirty={dirty}
-        saving={command.pending}
-        saveLabel={tp(current === null ? 'publish-first' : 'publish')}
-        note={tp('applies')}
-        {...(current === null ? { emptySummary: tp('first-summary') } : {})}
-        onDiscard={() => {
-          setForm(saved);
-          setTouched(new Set());
-          setAttempts(0);
-          setRefused({});
-          setProblem(null);
+    <>
+      <form
+        ref={body}
+        noValidate
+        className="flex min-w-0 flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          ask(enabled);
         }}
-      />
-      {guard}
-      {asked?.kind === 'publish' ? (
-        <Dialog
-          open
-          size="form"
-          title={tp(asked.draft.enabled ? 'dialog.title-on' : 'dialog.title-off')}
-          onClose={close}
-          actions={
-            <>
-              <Button variant="secondary" disabled={command.pending} onClick={close}>
-                {tp('dialog.cancel')}
-              </Button>
-              {reloadButton ?? (
-                <Button loading={command.pending} onClick={() => void run()}>
-                  {tp('dialog.publish')}
+      >
+        <Card title={tp('title')}>
+          {status}
+          {current === null ? null : (
+            <SwitchRow
+              label={tp('switch')}
+              help={tp('switch-help')}
+              caption={tp('switch-caption')}
+              checked={current.enabled}
+              disabled={command.pending}
+              onCheckedChange={(on) => (on ? ask(true) : setAsked({ kind: 'off' }))}
+            />
+          )}
+        </Card>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {SIDES.map((side) => (
+            <SideCard
+              key={side}
+              side={side}
+              value={form[side]}
+              saved={current === null ? null : saved[side]}
+              options={read.state === 'ready' ? read.body : null}
+              optionsFailed={
+                read.state === 'failed' || read.state === 'hidden'
+                  ? { retry: () => void retry() }
+                  : null
+              }
+              currency={currency}
+              maxReward={most}
+              errorOf={errorOf}
+              onChange={changeSide(side)}
+              onTouched={touch}
+            />
+          ))}
+          <Card title={tf('limits')}>
+            <SwitchRow
+              label={tp('test.label')}
+              help={tp(program.testModeOnly ? 'test.locked' : 'test.help')}
+              checked={form.testMode}
+              // A real version from before the ruling was withdrawn may still go back to test mode.
+              disabled={program.testModeOnly && form.testMode}
+              changed={form.testMode !== saved.testMode}
+              onCheckedChange={(testMode) =>
+                change({ testMode }, 'referrer.promotion', 'referee.promotion')
+              }
+            />
+            <MoneyField
+              label={tf('first-order', { currency })}
+              help={tf('first-order-help')}
+              {...text('minFirstOrder')}
+            />
+            <TextField
+              label={tf('days')}
+              help={tf('days-help', { most: limits.qualifyWithinDays })}
+              inputMode="numeric"
+              autoComplete="off"
+              dir="ltr"
+              maxLength={3}
+              {...text('days')}
+            />
+            <TextField
+              label={tf('friends')}
+              help={tf('friends-help', { most: limits.maxRewardedPerReferrer })}
+              inputMode="numeric"
+              autoComplete="off"
+              dir="ltr"
+              maxLength={4}
+              {...text('maxFriends')}
+            />
+            <MoneyField
+              label={tf('budget', { currency })}
+              help={tf('budget-help')}
+              {...text('budget')}
+            />
+          </Card>
+          <CostCheckCard state={cost.state} currency={currency} onRetry={cost.retry} />
+        </div>
+        {problem === null || asked !== null ? null : (
+          <Banner tone="critical">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>{t(`problem.${problem}`)}</span>
+              {reloadButton}
+            </div>
+          </Banner>
+        )}
+        <FormSaveBar
+          dirty={dirty}
+          saving={command.pending}
+          saveLabel={tp(current === null ? 'publish-first' : 'publish')}
+          note={tp('applies')}
+          {...(current === null ? { emptySummary: tp('first-summary') } : {})}
+          onDiscard={() => {
+            setForm(saved);
+            setTouched(new Set());
+            setAttempts(0);
+            setRefused({});
+            if (overtaken) onReload();
+            else setProblem(null);
+          }}
+        />
+        {guard}
+        {asked?.kind === 'publish' ? (
+          <Dialog
+            open
+            size="form"
+            title={tp(
+              turnsOn
+                ? 'dialog.title-turn-on'
+                : asked.draft.enabled
+                  ? 'dialog.title-on'
+                  : 'dialog.title-off',
+            )}
+            onClose={close}
+            actions={
+              <>
+                <Button variant="secondary" disabled={command.pending} onClick={close}>
+                  {tp('dialog.cancel')}
                 </Button>
-              )}
-            </>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
-            <ProgramBadges {...asked.draft} />
-            <TermsSummary terms={asked.draft} currency={currency} />
-            {leavesTestMode(current, asked.draft) ? (
-              <Banner tone="attention">{tp('dialog.leaves-test')}</Banner>
-            ) : null}
-            <p>{tp(asked.draft.testMode ? 'dialog.test' : 'applies')}</p>
-            <p className="text-sm text-fg-muted">{tp('dialog.code')}</p>
-          </div>
-        </Dialog>
-      ) : null}
-      <ConfirmAction
-        open={asked?.kind === 'off'}
-        level={2}
-        title={tp('off.title')}
-        body={tp('off.body')}
-        rowName={t('title')}
-        confirmLabel={tp('off.action')}
-        cancelLabel={tp('off.keep')}
-        pending={command.pending}
-        error={problem === null ? null : t(`problem.${problem}`)}
-        onConfirm={() => void run()}
-        onCancel={close}
-      />
-    </form>
+                {reloadButton ?? (
+                  <Button
+                    loading={command.pending}
+                    disabled={cost.state.kind === 'loading'}
+                    onClick={() => void run()}
+                  >
+                    {tp('dialog.publish')}
+                  </Button>
+                )}
+              </>
+            }
+          >
+            <div className="flex flex-col gap-3">
+              {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
+              <ProgramBadges {...asked.draft} />
+              <TermsSummary terms={asked.draft} currency={currency} nameOf={nameOf} />
+              <p className="font-medium">{costLine}</p>
+              {turnsOn && dirty ? <p>{tp('dialog.with-changes')}</p> : null}
+              {leavesTestMode(current, asked.draft) ? (
+                <Banner tone="attention">{tp('dialog.leaves-test')}</Banner>
+              ) : null}
+              {asked.draft.testMode ? <p>{tp('dialog.test')}</p> : null}
+              <p>{tp('applies')}</p>
+              <p className="text-sm text-fg-muted">{tp('dialog.code')}</p>
+            </div>
+          </Dialog>
+        ) : null}
+        <ConfirmAction
+          open={asked?.kind === 'off'}
+          level={2}
+          title={tp('off.title')}
+          body={tp('off.body')}
+          rowName={t('title')}
+          confirmLabel={tp('off.action')}
+          cancelLabel={tp('off.keep')}
+          pending={command.pending}
+          error={problem === null ? null : t(`problem.${problem}`)}
+          onConfirm={() => void run()}
+          onCancel={close}
+        />
+      </form>
+      {history(nameOf)}
+    </>
   );
 }

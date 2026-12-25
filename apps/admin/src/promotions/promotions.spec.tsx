@@ -456,6 +456,9 @@ describe('the page of one promotion', () => {
     page(detail(referral));
     expect(screen.queryByRole('link', { name: 'Open Buyer referral' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Pause…' })).toBeTruthy();
+    cleanup();
+    page(detail({ ...referral, displayStatus: 'PAUSED' }));
+    expect(screen.queryByRole('button', { name: 'Resume…' })).toBeNull();
   });
 
   it('refuses a budget below what is used, then saves minor units and reads the page again', async () => {

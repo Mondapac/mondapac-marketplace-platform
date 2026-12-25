@@ -41,6 +41,7 @@ const open = (name, item) => async (page) => {
 const publish = async (page) => {
   await page.getByLabel('Budget a month (AUD)').fill('800');
   await open('Publish changes')(page);
+  await page.getByRole('dialog').getByText('Most this can cost').waitFor();
 };
 const wrong = async (page) => {
   await page.getByLabel('Budget a month (AUD)').fill('5');
@@ -57,15 +58,15 @@ const row = (then) => async (page) => {
 };
 // name, scenario, text that says it is drawn, what to do then, whole page or the window only.
 const views = [
-  ['rewards', 'rewards', 'Most this can cost per friend', nothing, true],
+  ['rewards', 'rewards', 'First-order discount of the friend', nothing, true],
   ['rewards-first', 'first', 'Shows what a friend costs', nothing, true],
-  ['rewards-ruling', 'ruling', 'Most this can cost per friend', nothing, true],
+  ['rewards-ruling', 'ruling', 'First-order discount of the friend', nothing, true],
   ['rewards-viewer', 'viewer', 'Version 3', nothing, true],
   ['rewards-api-problems', 'problems', 'has no budget or uses left', nothing, true],
-  ['rewards-errors', 'rewards', 'Most this can cost per friend', wrong, true],
-  ['publish', 'rewards', 'Most this can cost per friend', publish, false],
-  ['stop', 'rewards', 'Most this can cost per friend', stop, false],
-  ['history', 'rewards', 'Most this can cost per friend', open('History'), false],
+  ['rewards-errors', 'rewards', 'First-order discount of the friend', wrong, true],
+  ['publish', 'rewards', 'First-order discount of the friend', publish, false],
+  ['stop', 'rewards', 'First-order discount of the friend', stop, false],
+  ['history', 'rewards', 'First-order discount of the friend', open('History'), false],
   ['referrals', 'referrals', 'Same payment card', nothing, true],
   ['referrals-empty', 'empty', 'No referrals yet', nothing, true],
   ['review', 'review', 'Same address', nothing, true],

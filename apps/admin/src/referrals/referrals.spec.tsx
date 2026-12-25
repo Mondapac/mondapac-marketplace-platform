@@ -19,6 +19,7 @@ import {
   REJECT_REASONS,
   isBeingPaid,
   isBlock,
+  isFixable,
   type CostCheck,
   type Program,
   type ReferralRow,
@@ -135,6 +136,12 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const dialog = () => within(screen.getByRole('dialog'));
+/** The dialog's Publish is on once the cost is worked out. */
+const publish = async () => {
+  const send = dialog().getByRole<HTMLButtonElement>('button', { name: 'Publish' });
+  await waitFor(() => expect(send.disabled).toBe(false));
+  fireEvent.click(send);
+};
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
@@ -181,7 +188,7 @@ afterEach(cleanup);
 describe('the reward', () => {
   it('shows what a friend costs and how many orders pay it back', async () => {
     page();
-    expect(await screen.findByText('Most this can cost per friend: $22.00')).toBeTruthy();
+    expect(await screen.findAllByText('Most this can cost per friend: $22.00')).toHaveLength(2);
     expect(screen.getByText('First-order discount of the friend')).toBeTruthy();
     expect(screen.getByText(/^About 4 orders of \$60\.00 pay it back\./)).toBeTruthy();
     expect(screen.getByText('The monthly budget pays for 33 friends.')).toBeTruthy();
@@ -195,7 +202,7 @@ describe('the reward', () => {
     fireEvent.click(button('Publish changes'));
     expect(commands()).toEqual([]);
     expect(dialog().getByText('$600.00 a month')).toBeTruthy();
-    fireEvent.click(dialog().getByRole('button', { name: 'Publish' }));
+    await publish();
     await waitFor(() => expect(commands()).toHaveLength(1));
     const [method, path, body] = commands()[0]!;
     expect([method, path]).toEqual(['POST', 'promotions/admin/referral-program/publish']);
@@ -237,7 +244,7 @@ describe('the reward', () => {
     page();
     type('Budget a month (AUD)', '600');
     fireEvent.click(button('Publish changes'));
-    fireEvent.click(dialog().getByRole('button', { name: 'Publish' }));
+    await publish();
     fireEvent.click(await dialog().findByRole('button', { name: 'Load again' }));
     expect(await screen.findByText(/^Version 9, published/)).toBeTruthy();
   });
@@ -256,6 +263,39 @@ describe('the reward', () => {
     );
     await screen.findByText(/^Version 4, published/);
     expect(screen.getByLabelText<HTMLInputElement>('Budget a month (AUD)').value).toBe('600');
+  });
+
+  it('does not let an old draft undo a version that another admin published meanwhile', async () => {
+    const theirs = { ...TERMS, version: 5, enabled: false, monthlyBudgetMinor: '20000' };
+    reply.command = () => ok(theirs);
+    page();
+    type('Budget a month (AUD)', '600');
+    fireEvent.click(screen.getByRole('switch', { name: /^New invites/ }));
+    fireEvent.click(button('Stop new invites'));
+    expect(await screen.findByText(/^A newer version is published/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: /^New invites/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    reply.program = { ...PROGRAM, current: theirs };
+    fireEvent.click(button('Load again'));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Budget a month (AUD)').value).toBe('200.00'),
+    );
+    fireEvent.click(screen.getByRole('switch', { name: /^New invites/ }));
+    expect(dialog().getByText('Turn on new invites?')).toBeTruthy();
+    expect(dialog().queryByText('This also publishes your unsaved changes.')).toBeNull();
+  });
+
+  it('shows what a friend costs in the dialog, and waits for it', async () => {
+    page();
+    fireEvent.click(screen.getByRole('switch', { name: /^Test mode/ }));
+    fireEvent.click(button('Publish changes'));
+    expect(dialog().getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(
+      true,
+    );
+    expect(await dialog().findByText('Most this can cost per friend: $22.00')).toBeTruthy();
+    expect(dialog().getByRole<HTMLButtonElement>('button', { name: 'Publish' }).disabled).toBe(
+      false,
+    );
   });
 
   it('turns the reward on with its first version, in test mode until the tax ruling', () => {
@@ -331,6 +371,9 @@ describe('one referral', () => {
   const open = async (tab: ReferralTab = 'review', gates: Partial<ReferralGates> = {}) => {
     page(tab, gates);
     fireEvent.click(await screen.findByRole('button', { name: /^Open referral/ }));
+    // It is read again before anything can be decided.
+    await waitFor(() => expect(lists().at(-1)).toContain('pageSize=1&'));
+    await new Promise((resolve) => setTimeout(resolve));
   };
 
   it('approves with the check that was on the screen, and names the doubts', async () => {
@@ -363,7 +406,52 @@ describe('one referral', () => {
     expect(await screen.findByText(/^This referral was checked again meanwhile/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve and pay' })).toBeNull();
     expect(await screen.findByText('Same payment card')).toBeTruthy();
-    expect(screen.getByText('An approval stops while this stays true.')).toBeTruthy();
+    expect(screen.getByText('It cannot be approved while this stays true.')).toBeTruthy();
+    expect(button('Approve…').disabled).toBe(true);
+  });
+
+  it('names every doubt that is overruled, also one the last check did not find', async () => {
+    reply.rows = [row('a1', { holdReasons: ['SAME_PHONE', 'BUDGET_USED'] })];
+    await open();
+    fireEvent.click(button('Approve…'));
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .slice(-2)
+        .map((one) => one.textContent),
+    ).toEqual([
+      expect.stringContaining('Same phone number'),
+      expect.stringContaining('Same address'),
+    ]);
+  });
+
+  it.each([
+    ['stopped', 'HELD', /^The approval was stopped and nothing was paid/],
+    ['paid', 'QUALIFIED', 'Both rewards are paid.'],
+  ] as const)('says that an approval was %s', async (_name, status, words) => {
+    reply.command = () => {
+      reply.rows = [
+        row('a1', {
+          status,
+          lastCheck: { at: '2026-12-25T00:00:00Z', findings: ['ORDER_ON_HOLD'] },
+        }),
+      ];
+      return ok({});
+    };
+    await open();
+    fireEvent.click(button('Approve…'));
+    fireEvent.click(button('Approve and pay'));
+    expect(await screen.findByText(words, {}, { timeout: 5000 })).toBeTruthy();
+  });
+
+  it('decides nothing before the referral was read again', async () => {
+    page('review');
+    const line = await screen.findByRole('button', { name: /^Open referral/ });
+    reply.rows = [];
+    fireEvent.click(line);
+    expect(await screen.findByText('This referral could not be loaded.')).toBeTruthy();
+    expect(button('Approve…').disabled).toBe(true);
+    expect(button('Refuse…').disabled).toBe(true);
   });
 
   it('wants a reason before it refuses', async () => {
@@ -414,6 +502,7 @@ describe('the words', () => {
       true,
       true,
     ]);
+    expect([isFixable('BUDGET_USED'), isFixable('SAME_CARD')]).toEqual([true, false]);
     const asked = row('a1', { releaseRequestedAt: CHECKED });
     expect(isBeingPaid(asked, Date.parse(CHECKED) + 59 * 60_000)).toBe(true);
     expect(isBeingPaid(asked, Date.parse(CHECKED) + 60 * 60_000)).toBe(false);

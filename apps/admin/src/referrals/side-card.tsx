@@ -14,6 +14,7 @@ import type { Side } from './types.ts';
 export function SideCard({
   side,
   value,
+  saved,
   options,
   optionsFailed,
   currency,
@@ -24,6 +25,8 @@ export function SideCard({
 }: {
   readonly side: Side;
   readonly value: SideForm;
+  /** As published last; null before the first version. */
+  readonly saved: SideForm | null;
   /** Null while they are read. */
   readonly options: CouponOptions | null;
   readonly optionsFailed: { readonly retry: () => void } | null;
@@ -48,6 +51,7 @@ export function SideCard({
         label={t('credit.on')}
         help={t('credit.help')}
         checked={value.credit}
+        changed={saved !== null && saved.credit !== value.credit}
         onCheckedChange={(credit) => onChange({ credit }, side, `${side}.credit`)}
       />
       {value.credit ? (
@@ -65,6 +69,7 @@ export function SideCard({
         label={t('coupon.on')}
         help={t('coupon.help')}
         checked={value.coupon}
+        changed={saved !== null && saved.coupon !== value.coupon}
         onCheckedChange={(coupon) =>
           onChange(
             { coupon },

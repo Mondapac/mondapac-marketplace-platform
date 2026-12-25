@@ -146,7 +146,8 @@ export function PromotionsList({
             onSelect: () => onOpen({ kind: 'pause', promotion: targetOfRow(row) }),
           });
         }
-        if (canResume(row.status)) {
+        // A referral reward is only ever turned on on its own page.
+        if (canResume(row.status) && row.type !== 'REFERRAL') {
           items.push({
             id: 'resume',
             label: tl('actions.resume'),

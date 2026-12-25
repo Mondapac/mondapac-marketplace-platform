@@ -25,8 +25,10 @@ import { ReferralStatusBadge, useRewardWords } from './referral-words.tsx';
 import {
   REFERRALS_PATH,
   REFUSAL_REASONS,
+  findingsOf,
   isBeingPaid,
   isBlock,
+  isFixable,
   type ReferralPage,
   type ReferralRow,
   type RefusalReason,
@@ -35,6 +37,15 @@ import {
 /** After an ask the worker needs a moment: the panel reads the referral again this often. */
 const LOOK_EVERY_MS = 3000;
 const LOOKS = 10;
+
+/** How the worker answered what was asked here. */
+type Outcome = 'paid' | 'stopped' | 'checked' | 'slow';
+const OUTCOME_TONE = {
+  paid: 'success',
+  stopped: 'attention',
+  checked: 'info',
+  slow: 'info',
+} as const;
 
 /**
  * One referral beside the list (marketing plan PR 3.3): the two buyers, the order, what both would
@@ -74,7 +85,13 @@ export function ReferralPanel({
   const [dialog, setDialog] = useState<'release' | 'refuse' | null>(null);
   const [problem, setProblem] = useState<ReferralProblem | null>(null);
   /** What was asked of the worker, and the check that was on the row then. */
-  const [waiting, setWaiting] = useState<{ readonly before: string | null } | null>(null);
+  const [waiting, setWaiting] = useState<{
+    readonly before: string | null;
+    readonly release: boolean;
+  } | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  /** The list may be old: nothing is decided before the referral was read again. */
+  const [fresh, setFresh] = useState(false);
   const live = useRef(true);
   const { id, status, people, orderId, lastCheck, holdReasons, terms } = row;
 
@@ -87,15 +104,17 @@ export function ReferralPanel({
     const found = result.ok ? (result.body.items[0] ?? null) : null;
     if (!result.ok && result.failure.status === 401) window.location.assign('/session-ended');
     setFailed(found === null);
+    setFresh(found !== null);
     if (found !== null) setRow(found);
     return found;
   }, [id]);
   useEffect(() => {
     live.current = true;
+    void read();
     return () => {
       live.current = false;
     };
-  }, []);
+  }, [read]);
 
   // The worker answers in a moment: read the referral again until its check is a new one.
   useEffect(() => {
@@ -110,6 +129,15 @@ export function ReferralPanel({
             (now.releaseRequestedAt === null && (now.lastCheck?.at ?? null) !== waiting.before));
         if (answered || looks >= LOOKS) {
           setWaiting(null);
+          setOutcome(
+            !answered
+              ? 'slow'
+              : now.status === 'QUALIFIED'
+                ? 'paid'
+                : waiting.release
+                  ? 'stopped'
+                  : 'checked',
+          );
           onChanged();
         }
       });
@@ -119,6 +147,7 @@ export function ReferralPanel({
 
   async function ask(path: 'check' | 'release' | 'refuse', body: object) {
     setProblem(null);
+    setOutcome(null);
     const answer = await command.run(`${REFERRALS_PATH}/${encodeURIComponent(id)}/${path}`, body);
     if (answer.kind === 'silent') return;
     if (answer.kind === 'failed') {
@@ -135,7 +164,9 @@ export function ReferralPanel({
     toast.success(tp(`done.${path}`));
     await read();
     onChanged();
-    if (path !== 'refuse') setWaiting({ before: lastCheck?.at ?? null });
+    if (path !== 'refuse') {
+      setWaiting({ before: lastCheck?.at ?? null, release: path === 'release' });
+    }
   }
 
   const instant = (at: string) => formatInstantInZone(at, locale, zone);
@@ -155,8 +186,11 @@ export function ReferralPanel({
   };
   const held = status === 'HELD';
   const paying = held && isBeingPaid(row, Date.now());
-  const findings = lastCheck === null ? holdReasons : lastCheck.findings;
+  const findings = findingsOf(row);
   const blocks = findings.filter(isBlock);
+  // The worker pays over any doubt that was ever on the referral, not only the last ones.
+  const doubts = [...new Set([...holdReasons, ...findings])].filter((one) => !isBlock(one));
+  const stuck = command.pending || paying || waiting !== null || !fresh;
   const found = (list: readonly string[]) => (
     <ul className="list-disc ps-5">
       {list.map((one) => (
@@ -191,25 +225,35 @@ export function ReferralPanel({
         {problem === null || dialog !== null ? null : (
           <Banner tone="critical">{t(`problem.${problem}`)}</Banner>
         )}
+        {outcome === null ? null : (
+          <div role="status">
+            <Banner tone={OUTCOME_TONE[outcome]}>{tp(`outcome.${outcome}`)}</Banner>
+          </div>
+        )}
         {paying ? <Banner tone="info">{tp('paying')}</Banner> : null}
         {held ? (
           <Card title={tp('why')}>
-            {found(holdReasons)}
-            <p className="text-sm text-fg-muted">
-              {row.heldAt === null ? null : tp('since', { when: instant(row.heldAt) })}
-            </p>
-            <h3 className="font-semibold">{tp('last-check')}</h3>
-            {lastCheck === null ? (
-              <p className="text-fg-muted">{tp('no-check')}</p>
-            ) : (
-              <>
-                <p className="text-sm text-fg-muted">
-                  {tp('checked', { when: instant(lastCheck.at) })}
+            {findings.length === 0 ? <p>{tp('clear')}</p> : found(findings)}
+            <div className="flex flex-col gap-1 text-sm text-fg-muted">
+              <p>
+                {lastCheck === null
+                  ? tp('no-check')
+                  : tp('checked', { when: instant(lastCheck.at) })}
+              </p>
+              {row.heldAt === null ? null : (
+                <p>
+                  {tp('since', {
+                    when: instant(row.heldAt),
+                    why: holdReasons.map((one) => t(`finding.${one}`)).join(', '),
+                  })}
                 </p>
-                {findings.length === 0 ? <p>{tp('clear')}</p> : found(findings)}
-              </>
+              )}
+            </div>
+            {blocks.length === 0 ? null : (
+              <Banner tone="attention">
+                {tp(blocks.every(isFixable) ? 'blocked-fixable' : 'blocked')}
+              </Banner>
             )}
-            {blocks.length === 0 ? null : <Banner tone="attention">{tp('blocked')}</Banner>}
           </Card>
         ) : null}
         <Card title={tp('details')}>
@@ -261,24 +305,13 @@ export function ReferralPanel({
         </Card>
         {held && gates.decider ? (
           <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={command.pending || paying || waiting !== null}
-              onClick={() => setDialog('release')}
-            >
+            <Button disabled={stuck || blocks.length > 0} onClick={() => setDialog('release')}>
               {tp('release')}
             </Button>
-            <Button
-              variant="destructive"
-              disabled={command.pending || paying}
-              onClick={() => setDialog('refuse')}
-            >
+            <Button variant="destructive" disabled={stuck} onClick={() => setDialog('refuse')}>
               {tp('refuse')}
             </Button>
-            <Button
-              variant="secondary"
-              disabled={command.pending || paying || waiting !== null}
-              onClick={() => void ask('check', {})}
-            >
+            <Button variant="secondary" disabled={stuck} onClick={() => void ask('check', {})}>
               {t('compare.one')}
             </Button>
           </div>
@@ -319,10 +352,10 @@ export function ReferralPanel({
                 ]}
               />
             )}
-            {findings.length === 0 ? null : (
+            {doubts.length === 0 ? null : (
               <>
                 <p>{tp('release-dialog.doubts')}</p>
-                {found(findings)}
+                {found(doubts)}
               </>
             )}
           </div>
@@ -355,6 +388,7 @@ function RefuseDialog({
   const tr = useTranslations('buyer-referral.panel.refuse-dialog');
   const [reason, setReason] = useState<RefusalReason | null>(null);
   const [tried, setTried] = useState(false);
+  const options = useRef<HTMLDivElement>(null);
   return (
     <Dialog
       open
@@ -368,14 +402,18 @@ function RefuseDialog({
           <Button
             variant="destructive-solid"
             loading={pending}
-            onClick={() => (reason === null ? setTried(true) : onRefuse(reason))}
+            onClick={() => {
+              if (reason !== null) return onRefuse(reason);
+              setTried(true);
+              options.current?.querySelector('input')?.focus();
+            }}
           >
             {tr('action')}
           </Button>
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div ref={options} className="flex flex-col gap-4">
         {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
         <p>{tr('body')}</p>
         <RadioGroup
@@ -385,12 +423,14 @@ function RefuseDialog({
           disabled={pending}
           options={REFUSAL_REASONS.map((value) => ({ value, label: t(`rejected.${value}`) }))}
           onChange={(value) => setReason(REFUSAL_REASONS.find((one) => one === value) ?? null)}
+          note={
+            tried && reason === null ? (
+              <span role="alert" className="text-critical-fg">
+                {tr('reason-required')}
+              </span>
+            ) : null
+          }
         />
-        {tried && reason === null ? (
-          <p role="alert" className="text-sm text-critical-fg">
-            {tr('reason-required')}
-          </p>
-        ) : null}
       </div>
     </Dialog>
   );

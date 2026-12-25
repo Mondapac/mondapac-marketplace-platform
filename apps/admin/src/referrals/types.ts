@@ -125,6 +125,20 @@ const DOUBTS: readonly Finding[] = [
   'CARD_UNKNOWN',
 ];
 export const isBlock = (finding: Finding): boolean => !DOUBTS.includes(finding);
+/** Blocks that somebody can take away: more budget, another promotion, a released payout. */
+const FIXABLE: readonly Finding[] = [
+  'BUDGET_USED',
+  'REWARD_UNAVAILABLE',
+  'ORDER_ON_HOLD',
+  'NOT_PAYABLE',
+];
+export const isFixable = (finding: Finding): boolean => FIXABLE.includes(finding);
+/** What the last look found; before the first one, why the referral was held. */
+export const findingsOf = ({
+  lastCheck,
+  holdReasons,
+}: Pick<ReferralRow, 'lastCheck' | 'holdReasons'>): readonly Finding[] =>
+  lastCheck === null ? holdReasons : lastCheck.findings;
 
 /** Why a held referral may be refused by a person. */
 export const REFUSAL_REASONS = [
@@ -132,14 +146,11 @@ export const REFUSAL_REASONS = [
   'SAME_PAYMENT',
   'NOT_GENUINE',
   'ORDER_RETURNED',
+  'OTHER_SOURCE',
+  'CAP_REACHED',
 ] as const;
 export type RefusalReason = (typeof REFUSAL_REASONS)[number];
-export const REJECT_REASONS = [
-  ...REFUSAL_REASONS,
-  'CAP_REACHED',
-  'BUDGET_EXHAUSTED',
-  'OTHER_SOURCE',
-] as const;
+export const REJECT_REASONS = [...REFUSAL_REASONS, 'BUDGET_EXHAUSTED'] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
 export interface ReferralRow {

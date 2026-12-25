@@ -178,6 +178,15 @@ export function ReferralsList({
                 row.status === 'REJECTED' && row.rejectReason !== null
                   ? [t(`rejected.${row.rejectReason}`)]
                   : row.holdReasons.map((one) => t(`finding.${one}`));
+              const last =
+                row.status === 'HELD' && row.lastCheck !== null
+                  ? t('last-check', {
+                      found:
+                        row.lastCheck.findings.length === 0
+                          ? 'none'
+                          : row.lastCheck.findings.map((one) => t(`finding.${one}`)).join(', '),
+                    })
+                  : null;
               return lines.length === 0 ? (
                 '—'
               ) : (
@@ -185,6 +194,7 @@ export function ReferralsList({
                   {lines.map((line) => (
                     <span key={line}>{line}</span>
                   ))}
+                  {last === null ? null : <span className="text-sm text-fg-muted">{last}</span>}
                 </span>
               );
             },

@@ -12,10 +12,12 @@ import { PROGRAM_PATH, type TermsVersion, type TermsVersions } from './types.ts'
 export function HistoryPanel({
   currency,
   zone,
+  nameOf,
   onClose,
 }: {
   readonly currency: string;
   readonly zone: string;
+  readonly nameOf?: ((promotionId: string) => string | undefined) | undefined;
   readonly onClose: () => void;
 }) {
   const t = useTranslations('buyer-referral.history');
@@ -55,7 +57,7 @@ export function HistoryPanel({
                 })}
               </p>
             </div>
-            <TermsSummary terms={one} currency={currency} />
+            <TermsSummary terms={one} currency={currency} nameOf={nameOf} />
           </Card>
         ))}
         {state === 'loading' ? <SkeletonRows label={t('loading')} rows={4} /> : null}

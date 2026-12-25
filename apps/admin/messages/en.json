@@ -30970,7 +30970,7 @@
         "about": "Buyers invite friends with a code. When the friend’s first order is delivered, both get the reward you publish here.",
         "good": [
           "Rewards is what both sides get and its limits. Publishing asks for a two-step code and makes a new version.",
-          "A friend keeps the version of the day they joined. Later changes apply to new invites only.",
+          "A friend keeps the rewards and limits of the day they joined. A new monthly budget applies to everyone at once.",
           "The cost check adds the rewards and the first-order discount of a friend, and shows how many orders pay that back.",
           "A referral waits under Needs review when both buyers look like one household, something could not be compared, or the budget is used up.",
           "Approve pays both rewards after one more check. Refuse pays nobody. Neither can be undone.",
@@ -36105,13 +36105,13 @@
       "switch-caption": "Changes at once, after you confirm",
       "test": {
         "label": "Test mode",
-        "help": "Rewards are only noted. Nobody gets credit or a coupon.",
-        "locked": "Stays on until the tax ruling. Rewards are only noted."
+        "help": "Rewards are recorded but not paid. Nobody gets credit or a coupon.",
+        "locked": "Stays on until the tax ruling. Rewards are recorded but not paid."
       },
       "publish": "Publish changes",
       "publish-first": "Publish and turn on",
       "first-summary": "Not published yet",
-      "applies": "Changes apply to new invites only. Friends already invited keep their terms.",
+      "applies": "Rewards and limits apply to new invites only. The monthly budget applies to everyone at once.",
       "done-publish": "Version {version} is published",
       "done-off": "New invites are off",
       "dialog": {
@@ -36120,8 +36120,10 @@
         "cancel": "Cancel",
         "publish": "Publish",
         "code": "You will be asked for a two-step code.",
-        "test": "In test mode rewards are only noted. Nobody is paid.",
-        "leaves-test": "Friends who joined in test mode and still wait for their first order will get real rewards too."
+        "test": "In test mode rewards are recorded but not paid.",
+        "leaves-test": "Friends who joined in test mode and still wait for their first order will get real rewards too.",
+        "title-turn-on": "Turn on new invites?",
+        "with-changes": "This also publishes your unsaved changes."
       },
       "off": {
         "title": "Stop new invites?",
@@ -36159,7 +36161,7 @@
         "days": "Good for (days)",
         "days-help": "Leave it empty to end with the promotion."
       },
-      "limits": "First order and limits",
+      "limits": "Limits and test mode",
       "first-order": "Smallest first order ({currency})",
       "first-order-help": "Goods only, after discounts. Leave it empty for any amount.",
       "days": "Days to place it",
@@ -36220,7 +36222,10 @@
       "friends": "Rewarded friends per buyer",
       "friends-value": "Up to {count, number}",
       "budget": "Budget",
-      "budget-value": "{amount} a month"
+      "budget-value": "{amount} a month",
+      "referrer-coupon": "Their coupon is from",
+      "referee-coupon": "Friend’s coupon is from",
+      "promotion": "Promotion {id}"
     },
     "history": {
       "open": "History",
@@ -36296,7 +36301,7 @@
     "row-name": "Referral {id}",
     "row-version": "Version {version}",
     "row-version-test": "Version {version}, test mode",
-    "row-old": "Before versions",
+    "row-old": "Older program",
     "open-named": "Open referral {id}",
     "customer": "Customer {id}",
     "order": "Order {id}",
@@ -36315,7 +36320,8 @@
       "one": "Check again",
       "bulk": "Check again",
       "done": "{count, plural, one {# referral is being checked again} other {# referrals are being checked again}}",
-      "partly": "{done} being checked again, {failed} could not be"
+      "partly": "{done} being checked again, {failed} could not be",
+      "progress": "Checking {at} of {count}"
     },
     "panel": {
       "close": "Close",
@@ -36323,16 +36329,15 @@
       "failed": "This referral could not be loaded.",
       "paying": "An admin approved it. We check it once more and then pay both rewards.",
       "why": "Why it waits",
-      "since": "Waiting since {when}",
-      "last-check": "Last check",
+      "since": "Waiting since {when} for: {why}",
       "no-check": "Not checked again yet.",
       "checked": "Checked {when}",
-      "clear": "Nothing found.",
-      "blocked": "An approval stops while this stays true.",
+      "clear": "The last check found nothing.",
+      "blocked": "It cannot be approved while this stays true.",
       "details": "Referral",
       "referrer": "Buyer who invites",
       "referee": "Friend",
-      "people-hidden": "Hidden",
+      "people-hidden": "You need access to customers to see this.",
       "order": "First order",
       "joined": "Joined",
       "expires": "Has until",
@@ -36364,6 +36369,13 @@
         "check": "Being checked again",
         "release": "Approved. We check it once more and pay.",
         "refuse": "Refused"
+      },
+      "blocked-fixable": "It cannot be approved now. Fix this first, then choose Check again.",
+      "outcome": {
+        "paid": "Both rewards are paid.",
+        "stopped": "The approval was stopped and nothing was paid. See why it waits below.",
+        "checked": "The check is finished.",
+        "slow": "It is still being checked. You can close this and come back later."
       }
     },
     "problem": {
@@ -36372,7 +36384,7 @@
       "denied": "You may not do this.",
       "disabled": "Promotions are off in this market.",
       "check": "Check the marked fields.",
-      "program-changed": "Another admin published a version meanwhile. Load it again; what you typed is lost.",
+      "program-changed": "A newer version is published. Load it again; what you typed is lost.",
       "tax-ruling": "Only test mode can be published until the tax ruling.",
       "referral-changed": "This referral was checked again meanwhile. Look at the new result, then decide.",
       "referral-decided": "This referral was decided already.",
@@ -36392,7 +36404,7 @@
       },
       "search": {
         "label": "Search referrals",
-        "placeholder": "Whole ID",
+        "placeholder": "Referral, order or customer ID",
         "invalid": "Paste the whole ID of a referral, an order or a customer."
       },
       "filter": {
@@ -36486,7 +36498,7 @@
       },
       "search": {
         "label": "Search referrals",
-        "placeholder": "Whole ID",
+        "placeholder": "Referral, order or customer ID",
         "invalid": "Paste the whole ID of a referral, an order or a customer."
       },
       "filter": {
@@ -36570,7 +36582,8 @@
         "too-large": "More than {max} referrals match. Narrow the filter and export again.",
         "unavailable": "The file could not be made. Try again in a moment."
       }
-    }
+    },
+    "last-check": "Last check: {found, select, none {nothing found} other {{found}}}"
   },
   "coupons": {
     "unavailable": "Coupons can't be loaded right now.",
