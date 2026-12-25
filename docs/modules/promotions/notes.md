@@ -1003,8 +1003,9 @@ credit, a coupon, or both), the friend's least first order, the days to place it
 of one referrer and a budget for each month. Every publish is a new version that never changes; the newest
 says whether new invites are taken.
 
-- A friend keeps the terms of the day they joined, also after a change or a stop. Two things come from the
-  newest version: the month's budget, and whether a program in test mode is real by now.
+- A friend keeps the terms of the day they joined, also after a change or a stop. Only the month's budget
+  comes from the newest version. An invite made in test mode stays a test, also once the program is real:
+  the site never offers a test, so nobody was promised a reward.
 - One REFERRAL promotion per Market carries the program: made with the first version, named "Buyer
   referral", paused while the program is off, without a budget of its own. Its row lock orders the versions
   and is held while caps and budget are counted. The general form of promotions no longer makes or edits a
@@ -1091,7 +1092,14 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   link that leaves the site, and theirs holds the code.
 - **A full referrer.** `apply` now refuses the code of a referrer who has `maxRewarded` rewarded friends, with
   the same `referral-not-eligible`: the friend would order for a reward nobody gets. Friends who joined before
-  that still end as `CAP_REACHED`.
+  that still end as `CAP_REACHED`, and so does one whose referrer became full between the look at the code and
+  the write: the account's source is that friend's by then and never changes (ADR-0065), so a refusal would
+  leave the customer with no invite and no other to use.
+- **Tries.** `apply` counts wrong codes with a key of its own (`friend-code`), 10 for an account and 30 for a client
+  address in 10 minutes, as discount codes do; a code that exists, a refusal and a text that can be no code are not
+  counted. Over the limit it is 429 `request.throttled`, and an unreadable counter refuses the call.
+- **Who may join a test.** Only a direct call can, to try the program, and its invite never pays. A real program whose
+  tax ruling was taken back takes nobody.
 - **One invitation at a time.** The code of a friend's link and the token of a store's link share one place (a
   first-party cookie for a day; the link opened last wins, as an account has one source, ADR-0065). It is
   cleared at sign-out, after use and by "Not now". Nothing is used without a click.
