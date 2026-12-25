@@ -5,17 +5,47 @@ import type {
 } from '../../application/ports/business-register-lookup';
 import type { RegisterLookupPolicy } from '../../application/ports/register-lookup-policy';
 import type { AppConfig } from '../../../../platform/config/app-config';
-import { FAKE_REGISTER_ADAPTER, fakeRegisterLookupAllowed } from './fake';
+import { ABR_REGISTER_ADAPTER, AbrRegisterLookup } from './abr';
+import { FAKE_REGISTER_ADAPTER, FakeRegisterLookup, fakeRegisterLookupAllowed } from './fake';
 import { NoneRegisterLookup } from './none';
 
 /**
- * The adapter codes this environment has besides `none`: the `fake` only on an explicit
- * development or test start. The one gate both the policy's start-up check and the adapter map use.
+ * The adapter codes this environment has besides `none`: `abr` always, the `fake` only on an
+ * explicit development or test start. The one gate both the policy's start-up check and the
+ * adapter map use. Whether a Market has the access key of `abr` is {@link registerAccessKeyed}.
  */
 export function availableRegisterAdapterCodes(
   environment: Pick<AppConfig, 'nodeEnv' | 'nodeEnvExplicit'>,
 ): ReadonlySet<string> {
-  return new Set(fakeRegisterLookupAllowed(environment) ? [FAKE_REGISTER_ADAPTER] : []);
+  return new Set([
+    ABR_REGISTER_ADAPTER,
+    ...(fakeRegisterLookupAllowed(environment) ? [FAKE_REGISTER_ADAPTER] : []),
+  ]);
+}
+
+/**
+ * Whether the adapter has what it needs to work in the Market: `abr` needs the Market's access key
+ * (`ABR_LOOKUP_GUID`). Without it the Market is as with `none`: no call, no quota, no result, and
+ * the reviewer checks the register by hand.
+ */
+export function registerAccessKeyed(
+  config: Pick<AppConfig, 'abrLookup'>,
+): (adapter: string, marketId: string) => boolean {
+  return (adapter, marketId) =>
+    adapter !== ABR_REGISTER_ADAPTER || Object.hasOwn(config.abrLookup.accessKeys, marketId);
+}
+
+/** The adapters behind {@link availableRegisterAdapterCodes}, by code. */
+export function registerAdaptersOf(
+  config: Pick<AppConfig, 'nodeEnv' | 'nodeEnvExplicit' | 'abrLookup'>,
+): ReadonlyMap<string, BusinessRegisterLookup> {
+  const adapters = new Map<string, BusinessRegisterLookup>([
+    [ABR_REGISTER_ADAPTER, new AbrRegisterLookup(config.abrLookup.accessKeys)],
+  ]);
+  if (fakeRegisterLookupAllowed(config)) {
+    adapters.set(FAKE_REGISTER_ADAPTER, new FakeRegisterLookup());
+  }
+  return adapters;
 }
 
 /** Market configuration names an adapter that no file implements: refused, never replaced. */

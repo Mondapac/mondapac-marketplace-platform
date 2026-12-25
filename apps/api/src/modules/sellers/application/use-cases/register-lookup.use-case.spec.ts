@@ -723,6 +723,8 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
                 businessName: 'Somebody Else Limited',
                 registeredForIndirectTax: true,
                 postcode: FIXTURES[code].otherPostcode,
+                entityKind: null,
+                indirectTaxRegisteredFrom: null,
               },
             },
           ],
@@ -784,7 +786,13 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
             number!,
             {
               outcome: 'active',
-              values: { businessName: 'Anyone', registeredForIndirectTax: true, postcode: '9' },
+              values: {
+                businessName: 'Anyone',
+                registeredForIndirectTax: true,
+                postcode: '9',
+                entityKind: null,
+                indirectTaxRegisteredFrom: null,
+              },
             },
           ],
         ]),
