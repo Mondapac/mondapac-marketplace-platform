@@ -150,9 +150,9 @@ describe('Analytics > Marketing', () => {
     const last = within(rows).getAllByRole('listitem').at(-1)!.textContent;
     for (const words of [
       'Shop referrals',
-      '21 uses',
+      '21 orders',
       '$450.00',
-      'Commission Mondapac did not take, less what refunds gave back.',
+      'Not a discount: commission Mondapac did not charge, after refunds.',
     ]) {
       expect(last).toContain(words);
     }

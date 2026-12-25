@@ -364,11 +364,6 @@
     "whenSellerNotApproved": "deny"
   },
   {
-    "name": "commission-payouts.commission-reward-cost",
-    "rule": "permissions",
-    "whenSellerNotApproved": "allow"
-  },
-  {
     "name": "commission-payouts.count-seller-disputes-needing-reply",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"

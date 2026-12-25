@@ -116,7 +116,7 @@ export interface DiscountKindCost {
  * both already left out of `amount`.
  * Commission rewards of shop referrals are in `amount` and `platformShare` too, already net of
  * refunds, and in no count of discounted orders.
- * Below {@link MIN_COUNT_BASE} discounted orders (or orders with such a reward, when more) the numbers are held back (`not-enough-data`);
+ * Below {@link MIN_COUNT_BASE} discounted orders (without any: orders with such a reward) the numbers are held back (`not-enough-data`);
  * a kind with 1 to 4 uses and a `released` of 1 to 4 orders are held back alone.
  * Amounts include GST, as the prices they were taken from.
  */
@@ -229,9 +229,10 @@ export function discountCostOf(
   const { orders, sellerShare } = now.kept;
   const amount = now.kept.amount + given.amount;
   const platformShare = now.kept.platformShare + given.amount;
-  const counted = Math.max(orders, given.orders);
-  if (counted < MIN_COUNT_BASE) {
-    return { status: 'not-enough-data', orders: counted, minimum: MIN_COUNT_BASE };
+  // One to four discounted orders stay hidden however many rewards there are: the total less the
+  // rewards would tell their amount.
+  if (heldBack(orders) || (orders === 0 && given.orders < MIN_COUNT_BASE)) {
+    return { status: 'not-enough-data', orders: orders || given.orders, minimum: MIN_COUNT_BASE };
   }
   const byKind = new Map(now.byKind.map((row) => [row.kind, row]));
   const { codes } = now;

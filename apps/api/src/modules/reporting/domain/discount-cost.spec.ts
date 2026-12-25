@@ -131,9 +131,33 @@ describe('discountCostOf', () => {
       });
     });
 
-    it('answers when only the rewards reach five orders, and refuses sums that cannot be', () => {
-      expect(cost(rewards(5, 900n), NO_REWARDS, 2)).toMatchObject({ orders: 2, amount: 3_900n });
-      expect(() => cost(rewards(4, 900n), NO_REWARDS, 2)).toThrow('expected an answer');
+    it('answers for rewards alone, never when they would tell one to four discounted orders', () => {
+      const alone = (current: RewardTotals, orders = 0) =>
+        discountCostOf(
+          totals(orders, orders === 0 ? {} : { firstOrder: 2_000n }),
+          totals(0, {}),
+          100_000n,
+          { current, previous: NO_REWARDS },
+        );
+      expect(alone(rewards(5, 900n))).toMatchObject({
+        status: 'available',
+        orders: 0,
+        amount: 900n,
+        sellerShare: 0n,
+      });
+      expect(alone(rewards(4, 900n))).toEqual({
+        status: 'not-enough-data',
+        orders: 4,
+        minimum: 5,
+      });
+      expect(alone(rewards(50, 900n), 2)).toEqual({
+        status: 'not-enough-data',
+        orders: 2,
+        minimum: 5,
+      });
+    });
+
+    it('refuses sums that cannot be', () => {
       expect(() => cost(rewards(6, -1n))).toThrow(RangeError);
       expect(() => cost(rewards(6, 1n, true, 7))).toThrow(RangeError);
     });

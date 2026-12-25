@@ -1187,8 +1187,14 @@ shop or was brought. It is no discount, so no buyer paid less and `orders` does 
   rewards since is already taken off, whenever it happened, so a past period can get lower. The card does
   not show that part apart, unlike `returned` of the discounts.
 - The amount is in the total, in Mondapac's share and in the amount of the period before.
-- `uses` are seller orders with something left of the reward; 1 to 4 are held back as for every kind.
-- The amounts show from five discounted orders, or from five orders with such a reward.
+  It is the ledger's commission: GST on the commission is not built yet, so none is added to it.
+- `uses` are seller orders with something left of the reward; 1 to 4 are held back as for every kind. As
+  for every kind, a single held row can be worked out from the total; the same key opens the seller ledger,
+  which has the amount of each order.
+- The amounts show from five discounted orders, or, without any discounted order, from five orders with such
+  a reward. One to four discounted orders keep the whole card closed.
+- The ledger read holds one row per rewarded seller order in memory. Past about 50,000 in a window it has to
+  become one SQL sum.
 - The row is absent where the Market gives no rewards (the tax key) and the period has none.
 
 **`reporting.view-marketplace-coupons`** (both keys of `discount-cost`, a platform admin acting as
