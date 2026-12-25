@@ -549,14 +549,14 @@ export function CustomersList({
           ? t('empty.no-match')
           : counts !== null && counts.all > 0
             ? t(`empty.view.${query.view}`)
-            : t('empty.none')
+            : t(group === null ? 'empty.none' : 'empty.group')
       }
       body={
         filtered
           ? t('empty.no-match-help')
           : counts !== null && counts.all > 0
             ? undefined
-            : t('empty.none-help')
+            : t(group === null ? 'empty.none-help' : `empty.group-help.${group.kind}`)
       }
       action={
         filtered ? (

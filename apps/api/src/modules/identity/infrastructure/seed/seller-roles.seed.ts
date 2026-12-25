@@ -19,6 +19,8 @@ import type { SeededRole } from '../../application/ports/role-seed';
 
 /** Seller panel upgrade 0.3: the daily work of a store (design section 8, second table). */
 const TEAM_ACCESS_1 = 1;
+/** The store's opening hours and status (ADR-0064, decision 10; same table). */
+const TEAM_ACCESS_2 = 2;
 
 export const SELLER_ROLES_SEED: readonly SeededRole[] = [
   {
@@ -46,7 +48,8 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     // Version 8 offers the daily work of the store as additions: orders, stock, prices, discounts,
     // reviews, customers and the store profile. Not the bank account, the team, Cost
     // (`pricing.cost.view`), the customer export or declining an order (R14: it refunds).
-    seedVersion: 8,
+    // Version 9 offers the opening hours and the store's status (revision 2).
+    seedVersion: 9,
     nameKey: 'identity.role.store-manager',
     permissionKeys: [
       'identity.team-member.view',
@@ -76,6 +79,9 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
       { key: 'customers.seller-customers.view', revision: TEAM_ACCESS_1 },
       { key: 'sellers.store-profile.view', revision: TEAM_ACCESS_1 },
       { key: 'sellers.store-profile.edit', revision: TEAM_ACCESS_1 },
+      { key: 'sellers.store-hours.view', revision: TEAM_ACCESS_2 },
+      { key: 'sellers.store-hours.manage', revision: TEAM_ACCESS_2 },
+      { key: 'sellers.store-status.manage', revision: TEAM_ACCESS_2 },
     ],
   },
   {
@@ -87,7 +93,9 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
     // that exist today: see the shop's orders, mark one ready, confirm a pickup by its code, mark
     // a shipped one delivered, and write an order note. Not `mark-unavailable`: it refunds the
     // customer, so it is protected (R11) and stays with the Seller Owner.
-    seedVersion: 2,
+    // Version 3 offers the store's status and a look at the opening hours (revision 2): whoever runs
+    // the counter can pause the store without changing its week.
+    seedVersion: 3,
     nameKey: 'identity.role.order-fulfilment',
     permissionKeys: [
       'ordering.seller-order.view',
@@ -95,6 +103,10 @@ export const SELLER_ROLES_SEED: readonly SeededRole[] = [
       'ordering.seller-order.confirm-pickup',
       'ordering.seller-order.mark-delivered',
       'ordering.seller-order.note',
+    ],
+    additions: [
+      { key: 'sellers.store-hours.view', revision: TEAM_ACCESS_2 },
+      { key: 'sellers.store-status.manage', revision: TEAM_ACCESS_2 },
     ],
   },
   {

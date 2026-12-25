@@ -49,6 +49,7 @@ import {
 import { MARKETING_SOURCES, type MarketingSources } from './application/ports/marketing-sources';
 import { BackfillDiscountUses } from './application/use-cases/backfill-discount-uses.use-case';
 import { SyncDiscountUses } from './application/use-cases/sync-discount-uses.use-case';
+import { ViewMarketplaceCoupons } from './application/use-cases/view-marketplace-coupons.use-case';
 import { ViewMarketplaceNewBuyers } from './application/use-cases/view-marketplace-new-buyers.use-case';
 import { ViewMarketplaceRunningDiscounts } from './application/use-cases/view-marketplace-running-discounts.use-case';
 import { FacadeDiscountUseSources } from './infrastructure/facade-discount-use-sources';
@@ -885,6 +886,27 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ordering: OrderingReportingFacade,
       ): MarketingSources => new FacadeMarketingSources(promotions, ordering),
     },
+    {
+      provide: ViewMarketplaceCoupons,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        DISCOUNT_SOURCES,
+        MARKETING_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: DiscountSources,
+        coupons: MarketingSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewMarketplaceCoupons(gate, { unitOfWork, reader, sources, coupons, zone, clock }),
+    },
     ...[ViewMarketplaceNewBuyers, ViewMarketplaceRunningDiscounts].map((type) => ({
       provide: type,
       inject: [
@@ -1021,6 +1043,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceCommission,
         ViewMarketplaceNewBuyers,
         ViewMarketplaceRunningDiscounts,
+        ViewMarketplaceCoupons,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -1049,6 +1072,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         commission: ViewMarketplaceCommission,
         newBuyers: ViewMarketplaceNewBuyers,
         runningDiscounts: ViewMarketplaceRunningDiscounts,
+        coupons: ViewMarketplaceCoupons,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -1069,7 +1093,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
           { breakdown: netRevenueBreakdown, commission },
-          { newBuyers, runningDiscounts },
+          { newBuyers, runningDiscounts, coupons },
           { zone, clock },
         ),
     },

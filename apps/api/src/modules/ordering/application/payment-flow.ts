@@ -39,7 +39,7 @@ const COMMIT_ATTEMPTS = 3;
 /** Tries to clear the ordered units from the cart when the cart changed at the same moment. */
 const CLEAR_ATTEMPTS = 3;
 /** An order with store credit is finished by the worker when it is not confirmed this long after. */
-const FINISH_AFTER = Temporal.Duration.from({ minutes: 10 });
+export const FINISH_AFTER = Temporal.Duration.from({ minutes: 10 });
 /**
  * The try at which an order whose store gives no acceptance deadline is given up (ADR-0064 decision
  * 7): its hold is released and it is cancelled. Below payments' `MAX_ATTEMPTS`, after which nobody
@@ -148,8 +148,10 @@ async function update(
 async function voidMoney(
   deps: OrderingDependencies,
   order: OrderState,
-  paymentIntentId: string,
+  /** Null when store credit pays the whole order: there is nothing to void. */
+  paymentIntentId: string | null,
 ): Promise<boolean> {
+  if (paymentIntentId === null) return true;
   const done = await deps.gateway.voidAuthorisation(paymentIntentId, `void-${paymentIntentId}`);
   if (done.ok) return true;
   if (done.error.code !== 'payment.provider-rejected') return false;
@@ -165,8 +167,10 @@ async function voidMoney(
 async function captureMoney(
   deps: OrderingDependencies,
   order: OrderState,
-  paymentIntentId: string,
+  /** Null when store credit pays the whole order: the credit was the money. */
+  paymentIntentId: string | null,
 ): Promise<'taken' | 'refused' | 'retry'> {
+  if (paymentIntentId === null) return 'taken';
   const captured = await deps.gateway.capture(paymentIntentId, `capture-${order.id}`);
   if (captured.ok) return 'taken';
   if (captured.error.code === 'payment.provider-unavailable') return 'retry';
@@ -272,17 +276,48 @@ export async function confirmPayment(
 }
 
 /**
- * The steps of {@link confirmPayment} once the order is marked authorised by this PaymentIntent. Every
- * step has a key of the order, so the worker runs them again for an order with store credit that
- * stopped half way (`ordering.finish-credit-orders`).
+ * `confirm-credit-order`: the payment of an order store credit covers in full (marketing 3.1c). The
+ * credit is held and checkout marked the order authorised, so the steps of {@link confirmPayment}
+ * run without a card. An order that is not such an order any more is left alone.
+ */
+export async function confirmCreditOrder(
+  deps: OrderingDependencies,
+  context: CallContext,
+  input: { readonly orderId: string; readonly attempt: number },
+): Promise<Result<ConfirmOutcome, PaymentFailure>> {
+  const orderId = isoId(input?.orderId);
+  if (orderId === null) return err({ code: 'validation.failed' });
+  const order = await reload(deps, context, orderId);
+  if (order === null) return err({ code: 'ordering.order-not-found' });
+  if (order.status === 'confirmed') return ok('already-confirmed');
+  if (order.status === 'cancelled') return ok('voided');
+  if (order.paymentState !== 'authorised') return RETRY;
+  return completePayment(deps, context, order, {
+    paymentIntentId: null,
+    captured: false,
+    attempt: input.attempt,
+  });
+}
+
+/** How the money of an authorised order is held: by a PaymentIntent, or null by store credit alone. */
+export interface HeldPayment extends Pick<AuthorisedPayment, 'captured' | 'attempt'> {
+  readonly paymentIntentId: string | null;
+}
+
+/**
+ * The steps of {@link confirmPayment} once the order is marked authorised by this PaymentIntent, or by
+ * its credit alone. Every step has a key of the order, so the worker runs them again for an order
+ * with store credit that stopped half way (`ordering.finish-credit-orders`).
  */
 export async function completePayment(
   deps: OrderingDependencies,
   context: CallContext,
   authorised: OrderState,
-  input: Pick<AuthorisedPayment, 'paymentIntentId' | 'captured' | 'attempt'>,
+  input: HeldPayment,
 ): Promise<Result<ConfirmOutcome, PaymentFailure>> {
   const orderId = authorised.id;
+  // Never confirmed without its card while the card owes anything.
+  if (input.paymentIntentId === null && cardDueOf(authorised) !== 0n) return RETRY;
   // The same cart already paid by another order of the customer while this one waited (a second
   // tab, the bank's check finished in the first): this one is voided, never captured, so the
   // buyer is never charged twice (FE-20261128, Hassan M1). Read before the stock is committed; a

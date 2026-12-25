@@ -696,6 +696,24 @@ case and one read-only unit. None of them returns a customer or a code.
   budget warning (80% or more, `budgetWarningIds`), plus the first-order discount against its month.
   Both are empty while promotions are off.
 
+Two more since marketing plan PR 1.6 (`application/coupon-figures-flow.ts`), both with the keys
+`commission-payouts.settlement.view` and `promotions.promotion.manage`, for a platform admin acting as
+themselves:
+
+- `codePromotions` (`promotions.list-code-promotions`): which of at most 5,000 promotion keys are used
+  with a code, `public` (`CART_CODE`) or `generated` (`BATCH_CODE`, personal coupons too). A key that is
+  not in the answer needs no code. `discountCost` tells the same split in `codes`.
+- `couponFigures` (`promotions.view-coupon-figures`): `endedUnused`, the generated codes and personal
+  coupons without one use whose own end or promotion's end, whichever came first, is in the window and
+  has passed; cancelled and test-mode ones are not in it. `now`: those that can be used now, and those
+  of them that end within 7 days in the Market's zone; null while promotions are off or the tax ruling
+  is missing, as at checkout. `apologyUses`: order, promotion key and amount of the apology coupons in
+  the paid orders; null without `promotions.promotion.view`. No code and no customer leaves the module.
+
+Measured with 200,000 codes, half of them personal coupons: 0.2 s for each of the three counts (they
+run one after the other in part and read all codes of the live promotions) and 0.05 s for the apologies. The section has 1.5 s, so stored
+totals are needed before coupons grow past about 400,000 (FE-20261225-coupons-list-stored-totals).
+
 ## What Net revenue reads (Net revenue PR 1.2, 2026-12-24)
 
 `PROMOTIONS_REPORTING_FACADE` gains three reads of the wallet credits promotions owe, rule `system`,
@@ -850,7 +868,7 @@ of the offer, for a seller's own discount only (see "Offers page" below).
 ## Codes used several times and codes for a group (marketing phase 1, PR 1.1, 2026-12-24)
 
 Migration `20261225130200_promotions_multi_use_codes`. Nothing is switched on: both kinds are the
-platform's money, so no Market pays them before `gstRulingConfirmed`. There is no panel page yet.
+platform's money, so no Market pays them before `gstRulingConfirmed`.
 
 - **How often a generated code may be used.** `POST .../batch-codes` takes `maxUses` (1 to 1000) and
   `maxUsesPerAccount` (1 to `maxUses`); both are 1 when left out, which is what every earlier code
@@ -870,15 +888,22 @@ platform's money, so no Market pays them before `gstRulingConfirmed`. There is n
   the code spreads. Membership is asked only for the code that was entered, again at Pay, and an
   unknown answer is "not a member". `maxUsesPerCustomer` or `maxUsesPerAccount` is the limit per member.
   Sellers cannot name a group. Buyers outside the group get the answer of a code that does not exist.
+  Since marketing plan PR 5.2 a group may have conditions instead of members added by hand; nothing
+  changes here (docs/modules/customers/notes.md, "Groups with conditions").
 - **Deploy.** The migration drops `used_at` and `redeemed_order_id`, which the earlier API version still
   reads: after the migration, a quote with a generated code fails there. Bring the migration, the API
   and the worker up together and leave no older node running.
 - **Older nodes and rollback.** The earlier version does not know a group on a code, so it would give a
   group code's discount to everybody. Create no group code and no code for several uses until every
   API and worker node runs this version. Before going back to the earlier version, pause those codes
-  first. `down.sql` refuses while any of them exists.
-- **For the panel page.** What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts
-  codes, not uses. The admin form keeps a code's group when it saves, but does not show it yet.
+  first. `down.sql` refuses while any of them exists. The panel sends the new fields with every batch, so
+  release the admin panel after the API and the workers, and take it back before them.
+- **In the admin panel** (2026-12-25). The form of a discount code and of unique codes has the switch "Only
+  for one customer group" under Who can use it; turned off, no `segment` is sent and the code is for
+  everybody. The test cart then asks whether its customer is in the group. "Generate codes" asks for the
+  codes, the orders per code and, above one order, the orders per customer with the same code. It says in
+  words what they allow, and when the promotion's own `maxTotalUses` or `maxUsesPerCustomer` is tighter
+  (the total counts the codes made before). What is left of a batch is `maxUses - uses`, not `total - used`: `used` counts codes, not uses.
 
 ## Personal coupons (marketing phase 1, PR 1.2, 2026-12-25)
 

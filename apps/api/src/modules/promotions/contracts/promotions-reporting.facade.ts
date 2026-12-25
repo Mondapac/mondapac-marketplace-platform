@@ -4,7 +4,11 @@ import type {
   WorkQueueCount,
   WorkQueueCountQuery,
 } from '../../../platform/work-queue/work-queue-count';
-import type { DiscountCostKind, DiscountCostTotals } from '../domain/discount-cost';
+import type {
+  DiscountCostKind,
+  DiscountCostTotals,
+  PromotionCodeKind,
+} from '../domain/discount-cost';
 import type { BudgetLevel } from '../domain/display-status';
 import type { ReportedCreditKind } from '../domain/events';
 import type { DiscountType, Funding } from '../domain/promotion';
@@ -13,8 +17,10 @@ export {
   DISCOUNT_COST_KINDS,
   type DiscountCostAmounts,
   type DiscountCostByKind,
+  type DiscountCostCodes,
   type DiscountCostKind,
   type DiscountCostTotals,
+  type PromotionCodeKind,
 } from '../domain/discount-cost';
 export { BUDGET_WARNING_PERCENT, type BudgetLevel } from '../domain/display-status';
 export { REPORTED_CREDIT_KINDS, type ReportedCreditKind } from '../domain/events';
@@ -175,6 +181,33 @@ export interface RunningDiscounts {
   readonly items: readonly RunningDiscount[];
 }
 
+/** A coupon ends "soon" within this many days of now, on the Market's calendar. */
+export const COUPON_ENDS_SOON_DAYS = 7;
+
+/** One use of an apology coupon by an order paid in the window that still stands. */
+export interface ApologyCouponUse {
+  readonly orderId: Id<'Order'>;
+  /** The key of its discount, as in {@link OrderDiscountUse}. */
+  readonly key: string;
+  readonly amount: bigint;
+}
+
+/**
+ * The platform's generated codes and personal coupons (marketing plan PR 1.6). A code anybody may
+ * type is not among them: it is one code, not a number of coupons. Nothing in test mode counts.
+ */
+export interface CouponFigures {
+  /** Ended in the window, up to now, without one use; a cancelled coupon did not end. */
+  readonly endedUnused: number;
+  /**
+   * What can be used now, and what of it ends within {@link COUPON_ENDS_SOON_DAYS} days. Null while
+   * the platform's coupons are off: promotions are off, or the Market waits for its tax ruling.
+   */
+  readonly now: { readonly ready: number; readonly endingSoon: number } | null;
+  /** Null for a caller without `promotions.promotion.view`, the key of the coupons list. */
+  readonly apologyUses: readonly ApologyCouponUse[] | null;
+}
+
 /**
  * What `reporting` reads of promotions for the dashboards (dashboards v2, phase 2) and for Net
  * revenue. Each method is one use case with its own rule; the caller's `CallContext` passes through
@@ -257,6 +290,24 @@ export interface PromotionsReportingFacade {
     context: CallContext,
     request: { readonly rankedKeys: readonly string[]; readonly limit: number },
   ): Promise<Result<RunningDiscounts, DiscountCostFailure>>;
+
+  /**
+   * Which of these discount keys (at most {@link MAX_RANKED_DISCOUNTS}) are promotions used with a
+   * code or a coupon, and how. A key that is not is absent. Keys as {@link discountCost}.
+   */
+  codePromotions(
+    context: CallContext,
+    request: { readonly keys: readonly string[] },
+  ): Promise<Result<ReadonlyMap<string, PromotionCodeKind>, DiscountCostFailure>>;
+
+  /**
+   * How the platform's coupons are doing: what ended unused in the window, what is ready now, and
+   * the uses of apology coupons. The window and the keys as {@link discountCost}.
+   */
+  couponFigures(
+    context: CallContext,
+    request: DiscountCostRequest,
+  ): Promise<Result<CouponFigures, DiscountCostFailure>>;
 
   /**
    * The seller promotions waiting for a review, for the admin work queue. Key

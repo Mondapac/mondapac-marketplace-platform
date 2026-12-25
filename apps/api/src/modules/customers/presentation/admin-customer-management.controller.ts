@@ -22,6 +22,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiPayloadTooLargeResponse,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -41,6 +42,7 @@ import { AdminCustomerAddresses } from '../application/use-cases/admin-customer-
 import { AdminCustomerGroupCreate } from '../application/use-cases/admin-customer-group-create.use-case';
 import { AdminCustomerGroupMembersAdd } from '../application/use-cases/admin-customer-group-members-add.use-case';
 import { AdminCustomerGroupMembersRemove } from '../application/use-cases/admin-customer-group-members-remove.use-case';
+import { AdminCustomerGroupPreview } from '../application/use-cases/admin-customer-group-preview.use-case';
 import { AdminCustomerGroupUpdate } from '../application/use-cases/admin-customer-group-update.use-case';
 import { AdminCustomerGroupView } from '../application/use-cases/admin-customer-group-view.use-case';
 import { AdminCustomerGroupsList } from '../application/use-cases/admin-customer-groups-list.use-case';
@@ -56,11 +58,16 @@ import { writeChunks } from './write-chunks';
 const ERROR = { type: Object };
 const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const UNAUTHORIZED = 'access.unauthenticated or session.invalid';
+const RULE_HELP =
+  '`orders` {min, max} (paid orders ever), `recentOrders` {min 1 to 20, days} (at least min paid ' +
+  'orders in the last days), `lastOrder` {olderThanDays, withinDays}, `areas` {codes, days} (a ' +
+  'paid delivery to one of these ServiceAreas) and `categories` {ids, days} (a paid order from ' +
+  'one of these categories or below). Days are 1 to 365. Nothing about religion, origin or health.';
 const SELECTOR = '`ids` (at most 1000) or the Customers list’s `view`, `q` and `filters`';
 
 /**
- * The admin's management of customers over HTTP (customers management phase 2, PR 2a): manual
- * groups and their members, internal notes, the activity timeline and the name edit. Every answer
+ * The admin's management of customers over HTTP (customers management phase 2, PR 2a): groups,
+ * manual or with conditions (marketing plan PR 5.2), and their members, internal notes, the activity timeline and the name edit. Every answer
  * is `Cache-Control: no-store`; a write needs the CSRF token. A group's members are the Customers
  * list with `filters.group` (`POST customers/admin/list`), so they get every super list feature.
  */
@@ -75,6 +82,7 @@ export class AdminCustomerManagementController {
     private readonly groupsList: AdminCustomerGroupsList,
     private readonly groupView: AdminCustomerGroupView,
     private readonly groupCreate: AdminCustomerGroupCreate,
+    private readonly groupPreview: AdminCustomerGroupPreview,
     private readonly groupUpdate: AdminCustomerGroupUpdate,
     private readonly membersAdd: AdminCustomerGroupMembersAdd,
     private readonly membersRemove: AdminCustomerGroupMembersRemove,
@@ -172,33 +180,40 @@ export class AdminCustomerManagementController {
 
   @Get('groups')
   @ApiOperation({
-    summary: 'List the manual customer groups',
+    summary: 'List the customer groups',
     description:
-      'Needs customers.customers.view. Every group of the Market (at most 500) with its member ' +
-      'count, live ones first, newest first. A group’s members are `POST customers/admin/list` with ' +
-      '`filters.group`.',
+      'Needs customers.customers.view. Every group of the Market (at most 500) with its `kind` ' +
+      '(manual or rule), its `rule` and its member count, live ones first, newest first. A group’s members are `POST customers/admin/list` with ' +
+      '`filters.group`. The count of a rule group (the customers who meet its conditions now) is ' +
+      'null, unless `counts=live` asks for it on the live ones.',
   })
+  @ApiQuery({ name: 'counts', required: false, enum: ['live'] })
   @ApiOkResponse({ type: Object })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async listGroups(
     @Call() context: CallContext,
+    @Query('counts') counts: unknown,
     @Res({ passthrough: true }) response: Response,
   ): Promise<unknown> {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.groupsList.execute(context, {});
+    const result = await this.groupsList.execute(context, counts === undefined ? {} : { counts });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return result.value;
   }
 
   @Post('groups')
   @ApiOperation({
-    summary: 'Make a manual customer group',
+    summary: 'Make a customer group, manual or with conditions',
     description:
       'Needs customers.customers.view and customers.groups.manage. Body: `name` (1 to 80 ' +
       'characters, one per Market whatever its case) and `description` (optional, at most 500). ' +
-      'Labels for admins: do not put personal data in them. Audited.',
+      'Labels for admins: do not put personal data in them. `kind` is `manual` (the default) or ' +
+      '`rule`, and then `rule` holds the conditions, all of which must hold (at least one): ' +
+      RULE_HELP +
+      ' At most 50 groups with a rule per Market. The kind never changes. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: Object })
@@ -218,16 +233,47 @@ export class AdminCustomerManagementController {
     @Body() body: unknown,
   ): Promise<unknown> {
     response.setHeader('Cache-Control', 'no-store');
-    const checked = closedBody(request, body, ['name', 'description']);
+    const checked = closedBody(request, body, ['name', 'description', 'kind', 'rule']);
     if (checked instanceof HttpException) throw checked;
     const result = await this.groupCreate.execute(context, body);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return result.value;
   }
 
+  @Post('groups/preview')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'How many customers meet some conditions now',
+    description:
+      'Needs customers.customers.view and customers.groups.manage. Body: `rule` as for making a ' +
+      'group, and `groupId` (optional: the group about to be changed). Answers `count`, and with a ' +
+      '`groupId` `liveSegmentUse` as for a change. Writes nothing.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: Object })
+  @ApiOkResponse({ type: Object })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHORIZED })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'customers.group-not-found' })
+  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  async previewGroup(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<unknown> {
+    response.setHeader('Cache-Control', 'no-store');
+    const checked = closedBody(request, body, ['rule', 'groupId']);
+    if (checked instanceof HttpException) throw checked;
+    const result = await this.groupPreview.execute(context, body);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return result.value;
+  }
+
   @Get('groups/:groupId')
   @ApiOperation({
-    summary: 'One manual customer group',
+    summary: 'One customer group',
     description: 'Needs customers.customers.view. 404 customers.group-not-found.',
   })
   @ApiOkResponse({ type: Object })
@@ -248,15 +294,15 @@ export class AdminCustomerManagementController {
 
   @Put('groups/:groupId')
   @ApiOperation({
-    summary: 'Rename, describe, archive or restore a manual group',
+    summary: 'Rename, describe, archive or restore a group, or change its conditions',
     description:
       'Needs customers.customers.view and customers.groups.manage. Body: `expectedVersion` (the ' +
       'version shown; a stale one is customers.conflict) and any of `name`, `description` (null ' +
-      'or empty clears it) and `archived`. An archived group keeps its members but takes no new ' +
-      'ones and no promotion reaches it. The answer of an archive carries `liveSegmentUse`: ' +
+      'or empty clears it), `archived` and, for a group with a rule, `rule`. An archived group keeps its members but takes no new ' +
+      'ones and no promotion reaches it. The answer of an archive and of a new rule carries `liveSegmentUse`: ' +
       '`some` when a live, waiting or paused promotion’s MANUAL_GROUP segment still names the ' +
-      'group (it will match nobody), `none`, or `unknown` when promotions could not say. ' +
-      'Advisory: the archive is done either way. Audited, with the same flag.',
+      'group (archived: it will match nobody), `none`, or `unknown` when promotions could not say. ' +
+      'Advisory: the change is done either way. Audited, with the same flag.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: Object })
@@ -280,6 +326,7 @@ export class AdminCustomerManagementController {
       'name',
       'description',
       'archived',
+      'rule',
     ]);
     if (checked instanceof HttpException) throw checked;
     const result = await this.groupUpdate.execute(context, { ...(body as object), groupId });
@@ -305,7 +352,10 @@ export class AdminCustomerManagementController {
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse({ ...ERROR, description: 'customers.group-not-found' })
-  @ApiConflictResponse({ ...ERROR, description: 'customers.group-archived' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'customers.group-archived or customers.group-has-rule',
+  })
   @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max, total)' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async addMembers(
@@ -340,6 +390,7 @@ export class AdminCustomerManagementController {
   @ApiUnauthorizedResponse({ ...ERROR, description: UNAUTHORIZED })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse({ ...ERROR, description: 'customers.group-not-found' })
+  @ApiConflictResponse({ ...ERROR, description: 'customers.group-has-rule' })
   @ApiPayloadTooLargeResponse({ ...ERROR, description: 'batch.too-large (details.max, total)' })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async removeMembers(

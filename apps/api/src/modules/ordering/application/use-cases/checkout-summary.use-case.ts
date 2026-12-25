@@ -11,6 +11,7 @@ import { customerAccountId } from '../customer-caller';
 
 /** What became of the typed code, for the answer of the route. */
 export type { CodeAnswer } from '../checkout-flow';
+export type { CheckoutCredit } from '../checkout-credit-flow';
 
 /**
  * What the signed-in customer's cart would cost if they paid now (BUG-054): the same pricing as

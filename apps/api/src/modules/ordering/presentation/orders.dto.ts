@@ -153,6 +153,32 @@ export class DiscountCodeAnswerView {
   retryAfterSeconds!: number | null;
 }
 
+export class CheckoutCreditView {
+  @ApiProperty({ type: MoneyView, description: 'What the customer can spend now.' })
+  available!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description:
+      'What this order would use. Send it back as expectedCredit of POST /orders/pay, with ' +
+      'useCredit. It can be less than available: a card that pays the rest pays at least its ' +
+      'minimum.',
+  })
+  usable!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description:
+      'What the card pays when the credit is used: the total less usable. Zero: the credit pays ' +
+      'the whole order, so Pay takes no confirmationToken.',
+  })
+  cardAmount!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description:
+      "Set aside for the customer's orders that are not paid yet; part of no figure above.",
+  })
+  held!: MoneyView;
+}
+
 export class CouponRewardView {
   @ApiProperty({ enum: ['percent', 'fixed'] }) kind!: 'percent' | 'fixed';
   @ApiProperty({ type: Number, nullable: true, description: 'percent only: 1000 is 10%.' })
@@ -262,6 +288,14 @@ export class CheckoutSummaryView {
     description: 'Whether discount codes can work in this Market now (promotions are on).',
   })
   discountCodes!: boolean;
+  @ApiProperty({
+    type: CheckoutCreditView,
+    nullable: true,
+    description:
+      'Paying with store credit. Null when it cannot be used: not switched on in the Market, the ' +
+      'wallet is stopped or did not answer, or a goods-only ask.',
+  })
+  credit!: CheckoutCreditView | null;
   @ApiProperty({
     type: [SummaryCouponView],
     nullable: true,
@@ -721,20 +755,43 @@ export class CheckoutRequest {
 
 export class PayByCardRequest extends CheckoutRequest {
   @ApiProperty({
+    required: false,
+    type: String,
     description:
       "The ConfirmationToken id (ctoken_...) from Stripe's Payment Element. The only thing of " +
-      'the card that reaches the server; single use.',
+      'the card that reaches the server; single use. Required, but for an order store credit pays ' +
+      'in full (useCredit with expectedCredit equal to expectedTotal), where no card is used.',
   })
-  confirmationToken!: string;
+  confirmationToken?: string;
 
   @ApiProperty({
     required: false,
     type: MoneyView,
     description:
       'The total the buyer saw. Only compared with the total the server computes now; a ' +
-      'difference is refused (ordering.price-changed) before anything is reserved or charged.',
+      'difference is refused (ordering.price-changed) before anything is reserved or charged. ' +
+      'Required with useCredit.',
   })
   expectedTotal?: MoneyView;
+
+  @ApiProperty({
+    required: false,
+    type: Boolean,
+    description:
+      'True: pay with store credit as far as it goes; the card pays the rest. Needs expectedTotal ' +
+      'and expectedCredit.',
+  })
+  useCredit?: boolean;
+
+  @ApiProperty({
+    required: false,
+    type: MoneyView,
+    description:
+      'The credit the buyer saw (`credit.usable` of the summary). Only compared with what the ' +
+      'server works out now; a difference is refused (ordering.credit-changed) before anything is ' +
+      'reserved or charged.',
+  })
+  expectedCredit?: MoneyView;
 }
 
 export class LabelledOrderLineBody extends OrderLineBody {

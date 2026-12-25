@@ -2,6 +2,7 @@
 
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { formatInstantDay } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
 import type { CardMoney } from './card-values.ts';
 import {
@@ -121,6 +122,7 @@ function RatingView({ card }: { readonly card: RatingCardView }) {
 function OfferLine({ offer }: { readonly offer: OfferLineView }) {
   const t = useTranslations('assistant');
   const format = useFormatter();
+  const locale = useLocale();
   const money = useMoney();
   const reward =
     offer.reward.kind === 'percent'
@@ -156,10 +158,12 @@ function OfferLine({ offer }: { readonly offer: OfferLineView }) {
       {offer.endsAt === null ? null : (
         <small className="num">
           {t('service-offer-ends', {
-            date: format.dateTime(offer.endsAt, {
-              dateStyle: 'medium',
-              ...(offer.timeZone === null ? {} : { timeZone: offer.timeZone }),
-            }),
+            date: formatInstantDay(
+              offer.endsAt.toISOString(),
+              locale,
+              true,
+              offer.timeZone ?? 'UTC',
+            ),
           })}
         </small>
       )}
@@ -213,7 +217,7 @@ function OrderStatusCardViewInner({
   readonly onNavigate?: () => void;
 }) {
   const t = useTranslations('assistant');
-  const format = useFormatter();
+  const locale = useLocale();
   const title = t('service-order-title');
   if (card.orders.length === 0) {
     return (
@@ -245,7 +249,7 @@ function OrderStatusCardViewInner({
             </Link>
             {order.placedAt === null ? null : (
               <small className="num">
-                {format.dateTime(order.placedAt, { dateStyle: 'medium' })}
+                {formatInstantDay(order.placedAt.toISOString(), locale, true, 'UTC')}
               </small>
             )}
           </div>

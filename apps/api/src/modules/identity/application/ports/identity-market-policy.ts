@@ -1,6 +1,7 @@
 import type { MarketContext, Population } from '@mondapac/shared-kernel';
 import type { InvitationKind } from '../../domain/invitation';
 import type { LinkPurpose } from '../../domain/one-time-link';
+import type { CreditConfirmationPolicy } from '../../domain/credit-confirmation';
 import type { EmailCodePolicy } from '../../domain/email-sign-in-code';
 import type { ChallengePolicy } from '../../domain/sign-in-challenge';
 import type { PasswordRules } from '../../domain/password-policy';
@@ -129,6 +130,12 @@ export interface IdentityMarketPolicy {
    * null when the Market offers no sign-in code, so its routes answer `email-code.unavailable`.
    */
   emailCodePolicy(market: MarketContext): EmailCodePolicy | null;
+
+  /**
+   * Marketing 3.1e: the buyer's confirmation before spending store credit; null while the Market
+   * has it off, so its routes answer 404 and no credit can be spent.
+   */
+  creditConfirmationPolicy(market: MarketContext): CreditConfirmationPolicy | null;
 }
 
 /** The `From` of a Market's mail. */

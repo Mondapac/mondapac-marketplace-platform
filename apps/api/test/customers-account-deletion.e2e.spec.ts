@@ -59,6 +59,7 @@ it('maps every refusal code of the customers routes to its exact status', () => 
     'request.throttled': 429,
     'customers.sign-in-not-found': 404,
     'customers.group-name-taken': 409,
+    'customers.group-has-rule': 409,
     'customers.group-limit-reached': 409,
     'customers.group-archived': 409,
     'customers.seller-customer-not-found': 404,

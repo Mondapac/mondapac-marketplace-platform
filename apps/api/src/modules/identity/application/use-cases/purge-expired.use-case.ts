@@ -5,6 +5,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { ALL_INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
 import type { EmailMarks } from '../accounts/email-marks';
 import type { EmailChangeStore } from '../ports/account.repository';
+import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
 import type { EmailSignInCodeRepository } from '../ports/email-sign-in-code.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { InvitationRepository } from '../ports/invitation.repository';
@@ -38,6 +39,8 @@ export interface PurgeExpiredOutput {
   readonly emailCodes?: number;
   /** Marketing 3.2 (R22): marks of erased accounts' addresses past their retention. */
   readonly emailMarks?: number;
+  /** Marketing 3.1e: expired credit confirmation codes. */
+  readonly creditCodes?: number;
 }
 
 export type PurgeExpiredFailure = { readonly code: 'access.denied' };
@@ -61,6 +64,8 @@ export interface PurgeExpiredDependencies {
   readonly emailSignInCodes?: EmailSignInCodeRepository;
   /** Marketing 3.2: the marks of erased accounts' addresses (absent in tests that predate them). */
   readonly emailMarks?: EmailMarks;
+  /** Marketing 3.1e: the credit confirmation codes (absent in tests that predate them). */
+  readonly creditConfirmations?: CreditConfirmationRepository;
 }
 
 /**
@@ -194,8 +199,18 @@ export class PurgeExpired extends UseCase<
       marks === undefined
         ? null
         : await unitOfWork.run(market, async () => ok(await marks.purgeExpired(market, now)));
+    const creditConfirmations = this.deps.creditConfirmations;
+    const purgedCreditCodes =
+      creditConfirmations === undefined
+        ? null
+        : await unitOfWork.run(market, async () =>
+            ok(await creditConfirmations.purgeExpired(market, now)),
+          );
     return ok({
       ...(purgedMarks === null ? {} : { emailMarks: purgedMarks.ok ? purgedMarks.value : 0 }),
+      ...(purgedCreditCodes === null
+        ? {}
+        : { creditCodes: purgedCreditCodes.ok ? purgedCreditCodes.value : 0 }),
       ...(purgedCodes === null ? {} : { emailCodes: purgedCodes.ok ? purgedCodes.value : 0 }),
       ...(purgedPending === null
         ? {}

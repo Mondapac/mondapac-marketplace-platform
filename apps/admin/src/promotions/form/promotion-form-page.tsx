@@ -55,9 +55,11 @@ import {
   MAX_ZONES,
   PROMOTIONS_WRITE_PATH,
   SEGMENTS,
+  hasGroup,
   hasHours,
   hasTiers,
   hasZones,
+  isCode,
   isGift,
   isLargeCode,
   needsFreshCode,
@@ -514,15 +516,26 @@ export function PromotionFormPage({
                     {...text('days')}
                   />
                 ) : null}
-                {form.segment === 'MANUAL_GROUP' ? (
-                  <GroupField
-                    value={form.groupId}
-                    allowed={gates.customers}
-                    error={errorOf('groupId')}
-                    onChange={(groupId) => change({ groupId }, 'groupId')}
-                  />
-                ) : null}
               </>
+            ) : null}
+            {isCode(type) ? (
+              <SwitchRow
+                label={tf('group-only.label')}
+                help={tf(gates.customers ? 'group-only.help' : 'group.no-access')}
+                checked={hasGroup(form)}
+                disabled={!gates.customers}
+                onCheckedChange={(on) =>
+                  change({ segment: on ? 'MANUAL_GROUP' : 'RETURNING_CUSTOMER' }, 'groupId')
+                }
+              />
+            ) : null}
+            {hasGroup(form) && (gates.customers || !isCode(type)) ? (
+              <GroupField
+                value={form.groupId}
+                allowed={gates.customers}
+                error={errorOf('groupId')}
+                onChange={(groupId) => change({ groupId }, 'groupId')}
+              />
             ) : null}
             {hasTiers(type) ? null : (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -601,6 +614,7 @@ export function PromotionFormPage({
               ) : null}
               <TextField
                 label={tf('total-uses')}
+                {...(type === 'BATCH_CODE' ? { help: tf('total-uses-help-codes') } : {})}
                 inputMode="numeric"
                 autoComplete="off"
                 {...optional}
@@ -608,6 +622,7 @@ export function PromotionFormPage({
               />
               <TextField
                 label={tf('uses-per-customer')}
+                {...(type === 'BATCH_CODE' ? { help: tf('uses-per-customer-help-codes') } : {})}
                 inputMode="numeric"
                 autoComplete="off"
                 {...optional}
@@ -800,7 +815,7 @@ function share(bps: number, currency: string): string {
   return ((10n * 10n ** BigInt(decimals) * BigInt(bps)) / 10_000n).toString();
 }
 
-/** One of the Market's manual customer groups, by name. */
+/** One of the Market’s customer groups, by name. */
 function GroupField({
   value,
   allowed,
@@ -831,7 +846,8 @@ function GroupField({
   const optionOf = (group: CustomerGroup) => ({
     value: group.groupId,
     label: group.name,
-    description: t('members', { count: group.memberCount }),
+    description:
+      group.memberCount === null ? t('by-conditions') : t('members', { count: group.memberCount }),
     ...(group.archived ? { note: t('archived') } : {}),
   });
   const chosen = rows.find((group) => group.groupId === value);

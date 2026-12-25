@@ -1196,6 +1196,7 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
       items: paid.slice(0, 2).map((orderId) => ({
         orderId,
         paymentIntentId: `pi_${orderId.replaceAll('-', '')}`,
+        withoutCard: false,
       })),
       next: paid[1],
     });

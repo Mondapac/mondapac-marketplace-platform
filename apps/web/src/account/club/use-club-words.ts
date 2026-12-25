@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { formatDate } from '../../format/date.ts';
 import { formatMoney } from '../../format/money.ts';
 import { isolate, ltr } from '../../i18n/bidi.ts';
-import { intlLocale, languageTag } from '../../i18n/locale.ts';
+import { dateLocale, intlLocale, languageTag } from '../../i18n/locale.ts';
 import type { Money } from '../../storefront/types.ts';
 import type { Club, ClubBenefit, ClubCondition, ClubConditions, ClubPlan } from './club-api.ts';
 
@@ -215,7 +215,10 @@ export function useClubWords(): {
       };
     }
     // 4 January 1970 was a Sunday.
-    const weekday = new Intl.DateTimeFormat(tag, { weekday: 'long', timeZone: 'UTC' });
+    const weekday = new Intl.DateTimeFormat(dateLocale(locale), {
+      weekday: 'long',
+      timeZone: 'UTC',
+    });
     const days = benefit.weekdays.map((n) => weekday.format(Date.UTC(1970, 0, 4 + n)));
     return {
       label: t('benefits.member-day', { days: listOf('conjunction', days) }),

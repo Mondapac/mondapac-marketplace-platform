@@ -43,6 +43,8 @@ export class InMemoryMarketingConsents implements MarketingConsentRepository {
           channel: row.channel,
           granted: row.granted,
           source: row.source,
+          kinds: row.kinds,
+          wording: row.wording,
           occurredAt: row.occurredAt,
         })),
     );

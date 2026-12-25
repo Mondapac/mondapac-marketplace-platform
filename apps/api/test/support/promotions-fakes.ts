@@ -117,7 +117,11 @@ import type {
   ShippingThresholdRecord,
   ShippingThresholdRepository,
 } from '../../src/modules/promotions/application/ports/settings.repository';
-import { discountCostOf } from '../../src/modules/promotions/domain/discount-cost';
+import {
+  codeKindOf,
+  discountCostOf,
+  type DiscountCostGroup,
+} from '../../src/modules/promotions/domain/discount-cost';
 import { displayStatusOf } from '../../src/modules/promotions/domain/display-status';
 import {
   RedemptionTakenError,
@@ -1291,25 +1295,17 @@ export class MemoryRedemptions implements RedemptionRepository {
     window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
   ) {
     if (this.failDiscountCost) return Promise.reject(new Error('store down'));
-    const groups = new Map<
-      string,
-      {
-        kind: RedemptionRecord['kind'];
-        status: RedemptionRecord['status'];
-        rows: number;
-        amount: bigint;
-        platformShare: bigint;
-        sellerShare: bigint;
-      }
-    >();
+    const groups = new Map<string, DiscountCostGroup>();
     for (const row of this.rows) {
       if (row.confirmedAt === null || row.currency !== currency) continue;
       if (Temporal.Instant.compare(row.confirmedAt, window.from) < 0) continue;
       if (Temporal.Instant.compare(row.confirmedAt, window.to) >= 0) continue;
-      const key = `${row.kind}|${row.status}`;
+      const key = `${row.kind}|${row.status}|${row.promotionId ?? ''}`;
+      const type = row.promotionId === null ? '' : (this.types.get(row.promotionId) ?? '');
       const group = groups.get(key) ?? {
         kind: row.kind,
         status: row.status,
+        code: codeKindOf(type),
         rows: 0,
         amount: 0n,
         platformShare: 0n,
@@ -1325,6 +1321,8 @@ export class MemoryRedemptions implements RedemptionRepository {
     }
     return Promise.resolve(discountCostOf([...groups.values()]));
   }
+  /** Promotion types by id, for {@link discountCost} (a test sets them). */
+  readonly types = new Map<string, string>();
   /** Promotion names by id, for {@link forCustomer} (a test sets them). */
   readonly names = new Map<string, string>();
   forCustomer(

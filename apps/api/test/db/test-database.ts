@@ -77,6 +77,7 @@ function exported(
     | 'TEST_REVIEWS_CORE_DATABASE_URL'
     | 'TEST_REVIEWS_CORE_OWNER_DATABASE_URL'
     | 'TEST_WALLET_SWITCH_DATABASE_URL'
+    | 'TEST_CHECKOUT_CREDIT_DATABASE_URL'
     | 'TEST_WALLET_SWITCH_OWNER_DATABASE_URL'
     | 'TEST_WALLET_CREDIT_DATABASE_URL'
     | 'TEST_WALLET_CREDIT_OWNER_DATABASE_URL'
@@ -676,4 +677,12 @@ export function promotionsRedemptionsTestDatabaseUrl(): string {
 
 export function promotionsRedemptionsOwnerTestDatabaseUrl(): string {
   return exported('TEST_PROMOTIONS_REDEMPTIONS_OWNER_DATABASE_URL');
+}
+
+/**
+ * The copy that ordering-checkout-credit.db-spec.ts pays its orders on (global-setup.ts), as the
+ * application login: no other file moves its wallet switch.
+ */
+export function checkoutCreditTestDatabaseUrl(): string {
+  return exported('TEST_CHECKOUT_CREDIT_DATABASE_URL');
 }

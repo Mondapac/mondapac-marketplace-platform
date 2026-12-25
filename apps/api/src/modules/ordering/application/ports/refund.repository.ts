@@ -6,7 +6,8 @@ import type { RefundLimit, RefundUsage } from '../../domain/refund-limits';
 /** A pending refund with the PaymentIntent and the buyer's account it gives money back to. */
 export interface PendingRefund {
   readonly refund: Refund;
-  readonly paymentIntentId: string;
+  /** Null when store credit paid the whole order: the refund has no card part. */
+  readonly paymentIntentId: string | null;
   readonly accountId: Id<'Account'>;
 }
 

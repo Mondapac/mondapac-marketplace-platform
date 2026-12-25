@@ -2883,6 +2883,85 @@ describe('promotions phase 3 limits (customer group, referral, cashback)', () =>
   });
 });
 
+describe('identity.creditConfirmation (marketing 3.1e)', () => {
+  const RULES = { enabled: true, lifetimeMinutes: 1440, freshMinutes: 10, lockHours: 48 };
+  const AU_IDENTITY = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS).get(
+    testMarketId('AU'),
+  )!.identity;
+  const load = (creditConfirmation: unknown, withEmailCode = true) => {
+    const identity = JSON.parse(
+      JSON.stringify({
+        ...IDENTITY,
+        challenges: AU_IDENTITY.challenges,
+        emailCode: withEmailCode ? AU_IDENTITY.emailCode : undefined,
+        creditConfirmation,
+      }),
+    ) as unknown;
+    return loadMarketConfigs(
+      [directoryWith({ 'QQ.json': { ...VALID, identity } })],
+      [testMarketId('QQ')],
+    ).get(testMarketId('QQ'))!.identity.creditConfirmation;
+  };
+
+  it('ships off in Australia and on, with other values, in the second fixture', () => {
+    const markets = loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS);
+    const [au, zz] = [...markets.values()].map((market) => market.identity.creditConfirmation);
+
+    expect(au).toMatchObject({ enabled: false, lockHours: 48 });
+    expect(zz).toMatchObject({ enabled: true });
+    expect(zz!.lockHours).not.toBe(au!.lockHours);
+  });
+
+  it('accepts the rules, and a Market without them', () => {
+    expect(load(RULES)).toEqual(RULES);
+    expect(load(undefined)).toBeUndefined();
+  });
+
+  it.each([
+    ['a lock under 48 hours', { ...RULES, lockHours: 47 }],
+    ['a confirmation that lasts over a day', { ...RULES, lifetimeMinutes: 1441 }],
+    ['a recent confirmation of over an hour', { ...RULES, freshMinutes: 61 }],
+    ['a recent time longer than the lifetime', { ...RULES, lifetimeMinutes: 10, freshMinutes: 11 }],
+    ['an unknown key', { ...RULES, limit: 1 }],
+  ])('refuses %s', (_name, rules) => {
+    expect(() => load(rules)).toThrow(/creditConfirmation/);
+  });
+
+  it('refuses the rules without the emailed-code rules', () => {
+    expect(() => load(RULES, false)).toThrow(/creditConfirmation needs emailCode/);
+  });
+});
+
+describe('store credit at checkout (marketing 3.1)', () => {
+  const WALLET = {
+    balanceCapMinor: 50000,
+    promoExpiryMonths: 12,
+    adminIssueCapMinor: 5000,
+    adminDailyCapMinor: 50000,
+    adminRequestExpiryDays: 7,
+    expiringSoonDays: 30,
+  };
+  const load = (spendAtCheckout?: object) =>
+    loadMarketConfigs(
+      [directoryWith({ 'QQ.json': { ...VALID, wallet: { ...WALLET, spendAtCheckout } } })],
+      [QQ],
+    );
+
+  it('is optional and may be set while off', () => {
+    expect(() => load()).not.toThrow();
+    expect(() => load({ enabled: false, minimumCardMinor: 50 })).not.toThrow();
+  });
+
+  it.each([
+    ['switched on before its safeguards are built', { enabled: true, minimumCardMinor: 50 }],
+    ['a zero card minimum', { enabled: false, minimumCardMinor: 0 }],
+    ['no card minimum', { enabled: false }],
+    ['an unknown key', { enabled: false, minimumCardMinor: 50, x: 1 }],
+  ])('refuses %s', (_name, value) => {
+    expect(() => load(value)).toThrow(InvalidMarketConfigError);
+  });
+});
+
 describe('marketIntlLocale (ADR-0057 decision 3)', () => {
   it("formats with the default language and the Market's code as region", () => {
     expect(marketIntlLocale({ code: testMarketId('AU'), defaultLocale: 'en' })).toBe('en-AU');

@@ -195,6 +195,15 @@ describe.each([
       expect(await factsOf(ORDER)).toEqual([{ orderId: ORDER, state: 'unreadable', charges: [] }]);
     });
 
+    it('knows at once that an order store credit paid in full has no fee', async () => {
+      ordering.payments.set(ORDER, null);
+      ordering.withoutCard.add(ORDER);
+      await enqueue.execute(system, ORDER);
+      expect(await run()).toEqual({ read: 0, charges: 0, retried: 0, threw: 0, failed: [] });
+      expect(await factsOf(ORDER)).toEqual([{ orderId: ORDER, state: 'read', charges: [] }]);
+      expect(reader.feeReads).toEqual([]);
+    });
+
     it('its subscription throws on a refusal, so the delivery is tried again', async () => {
       const [subscribed] = feeReadSubscriptions(enqueue);
       const handle = (id: string) =>
@@ -388,6 +397,15 @@ describe.each([
       ]);
       expect(ordering.capturedRequests.every((r) => r.window.from === null)).toBe(true);
       expect(reader.feeReads).toEqual([]);
+    });
+
+    it('settles an order without a card on its way, and only that one', async () => {
+      const covered = orderId(0xa3);
+      ordering.payments.set(covered, null);
+      ordering.withoutCard.add(covered);
+      await fill();
+      const facts = await factsOf(ORDER, covered);
+      expect(facts.map((fact) => fact.state)).toEqual(['waiting', 'read']);
     });
 
     it('a day later looks at the days since once more, a net under the event', async () => {

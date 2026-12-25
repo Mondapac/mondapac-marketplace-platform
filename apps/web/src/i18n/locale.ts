@@ -78,15 +78,48 @@ export function localeParam(locale: string): string {
 /**
  * The locale to hand to Intl: the language's own wording and order, but Latin digits and the
  * Gregorian calendar in every language (owner decision).
- * The request's locale is this tag (src/i18n/request.ts), so next-intl's own number, plural and
- * date formatting follows the same rule; `lang`, the catalogue and fonts use `languageTag`.
+ * The request's locale is this tag plus the Market's region ({@link requestLocale}), so next-intl's
+ * own number and plural formatting follows the same rule; `lang`, the catalogue and fonts use
+ * `languageTag`. Dates and clock times go through {@link dateLocale}.
  */
 export function intlLocale(locale: string): string {
   try {
-    return new Intl.Locale(locale, { numberingSystem: 'latn', calendar: 'gregory' }).toString();
+    return new Intl.Locale(languageTag(locale), {
+      numberingSystem: 'latn',
+      calendar: 'gregory',
+    }).toString();
   } catch {
     return `${DEFAULT_LOCALE}-u-ca-gregory-nu-latn`;
   }
+}
+
+/** The Market's region as a locale carries it: the Unicode extension `rg` ("rg-auzzzz"). */
+const REGION = /-u-(?:.*-)?rg-([a-z]{2})zzzz(?:-|$)/iu;
+
+/**
+ * The locale of a request: {@link intlLocale} with the Market's region (an ISO 3166-1 alpha-2 code)
+ * beside it, not in the language: "en" stays "en" for the texts, the API and money ("A$8"), while
+ * {@link dateLocale} reads the region for dates. The page and the browser get the same tag, so both
+ * write the same date.
+ */
+export function requestLocale(locale: string, region?: string): string {
+  const tag = intlLocale(locale);
+  return region !== undefined && /^[A-Z]{2}$/iu.test(region)
+    ? `${tag}-rg-${region.toLowerCase()}zzzz`
+    : tag;
+}
+
+/**
+ * The locale to write dates and clock times in: the language as the Market's region writes it
+ * ("25 Dec 2026", "2:30 pm" in Australia; plain "en" is American, "Dec 25, 2026"). A locale that
+ * names its own region keeps it; one without a Market's region is the language's own.
+ */
+export function dateLocale(locale: string): string {
+  const region = REGION.exec(locale)?.[1];
+  const tag = new Intl.Locale(intlLocale(locale));
+  return region === undefined || tag.region !== undefined
+    ? tag.toString()
+    : new Intl.Locale(tag, { region: region.toUpperCase() }).toString();
 }
 
 /**

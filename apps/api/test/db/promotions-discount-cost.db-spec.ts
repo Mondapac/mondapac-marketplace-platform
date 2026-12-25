@@ -218,6 +218,7 @@ describe.each(TEST_MARKETS)('promotions discount cost in market %s (database)', 
             sellerShare: 300n,
           },
         ],
+        codes: { uses: 0, publicUses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
         released: { orders: 1, amount: 700n, platformShare: 700n, sellerShare: 0n },
       },
     });

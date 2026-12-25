@@ -438,7 +438,13 @@ export class ZeroResultSearchesSectionBody {
 }
 
 export class DiscountKindCostBody {
-  @ApiProperty({ enum: ['promotion', 'first-order', 'free-shipping'] }) kind!: string;
+  @ApiProperty({
+    enum: ['promotion', 'first-order', 'free-shipping', 'coupon'],
+    description:
+      '`coupon`: every discount that came with a code or a coupon. `promotion`: the other ' +
+      'promotions, so each cent is in one kind.',
+  })
+  kind!: string;
   @ApiProperty({
     type: Number,
     nullable: true,
@@ -640,6 +646,93 @@ export class NewBuyersKpiBody {
 export class NewBuyersSectionBody {
   @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
   @ApiProperty({ required: false, type: NewBuyersKpiBody }) kpis?: NewBuyersKpiBody;
+}
+
+export class ApologyCouponsBody {
+  @ApiProperty({ description: 'Uses of apology coupons, part of `uses`.' }) uses!: number;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'What they took off, part of `amount`. Null: 1 to 4 uses, held back.',
+  })
+  amount!: MoneyBody | null;
+}
+
+export class CouponsNowBody {
+  @ApiProperty({ description: 'Generated codes and personal coupons that can be used now.' })
+  ready!: number;
+  @ApiProperty({ description: 'Of them, those that end within `endsSoonDays` days.' })
+  endingSoon!: number;
+}
+
+export class CouponsKpiBody {
+  @ApiProperty({
+    enum: ['available', 'off'],
+    description:
+      '`off`: coupons are off in the Market and nothing of them is left to tell; show no card.',
+  })
+  status!: string;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description:
+      'Uses of codes and coupons in the orders paid in the period that still stand: the ' +
+      '`coupon` kind of `discountCost`. 1 to 4 are too few to show.',
+  })
+  uses?: number;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description: 'Of them, uses of a code anybody may type; the rest are coupons.',
+  })
+  publicUses?: number;
+  @ApiProperty({ required: false, type: Number }) previousUses?: number;
+  @ApiProperty({
+    required: false,
+    type: DeltaBody,
+    description: '`uses` against the period before; `na` below five in it.',
+  })
+  change?: DeltaBody;
+  @ApiProperty({
+    required: false,
+    type: MoneyBody,
+    nullable: true,
+    description: 'What they took off, with GST. Null: 1 to 4 uses, held back.',
+  })
+  amount?: MoneyBody | null;
+  @ApiProperty({
+    required: false,
+    type: Number,
+    description:
+      'Generated codes and personal coupons that ended in the period without one use; a ' +
+      'cancelled one is not among them.',
+  })
+  endedUnused?: number;
+  @ApiProperty({
+    required: false,
+    type: ApologyCouponsBody,
+    nullable: true,
+    description: 'Null without `promotions.promotion.view`.',
+  })
+  apology?: ApologyCouponsBody | null;
+  @ApiProperty({
+    required: false,
+    type: CouponsNowBody,
+    nullable: true,
+    description: 'Now, whatever the period. Null while coupons are off in the Market.',
+  })
+  now?: CouponsNowBody | null;
+  @ApiProperty({ required: false, type: Number }) endsSoonDays?: number;
+  @ApiProperty({
+    required: false,
+    description: 'As in `discountCost`: false while refunded discounts are still in `amount`.',
+  })
+  refundsCounted?: boolean;
+}
+
+export class CouponsSectionBody {
+  @ApiProperty({ enum: ['ok', 'error'] }) status!: string;
+  @ApiProperty({ required: false, type: CouponsKpiBody }) kpis?: CouponsKpiBody;
 }
 
 export class RunningDiscountSellerBody {
@@ -1133,6 +1226,12 @@ export class AdminKpisBody {
   })
   runningDiscounts!: RunningDiscountsSectionBody | null;
   @ApiProperty({
+    type: CouponsSectionBody,
+    nullable: true,
+    description: 'Null without the keys of `discountCost`: leave the card out.',
+  })
+  coupons!: CouponsSectionBody | null;
+  @ApiProperty({
     type: DeliveryCostsSectionBody,
     nullable: true,
     description: 'Null without `reporting.delivery-report.view`: leave the card out.',
@@ -1430,6 +1529,28 @@ function newBuyersSection(section: AdminKpisAnswer['newBuyers']): NewBuyersSecti
   };
 }
 
+function couponsSection(section: AdminKpisAnswer['coupons']): CouponsSectionBody | null {
+  if (section === null) return null;
+  if (section.status === 'error') return { status: 'error' };
+  const { coupons, currency, endsSoonDays } = section.value;
+  if (coupons.status === 'off') return { status: 'ok', kpis: { status: 'off' } };
+  const cost = (amount: bigint | null) => (amount === null ? null : money(amount, currency));
+  return {
+    status: 'ok',
+    kpis: {
+      ...coupons,
+      change: { ...coupons.change },
+      amount: cost(coupons.amount),
+      apology:
+        coupons.apology === null
+          ? null
+          : { uses: coupons.apology.uses, amount: cost(coupons.apology.amount) },
+      now: coupons.now === null ? null : { ...coupons.now },
+      endsSoonDays,
+    },
+  };
+}
+
 function runningDiscountsSection(
   section: AdminKpisAnswer['runningDiscounts'],
 ): RunningDiscountsSectionBody | null {
@@ -1630,6 +1751,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     answer.discountCost,
     answer.newBuyers,
     answer.runningDiscounts,
+    answer.coupons,
     answer.deliveryCosts,
     answer.netRevenue,
     answer.commission,
@@ -1662,6 +1784,7 @@ export function adminKpisBody(answer: AdminKpisAnswer): AdminKpisBody {
     discountCost: discountCostSection(answer.discountCost),
     newBuyers: newBuyersSection(answer.newBuyers),
     runningDiscounts: runningDiscountsSection(answer.runningDiscounts),
+    coupons: couponsSection(answer.coupons),
     deliveryCosts: deliveryCostsSection(answer.deliveryCosts, answer.deliveryCostsToCheck),
     netRevenue: netRevenueSection(answer.netRevenue),
     commission: commissionSection(answer.commission),

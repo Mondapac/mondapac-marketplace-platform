@@ -166,6 +166,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
     return {
       request: new RequestPasswordReset(gate, { ...common, links: fakes.linkRepository, ids }),
       reset: new ResetPassword(gate, {
+        creditConfirmations: fakes.creditConfirmationRepository,
         ...common,
         links: fakes.linkRepository,
         sessions: fakes.sessionRepository,
@@ -179,6 +180,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
         commonPasswords,
       }),
       change: new ChangePassword(gate, {
+        creditConfirmations: fakes.creditConfirmationRepository,
         ...common,
         sessions: fakes.sessionRepository,
         challenges: fakes.challengeRepository,
@@ -617,6 +619,8 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
           client: CLIENT,
         }),
       ).resolves.toMatchObject({ ok: true, value: { code: 'signed-in' } });
+      // Store credit is locked from this moment on (marketing 3.1e).
+      expect(fakes.signInChanges.has(accountIdOf('customer'))).toBe(true);
     });
 
     it.each(['customer', 'seller'] as const)(
@@ -655,6 +659,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
         const linkBefore = [...fakes.links.values()].find((l) => l.purpose === 'reset-password')!;
         // The account changes while the new password is being hashed (after the reservation).
         const reset = new ResetPassword(gate, {
+          creditConfirmations: fakes.creditConfirmationRepository,
           unitOfWork: fakes.unitOfWork,
           accounts: fakes.accountRepository,
           links: fakes.linkRepository,
@@ -900,6 +905,10 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
           fakeHashOf(NEW_PASSWORD),
         );
         expect(fakes.credentialLocks).toEqual([accountIdOf(population)]);
+        // Store credit is locked from this moment on (marketing 3.1e): customers only.
+        expect([...fakes.signInChanges.keys()]).toEqual(
+          population === 'customer' ? [accountIdOf('customer')] : [],
+        );
         expect(eventsOf('identity.account-password-changed.v1')).toEqual([
           expect.objectContaining({
             payload: { accountId: accountIdOf(population), cause: 'change' },

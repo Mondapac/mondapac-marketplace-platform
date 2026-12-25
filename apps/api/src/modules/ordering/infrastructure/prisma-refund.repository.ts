@@ -743,18 +743,11 @@ export class PrismaRefundRepository implements RefundRepository {
       orderBy: [{ requestedAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });
-    return rows.flatMap((row) => {
-      const { stripePaymentIntentId: intent, accountId } = row.sellerOrder.order;
-      return intent === null
-        ? []
-        : [
-            {
-              refund: toRefund(row),
-              paymentIntentId: intent,
-              accountId: accountId as Id<'Account'>,
-            },
-          ];
-    });
+    return rows.map((row) => ({
+      refund: toRefund(row),
+      paymentIntentId: row.sellerOrder.order.stripePaymentIntentId,
+      accountId: row.sellerOrder.order.accountId as Id<'Account'>,
+    }));
   }
 
   async findUnrecordedLedger(

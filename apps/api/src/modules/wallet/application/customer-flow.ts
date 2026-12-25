@@ -1,9 +1,10 @@
-import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { JournalKind } from './ports/wallet.repository';
 import { refusalFor, type WalletStatus } from '../domain/wallet-status';
 import type { WalletDependencies } from './wallet-dependencies';
-import type { WalletFailure } from './wallet-flow';
+import type { SpendableCredit } from '../contracts/wallet.facade';
+import { accountGate, type WalletFailure } from './wallet-flow';
 
 // What the signed-in customer sees of their own wallet: the balance with the credit about to
 // expire, and the history of what happened. Reads work while the wallet is paused or frozen (the
@@ -98,6 +99,52 @@ export async function viewMyWallet(
         held: balance.heldMinor,
         marketStatus: status,
         expiringSoon: lots.map((lot) => ({ expiresAt: lot.expiresAt!, amount: lot.remaining })),
+      });
+    },
+    { readOnly: true },
+  );
+}
+
+/** More lots than one wallet can have expired between two sweeps. */
+const EXPIRED_LIMIT = 1000;
+
+/**
+ * What the customer could hold for an order now, or null when a hold would be refused whatever its
+ * amount: the Market's wallet is not active, or the customer's is not. Credit that expired but that
+ * the sweep has not taken yet is not counted, exactly as a hold does not take it.
+ */
+export async function spendableCreditOf(
+  deps: WalletDependencies,
+  context: CallContext,
+  customerAccountId: Id<'Account'>,
+): Promise<Result<SpendableCredit | null, WalletFailure>> {
+  const policy = deps.policy.settings(context.market);
+  if (policy === null) return err({ code: 'wallet.unavailable' });
+  const now = deps.clock.now();
+  return deps.unitOfWork.run<SpendableCredit | null, WalletFailure>(
+    context.market,
+    async () => {
+      const setting = await deps.settings.find(context.market);
+      if (refusalFor(setting?.status ?? 'off', 'hold') !== null) return ok(null);
+      const wallet = await deps.wallet.findWallet(context.market, customerAccountId);
+      const zero = money(0n, policy.currency);
+      if (wallet === null) return ok({ spendable: zero, held: zero });
+      if (accountGate(wallet, policy.currency) !== null) return ok(null);
+      const balance = await deps.wallet.readBalance(context.market, wallet.id);
+      const expired = await deps.wallet.expiringLots(
+        context.market,
+        wallet.id,
+        now,
+        Temporal.Instant.fromEpochMilliseconds(0),
+        EXPIRED_LIMIT,
+      );
+      const gone = expired.reduce((sum, lot) => sum + lot.remaining, 0n);
+      return ok({
+        spendable: money(
+          balance.availableMinor > gone ? balance.availableMinor - gone : 0n,
+          policy.currency,
+        ),
+        held: money(balance.heldMinor, policy.currency),
       });
     },
     { readOnly: true },
