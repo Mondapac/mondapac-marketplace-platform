@@ -130,6 +130,15 @@ export interface AccountRepository {
   ): Promise<boolean>;
 
   /**
+   * Of these sellers, the ones {@link customerSharesAddressWithSellerMember} is true for with `ever`.
+   */
+  sellersSharingAddressWithCustomer(
+    market: MarketContext,
+    customerId: Id<'Account'>,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<readonly Id<'Seller'>[]>;
+
+  /**
    * Whether this customer account and this admin account have the same normalised sign-in address.
    * Null when either is not an account of its population in this Market. Reads no personal data out.
    */

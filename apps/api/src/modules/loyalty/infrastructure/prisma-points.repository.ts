@@ -2,7 +2,11 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type { OrderDecision, PointsRepository } from '../application/ports/points.repository';
+import type {
+  DuePart,
+  OrderDecision,
+  PointsRepository,
+} from '../application/ports/points.repository';
 import type { PointEntry, PointsAccount } from '../domain/ledger';
 import type { GivenAt, OrderPoints, OrderPointsState } from '../domain/order-points';
 import { parseRateRows } from '../domain/program-terms';
@@ -195,6 +199,62 @@ export class PrismaPointsRepository implements PointsRepository {
       where: { marketId: market.marketId, sellerOrderId },
     });
     return row === null ? null : partOf(row);
+  }
+
+  async dueParts(
+    market: MarketContext,
+    now: Temporal.Instant,
+    after: DuePart | null,
+    limit: number,
+  ) {
+    const rows = await this.prisma.tx(market).loyaltyOrderPoints.findMany({
+      where: {
+        marketId: market.marketId,
+        state: 'WAITING',
+        checkAt: { lte: toDate(now) },
+        ...(after === null
+          ? {}
+          : {
+              OR: [
+                { checkAt: { gt: toDate(after.checkAt) } },
+                {
+                  checkAt: toDate(after.checkAt),
+                  sellerOrderId: { gt: after.sellerOrderId },
+                },
+              ],
+            }),
+      },
+      orderBy: [{ checkAt: 'asc' }, { sellerOrderId: 'asc' }],
+      take: limit,
+      select: { sellerOrderId: true, checkAt: true },
+    });
+    return rows.map((row) => ({
+      sellerOrderId: row.sellerOrderId as Id<'SellerOrder'>,
+      checkAt: toInstant(row.checkAt!),
+    }));
+  }
+
+  async finalAmong(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {
+    if (sellerOrderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).loyaltyOrderPoints.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerOrderId: { in: [...sellerOrderIds] },
+        state: 'FINAL',
+      },
+      select: { sellerOrderId: true },
+    });
+    return rows.map((row) => row.sellerOrderId as Id<'SellerOrder'>);
+  }
+
+  async undecidedAmong(market: MarketContext, orderIds: readonly Id<'Order'>[]) {
+    if (orderIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).loyaltyOrderDecision.findMany({
+      where: { marketId: market.marketId, orderId: { in: [...orderIds] } },
+      select: { orderId: true },
+    });
+    const decided = new Set(rows.map((row) => row.orderId));
+    return orderIds.filter((orderId) => !decided.has(orderId));
   }
 
   async savePart(market: MarketContext, part: OrderPoints) {

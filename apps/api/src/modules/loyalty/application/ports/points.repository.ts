@@ -22,6 +22,12 @@ export type NothingReason =
 export type OrderDecision =
   { readonly outcome: 'EARNED' } | { readonly outcome: 'NOTHING'; readonly reason: NothingReason };
 
+/** The place of a waiting part in the walk of the parts to look at. */
+export interface DuePart {
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly checkAt: Temporal.Instant;
+}
+
 /**
  * The points ledger's rows, inside the caller's unit and scoped to its Market. Lock order in every
  * unit: the account, then the order's decision, then its parts and entries.
@@ -51,6 +57,23 @@ export interface PointsRepository {
   ): Promise<void>;
   addParts(market: MarketContext, parts: readonly OrderPoints[]): Promise<void>;
   findPart(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<OrderPoints | null>;
+  /** The waiting parts whose `checkAt` is not after `now`, by `checkAt` and id, from `after` on. */
+  dueParts(
+    market: MarketContext,
+    now: Temporal.Instant,
+    after: DuePart | null,
+    limit: number,
+  ): Promise<readonly DuePart[]>;
+  /** Of these parts, the ones whose points are final. */
+  finalAmong(
+    market: MarketContext,
+    sellerOrderIds: readonly Id<'SellerOrder'>[],
+  ): Promise<readonly Id<'SellerOrder'>[]>;
+  /** Of these orders, the ones nothing was decided on. */
+  undecidedAmong(
+    market: MarketContext,
+    orderIds: readonly Id<'Order'>[],
+  ): Promise<readonly Id<'Order'>[]>;
   /** Writes what a settlement moves: `reversed`, `state`, `checkAt` and `settledAt`. */
   savePart(market: MarketContext, part: OrderPoints): Promise<void>;
   /** Ends the waiting parts of an account that closes; answers how many. */
