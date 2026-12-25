@@ -43,6 +43,9 @@ import { ViewStorefrontShowcase } from './use-cases/view-showcase.use-case';
 import { LiveShowcasesToCheck } from './use-cases/live-showcases-to-check.use-case';
 import { RecordShowcaseHealth } from './use-cases/record-showcase-health.use-case';
 import { ViewLiveShowcasesSystem } from './use-cases/view-live-showcases-system.use-case';
+import { ViewHandPickedProducts } from './use-cases/view-hand-picked-products.use-case';
+import { ViewHandPickedProductsSystem } from './use-cases/view-hand-picked-products-system.use-case';
+import type { HandPickedProducts } from '../contracts/storefront.facade';
 import { ViewLiveShowcases, type LiveShowcase } from './use-cases/view-live-showcases.use-case';
 import { SyncShowcaseTexts } from './use-cases/sync-showcase-texts.use-case';
 
@@ -840,6 +843,78 @@ describe.each([
       unitOfWork.units.length = 0;
       await liveOf([showcase.id]);
       expect(unitOfWork.units).toEqual([{ market: code, options: { readOnly: true } }]);
+    });
+  });
+
+  describe('the products of hand-picked showcases (promotions, marketing plan PR 2.1)', () => {
+    const anonymous = () =>
+      testCallContext(market, 'anonymous', `sc-anon-${code.toLowerCase()}-abcd`);
+    const PICKED = [0x9001, 0x9002, 0x9003, 0x9004].map((n) => id<'Product'>(n));
+    const listsOf = async (ids: readonly string[], context = anonymous()) =>
+      Object.fromEntries(
+        await value<HandPickedProducts>(run(ViewHandPickedProducts, context, { ids })),
+      );
+    const handPicked = async (name: string, chosen: readonly string[] = PICKED) => {
+      const draft = await made('product', name);
+      return value<ShowcaseDetailView>(
+        saved(draft.id, {
+          updatedAt: draft.draft!.updatedAt.toString(),
+          config: config({ source: { kind: 'chosen' } }),
+          chosen,
+        }),
+      );
+    };
+
+    it('answers the published list, not a newer draft, whatever the window or a pause', async () => {
+      const live = await published(await handPicked('Ramadan'));
+      await value(
+        saved(live.id, {
+          config: config({ source: { kind: 'chosen' } }),
+          chosen: PICKED.slice(0, 1),
+        }),
+      );
+      const ended = await published(await handPicked('Ended'));
+      await value(
+        run(ChangeStorefrontShowcaseWindow, admin, {
+          showcase: ended.id,
+          body: { startsAt: null, endsAt: T0.add({ hours: 1 }).toString() },
+        }),
+      );
+      const paused = await published(await handPicked('Paused'));
+      await value(run(PauseStorefrontShowcase, pauser, { showcase: paused.id }));
+      clock.set(T0.add({ hours: 2 }));
+      expect(await listsOf([live.id, ended.id, paused.id])).toEqual({
+        [live.id]: PICKED,
+        [ended.id]: PICKED,
+        [paused.id]: PICKED,
+      });
+    });
+
+    it('leaves out a draft, an archived, a self-filling, a brand and an unknown one', async () => {
+      const draft = await handPicked('Draft');
+      const archived = await published(await handPicked('Archived'));
+      await value(run(ArchiveStorefrontShowcase, admin, { showcase: archived.id }));
+      const specials = await published(await made('product', 'Specials'));
+      expect(await listsOf([draft.id, archived.id, specials.id, 'not-an-id', id(0x77)])).toEqual(
+        {},
+      );
+    });
+
+    it("never answers another Market's, and has its own door for the system actor", async () => {
+      const live = await published(await handPicked('Ramadan'));
+      const elsewhere = testCallContext(otherMarket, 'anonymous', 'sc-anon-other-abcd');
+      expect(await listsOf([live.id], elsewhere)).toEqual({});
+      const system = testCallContext(market, 'system', 'sc-system-abcd');
+      expect(await errorOf(run(ViewHandPickedProducts, system, { ids: [live.id] }))).toEqual(
+        DENIED,
+      );
+      expect(
+        Object.fromEntries(
+          await value<HandPickedProducts>(
+            run(ViewHandPickedProductsSystem, system, { ids: [live.id] }),
+          ),
+        ),
+      ).toEqual({ [live.id]: PICKED });
     });
   });
 

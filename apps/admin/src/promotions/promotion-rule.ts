@@ -1,4 +1,4 @@
-import type { PromotionTerms, Reward } from './types.ts';
+import { GOODS_FIELDS, goodsKindOf, type PromotionTerms, type Reward } from './types.ts';
 
 /** What the words need: the translator of `promotions.rule`, and how money and percents read. */
 export interface RuleWords {
@@ -97,7 +97,13 @@ export function ruleRows(promotion: PromotionTerms, words: RuleWords): readonly 
   if (promotion.maxRepeatsPerOrder !== null) {
     add('max-repeats', t('count', { count: promotion.maxRepeatsPerOrder }));
   }
-  add('products', t('products', { count: promotion.productIds.length }));
+  const goods = goodsKindOf(promotion);
+  add(
+    'products',
+    goods === null
+      ? t('goods.ALL')
+      : t(`goods.${goods}`, { count: promotion[GOODS_FIELDS[goods]].length }),
+  );
   if (promotion.seller === null) {
     add('sellers', t('sellers', { count: promotion.sellerIds.length }));
   }

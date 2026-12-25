@@ -134,7 +134,9 @@
     "payoutAccountWords": "bank, BSB, payments, get paid",
     "customers": "Customers",
     "discounts": "Discounts",
-    "discountsWords": "promotions, sale, coupon, code, bundle, offer"
+    "discountsWords": "promotions, sale, coupon, code, bundle, offer",
+    "campaigns": "Campaigns",
+    "campaignsWords": "join, shared, co-funded, promotion, event, season"
   },
   "home": {
     "title": "Dashboard",
@@ -6567,8 +6569,8 @@
         "who": "Who",
         "dates": "Dates",
         "no-end": "no end date",
-        "pending": "This discount is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this discount. Only MondaPac can resume it.",
+        "pending": "This discount is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this discount. Only Mondapac can resume it.",
         "edit": "Edit…",
         "pause": "Pause…",
         "resume": "Resume…"
@@ -6593,10 +6595,10 @@
         "percent": "Cashback",
         "cap": "Most per order",
         "since": "Since",
-        "terms": "Credit is added after delivery from that store's order amount and can be spent at any MondaPac store. It is paid from your payout.",
+        "terms": "Credit is added after delivery from that store's order amount and can be spent at any Mondapac store. It is paid from your payout.",
         "wallet-off": "Cashback needs the customer wallet, which is off in your Market.",
-        "pending": "This cashback is waiting for review by MondaPac before it applies.",
-        "admin-paused": "MondaPac paused this cashback. Only MondaPac can resume it.",
+        "pending": "This cashback is waiting for review by Mondapac before it applies.",
+        "admin-paused": "Mondapac paused this cashback. Only Mondapac can resume it.",
         "form": {
           "title-create": "Create exclusive cashback",
           "title-edit": "Edit exclusive cashback",
@@ -7263,7 +7265,8 @@
         "title": "Exclusive perks",
         "about": "Perks for customers who joined through your invite link.",
         "good": [
-          "You choose the discount and the cashback; the lower commission is applied automatically."
+          "You choose the discount and the cashback; the lower commission is applied automatically.",
+          "A team member sees the discount and the cashback with access to promotions, and the commission with access to earnings."
         ],
         "related": []
       },
@@ -7416,6 +7419,41 @@
           {
             "label": "Discounts",
             "href": "/discounts"
+          }
+        ]
+      },
+      "campaigns": {
+        "title": "Campaigns",
+        "about": "Discounts that Mondapac shares with stores. You choose which ones your products take part in.",
+        "good": [
+          "Mondapac pays part of the discount and you pay the rest.",
+          "Look at what you receive before you join.",
+          "You can leave a campaign only before it starts.",
+          "Your own discounts are on the Discounts page."
+        ],
+        "related": [
+          {
+            "label": "Discounts",
+            "href": "/discounts"
+          },
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
+      },
+      "campaigns-campaignId": {
+        "title": "A campaign",
+        "about": "What the campaign takes off, who pays for it, and what you receive from a sale.",
+        "good": [
+          "Choose one of your products under You receive to use its own price and tax rate.",
+          "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again.",
+          "Buyers see the discount in the cart only."
+        ],
+        "related": [
+          {
+            "label": "Campaigns",
+            "href": "/campaigns"
           }
         ]
       }
@@ -8443,6 +8481,8 @@
       "code": "{discount} the products from your store with the code {code}.",
       "exclusive": "{discount} for customers who joined through your invite link.",
       "products": "{count, plural, =0 {All your products} one {# chosen product} other {# chosen products}}",
+      "categories": "{count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "brands": "{count, plural, one {# chosen brand} other {# chosen brands}}",
       "label": {
         "products": "Products",
         "min-spend": "Minimum spend",
@@ -8489,6 +8529,7 @@
       },
       "paused-by-admin": "Mondapac paused this discount. You cannot resume it yourself.",
       "exclusive": "You change this discount in Settings, under Exclusive perks.",
+      "groups": "This discount is for whole categories or brands. You can't edit or duplicate it here yet.",
       "open-exclusive": "Open Exclusive perks",
       "products": "Products",
       "more-products": "{count, plural, one {and # more product} other {and # more products}}"
@@ -8688,6 +8729,144 @@
         "network": "The connection failed. Try again.",
         "denied": "You do not have permission to do this.",
         "disabled": "Discounts were switched off in your market.",
+        "generic": "Something went wrong. Try again."
+      }
+    }
+  },
+  "campaigns": {
+    "title": "Campaigns",
+    "off": {
+      "title": "Campaigns are not available yet",
+      "body": "Discounts are switched off in your market. You will find this page here once they are on."
+    },
+    "badge": {
+      "joined": "Joined",
+      "running": "Running",
+      "upcoming": "Not started",
+      "test": "Test"
+    },
+    "list": {
+      "joined": "Joined",
+      "available": "Open to join",
+      "joined-none": "You are not in a campaign.",
+      "available-none": "There is no other campaign to join right now.",
+      "empty": "No campaigns right now",
+      "empty-body": "When Mondapac opens a campaign that your store can join, it shows here.",
+      "open": "View campaign",
+      "open-name": "View {name}",
+      "look": "See terms and join",
+      "look-name": "See terms and join {name}"
+    },
+    "terms": {
+      "off": "{amount} off your products",
+      "off-each": "{amount} off each unit",
+      "you-pay": "You pay",
+      "mondapac-pays": "Mondapac pays",
+      "of-price": "{amount} of the price",
+      "of-each": "{amount} on each unit",
+      "label-products": "Your products",
+      "products-all": "All your products",
+      "products-categories": "Your products in {count, plural, one {# chosen category} other {# chosen categories}}, with the categories under {count, plural, one {it} other {them}}",
+      "products-brands": "Your products of {count, plural, one {# chosen brand} other {# chosen brands}}",
+      "products": "{count, plural, =0 {None of your products} one {# of your products} other {# of your products}}",
+      "products-unknown": "Chosen products. The number could not be loaded.",
+      "order-limit": "Most off one order",
+      "combines": "Cart discounts and codes",
+      "combines-yes": "Can be added on top",
+      "combines-no": "Not added on top; the buyer gets the better one",
+      "starts": "Starts",
+      "ends": "Ends",
+      "no-end": "No end date",
+      "joined": "You joined"
+    },
+    "detail": {
+      "title": "Campaign",
+      "join": "Join campaign…",
+      "leave": "Leave campaign…",
+      "terms": "Terms",
+      "products": "Your products in this campaign",
+      "closed": "This campaign is no longer open. It ended or Mondapac paused it.",
+      "stale": "This campaign could not be loaded again, so what you see may be out of date. Reload the page.",
+      "test": "This campaign is a test. You can join it, but buyers do not get the discount. If it becomes real, you will be asked to join again.",
+      "joined-running": "Your store is in this campaign. It has started, so you cannot leave it yourself. Contact Mondapac support if you need to.",
+      "joined-upcoming": "Your store is in this campaign. You can leave it until it starts on {start}.",
+      "left": "Your store has been out of this campaign since {date}. If you did not leave it yourself, Mondapac changed the terms. Check them and join again if you agree.",
+      "no-products": "You do not sell any of the products in this campaign now. If you join, they are included once you sell them.",
+      "note-limit": "These are the most each side pays. In most campaigns Mondapac pays no more than its commission on the order. The discount can then be smaller, and your part gets smaller with it.",
+      "note-own-sale": "If a product also has your own sale, the buyer gets the bigger of the two, not both.",
+      "note-budget": "The campaign can stop early when its total budget is used up.",
+      "cart-only": "Buyers see this discount in the cart only, not on product pages.",
+      "product-gone": "Product no longer in your store",
+      "product-unknown": "Product name not loaded",
+      "product-loading": "Loading…",
+      "more-products": "{count, plural, one {and # more product} other {and # more products}}",
+      "done-joined": "Your store joined “{name}”.",
+      "done-left": "Your store left “{name}”."
+    },
+    "dialog": {
+      "cancel": "Cancel",
+      "reload": "Reload",
+      "join": {
+        "title": "Join “{name}”?",
+        "action": "Join campaign",
+        "pays": "You pay up to {amount}. It comes out of what you receive.",
+        "started": "The campaign has already started, so you cannot leave it yourself after you join.",
+        "not-started": "You can leave until it starts on {start}. After that you cannot leave it yourself.",
+        "ends": "It ends on {end}.",
+        "no-end": "It has no end date.",
+        "terms-change": "If Mondapac changes the terms in a way that can cost you more, your store is taken out and you can join again."
+      },
+      "leave": {
+        "title": "Leave “{name}”?",
+        "action": "Leave campaign",
+        "body": "Your products will not get the campaign discount. You can join again while the campaign is open."
+      },
+      "problem": {
+        "network": "The connection failed. Reload the page to see whether your store is in the campaign.",
+        "denied": "You do not have permission to do this. Ask the account owner.",
+        "disabled": "Discounts were switched off in your market. Nothing was changed.",
+        "changed": "This campaign changed while you were looking. Nothing was changed for your store. Reload to see the latest.",
+        "generic": "Something went wrong. Reload the page to see whether your store is in the campaign."
+      }
+    },
+    "sample": {
+      "title": "You receive",
+      "body": "See what you get from one sale in this campaign. Choose a product, or only type a price. Nothing is saved.",
+      "body-typed": "See what you get from one sale in this campaign. Nothing is saved.",
+      "product": "Product",
+      "choose": "Choose a product",
+      "no-product": "No product, only a price",
+      "products-failed": "Your products could not be loaded.",
+      "search": "Search your products",
+      "no-results": "No products on sale match",
+      "loading": "Loading your products",
+      "retry": "Try again",
+      "size": "Size",
+      "units-failed": "The price of this product could not be loaded. Type a price; the result is then an estimate.",
+      "units-none": "This product has no price yet. Type one; the result is then an estimate.",
+      "price": "Price of one unit ({currency})",
+      "price-error": "Enter a price.",
+      "action": "Show what I receive",
+      "old": "You changed something. Work it out again to see the new amounts.",
+      "none": "This sale does not get the discount.",
+      "smaller": "The discount is smaller here than the campaign says, because of the limits in the terms.",
+      "note": "For one unit with your commission rate. Delivery and refunds are not included.",
+      "note-estimated": "An estimate for one unit, with your commission rate and the usual tax rate. Choose a product for its own tax rate. Delivery and refunds are not included.",
+      "row": {
+        "price": "Price",
+        "you-pay": "You pay of the discount",
+        "commission": "Commission ({rate})",
+        "receive": "You receive",
+        "without": "You receive without the campaign",
+        "buyer": "Buyer pays",
+        "mondapac-pays": "Mondapac pays of the discount"
+      },
+      "problem": {
+        "network": "The connection failed. Try again.",
+        "denied": "You do not have permission to do this.",
+        "disabled": "Discounts were switched off in your market.",
+        "closed": "This campaign or this product is no longer available. Reload the page.",
+        "unavailable": "This cannot be worked out right now. If you chose a product, check that it is published, or type only a price.",
         "generic": "Something went wrong. Try again."
       }
     }

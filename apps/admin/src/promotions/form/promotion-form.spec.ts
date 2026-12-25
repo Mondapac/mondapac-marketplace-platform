@@ -8,7 +8,9 @@ import {
   emptyForm,
   fieldOfPath,
   formOf,
+  goodsChoices,
   isLargeCode,
+  isLimited,
   needsFreshCode,
   previewDetail,
   problemsFromApi,
@@ -78,6 +80,9 @@ const saved = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   maxTotalUses: null,
   maxUsesPerCustomer: 1,
   productIds: [id(7)],
+  categoryIds: [],
+  brandIds: [],
+  collectionIds: [],
   sellerIds: [],
   zones: [],
   tiers: [],
@@ -183,6 +188,21 @@ describe('the body', () => {
     }
   });
 
+  it.each(['CART_CODE', 'BATCH_CODE'] as const)(
+    'keeps a %s for one customer group with that group, edited or copied',
+    (type) => {
+      const segment = {
+        kind: 'MANUAL_GROUP',
+        minDaysSinceLastOrder: null,
+        groupId: id(9),
+      } as const;
+      const promotion = saved({ type, segment });
+      const kept = { segment: { kind: 'MANUAL_GROUP', groupId: id(9) } };
+      expect(requestOf(formOf(promotion, AU), AU, promotion)).toMatchObject(kept);
+      expect(requestOf(duplicateOf(promotion, AU, NOW, 'Copy'), AU, null)).toMatchObject(kept);
+    },
+  );
+
   it('gives a saved promotion back unchanged when nothing was edited', () => {
     const promotion = saved({ specialCampaign: true });
     const body = requestOf(formOf(promotion, AU), AU, promotion);
@@ -198,6 +218,57 @@ describe('the body', () => {
       productIds: [id(7)],
       specialCampaign: true,
     });
+  });
+});
+
+describe('the goods it is for', () => {
+  it('offers a type only what the API takes for it', () => {
+    expect(goodsChoices('CART_CODE')).toEqual([
+      'ALL',
+      'PRODUCT',
+      'CATEGORY',
+      'BRAND',
+      'COLLECTION',
+    ]);
+    expect(goodsChoices('FLASH_SALE')).not.toContain('ALL');
+    expect(goodsChoices('CO_FUNDED_CAMPAIGN')).not.toContain('COLLECTION');
+    expect(goodsChoices('FREE_SHIPPING')).toEqual(['ALL', 'PRODUCT']);
+  });
+
+  it('sends the picks of the chosen kind only', () => {
+    const form = code({ goods: 'CATEGORY', productIds: [id(7)], categoryIds: [id(8)] });
+    expect(requestOf(form, AU, null)).toMatchObject({
+      productIds: [],
+      categoryIds: [id(8)],
+      brandIds: [],
+      collectionIds: [],
+    });
+    expect(requestOf({ ...form, goods: 'ALL' }, AU, null)).toMatchObject({
+      productIds: [],
+      categoryIds: [],
+    });
+  });
+
+  it('never saves a chosen kind with nothing picked, which would be every product', () => {
+    expect(problems(code({ goods: 'BRAND', productIds: [id(7)] }))).toEqual({
+      brandIds: 'goods-BRAND',
+    });
+    expect(problems(code({ goods: 'BRAND', brandIds: [id(9)] }))).toEqual({});
+  });
+
+  it('opens a saved promotion on its own kind', () => {
+    const brands = saved({ productIds: [], brandIds: [id(9)] });
+    const form = formOf(brands, AU);
+    expect(form.goods).toBe('BRAND');
+    expect(isLimited(form)).toBe(true);
+    expect(requestOf(form, AU, brands)).toMatchObject({ productIds: [], brandIds: [id(9)] });
+    expect(formOf(saved({ productIds: [] }), AU).goods).toBe('ALL');
+  });
+
+  it('places a refused collection on its field', () => {
+    expect(
+      problemsFromApi([{ path: 'promotion.collectionIds.1', code: 'not-hand-picked' }], 'PERCENT'),
+    ).toEqual({ problems: { collectionIds: 'not-hand-picked' }, unplaced: false });
   });
 });
 

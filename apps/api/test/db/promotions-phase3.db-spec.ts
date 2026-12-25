@@ -343,6 +343,39 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       expect(await attempt(promotion({ ...referralTerms, segment_group_id: groupId }))).toBe(CHECK);
     });
 
+    it('lets a code of the platform name one manual group, and no other segment', async () => {
+      const groupId = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+      const member = { segment_kind: 'MANUAL_GROUP', segment_group_id: groupId };
+      const text = `G${ids.next<'code'>().replace(/-/g, '').slice(-19).toUpperCase()}`;
+      for (const [type, code] of [
+        ['CART_CODE', text],
+        ['BATCH_CODE', null],
+      ]) {
+        const row = (over: Record<string, unknown> = {}) =>
+          promotion({ type, code, cap_minor: null, ...over });
+        expect(await attempt(row(member))).toBe('allowed');
+        expect(await attempt(row({ segment_kind: 'MANUAL_GROUP' }))).toBe(CHECK);
+        expect(await attempt(row({ segment_group_id: groupId }))).toBe(CHECK);
+        expect(await attempt(row({ ...member, segment_min_days: 30 }))).toBe(CHECK);
+        expect(await attempt(row({ ...member, referee_reward_minor: 5 }))).toBe(CHECK);
+        expect(await attempt(row({ segment_kind: 'DELIVERY_ZONE' }))).toBe(CHECK);
+      }
+      // The group is the platform's: a seller's code cannot name one.
+      expect(
+        await attempt(
+          promotion({
+            type: 'CART_CODE',
+            code: `S${text.slice(1)}`,
+            cap_minor: null,
+            funding: 'SELLER',
+            owner_seller_id: sellerId,
+            budget_minor: null,
+            ...member,
+          }),
+        ),
+      ).toBe(CHECK);
+    });
+
     it('lets the seller pay a customer-group discount exactly for its exclusive customers (customers phase 4a)', async () => {
       const exclusive = {
         type: 'CUSTOMER_GROUP',

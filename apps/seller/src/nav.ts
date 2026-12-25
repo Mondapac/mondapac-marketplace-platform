@@ -1,3 +1,4 @@
+import { CAMPAIGNS_HREF } from './campaigns/types.ts';
 import { CUSTOMERS_VIEW_PERMISSION } from './customers/types.ts';
 import { DISCOUNTS_HREF, DISCOUNTS_MANAGE } from './discounts/types.ts';
 import { PAYOUT_ACCOUNT_PATH, PAYOUT_VIEW_PERMISSION } from './payout/types.ts';
@@ -66,6 +67,15 @@ export const sellerNav: NavConfig = {
       labelKey: 'nav.discounts',
       keywordsKey: 'nav.discountsWords',
       href: DISCOUNTS_HREF,
+      group: 'catalogue',
+      anyOf: [DISCOUNTS_MANAGE],
+    },
+    {
+      id: 's_campaigns',
+      icon: 'tag',
+      labelKey: 'nav.campaigns',
+      keywordsKey: 'nav.campaignsWords',
+      href: CAMPAIGNS_HREF,
       group: 'catalogue',
       anyOf: [DISCOUNTS_MANAGE],
     },

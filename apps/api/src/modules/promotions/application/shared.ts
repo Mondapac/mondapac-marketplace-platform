@@ -3,6 +3,7 @@ import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpRefusal } from '../../../platform/authz';
 import { PROMOTIONS_PLATFORM_FUNDING_STEP_UP } from '../contracts/step-up';
 import { auditCode } from '../domain/audit';
+import { goodsKindsOf } from '../domain/goods-target';
 import type { PromotionRecord } from '../domain/promotion';
 import type { PromotionsFailure } from './failures';
 import { LockContendedError } from './ports/promotion.repository';
@@ -61,6 +62,8 @@ export function auditTerms(record: PromotionRecord) {
     platformSplitBps: record.platformSplitBps,
     ownerSellerId: record.ownerSellerId,
     combinable: record.combinable,
+    // The kind of goods it names; the products, categories, brands or showcases stay in the row.
+    goodsTarget: goodsKindsOf(record).map(auditCode)[0] ?? null,
     hasCode: record.code !== null,
     startsAt: record.startsAt,
     endsAt: record.endsAt,

@@ -1,7 +1,9 @@
 // Public contracts of the storefront module (ADR-0008): the permission keys, the audit actions and
 // the read-only facade. Other modules may import only what this file exports, through ../index.ts.
 export {
+  MAX_HAND_PICKED_LISTS,
   STOREFRONT_FACADE,
+  type HandPickedProducts,
   type LiveShowcase,
   type LivePopup,
   type LiveSlider,

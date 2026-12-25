@@ -17,6 +17,7 @@ export type PickerKind =
   | 'product'
   | 'brand'
   | 'category'
+  | 'collection'
   | 'page'
   | 'store'
   | 'offer'
@@ -88,8 +89,8 @@ export interface PickerFieldProps {
 }
 
 /**
- * Things an admin picks by name (products, pages, stores, popups and the other kinds). A dropdown over the page offers
- * them and ticks several at once; the picks show under it, where they can be reordered (when
+ * Things an admin picks by name (products, collections, pages, stores, popups and the other kinds).
+ * A dropdown over the page offers them and ticks several at once; the picks show under it, where they can be reordered (when
  * `ordered`) and removed. With `max` 1 the dropdown holds the one pick itself.
  */
 export function PickerField({

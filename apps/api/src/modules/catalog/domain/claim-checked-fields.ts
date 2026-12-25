@@ -467,6 +467,7 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   ExistingOfferFact: {
     noCustomerText: 'ids and option keys of the seller own Offer, for the check',
   },
+  ProductGroups: { noCustomerText: 'ids of the categories and brands a product is in' },
   CatalogueProductFact: { noCustomerText: 'ids and the type code of a catalogue product' },
   SellerCheckFacts: {
     noCustomerText: 'facts the seller import check reads about the seller own Offers',

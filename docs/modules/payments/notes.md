@@ -39,3 +39,6 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
   `orderDisputeFacts.ofOrderPayment` is false when the dispute is of another PaymentIntent.
 - **Not recorded:** Connect fees, and Stripe's fee for countering a dispute, which is not on the
   dispute's balance transactions (register item FE-20261224-stripe-fees-outside-charge-and-dispute).
+- **Known gap.** A dispute event that Stripe cannot be read for ends `failed` after 12 tries, with an
+  error log but without the security event `payments.dispute.unmatched` that a `rejected` one raises.
+  Net revenue then misses that dispute (register item FE-20261224-failed-dispute-event-alert).

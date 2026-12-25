@@ -27,6 +27,7 @@ import {
   type LiveFilterGroup,
   type Reader,
 } from './listing-source.ts';
+import { photoUrls } from './photo-source.ts';
 import { SAMPLE_CONTENT } from './sample-home.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import type {
@@ -248,6 +249,7 @@ export async function findProducts(query: ProductQuery, read?: Reader): Promise<
   // nobody checked; the sort is not sent (the route ranks), so every sort reads as best match.
   if (listingIsLive() && activeFilterCount(query.filters ?? NO_FILTERS) > 0)
     return { items: [], page: query.page, pageSize, hasMore: false };
+  const [language, photo] = await Promise.all([getLocale(), photoUrls()]);
   const live = await liveProductsFilled(
     {
       ...(query.q === undefined ? {} : { q: query.q }),
@@ -261,9 +263,10 @@ export async function findProducts(query: ProductQuery, read?: Reader): Promise<
         : { filters: query.live }),
       page: query.page,
       pageSize,
-      language: await getLocale(),
+      language,
     },
     read,
+    photo,
   );
   if (live !== undefined) {
     const { filters, ...rest } = live;

@@ -17,7 +17,7 @@ import type {
 } from '../../shared/paged-list/types.ts';
 import { useOwnerName, useRuleWords } from '../promotion-labels.tsx';
 import { ruleSentences } from '../promotion-rule.ts';
-import { promotionHref, type PromotionOwner } from '../types.ts';
+import { GOODS_FIELDS, goodsKindOf, promotionHref, type PromotionOwner } from '../types.ts';
 import { ReviewReasonLabel, ReviewStatusBadge, useRejectionLabel } from './review-labels.tsx';
 import {
   REVIEWS_LIST_PATH,
@@ -115,17 +115,27 @@ export function PromotionReviewsList({
             header,
             primary: true,
             headClassName: 'min-w-44',
-            cell: ({ review, promotion }) => (
-              <OpenName
-                name={promotion.name}
-                detail={tl('row-detail', {
-                  type: t(`type.${promotion.type}`),
-                  count: promotion.productIds.length,
-                })}
-                label={tl('open-named', { name: promotion.name })}
-                onOpen={() => onOpen(review.id)}
-              />
-            ),
+            cell: ({ review, promotion }) => {
+              const type = t(`type.${promotion.type}`);
+              const goods = goodsKindOf(promotion);
+              return (
+                <OpenName
+                  name={promotion.name}
+                  detail={
+                    goods === null || goods === 'PRODUCT'
+                      ? tl('row-detail', { type, count: promotion.productIds.length })
+                      : tl('row-detail-goods', {
+                          type,
+                          goods: t(`rule.goods.${goods}`, {
+                            count: promotion[GOODS_FIELDS[goods]].length,
+                          }),
+                        })
+                  }
+                  label={tl('open-named', { name: promotion.name })}
+                  onOpen={() => onOpen(review.id)}
+                />
+              );
+            },
           };
         case 'seller':
           return {

@@ -1,5 +1,5 @@
-import { Temporal } from '@mondapac/shared-kernel';
-import type { CallContext } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -8,6 +8,7 @@ import {
 import { Client } from 'pg';
 import type { SellUnitLabelsSource } from '../../src/modules/inventory/application/ports/sell-unit-labels';
 import { ListLowStock } from '../../src/modules/inventory/application/use-cases/list-low-stock.use-case';
+import { PrismaAvailabilityReader } from '../../src/modules/inventory/infrastructure/prisma-availability.reader';
 import { PrismaOfferStockReader } from '../../src/modules/inventory/infrastructure/prisma-offer-stock.reader';
 import type { AuthorisationCheck } from '../../src/platform/authz';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -121,6 +122,35 @@ describe.each(TEST_MARKETS)('inventory.list-low-stock in market %s (database)', 
     );
     return offerId;
   }
+
+  it('names the low sell units of a list in one read, only the asked ones of this Market', async () => {
+    const mine = await seller();
+    const keyOf = async (offerId: Id<'Offer'>) => {
+      const { rows } = await sql.query<{ variant_id: Id<'Variant'> }>(
+        'SELECT variant_id FROM inventory.availability_signals WHERE offer_id = $1',
+        [offerId],
+      );
+      return { offerId, variantId: rows[0]!.variant_id };
+    };
+    const low = await keyOf(await unit(mine, 'low', 1));
+    // Asked for with a Variant that is not the low one of the Offer.
+    const otherVariant = {
+      offerId: await unit(mine, 'low', 1),
+      variantId: ids.next<'Variant'>(),
+    };
+    const plenty = await keyOf(await unit(mine, 'in-stock', 1));
+    const out = await keyOf(await unit(mine, 'out', 1));
+    const abroad = await keyOf(await unit(await seller(otherCode), 'low', 1));
+    const reader = new PrismaAvailabilityReader(db.service);
+
+    const found = await db.unitOfWork.run(
+      market,
+      async () => ok(await reader.lowSellUnits(market, [low, otherVariant, plenty, out, abroad])),
+      { readOnly: true },
+    );
+
+    expect(found).toEqual({ ok: true, value: new Set([`${low.offerId}/${low.variantId}`]) });
+  });
 
   it('lists only the seller’s own low and out sell units, latest change first, and pages', async () => {
     const s = await seller();
