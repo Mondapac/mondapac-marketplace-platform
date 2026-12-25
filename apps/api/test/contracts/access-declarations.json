@@ -421,6 +421,8 @@
   { "name": "commission-payouts.run-payouts", "rule": "system" },
   { "name": "commission-payouts.seller-lost-disputes", "rule": "system" },
   { "name": "commission-payouts.seller-order-payout-anchor", "rule": "system" },
+  { "name": "commission-payouts.seller-order-release", "rule": "system" },
+  { "name": "commission-payouts.seller-orders-lost-to-disputes", "rule": "system" },
   { "name": "commission-payouts.settle-reward-holds", "rule": "system" },
   { "name": "commission-payouts.stale-reward-holds", "rule": "system" },
   { "name": "commission-payouts.sync-dispute", "rule": "system" },
@@ -661,6 +663,7 @@
   { "name": "identity.customer-directory-page", "rule": "system" },
   { "name": "identity.customer-directory-records", "rule": "system" },
   { "name": "identity.customer-language-of", "rule": "system" },
+  { "name": "identity.customer-own-sellers", "rule": "system" },
   { "name": "identity.customer-push-sessions", "rule": "system" },
   { "name": "identity.describe-actor", "rule": "own-resources", "whenSellerNotApproved": "allow" },
   { "name": "identity.describe-agent", "rule": "agent-self" },
@@ -936,6 +939,11 @@
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
   },
+  { "name": "loyalty.earn-order-points", "rule": "system" },
+  { "name": "loyalty.forget-points-buyer", "rule": "system" },
+  { "name": "loyalty.settle-due-points", "rule": "system" },
+  { "name": "loyalty.settle-order-points", "rule": "system" },
+  { "name": "loyalty.sweep-points", "rule": "system" },
   { "name": "marketing.check-campaign-budgets", "rule": "system" },
   { "name": "marketing.check-seller-referrals", "rule": "system" },
   {
@@ -987,6 +995,7 @@
   },
   { "name": "memberships.move-seller-plans", "rule": "system" },
   { "name": "memberships.read-buyer-level", "rule": "system" },
+  { "name": "memberships.read-buyer-plan-at", "rule": "system" },
   { "name": "memberships.read-member-benefits", "rule": "system" },
   {
     "name": "memberships.read-own-buyer-level",
@@ -1148,6 +1157,8 @@
   },
   { "name": "ordering.pay-by-card", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.products-bought-together", "rule": "anonymous" },
+  { "name": "ordering.purchase", "rule": "system" },
+  { "name": "ordering.purchase-ids", "rule": "system" },
   { "name": "ordering.purge-settled-ship-to", "rule": "system" },
   { "name": "ordering.rebuild-offer-pairs", "rule": "system" },
   { "name": "ordering.rebuild-offer-sales-ranks", "rule": "system" },
@@ -1160,6 +1171,7 @@
   { "name": "ordering.record-shipments", "rule": "system" },
   { "name": "ordering.refund-notice", "rule": "system" },
   { "name": "ordering.refund-report-facts", "rule": "system" },
+  { "name": "ordering.refunded-seller-order-ids", "rule": "system" },
   { "name": "ordering.refunds-succeeded", "rule": "system" },
   {
     "name": "ordering.regenerate-pickup-code",

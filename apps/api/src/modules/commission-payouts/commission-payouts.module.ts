@@ -141,6 +141,8 @@ import { NoteSellerReinstated } from './application/use-cases/note-seller-reinst
 import { PlacePayoutHold } from './application/use-cases/place-payout-hold.use-case';
 import { PlaceSellerSuspendedHold } from './application/use-cases/place-seller-suspended-hold.use-case';
 import { RecordRefund } from './application/use-cases/record-refund.use-case';
+import { SellerOrderReleaseQuery } from './application/use-cases/seller-order-release.use-case';
+import { SellerOrdersLostToDisputes } from './application/use-cases/seller-orders-lost-to-disputes.use-case';
 import { SellerLostDisputes } from './application/use-cases/seller-lost-disputes.use-case';
 import { RecordSellerOrderDelivered } from './application/use-cases/record-seller-order-delivered.use-case';
 import { RecordSellerOrderPaid } from './application/use-cases/record-seller-order-paid.use-case';
@@ -667,6 +669,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RecordSellerOrderPaid,
       RecordSellerCashback,
       SellerOrderPayoutAnchorQuery,
+      SellerOrderReleaseQuery,
       RecordSellerCashbackReturn,
       RecordRefund,
       RecordSellerOrderDelivered,
@@ -689,9 +692,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       SettleRewardHolds,
       ReleaseCancelledRewards,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
-    ...[SyncDispute, ViewDispute, DecideDispute, ListOwnDisputes, SellerLostDisputes].map((type) =>
-      disputeUseCaseProvider(type as DisputeUseCaseClass<unknown>),
-    ),
+    ...[
+      SyncDispute,
+      ViewDispute,
+      DecideDispute,
+      ListOwnDisputes,
+      SellerLostDisputes,
+      SellerOrdersLostToDisputes,
+    ].map((type) => disputeUseCaseProvider(type as DisputeUseCaseClass<unknown>)),
     ...[
       RunPayouts,
       ReconcileInstructions,
@@ -745,6 +753,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         RecordSellerCashback,
         SellerOrderPayoutAnchorQuery,
         RecordSellerCashbackReturn,
+        SellerOrderReleaseQuery,
+        SellerOrdersLostToDisputes,
       ],
       useFactory: (
         rates: CommissionRates,
@@ -756,6 +766,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cashback: RecordSellerCashback,
         anchor: SellerOrderPayoutAnchorQuery,
         cashbackReturn: RecordSellerCashbackReturn,
+        release: SellerOrderReleaseQuery,
+        lostToDisputes: SellerOrdersLostToDisputes,
       ) =>
         new CommissionPayoutsFacadeImplementation(
           rates,
@@ -767,6 +779,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           cashback,
           anchor,
           cashbackReturn,
+          release,
+          lostToDisputes,
         ),
     },
   ],

@@ -96,6 +96,7 @@ interface OrderRow {
     readonly shippingTaxAmount: bigint | null;
     readonly shippingTaxInclusive: boolean | null;
     readonly totalAmount: bigint;
+    readonly creditAmount: bigint;
     readonly fulfilment: string;
     readonly carrier: string | null;
     readonly trackingRef: string | null;
@@ -168,6 +169,8 @@ const toSellerOrder = (s: SellerOrderRow): SellerOrder => ({
   shippingTax: s.shippingTaxAmount,
   shippingTaxInclusive: s.shippingTaxInclusive,
   total: s.totalAmount,
+  // Absent when there is none, as on the order.
+  ...(s.creditAmount === 0n ? {} : { credit: s.creditAmount }),
   fulfilment: s.fulfilment as Fulfilment,
   carrier: s.carrier,
   trackingRef: s.trackingRef,

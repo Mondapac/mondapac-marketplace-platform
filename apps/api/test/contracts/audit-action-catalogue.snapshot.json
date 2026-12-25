@@ -5153,7 +5153,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable), max 7)",
+      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared), max 11)",
       "orderId": "id",
       "reason": "enumOf(same-household|same-payment|not-genuine|order-returned|other-source|cap-reached)"
     }
@@ -5165,7 +5165,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable), max 7)",
+      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared), max 11)",
       "orderId": "id"
     }
   },
@@ -5176,7 +5176,7 @@
     "actors": ["system"],
     "before": null,
     "after": {
-      "findings": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|same-card|other-source|order-returned|order-on-hold|order-disputed|cap-reached|not-payable), max 14)",
+      "findings": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared|same-card|other-source|order-returned|order-on-hold|order-disputed|cap-reached|not-payable), max 18)",
       "requestedBy": "id"
     }
   },
@@ -5187,7 +5187,7 @@
     "actors": ["system"],
     "before": null,
     "after": {
-      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable), max 7)",
+      "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared), max 11)",
       "orderId": "id",
       "requestedBy": "id",
       "total": "optional(money)"

@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result, Temporal } from '@mondapac/shared-kernel';
-import { checkReferral, type ReferralRecord, type ReferralRejectReason } from '../domain/credit';
+import { type ReferralRecord, type ReferralRejectReason } from '../domain/credit';
 import {
   broughtByReferrer,
   grantPending,
@@ -15,6 +15,7 @@ import {
 } from './credit-flow';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { PromotionsDependencies } from './promotions-dependencies';
+import { compareAccounts } from './referral-comparison';
 import { minFirstOrderOf, payFor, readProgram } from './referral-reward';
 
 // The referrals whose order can no longer be returned (FE-20261225-referral-reward-after-refund-window).
@@ -47,7 +48,7 @@ async function decideOne(
   referral: ReferralRecord,
 ): Promise<Outcome> {
   const { market } = context;
-  const { id, referrerAccountId, refereeAccountId } = referral;
+  const { id } = referral;
   const now = deps.clock.now();
   const unit = <T>(work: () => Promise<T>) =>
     deps.unitOfWork.run<T, never>(market, async () => ok(await work()));
@@ -112,9 +113,7 @@ async function decideOne(
   }
   if (payFor(program.value, settings, order, now)?.mode !== 'REAL') return muchLater('not-payable');
 
-  const check = checkReferral(
-    await deps.referralSignals.compare(context, { referrerAccountId, refereeAccountId, orderId }),
-  );
+  const check = await compareAccounts(deps, context, referral, orderId);
   const decided = await deps.unitOfWork.run(market, () =>
     qualifyInUnit(deps, context, settings, referral, 'WAITING', order, check),
   );

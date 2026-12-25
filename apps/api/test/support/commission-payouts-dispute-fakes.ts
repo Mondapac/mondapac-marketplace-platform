@@ -163,6 +163,18 @@ export class MemoryDisputes implements DisputeRepository {
         .map((d) => d.decision),
     );
   }
+  sellerOrdersDecidedSince(market: MarketContext, since: Temporal.Instant, limit: number) {
+    const ids = this.decisions
+      .filter(
+        (d) =>
+          d.market === market.marketId &&
+          Temporal.Instant.compare(d.decision.decidedAt, since) >= 0,
+      )
+      .sort((a, b) => Temporal.Instant.compare(b.decision.decidedAt, a.decision.decidedAt))
+      .slice(0, limit)
+      .map((d) => d.decision.sellerOrderId);
+    return Promise.resolve([...new Set(ids)]);
+  }
   sellerFaultDecisionTimes(
     market: MarketContext,
     sellerId: Id<'Seller'>,
