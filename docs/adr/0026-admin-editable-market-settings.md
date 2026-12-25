@@ -12,6 +12,8 @@ to the database", for editable settings only)
 the `agents` module are settings; seller commission and `payments` values stay excluded);
 ADR-0060 (2026-12-18; decision 6: ServiceArea activation is a `sellers`-managed record with
 history in its own store, not a Market setting; it reuses decisions 3 and 4 for changes and seeding)
+**See also:** ADR-0073 (2026-12-25; decision 6: tax rates, GST statuses and adviser answers are dated records of
+`tax`, never settings)
 **Relates to:** ADR-0004 decision 7, ADR-0009 decision 2, ADR-0012, ADR-0018 decisions 3 to 5,
 ADR-0019 decision 7 and R7/R8, ADR-0025; `docs/design/domain/identity.md` 8.5,
 `docs/design/domain/sellers.md` 4.1, 6.1, 7.6, 14.1; board requests 8 item 3, 11 item 4, 15 item 3

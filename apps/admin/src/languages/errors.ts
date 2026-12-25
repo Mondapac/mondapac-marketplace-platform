@@ -14,6 +14,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'languages.native-review-done': 'native-review-done',
   'languages.legal-english-missing': 'legal-english-missing',
   'languages.legal-translation-incomplete': 'legal-translation-incomplete',
+  'languages.own-scope': 'own-scope',
+  'languages.scope-not-found': 'scope-not-found',
   'languages.sign-off-not-found': 'not-found',
   'file.unsupported-type': 'file-type',
   'file.too-large': 'file-too-large',

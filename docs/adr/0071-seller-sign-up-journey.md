@@ -5,6 +5,8 @@ owner said «ساخت» (build) for the seller sign-up plan and chose on three c
 drafts while waiting, at most 20 (decision 2), the register's name confirmed with one click (decision 3)
 and an answer within two business days (decision 5). Reviewed by Ali, Mohammad and Hassan.
 **Amends:** ADR-0022 decision 4 (a review in `sellers` can also end without a decision of `identity`).
+**Amended by:** ADR-0073 (2026-12-25; decision 4: a difference with the register holds the approval; an admin
+records a missing first period; a later change becomes a period only when the register agrees or an admin confirms)
 **Changes:** `docs/modules/sellers/brief.md` section 5 (limited sign-in, tax registration, what the seller
 sees of the register), AC 4 and AC 30; SEL-03 in `docs/features/01-sellers.md`;
 `docs/modules/sellers/ux.md` 3.0 rule 5, 3.3 and Open 1; `docs/design/domain/sellers.md` 3.1, 3.3, 6.5, 7.7

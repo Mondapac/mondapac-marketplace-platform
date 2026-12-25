@@ -118,6 +118,30 @@ export class ReferralDecisionRequest {
   reason?: string | null;
 }
 
+export class OwnReferralProgramBody {
+  @ApiProperty({ description: 'New shops can be invited, or the shop is in a referral.' })
+  shown!: boolean;
+}
+
+/** One reward of the calling shop: commission it does not pay. */
+export class OwnReferralRewardBody {
+  @ApiProperty({ enum: ['RATE', 'AMOUNT'] }) kind!: string;
+  @ApiProperty({ nullable: true, type: Number, description: 'RATE only, in basis points.' })
+  rateBps!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The most it takes off the commission in all; null for no limit.',
+  })
+  capMinor!: string | null;
+  @ApiProperty({ description: 'Taken off so far, with orders that are being paid.' })
+  usedMinor!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty({ format: 'date-time', description: 'A lower rate can start after another one.' })
+  startsAt!: string;
+  @ApiProperty({ format: 'date-time' }) endsAt!: string;
+}
+
 export class OwnReferralBody {
   @ApiProperty({ description: '1 is the first shop invited. The other shop is never named.' })
   number!: number;
@@ -125,6 +149,12 @@ export class OwnReferralBody {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) joinedAt!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) goalEndsAt!: string | null;
   @ApiProperty() rewarded!: boolean;
+  @ApiProperty({
+    nullable: true,
+    type: [OwnReferralRewardBody],
+    description: 'What the shop has from it; null when that cannot be read now.',
+  })
+  rewards!: OwnReferralRewardBody[] | null;
 }
 export class OwnReferralsBody {
   @ApiProperty({ nullable: true, type: ReferralOfferBody, description: 'Null while closed.' })
@@ -157,9 +187,15 @@ export class OwnReferralProgressBody {
   @ApiProperty({ enum: [...REFERRAL_PROGRESS] }) progress!: string;
   @ApiProperty({ format: 'date-time' }) joinedAt!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) goalEndsAt!: string | null;
-  @ApiProperty({ description: 'Delivered sales nobody can return any more.' })
+  @ApiProperty({ description: 'Delivered sales nobody can return any more, up to the goal.' })
   countedMinor!: string;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) countedAt!: string | null;
+  @ApiProperty({
+    nullable: true,
+    type: [OwnReferralRewardBody],
+    description: 'What the shop has from it; null when that cannot be read now.',
+  })
+  rewards!: OwnReferralRewardBody[] | null;
   @ApiProperty({ type: ReferralOfferBody }) terms!: ReferralOfferBody;
 }
 export class OwnReferralMembershipBody {
@@ -220,6 +256,17 @@ export const sellerReferralBody = ({ referral, terms }: ReferralDetails): Seller
   terms: referralTermsBody(terms),
 });
 
+type OwnReward = NonNullable<OwnReferralProgress['rewards']>[number];
+const ownRewardBody = (reward: OwnReward): OwnReferralRewardBody => ({
+  kind: reward.kind,
+  rateBps: reward.rateBps,
+  capMinor: reward.capMinor?.toString() ?? null,
+  usedMinor: reward.usedMinor.toString(),
+  currency: reward.currency,
+  startsAt: reward.startsAt.toString(),
+  endsAt: reward.endsAt.toString(),
+});
+
 export const ownReferralsBody = (own: OwnReferrals): OwnReferralsBody => ({
   terms: own.terms && referralOfferBody(own.terms),
   code: own.link?.code ?? null,
@@ -229,6 +276,7 @@ export const ownReferralsBody = (own: OwnReferrals): OwnReferralsBody => ({
     joinedAt: one.joinedAt?.toString() ?? null,
     goalEndsAt: one.goalEndsAt?.toString() ?? null,
     rewarded: one.rewarded,
+    rewards: one.rewards?.map(ownRewardBody) ?? null,
   })),
   total: own.total,
 });
@@ -244,5 +292,6 @@ export const ownReferralProgressBody = (own: OwnReferralProgress): OwnReferralPr
   goalEndsAt: own.goalEndsAt?.toString() ?? null,
   countedMinor: own.countedMinor.toString(),
   countedAt: own.countedAt?.toString() ?? null,
+  rewards: own.rewards?.map(ownRewardBody) ?? null,
   terms: referralOfferBody(own.terms),
 });
