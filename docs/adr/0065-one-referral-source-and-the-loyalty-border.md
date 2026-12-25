@@ -59,7 +59,9 @@ They stay where they are. A repeatable job copies them through the owners' facad
 across schemas: every friend referral, and every active attribution. For a buyer with both, the
 earlier one is the source. A stored source never changes: an attribution that an admin restores later
 gives the shop its terms back, as a separate agreement, and is not the source. Until a buyer's row is copied, a claim asks the two owners first, so the
-order of deployment and copy does not matter. An API node of the version before can still write past
+order of
+deployment and copy does not matter for a claim; the worker goes out before or with the API, because
+an old worker pays without asking for the source. An API node of the version before can still write past
 marketing during a deployment; the job copies those rows too. Going back means dropping the two tables.
 
 ### 5. What leaves a module
