@@ -1,4 +1,4 @@
--- Reverses 20261225186400_notifications_seller_first_days: the grants, then the table. The record of
+-- Reverses 20261225185980_notifications_seller_first_days: the grants, then the table. The record of
 -- the mails taken is lost, so a seller approved before this runs gets neither mail afterwards.
 SET lock_timeout = '5s';
 
