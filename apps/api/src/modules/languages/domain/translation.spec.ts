@@ -134,7 +134,7 @@ describe('judging a save', () => {
       expect(again('Halal meat', 'گوشت تازه')).toEqual(WAITS);
       expect(again(...NEW_CLAIM)).toEqual(WAITS);
       expect(again(...NEW_CLAIM, { approved: true })).toEqual(WAITS);
-      expect(again('Hello', 'سلام', { key: 'legal.terms.a', kind: 'page' })).toEqual(WAITS);
+      expect(again('Hello', 'سلام', { key: 'consent.title', kind: 'site' })).toEqual(WAITS);
     });
 
     it('makes an approved AI text with a new claim a draft with that doubt', () => {
