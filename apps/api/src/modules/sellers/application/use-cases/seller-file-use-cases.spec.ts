@@ -185,7 +185,7 @@ describe.each(MARKETS)('sellers.create-seller-file (%s; design 7.5)', (code, app
   it('creates the file with the Market policy read in the unit, and publishes ids only', async () => {
     const t = setUp();
     const sellerId = t.ids.next<'Seller'>();
-    const input = { delivery: delivery(t), sellerId, origin: 'self' as const };
+    const input = { delivery: delivery(t), sellerId, origin: 'self' as const, registeredAt: START };
 
     const result = await t.create.execute(system(code), input);
 
@@ -213,12 +213,42 @@ describe.each(MARKETS)('sellers.create-seller-file (%s; design 7.5)', (code, app
     expect(Object.keys(t.events[0]!.event.payload)).toEqual(['sellerId']);
   });
 
+  it('logs a self-registered seller who waited more than 30 seconds, by id and time only', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn');
+    warn.mockClear();
+    const t = setUp();
+    const create = (seconds: number, origin: 'self' | 'invitation') =>
+      t.create.execute(system(code), {
+        delivery: delivery(t),
+        sellerId: t.ids.next<'Seller'>(),
+        origin,
+        registeredAt: START.subtract({ seconds }),
+      });
+
+    await create(30, 'self');
+    // An invited seller has no page open: the invitation comes before their account.
+    await create(3600, 'invitation');
+    expect(warn).not.toHaveBeenCalled();
+
+    await create(31, 'self');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]![0]).toEqual({
+      msg: 'sellers.seller-file.late',
+      sellerId: expect.any(String) as string,
+      waitedMs: 31_000,
+      attempt: 1,
+      marketId: code,
+      correlationId: expect.any(String) as string,
+    });
+  });
+
   it('is idempotent by the inbox: a repeated delivery creates and publishes nothing more', async () => {
     const t = setUp();
     const input = {
       delivery: delivery(t),
       sellerId: t.ids.next<'Seller'>(),
       origin: 'self' as const,
+      registeredAt: START,
     };
 
     await t.create.execute(system(code), input);
@@ -239,6 +269,7 @@ describe.each(MARKETS)('sellers.create-seller-file (%s; design 7.5)', (code, app
       delivery: delivery(t),
       sellerId,
       origin: 'self',
+      registeredAt: START,
     });
 
     expect(result).toEqual({ ok: true, value: { code: 'seller-file.exists' } });
@@ -252,6 +283,7 @@ describe.each(MARKETS)('sellers.create-seller-file (%s; design 7.5)', (code, app
       delivery: delivery(t),
       sellerId: t.ids.next<'Seller'>(),
       origin: 'self' as const,
+      registeredAt: START,
     };
 
     const result = await t.create.execute(anonymous(code), input);
@@ -265,8 +297,18 @@ describe.each(MARKETS)('sellers.create-seller-file (%s; design 7.5)', (code, app
     const sellerId = t.ids.next<'Seller'>();
     const other = code === 'AU' ? 'ZZ' : 'AU';
 
-    await t.create.execute(system(code), { delivery: delivery(t), sellerId, origin: 'self' });
-    await t.create.execute(system(other), { delivery: delivery(t), sellerId, origin: 'self' });
+    await t.create.execute(system(code), {
+      delivery: delivery(t),
+      sellerId,
+      origin: 'self',
+      registeredAt: START,
+    });
+    await t.create.execute(system(other), {
+      delivery: delivery(t),
+      sellerId,
+      origin: 'self',
+      registeredAt: START,
+    });
 
     expect([...t.files.stored.keys()].sort()).toEqual([`AU|${sellerId}`, `ZZ|${sellerId}`]);
   });
@@ -313,6 +355,7 @@ describe('the Market policy of sellers (design 14.1)', () => {
         delivery: delivery(t),
         sellerId: t.ids.next<'Seller'>(),
         origin: 'self',
+        registeredAt: START,
       }),
     ).rejects.toThrow('policy unreadable');
     expect(t.files.stored.size).toBe(0);
@@ -345,6 +388,7 @@ describe.each(MARKETS)('sellers.backfill-seller-files (%s; design 14.3 Q-M4)', (
       delivery: delivery(t),
       sellerId: existing.sellerId,
       origin: 'self',
+      registeredAt: START,
     });
     const before = t.files.stored.get(`${code}|${existing.sellerId}`)!.file;
 
@@ -429,7 +473,12 @@ describe.each(MARKETS)('sellers.seller-summaries (%s; design 7.1)', (code) => {
     for (let index = 0; index < count; index += 1) {
       const sellerId = t.ids.next<'Seller'>();
       created.push(sellerId);
-      await t.create.execute(system(code), { delivery: delivery(t), sellerId, origin: 'self' });
+      await t.create.execute(system(code), {
+        delivery: delivery(t),
+        sellerId,
+        origin: 'self',
+        registeredAt: START,
+      });
     }
     return created;
   }
@@ -489,7 +538,12 @@ describe.each(MARKETS)('sellers.seller-summaries (%s; design 7.1)', (code) => {
     const t = setUp();
     const other = code === 'AU' ? 'ZZ' : 'AU';
     const sellerId = t.ids.next<'Seller'>();
-    await t.create.execute(system(other), { delivery: delivery(t), sellerId, origin: 'self' });
+    await t.create.execute(system(other), {
+      delivery: delivery(t),
+      sellerId,
+      origin: 'self',
+      registeredAt: START,
+    });
     t.files.zones.set(`${other}|${sellerId}`, 'Asia/Tokyo');
 
     const result = await t.summariesSystem.execute(system(code), { sellerIds: [sellerId] });
@@ -501,7 +555,12 @@ describe.each(MARKETS)('sellers.seller-summaries (%s; design 7.1)', (code) => {
     const t = setUp();
     const other = code === 'AU' ? 'ZZ' : 'AU';
     const sellerId = t.ids.next<'Seller'>();
-    await t.create.execute(system(other), { delivery: delivery(t), sellerId, origin: 'self' });
+    await t.create.execute(system(other), {
+      delivery: delivery(t),
+      sellerId,
+      origin: 'self',
+      registeredAt: START,
+    });
     const never = t.ids.next<'Seller'>();
 
     const result = await t.summaries.execute(anonymous(code), { sellerIds: [sellerId, never] });

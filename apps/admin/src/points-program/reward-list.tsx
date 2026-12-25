@@ -75,103 +75,107 @@ export function RewardList({
           action={add}
         />
       ) : (
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('title')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr>
-              <th scope="col" className="px-4 py-3 text-start font-medium">
-                {t('reward')}
-              </th>
-              <th scope="col" className="px-4 py-3 text-start font-medium">
-                {t('points')}
-              </th>
-              <th scope="col" className="px-4 py-3 text-start font-medium">
-                {t('limits')}
-              </th>
-              <th scope="col" className="px-4 py-3 text-start font-medium">
-                {t('on')}
-              </th>
-              <th scope="col" className="px-4 py-3">
-                <span className="sr-only">{t('actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {items.map((item, index) => {
-              const { reward } = item;
-              const name = words.reward(reward);
-              const [wrong] = Object.entries(problemsAt(index));
-              return (
-                <tr key={item.key} className={CARD_TABLE.row}>
-                  <th scope="row" className={`${CARD_TABLE.cell} text-start font-medium`}>
-                    {name}
-                    {wrong === undefined ? null : (
-                      <span
-                        id={`reward-problem-${item.key}`}
-                        className="block font-normal text-critical-fg"
-                      >
-                        {textOf(
-                          ...wrong,
-                          words.count(leastPoints(reward.kind, reward.months ?? 1, program.limits)),
-                        )}
-                      </span>
-                    )}
-                  </th>
-                  <td data-label={t('points')} className={CARD_TABLE.labelled}>
-                    <span className="tabular-nums">{words.count(reward.points)}</span>
-                  </td>
-                  <td data-label={t('limits')} className={CARD_TABLE.labelled}>
-                    <span className="text-fg-muted">{words.terms(reward)}</span>
-                  </td>
-                  <td data-label={t('on')} className={CARD_TABLE.labelled}>
-                    <Switch
-                      checked={reward.on}
-                      aria-label={t('switch', { reward: name })}
-                      onCheckedChange={(on) => put(item, { ...reward, on })}
-                    />
-                  </td>
-                  <td className={CARD_TABLE.corner}>
-                    <span className="inline-flex gap-1">
-                      <IconButton
-                        icon="pencil"
-                        {...(wrong === undefined
-                          ? {}
-                          : {
-                              'data-wrong': true,
-                              'aria-describedby': `reward-problem-${item.key}`,
-                            })}
-                        label={t('edit', { reward: name })}
-                        onClick={() => setEditing(item.key)}
-                      />
-                      <IconButton
-                        icon="trash"
-                        label={t('remove', { reward: name })}
-                        onClick={() =>
-                          confirm.ask({
-                            title: t('remove-title', { reward: name }),
-                            body: t(
-                              !isOffered(reward)
-                                ? 'remove-draft'
-                                : program.limits.lossNoticeOn
-                                  ? 'remove-body'
-                                  : 'remove-refused',
+        <div className="overflow-x-auto max-lg:-mx-1 max-lg:px-1">
+          <table className={CARD_TABLE.table}>
+            <caption className="sr-only">{t('title')}</caption>
+            <thead className={CARD_TABLE.head}>
+              <tr>
+                <th scope="col" className="px-4 py-3 text-start font-medium">
+                  {t('reward')}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-medium">
+                  {t('points')}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-medium">
+                  {t('limits')}
+                </th>
+                <th scope="col" className="px-4 py-3 text-start font-medium">
+                  {t('on')}
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  <span className="sr-only">{t('actions')}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className={CARD_TABLE.body}>
+              {items.map((item, index) => {
+                const { reward } = item;
+                const name = words.reward(reward);
+                const [wrong] = Object.entries(problemsAt(index));
+                return (
+                  <tr key={item.key} className={CARD_TABLE.row}>
+                    <th scope="row" className={`${CARD_TABLE.cell} text-start font-medium`}>
+                      {name}
+                      {wrong === undefined ? null : (
+                        <span
+                          id={`reward-problem-${item.key}`}
+                          className="block font-normal text-critical-fg"
+                        >
+                          {textOf(
+                            ...wrong,
+                            words.count(
+                              leastPoints(reward.kind, reward.months ?? 1, program.limits),
                             ),
-                            confirmLabel: t('remove-yes'),
-                            cancelLabel: t('remove-no'),
-                            onConfirm: () => {
-                              onChange(items.filter((one) => one !== item));
-                              setChanged(true);
-                            },
-                          })
-                        }
+                          )}
+                        </span>
+                      )}
+                    </th>
+                    <td data-label={t('points')} className={CARD_TABLE.labelled}>
+                      <span className="tabular-nums">{words.count(reward.points)}</span>
+                    </td>
+                    <td data-label={t('limits')} className={CARD_TABLE.labelled}>
+                      <span className="text-fg-muted">{words.terms(reward)}</span>
+                    </td>
+                    <td data-label={t('on')} className={CARD_TABLE.labelled}>
+                      <Switch
+                        checked={reward.on}
+                        aria-label={t('switch', { reward: name })}
+                        onCheckedChange={(on) => put(item, { ...reward, on })}
                       />
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    </td>
+                    <td className={CARD_TABLE.corner}>
+                      <span className="inline-flex gap-1">
+                        <IconButton
+                          icon="pencil"
+                          {...(wrong === undefined
+                            ? {}
+                            : {
+                                'data-wrong': true,
+                                'aria-describedby': `reward-problem-${item.key}`,
+                              })}
+                          label={t('edit', { reward: name })}
+                          onClick={() => setEditing(item.key)}
+                        />
+                        <IconButton
+                          icon="trash"
+                          label={t('remove', { reward: name })}
+                          onClick={() =>
+                            confirm.ask({
+                              title: t('remove-title', { reward: name }),
+                              body: t(
+                                !isOffered(reward)
+                                  ? 'remove-draft'
+                                  : program.limits.lossNoticeOn
+                                    ? 'remove-body'
+                                    : 'remove-refused',
+                              ),
+                              confirmLabel: t('remove-yes'),
+                              cancelLabel: t('remove-no'),
+                              onConfirm: () => {
+                                onChange(items.filter((one) => one !== item));
+                                setChanged(true);
+                              },
+                            })
+                          }
+                        />
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {problems.rewards === undefined ? null : (
         <p role="alert" className="text-sm text-critical-fg">

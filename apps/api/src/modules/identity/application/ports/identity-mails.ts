@@ -74,9 +74,9 @@ export type IdentityMail =
       /** E2, to a self-registered seller's owner after the email is confirmed (slice 5). */
       readonly template: 'welcome';
       readonly population: 'seller';
-      /** The sign-in page ("View your account"). */
+      /** The sign-in page ("Continue your application", or "View your account" without approval). */
       readonly url: string;
-      /** Whether the seller waits for approval: the body differs (`ux.md` 3.4). */
+      /** Whether the seller needs approval: the body and the button differ (`ux.md` 3.4). */
       readonly approvalRequired: boolean;
     }
   | {

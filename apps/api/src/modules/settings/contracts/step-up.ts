@@ -78,6 +78,12 @@ export const SETTINGS_FOOD_DATA_STEP_UP = 'settings.food-data.change';
 export const SETTINGS_BUSINESS_DETAILS_STEP_UP = 'settings.business-details.change';
 
 /**
+ * Any change of the Buyer sign-in page (`PUT settings/admin/sign-in-methods`): it opens or closes
+ * a way into every buyer's account.
+ */
+export const SETTINGS_SIGN_IN_METHODS_STEP_UP = 'settings.sign-in-methods.change';
+
+/**
  * The step-up actions settings owns (Hassan, PR 2b). Both are admin actions: a platform admin
  * presents a fresh two-step code (`POST identity/admin/step-up/verify`) before the change, and the
  * proof is spent in the change's own unit (ADR-0018). One change can send every new Offer of the
@@ -139,4 +145,6 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  // Buyer sign-in providers: every change.
+  { key: SETTINGS_SIGN_IN_METHODS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
 ];

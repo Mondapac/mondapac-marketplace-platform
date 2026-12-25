@@ -1,8 +1,8 @@
 import { declarePermissions, definePermission } from '../../../platform/authz';
 
 // The permission catalogue of legal. Every customer use case is the customer's own
-// (`own-resources`); the one key is the admin's read of one customer's marketing consent on the
-// customer page.
+// (`own-resources`); the keys are the admin's read of one customer's marketing consent on the
+// customer page, the Seller Owner's acceptance of the seller documents, and the admin's read of it.
 
 /**
  * See one customer's marketing consent and every change of it, with its source, on the customer
@@ -14,4 +14,28 @@ export const LEGAL_CUSTOMER_CONSENT_VIEW = definePermission('legal', {
   protected: false,
 });
 
-export const LEGAL_PERMISSIONS = declarePermissions('legal', [LEGAL_CUSTOMER_CONSENT_VIEW]);
+/**
+ * Accept the Seller terms and the licence statement for the seller (VER-11). Seller scope,
+ * protected: no custom role can hold it, so only the Seller Owner accepts. No default role lists it.
+ */
+export const LEGAL_SELLER_TERMS_ACCEPT = definePermission('legal', {
+  key: 'legal.seller-terms.accept',
+  scope: 'seller',
+  protected: true,
+});
+
+/**
+ * See which versions of the seller documents a seller accepted, when and by which member (VER-11).
+ * Read only. No default role lists it yet: the admin page that shows it decides (PR 0.5b).
+ */
+export const LEGAL_SELLER_ACCEPTANCE_VIEW = definePermission('legal', {
+  key: 'legal.seller-acceptance.view',
+  scope: 'platform',
+  protected: false,
+});
+
+export const LEGAL_PERMISSIONS = declarePermissions('legal', [
+  LEGAL_CUSTOMER_CONSENT_VIEW,
+  LEGAL_SELLER_ACCEPTANCE_VIEW,
+  LEGAL_SELLER_TERMS_ACCEPT,
+]);

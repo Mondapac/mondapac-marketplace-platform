@@ -4,18 +4,18 @@ import { LANGUAGES_TRANSLATION_EDIT } from '../../contracts/permissions';
 import type { TranslationsDependencies } from '../translations-dependencies';
 import {
   exportTranslations,
+  type ExportTranslationsFailure,
   type ExportTranslationsInput,
   type TranslationFile,
 } from '../translations-file-flow';
-import type { TranslationsFailure } from '../translations-flow';
 
 export type { TranslationFile } from '../translations-file-flow';
 
-/** `languages.export-translations`: the translator's XLSX file of one language (every active key with its English, a note, the text so far and the fingerprint of the English). Writes one audit row. Rule `permissions [languages.translation.edit]`. */
+/** `languages.export-translations`: a translator's XLSX file of one language, or of one kind, area and part of it (at most 5,000 active keys, each with its English, a note, the text so far and the fingerprint of the English). Writes one audit row. Rule `permissions [languages.translation.edit]`. */
 export class ExportTranslations extends UseCase<
   ExportTranslationsInput,
   TranslationFile,
-  TranslationsFailure
+  ExportTranslationsFailure
 > {
   static override readonly access: AccessDeclaration = {
     name: 'languages.export-translations',
@@ -32,7 +32,7 @@ export class ExportTranslations extends UseCase<
   protected handle(
     context: CallContext,
     input: ExportTranslationsInput,
-  ): Promise<Result<TranslationFile, TranslationsFailure>> {
+  ): Promise<Result<TranslationFile, ExportTranslationsFailure>> {
     return exportTranslations(this.deps, context, input ?? {});
   }
 }

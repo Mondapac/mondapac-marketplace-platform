@@ -1,14 +1,20 @@
+import { ok } from '@mondapac/shared-kernel';
+import { anonymousActor } from '@mondapac/shared-kernel/contexts';
+import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { StorefrontDependencies } from '../src/modules/storefront/application/storefront-dependencies';
 import { LiveShowcasesToCheck } from '../src/modules/storefront/application/use-cases/live-showcases-to-check.use-case';
 import { RecordShowcaseHealth } from '../src/modules/storefront/application/use-cases/record-showcase-health.use-case';
 import { RedeemStorefrontPagePreview } from '../src/modules/storefront/application/use-cases/redeem-page-preview.use-case';
 import { ViewHandPickedProductsSystem } from '../src/modules/storefront/application/use-cases/view-hand-picked-products-system.use-case';
 import { ViewHandPickedProducts } from '../src/modules/storefront/application/use-cases/view-hand-picked-products.use-case';
+import { ViewLegalPageVersion } from '../src/modules/storefront/application/use-cases/view-legal-page-version.use-case';
 import { ViewLivePopup } from '../src/modules/storefront/application/use-cases/view-live-popup.use-case';
 import { ViewLiveShowcasesSystem } from '../src/modules/storefront/application/use-cases/view-live-showcases-system.use-case';
 import { ViewLiveShowcases } from '../src/modules/storefront/application/use-cases/view-live-showcases.use-case';
 import { ViewLiveSlides } from '../src/modules/storefront/application/use-cases/view-live-slides.use-case';
 import { ViewServedPlacements } from '../src/modules/storefront/application/use-cases/view-served-placements.use-case';
+import { LEGAL_PAGE_VERSIONS, type LegalPageVersions } from '../src/modules/legal';
 import { STOREFRONT_FACADE } from '../src/modules/storefront/contracts/storefront.facade';
 import { createTestApp } from './support/test-app';
 
@@ -46,5 +52,21 @@ describe('storefront facade wiring', () => {
     expect(Object.fromEntries(held)).toEqual(
       Object.fromEntries(Object.entries(EXPECTED).map(([name, type]) => [name, type.name])),
     );
+  });
+
+  // Legal cannot import storefront: without this registration nobody could accept the Seller terms.
+  it("puts storefront's legal pages in legal's registry", async () => {
+    ({ app } = await createTestApp());
+    const { deps } = app.get<{ deps: StorefrontDependencies }>(ViewLegalPageVersion);
+    const read = jest.spyOn(deps.unitOfWork, 'run').mockResolvedValue(ok(null));
+    const pages = app.get<LegalPageVersions>(LEGAL_PAGE_VERSIONS);
+    const market = testMarketContext('AU', 'default');
+    const visitor = testCallContext(market, anonymousActor(market));
+    expect(await pages.publishedVersion(visitor, 'seller-terms')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    // A refusal is an error for legal, never "no terms are published".
+    await expect(
+      pages.publishedVersion(testCallContext(market, 'system'), 'seller-terms'),
+    ).rejects.toThrow('access.denied');
   });
 });

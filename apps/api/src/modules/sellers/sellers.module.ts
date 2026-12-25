@@ -42,6 +42,8 @@ import {
 import { CountActivityChangeRequests } from './application/use-cases/count-activity-change-requests.use-case';
 import { SendActivityRequestResultMail } from './application/use-cases/send-activity-request-result-mail.use-case';
 import { activityRequestMailSubscriptions } from './presentation/subscribers/activity-request-mail.subscriptions';
+import { SendApplicationReceiptMail } from './application/use-cases/send-application-receipt-mail.use-case';
+import { applicationReceiptMailSubscriptions } from './presentation/subscribers/application-receipt-mail.subscriptions';
 import { SendAiAccessNotice } from './application/use-cases/send-ai-access-notice.use-case';
 import { aiAccessNoticeSubscriptions } from './presentation/subscribers/ai-access-notice.subscriptions';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
@@ -138,6 +140,7 @@ import { ReviewerBusinessDetailsRead } from './application/use-cases/reviewer-bu
 import { ReviewRead } from './application/use-cases/review-read.use-case';
 import { DraftProgressRead } from './application/use-cases/draft-progress-read.use-case';
 import { ReviewRegisterCheckRead } from './application/use-cases/review-register-check-read.use-case';
+import { ReviewRegisterRelookup } from './application/use-cases/review-register-relookup.use-case';
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { SweepOrphanStoreImageFiles } from './application/use-cases/sweep-orphan-store-image-files.use-case';
 import { SellerList } from './application/use-cases/list.use-case';
@@ -1133,6 +1136,22 @@ const REVIEW_DECISION_PORTS = {
       registerPolicy: true,
       clock: true,
     }),
+    // Seller sign-up PR 2.1b: a reviewer asks the register again (design 6.5, 7.7).
+    useCaseProvider(ReviewRegisterRelookup, {
+      unitOfWork: true,
+      files: true,
+      registerChecks: true,
+      registerLookups: true,
+      registerPolicy: true,
+      counters: true,
+      counterKeys: true,
+      taxProfiles: true,
+      addressFormats: true,
+      identifierSchemes: true,
+      cipher: true,
+      audit: true,
+      clock: true,
+    }),
     // Slice 7a-decide, the reviewer's decision (design 3.1, 7.3): approve and reject under
     // `identity.seller-access.approve`, the manual register check under `sellers.seller-file.review`,
     // and the two paths that finish a decision whose request died: the handler of identity's
@@ -1404,6 +1423,14 @@ const REVIEW_DECISION_PORTS = {
       activityChangeRequests: true,
       businessActivities: true,
       activityLabels: true,
+      contacts: true,
+      transport: true,
+      mailPolicy: true,
+    }),
+    // Seller sign-up journey PR 0.1: the receipt of a submitted application.
+    useCaseProvider(SendApplicationReceiptMail, {
+      unitOfWork: true,
+      revisions: true,
       contacts: true,
       transport: true,
       mailPolicy: true,
@@ -1971,6 +1998,7 @@ const REVIEW_DECISION_PORTS = {
         ApplySignupCultures,
         SendAiAccessNotice,
         SendActivityRequestResultMail,
+        SendApplicationReceiptMail,
       ],
       (
         createFile: CreateSellerFile,
@@ -1979,11 +2007,13 @@ const REVIEW_DECISION_PORTS = {
         applySignupCultures: ApplySignupCultures,
         aiAccessNotice: SendAiAccessNotice,
         activityRequestMail: SendActivityRequestResultMail,
+        applicationReceiptMail: SendApplicationReceiptMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
         ...decisionSubscriptions(closeDecision),
         ...aiAccessNoticeSubscriptions(aiAccessNotice),
         ...activityRequestMailSubscriptions(activityRequestMail),
+        ...applicationReceiptMailSubscriptions(applicationReceiptMail),
       ],
     ),
   ],

@@ -37,6 +37,7 @@ import { AssistantModule } from './assistant';
 import { WalletModule } from './wallet';
 import { ReviewsModule } from './reviews';
 import { SettingsModule } from './settings';
+import { SignInSwitchesBindingModule } from './settings/sign-in-switches-binding.module';
 import { ListsModule } from './lists';
 import { MembershipsModule } from './memberships';
 import { AgentsModule } from './agents';
@@ -110,6 +111,8 @@ export const CORE_MODULES = [
  * imports shipping). `LoyaltyOrderEventsModule` gives the points of a purchase from ordering's events
  * (ordering imports customers, which imports loyalty). `LoyaltyProgramModule` binds the club's plans, the
  * sales and the admins' names to the admin side of the points program the same way.
+ * `SignInSwitchesBindingModule` binds the buyer sign-in provider switches kept by settings to identity
+ * (settings imports identity).
  */
 export const BINDING_MODULES = [
   SellerStoreProfileModule,
@@ -126,4 +129,5 @@ export const BINDING_MODULES = [
   CourierInvoiceOrdersModule,
   LoyaltyOrderEventsModule,
   LoyaltyProgramModule,
+  SignInSwitchesBindingModule,
 ];

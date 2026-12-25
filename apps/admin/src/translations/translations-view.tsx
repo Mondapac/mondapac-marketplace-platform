@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
+import { TranslatorFileMenu } from './file/translator-file-menu.tsx';
 import { createRowStore, type RowStore } from './row-store.ts';
 import { TranslationsList, type TranslationDialog } from './translations-list.tsx';
 import {
@@ -138,6 +139,7 @@ export function TranslationsView({
       <span className="text-sm text-fg-muted" aria-live="polite">
         {status}
       </span>
+      {canEdit ? <TranslatorFileMenu language={language} /> : null}
     </div>
   );
 

@@ -8,7 +8,8 @@ export type ServerGet<T> =
   | { readonly kind: 'ok'; readonly body: T }
   | { readonly kind: 'signed-out' }
   | { readonly kind: 'forbidden' }
-  | { readonly kind: 'not-found' }
+  /** `code` is the API's own code when the body holds one: it tells which thing is missing. */
+  | { readonly kind: 'not-found'; readonly code?: string }
   | { readonly kind: 'unavailable' };
 
 /**
@@ -50,7 +51,16 @@ export async function serverGet<T>(
     });
     if (response.status === 401) return { kind: 'signed-out' };
     if (response.status === 403) return { kind: 'forbidden' };
-    if (response.status === 404) return { kind: 'not-found' };
+    if (response.status === 404) {
+      const body = (await response.json().catch((error: unknown) => {
+        // A body that is not JSON names nothing; a deadline that passed is still a deadline.
+        if (error instanceof SyntaxError) return null;
+        throw error;
+      })) as { code?: unknown } | null;
+      return typeof body?.code === 'string'
+        ? { kind: 'not-found', code: body.code }
+        : { kind: 'not-found' };
+    }
     if (!response.ok) return { kind: 'unavailable' };
     return { kind: 'ok', body: (await response.json()) as T };
   } catch (error) {

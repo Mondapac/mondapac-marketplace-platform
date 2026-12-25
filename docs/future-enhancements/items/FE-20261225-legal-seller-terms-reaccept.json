@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-legal-seller-terms-reaccept",
+  "area": "seller",
+  "title": "پذیرش دوبارهٔ Seller terms پس از انتشار نسخهٔ تازه",
+  "desc": "ثبت پذیرش (PR 0.5a) می‌گوید هر فروشنده کدام نسخهٔ Seller terms و جملهٔ مجوزها را پذیرفته است، ولی از فروشندهٔ تأییدشده پس از انتشار نسخهٔ تازه پذیرش دوباره خواسته نمی‌شود. لازم است: پیام در پنل فروشنده، مهلت، و تصمیم دربارهٔ فروشنده‌ای که نمی‌پذیرد. ترجمه‌های صفحه هم در hash ثبت نمی‌شوند.",
+  "src": "docs/modules/legal/seller-acceptance.md؛ handoffs/seller-signup-journey/build-brief.md بخش 0.5a",
+  "date": "2026-12-25",
+  "trig": "پیش از نخستین تغییر مهم Seller terms پس از ورود فروشندهٔ واقعی",
+  "prio": "متوسط",
+  "status": "موکول"
+}

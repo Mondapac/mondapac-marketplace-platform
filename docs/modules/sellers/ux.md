@@ -115,6 +115,14 @@ time.
 | 6 | S6: summary of everything saved, what is missing, and "Submit for review". Submit is enabled only when nothing is missing and no step is blocked | `file.incomplete` with the missing field list (each links to its step; the `slug` item links to S5); `slug.taken` (the slug was lost at submission, T1); `address.outside-service-area`; `timezone.unresolved`; a definite register negative; `request.throttled` or the daily limit (5 submissions a day per seller file, DD 6.5: "You've reached today's limit for submissions. Try again later."); `seller-access.wrong-state`; `file.decision-in-progress`. The blocked rows on S6 (outside area, time zone, register negative) carry a "Contact us" link (Jafar 6; waits for the owner's support contact, Open 2) |
 | 7 | Done: S1 shows "Awaiting review" and "Submitted on {date}" in the seller's work time zone. That line is the only confirmation (no email to the seller, Jafar 8). The reviewers are told (identity E3). When approval is not required, S1 may turn to Home within moments: S1 re-reads on load and on focus (ID-UX F5), it never polls | Status unreadable: inline error with "Try again" |
 
+**Right after the email is confirmed** (sign-up journey 0.7, 2026-12-25): the worker creates the seller's file
+from `identity.seller-registered.v1` about a second after sign-in lands on S1, so `my-file` first answers 404
+`file.not-found`. S1 to S6 then show "We're getting your account ready" and ask again (after 1 second, then every 2)
+until the file is there; the page that was asked for opens by itself. After 30 seconds the page says that it takes
+longer than usual, offers "Try again" and "Contact us", and asks every 10 seconds. This wait is the only polling of the
+setup pages. Any other failed read stays an error with "Try again". The worker
+logs `sellers.seller-file.late` when it creates a self-registered seller's file more than 30 seconds late.
+
 Rules for every step page: one save per page, explicit (no autosave); the form keeps what was typed if a
 save fails; leaving with unsaved changes asks first; a page never shows another seller's data; the
 **certificate step** from `certification` sits on S1 in its own slot and is **not required to submit**
@@ -217,7 +225,9 @@ never touches another Market. View-only roles see the row locked with the reason
    field list, no `AU`, no `ABN`, no `GST`, no `AUD` and no country name. Examples below show the AU
    values only because AU is the launch Market.
 5. **Never, on any screen:** the word "verified" about a business or a register match; a register value
-   shown to a seller or placed in a reason; a message that a business number or slug is "already
+   shown to a seller or placed in a reason (*ADR-0071 decision 3, 2026-12-25: the registered name, the
+   kind of entity and that it is active may be shown to the Seller Owner; nothing else, and still never
+   in a reason*); a message that a business number or slug is "already
    registered" by someone (the slug is public and may say "not available"; the number never does); any
    certification claim in copy, a badge or a field help; personal data in a URL path, page title or
    telemetry; a server message string.
@@ -347,7 +357,10 @@ It is **never** shown as, or beside, a certificate status without the separate `
 word; where both appear, the seller badge reads "Seller approved". `not-approved` and `suspended` share
 the Critical tone and differ by icon and word (ID-UX 6). "Rejected" is never shown to a seller. The
 admin sees the same words; the P1 tabs use "Changes needed" and "Not approved" for the two cases.
-No review time is promised (Open 1).
+No review time is promised (Open 1). *ADR-0071, 2026-12-25: an answer within two business days is promised
+(decision 5). `changes-needed` will mean only that the reviewer asked for changes, and every rejected
+seller reads `not-approved`, with a separate field for whether they may apply again (decision 1.8). The
+table above and its texts change with the pull requests that build this.*
 
 **Proposed S1 states, missing from the table above (finding 7b; pending Jafar/owner approval).** The 1.9.0
 frames show a time zone that cannot be resolved (S3, S6 Blocked) and a negative register result (S4, S6
@@ -612,7 +625,8 @@ sections 3.1 F13 notes and 3.2 P3); "Submitted by MondaPac" on S1 (Jafar accepte
 (slice 19); the AI line on S7 (optional, Jafar 11); the dismissal of "Not accepted" (none).
 
 **Still open**
-1. **Review time (owner question 16.1-2).** The spec follows the team recommendation: no promised time, and
+1. **Review time (owner question 16.1-2).** *Answered by the owner on 2026-12-25: two business days
+   (ADR-0071 decision 5).* The spec follows the team recommendation: no promised time, and
    S1 and emails say none. If the owner answers otherwise, only the `sellers.status.awaiting-review` body
    and the identity keys change. Who reviews at launch is the owner's call; the UI shows nobody's name.
 2. **Support contact (ID-UX 7.4; Jafar 6).** S1, S2 to S6 and S6's blocked rows ("Contact us"), A10 and

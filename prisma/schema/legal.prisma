@@ -49,6 +49,33 @@ model LegalMarketingConsentChange {
   @@schema("legal")
 }
 
+/// Who accepted which version of which seller document, when, for which seller (VER-11; seller
+/// sign-up journey PR 0.5a). Append-only: the first acceptance of a version stands, a new version
+/// is a new row. Ids and hashes only: no name, email, network address, device or text.
+model LegalSellerAcceptance {
+  id            String   @id @db.Uuid
+  marketId      String   @map("market_id") @db.VarChar(8)
+  tenantId      String   @map("tenant_id")
+  sellerId      String   @map("seller_id") @db.Uuid
+  /// The member who accepted for the seller; from the session.
+  accountId     String   @map("account_id") @db.Uuid
+  /// `seller-terms` or `licence-statement` (CHECK).
+  document      String   @db.VarChar(32)
+  /// The version the seller was shown: the page's number, or the statement's own.
+  versionNo     Int      @map("version_no")
+  /// The accepted row of `storefront.page_versions` (never deleted once published), no foreign key
+  /// across modules; null exactly for the licence statement (CHECK).
+  pageVersionId String?  @map("page_version_id") @db.Uuid
+  /// `sha256:` over the accepted text: the page's content in canonical JSON, or the sentence.
+  textHash      String   @map("text_hash")
+  acceptedAt    DateTime @map("accepted_at") @db.Timestamptz(6)
+  correlationId String   @map("correlation_id")
+
+  @@unique([marketId, sellerId, document, versionNo])
+  @@map("seller_acceptances")
+  @@schema("legal")
+}
+
 /// Legal's outbox (customers management phase 2b, part 4): `legal.marketing-consent-changed.v1`,
 /// the account and the channel of a consent change, never its value or source. Every outbox of
 /// every module has exactly these fields.

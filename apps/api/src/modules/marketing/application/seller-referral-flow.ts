@@ -67,7 +67,7 @@ export interface OwnReferral {
   readonly joinedAt: SellerReferral['joinedAt'] | null;
   /** The last day to reach the goal, while the other shop is on its way. */
   readonly goalEndsAt: SellerReferral['goalEndsAt'];
-  /** Reached, and within the yearly limit of its terms. */
+  /** Its reward was given, within the yearly limit of its terms. */
   readonly rewarded: boolean;
 }
 
@@ -94,7 +94,7 @@ async function readOwnReferrals(
     link,
     total,
     referrals: items.map((referral, index) => {
-      const progress = progressOf(referral.status);
+      const progress = progressOf(referral);
       return {
         number: total - index,
         progress,
@@ -231,7 +231,7 @@ async function progressFor(
   const terms = await deps.referrals.termsAt(context.market, referral.termsVersion);
   if (terms === null) throw new Error('marketing: a referral without its terms');
   const { joinedAt, goalEndsAt, countedMinor, countedAt } = referral;
-  const progress = progressOf(referral.status);
+  const progress = progressOf(referral);
   return { progress, joinedAt, goalEndsAt, countedMinor, countedAt, terms };
 }
 
@@ -318,6 +318,9 @@ export async function joinByReferralCode(
       identityHolds: [],
       rejectReason: null,
       referrerReward: null,
+      rewardState: 'NONE',
+      givingSince: null,
+      earlyRateAt: null,
       decidedAt: null,
       decidedByAccountId: null,
       version: 1,
