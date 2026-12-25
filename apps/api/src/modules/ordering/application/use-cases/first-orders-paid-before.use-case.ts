@@ -44,11 +44,11 @@ export class FirstOrdersPaidBeforeQuery extends UseCase<
     context: CallContext,
     input: Input,
   ): Promise<Result<readonly Id<'Account'>[], ReportingReadFailure>> {
-    const accountIds = input?.accountIds;
+    const accountIds: unknown = input?.accountIds;
     if (
       !Array.isArray(accountIds) ||
       accountIds.length > MAX_FIRST_ORDER_ACCOUNTS ||
-      !accountIds.every((id) => parseId(id).ok) ||
+      !accountIds.every((id: unknown) => typeof id === 'string' && parseId(id).ok) ||
       !isInstant(input.before)
     ) {
       return err({ code: 'validation.failed' });
@@ -57,7 +57,13 @@ export class FirstOrdersPaidBeforeQuery extends UseCase<
     return this.deps.unitOfWork.run<readonly Id<'Account'>[], ReportingReadFailure>(
       context.market,
       async () =>
-        ok(await this.deps.changes.firstOrdersPaidBefore(context.market, accountIds, input.before)),
+        ok(
+          await this.deps.changes.firstOrdersPaidBefore(
+            context.market,
+            input.accountIds,
+            input.before,
+          ),
+        ),
       { readOnly: true },
     );
   }

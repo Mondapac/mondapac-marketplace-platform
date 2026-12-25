@@ -453,7 +453,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
   });
 
   describe('PurgeExpired (identity.purge-expired)', () => {
-    function purge(unitOfWork: UnitOfWork = fakes.unitOfWork) {
+    function purge(unitOfWork: UnitOfWork = fakes.unitOfWork, countsSignUps = false) {
       return new PurgeExpired(gate, {
         unitOfWork,
         sessions: fakes.sessionRepository,
@@ -464,7 +464,7 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
         invitations: fakes.invitationRepository,
         policy,
         clock,
-        signUpSources: fakes.signUpSourceRepository,
+        ...(countsSignUps ? { signUpSources: fakes.signUpSourceRepository } : {}),
       });
     }
 
@@ -485,7 +485,10 @@ describe.each(TEST_MARKETS)('session use cases in market %s', (code) => {
       for (const days of [33, 34, 50]) {
         fakes.signUpSources.set(`${code}|${days}`, { source: 'popup', arm: 'A', day: dayOf(days) });
       }
-      const purged = await purge().execute(testCallContext(market, 'system'), {});
+      const purged = await purge(fakes.unitOfWork, true).execute(
+        testCallContext(market, 'system'),
+        {},
+      );
       expect(purged).toMatchObject({ ok: true, value: { signUpSources: 2 } });
       expect([...fakes.signUpSources.values()].map((row) => row.day)).toEqual([dayOf(33)]);
     });

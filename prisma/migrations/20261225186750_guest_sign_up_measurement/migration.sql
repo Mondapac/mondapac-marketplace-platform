@@ -40,7 +40,7 @@ CREATE TABLE "reporting"."guest_sign_up_days" (
     "created_day" DATE NOT NULL,
     "source" VARCHAR(16) NOT NULL,
     "arm" VARCHAR(4) NOT NULL,
-    "accounts" INTEGER NOT NULL,
+    "signed_up" INTEGER NOT NULL,
     "ordered" INTEGER NOT NULL,
     "recorded_at" TIMESTAMPTZ(6) NOT NULL,
 
@@ -77,7 +77,7 @@ ALTER TABLE "reporting"."guest_sign_up_days"
   ADD CONSTRAINT "guest_sign_up_days_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "guest_sign_up_days_source_check" CHECK ("source" IN ('popup', 'cart', 'checkout', 'follow', 'other')),
   ADD CONSTRAINT "guest_sign_up_days_arm_check" CHECK ("arm" IN ('A', 'B', 'none')),
-  ADD CONSTRAINT "guest_sign_up_days_accounts_check" CHECK ("accounts" > 0 AND "ordered" BETWEEN 0 AND "accounts");
+  ADD CONSTRAINT "guest_sign_up_days_signed_up_check" CHECK ("signed_up" > 0 AND "ordered" BETWEEN 0 AND "signed_up");
 
 -- Grants. A count is inserted on the first step of its day, then only its counters and time change
 -- (the upsert). A source row is written with its account; a claimed account's row is replaced or

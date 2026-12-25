@@ -107,7 +107,7 @@ describe.each(TEST_MARKETS)('guest sign-up measurement in market %s (database)',
   const totals = async () =>
     (
       await app.query<Record<string, unknown>>(
-        `SELECT market_id, to_char(created_day, 'YYYY-MM-DD') AS day, source, arm, accounts, ordered
+        `SELECT market_id, to_char(created_day, 'YYYY-MM-DD') AS day, source, arm, signed_up, ordered
            FROM reporting.guest_sign_up_days ORDER BY market_id, created_day, source, arm`,
       )
     ).rows.map((row) => Object.values(row));
@@ -280,7 +280,7 @@ describe.each(TEST_MARKETS)('guest sign-up measurement in market %s (database)',
       codeOf(
         app,
         `INSERT INTO reporting.guest_sign_up_days
-           (market_id, tenant_id, created_day, source, arm, accounts, ordered, recorded_at)
+           (market_id, tenant_id, created_day, source, arm, signed_up, ordered, recorded_at)
          VALUES ($1, 'default', '2024-05-01', $2, $3, $4, $5, now())`,
         [code, source, arm, accounts, ordered],
       );
@@ -289,7 +289,7 @@ describe.each(TEST_MARKETS)('guest sign-up measurement in market %s (database)',
     expect(await day('popup', 'A', 0, 0)).toBe(CHECK);
     expect(await day('popup', 'A', 1, 2)).toBe(CHECK);
     expect(await day('popup', 'A', 2, 1)).toBe('ok');
-    expect(await codeOf(app, 'UPDATE reporting.guest_sign_up_days SET accounts = 9')).toBe(DENIED);
+    expect(await codeOf(app, 'UPDATE reporting.guest_sign_up_days SET signed_up = 9')).toBe(DENIED);
     const count = (arm: string, device: string, reached: number) =>
       codeOf(
         app,

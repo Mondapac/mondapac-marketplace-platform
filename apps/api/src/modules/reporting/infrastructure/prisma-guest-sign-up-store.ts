@@ -29,7 +29,7 @@ export class PrismaGuestSignUpStore implements GuestSignUpStore {
         ...own,
         source,
         arm,
-        accounts,
+        signedUp: accounts,
         ordered,
         recordedAt: new Date(recordedAt.epochMilliseconds),
       })),

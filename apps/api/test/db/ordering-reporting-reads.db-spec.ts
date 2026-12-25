@@ -1471,13 +1471,13 @@ describe.each(TEST_MARKETS)('ordering reporting reads in market %s (database)', 
   it('answers which accounts paid their first order before a moment (guest sign-up PR 1.2)', async () => {
     const sellerId = ids.next<'Seller'>();
     const [bought, later, unpaid, none] = Array.from({ length: 4 }, () => ids.next<'Account'>());
-    await paidOrder(sellerId, bought!);
-    await paidOrder(sellerId, unpaid!, { pay: false });
+    await paidOrder(sellerId, bought);
+    await paidOrder(sellerId, unpaid, { pay: false });
     clock.advance(Temporal.Duration.from({ minutes: 1 }));
     const before = clock.now();
-    await paidOrder(sellerId, later!);
+    await paidOrder(sellerId, later);
     // A second order changes nothing.
-    await paidOrder(sellerId, bought!);
+    await paidOrder(sellerId, bought);
     const query = new FirstOrdersPaidBeforeQuery(gate, changesDeps());
     const accountIds = [bought!, later!, unpaid!, none!];
     expect(await query.execute(system, { accountIds, before })).toEqual(ok([bought]));

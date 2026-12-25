@@ -527,7 +527,8 @@ model ReportingGuestSignUpDay {
   source     String   @db.VarChar(16)
   /// A, B or none.
   arm        String   @db.VarChar(4)
-  accounts   Int
+  /// Confirmed accounts created that day.
+  signedUp   Int      @map("signed_up")
   /// Accounts whose first order was paid before 30 days, counted from the created day, had passed.
   ordered    Int
   recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)

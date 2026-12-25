@@ -1386,7 +1386,7 @@ without that key gets `null` from the server for that half; one that fails leave
 ## Guest sign-ups: accounts and first orders per place and group (guest sign-up PR 1.2)
 
 - `reporting.guest_sign_up_days`: per Market, UTC day the accounts were created, `source` and `arm` (`A`, `B`, or `none` for
-  a sign-up outside the test), how many confirmed accounts (`accounts`) and how many of them paid their first order within
+  a sign-up outside the test), how many confirmed accounts (`signed_up`) and how many of them paid their first order within
   30 days, the first day included (`ordered`). Totals only, never an id. 13 months.
 - Job `reporting.roll-up-guest-sign-ups`, hourly. For each day that is due it asks identity for the accounts page by page,
   asks ordering which of them paid a first order in time (`OrderingReportingFacade.firstOrdersPaidBefore`), writes the
