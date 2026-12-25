@@ -420,11 +420,20 @@ describe('Analytics > Finance', () => {
     expect(cards()).toHaveLength(3);
     const commission = within(card('Mondapac commission'));
     expect(commission.getByText('$17,800.00')).toBeTruthy();
-    expect(commission.getByText('After refunded commission')).toBeTruthy();
+    expect(
+      commission.getByText('After refunded commission · known for 1,509 of 1,512 orders'),
+    ).toBeTruthy();
     expect(commission.getByText('+6.4%')).toBeTruthy();
     expect(breakdown()).toBeNull();
     expect(document.body.textContent).not.toMatch(/net revenue|Take rate|orders counted/i);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('names no count of orders while the commission of all of them is known', () => {
+    const { current } = COMMISSION;
+    const whole = { ...COMMISSION, current: { ...current, known: current.orders } };
+    page(answer({ netRevenue: null, commission: okSection(whole) }), [MONEY]);
+    expect(within(card('Mondapac commission')).getByText('After refunded commission')).toBeTruthy();
   });
 
   it('says why the commission has no amount, and when it failed', () => {
@@ -438,7 +447,10 @@ describe('Analytics > Finance', () => {
         }),
       });
     for (const [source, words] of [
-      [withheld('too-few-orders'), 'Too early to tell: the commission of 3 of 40 orders is known.'],
+      [
+        withheld('too-few-orders'),
+        'Not enough to tell: the commission of 3 of 40 orders is known.',
+      ],
       [
         withheld('too-few-orders', 0),
         'Too early to tell: the orders of this period are still being added.',

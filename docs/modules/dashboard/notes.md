@@ -652,9 +652,9 @@ are described below the list.
 
 ### Finance and Marketing pages (analytics section, PR 5)
 
-- Finance (`finance.tsx`) asks for `finance`, `payouts-on-hold` and `dispute-rate`. Cards: the
-  dashboard's own `NetCard` (net revenue or commission), then Take rate, Payouts on hold, Dispute rate and the Net revenue
-  breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
+- Finance (`finance.tsx`) asks for `net-revenue` or `commission`, `payouts-on-hold` and
+  `dispute-rate`. Cards: the dashboard's own `NetCard` (net revenue or commission), then Take rate,
+  Payouts on hold, Dispute rate and the Net revenue breakdown. Marketing (`marketing.tsx`) asks for `discount-cost` and shows only `DiscountCostCard`;
   the marketing plan adds its cards, each with its own section name in `MARKETING_SECTIONS`.
 - Net revenue, its states and the breakdown: "Net revenue and commission" above.
 - Take rate is the share of GMV without GST of the counted orders. Its change is in points and has no

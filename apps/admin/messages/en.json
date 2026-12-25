@@ -348,7 +348,7 @@
         "what": "What is {name}?",
         "gmv": "Goods of paid orders on the day they were paid, with GST and without delivery fees. Refunds are shown separately. Days are Market days.",
         "orders": "Seller orders paid in the period. A cart bought from three stores is three seller orders. Orders cancelled later are still counted.",
-        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. Everything about an order counts on the day it was paid, so a month that has ended can still change. It is before GST on Mondapac's own fees and costs. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
+        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. An order here is one checkout, which can hold several seller orders. Everything about an order counts on the day it was paid, so a month that has ended can still change. It is before GST on Mondapac's own fees and costs. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
         "commission": "Commission of the orders paid in the period, after what refunds gave back, without GST. It counts on the day the order was paid, so a month that has ended can still change.",
         "aov": "GMV divided by the seller orders paid in the period, with GST.",
         "chart": "One point per Market day, against the same number of days before. Refunded is goods refunded on their refund day.",
@@ -398,7 +398,8 @@
       "commission": {
         "label": "Mondapac commission",
         "scope": "After refunded commission",
-        "too-early": "Too early to tell: the commission of {known, number} of {orders, plural, one {# order} other {# orders}} is known.",
+        "scope-part": "After refunded commission · known for {known, number} of {orders, plural, one {# order} other {# orders}}",
+        "too-few": "Not enough to tell: the commission of {known, number} of {orders, plural, one {# order} other {# orders}} is known.",
         "failed": "The commission could not be loaded. Reload the page to try again."
       },
       "aov": {

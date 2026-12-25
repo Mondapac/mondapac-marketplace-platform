@@ -158,7 +158,7 @@ function CommissionCard({
                 ? t('net.history')
                 : orders === 0
                   ? t('net.too-early-unread')
-                  : t('commission.too-early', { known, orders });
+                  : t('commission.too-few', { known, orders });
           return <KpiCard {...base} note={note} />;
         }
         const change = delta(
@@ -173,6 +173,14 @@ function CommissionCard({
         return (
           <KpiCard
             {...base}
+            {...(current.known < current.orders
+              ? {
+                  scope: t('commission.scope-part', {
+                    known: current.known,
+                    orders: current.orders,
+                  }),
+                }
+              : {})}
             value={kpiMoney(current.amount, locale)}
             {...(change === undefined ? {} : { delta: change })}
           />
