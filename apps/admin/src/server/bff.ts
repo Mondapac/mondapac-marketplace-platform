@@ -346,6 +346,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referrals',
     'promotions/admin/referrals/counts',
     'promotions/admin/referrals/export',
+    // The automatic emails to customers, their switches and counts (notifications, marketing plan
+    // PR 5.4).
+    'notifications/admin/automatic-emails',
     // The review queue of seller promotions, its counts and its file (marketing plan PR 0.5).
     'promotions/admin/reviews/count',
     'promotions/admin/reviews/list',
@@ -551,6 +554,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   // The Market's support email (notifications): a body of one field, set by an admin.
   PUT: new Set([
+    // One automatic email to customers switched on (asks a fresh two-step code) or off, with the
+    // version seen (notifications, marketing plan PR 5.4). A closed list, each path spelled out.
+    'notifications/admin/automatic-emails/welcome',
+    'notifications/admin/automatic-emails/coupon-ending',
+    'notifications/admin/automatic-emails/win-back',
     // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
     // storefront.mega-menu.publish). Both act at once.
     'storefront/admin/mega-menu-settings',
