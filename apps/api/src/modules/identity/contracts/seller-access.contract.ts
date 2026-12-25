@@ -141,6 +141,22 @@ export interface SellerReapplyOutcome {
 export type SellerReapplyRefusal =
   { readonly code: 'seller-access.wrong-state' } | { readonly code: 'seller-access.reapply-limit' };
 
+/**
+ * The answer of `eraseSellerAccess` (sellers design R-9): done now, or done before (the caller's
+ * event is delivered at least once).
+ */
+export interface SellerAccessErasure {
+  readonly code: 'seller-access.erased' | 'seller-access.already-erased';
+  readonly sellerId: Id<'Seller'>;
+}
+
+/** Why an erasure was refused; nothing changed. */
+export type SellerAccessErasureRefusal =
+  /** No registered seller with this id was ever in the context's Market. */
+  | { readonly code: 'seller.unknown' }
+  /** The seller is or was approved: its erasure is another request, with its orders (CUS-03). */
+  | { readonly code: 'seller-access.not-erasable' };
+
 /** The decisions an admin takes on a seller's access (identity design 3.3); codes never change. */
 export type AccessDecisionKind = 'approved' | 'rejected' | 'suspended' | 'reinstated';
 
@@ -369,6 +385,25 @@ export interface SellerAccessContract {
       AccessDenied | FacadeValidationFailed | AccessDecisionsUnavailable
     >
   >;
+
+  /**
+   * Erases a seller that was never approved (sellers design 8.4, 14.2 and R-9; Hassan M7), for the
+   * system actor only: deletes its accounts (credential, sessions, links, second factor) and its
+   * invitations, and destroys their data keys and the seller's. Refused `seller-access.not-erasable`
+   * unless the state is `pending` or `rejected` and no decision shows an approval at any time.
+   * Afterwards the seller is unknown to every method of this contract, and the address can sign
+   * up again. Its decisions stay, without their reasons (`accessDecisionsOf` answers `erased`).
+   *
+   * **It cannot be undone, and `identity` does not know the retention period or the activity on
+   * the file:** `sellers` deletes the file in its own unit first, re-checked there, and calls this
+   * from its handler of `seller-file-purged`, so everything sealed under the seller's key is gone
+   * or meant to be. Idempotent: a repeated call answers `seller-access.already-erased`. A thrown
+   * error means nothing was erased: deliver the event again.
+   */
+  eraseSellerAccess(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<Result<SellerAccessErasure, AccessDenied | SellerAccessErasureRefusal>>;
 }
 
 /**

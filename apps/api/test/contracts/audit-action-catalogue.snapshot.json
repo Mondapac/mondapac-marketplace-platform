@@ -3073,6 +3073,19 @@
     }
   },
   {
+    "action": "identity.seller-access.erased",
+    "targetType": "identity.seller-access",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": {
+      "state": "enumOf(pending|approved|rejected|suspended)"
+    },
+    "after": {
+      "deletedInvitations": "integer",
+      "erasedAccounts": "integer"
+    }
+  },
+  {
     "action": "identity.seller-access.founded",
     "targetType": "identity.seller-access",
     "targetId": "id",

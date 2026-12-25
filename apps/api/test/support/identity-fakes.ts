@@ -230,6 +230,11 @@ const hex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex');
 /** A fake PHC string: `fake$<password>`; verify compares the password. */
 export const fakeHashOf = (password: string): string => `$argon2id$v=19$fake$${password}`;
 
+/** As the adapters read it: registered and not erased. */
+function isRegisteredSeller(state: SellerAccessState): boolean {
+  return SellerAccess.restore(state).isRegistered;
+}
+
 export class IdentityFakes {
   readonly accounts = new Map<string, AccountState>();
   readonly sessions = new Map<string, { session: Session; tokenHash: string }>();
@@ -690,7 +695,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               (query.state === null || a.state === query.state) &&
               (query.sellerIds === null || query.sellerIds.includes(a.sellerId)) &&
               (query.after === null || a.sellerId > query.after) &&
@@ -708,7 +713,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               sellerIds.includes(a.sellerId),
           )
           .map((a) => this.sellerRecord(a, false)),
@@ -719,7 +724,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               a.state === query.state &&
               (query.reapply === null ||
                 a.reapplyCount >= query.reapply.limit === query.reapply.reapplyLimitReached) &&
@@ -734,7 +739,7 @@ export class IdentityFakes {
         [...this.sellerAccess.values()].filter(
           (a) =>
             a.marketId === market.marketId &&
-            a.registeredAt !== null &&
+            isRegisteredSeller(a) &&
             a.state === 'rejected' &&
             a.reapplyCount >= limit,
         ).length,
@@ -742,7 +747,7 @@ export class IdentityFakes {
     stateCounts: (market) => {
       const counts = { pending: 0, approved: 0, rejected: 0, suspended: 0 };
       for (const a of this.sellerAccess.values()) {
-        if (a.marketId === market.marketId && a.registeredAt !== null) counts[a.state] += 1;
+        if (a.marketId === market.marketId && isRegisteredSeller(a)) counts[a.state] += 1;
       }
       return Promise.resolve(counts);
     },
@@ -771,7 +776,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               a.origin === 'invitation' &&
               (query.after === null || a.sellerId > query.after) &&
               ![...this.memberships.values()].some(
@@ -841,7 +846,7 @@ export class IdentityFakes {
           const state = this.sellerAccess.get(id);
           return state === undefined ||
             state.marketId !== market.marketId ||
-            state.registeredAt === null
+            !isRegisteredSeller(state)
             ? []
             : [SellerAccess.restore(state)];
         }),
@@ -852,7 +857,7 @@ export class IdentityFakes {
           .filter(
             (a) =>
               a.marketId === market.marketId &&
-              a.registeredAt !== null &&
+              isRegisteredSeller(a) &&
               (after === null || a.sellerId > after),
           )
           .sort((a, b) => (a.sellerId < b.sellerId ? -1 : 1))
@@ -886,6 +891,15 @@ export class IdentityFakes {
       this.sellerAccess.delete(access.state.sellerId);
       return Promise.resolve();
     },
+    saveErased: (_market, access) => {
+      const stored = this.sellerAccess.get(access.state.sellerId);
+      if (stored === undefined || stored.version !== access.persistedVersion) {
+        return Promise.reject(new StaleAggregateError('seller-access', access.state.sellerId));
+      }
+      this.subjectKeys.set(access.state.sellerId, 'destroyed');
+      this.sellerAccess.set(access.state.sellerId, access.state);
+      return Promise.resolve();
+    },
   };
 
   /** The decisions of slice 9, their reasons through the fake subject keys (as the adapter). */
@@ -912,6 +926,15 @@ export class IdentityFakes {
         ? null
         : this.readDecision(market, stored);
     },
+    wasEverApproved: (market, sellerId) =>
+      Promise.resolve(
+        [...this.decisions.values()].some(
+          ({ state }) =>
+            state.marketId === market.marketId &&
+            state.sellerId === sellerId &&
+            state.decision !== 'rejected',
+        ),
+      ),
     latestOf: async (market, sellerId) => {
       const latest = [...this.decisions.values()]
         .filter((d) => d.state.marketId === market.marketId && d.state.sellerId === sellerId)
@@ -1008,6 +1031,12 @@ export class IdentityFakes {
           )
           .map((m) => m.accountId)
           .sort(),
+      ),
+    findAllBySeller: (market, sellerId) =>
+      Promise.resolve(
+        [...this.memberships.values()]
+          .filter((m) => m.marketId === market.marketId && m.sellerId === sellerId)
+          .map((m) => SellerMembership.restore(m)),
       ),
     sellerHasMembers: (market, sellerId) =>
       Promise.resolve(
@@ -2222,6 +2251,13 @@ export class IdentityFakes {
   };
 
   readonly invitationRepository: InvitationRepository = {
+    removeAllOfSeller: (market, sellerId) => {
+      const rows = [...this.invitations.values()].filter(
+        (i) => i.marketId === market.marketId && i.sellerId === sellerId,
+      );
+      for (const row of rows) this.invitations.delete(row.id);
+      return Promise.resolve(rows.length);
+    },
     // The in-memory store runs one unit at a time, so the lock only records that it was taken.
     lockForAcceptance: (_market, id) => {
       this.invitationLocks.push(id);
