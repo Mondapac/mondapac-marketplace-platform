@@ -63,6 +63,7 @@ export function RevisionHistory({
   readonly initialFocus?: RevisionFocus | null;
   readonly onOpenChanges?: (focus: RevisionFocus | null) => void;
 }) {
+  // messages: by caller
   const t = useTranslations(source.ns);
   const inPlace = list !== undefined;
   const [view, setView] = useState<RevisionHistoryView>(inPlace ? initialView : 'timeline');
@@ -111,6 +112,7 @@ export function RevisionHistory({
 }
 
 function useAuthorText(ns: string) {
+  // messages: by caller
   const t = useTranslations(ns);
   return useCallback(
     (by: RevisionAuthor): string =>
@@ -122,6 +124,7 @@ function useAuthorText(ns: string) {
 }
 
 function useCountText(ns: string) {
+  // messages: by caller
   const t = useTranslations(ns);
   return useCallback(
     (item: RevisionListItem): string => {
@@ -146,6 +149,7 @@ function TimelineView({
   readonly source: RevisionHistorySource;
   readonly onShowAll: (revision: number, group: RevisionGroupName) => void;
 }) {
+  // messages: by caller
   const t = useTranslations(source.ns);
   const { base } = source;
   const locale = useLocale();
