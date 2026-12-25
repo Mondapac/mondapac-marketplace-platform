@@ -67,6 +67,18 @@ export interface PromotionExtras {
   readonly goods?: GoodsFacts;
 }
 
+/**
+ * The largest share of a line a discount paid by the seller may take off: the Market's seller
+ * maximum, and until an admin has approved it the approval threshold too.
+ */
+export const sellerShareCapBps = (
+  record: Pick<PromotionRecord, 'priorApproved'>,
+  { rules }: PromotionsSettings,
+): number =>
+  record.priorApproved
+    ? rules.sellerMaxDiscountBps
+    : Math.min(rules.sellerMaxDiscountBps, rules.priorApprovalDiscountBps);
+
 /** A stored promotion that is a discount (the credit types never reach the calculation). */
 export type DiscountRecord = PromotionRecord & { readonly type: DiscountType };
 export const isDiscount = (record: PromotionRecord): record is DiscountRecord =>
@@ -185,11 +197,7 @@ export function calculationPromotionOf(
     // A seller's promotion is held to the Market's seller maximum, and, until an admin has
     // approved or reviewed it, to the approval threshold too (a fixed amount cannot be compared
     // with a price when it is written).
-    maxShareBps: sellerFunded
-      ? record.priorApproved
-        ? settings.rules.sellerMaxDiscountBps
-        : Math.min(settings.rules.sellerMaxDiscountBps, settings.rules.priorApprovalDiscountBps)
-      : null,
+    maxShareBps: sellerFunded ? sellerShareCapBps(record, settings) : null,
     // A co-funded campaign is held to the seller maximum on the seller's own share of every line:
     // the seller pays what the platform does not, whatever the reward and the split.
     sellerMaxShareBps: record.funding === 'CO_FUNDED' ? settings.rules.sellerMaxDiscountBps : null,

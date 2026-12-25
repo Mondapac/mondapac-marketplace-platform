@@ -224,6 +224,15 @@ export class InMemoryPriceSeries implements PriceSeriesRepository {
     return Promise.resolve(state === undefined ? null : PriceSeries.restore(state));
   }
 
+  findByKeys(market: MarketContext, keys: readonly PriceSeriesKey[]) {
+    return Promise.resolve(
+      keys.flatMap((key) => {
+        const state = this.rows.get(keyOf(market, key));
+        return state === undefined ? [] : [PriceSeries.restore(state)];
+      }),
+    );
+  }
+
   findByOffer(market: MarketContext, offerId: Id<'Offer'>): Promise<readonly PriceSeries[]> {
     return Promise.resolve(
       this.inMarket(market)

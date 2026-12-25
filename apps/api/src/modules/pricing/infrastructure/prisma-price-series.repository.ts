@@ -470,6 +470,29 @@ export class PrismaPriceSeriesRepository implements PriceSeriesRepository {
     return row === null ? null : seriesFromRow(row);
   }
 
+  async findByKeys(
+    market: MarketContext,
+    keys: readonly PriceSeriesKey[],
+  ): Promise<readonly PriceSeries[]> {
+    if (keys.length === 0) return [];
+    const variantsOf = new Map<string, string[]>();
+    for (const { offerId, variantId } of keys) {
+      variantsOf.set(offerId, [...(variantsOf.get(offerId) ?? []), variantId]);
+    }
+    const rows = await this.prisma.tx(market).pricingPriceSeries.findMany({
+      where: {
+        marketId: market.marketId,
+        OR: [...variantsOf].map(([offerId, variantIds]) => ({
+          offerId,
+          variantId: { in: variantIds },
+        })),
+      },
+      include: RECORDS_IN_ORDER,
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(seriesFromRow);
+  }
+
   async findByRecordId(
     market: MarketContext,
     recordId: Id<'RegularPriceRecord'> | Id<'SpecialPriceRecord'>,

@@ -20,11 +20,42 @@ export interface DirectorySourceStore {
   readonly activityIds: readonly Id<'BusinessActivity'>[];
 }
 
+/** The public words of a store's own discount, as promotions gives them (it owns the rule). */
+export interface StoreOfferWords {
+  readonly kind: 'sale' | 'cart' | 'buy-get' | 'multi-buy' | 'bundle';
+  /** For `multi-buy` the fixed price of a group; for the rest what is taken off. */
+  readonly reward:
+    | { readonly kind: 'percent'; readonly bps: number }
+    | { readonly kind: 'fixed'; readonly amount: Money };
+  /** The most it takes off one order. */
+  readonly cap: Money | null;
+  readonly minSpend: Money | null;
+  readonly buyQty: number | null;
+  readonly getQty: number | null;
+  readonly groupQty: number | null;
+  /** What one set of a bundle holds, each product with its quantity; empty for the other kinds. */
+  readonly setItems: readonly { readonly productId: Id<'Product'>; readonly quantity: number }[];
+  /**
+   * The largest share of an item's price it can take off: of a fixed `reward`, and of a percent above
+   * it, which a "buy X get Y" gives only over units of one item. Null for no such limit.
+   */
+  readonly maxShareBps: number | null;
+  /** Whether only a number of units is sold at it (a flash sale). */
+  readonly limitedUnits: boolean;
+  readonly usesPerCustomer: number | null;
+  readonly timesPerOrder: number | null;
+  /** Whether it can be used together with other discounts. */
+  readonly combinable: boolean;
+  readonly endsAt: Temporal.Instant | null;
+}
+
 /** A discount of one store: for any product, any one of `productIds`, or all of them together. */
 export interface DirectoryStoreOffer {
   readonly sellerId: Id<'Seller'>;
   readonly productIds: readonly Id<'Product'>[];
   readonly needsEveryProduct: boolean;
+  /** What a page may say of it (marketing plan PR 2.6); null: only that the store has offers. */
+  readonly terms: StoreOfferWords | null;
 }
 
 /** What the store directory (storefront sellers page) reads from other modules, each through its facade. */
