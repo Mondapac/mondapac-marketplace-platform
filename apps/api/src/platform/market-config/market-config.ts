@@ -669,6 +669,12 @@ const identitySchema = z
       })
       .optional(),
     /**
+     * Whether seller sign-up starts open in the Market (seller sign-up journey PR 0.4), in force
+     * until an admin first changes the switch in Settings, Seller sign-up. Only `open: true` opens
+     * it: absent, or `open: false`, sign-up answers `seller-sign-up.closed` (fail closed).
+     */
+    sellerSignUp: z.strictObject({ open: z.boolean() }).optional(),
+    /**
      * Re-applications a rejected seller may make since its last approval (identity design 3.3:
      * fewer than 3, so 3 for AU; slice 9). Without it re-apply answers `access.unavailable` and the
      * status read's `reapplyLimitReached` is null (fail closed).

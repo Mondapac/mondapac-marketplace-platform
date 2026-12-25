@@ -36,6 +36,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
+import { SELLER_SIGN_UP_SWITCH } from '../../platform/market-config/seller-sign-up-switch';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
@@ -275,6 +276,7 @@ import { EraseCustomerAccount } from './application/use-cases/erase-customer-acc
 import { PurgeUnverifiedAccounts } from './application/use-cases/purge-unverified-accounts.use-case';
 import { RegisterCustomer } from './application/use-cases/register-customer.use-case';
 import { ViewPasswordRules } from './application/use-cases/view-password-rules.use-case';
+import { ViewSellerSignUp } from './application/use-cases/view-seller-sign-up.use-case';
 import { RegisterSeller } from './application/use-cases/register-seller.use-case';
 import { RequestCustomerVerification } from './application/use-cases/request-customer-verification.use-case';
 import { RequestPasswordReset } from './application/use-cases/request-password-reset.use-case';
@@ -382,6 +384,7 @@ import { SellerRolesController } from './presentation/seller-roles.controller';
 import { SellerTeamController } from './presentation/seller-team.controller';
 import { SellerSecondFactorController } from './presentation/seller-second-factor.controller';
 import { SellerSessionController } from './presentation/seller-session.controller';
+import { SellerSignUpRulesController } from './presentation/seller-sign-up-rules.controller';
 import { SellerSignUpController } from './presentation/seller-sign-up.controller';
 import { identityMailSubscriptions } from './presentation/subscribers/mail.subscriptions';
 
@@ -429,6 +432,7 @@ const PORT = {
   outbox: OUTBOX_WRITER,
   audit: AUDIT_WRITER,
   policy: IDENTITY_MARKET_POLICY,
+  signUpSwitch: SELLER_SIGN_UP_SWITCH,
   clock: CLOCK,
   ids: ID_GENERATOR,
   factors: SECOND_FACTOR_REPOSITORY,
@@ -701,6 +705,7 @@ function useCaseProvider<D, U>(
     CustomerEmailVerificationController,
     CustomerEmailChangeController,
     SellerSignUpController,
+    SellerSignUpRulesController,
     SellerSessionController,
     SellerSecondFactorController,
     CustomerPasswordController,
@@ -820,6 +825,7 @@ function useCaseProvider<D, U>(
     },
 
     useCaseProvider(ViewPasswordRules, { policy: true }),
+    useCaseProvider(ViewSellerSignUp, { policy: true, signUpSwitch: true }),
     useCaseProvider(RegisterCustomer, {
       unitOfWork: true,
       accounts: true,
@@ -1143,6 +1149,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(RegisterSeller, {
+      signUpSwitch: true,
       teamAccess: true,
       seed: true,
       unitOfWork: true,

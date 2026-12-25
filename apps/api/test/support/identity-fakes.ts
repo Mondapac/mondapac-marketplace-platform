@@ -216,6 +216,7 @@ import {
 } from '../../src/platform/mail/mail-transport';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import { SELLER_SIGN_UP_SWITCH } from '../../src/platform/market-config/seller-sign-up-switch';
 import { SYSTEM_REQUEST_RECORDER } from '../../src/platform/change-review/change-review';
 import { fakeRunOnce } from './fake-run-once';
 import { RecordingReview } from './system-request-fakes';
@@ -330,7 +331,12 @@ export class IdentityFakes {
     exchanges: [],
   };
 
+  /** The Seller sign-up switch of every Market; these tests create sellers through sign-up. */
+  sellerSignUpOpen = true;
+  readonly signUpSwitch = { isOpen: () => Promise.resolve(this.sellerSignUpOpen) };
+
   reset(): void {
+    this.sellerSignUpOpen = true;
     this.externalIdentities.clear();
     this.provider.name = 'google';
     this.provider.configured = false;
@@ -2517,6 +2523,8 @@ export class IdentityFakes {
   /** Replaces every database port of identity, and the hasher, with these fakes. */
   override(builder: TestingModuleBuilder): TestingModuleBuilder {
     return builder
+      .overrideProvider(SELLER_SIGN_UP_SWITCH)
+      .useValue(this.signUpSwitch)
       .overrideProvider(UNIT_OF_WORK)
       .useValue(this.unitOfWork)
       .overrideProvider(SYSTEM_REQUEST_RECORDER)

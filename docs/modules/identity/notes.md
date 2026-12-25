@@ -301,6 +301,26 @@ delete waits for another admin's approval. Area `people`, always high risk.
   admin must approve it and nothing is sent until then, its button reads "Send for approval", and
   the 202 announces "Sent for approval (SR-n)" only; the team list shows "Awaiting approval".
 
+## Seller sign-up switch (sign-up journey PR 0.4, 2026-12-25)
+
+- Admin panel, Settings, Seller sign-up decides whether people can create a seller account
+  themselves (`settings`, code `seller-sign-up`; `docs/modules/settings/notes.md`). `identity` imports
+  no module, so it asks the platform port `SELLER_SIGN_UP_SWITCH`
+  (`platform/market-config/seller-sign-up-switch.ts`), which `settings` provides, before it opens a
+  unit. With no stored switch the Market's config decides; unreadable, or neither there, is closed.
+- **AU starts closed**: until an admin opens it, nobody can create a seller account there. Before
+  opening it: the phases of the seller sign-up journey marked "before real sellers", and seller
+  onboarding switched on for the area.
+- Closed, `RegisterSeller` answers `seller-sign-up.closed` (403) before it checks, hashes, counts or
+  reads anything, so the answer is the same for every address. Sign-in, email confirmation, "send it
+  again", team and Seller Owner invitations and "Add seller" are not affected.
+- `GET identity/seller/sign-up` (use case `identity.view-seller-sign-up`, anonymous) answers
+  `{ open, password: { minLength, maxLength }, businessIdentifierScheme }`. The buyer site's `/sell`
+  and the seller panel's `/sign-up` show the form or a closed message from it; when the read fails
+  they show the closed message. Deploy the API before the site and the seller panel.
+- Local copies written by `scripts/dev-panels-market.mjs` have it open, because the pilot, the demo
+  and operational data loaders and the end-to-end tests create sellers through sign-up.
+
 ## Storefront customer sign-up (G-32, 2026-11-27)
 
 The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):

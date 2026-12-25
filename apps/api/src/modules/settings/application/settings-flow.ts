@@ -66,6 +66,7 @@ import {
   STORE_HOURS_SPECIAL_DAYS_CODE,
   busyStepsOf,
   tooManySpecialPeriods,
+  SELLER_SIGN_UP_CODE,
   SETTING_DEFINITIONS,
   targetOf,
   AI_DESCRIPTION_WRITER_CODE,
@@ -117,6 +118,8 @@ const HIGH_RISK_CODES: ReadonlySet<string> = new Set([
   ...AGENTS_CODES,
   // Changes how the time to accept and to be ready runs for every store of the Market (ADR-0064).
   ORDER_ACCEPTANCE_STORE_HOURS_CODE,
+  // Opening it lets anyone create a seller account in the Market.
+  SELLER_SIGN_UP_CODE,
 ]);
 
 /**
@@ -295,8 +298,10 @@ export function changeEntry(
       },
     );
   }
+  // A stored value the definition no longer allows is enforced as the safe value: audit that.
+  const enforced = acceptedValue(definition, was) ?? definition.safeValue;
   return MarketSettingChanged.entry(definition.code as (typeof SETTING_TARGET_IDS)[number], {
-    before: { value: was as ChoiceValue },
+    before: { value: enforced as ChoiceValue },
     after: { value: next as ChoiceValue, version },
   });
 }
@@ -822,6 +827,8 @@ export async function revertSetting(
   // A way into buyers' accounts opens only with its page's key and a fresh two-step code; closing
   // it goes ahead.
   if (SIGN_IN_METHOD_CODES.includes(definition.code) && restore === 'on') return 'not-permitted';
+  // Sign-up opens only with its page's key and a fresh two-step code; closing it goes ahead.
+  if (definition.code === SELLER_SIGN_UP_CODE && restore === 'on') return 'not-permitted';
   if (await passesSpecialPeriods(deps, context, definition.code, restore)) return 'not-permitted';
   const version = (row?.version ?? 0) + 1;
   const now = deps.clock.now();
