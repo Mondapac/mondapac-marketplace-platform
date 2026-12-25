@@ -1,9 +1,20 @@
-import { checkTranslation, describePlaceholders, shapeOf, MessageSyntaxError } from './icu';
+import {
+  checkTranslation,
+  describePlaceholders,
+  MessageSyntaxError,
+  ONE_IS_NOT_ONLY_1,
+  shapeOf,
+} from './icu';
 
 const EN = ['one', 'other'];
 const AR = ['zero', 'one', 'two', 'few', 'many', 'other'];
-const codes = (english: string, translation: string, plural = EN): string[] =>
-  checkTranslation(english, translation, plural).map(
+const codes = (
+  english: string,
+  translation: string,
+  pluralCategories = EN,
+  language = 'fa',
+): string[] =>
+  checkTranslation(english, translation, { language, pluralCategories }).map(
     (p) => `${p.code}${p.detail ? ':' + p.detail : ''}`,
   );
 
@@ -20,6 +31,9 @@ describe('shapeOf', () => {
       categories: ['one', 'other'],
     });
     expect(shape.tags).toEqual(['b']);
+    expect(shape.words.split(/\s+/u).filter(Boolean)).toEqual(
+      'Hi , none # item # items he they {quoted}'.split(' '),
+    );
   });
 
   it('treats apostrophes as ICU does', () => {
@@ -87,16 +101,58 @@ describe('checkTranslation', () => {
     ]);
     const arabic =
       '{count, plural, zero {لا شيء} one {واحد} two {اثنان} few {# أشياء} many {# شيئًا} other {# شيء}}';
-    expect(codes(en, arabic, AR)).toEqual([]);
-    expect(codes(en, '{count, plural, one {#} other {#}}', AR)).toEqual(
+    expect(codes(en, arabic, AR, 'ar')).toEqual([]);
+    expect(codes(en, '{count, plural, one {#} other {#}}', AR, 'ar')).toEqual(
       expect.arrayContaining(['icu.plural-forms:count:zero', 'icu.plural-forms:count:many']),
     );
   });
 
-  it('allows an exact branch only when the English has it', () => {
+  it('allows an exact branch when the English has it, and =1 always', () => {
     const en = '{n, plural, =0 {none} one {# item} other {# items}}';
     expect(codes(en, '{n, plural, =0 {هیچ} one {#} other {#}}')).toEqual([]);
-    expect(codes(en, '{n, plural, =1 {یک} one {#} other {#}}')).toContain('icu.plural-forms:n:=1');
+    expect(codes(en, '{n, plural, =1 {یک} one {#} other {#}}')).toEqual([]);
+    expect(codes(en, '{n, plural, =2 {دو} one {#} other {#}}')).toEqual(['icu.plural-forms:n:=2']);
+    expect(codes('{n} items', '{n, plural, =1 {یک} one {#} other {#}}')).not.toEqual([]);
+  });
+
+  describe('the form "one" where it is used for more numbers than 1', () => {
+    const en = '{n, plural, one {1 item} other {# items}}';
+
+    it('must show the number', () => {
+      expect(codes(en, '{n, plural, one {1 مورد} other {# مورد}}')).toEqual(['icu.plural-one:n']);
+      expect(codes(en, '{n, plural, one {۱ مورد} other {# مورد}}')).toEqual(['icu.plural-one:n']);
+      expect(codes(en, '{n, plural, one {یک مورد} other {# مورد}}')).toEqual(['icu.plural-one:n']);
+      expect(codes(en, '{n, plural, one {# مورد} other {# مورد}}')).toEqual([]);
+      expect(codes(en, '{n, plural, one {{n} مورد} other {# مورد}}')).toEqual([]);
+      expect(codes(en, '{n, plural, =1 {یک مورد} one {# مورد} other {# مورد}}')).toEqual([]);
+    });
+
+    it('may be without one when no form shows it, or when the digits are not the count', () => {
+      const words = '{n, plural, one {It goes} other {They go}}';
+      expect(codes(words, '{n, plural, one {می‌رود} other {می‌روند}}')).toEqual([]);
+      const limit = '{n, plural, one {Up to 100 letters} other {Up to 100 letters each}}';
+      expect(codes(limit, '{n, plural, one {تا 100 حرف} other {هر کدام تا 100 حرف}}')).toEqual([]);
+    });
+
+    it('reads a nested count for its own form only', () => {
+      const nested =
+        '{a, plural, one {{b, plural, one {# x} other {# xs}}} other {{b, plural, one {# x} other {# xs}}}}';
+      expect(codes(nested, nested)).toEqual([]);
+    });
+
+    it('stays free in the other languages', () => {
+      expect(codes(en, '{n, plural, one {1 Artikel} other {# Artikel}}', EN, 'de')).toEqual([]);
+    });
+
+    it('knows the languages', () => {
+      for (const language of 'fa ar zh hi ru it fil ms de el ko ja'.split(' ')) {
+        const rules = new Intl.PluralRules(language);
+        const more = Array.from({ length: 200 }, (_, n) => n).some(
+          (n) => n !== 1 && rules.select(n) === 'one',
+        );
+        expect([language, ONE_IS_NOT_ONLY_1.has(language)]).toEqual([language, more]);
+      }
+    });
   });
 
   it('checks a nested plural inside a select', () => {
@@ -115,7 +171,10 @@ describe('checkTranslation', () => {
   });
 
   it('reports a syntax error without echoing the text', () => {
-    const problems = checkTranslation('Hi {name}', 'سلام {name', EN);
+    const problems = checkTranslation('Hi {name}', 'سلام {name', {
+      language: 'fa',
+      pluralCategories: EN,
+    });
     expect(problems).toEqual([{ code: 'icu.syntax' }]);
   });
 });

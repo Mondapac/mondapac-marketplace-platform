@@ -476,7 +476,7 @@
       [
         "account.auth.code.problem.invalid-left",
         "634024f67963",
-        "این کد درست نیست. {count, plural, one {1 فرصت دیگر دارید.} other {# فرصت دیگر دارید.}}"
+        "این کد درست نیست. {count, plural, one {# فرصت دیگر دارید.} other {# فرصت دیگر دارید.}}"
       ],
       [
         "account.auth.code.problem.exhausted",
@@ -491,7 +491,7 @@
       [
         "account.auth.code.problem.locked",
         "fe92c771a451",
-        "امروز کدهای نادرست زیادی وارد شده است. برای امنیت شما، حدود {hours, plural, one {1 ساعت} other {# ساعت}} دیگر دوباره تلاش کنید یا از گذرواژهٔ خود استفاده کنید."
+        "امروز کدهای نادرست زیادی وارد شده است. برای امنیت شما، حدود {hours, plural, one {# ساعت} other {# ساعت}} دیگر دوباره تلاش کنید یا از گذرواژهٔ خود استفاده کنید."
       ],
       [
         "account.auth.code.problem.disabled",
@@ -1868,7 +1868,7 @@
       [
         "cart.gift-given",
         "2fd63186a131",
-        "{units, plural, one {{name} با این سفارش رایگان است} other {# × {name} با این سفارش رایگان است}}"
+        "{units, plural, =1 {{name} با این سفارش رایگان است} one {# × {name} با این سفارش رایگان است} other {# × {name} با این سفارش رایگان است}}"
       ],
       [
         "cart.gift-given-note",
@@ -1878,13 +1878,13 @@
       [
         "cart.gift-earned",
         "526d2c954a19",
-        "{units, plural, one {می‌توانید {name} را رایگان بگیرید} other {می‌توانید # × {name} را رایگان بگیرید}}"
+        "{units, plural, =1 {می‌توانید {name} را رایگان بگیرید} one {می‌توانید # × {name} را رایگان بگیرید} other {می‌توانید # × {name} را رایگان بگیرید}}"
       ],
       ["cart.gift-add", "0d837f09e8b8", "دیدن و افزودن هدیه"],
       [
         "cart.gift-spend-more",
         "f2fcb89ecd27",
-        "{units, plural, one {{amount} دیگر از این فروشنده بخرید تا {name} رایگان شود} other {{amount} دیگر از این فروشنده بخرید تا # × {name} رایگان شود}}"
+        "{units, plural, =1 {{amount} دیگر از این فروشنده بخرید تا {name} رایگان شود} one {{amount} دیگر از این فروشنده بخرید تا # × {name} رایگان شود} other {{amount} دیگر از این فروشنده بخرید تا # × {name} رایگان شود}}"
       ],
       [
         "cart.gift-price-note",
@@ -1894,7 +1894,7 @@
       [
         "cart.gift-spend-more-selected",
         "7d80222107ec",
-        "{units, plural, one {{amount} دیگر از کالاهای منتخب این فروشنده بخرید تا {name} رایگان شود} other {{amount} دیگر از کالاهای منتخب این فروشنده بخرید تا # × {name} رایگان شود}}"
+        "{units, plural, =1 {{amount} دیگر از کالاهای منتخب این فروشنده بخرید تا {name} رایگان شود} one {{amount} دیگر از کالاهای منتخب این فروشنده بخرید تا # × {name} رایگان شود} other {{amount} دیگر از کالاهای منتخب این فروشنده بخرید تا # × {name} رایگان شود}}"
       ],
       ["cart.summary-discount-delivery", "ca4c44ba7a01", "تخفیف ارسال"],
       ["cart.summary-discount-seller", "722d03e979c4", "پیشنهاد {seller}"],
@@ -4594,7 +4594,7 @@
       [
         "checkout.credit.code-locked",
         "da690a890f92",
-        "امروز کد نادرست زیاد وارد شده است. حدود {hours, plural, one {1 ساعت} other {# ساعت}} دیگر دوباره امتحان کنید، یا با کارت بپردازید."
+        "امروز کد نادرست زیاد وارد شده است. حدود {hours, plural, one {# ساعت} other {# ساعت}} دیگر دوباره امتحان کنید، یا با کارت بپردازید."
       ],
       [
         "checkout.credit.email-unverified",

@@ -21,9 +21,16 @@ export interface MessageShape {
     readonly ordinal: boolean;
     readonly categories: readonly string[];
     readonly exact: readonly string[];
+    /**
+     * The `one` branch stands for one thing only: it says "1", or it has no number although the
+     * `other` branch has one.
+     */
+    readonly oneWithoutNumber: boolean;
   }[];
   /** Rich tag names in text order (a tag used twice appears twice). */
   readonly tags: readonly string[];
+  /** The words a reader sees, of every branch, without placeholders, tags and selectors. */
+  readonly words: string;
 }
 
 export class MessageSyntaxError extends Error {
@@ -37,14 +44,34 @@ const MAX_DEPTH = 8;
 const NAME = /^[^\s,{}<>#'"=:]+$/u;
 const TAG_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/u;
 const CATEGORY = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
+/** The digit 1 on its own, in Latin, Arabic, Persian or Devanagari digits. */
+const LITERAL_ONE = /(?<!\p{Nd})[1\u0661\u06f1\u0967](?!\p{Nd})/u;
 const TYPES = new Set(['number', 'date', 'time', 'select', 'plural', 'selectordinal']);
+
+interface BranchWords {
+  readonly hasNumber: boolean;
+  readonly words: string;
+}
+
+const isOneWithoutNumber = (one: BranchWords | undefined, other: BranchWords | undefined) =>
+  one !== undefined &&
+  !one.hasNumber &&
+  (LITERAL_ONE.test(one.words) || (other?.hasNumber ?? false));
 
 class Reader {
   readonly args = new Map<string, Set<ArgumentKind>>();
   readonly selects: { name: string; branches: string[] }[] = [];
-  readonly plurals: { name: string; ordinal: boolean; categories: string[]; exact: string[] }[] =
-    [];
+  readonly plurals: {
+    name: string;
+    ordinal: boolean;
+    categories: string[];
+    exact: string[];
+    oneWithoutNumber: boolean;
+  }[] = [];
+  /** The plural branches around the reader, the innermost last: `words` is the branch without its arguments. */
+  private readonly branches: { readonly name: string; hasNumber: boolean; words: string }[] = [];
   readonly tags: string[] = [];
+  words = '';
   private i = 0;
 
   constructor(private readonly text: string) {}
@@ -55,6 +82,12 @@ class Reader {
   }
 
   private use(name: string, kind: ArgumentKind): void {
+    // The count written as `{count}` is a number of its branch like `#`.
+    if (kind === 'argument' || kind === 'number') {
+      for (const branch of this.branches) if (branch.name === name) branch.hasNumber = true;
+      const inner = this.branches.at(-1);
+      if (inner !== undefined) inner.words += ' ';
+    }
     const kinds = this.args.get(name) ?? new Set<ArgumentKind>();
     kinds.add(kind);
     this.args.set(name, kinds);
@@ -92,10 +125,20 @@ class Reader {
         this.i += 1;
         continue;
       }
+      const branch = this.branches.at(-1);
       if (ch === "'") {
+        const from = this.i;
         this.quote(inPlural);
+        const quoted = text.slice(from, this.i);
+        this.words += /^'[{}<>#]/u.test(quoted) ? quoted.slice(1).replace(/'$/u, '') : "'";
+        if (branch !== undefined) branch.words += quoted;
         continue;
       }
+      if (branch !== undefined) {
+        if (ch === '#') branch.hasNumber = true;
+        branch.words += ch;
+      }
+      this.words += ch;
       this.i += 1;
     }
     if (closing !== null) throw new MessageSyntaxError(this.i);
@@ -158,6 +201,7 @@ class Reader {
 
   private argument(depth: number): void {
     const text = this.text;
+    this.words += ' ';
     this.i += 1; // {
     this.skipSpace();
     const nameStart = this.i;
@@ -205,6 +249,7 @@ class Reader {
     }
     const branches: string[] = [];
     const exact: string[] = [];
+    const read = new Map<string, BranchWords>();
     for (;;) {
       this.skipSpace();
       if (text[this.i] === '}') break;
@@ -222,11 +267,16 @@ class Reader {
       this.skipSpace();
       if (text[this.i] !== '{') throw new MessageSyntaxError(this.i);
       this.i += 1;
+      if (isPlural) this.branches.push({ name, hasNumber: false, words: '' });
       this.message(depth + 1, isPlural, null);
+      this.words += '\n';
+      const branch = isPlural ? this.branches.pop() : undefined;
+      if (branch !== undefined) read.set(selector, branch);
       if (text[this.i] !== '}') throw new MessageSyntaxError(this.i);
       this.i += 1;
     }
     this.i += 1; // }
+    this.words += ' ';
     if (branches.length === 0 || !branches.includes('other')) throw new MessageSyntaxError(this.i);
     if (new Set([...branches, ...exact]).size !== branches.length + exact.length) {
       throw new MessageSyntaxError(this.i);
@@ -238,6 +288,7 @@ class Reader {
         ordinal: kind === 'selectordinal',
         categories: branches.slice().sort(),
         exact: exact.slice().sort(),
+        oneWithoutNumber: isOneWithoutNumber(read.get('one'), read.get('other')),
       });
     } else {
       this.selects.push({ name, branches: branches.slice().sort() });
@@ -255,6 +306,7 @@ export function shapeOf(message: string): MessageShape {
     selects: reader.selects,
     plurals: reader.plurals,
     tags: reader.tags,
+    words: reader.words,
   };
 }
 
@@ -270,6 +322,7 @@ export type TranslationProblemCode =
   | 'icu.placeholder-type'
   | 'icu.select-branches'
   | 'icu.plural-forms'
+  | 'icu.plural-one'
   | 'icu.tags';
 
 /** A problem of a translation; `detail` names a placeholder, tag or category, never the text. */
@@ -301,6 +354,13 @@ function hasBidiControl(text: string): boolean {
 
 const MAX_TRANSLATION_LENGTH = MAX_LENGTH;
 
+/**
+ * The languages whose plural form `one` is used for more numbers than 1: Persian and Hindi use it for 0
+ * too, Russian for 21 and 31, Filipino for 2, 3 and 5. There a `one` branch has to show the number. Words
+ * for exactly one thing go in a branch `=1`. `icu.spec.ts` compares the list with `Intl.PluralRules`.
+ */
+export const ONE_IS_NOT_ONLY_1: ReadonlySet<string> = new Set(['fa', 'fil', 'hi', 'ru']);
+
 const nonPlain = (kinds: ReadonlySet<ArgumentKind> | undefined): string =>
   [...(kinds ?? [])]
     .filter((kind) => kind !== 'argument')
@@ -313,15 +373,22 @@ const sameList = (a: readonly string[], b: readonly string[]): boolean =>
 /**
  * Every problem of `translation` as a translation of `english`: the text itself (empty, too long,
  * control and bidi-control characters), then its structure against the English: same placeholders
- * with the same kinds, the same `select` branches, every plural form of the language (and no exact
- * `=n` branch the English lacks), and exactly the English rich tags. Empty list: the text may be
- * saved. `pluralCategories` are the CLDR cardinal categories of the target language.
+ * with the same kinds, the same `select` branches, every plural form of the language, and exactly
+ * the English rich tags. An exact `=n` branch is refused when the English lacks it, but `=1` may
+ * always be added. In a language of {@link ONE_IS_NOT_ONLY_1} a `one` branch must show the number.
+ * Empty list: the text may be saved.
  */
 export function checkTranslation(
   english: string,
   translation: string,
-  pluralCategories: readonly string[],
+  target: {
+    /** The language code of the translation. */
+    readonly language: string;
+    /** Its CLDR cardinal plural categories. */
+    readonly pluralCategories: readonly string[];
+  },
 ): readonly TranslationProblem[] {
+  const { language, pluralCategories } = target;
   const problems: TranslationProblem[] = [];
   if (translation.trim() === '') return [{ code: 'text.empty' }];
   if (translation.length > MAX_TRANSLATION_LENGTH) return [{ code: 'text.too-long' }];
@@ -334,17 +401,17 @@ export function checkTranslation(
     problems.push({ code: 'icu.source-invalid' });
     return problems;
   }
-  let target: MessageShape;
+  let shape: MessageShape;
   try {
-    target = shapeOf(translation);
+    shape = shapeOf(translation);
   } catch {
     problems.push({ code: 'icu.syntax' });
     return problems;
   }
   for (const name of source.args.keys()) {
-    if (!target.args.has(name)) problems.push({ code: 'icu.placeholder-missing', detail: name });
+    if (!shape.args.has(name)) problems.push({ code: 'icu.placeholder-missing', detail: name });
   }
-  for (const [name, kinds] of target.args) {
+  for (const [name, kinds] of shape.args) {
     const wanted = source.args.get(name);
     if (wanted === undefined) {
       problems.push({ code: 'icu.placeholder-extra', detail: name });
@@ -352,30 +419,33 @@ export function checkTranslation(
       problems.push({ code: 'icu.placeholder-type', detail: name });
     }
   }
-  const selectsOf = (shape: MessageShape): string[] =>
-    shape.selects.map((s) => `${s.name}:${s.branches.join('|')}`).sort();
-  if (!sameList(selectsOf(source), selectsOf(target))) {
+  const selectsOf = (of: MessageShape): string[] =>
+    of.selects.map((s) => `${s.name}:${s.branches.join('|')}`).sort();
+  if (!sameList(selectsOf(source), selectsOf(shape))) {
     const wanted = new Set(selectsOf(source));
-    for (const entry of selectsOf(target)) {
+    for (const entry of selectsOf(shape)) {
       if (!wanted.has(entry))
         problems.push({ code: 'icu.select-branches', detail: entry.split(':')[0] });
     }
     for (const entry of wanted) {
-      if (!selectsOf(target).includes(entry)) {
+      if (!selectsOf(shape).includes(entry)) {
         problems.push({ code: 'icu.select-branches', detail: entry.split(':')[0] });
       }
     }
   }
-  for (const plural of target.plurals) {
+  for (const plural of shape.plurals) {
     const allowedExact = new Set(
       source.plurals.filter((p) => p.name === plural.name).flatMap((p) => p.exact),
     );
     for (const selector of plural.exact) {
-      if (!allowedExact.has(selector)) {
+      if (selector !== '=1' && !allowedExact.has(selector)) {
         problems.push({ code: 'icu.plural-forms', detail: `${plural.name}:${selector}` });
       }
     }
     if (plural.ordinal) continue;
+    if (plural.oneWithoutNumber && ONE_IS_NOT_ONLY_1.has(language)) {
+      problems.push({ code: 'icu.plural-one', detail: plural.name });
+    }
     for (const category of pluralCategories) {
       if (!plural.categories.includes(category)) {
         problems.push({ code: 'icu.plural-forms', detail: `${plural.name}:${category}` });
@@ -388,14 +458,14 @@ export function checkTranslation(
     }
   }
   const sourcePluralNames = new Set(source.plurals.map((p) => p.name));
-  for (const plural of target.plurals) {
+  for (const plural of shape.plurals) {
     if (!sourcePluralNames.has(plural.name)) {
       problems.push({ code: 'icu.placeholder-type', detail: plural.name });
     }
   }
-  if (!sameList(source.tags.slice().sort(), target.tags.slice().sort())) {
+  if (!sameList(source.tags.slice().sort(), shape.tags.slice().sort())) {
     const wanted = source.tags.slice();
-    for (const tag of target.tags) {
+    for (const tag of shape.tags) {
       const at = wanted.indexOf(tag);
       if (at === -1) problems.push({ code: 'icu.tags', detail: tag });
       else wanted.splice(at, 1);
