@@ -26,7 +26,9 @@ import type {
   MarketplaceCommissionAnswer,
   MonthlyTargetAnswer,
   NetRevenueBreakdownAnswer,
+  NewBuyersAnswer,
   OrdersByStateAnswer,
+  RunningDiscountsAnswer,
   ShoppingFunnelAnswer,
   ZeroResultSearchesAnswer,
   AbandonedCartsAnswer,
@@ -223,6 +225,7 @@ const discountCost: DiscountCostAnswer = {
     platformShare: 30_000n,
     sellerShare: 20_000n,
     platformShareBp: 6000,
+    gmvShareBp: 900,
     change: { value: 2500, direction: 'up', state: 'ok' },
     previousAmount: 40_000n,
     byKind: [
@@ -231,7 +234,71 @@ const discountCost: DiscountCostAnswer = {
       { kind: 'free-shipping', uses: null, amount: null, platformShare: null, shareBp: null },
     ],
     released: null,
+    returned: { orders: 5, amount: 900n },
+    refundsCounted: true,
   },
+};
+
+const newBuyers: NewBuyersAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  buyers: {
+    newBuyers: 20,
+    previousNewBuyers: 10,
+    change: { value: 10_000, direction: 'up', state: 'ok' },
+    orders: { first: 24, repeat: 30, unknown: 2 },
+    boughtAgain: {
+      withinDays: 30,
+      group: { from: '2026-10-16', to: '2026-10-22' } as never,
+      status: 'available',
+      buyers: 10,
+      boughtAgain: 3,
+      rateBp: 3000,
+    },
+    firstOrderDiscount: { status: 'available', costPerNewBuyer: 450n, orders: 12, shareBp: 6000 },
+  },
+};
+
+const runningDiscounts: RunningDiscountsAnswer = {
+  period: finance.period,
+  generatedAt: NOW,
+  currency: 'AUD',
+  running: 7,
+  rows: [
+    {
+      discount: {
+        key: '01990000-0000-7000-8000-0000000000d1',
+        source: 'promotion',
+        type: 'CART_DISCOUNT',
+        name: 'Spring',
+        seller: { id: '01990000-0000-7000-8000-00000005e111' as never, storeName: 'Noor' },
+        payer: 'SELLER',
+        endsAt: Temporal.Instant.from('2026-12-01T00:00:00Z'),
+        budget: { period: 'total', amount: 10_000n, spent: 8_500n, percent: 85, level: 'warning' },
+      },
+      figures: {
+        status: 'available',
+        orders: 9,
+        sales: 90_000n,
+        salesIncomplete: false,
+        cost: 9_000n,
+      },
+    },
+    {
+      discount: {
+        key: 'free-shipping',
+        source: 'market-setting',
+        type: 'FREE_SHIPPING',
+        name: null,
+        seller: null,
+        payer: 'PLATFORM',
+        endsAt: null,
+        budget: null,
+      },
+      figures: { status: 'not-enough-data', minimum: 5 },
+    },
+  ],
 };
 
 const abandonedCarts = {
@@ -542,6 +609,14 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('discount-cost');
         return Promise.resolve(ok(discountCost));
       },
+      marketplaceNewBuyers: () => {
+        asked.push('new-buyers');
+        return Promise.resolve(ok(newBuyers));
+      },
+      marketplaceRunningDiscounts: () => {
+        asked.push('running-discounts');
+        return Promise.resolve(ok(runningDiscounts));
+      },
       marketplaceOperations: (_context, input) => {
         asked.push('operations');
         inputs.push(input);
@@ -620,6 +695,8 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       'shopping-funnel': { at: (a) => a.shoppingFunnel, reads: ['shopping-funnel'] },
       'zero-result-searches': { at: (a) => a.zeroResultSearches, reads: ['zero-result-searches'] },
       'discount-cost': { at: (a) => a.discountCost, reads: ['discount-cost'] },
+      'new-buyers': { at: (a) => a.newBuyers, reads: ['new-buyers'] },
+      'running-discounts': { at: (a) => a.runningDiscounts, reads: ['running-discounts'] },
       'delivery-costs': { at: (a) => a.deliveryCosts, reads: ['cost-over-cap', 'delivery-costs'] },
       'net-revenue': { at: (a) => a.netRevenue, reads: ['net-revenue'] },
       commission: { at: (a) => a.commission, reads: ['commission'] },
@@ -1201,6 +1278,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         platformShare: money('30000'),
         sellerShare: money('20000'),
         platformShareBp: 6000,
+        gmvShareBp: 900,
         change: { value: 2500, direction: 'up', state: 'ok' },
         previousAmount: money('40000'),
         byKind: [
@@ -1222,6 +1300,8 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           { kind: 'free-shipping', uses: null, amount: null, platformShare: null, shareBp: null },
         ],
         released: null,
+        returned: { orders: 5, amount: money('900') },
+        refundsCounted: true,
       },
     });
     const few = {
@@ -1341,6 +1421,53 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
     const failed = await build([ORDERS]).execute(admin, { period: '7d' });
     expect(failed.ok && failed.value.abandonedCarts).toEqual({ status: 'error' });
     expect(failed.ok && failed.value.shoppingFunnel?.status).toBe('ok');
+  });
+
+  it('maps the new buyers and the running discounts, and leaves them out without either key', async () => {
+    const full = await build([MONEY, PROMO_MANAGE]).execute(admin, { period: '7d' });
+    if (!full.ok) throw new Error('expected an answer');
+    const body = adminKpisBody(full.value);
+    const aud = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
+    expect(body.newBuyers).toEqual({
+      status: 'ok',
+      kpis: {
+        ...newBuyers.buyers,
+        firstOrderDiscount: {
+          status: 'available',
+          costPerNewBuyer: aud('450'),
+          orders: 12,
+          shareBp: 6000,
+        },
+      },
+    });
+    expect(body.runningDiscounts?.kpis).toMatchObject({
+      running: 7,
+      rows: [
+        {
+          name: 'Spring',
+          seller: { storeName: 'Noor' },
+          endsAt: '2026-12-01T00:00:00Z',
+          budget: { amount: aud('10000'), spent: aud('8500'), percent: 85, level: 'warning' },
+          figures: { orders: 9, sales: aud('90000'), cost: aud('9000') },
+        },
+        {
+          key: 'free-shipping',
+          name: null,
+          endsAt: null,
+          budget: null,
+          figures: { status: 'not-enough-data', minimum: 5 },
+        },
+      ],
+    });
+    expect(() => JSON.stringify(body)).not.toThrow();
+    for (const keys of [[MONEY], [PROMO_MANAGE]]) {
+      const none = await build(keys).execute(admin, { period: '7d' });
+      expect(none.ok && [none.value.newBuyers, none.value.runningDiscounts]).toEqual([null, null]);
+    }
+    facade.marketplaceNewBuyers = () => Promise.reject(new TypeError('boom'));
+    const failed = await build([MONEY, PROMO_MANAGE]).execute(admin, { period: '7d' });
+    expect(failed.ok && failed.value.newBuyers).toEqual({ status: 'error' });
+    expect(failed.ok && failed.value.runningDiscounts?.status).toBe('ok');
   });
 
   it('maps the zero-result searches section: queries, not-enough-data, error, and null without the catalogue key', async () => {

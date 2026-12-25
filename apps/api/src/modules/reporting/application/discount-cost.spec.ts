@@ -15,12 +15,14 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
+import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { DiscountCostTotals, PromotionsReportingFacade } from '../../promotions';
 import type { DiscountTotals } from '../domain/discount-cost';
-import { windowOf, type InstantWindow } from '../domain/period';
+import { windowOf, type DayRange, type InstantWindow } from '../domain/period';
 import { FacadeDiscountSources } from '../infrastructure/facade-discount-sources';
 import { RegistryMarketZone } from '../infrastructure/registry-market-zone';
 import type { DiscountSources } from './ports/discount-sources';
+import type { MarketingReader } from './ports/discount-use-store';
 import { ViewMarketplaceDiscountCost } from './use-cases/view-marketplace-discount-cost.use-case';
 
 // The discount cost (dashboards v2, phase 2) on both Market fixtures: the read asks promotions for
@@ -39,6 +41,15 @@ const gate = createUseCaseGate(markets, {
 });
 const NOW = Temporal.Instant.from('2026-11-22T01:00:00Z');
 
+/** A unit of work that runs the read as it is, and only a read-only one. */
+const readOnlyUnit = (): UnitOfWork =>
+  ({
+    run: (_market: unknown, work: () => Promise<unknown>, options: unknown) => {
+      expect(options).toEqual({ readOnly: true });
+      return work();
+    },
+  }) as unknown as UnitOfWork;
+
 const totals = (orders: number, platform: bigint, seller: bigint): DiscountTotals => ({
   kept: { orders, amount: platform + seller, platformShare: platform, sellerShare: seller },
   byKind: [
@@ -53,6 +64,7 @@ const totals = (orders: number, platform: bigint, seller: bigint): DiscountTotal
     { kind: 'free-shipping', uses: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
   ],
   released: { orders: 0, amount: 0n, platformShare: 0n, sellerShare: 0n },
+  returned: null,
 });
 
 describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
@@ -73,11 +85,32 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
   let asked: { context: CallContext; currency: string; window: InstantWindow }[];
   let answers: DiscountTotals[];
   let sources: DiscountSources;
+  /** Null: the older uses are still being read into reporting's own table. */
+  let recorded: DiscountTotals[] | null;
+  let ranges: { currency: string; range: DayRange }[];
   const useCase = () =>
-    new ViewMarketplaceDiscountCost(gate, { sources, zone, clock: new FixedClock(NOW) });
+    new ViewMarketplaceDiscountCost(gate, {
+      unitOfWork: readOnlyUnit(),
+      reader: {
+        historyRead: () => Promise.resolve(recorded !== null),
+        discountTotals: (_market: unknown, currency: string, range: DayRange) => {
+          ranges.push({ currency, range });
+          return Promise.resolve(recorded![ranges.length - 1]!);
+        },
+      } as unknown as MarketingReader,
+      sales: {
+        dailyTotals: () =>
+          Promise.resolve({ days: [{ goodsAmount: 90_000n }, { goodsAmount: 30_000n }] } as never),
+      },
+      sources,
+      zone,
+      clock: new FixedClock(NOW),
+    });
 
   beforeEach(() => {
     asked = [];
+    recorded = null;
+    ranges = [];
     answers = [totals(12, 3_000n, 9_000n), totals(10, 2_000n, 18_000n)];
     sources = {
       totalsOf: (context, currency, window) => {
@@ -105,8 +138,33 @@ describe.each(TEST_MARKETS)('the discount cost in market %s', (code) => {
       platformShare: 3_000n,
       sellerShare: 9_000n,
       platformShareBp: 2500,
+      gmvShareBp: 1000,
+      returned: null,
+      refundsCounted: false,
       previousAmount: 20_000n,
       change: { value: -4000, direction: 'down', state: 'ok' },
+    });
+  });
+
+  it('sums its own rows of the Market days once the older uses are in, refunds taken off', async () => {
+    recorded = [
+      { ...totals(8, 1_000n, 5_000n), returned: { orders: 6, amount: 700n } },
+      totals(10, 2_000n, 18_000n),
+    ];
+    const out = await useCase().execute(admin, { period: '7d' });
+    if (!out.ok) throw new Error('expected an answer');
+    expect(asked).toEqual([]);
+    const currency = zone.currencyOf(market);
+    expect(ranges).toEqual([
+      { currency, range: out.value.period.current },
+      { currency, range: out.value.period.previous },
+    ]);
+    expect(out.value.cost).toMatchObject({
+      amount: 6_000n,
+      gmvShareBp: 500,
+      returned: { orders: 6, amount: 700n },
+      refundsCounted: true,
+      previousAmount: 20_000n,
     });
   });
 

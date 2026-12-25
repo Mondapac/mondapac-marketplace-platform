@@ -1,5 +1,11 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import type { CashbackOfOrdersQuery } from '../application/use-cases/cashback-of-orders.use-case';
+import type { CountBudgetsNearLimit } from '../application/use-cases/count-budgets-near-limit.use-case';
+import type { CountReviewsToDecide } from '../application/use-cases/count-reviews-to-decide.use-case';
+import type { DiscountedOrdersQuery } from '../application/use-cases/discounted-orders.use-case';
+import type { DiscountUsesOfOrdersQuery } from '../application/use-cases/discount-uses-of-orders.use-case';
+import type { ListRunningDiscounts } from '../application/use-cases/list-running-discounts.use-case';
 import type { ReferralCreditsGivenQuery } from '../application/use-cases/referral-credits-given.use-case';
 import type { ReferralCreditsQuery } from '../application/use-cases/referral-credits.use-case';
 import type { SumDiscountCost } from '../application/use-cases/sum-discount-cost.use-case';
@@ -9,6 +15,15 @@ import type {
   PromotionsReportingFacade,
 } from '../contracts';
 
+/** The reads of Analytics > Marketing and of the admin work queue (marketing plan PR 0.8). */
+export interface MarketingReads {
+  readonly discountedOrders: DiscountedOrdersQuery;
+  readonly usesOfOrders: DiscountUsesOfOrdersQuery;
+  readonly running: ListRunningDiscounts;
+  readonly reviews: CountReviewsToDecide;
+  readonly budgets: CountBudgetsNearLimit;
+}
+
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
 export class PromotionsReportingFacadeImplementation implements PromotionsReportingFacade {
   constructor(
@@ -16,6 +31,7 @@ export class PromotionsReportingFacadeImplementation implements PromotionsReport
     private readonly cashback: CashbackOfOrdersQuery,
     private readonly referrals: ReferralCreditsQuery,
     private readonly referralsGiven: ReferralCreditsGivenQuery,
+    private readonly marketing: MarketingReads,
   ) {}
 
   discountCost(context: CallContext, request: DiscountCostRequest) {
@@ -42,5 +58,38 @@ export class PromotionsReportingFacadeImplementation implements PromotionsReport
     },
   ) {
     return this.referralsGiven.execute(context, request);
+  }
+
+  discountedOrders(
+    context: CallContext,
+    request: {
+      readonly window: CreditReportWindow;
+      readonly after: string | null;
+      readonly limit: number;
+    },
+  ) {
+    return this.marketing.discountedOrders.execute(context, request);
+  }
+
+  discountUsesOfOrders(
+    context: CallContext,
+    request: { readonly orderIds: readonly Id<'Order'>[] },
+  ) {
+    return this.marketing.usesOfOrders.execute(context, request);
+  }
+
+  runningDiscounts(
+    context: CallContext,
+    request: { readonly rankedKeys: readonly string[]; readonly limit: number },
+  ) {
+    return this.marketing.running.execute(context, request);
+  }
+
+  reviewsToDecide(context: CallContext, query: WorkQueueCountQuery) {
+    return this.marketing.reviews.execute(context, query);
+  }
+
+  budgetsNearLimit(context: CallContext, query: WorkQueueCountQuery) {
+    return this.marketing.budgets.execute(context, query);
   }
 }

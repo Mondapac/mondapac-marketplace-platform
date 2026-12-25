@@ -65,6 +65,8 @@ describe.each(TEST_MARKETS)('promotions discount cost in market %s (database)', 
       null as never,
       null as never,
       null as never,
+      // So do the reads of Analytics > Marketing (discount-use-flow.spec.ts, promotions-discount-uses.db-spec.ts).
+      null as never,
     );
   });
   afterAll(async () => {

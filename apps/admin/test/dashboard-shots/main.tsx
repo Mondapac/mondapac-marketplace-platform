@@ -9,6 +9,7 @@ import { CERTIFICATES_PERMISSION, CatalogueCards } from '../../src/analytics/cat
 import { CostsToCheckNote } from '../../src/analytics/costs-to-check.tsx';
 import { CustomersCards } from '../../src/analytics/customers.tsx';
 import { FinanceCards } from '../../src/analytics/finance.tsx';
+import { marketingAnswer } from '../../src/analytics/marketing.fixture.ts';
 import { MarketingCards } from '../../src/analytics/marketing.tsx';
 import { OrdersCards } from '../../src/analytics/orders.tsx';
 import type { AnalyticsPageId } from '../../src/analytics/pages.ts';
@@ -612,13 +613,18 @@ const EVERY_KEY = [
   'reviews.settings.view',
   'reporting.delivery-report.view',
   'identity.seller-access.view',
+  'promotions.promotion.view',
+  'promotions.settings.view',
+  'customers.customers.view',
 ];
 
 // Analytics pages (`?page=sales`, `orders`, `sellers`, `catalogue`, `customers`, `finance`,
 // `marketing`), drawn inside the real panel shell: the menu takes its width from the cards. Scenarios beside the dashboard's:
 // `failed` (sales failed), `cat-failed`, `loading`, `one-failed` (one count, one card), and what the
 // API answers a session with only some keys (`SOME_KEYS`). Finance also has `partial`,
-// `net-history`, `net-too-early`, `net-not-ready` and `holds-failed`; Marketing `p2-thin` and `p2-failed`;
+// `net-history`, `net-too-early`, `net-not-ready` and `holds-failed`; Marketing (marketing.fixture.ts)
+// `full` is phase 0 before the tax answer, `mk-all` every discount on, `mk-preparing`, `p2-thin`,
+// `p2-failed`, `mk-empty`;
 // Orders and Sellers `ops-failed` (the order figures); Sellers `counts-failed` (the sellers list).
 const analytics = new URLSearchParams(window.location.search).get('page') as AnalyticsPageId | null;
 /** The keys of the seeded Viewer role that open a card of these pages (platform-roles.seed.ts). */
@@ -757,7 +763,12 @@ const cardsAnswer: Partial<AdminKpis> =
                             },
                           }
                         : {};
-const analyticsAnswer = analytics === 'finance' ? financeAnswer() : cardsAnswer;
+const analyticsAnswer =
+  analytics === 'finance'
+    ? financeAnswer()
+    : analytics === 'marketing'
+      ? marketingAnswer(scenario)
+      : cardsAnswer;
 const analyticsSource =
   scenario === 'loading'
     ? new Promise<KpiResult>(() => undefined)
@@ -853,7 +864,9 @@ const analyticsPageCards: Partial<Record<AnalyticsPageId, ReactNode>> = {
   ),
   customers: <CustomersCards {...analyticsCards} />,
   finance: <FinanceCards {...analyticsCards} />,
-  marketing: <MarketingCards {...analyticsCards} />,
+  marketing: (
+    <MarketingCards {...analyticsCards} permissionKeys={analyticsKeys} zone="Australia/Brisbane" />
+  ),
 };
 // Delivery costs: `?s=` full, `dc-none` (nothing to check), `dc-check-failed`, `dc-report-only` (the
 // report key alone), `loading`, `failed`, `empty`, `custom-bad`.

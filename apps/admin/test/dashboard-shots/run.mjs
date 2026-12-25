@@ -118,10 +118,13 @@ const views = [
   ['analytics-finance-viewer', 'viewer', [1440, 390], 'page:finance'],
   ['analytics-finance-money-only', 'money-only', [1440], 'page:finance'],
   ['analytics-finance-disputes-only', 'disputes-only', [1440], 'page:finance'],
-  ['analytics-marketing', 'full', [1440, 1280, 768, 390], 'page:marketing'],
-  ['analytics-marketing-thin', 'p2-thin', [1440], 'page:marketing'],
-  ['analytics-marketing-failed', 'p2-failed', [1440], 'page:marketing'],
-  ['analytics-marketing-loading', 'loading', [1440], 'page:marketing'],
+  ['analytics-marketing', 'full', [1440, 1280, 1024, 768, 375], 'page:marketing'],
+  ['analytics-marketing-all', 'mk-all', [1280, 375], 'page:marketing'],
+  ['analytics-marketing-preparing', 'mk-preparing', [1280, 375], 'page:marketing'],
+  ['analytics-marketing-empty', 'mk-empty', [1280], 'page:marketing'],
+  ['analytics-marketing-thin', 'p2-thin', [1280, 375], 'page:marketing'],
+  ['analytics-marketing-failed', 'p2-failed', [1280], 'page:marketing'],
+  ['analytics-marketing-loading', 'loading', [1280], 'page:marketing'],
 ];
 // SHOTS_ONLY: a comma-separated list of view names to take (all when unset).
 const only = process.env.SHOTS_ONLY?.split(',');

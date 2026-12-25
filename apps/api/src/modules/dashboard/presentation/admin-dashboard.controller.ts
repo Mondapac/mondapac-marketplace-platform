@@ -112,9 +112,14 @@ export class AdminDashboardController {
       'the monthly revenue target; keys `commission-payouts.settlement.view` and ' +
       '`settings.monthly-revenue-target.view`), `discountCost` (the discounts of the orders paid ' +
       "in the period that still stand, with GST: Mondapac's and the sellers' shares, by kind, " +
-      'against the period before, and what those orders gave back since; `not-enough-data` ' +
+      'as a share of GMV, against the period before, and what cancelled and refunded orders gave ' +
+      'back since; `not-enough-data` ' +
       'below 5 discounted orders; keys `commission-payouts.settlement.view` and ' +
-      '`promotions.promotion.manage`), `deliveryCosts` (what the courier deliveries of the orders ' +
+      '`promotions.promotion.manage`), `newBuyers` (the buyers whose first order was paid in the ' +
+      'period, first against repeat seller orders, how many of an earlier group bought again ' +
+      'within 30 days, and what the first-order discount cost per new buyer; the same keys), ' +
+      '`runningDiscounts` (how many discounts run now, and the five that sold the most in the ' +
+      'period, with who pays, their budget and end; the same keys), `deliveryCosts` (what the courier deliveries of the orders ' +
       'paid in the period brought in and cost, with GST, against the period before, the ' +
       'deliveries not in it yet, and the open ones over the courier cost cap; key ' +
       '`reporting.delivery-report.view`, which the Viewer role does not hold), `netRevenue` (read only by name: Mondapac net revenue of ' +

@@ -34,6 +34,26 @@ import { ViewMarketplaceDeliveryResult } from './application/use-cases/view-mark
 import { ViewMarketplacePaidOrders } from './application/use-cases/view-marketplace-paid-orders.use-case';
 import { ViewMarketplaceShoppingFunnel } from './application/use-cases/view-marketplace-shopping-funnel.use-case';
 import { ViewMarketplaceDiscountCost } from './application/use-cases/view-marketplace-discount-cost.use-case';
+import type { DiscountUsesDependencies } from './application/discount-uses-sync';
+import type { MarketingDependencies } from './application/marketing-flow';
+import {
+  DISCOUNT_USE_SOURCES,
+  type DiscountUseSources,
+} from './application/ports/discount-use-sources';
+import {
+  DISCOUNT_USE_STORE,
+  MARKETING_READER,
+  type DiscountUseStore,
+  type MarketingReader,
+} from './application/ports/discount-use-store';
+import { MARKETING_SOURCES, type MarketingSources } from './application/ports/marketing-sources';
+import { BackfillDiscountUses } from './application/use-cases/backfill-discount-uses.use-case';
+import { SyncDiscountUses } from './application/use-cases/sync-discount-uses.use-case';
+import { ViewMarketplaceNewBuyers } from './application/use-cases/view-marketplace-new-buyers.use-case';
+import { ViewMarketplaceRunningDiscounts } from './application/use-cases/view-marketplace-running-discounts.use-case';
+import { FacadeDiscountUseSources } from './infrastructure/facade-discount-use-sources';
+import { FacadeMarketingSources } from './infrastructure/facade-marketing-sources';
+import { discountUsesJobs } from './presentation/jobs/discount-uses.jobs';
 import { DISCOUNT_SOURCES, type DiscountSources } from './application/ports/discount-sources';
 import { FacadeDiscountSources } from './infrastructure/facade-discount-sources';
 import {
@@ -256,8 +276,9 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
  * shopping funnel's daily counts from ordering's checkouts and engagement's count (dashboards v2,
  * phase 2: a nightly snapshot, counts only); the zero-result searches from search's texts and
  * engagement's searcher counts (the same phase: texts at least ten customers searched); the
- * discount cost from promotions' reporting facade at request time (dashboards v2, phase 2;
- * nothing stored); the abandoned carts from cart's reporting facade (a nightly snapshot: a
+ * discount uses from the reporting facades of promotions and ordering (marketing plan, PR 0.8: a
+ * sync every five minutes, a nightly one and a backfill, for no event says when promotions has
+ * confirmed a use) with the running discounts and the returning buyers at request time; the abandoned carts from cart's reporting facade (a nightly snapshot: a
  * count and an approximate value); the names of the delivery cost report from sellers' facade and
  * ordering's references at request time (nothing stored); the Market's monthly revenue target from the settings
  * facade. No
@@ -835,10 +856,96 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     },
     {
       provide: ViewMarketplaceDiscountCost,
-      inject: [USE_CASE_GATE, DISCOUNT_SOURCES, MARKET_ZONE, CLOCK],
-      useFactory: (gate: UseCaseGate, sources: DiscountSources, zone: MarketZone, clock: Clock) =>
-        new ViewMarketplaceDiscountCost(gate, { sources, zone, clock }),
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        DISCOUNT_SOURCES,
+        ADMIN_KPI_READER,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: DiscountSources,
+        sales: AdminKpiReader,
+        zone: MarketZone,
+        clock: Clock,
+      ) =>
+        new ViewMarketplaceDiscountCost(gate, { unitOfWork, reader, sources, sales, zone, clock }),
     },
+    // Analytics > Marketing (marketing plan PR 0.8): what each discount did, and the new buyers.
+    {
+      provide: MARKETING_SOURCES,
+      inject: [PROMOTIONS_REPORTING_FACADE, ORDERING_REPORTING_FACADE],
+      useFactory: (
+        promotions: PromotionsReportingFacade,
+        ordering: OrderingReportingFacade,
+      ): MarketingSources => new FacadeMarketingSources(promotions, ordering),
+    },
+    ...[ViewMarketplaceNewBuyers, ViewMarketplaceRunningDiscounts].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        MARKETING_READER,
+        MARKETING_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: MarketingReader,
+        sources: MarketingSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => {
+        const deps: MarketingDependencies = { unitOfWork, reader, sources, zone, clock };
+        return new type(gate, deps);
+      },
+    })),
+    {
+      provide: DISCOUNT_USE_SOURCES,
+      inject: [PROMOTIONS_REPORTING_FACADE, ORDERING_REPORTING_FACADE],
+      useFactory: (
+        promotions: PromotionsReportingFacade,
+        ordering: OrderingReportingFacade,
+      ): DiscountUseSources => new FacadeDiscountUseSources(promotions, ordering),
+    },
+    ...[SyncDiscountUses, BackfillDiscountUses].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        DISCOUNT_USE_SOURCES,
+        DISCOUNT_USE_STORE,
+        BACKFILL_PROGRESS_STORE,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        sources: DiscountUseSources,
+        store: DiscountUseStore,
+        progress: BackfillProgressStore,
+        zone: MarketZone,
+        clock: Clock,
+      ) => {
+        const deps: DiscountUsesDependencies = {
+          unitOfWork,
+          sources,
+          store,
+          progress,
+          zone,
+          clock,
+        };
+        return new type(gate, deps);
+      },
+    })),
     // Abandoned carts (dashboards v2, phase 2): the nightly snapshot and its read.
     {
       provide: ABANDONED_CART_SOURCES,
@@ -912,6 +1019,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplacePaidOrders,
         ViewMarketplaceNetRevenueBreakdown,
         ViewMarketplaceCommission,
+        ViewMarketplaceNewBuyers,
+        ViewMarketplaceRunningDiscounts,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -938,6 +1047,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         paidOrders: ViewMarketplacePaidOrders,
         netRevenueBreakdown: ViewMarketplaceNetRevenueBreakdown,
         commission: ViewMarketplaceCommission,
+        newBuyers: ViewMarketplaceNewBuyers,
+        runningDiscounts: ViewMarketplaceRunningDiscounts,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -958,6 +1069,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           deliveryCosts,
           { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
           { breakdown: netRevenueBreakdown, commission },
+          { newBuyers, runningDiscounts },
           { zone, clock },
         ),
     },
@@ -996,6 +1108,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ReconcileDeliveryCosts,
         BackfillDeliveryCosts,
         SyncCourierInvoices,
+        SyncDiscountUses,
+        BackfillDiscountUses,
         ReconcileNetRevenue,
         BackfillNetRevenue,
       ],
@@ -1009,6 +1123,8 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         reconcileDeliveries: ReconcileDeliveryCosts,
         backfillDeliveries: BackfillDeliveryCosts,
         syncInvoices: SyncCourierInvoices,
+        syncDiscounts: SyncDiscountUses,
+        backfillDiscounts: BackfillDiscountUses,
         reconcileNet: ReconcileNetRevenue,
         backfillNet: BackfillNetRevenue,
       ) => [
@@ -1021,6 +1137,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         reconcileDeliveryCostsJob(reconcileDeliveries),
         backfillDeliveryCostsJob(backfillDeliveries),
         syncCourierInvoicesJob(syncInvoices),
+        ...discountUsesJobs(syncDiscounts, backfillDiscounts),
         reconcileNetRevenueJob(reconcileNet),
         backfillNetRevenueJob(backfillNet),
       ],
