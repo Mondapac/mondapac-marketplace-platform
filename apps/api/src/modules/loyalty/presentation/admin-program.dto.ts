@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { ProgramVersions } from '../application/use-cases/list-program-versions.use-case';
 import type { ProgramPreview } from '../application/use-cases/preview-program.use-case';
 import type { ProgramName } from '../application/use-cases/rename-program.use-case';
+import type { RedemptionSwitch } from '../application/use-cases/switch-redemption.use-case';
 import type { ProgramView } from '../application/use-cases/view-program.use-case';
 import type { ProgramCost } from '../domain/program-cost';
 import type { ProgramLoss } from '../domain/program-losses';
@@ -92,6 +93,15 @@ export class RenameProgramRequest {
   expectedVersion!: number;
 }
 
+export class SwitchRedemptionRequest {
+  @ApiProperty({ description: 'False stops it at once, without a two-step code.' }) on!: boolean;
+  @ApiProperty({
+    required: false,
+    description: 'To start: the version of the switch as it was read, 0 before the first.',
+  })
+  expectedVersion?: number;
+}
+
 export class ProgramVersionBody extends ProgramDraftRequest {
   @ApiProperty() version!: number;
   @ApiProperty() currency!: string;
@@ -160,12 +170,19 @@ export class ProgramLimitsBody {
   lossNoticeOn!: boolean;
 }
 
+export class RedemptionSwitchBody {
+  @ApiProperty() version!: number;
+  @ApiProperty({ description: 'Buyers can turn points into rewards.' }) on!: boolean;
+}
+
 export class ProgramBody {
   @ApiProperty({ nullable: true, type: ProgramVersionBody }) current!: ProgramVersionBody | null;
   @ApiProperty({ nullable: true, type: ScheduledProgramBody })
   scheduled!: ScheduledProgramBody | null;
   @ApiProperty() lastVersion!: number;
   @ApiProperty({ nullable: true, type: ProgramNameBody }) name!: ProgramNameBody | null;
+  @ApiProperty({ type: RedemptionSwitchBody, description: "The admins' own stop." })
+  redemption!: RedemptionSwitchBody;
   @ApiProperty({ type: [PlanColumnBody] }) plans!: PlanColumnBody[];
   @ApiProperty() currency!: string;
   @ApiProperty() timeZone!: string;
@@ -237,6 +254,11 @@ export const programNameBody = ({ version, name }: ProgramName): ProgramNameBody
   name,
 });
 
+export const redemptionSwitchBody = ({ version, on }: RedemptionSwitch): RedemptionSwitchBody => ({
+  version,
+  on,
+});
+
 export const programBody = (view: ProgramView): ProgramBody => ({
   current: view.current && programVersionBody(view.current),
   scheduled: view.scheduled && {
@@ -245,6 +267,7 @@ export const programBody = (view: ProgramView): ProgramBody => ({
   },
   lastVersion: view.lastVersion,
   name: view.name && programNameBody(view.name),
+  redemption: redemptionSwitchBody(view.redemption),
   plans: view.plans.map(({ id, name, programName, published }) => ({
     id,
     name,

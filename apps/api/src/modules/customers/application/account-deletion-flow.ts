@@ -510,6 +510,12 @@ export async function executeAccountDeletions(
         failed += 1;
         continue;
       }
+      // Before memberships and promotions: from here on points make no reward that they would have to end.
+      const closedPoints = await deps.loyalty.forgetBuyer(context, request.accountId);
+      if (!closedPoints.ok) {
+        failed += 1;
+        continue;
+      }
       const uncounted = await deps.memberships.forgetBuyer(context, request.accountId);
       if (!uncounted.ok) {
         failed += 1;
@@ -517,11 +523,6 @@ export async function executeAccountDeletions(
       }
       const ended = await deps.promotions.forgetBuyer(context, request.accountId);
       if (!ended.ok) {
-        failed += 1;
-        continue;
-      }
-      const closedPoints = await deps.loyalty.forgetBuyer(context, request.accountId);
-      if (!closedPoints.ok) {
         failed += 1;
         continue;
       }

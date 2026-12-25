@@ -589,6 +589,7 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 | Store name (draft), its search key, the approved store name | `seller_files` | Clear: public once approved, and the list searches it (D 8.1) |
 | Slug | `shop_slugs` | Clear, public |
 | Draft slug | `seller_files.draft_slug` | Clear, not public while a draft (Q-M25) |
+| Operating postcode (`operating_postcode`) | `seller_files`, `business_file_revisions` | Clear, **personal**: shipping and the seller map read it without opening an address (ADR-0060 decision 7, ADR-0074 decision 8) |
 | Business name, phone, contact email, operating and registered address, identifier (draft and live) | `seller_files` | Enc, one column per field (S4) |
 | Revision content (everything the reviewer saw) | `business_file_revisions` | Enc, one column |
 | Store profile texts | `store_profile_revisions` | Enc, one column (D 8.1) |
@@ -1028,7 +1029,9 @@ process stops after the `sellers` unit commits: it runs from the purged event (1
 ### 10.4 Erasure of an approved seller (later; CUS-03, D 14.2)
 
 Not in Phase 3. For that design, the columns that destroying the key does **not** make unreadable,
-and which must be deleted or overwritten: `store_name`, `store_name_key`, `public_store_name`, `draft_slug` (clear, personal-adjacent for a sole trader; deleted with the file row), the
+and which must be deleted or overwritten: `store_name`, `store_name_key`, `public_store_name`, `draft_slug` (clear, personal-adjacent for a sole trader; deleted with the file row), `operating_postcode`
+(`seller_files`, `business_file_revisions`; clear and **personal**: for a sole trader who works from home it is where they live;
+ADR-0074 decision 8; overwriting it in a revision needs a new column grant and is the one exception to "never rewritten", after any legal retention), `service_area_code` beside it (both tables), the
 held slug (public trading data, but still about a person for a sole trader), and every
 `identifier_index` (`seller_files`, `business_file_revisions`, `register_checks`,
 `identifier_claims`; S5). Everything else of the seller is ciphertext under the destroyed key.
@@ -1747,7 +1750,8 @@ deferred (FE-20261219-service-area-buyer-address-count): buyer addresses keep no
 
 Sellers follow their postcode, part 1 (ADR-0060 decision 7, phase 4, 2026-12-20): migration
 `20261220030000_sellers_operating_postcode` adds `seller_files.operating_postcode` (TEXT NULL, the
-same CHECK as `business_file_revisions.operating_postcode`) and the index
+same CHECK as `business_file_revisions.operating_postcode`; class: clear, **personal** since ADR-0074 decision 8,
+so never public, never logged and on the erasure list of 10.4) and the index
 `(market_id, operating_postcode)`. The table-level UPDATE grant of slice 1 covers it; no grant
 changes. The address save (`my-file.save-address`) now takes the Market's area-set lock shared as
 the first statement of its write unit, then reads the area of the operating postcode in that unit,

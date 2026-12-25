@@ -34,7 +34,7 @@ export const SEARCH_MAX = 80;
 
 export const VIEWS = ['all', 'buyers', 'sellers', 'given', 'ending-soon', 'paused'] as const;
 export type View = (typeof VIEWS)[number];
-export const SOURCES = ['orders', 'pass', 'admin', 'invite', 'default', 'none'] as const;
+export const SOURCES = ['orders', 'pass', 'points', 'admin', 'invite', 'default', 'none'] as const;
 export type Source = (typeof SOURCES)[number];
 export const SORTS = ['since', 'until', 'spend', 'orders'] as const;
 export type Sort = (typeof SORTS)[number];

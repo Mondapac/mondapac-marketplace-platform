@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-points-shared-card-check",
+  "area": "users",
+  "title": "Find accounts that share a card before points are spent",
+  "desc": "Points are not refused for buyers who pay with the same card from several accounts, because no module can say which accounts share a card. payments would have to keep a keyed hash of Stripe's card fingerprint and answer, for the system only, whether another account of the Market used it; loyalty then adds it to FacadeBuyerChecks.",
+  "src": "marketing PR 6.3",
+  "date": "2026-12-25",
+  "trig": "before loyalty.enabled is turned on in any Market, or accept the risk in writing",
+  "prio": "بالا",
+  "status": "موکول"
+}

@@ -68,6 +68,8 @@ import { UndoMemberMove } from './application/use-cases/undo-member-move.use-cas
 import { ViewMember } from './application/use-cases/view-member.use-case';
 import { MemberGrantProbe } from './application/use-cases/member-grant-probe.use-case';
 import { PlanManageProbe } from './application/use-cases/plan-manage-probe.use-case';
+import { GivePlanMonths } from './application/use-cases/give-plan-months.use-case';
+import { ReadOwnPlanMonths } from './application/use-cases/read-own-plan-months.use-case';
 import { ForgetClubBuyer } from './application/use-cases/forget-club-buyer.use-case';
 import { GrantOverride } from './application/use-cases/grant-override.use-case';
 import { ListOpenOverrides } from './application/use-cases/list-open-overrides.use-case';
@@ -111,6 +113,10 @@ import {
   MEMBERSHIPS_PRIVACY_FACADE,
   type MembershipsPrivacyFacade,
 } from './contracts/memberships-privacy.facade';
+import {
+  MEMBERSHIPS_REWARDS_FACADE,
+  type MembershipsRewardsFacade,
+} from './contracts/memberships-rewards.facade';
 import { MEMBERSHIPS_FACADE } from './contracts/memberships.facade';
 import {
   MEMBERSHIPS_MEMBER_GRANT,
@@ -129,6 +135,7 @@ import { AdminMembersController } from './presentation/members.controller';
 import { AdminPlanBuilderController } from './presentation/plan-builder.controller';
 import { AdminPlanPublishingController } from './presentation/plan-publishing.controller';
 import { MembershipsFacadeImplementation } from './presentation/memberships.facade';
+import { MembershipsRewardsFacadeImplementation } from './presentation/memberships-rewards.facade';
 import { CustomerMembershipsController } from './presentation/own-club.controller';
 
 type UseCaseClass<U> = new (gate: UseCaseGate, deps: MembershipsDependencies) => U;
@@ -304,6 +311,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ReadOwnMemberBenefits,
       ReadMemberBenefits,
       ViewOwnClub,
+      ReadOwnPlanMonths,
       CreatePlan,
       CreateProgram,
       ListPrograms,
@@ -441,6 +449,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     countingUseCaseProvider(CountClubOrder),
     countingUseCaseProvider(ReconcileClubOrders),
     countingUseCaseProvider(ForgetClubBuyer),
+    // Months of a plan taken with points: they need the check of the account too.
+    countingUseCaseProvider(GivePlanMonths),
+    {
+      provide: MEMBERSHIPS_REWARDS_FACADE,
+      inject: [ReadOwnPlanMonths, GivePlanMonths],
+      useFactory: (offered: ReadOwnPlanMonths, give: GivePlanMonths): MembershipsRewardsFacade =>
+        new MembershipsRewardsFacadeImplementation(offered, give),
+    },
     {
       provide: MEMBERSHIPS_PRIVACY_FACADE,
       inject: [ForgetClubBuyer],
@@ -453,6 +469,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   exports: [
     MEMBERSHIPS_FACADE,
     MEMBERSHIPS_PRIVACY_FACADE,
+    MEMBERSHIPS_REWARDS_FACADE,
     COUNTING_PEERS,
     BUYER_DIRECTORY,
     CountClubOrder,

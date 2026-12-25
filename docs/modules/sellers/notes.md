@@ -106,6 +106,23 @@ optional `locale`. The list `GET sellers/stores` does not carry it.
   three keys, Order Fulfilment the view and the status. In an existing store they wait until its owner
   confirms "Update team access".
 
+## Store breaks in bulk (seller map PR 3, 2026-12-25)
+
+- **Read.** `SellersFacade.storeBreaksOf(context, sellerIds)`, up to `MAX_BULK_SELLER_IDS` (5,000) ids in
+  one call: for each id `none`, `break` (`paused` until an instant, or `closed` with its last local date),
+  `unreadable` or `no-approved-seller`. Contract only, no HTTP route. Rule `sellers.seller.view`. For the
+  admin seller map, composed in `dashboard`.
+- **Same answer as the state.** `storeBreakAt` is the `paused` and `closed` of `storeStateAt` (tested hour
+  by hour). A store that is only outside its opening hours is on no break. The pause reason and the
+  store's message are not in the answer.
+- **The Market's switch off** means `none` for every approved store: no order looks at a status then.
+- **Why not `storeSchedulesOf` with a higher limit.** Measured with 5,000 stores (10 special days each,
+  500 on a pause): reading the whole schedules took about 4 s, and `storeStateAt` walks 60 days, about 10 ms
+  a store, about 48 s of blocked CPU. The bulk read takes the open status rows, and the hours only for
+  stores whose planned closed days began in the last 48 hours, as the evening before may still run:
+  about 0.4 s. A closing that has passed keeps its open row but costs no read of hours. No screen of the map shows opening hours. `storeSchedulesOf`
+  keeps its 100 ids.
+
 ## Opening hours on the admin seller page (seller panel upgrade PR 1.7, 2026-12-25)
 
 - **HTTP.** `GET /sellers/admin/:sellerId/store-hours` (`sellers.view-store-hours`, key

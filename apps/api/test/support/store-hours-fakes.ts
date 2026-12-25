@@ -56,6 +56,19 @@ export function inMemoryStoreHours(
               }),
             ),
           ),
+    openStatuses: (_market, sellerIds) =>
+      broken()
+        ? Promise.reject(new Error('down'))
+        : Promise.resolve(
+            new Map(
+              sellerIds.flatMap((id) => {
+                const { shortStatus, closedDays } = rowOf(id);
+                return shortStatus === null && closedDays === null
+                  ? []
+                  : [[id, { shortStatus, closedDays }] as const];
+              }),
+            ),
+          ),
     pausesSince: (_market, _sellerId, from, limit) =>
       Promise.resolve(
         pauses()
