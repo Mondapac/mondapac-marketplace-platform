@@ -8,6 +8,7 @@
  * Only functions are exported: a shared regular expression could be altered by any importer.
  */
 import {
+  CERTIFIED_THINGS,
   EUROPEAN_PHRASES,
   EUROPEAN_STEMS,
   EUROPEAN_WORDS,
@@ -479,11 +480,14 @@ function carriesScriptClaim(text: string): boolean {
 }
 
 export function hasClaimWord(input: string): boolean {
-  let text = input;
-  if (MARKED_LETTER.test(input)) {
-    if (carriesScriptClaim(input)) return true;
-    text = input.replace(LATIN_BESIDE_MARKED, ' ');
-  }
+  if (carriesClaimInAnyReading(input)) return true;
+  if (!MARKED_LETTER.test(input)) return false;
+  return (
+    carriesScriptClaim(input) || carriesClaimInAnyReading(input.replace(LATIN_BESIDE_MARKED, ' '))
+  );
+}
+
+function carriesClaimInAnyReading(text: string): boolean {
   const folded = foldForClaims(text);
   return (
     carriesClaim(folded) ||
@@ -507,6 +511,13 @@ const ORDINARY = new Map(
   ]),
 );
 
+const CERTIFIED_THING = new Map(
+  Object.entries(CERTIFIED_THINGS).map(([language, things]) => [
+    language,
+    new RegExp(things.join('|'), 'iu'),
+  ]),
+);
+
 /**
  * `hasClaimWord` for a text a translator wrote in a known language: the same words, less the
  * ordinary ones of that language that only look like a claim (Malay "Pesanan disahkan", an order
@@ -514,9 +525,11 @@ const ORDINARY = new Map(
  */
 export function hasClaimWordIn(language: string, text: string): boolean {
   const ordinary = ORDINARY.get(language);
-  return hasClaimWord(
-    ordinary === undefined ? text : text.normalize('NFC').replace(ordinary, ' . '),
-  );
+  const plain = text.normalize('NFC');
+  if (ordinary === undefined || CERTIFIED_THING.get(language)?.test(plain) === true) {
+    return hasClaimWord(text);
+  }
+  return hasClaimWord(plain.replace(ordinary, ' . '));
 }
 
 const LATIN = /\p{Script=Latin}/u;

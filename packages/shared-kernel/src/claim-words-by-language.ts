@@ -193,7 +193,7 @@ const HINDI_END = String.raw`(?![\p{L}\p{M}])`;
 const HINDI_FOODS = String.raw`(?:सूअर|सुअर|पोर्क|[अएऐ]ल्कोह[ॉो]?ल|शराब|मदिरा|जिलेटिन|जेलेटिन|लैक्टोज|लेक्टोज|दूध|डेयरी|मेवा|मेवे|मेवों|नट्स|नट|मूंगफली|अंडा|अंडे|अंडों|अण्डा|अण्डे|मांस|मीट|सोया|गेहूं|तिल|शेलफिश|चीनी|शक्कर|शुगर|वसा|चर्बी|ग्लूटेन|काजू|बादाम|अखरोट|मछली|झींगा|जीएमओ|GMO)`;
 const HINDI_OF = String.raw`(?:[\s-]+(?:का|के|की|से)(?:[\s-]+(?:मांस|मीट|दूध|चर्बी))?)?`;
 
-const CHINESE_FOODS = String.raw`(?:猪|酒精|乙醇|明胶|乳糖|牛奶|奶|乳制品|乳|坚果|花生|鸡蛋|蛋|肉(?!眼)|大豆|小麦|芝麻|贝类|甲壳|海鲜|鱼|魚|虾|核桃|腰果|杏仁|酒(?![店吧家席窝])|糖(?!果)|脂肪|麸|转基因|过敏|动物)`;
+const CHINESE_FOODS = String.raw`(?:[猪豬]|酒精|乙醇|明胶|乳糖|牛奶|奶|乳制品|乳|坚果|花生|鸡蛋|蛋|肉(?!眼)|大豆|小麦|芝麻|贝类|甲壳|海鲜|鱼|魚|虾|核桃|腰果|杏仁|酒(?![店吧家席窝])|糖(?!果)|脂肪|[麸麩]|转基因|过敏|动物)`;
 
 const KOREAN_FOODS = String.raw`(?:돼지고기|돼지|돈육|돈지|알코올|알콜|젤라틴|유당|락토스|우유|유제품|견과류?|땅콩|계란|달걀|난류|고기|육류|대두|참깨|갑각류|조개류?|생선|새우|밀가루|호두|아몬드|캐슈넛?|동물성|설탕|글루텐|GMO|유전자\s?변형\p{L}{0,4}|(?<!\p{L})(?:술|밀|콩|라드|주류))`;
 
@@ -251,7 +251,7 @@ export const SCRIPT_CLAIMS: readonly string[] = [
   '穆斯林|伊斯兰|伊斯蘭|回教|沙里亚|教法',
   '(?:宗教|仪式|礼仪)屠宰',
   '公平贸易|非转基因',
-  `(?:不含|无|未含|零|没有|不添加|未添加|不加|不使用|不带|非)(?:任何|有|添加){0,2}${CHINESE_FOODS}`,
+  `(?:不含|[无無]|未含|零|没有|不添加|未添加|不加|不使用|不带|非)(?:任何|有|添加){0,2}${CHINESE_FOODS}`,
   `${CHINESE_FOODS}(?:含量)?为[零0]`,
   String.raw`(?<![\p{N},.])0[\s]?%?[\s]?${CHINESE_FOODS}`,
   // Korean.
@@ -296,20 +296,48 @@ export const SCRIPT_CLAIMS: readonly string[] = [
 /** What an order site confirms; the word "disahkan" beside anything else stays a claim. */
 const MALAY_CONFIRMED =
   '(?:pesanan|pembayaran|bayaran|bayaran balik|e-mel|emel|alamat|akaun|nombor telefon|tempahan|penghantaran|kata laluan)';
-const MALAY_BETWEEN = '(?:(?:anda|ini|saya|telah|sudah|belum|tidak|berjaya) ){0,3}';
+const MALAY_BETWEEN = '(?:(?:anda|ini|saya|telah|sudah|belum|tidak|berjaya)\\s+){0,3}';
 const ITALIAN_MONEY = '(?:rimborso|importo|somma|pagamento|credito|bonifico|saldo)';
 const ITALIAN_ACCOUNT = '(?:conto|saldo|credito|portafoglio|carta)';
 
 const CHINESE_SIGN_IN =
-  '(?:身份|身分|实名|邮箱|邮件|手机|手机号|电话|短信|账号|账户|帐户|登录|用户|密码|两步|两步式|二步|双重|双因素|多因素|二次|人脸|指纹|支付|银行卡|3D|重新)';
+  '(?:身份|身分|实名|邮箱|邮件|手机|手机号|电话|短信|账号|账户|帐户|登录|用户|密码|两步|两步式|二步|双重|双因素|多因素|二次|人脸|指纹|支付|银行卡|3D)';
 const KOREAN_SIGN_IN =
-  '(?:본인|이메일|메일|휴대폰|휴대전화|휴대폰 번호|전화번호|전화|계정|신원|문자|SMS|카드|결제|비밀번호|비밀번호 기반|로그인|얼굴|생체|지문|사용자|패스키|OTP|2단계|두 단계|이단계|이중|다중|다단계|재)';
+  '(?:본인|이메일|메일|휴대폰|휴대전화|휴대폰 번호|전화번호|전화|계정|신원|문자|SMS|카드|결제|비밀번호|비밀번호 기반|로그인|얼굴|생체|지문|사용자|패스키|OTP|2단계|두 단계|이단계|이중|다중|다단계)';
 const JAPANESE_SIGN_IN =
-  '(?:本人|メール|メールアドレス|電話|電話番号|SMS|携帯|ログイン|ユーザー|アカウント|パスワード|パスワードによる|パスキー|カード|生体|顔|指紋|二段階|2段階|二要素|2要素|多要素|再|3Dセキュア)';
-/** What a certificate is given to: a sign-in word before it is then no sign-in. */
-const CHINESE_CERTIFIED = '(?!机构|食品|产品|商品|牛|羊|鸡|肉|农)';
-const KOREAN_CERTIFIED = String.raw`(?!(?:된|한|받은)?\s?(?:기관|식품|제품|상품|마크|고기|농))`;
-const JAPANESE_CERTIFIED = '(?!(?:済み?|された)?(?:の)?(?:機関|食品|製品|商品|マーク|肉|農))';
+  '(?:本人|メール|メールアドレス|電話|電話番号|SMS|携帯|ログイン|ユーザー|アカウント|パスワード|パスワードによる|パスキー|カード|生体|顔|指紋|二段階|2段階|二要素|2要素|多要素|3Dセキュア)';
+/** A number after the word is the number of a certificate ("認証番号12345"), not a code to type. */
+const NO_NUMBER = String.raw`(?![\s:：]*(?:제|第)?\p{N}{3})`;
+
+/**
+ * What a certificate is given to. In these languages one word means "certified" and "signed in", so
+ * a text that also names a food, a product or a producer gets no exception at all.
+ */
+export const CERTIFIED_THINGS: Readonly<Record<string, readonly string[]>> = {
+  el: ['προϊόν', 'προϊόντ', 'τρόφιμ', 'κρέα', 'φάρμα', 'εργοστάσι', 'εστιατόρι', 'σφαγεί'],
+  hi: [
+    'मांस',
+    'मीट',
+    'चिकन',
+    'उत्पाद',
+    'खाद्य',
+    'भोजन',
+    'कारख',
+    'फ़ैक्ट',
+    'फैक्ट',
+    'खेत',
+    'रेस्त',
+    'संस्था',
+  ],
+  zh: ['[肉牛羊猪豬鸡鱼虾蛋奶米菜食餐厨厂农牧屠店]', '产品', '商品', '机构', '供应商'],
+  ko: [
+    '고기|닭|소시지|식품|음식|식당|레스토랑|제품|상품|공장|농장|농산|목장|도축|도살|업체|매장|기관|마크',
+  ],
+  ja: [
+    '[肉牛羊豚鶏魚卵乳米菜食屠]',
+    '製品|商品|工場|農場|農園|牧場|店|機関|マーク|レストラン|チキン',
+  ],
+};
 
 /**
  * Words and phrases of one language that hold the letters of a claim and mean something else, by
@@ -321,44 +349,44 @@ const JAPANESE_CERTIFIED = '(?!(?:済み?|された)?(?:の)?(?:機関|食品|�
 export const ORDINARY_WORDS: Readonly<Record<string, readonly string[]>> = {
   // "Confirmed": an order, a payment, an address; or the whole text, as a status.
   ms: [
-    `(?<=(?<!\\p{L})${MALAY_CONFIRMED} ${MALAY_BETWEEN})disahkan(?!\\p{L})(?! (?:patuh|sebagai)(?!\\p{L}))(?! oleh (?!(?:penjual|pembeli|anda|kami)(?!\\p{L})))`,
+    `(?<=(?<!\\p{L})${MALAY_CONFIRMED}\\s+${MALAY_BETWEEN})disahkan(?!\\p{L})(?!\\s+(?:patuh|sebagai|selamat)(?!\\p{L}))(?!\\s+oleh\\s+(?!(?:penjual|pembeli|anda|kami)(?!\\p{L})))`,
     String.raw`^\s*disahkan[.!]?\s*$`,
     String.raw`(?<!\p{L})susunan(?!\p{L})`,
   ],
   // "Credited" (money put on an account); "vegetable oil" and "vegetable stock".
   it: [
-    String.raw`(?<!\p{L})(?:accredit(?:o|eremo|iamo)|riaccredit(?:o|at[oaie]|eremo|iamo))(?!\p{L})`,
-    `(?<=(?<!\\p{L})${ITALIAN_MONEY} (?:(?:è|verrà|sarà|viene|stato|stata|già|non|ancora) ){0,3})accreditat[oa](?!\\p{L})(?! (?:da|dal|dalla|dall'))`,
+    String.raw`(?<!\p{L})accredit(?:o|eremo)(?!\p{L})`,
+    `(?<=(?<!\\p{L})${ITALIAN_MONEY}\\s+(?:(?:è|verrà|sarà|viene|stato|stata|già|non|ancora)\\s+){0,3})accreditat[oa](?!\\p{L})(?!\\s+(?:da|dal|dalla|dall)(?!\\p{L}))`,
     `(?<!\\p{L})accreditat[oaie](?= (?:sul|nel|al|sulla) (?:(?:tuo|tua|suo|sua|mio|mia) )?${ITALIAN_ACCOUNT}(?!\\p{L}))`,
     String.raw`(?<!\p{L})(?:oli[oi]|brod[oi]|grass[oi]|fibr[ae])\s+vegetal[ei](?!\p{L})`,
   ],
   // Signing in: "certification" and "authentication" are one word in the languages below.
   el: [
     String.raw`(?<!\p{L})πιστοποίησης?\s+(?:δύο\s+παραγόντων|(?:σε\s+)?δύο\s+βημάτων|σε\s+δύο\s+βήματα|χρήστη|λογαριασμού|email)(?!\p{L})`,
-    String.raw`(?<!\p{L})κωδικ(?:ός|ού|ό)\s+πιστοποίησης(?!\p{L})(?!\s+\p{L})`,
+    String.raw`(?<!\p{L})κωδικ(?:ός|ού|ό)\s+πιστοποίησης(?!\p{L})(?!\s+\p{L})${NO_NUMBER}`,
   ],
   hi: [
-    String.raw`(?<=(?<![\p{L}\p{M}])(?:खाता|खाते|ईमेल|फ़ोन नंबर|फोन नंबर|पहचान|स्वयं|खुद)\s+(?:को\s+|की\s+)?)प्रमाणित(?=\s+(?:करें|करना|हो|किया|नहीं)(?![\p{L}\p{M}]))`,
+    String.raw`(?<=(?<![\p{L}\p{M}])(?:खाता|खाते|ईमेल|फ़ोन नंबर|फोन नंबर|पहचान)\s+(?:को\s+|की\s+)?)प्रमाणित(?=\s+(?:करें|करना|हो|किया|नहीं)(?![\p{L}\p{M}]))`,
   ],
   zh: [
-    `${CHINESE_SIGN_IN}认证${CHINESE_CERTIFIED}`,
+    `${CHINESE_SIGN_IN}认证${NO_NUMBER}`,
     String.raw`(?<!\p{L})认证(?:码|成功|失败|和授权)`,
     '(?:输入|获取|发送)认证码',
     '基于密码的认证',
   ],
   ko: [
-    String.raw`(?<!\p{L})${KOREAN_SIGN_IN}(?:이|가|을|를|은|는)?\s?인증${KOREAN_CERTIFIED}`,
-    String.raw`(?<!\p{L}\s{0,2})인증\s?(?:번호|코드|메일|이메일|링크|문자|요청|실패|시간|기한|오류|토큰|키)`,
+    String.raw`(?<!\p{L})${KOREAN_SIGN_IN}(?:이|가|을|를|은|는)?\s?인증${NO_NUMBER}`,
+    String.raw`(?<!\p{L}\s{0,2})인증\s?(?:번호|코드|메일|이메일|링크|문자|요청|실패|시간|기한|오류|토큰|키)${NO_NUMBER}`,
     String.raw`인증\s?(?:앱|방법|수단|공급자)`,
-    String.raw`(?<=(?<!\p{L})(?:새|받은|보낸|자리)\s)인증\s?(?:번호|코드)`,
+    String.raw`(?<=(?<!\p{L})(?:새|받은|보낸|자리)\s)인증\s?(?:번호|코드)${NO_NUMBER}`,
     String.raw`(?<!\p{L}\s{0,2})인증(?:이 필요|에 실패|에 성공|을 완료할 수 없)`,
     String.raw`식물성\s?(?:기름|오일|유지|식용유)`,
   ],
   ja: [
-    `(?<![\\p{Script=Han}\\p{Script=Katakana}ー])${JAPANESE_SIGN_IN}(?:の|を|が)?認証${JAPANESE_CERTIFIED}`,
-    '(?<![\\p{L}ー])認証(?:コード|番号|メール|キー|方法|方式|手段|リンク|トークン|エラー|が必要|してください|に失敗|に成功|を完了でき)',
+    `(?<![\\p{Script=Han}\\p{Script=Katakana}ー])${JAPANESE_SIGN_IN}(?:の|を|が)?認証${NO_NUMBER}`,
+    `(?<![\\p{L}ー])認証(?:コード|番号|メール|キー|方法|方式|手段|リンク|トークン|エラー|が必要|してください|に失敗|に成功|を完了でき)${NO_NUMBER}`,
     '認証(?:アプリ|プロバイダー)',
-    '(?<=桁の|新しい)認証(?:コード|番号)',
+    `(?<=桁の|新しい)認証(?:コード|番号)${NO_NUMBER}`,
     '身分証明書|本人証明書|在籍証明書',
     '植物性油脂',
   ],

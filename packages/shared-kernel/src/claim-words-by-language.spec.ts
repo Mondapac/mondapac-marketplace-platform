@@ -10,6 +10,14 @@ const LANGUAGES: Readonly<
 > = {
   zh: {
     claims: [
+      '双重认证的牛肉',
+      '双重认证餐厅',
+      '双重认证屠宰场',
+      '工厂已重新认证',
+      '认证成功的牛肉',
+      '認證和授權',
+      '無酒精',
+      '不含豬肉',
       '有机的蔬菜',
       '我们的蔬菜是有机的',
       '有机化肥',
@@ -65,7 +73,6 @@ const LANGUAGES: Readonly<
     ],
     ordinary: [
       '认证成功',
-      '重新认证',
       '无糖果',
       '公司有机密',
       '有机制保障',
@@ -93,6 +100,8 @@ const LANGUAGES: Readonly<
   },
   hi: {
     claims: [
+      'हमने खुद प्रमाणित किया है',
+      'स्वयं प्रमाणित किया हुआ मांस',
       'कोशेर',
       'अल्कोहॉल मुक्त',
       'ऐलर्जी',
@@ -220,6 +229,7 @@ const LANGUAGES: Readonly<
   },
   it: {
     claims: [
+      'Accreditiamo i macelli',
       'Zero alcol',
       'Senza ingredienti di origine animale',
       'Non contiene né latte né uova',
@@ -333,6 +343,8 @@ const LANGUAGES: Readonly<
   },
   ms: {
     claims: [
+      'Pesanan disahkan  oleh SIRIM',
+      'Penghantaran disahkan selamat',
       'Tidak mengandungi sebarang babi',
       'Patuh syarak',
       'Tanpa bahan haiwan',
@@ -452,6 +464,7 @@ const LANGUAGES: Readonly<
   },
   el: {
     claims: [
+      'Κωδικός πιστοποίησης: 12345',
       'Χωρίς αβγά',
       'Χωρίς ζωικά προϊόντα',
       'Άνευ αλκοόλ',
@@ -511,6 +524,12 @@ const LANGUAGES: Readonly<
   },
   ko: {
     claims: [
+      '이중 인증 소고기',
+      '이중 인증 식당',
+      '도축장 재인증',
+      '제품 인증 방법',
+      '농장 (인증번호 제123호)',
+      '인증번호 12345',
       '동물성 원료 없음',
       '돼지고기 안 들어감',
       '돼지고기를 쓰지 않습니다',
@@ -570,6 +589,7 @@ const LANGUAGES: Readonly<
       '이메일 인증',
       '이메일이 인증되었습니다',
       '인증번호를 입력하세요',
+      '인증번호 6자리를 입력하세요',
       '2단계 인증',
       '본인 인증',
       '장바구니가 비어 있습니다',
@@ -587,6 +607,10 @@ const LANGUAGES: Readonly<
   },
   ja: {
     claims: [
+      '工場の再認証済み',
+      '再認証牧場',
+      '牛肉（認証番号12345）',
+      '認証番号：12345',
       '豚肉は使用しておりません',
       '豚肉を使用しておりません',
       '豚由来成分不使用',
@@ -698,6 +722,14 @@ describe('the ordinary words of a language', () => {
 
   it('answers the same twice for one text', () => {
     expect([1, 2].map(() => hasClaimWordIn('ms', 'Pesanan disahkan'))).toEqual([false, false]);
+  });
+});
+
+describe('a Latin word beside or around another script', () => {
+  it('is read both as written and as separate words', () => {
+    expect(hasClaimWord('是halal食品')).toBe(true);
+    // As the guards read it before the ten languages came.
+    expect(hasClaimWord('Schweinefle中ischfreie Wurst')).toBe(true);
   });
 });
 
