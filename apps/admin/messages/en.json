@@ -33371,7 +33371,7 @@
     },
     "summary": {
       "done": "Site {percent}% done",
-      "left": "{count, plural, one {# unique text left} other {# unique texts left}}",
+      "left": "{count, plural, one {# unique text left everywhere} other {# unique texts left everywhere}}",
       "waiting": "{count, plural, one {# needs second approval} other {# need second approval}}"
     },
     "status": {

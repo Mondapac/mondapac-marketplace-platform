@@ -34,8 +34,39 @@ describe.each(PANELS)('the sensitive texts of the %s panel', (panel) => {
   });
 });
 
+describe('the English of the panels', () => {
+  // The key of a dialog does not always say what it does; its question does.
+  const QUESTIONS = [
+    /^(?:Delete|Remove|Erase)\b.*\?$/u,
+    /\bpayout(?: hold)?s?\b.*\?$/iu,
+    /\b(?:delete|remove)[sd]?\b.*\bpermanently\b|\bpermanently (?:delete|remove)/iu,
+  ];
+  // Questions that decide nothing: titles of the help and headings that only ask.
+  const DECIDES_NOTHING = /-panel\.help\./u;
+
+  it('has no question about deleting or about payouts outside the list', () => {
+    const missed = MANIFEST.keys.filter(
+      (entry) =>
+        panelOfKey(entry.key) !== null &&
+        !DECIDES_NOTHING.test(entry.key) &&
+        QUESTIONS.some((question) => question.test(entry.english)) &&
+        !isSensitivePanelKey(entry.key),
+    );
+    expect(missed.map((entry) => `${entry.key}: ${entry.english}`)).toEqual([]);
+  });
+});
+
 describe('isSensitivePanelKey', () => {
   it.each([
+    ['admin-panel.account-deletion.buyer.dialog.title', true],
+    ['admin-panel.ship-to-retention.confirm.yes', true],
+    ['admin-panel.catalog.productForm.discard.title', true],
+    ['admin-panel.payouts.seller.holds.list.dialog.release.title', true],
+    ['admin-panel.payouts.list.hold.place.title', true],
+    ['admin-panel.certificates.review.scope.title', true],
+    ['seller-panel.certification.review.title', true],
+    ['seller-panel.certification.withdraw.title', true],
+    ['seller-panel.catalog.edit.food-verify.confirm', true],
     ['seller-panel.certification.form.declaration.text', true],
     ['seller-panel.payouts.held.title', true],
     ['admin-panel.certificates.review.decision.approve', true],

@@ -421,15 +421,22 @@ Speed mode (CLAUDE.md): no G1/G2 or design document. The owner approved the lang
 - **Which panel texts need a second person** is a list, not the claim-word rule:
   `domain/panel-sensitive.ts`, with key prefixes for seller declarations, certificate decisions and
   money, and one rule for every text about deleting or removing, so new dialogs are covered by
-  themselves. About one text in thirteen. The owner of the project decides what is on it: adding is free, taking away
+  themselves; the few places whose key does not say that they delete are listed too. The spec also reads
+  the English for questions about deleting and payouts. About one text in twelve. The owner of the project decides what is on it: adding is free, taking away
   needs the owner's word. A renamed section fails `panel-sensitive.spec.ts` until its prefix follows.
 - **A new claim word in a panel is a warning**, not a refusal (`hasNewClaim`, `newClaim` in the list and
   in the answer of a save): the status column says so and the bulk Approve leaves the row out. If the
   claim check cannot run, the save is refused as before. The site, mails and pages keep the refusal.
+  The list has no filter for such rows yet, and one that needs no second person is Done at once
+  (FE-20261225-translations-new-claim-filter).
 - A saved panel text also moves the language's catalogue version, so the site reads an unchanged
   catalogue once more. 1.2 makes the version one per surface.
-- **Deploy**: migration `20261225191000`, then API and worker, then the sync job at the worker's start adds the
+- **Deploy**: migration `20261225178068`, then API and worker, then the sync job at the worker's start adds the
   keys (about 15 s per Market). Translate no panel text before the last old node is gone: a node of before 0.3
   leaves only pages out of the public catalogue.
-- **Rollback**: the release before runs on these rows and leaves them as they are. `down.sql` fails while a panel
-  key exists, because no key is ever deleted.
+- **Rollback**: go back by running the older image; the rows stay as they are. Until the newer release is
+  back, translate no panel text: the older code has no list of sensitive panel texts, so it would store one as
+  checked after one person's save, and it stays so. It also counts panel texts in the "% done" and puts them in
+  the translator file. A revert commit is not the same: it is a newer release without panel keys, so its sync
+  marks them obsolete, and their translations have to be checked again when they return. `down.sql` fails while
+  a panel key exists, because no key is ever deleted.

@@ -180,7 +180,9 @@ describe('Translations list', () => {
     expect(screen.getAllByText('Many areas').length).toBeGreaterThan(0);
     expect(screen.getAllByText('To translate').length).toBeGreaterThan(0);
     await waitFor(() =>
-      expect(screen.getByText(/Draft · Site 87% done · 171 unique texts left/)).toBeTruthy(),
+      expect(
+        screen.getByText(/Draft · Site 87% done · 171 unique texts left everywhere/),
+      ).toBeTruthy(),
     );
     const paths = call.mock.calls.map((args) => String(args[1]));
     expect(
