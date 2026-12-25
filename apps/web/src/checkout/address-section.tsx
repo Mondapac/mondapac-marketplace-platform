@@ -20,7 +20,7 @@ import type {
 import { AREA_CHECK_MIN, useAreaCheck, type AreaCheck } from '../delivery/area-check.ts';
 import { AddressCard, AddressDialog } from './address-picker.tsx';
 import { isPostcodeQuery, placeLine, suggestPlaces } from './address-search.ts';
-import { ltr } from '../i18n/bidi.ts';
+import { isolate, ltr } from '../i18n/bidi.ts';
 
 // The checkout's Delivery address section: one row per saved address, or a new address found
 // with one search field (postcode or street; a suburb pick narrows to its streets) and confirmed
@@ -215,7 +215,7 @@ export function AddressSection({
               {recipientName(a)}
               {a.isDefault ? <span className="badge">{t('default')}</span> : null}
             </b>
-            <span>{savedLine(a)}</span>
+            <span>{isolate(savedLine(a), locale)}</span>
             <span>{ltr(a.phone, locale)}</span>
           </label>
         ))}

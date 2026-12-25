@@ -16,7 +16,7 @@ import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { useStore } from '../shell/store-context.tsx';
 import { CheckoutProgress } from './progress.tsx';
-import { ltr } from '../i18n/bidi.ts';
+import { isolate, ltr } from '../i18n/bidi.ts';
 
 /** A page heading that takes the focus when the page opens (after the redirect back). */
 function PageTitle({
@@ -334,7 +334,7 @@ function PlacedConfirmation({
         {order.view.groups.every((g) => g.delivery?.method === 'pickup') ? null : (
           <div className="dord">
             <h2>{t('delivering-to')}</h2>
-            <span>{order.address}</span>
+            <span>{isolate(order.address, locale)}</span>
           </div>
         )}
         <div className="dact">

@@ -30,6 +30,12 @@ export const CANCEL_REASONS = [
   'provider-failed',
   'discount-changed',
   'admin-cancelled',
+  'customer-cancelled',
+  'seller-rejected',
+  'acceptance-expired',
+  'not-ready-in-time',
+  'not-collected',
+  'cancelled-in-parts',
 ] as const;
 
 export interface Money {

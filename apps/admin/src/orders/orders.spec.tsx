@@ -388,6 +388,31 @@ describe('order detail layout', () => {
     expect(screen.queryByRole('list', { name: 'Order progress' })).toBeNull();
   });
 
+  it.each([
+    ['customer-cancelled', 'The customer cancelled it'],
+    ['seller-rejected', 'The seller couldn’t fill it'],
+    ['acceptance-expired', 'The seller didn’t answer in time'],
+    ['not-ready-in-time', 'It wasn’t ready in time'],
+    ['not-collected', 'It wasn’t collected in time'],
+    ['cancelled-in-parts', 'Its parts were cancelled for different reasons'],
+  ])('says why a paid order was cancelled: %s', (cancelReason, words) => {
+    const at = '2026-10-13T03:00:00.000Z';
+    render(
+      wrap(
+        <OrderDetail
+          {...DETAIL_PROPS}
+          canViewCustomer={false}
+          order={order({
+            cancelReason,
+            cancelledAt: at,
+            sellerOrders: [part({ cancelledAt: at })],
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByText(`This order was cancelled: ${words}.`)).toBeTruthy();
+  });
+
   it('shows no steps before payment or after a cancel', () => {
     render(
       wrap(

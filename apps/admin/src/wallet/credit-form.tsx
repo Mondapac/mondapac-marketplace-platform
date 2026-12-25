@@ -17,7 +17,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { shortId } from '../shared/short-id.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { failedFields, isDefiniteRefusal, walletProblemOf } from './errors.ts';
@@ -69,6 +69,7 @@ export function CreditForm({
   const t = useTranslations('wallet');
   const tr = useTranslations('route');
   const locale = useLocale();
+  const instant = useInstant();
   const guarded = useGuardedCall();
   const [summary, setSummary] = useState<CustomerWallet | null>(null);
   // The whole Market has the wallet off: the summary route answers wallet.disabled.
@@ -276,7 +277,7 @@ export function CreditForm({
       label: t('result.reference'),
       value: <span title={credit.id}>{shortId(credit.id)}</span>,
     },
-    { label: t('result.time'), value: formatInstant(credit.requestedAt, locale) },
+    { label: t('result.time'), value: instant(credit.requestedAt) },
   ];
 
   return (
@@ -351,7 +352,7 @@ export function CreditForm({
                 {outcome.expiresAt === null ? null : (
                   <p>
                     {t('result.pending.expires', {
-                      when: formatInstant(outcome.expiresAt, locale),
+                      when: instant(outcome.expiresAt),
                     })}
                   </p>
                 )}

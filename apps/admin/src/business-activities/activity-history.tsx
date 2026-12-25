@@ -13,7 +13,7 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import { formatInstant } from '../shared/format.ts';
+import { useInstant } from '../shared/panel-zone.tsx';
 import { shortId } from '../shared/short-id.ts';
 import { languageName } from './activity-form.ts';
 import {
@@ -47,6 +47,7 @@ export function ActivityHistory({
 }) {
   const t = useTranslations('business-activities.page.history');
   const locale = useLocale();
+  const instant = useInstant();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [items, setItems] = useState<readonly ActivityRevision[]>([]);
   const [next, setNext] = useState<number | null>(null);
@@ -163,7 +164,7 @@ export function ActivityHistory({
           title: t('revision', { number: item.no }),
           summary:
             item.reason === null ? summary : `${summary} · ${t('reason', { reason: item.reason })}`,
-          meta: `${authorOf(item)} · ${formatInstant(item.at, locale)}`,
+          meta: `${authorOf(item)} · ${instant(item.at)}`,
           bulk: false,
           created: item.action === 'created' || item.action === 'baseline',
           counts,

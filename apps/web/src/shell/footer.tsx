@@ -187,7 +187,14 @@ export function Footer({
                     {entry.label}
                   </a>
                 ) : (
-                  <Link href={entry.href}>{entry.label}</Link>
+                  // Not prefetched: the seller sign-in leads to another site, which the page's
+                  // security policy does not let a prefetch reach.
+                  <Link
+                    href={entry.href}
+                    prefetch={entry.href.startsWith('/sell/') ? false : undefined}
+                  >
+                    {entry.label}
+                  </Link>
                 )}
               </li>
             ))}

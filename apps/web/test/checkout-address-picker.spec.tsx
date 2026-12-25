@@ -56,10 +56,10 @@ function SignIn({ addresses }: { readonly addresses: SavedAddress[] }) {
   return null;
 }
 
-function renderCheckout(addresses: SavedAddress[]) {
+function renderCheckout(addresses: SavedAddress[], locale = 'en') {
   const source = { ...SAMPLE_CHECKOUT, customer: { ...SAMPLE_CHECKOUT.customer, addresses } };
   return render(
-    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+    <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
       <StoreProvider
         cartSource={SAMPLE_CART_SOURCE}
         initialCart={{
@@ -96,6 +96,13 @@ describe('checkout address picker', () => {
       within(section).getByText('You have 3 saved addresses. Changing it prices delivery again.'),
     ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps an English address in order on a right-to-left page', () => {
+    renderCheckout(book(2), 'fa');
+    const section = document.getElementById('checkout-address')!;
+    const line = within(section).getByText(/2 Example Street/);
+    expect(line.textContent).toBe('\u20682 Example Street, Chermside QLD 4032\u2069');
   });
 
   it('changes the address in a dialog, returns the focus and closes on Escape', () => {

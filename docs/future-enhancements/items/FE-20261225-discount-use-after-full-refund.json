@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-discount-use-after-full-refund",
+  "area": "orders",
+  "title": "Decide whether a fully cancelled order gives its discount use and budget back",
+  "desc": "When a paid order is cancelled and refunded in full, its discount redemption stays CONFIRMED: the use counts for the customer's and the total limit, and its cost stays in the budget. The release reason ORDER_REFUNDED exists and nothing uses it. A buyer whose store rejects the order has then lost a one-time code.",
+  "src": "Second browser try on the real API, 25 Dec 2026",
+  "date": "2026-12-25",
+  "trig": "Before one-time codes are given to real customers",
+  "prio": "متوسط",
+  "status": "موکول"
+}
