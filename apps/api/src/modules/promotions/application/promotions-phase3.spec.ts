@@ -371,7 +371,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(entry.after).toMatchObject({ type: 'referral', funding: 'platform' });
       expect(
         JSON.stringify(entry, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v)),
-      ).not.toMatch(/accountId|segment/);
+      ).not.toMatch(/accountId|groupId|segmentGroup/i);
     });
   });
 
@@ -562,6 +562,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
           segment: { kind: 'MANUAL_GROUP', groupId: GROUP },
           reward: { kind: 'PERCENT', bps: 500 },
         });
+
+      it('says in the audit row that it is for a group, never which one (PR 2.4)', async () => {
+        await adminCreate(manual());
+        const { after } = audit.entries.at(-1)!;
+        expect(after).toMatchObject({ type: 'customer-group', segmentKind: 'manual-group' });
+        expect(Object.values(after!)).not.toContain(GROUP);
+      });
 
       it('applies to a customer in the group, and asks once per group', async () => {
         await adminCreate(manual());
