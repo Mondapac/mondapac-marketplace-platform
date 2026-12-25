@@ -50,6 +50,7 @@ export function StoreProfile({
   activities = 'hidden',
   locale = 'en',
   requestChange = false,
+  beforeApproval = false,
 }: {
   readonly initial: StoreProfileView;
   readonly csrfToken: string;
@@ -66,6 +67,8 @@ export function StoreProfile({
   readonly locale?: string;
   /** Opens "Request a change…" at once (reached from a "no activity" message). */
   readonly requestChange?: boolean;
+  /** The seller waits for its approval: the text and the logo only, and no buyer sees them. */
+  readonly beforeApproval?: boolean;
 }) {
   const t = useTranslations();
   const chrome = useSettingsChrome();
@@ -110,6 +113,11 @@ export function StoreProfile({
   );
 
   const banners = [
+    beforeApproval ? (
+      <Banner key="before-approval" tone="info">
+        {t('settings.before-approval')}
+      </Banner>
+    ) : null,
     canEdit ? null : (
       <SettingsViewOnlyBanner key="view-only" title={t('settings.view-only.title')}>
         {t('store-profile.view-only')}
@@ -123,7 +131,7 @@ export function StoreProfile({
   return (
     <SettingsPage
       title={t('store-profile.title')}
-      lastChanged={changeHistory.line}
+      lastChanged={beforeApproval ? undefined : changeHistory.line}
       overlay={changeHistory.drawer}
       banner={
         banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
@@ -146,7 +154,7 @@ export function StoreProfile({
       }
     >
       {profile.about(canEdit)}
-      {profile.pictures(canEdit)}
+      {profile.pictures(canEdit, beforeApproval ? ['logo'] : undefined)}
       {minimum.section(canEdit)}
       {handled.section(canEdit)}
       {activities === 'hidden' ? null : activities === 'unavailable' ? (

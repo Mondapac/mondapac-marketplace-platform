@@ -410,6 +410,16 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   changed" and "email changed" mails on 25 Dec 2026. The sentence is written only where credit can be
   spent.
 
+## Two-step sign-in before the seller's approval (ADR-0071 decision 2; seller sign-up PR 3.1a, 2026-12-25)
+
+- `identity.start-seller-second-factor-enrolment` is open to the Seller Owner while the seller is `pending`,
+  whether or not the application was sent. identity reads its own committed state and never asks sellers, so
+  this does not depend on `SELLER_DRAFTING_BEFORE_APPROVAL`. A rejected seller gets `access.seller-not-approved`.
+- The state is read again in the closing unit under the seller access row's lock, taken after the credential
+  lock, the order of a sign-in. A rejection takes that row before it voids the account's challenges, so no
+  enrolment challenge survives it, and the anonymous confirm step needs no check of the state.
+- Turning two-step off and new recovery codes stay closed until the approval. The Security page says so.
+
 ## Facebook sign-in for buyers (25 Dec 2026)
 
 - Built and switched off (Settings › Buyer accounts › Buyer sign-in). It works only with the admin switch,

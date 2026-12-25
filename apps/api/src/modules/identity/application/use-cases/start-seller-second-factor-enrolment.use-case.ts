@@ -1,7 +1,20 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, IdGenerator, Result, Temporal } from '@mondapac/shared-kernel';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type {
+  CallContext,
+  Clock,
+  Id,
+  IdGenerator,
+  MarketContext,
+  Result,
+  Temporal,
+} from '@mondapac/shared-kernel';
+import {
+  UseCase,
+  type AccessDeclaration,
+  type AccessDenied,
+  type UseCaseGate,
+} from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type { Account } from '../../domain/account';
 import { encodeBase32, otpauthUri } from '../../domain/otpauth';
@@ -19,11 +32,14 @@ import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { PasswordHasher, PasswordHasherBusy } from '../ports/password-hasher';
 import type { OpaqueTokens } from '../ports/second-factor-tokens';
 import type { SecondFactorSecrets } from '../ports/second-factor-secrets';
+import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { SecondFactorRepository } from '../ports/second-factor.repository';
+import type { SellerAccessRepository } from '../ports/seller-access.repository';
 import type { ThrottleKeys } from '../ports/session-secrets';
 import type { SignInChallengeRepository } from '../ports/sign-in-challenge.repository';
 import type { SignInRecord, SignInRecordRepository } from '../ports/sign-in-record.repository';
 import type { ThrottleCounter, ThrottleRepository } from '../ports/throttle.repository';
+import { isSellerOwner } from '../sellers/seller-owner';
 import type { SignInClient } from '../sign-in/sign-in-flow';
 import type { FieldProblem } from './register-customer.use-case';
 import type { SecurityEvents } from '../../../../platform/security-events/security-events';
@@ -57,11 +73,14 @@ export type StartSellerSecondFactorEnrolmentFailure =
   | PasswordHasherBusy
   | { readonly code: 'session.invalid' }
   | { readonly code: 'access.denied' }
+  | Extract<AccessDenied, { readonly code: 'access.seller-not-approved' }>
   | { readonly code: 'access.unavailable' };
 
 export interface StartSellerSecondFactorEnrolmentDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly accounts: AccountRepository;
+  readonly sellerAccess: SellerAccessRepository;
+  readonly grants: RoleGrantReader;
   readonly factors: SecondFactorRepository;
   readonly challenges: SignInChallengeRepository;
   readonly throttles: ThrottleRepository;
@@ -81,7 +100,14 @@ type Reserved = { readonly reservation: ThrottleReservation; readonly rule: Thro
 type Closed =
   | { readonly kind: 'started'; readonly expiresAt: Temporal.Instant }
   | { readonly kind: 'refused'; readonly code: 'password.current-incorrect' | 'session.invalid' }
+  | { readonly kind: 'not-open'; readonly refusal: NotOpen }
   | { readonly kind: 'active' };
+
+/** Why the seller's state keeps this enrolment closed. */
+type NotOpen = Extract<
+  StartSellerSecondFactorEnrolmentFailure,
+  { readonly code: 'access.denied' | 'access.seller-not-approved' }
+>;
 
 const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
 
@@ -89,18 +115,26 @@ const UNAVAILABLE = Object.freeze({ code: 'access.unavailable' as const });
  * Starts the enrolment of a second factor for the signed-in seller-side account (identity design
  * 3.6 `none` → `pending`, HF6, 7.1; owner decision 2026-10-08: optional for a seller at launch,
  * compulsory before payouts; the admin's {@link StartSecondFactorEnrolment} from a mailed link is
- * the model). Rule `own-resources`, approved sellers only: the account is the actor's, nothing in
- * the input names one. A session alone never starts an enrolment (HF6): the account's password
- * is needed in the same request, so a hijacked session cannot bind a device the owner does not
- * hold.
+ * the model). Rule `own-resources`: the account is the actor's, nothing in the input names one.
+ * Open to every member of an approved seller and, while the seller waits for its approval, to the
+ * Seller Owner, whether or not the application was sent (ADR-0071 decision 2): `identity` reads its
+ * own committed state and never asks `sellers` (ADR-0022 decision 3). A rejected seller gets
+ * `access.seller-not-approved`; a suspended one never passes the gate. A session alone never starts
+ * an enrolment (HF6): the account's password is needed in the same request, so a hijacked session
+ * cannot bind a device the owner does not hold.
  *
- * 1. **Reservation unit**: the account, and the sign-in counters of its address and origin
- *    reserved as {@link ChangePassword} does (guessing the password here is throttled like
- *    guessing it at sign-in); a counter at its limit refuses without hashing.
+ * 1. **Reservation unit**: the seller's state (a refusal reserves nothing), the account, and the
+ *    sign-in counters of its address and origin reserved as {@link ChangePassword} does (guessing
+ *    the password here is throttled like guessing it at sign-in); a counter at its limit refuses
+ *    without hashing.
  * 2. The password is verified outside any unit (HF12); a wrong one stays counted and blocks a
  *    counter at its limit. A new 160-bit secret is sealed under the account's key and the
  *    challenge's token minted, outside any unit.
- * 3. **Closing unit**: the credential lock, the account read again and the hash compared (HF11).
+ * 3. **Closing unit**: the credential lock, the account read again and the hash compared (HF11);
+ *    the counters given back, then the seller access row's lock and its state read again, in the
+ *    order a sign-in takes them.
+ *    A rejection takes that row first and then voids the account's challenges, so either it waits
+ *    and ends this challenge, or this unit reads the new state and refuses.
  *    An active factor refuses the start (`second-factor.unavailable`: remove it first). A stale
  *    pending factor is replaced in the same unit. An enrolment challenge (purpose
  *    `second-factor-enrolment`, bound to the credential's time) is stored and the reservation
@@ -116,7 +150,7 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
   static override readonly access: AccessDeclaration = {
     name: 'identity.start-seller-second-factor-enrolment',
     rule: { kind: 'own-resources' },
-    whenSellerNotApproved: 'deny',
+    whenSellerNotApproved: 'allow',
   };
 
   readonly #logger = new Logger('StartSellerSecondFactorEnrolment');
@@ -139,7 +173,8 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
     if (actor.kind !== 'authenticated' || actor.population !== 'seller') {
       return err({ code: 'access.denied' });
     }
-    const accountId = actor.accountId;
+    const { accountId, sellerId } = actor;
+    if (sellerId === null) return err({ code: 'access.denied' });
     if (Buffer.byteLength(input.password, 'utf8') > MAX_PASSWORD_BYTES) {
       return err({ code: 'validation.failed', fields: [{ path: 'password', code: 'length' }] });
     }
@@ -152,14 +187,17 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
       readonly reserved: readonly Reserved[];
       readonly account: Account | null;
       readonly throttled: number | null;
+      readonly notOpen: NotOpen | null;
     };
     let reserved: Reservation;
     try {
       const run = await unitOfWork.run(market, async (): Promise<Result<Reservation, never>> => {
         const now = this.deps.clock.now();
+        const notOpen = await this.notOpen(market, sellerId, accountId);
+        if (notOpen !== null) return ok({ reserved: [], account: null, throttled: null, notOpen });
         const account = await this.deps.accounts.findById(market, accountId);
         if (account === null || account.state.population !== 'seller') {
-          return ok({ reserved: [], account: null, throttled: null });
+          return ok({ reserved: [], account: null, throttled: null, notOpen });
         }
         const email = account.state.email.normalized;
         const accountKey = keys.account(market, 'seller', email);
@@ -188,6 +226,7 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
           reserved: held,
           account,
           throttled: verdict.allowed ? null : verdict.retryAfterSeconds,
+          notOpen,
         });
       });
       if (!run.ok) return err(UNAVAILABLE);
@@ -195,6 +234,10 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
     } catch {
       this.log('identity.seller-second-factor-enrolment.throttle-unavailable', context);
       return err(UNAVAILABLE);
+    }
+    if (reserved.notOpen !== null) {
+      this.log('identity.seller-second-factor-enrolment.refused', context, reserved.notOpen.code);
+      return err(reserved.notOpen);
     }
     const { account } = reserved;
     // The session's account always exists (a cascade removes its sessions with it).
@@ -258,18 +301,25 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
         const now = this.deps.clock.now();
         const locked = await this.deps.accounts.lockCredential(market, accountId);
         const current = locked ? await this.deps.accounts.findById(market, accountId) : null;
+        // Given back before the seller row is locked, the order of a sign-in: two members of one
+        // seller behind the same address then never wait for each other in a circle.
+        await throttles.release(market, reservations);
         if (current === null || current.state.status !== 'active') {
-          await throttles.release(market, reservations);
           return ok({ kind: 'refused', code: 'session.invalid' });
         }
         if (current.state.credential.passwordHash !== verifiedHash) {
-          await throttles.release(market, reservations);
           await this.record(context, input.client, 'password.current-incorrect', now);
           return ok({ kind: 'refused', code: 'password.current-incorrect' });
         }
+        // The state may have changed while the password was checked.
+        const notOpen = (await this.deps.sellerAccess.lockForSession(market, sellerId))
+          ? await this.notOpen(market, sellerId, accountId)
+          : ({ code: 'access.denied' } as const);
+        if (notOpen !== null) {
+          return ok({ kind: 'not-open', refusal: notOpen });
+        }
         const existing = await this.deps.factors.findByAccount(market, accountId);
         if (existing !== null && existing.isActive) {
-          await throttles.release(market, reservations);
           return ok({ kind: 'active' });
         }
         // A stale pending factor gives way to the new one, in this unit.
@@ -298,7 +348,6 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
           now,
         });
         await this.deps.challenges.add(market, challenge, issued.tokenHash);
-        await throttles.release(market, reservations);
         await this.record(context, input.client, 'second-factor-enrolment-started', now);
         return ok({ kind: 'started', expiresAt: challenge.expiresAt });
       });
@@ -313,6 +362,10 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
       this.log('identity.seller-second-factor-enrolment.refused', context, outcome.code);
       return err({ code: outcome.code });
     }
+    if (outcome.kind === 'not-open') {
+      this.log('identity.seller-second-factor-enrolment.refused', context, outcome.refusal.code);
+      return err(outcome.refusal);
+    }
     if (outcome.kind === 'active') {
       this.log('identity.seller-second-factor-enrolment.refused', context, 'active');
       return err({ code: 'second-factor.unavailable' });
@@ -325,6 +378,24 @@ export class StartSellerSecondFactorEnrolment extends UseCase<
       secret: shown.secret,
       otpauthUri: shown.uri,
     });
+  }
+
+  /**
+   * Whether the seller's committed state keeps the enrolment closed; null: it is open. Runs in the
+   * caller's unit.
+   */
+  private async notOpen(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    accountId: Id<'Account'>,
+  ): Promise<NotOpen | null> {
+    const state = (await this.deps.sellerAccess.findById(market, sellerId))?.state.state;
+    if (state === 'approved') return null;
+    if (state === 'rejected') return { code: 'access.seller-not-approved', details: { state } };
+    if (state !== 'pending') return { code: 'access.denied' };
+    return (await isSellerOwner(this.deps, market, accountId))
+      ? null
+      : { code: 'access.seller-not-approved', details: { state } };
   }
 
   private async record(

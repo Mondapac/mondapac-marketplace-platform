@@ -70,6 +70,7 @@ import { RunSellerHealth } from './application/use-cases/run-seller-health.use-c
 import { purgeSellerHealthJob } from './presentation/jobs/purge-seller-health.job';
 import { sellerHealthRequestsJob } from './presentation/jobs/seller-health-requests.job';
 import { sellerHealthJob } from './presentation/jobs/seller-health.job';
+import { DRAFTING_SWITCH } from './application/ports/drafting-switch';
 import { SELLER_ACCESS_READER } from './application/ports/seller-access-reader';
 import { SELLER_ACCOUNT_DIRECTORY } from './application/ports/seller-account-directory';
 import { TEAM_MEMBER_LABEL_SOURCE } from './application/ports/team-member-labels';
@@ -330,6 +331,7 @@ import { changeActorSourceOf, IDENTITY_FACADE, type IdentityFacade } from '../id
 import type { SellerFileRepository } from './application/ports/seller-file.repository';
 import { AllowedProductTypesSystem } from './application/use-cases/allowed-product-types-system.use-case';
 import { AllowedProductTypes } from './application/use-cases/allowed-product-types.use-case';
+import { DraftingEligibilityOwn } from './application/use-cases/drafting-eligibility.use-case';
 import { SellingEligibilitySystem } from './application/use-cases/selling-eligibility-system.use-case';
 import { SellingEligibility } from './application/use-cases/selling-eligibility.use-case';
 import { SELLERS_PERMISSIONS } from './contracts/permissions';
@@ -435,6 +437,7 @@ const PORT = {
   revisions: BUSINESS_FILE_REVISION_REPOSITORY,
   sealer: REVISION_CONTENT_SEALER,
   accessReader: SELLER_ACCESS_READER,
+  draftingSwitch: DRAFTING_SWITCH,
   directory: SELLER_ACCOUNT_DIRECTORY,
   authorisation: AUTHORISATION_CHECK,
   notifier: REVIEWER_NOTIFIER,
@@ -577,6 +580,14 @@ const SELLING_ELIGIBILITY_PORTS = {
   sellingFacts: true,
   accessReader: true,
   policy: true,
+} as const;
+
+/** The ports of the drafting contract (ADR-0071 decision 2), asked by each use case it opens. */
+const DRAFTING_PORTS = {
+  unitOfWork: true,
+  accessReader: true,
+  revisions: true,
+  draftingSwitch: true,
 } as const;
 
 /** The ports of the public store reads (slice 12): the may-sell contract's and the store rows. */
@@ -806,8 +817,9 @@ const REVIEW_DECISION_PORTS = {
     }),
     useCaseProvider(PublishedStoreImageRead, { ...PUBLISHED_STORE_PORTS, objectStore: true }),
     // Slice 12 part 2, the seller's own store profile (design 3.7, 6.2) over HTTP through
-    // StoreProfileController, under `sellers.store-profile.view` / `.edit`, approved sellers only.
-    useCaseProvider(StoreProfileRead, STORE_PROFILE_READ_PORTS),
+    // StoreProfileController, under `sellers.store-profile.view` / `.edit`: an approved
+    // seller, or a waiting one the drafting contract lets in (ADR-0071 decision 2).
+    useCaseProvider(StoreProfileRead, { ...STORE_PROFILE_READ_PORTS, ...DRAFTING_PORTS }),
     useCaseProvider(StoreProfileClaimTerms, { claimCheck: true }),
     useCaseProvider(StoreProfileSaveAbout, {
       ...STORE_PROFILE_READ_PORTS,
@@ -822,6 +834,7 @@ const REVIEW_DECISION_PORTS = {
     }),
     useCaseProvider(StoreProfileSave, {
       ...STORE_PROFILE_READ_PORTS,
+      ...DRAFTING_PORTS,
       audit: true,
       outbox: true,
       counters: true,
@@ -836,6 +849,7 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(StoreProfileHistory, { trail: true }),
     useCaseProvider(StoreImageSave, {
       ...STORE_PROFILE_READ_PORTS,
+      ...DRAFTING_PORTS,
       imageProcessor: true,
       objectStore: true,
       audit: true,
@@ -853,7 +867,7 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(StoreImageReadOwn, {
-      unitOfWork: true,
+      ...DRAFTING_PORTS,
       storeProfiles: true,
       storeImages: true,
       objectStore: true,
@@ -911,8 +925,13 @@ const REVIEW_DECISION_PORTS = {
     useCaseProvider(OrderAlertsHistory, { trail: true }),
     // ADR-0064 (seller panel upgrade PR 1.1): the store's hours, over HTTP through
     // StoreHoursController, and the read pair behind the facade's `storeSchedulesOf`.
-    useCaseProvider(StoreHoursRead, { ...STORE_SCHEDULE_PORTS, storeHoursLimits: true }),
+    useCaseProvider(StoreHoursRead, {
+      ...STORE_SCHEDULE_PORTS,
+      ...DRAFTING_PORTS,
+      storeHoursLimits: true,
+    }),
     useCaseProvider(StoreHoursSave, {
+      ...DRAFTING_PORTS,
       ...STORE_SCHEDULE_PORTS,
       storeHoursLimits: true,
       audit: true,
@@ -1390,6 +1409,7 @@ const REVIEW_DECISION_PORTS = {
     // Slice 9, the may-sell contract and the allowed product types (design 7.1, 7.2).
     useCaseProvider(SellingEligibility, SELLING_ELIGIBILITY_PORTS),
     useCaseProvider(SellingEligibilitySystem, SELLING_ELIGIBILITY_PORTS),
+    useCaseProvider(DraftingEligibilityOwn, DRAFTING_PORTS),
     useCaseProvider(AllowedProductTypes, { unitOfWork: true, sellingFacts: true }),
     useCaseProvider(AllowedProductTypesSystem, { unitOfWork: true, sellingFacts: true }),
     // The blog switch of a seller (blog package 1): the read pair and the admin's set.
@@ -1705,6 +1725,7 @@ const REVIEW_DECISION_PORTS = {
         AdminSellerNames,
         SellingEligibility,
         SellingEligibilitySystem,
+        DraftingEligibilityOwn,
         AllowedProductTypes,
         AllowedProductTypesSystem,
         SellerBusinessActivities,
@@ -1755,6 +1776,7 @@ const REVIEW_DECISION_PORTS = {
         adminSellerNames: AdminSellerNames,
         sellingEligibility: SellingEligibility,
         sellingEligibilitySystem: SellingEligibilitySystem,
+        draftingEligibility: DraftingEligibilityOwn,
         allowedProductTypes: AllowedProductTypes,
         allowedProductTypesSystem: AllowedProductTypesSystem,
         sellerBusinessActivities: SellerBusinessActivities,
@@ -1805,6 +1827,7 @@ const REVIEW_DECISION_PORTS = {
           adminSellerNames,
           sellingEligibility,
           sellingEligibilitySystem,
+          draftingEligibility,
           allowedProductTypes,
           allowedProductTypesSystem,
           sellerBusinessActivities,

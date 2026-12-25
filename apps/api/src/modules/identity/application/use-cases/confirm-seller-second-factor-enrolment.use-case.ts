@@ -14,7 +14,10 @@ import {
  * seller at launch), begun by {@link StartSellerSecondFactorEnrolment}. Rule `anonymous` like
  * the admin's {@link ConfirmSecondFactorEnrolment}, whose steps it runs for the seller
  * population: the enrolment challenge's token binds the account (I1) and the code step refuses a
- * challenge of any other population. Every session of the account ends, as for an admin, so the
+ * challenge of any other population. A
+ * waiting seller confirms the same way (ADR-0071 decision 2): the state needs no check here, because
+ * a rejection or a suspension voids every challenge of the seller's accounts. Every session of the
+ * account ends, as for an admin, so the
  * seller signs in again with the new factor, which proves the device before it is relied on.
  */
 export class ConfirmSellerSecondFactorEnrolment extends UseCase<

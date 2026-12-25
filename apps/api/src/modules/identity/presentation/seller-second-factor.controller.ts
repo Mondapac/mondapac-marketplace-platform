@@ -132,7 +132,8 @@ export class SellerSecondFactorController {
     description:
       "The account's password. Answers a new secret (text and otpauth URI, shown once) and a " +
       'challenge token for the first code. A stale unconfirmed enrolment is replaced; an ' +
-      'active factor refuses (remove it first).',
+      'active factor refuses (remove it first). Open before the approval too, to the Seller Owner ' +
+      'of a seller that waits.',
   })
   @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
   @ApiBody({ type: SellerEnrolmentRequest })
@@ -145,7 +146,10 @@ export class SellerSecondFactorController {
     type: ApiErrorBody,
     description: 'session.invalid or access.unauthenticated',
   })
-  @ApiForbiddenResponse({ type: ApiErrorBody, description: 'request.csrf or access.denied' })
+  @ApiForbiddenResponse({
+    type: ApiErrorBody,
+    description: 'request.csrf, access.denied or access.seller-not-approved (a rejected seller)',
+  })
   @ApiConflictResponse({ type: ApiErrorBody, description: 'second-factor.unavailable' })
   @ApiTooManyRequestsResponse({ type: ApiErrorBody, description: 'request.throttled' })
   @ApiServiceUnavailableResponse({
