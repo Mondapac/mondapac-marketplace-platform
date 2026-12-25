@@ -3636,6 +3636,34 @@ describe('relay of the storefront showcases', () => {
     }
   });
 
+  it('reads the campaigns of popups, slides or showcases, and refuses a malformed kind or id', async () => {
+    const ids = Array.from(
+      { length: 100 },
+      (_, n) => `0190a000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`,
+    );
+    const path = 'marketing/admin/content-campaigns';
+    const send = async (query: string) => {
+      const upstream = upstreamOk();
+      const sent = request('GET', `${path}?${query}`);
+      return { answer: await relay(config, sent, path.split('/'), upstream), upstream };
+    };
+    for (const kind of ['POPUP', 'SLIDE', 'SHOWCASE']) {
+      const keep = new URLSearchParams({ kind, ids: ids.join(',') }).toString();
+      const { answer, upstream } = await send(`${keep}&x=1`);
+      expect(answer.status).toBe(200);
+      expect(upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?${keep}`);
+    }
+    for (const query of [
+      `kind=PAGE&ids=${ids[0]}`,
+      `kind=POPUP&ids=${'-'.repeat(36)}`,
+      `kind=POPUP&ids=${[...ids, ids[0]].join(',')}`,
+    ]) {
+      const { answer, upstream } = await send(query);
+      expect(answer.status).toBe(400);
+      expect(upstream).not.toHaveBeenCalled();
+    }
+  });
+
   it('reads the module numbers of one page with only page, from and to, and refuses a malformed id', async () => {
     const page = '0190a000-0000-7000-8000-000000000001';
     const keep = new URLSearchParams({ page, from: '2026-11-23', to: '2026-12-22' }).toString();
