@@ -285,6 +285,7 @@ describe('pausing', () => {
   it.each([
     [{ status: 409, code: 'store-status.closed-now' }, /closed for days\. Open it again first/],
     [{ status: 409, code: 'conflict.stale' }, /Someone changed the store status/],
+    [{ status: 409, code: 'store-hours.switched-off' }, /hours are switched off right now/],
     [{ status: 403, code: 'access.denied' }, /You don't have permission/],
     [{ status: 503, code: 'access.unavailable' }, /was not changed\. Try again/],
     [

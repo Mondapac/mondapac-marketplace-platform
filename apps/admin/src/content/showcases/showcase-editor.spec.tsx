@@ -17,11 +17,24 @@ vi.mock('../../catalog/product-form/category-choices.ts', () => ({
   useCategoryChoices: () => ({ choices: { state: 'idle' }, load: vi.fn() }),
 }));
 
+// The campaigns are read on their own (campaign-dates.spec.tsx); here they are known at once.
+vi.mock('../campaign-dates/content-campaigns.ts', async (original) => ({
+  ...(await original<object>()),
+  createContentCampaignsStore: () => ({
+    get: () => campaigns,
+    want: () => undefined,
+    subscribe: () => () => undefined,
+    version: () => 0,
+  }),
+}));
+
 import { callApi } from '../../api/client.ts';
+import type { CampaignsValue } from '../campaign-dates/content-campaigns.ts';
 import { ShowcaseEditor } from './showcase-editor.tsx';
 import type { ShowcaseConfig, ShowcaseDetail } from './showcase-types.ts';
 
 const call = vi.mocked(callApi);
+let campaigns: CampaignsValue = null;
 const ID = '0190a000-0000-7000-8000-0000000000a1';
 
 const config: ShowcaseConfig = {
@@ -94,6 +107,7 @@ function mount(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  campaigns = null;
   HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
     this.setAttribute('open', '');
   };
@@ -161,6 +175,30 @@ describe('showcase editor', () => {
     await waitFor(() => expect(call).toHaveBeenCalled());
     const [, , body] = call.mock.calls[0] ?? [];
     expect((body as { config: ShowcaseConfig }).config.icon).toBe('gift');
+  });
+
+  it('says a live showcase is hidden after its campaign, also to an admin who only reads', () => {
+    campaigns = {
+      id: ID,
+      hidden: true,
+      campaigns: [
+        {
+          id: 'c1',
+          name: 'Ramadan 2026',
+          state: 'ENDED',
+          startsAt: '2026-02-17T14:00:00Z',
+          endsAt: '2026-03-19T14:00:00Z',
+        },
+      ],
+    };
+    const draft = showcase().draft!;
+    const live = { ...draft, publishedAt: draft.updatedAt };
+    mount({ edit: false, pause: false, publish: false }, showcase({ status: 'live', live }));
+    expect(screen.getByText('Hidden because its campaign has ended')).toBeTruthy();
+    expect(screen.getByText(/“Ramadan 2026” ended on/)).toBeTruthy();
+    expect(screen.getByText('Hidden by campaign')).toBeTruthy();
+    // The right to open campaigns is its own.
+    expect(screen.queryByRole('link', { name: /Open campaign/ })).toBeNull();
   });
 
   it('marks a field the panel refuses and sends nothing', async () => {

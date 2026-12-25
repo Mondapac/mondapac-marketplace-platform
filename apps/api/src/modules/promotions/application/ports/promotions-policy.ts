@@ -1,5 +1,6 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type { ApologyLimits } from '../../domain/apology';
+import type { GiftLimits } from '../../domain/gift-coupon';
 import type { PromotionRules } from '../../domain/promotion';
 import type { OrderMargin } from '../../domain/referral-terms';
 
@@ -40,6 +41,8 @@ export interface PromotionsSettings {
   readonly batchCodes: BatchCodeSettings | null;
   /** Null: no apology coupon can be given in the Market. */
   readonly apologyLimits: ApologyLimits | null;
+  /** Null: no gift coupon can be given in the Market. */
+  readonly giftLimits: GiftLimits | null;
   /** The first-order discount until an admin edits it; null when the Market configures none. */
   readonly firstOrderDefaults: FirstOrderSettings | null;
   /** The Market's IANA zone: the first-order budget is per calendar month in it. */

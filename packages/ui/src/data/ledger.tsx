@@ -87,7 +87,10 @@ export function LedgerTable({
             <th scope="col" className="whitespace-nowrap px-2 py-3 sm:px-3 font-medium">
               {labels.kind}
             </th>
-            <th scope="col" className="whitespace-nowrap px-2 py-3 sm:px-3 text-end font-medium">
+            <th
+              scope="col"
+              className="whitespace-nowrap px-2 py-3 sm:px-3 text-end font-medium rtl:text-start"
+            >
               {labels.amount}
             </th>
           </tr>
@@ -111,8 +114,8 @@ export function LedgerTable({
               <td className="whitespace-nowrap px-2 py-3 sm:px-3">
                 <Badge tone={row.kindTone}>{row.kind}</Badge>
               </td>
-              <td className="whitespace-nowrap px-2 py-3 sm:px-3 text-end tabular-nums">
-                {row.amount}
+              <td className="whitespace-nowrap px-2 py-3 sm:px-3 text-end tabular-nums rtl:text-start">
+                <bdi>{row.amount}</bdi>
               </td>
             </tr>
           ))}

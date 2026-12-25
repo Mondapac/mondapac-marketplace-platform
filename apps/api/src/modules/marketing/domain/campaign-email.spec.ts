@@ -49,6 +49,9 @@ const terms = (change: object = {}) => ({
   groupId: null,
   ...change,
 });
+const PUSH = { title: 'Your table is ready', body: 'Dates and sweets from shops near you.' };
+const pushTerms = (change: object = {}, texts: object = { en: PUSH }) =>
+  terms({ channel: 'push', texts, ...change });
 const issuesOf = (raw: object, languages = ['en', 'fa']) => {
   const parsed = parseEmailTerms(raw, languages);
   return parsed.ok ? [] : parsed.error.map(({ path, code }) => `${path} ${code}`);
@@ -63,7 +66,13 @@ describe('the terms of a campaign email', () => {
     );
     expect(parsed).toEqual({
       ok: true,
-      value: { kind: 'offers', texts: { en: TEXTS, fa: FARSI }, linkId: LINK_ID, groupId: null },
+      value: {
+        channel: 'email',
+        kind: 'offers',
+        texts: { en: TEXTS, fa: FARSI },
+        linkId: LINK_ID,
+        groupId: null,
+      },
     });
   });
 
@@ -132,8 +141,55 @@ describe('the terms of a campaign email', () => {
     ]);
   });
 
+  it('is an email without a channel, and refuses one it does not know', () => {
+    expect(parseEmailTerms(terms(), ['en'])).toMatchObject({ value: { channel: 'email' } });
+    expect(issuesOf(terms({ channel: 'sms' }))).toEqual(['channel value']);
+    expect(issuesOf(terms({ channel: null }))).toEqual(['channel value']);
+  });
+
+  it('takes the title and the text of a notification, and nothing of an email', () => {
+    expect(
+      parseEmailTerms(pushTerms({}, { en: { title: ' Hello ', body: PUSH.body, subject: 'x' } }), [
+        'en',
+      ]),
+    ).toEqual({
+      ok: true,
+      value: {
+        channel: 'push',
+        kind: 'offers',
+        texts: { en: { title: 'Hello', body: PUSH.body } },
+        linkId: LINK_ID,
+        groupId: null,
+      },
+    });
+    expect(issuesOf(pushTerms({}, { fa: PUSH }))).toEqual(['texts.en required']);
+    expect(issuesOf(pushTerms({}, { en: TEXTS }))).toEqual([
+      'texts.en.title type',
+      'texts.en.body type',
+    ]);
+    expect(
+      issuesOf(pushTerms({}, { en: { title: 'a'.repeat(51), body: 'b'.repeat(121) } })),
+    ).toEqual(['texts.en.title too-long', 'texts.en.body too-long']);
+    expect(
+      issuesOf(pushTerms({}, { en: { title: 'Go to shop.example', body: 'One\nTwo' } })),
+    ).toEqual(['texts.en.title address', 'texts.en.body characters']);
+  });
+
+  it('knows a changed notification', () => {
+    const parsed = parseEmailTerms(pushTerms(), ['en']);
+    const other = parseEmailTerms(pushTerms({}, { en: { ...PUSH, body: 'Other.' } }), ['en']);
+    if (!parsed.ok || !other.ok) throw new Error('terms');
+    expect(sameTerms(parsed.value, parsed.value)).toBe(true);
+    expect(sameTerms(parsed.value, other.value)).toBe(false);
+  });
+
   it('knows the same terms whatever the order of the languages', () => {
-    const base = { kind: 'offers' as const, linkId: LINK_ID, groupId: null };
+    const base = {
+      channel: 'email' as const,
+      kind: 'offers' as const,
+      linkId: LINK_ID,
+      groupId: null,
+    };
     expect(
       sameTerms(
         { ...base, texts: { en: TEXTS, fa: FARSI } },

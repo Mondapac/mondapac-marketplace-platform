@@ -924,7 +924,7 @@ own. The panel pages came with 1.4.
   answer the first coupon), `POST promotions/admin/coupons/:id/cancel`,
   `GET promotions/admin/customers/:id/coupons`, `GET promotions/coupons/mine`. No new permission: giving
   and cancelling need `promotions.promotion.manage`. The panel calls them since 1.4 (see above).
-  These routes give source `GIFT` only; `APOLOGY` has its own, with an order and limits.
+  These routes give source `GIFT` only, within the limits below; `APOLOGY` has its own, with an order.
 - **Platform money** (R5). While `gstRulingConfirmed` is false the server answers
   `promotions.tax-ruling-pending` for a promotion that is not in test mode. A coupon of a test promotion
   is a test coupon for ever: no real order takes it, the customer never sees it, and it does not become
@@ -964,7 +964,8 @@ customer's Overview, code in `apps/admin/src/coupons`.
   amount is the most. Permission `promotions.apology-coupon.give`, and `ordering.order.view` because the
   order is read as the admin.
 - **Limits.** Market config `promotions.apologyCoupons`: `perOrderMinor` for all apologies of one order,
-  `monthlyPerStaffMinor` for one admin in a calendar month of the Market's zone. Exactly at the limit is
+  `monthlyPerStaffMinor` for one admin in a calendar month of the Market's zone, which counts the
+  admin's gifts as well ("Limits of a gift coupon" below). Exactly at the limit is
   within it. What counts: given, waiting and approved ones; not a declined one, nor one whose coupon was
   cancelled before use. Both sums are taken under a row lock (`promotion_apology_locks`: the order, and
   the admin's month), so two at once cannot both pass. A Market without the limits gives no apology.
@@ -984,9 +985,7 @@ customer's Overview, code in `apps/admin/src/coupons`.
   source, and the order of an apology.
 - **Who sees what.** A waiting apology says whose it is only with `customers.customers.view`; the answer
   to a decision never does. Who may decide always reads the order's id, the reason and the note.
-- **What the limits do not cover.** They are for the source `APOLOGY`. An admin with
-  `promotions.promotion.manage` can give a gift coupon with no order and no second admin, within the
-  promotion's own budget rules (PR 1.2). The own-account check compares emails, so a second address
+- **What the limits do not cover** is in the section on gifts below. The own-account check compares emails, so a second address
   passes it: it is a deterrent, and the audit log is the control.
 - **Deploy and rollback.** API and worker first, then the panel: an older worker does not blank the notes
   of a deleted account. After a rollback of the application, and once this
@@ -996,6 +995,42 @@ customer's Overview, code in `apps/admin/src/coupons`.
   `down.sql` refuses while there is
   an apology, because the limits would start from zero again.
 
+## Limits of a gift coupon (2026-12-25)
+
+John asked for a limit on the gift coupon an admin gives, like the one of the apology coupon. Migration
+`20261225178060_promotions_gift_coupons`: the table `promotion_gift_coupons`, the column `cap_minor` on
+`promotion_coupon_grants`, and customer rows in `promotion_apology_locks`.
+
+- **Limits.** Market config `promotions.giftCoupons.perCustomerMonthlyMinor` (AU A$20): what one customer
+  may be given as gifts in a calendar month of the Market's zone, whoever gives it.
+  `promotions.apologyCoupons.monthlyPerStaffMinor` (AU A$200): what one admin may give in a month, gifts
+  and apologies in one sum. A Market without them gives no gift (`promotions.unavailable`).
+- **What a gift counts as** is the most it can cost: every use at its full value. A percentage counts at
+  its cap, or at the whole budget of its promotion when it has no cap. A promotion that bounds neither
+  cannot give a gift. Only a promotion that the platform pays for gives one (a set of codes is always
+  one today): an admin never gives a seller's money away. Given, waiting and approved gifts
+  count; a declined one and one cancelled before its first use do not.
+- **The value is fixed when it is asked for.** The coupon always carries its own amount or its own cap
+  (`cap_minor`, applied by `withCouponAmount`), so an edit of the promotion after the gift, or between the
+  request and the approval, never raises it. A lower cap on the promotion still holds.
+- **Above a limit** the answer is `PENDING` with no coupon, and a note is required. Another admin with
+  `promotions.gift-coupon.approve` (protected, in no default role) approves it behind a fresh two-step
+  code, and only with `customers.customers.view` (a gift names no order, so the customer is what there
+  is to check), or declines it with a reason. With one admin account nothing above a limit can be approved.
+- **Locks**, always in this order: the admin's month, the customer's month, then the promotion.
+- **Routes.** `POST promotions/admin/promotions/:id/coupons` now answers the gift with its `coupon` (or
+  null), `GET promotions/admin/gift-coupons/pending`, `POST promotions/admin/gift-coupons/:id/approve`
+  and `/decline`. `GET promotions/admin/coupon-options` adds the limits.
+- **What the limits do not cover.** The same admin can still make many codes at once, or a public code, or
+  a code for a hand-made customer group with one person in it: `FE-20261225-gift-limit-other-codes`.
+- **Account deletion** closes the gifts that wait and blanks the notes, as for apologies.
+- **Deploy and rollback.** The migration, then all API and worker nodes, then the panel at once (the old
+  panel cannot say that a gift waits). An API node of the version before gives gifts without limits and
+  ignores `cap_minor`; a retry that reaches it can give a second coupon, and an apology there does not
+  count the gifts of the month. So give no coupon from the panel until every API node is replaced. Gifts
+  given earlier in the month of the deploy are not counted. Roll the panel back first. `down.sql` refuses while
+  there is a gift.
+
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
 
 **The program** (`promotions.referral_terms`, R13 to R17). An admin publishes what both sides get (store
@@ -1003,8 +1038,9 @@ credit, a coupon, or both), the friend's least first order, the days to place it
 of one referrer and a budget for each month. Every publish is a new version that never changes; the newest
 says whether new invites are taken.
 
-- A friend keeps the terms of the day they joined, also after a change or a stop. Two things come from the
-  newest version: the month's budget, and whether a program in test mode is real by now.
+- A friend keeps the terms of the day they joined, also after a change or a stop. Only the month's budget
+  comes from the newest version. An invite made in test mode stays a test, also once the program is real:
+  the site never offers a test, so nobody was promised a reward.
 - One REFERRAL promotion per Market carries the program: made with the first version, named "Buyer
   referral", paused while the program is off, without a budget of its own. Its row lock orders the versions
   and is held while caps and budget are counted. The general form of promotions no longer makes or edits a
@@ -1025,6 +1061,26 @@ says whether new invites are taken.
 - A reward that was earned but cannot be paid (`BUDGET_USED`, `REWARD_UNAVAILABLE`: its coupon promotion
   ended, paused or ran out) is held for a person instead of refused.
 - In test mode the credits are only noted and no coupon is made.
+
+**The return period.** A real reward is not given at the delivery. The referral becomes `WAITING` with the seller
+order and `due_at`, the release of that order's payout (commission-payouts' anchor, as for cashback), and the job
+`promotions.decide-due-referrals` (every 15 minutes, 25 a run) then reads the order, its payout, the source and
+the comparisons as they are, and pays, holds or refuses.
+
+- Goods kept below the first order of the terms: the referral is `PENDING` again without its order, so the
+  friend's next order can still count, or `EXPIRED` once the window has ended. A lost dispute refuses it
+  (`ORDER_RETURNED`). An order delivered within the window counts, also when its return period ends after it.
+- A payout on hold, or a program that may pay nothing now (the tax ruling), is looked at again after 6 hours; a fact
+  that cannot be read after an hour. While promotions are off nobody is decided and all wait.
+- A `WAITING` friend takes one of the referrer's places for new friends (`apply`), not for the cap itself. Both
+  buyers see it as they see `PENDING` and `HELD`. The admin list has the tab "In return period".
+- A test does not wait: it only notes the credits, at the delivery. A held referral whose order can still be
+  returned cannot be released (`ORDER_ON_HOLD`).
+- Known limit: another order of the friend that is delivered while the first one waits is not looked at again when
+  the first is returned (FE-20261225-referral-second-order-during-wait).
+- Migration `20261225178056_promotions_referral_waiting`; its `down` puts waiting referrals back to `PENDING`, or
+  `EXPIRED` past their window. Deploy the API and the worker together, then the panel; the older worker leaves a
+  waiting referral alone.
 
 **The review** (`GET promotions/admin/referrals`, a super list; saved filters `admin.promotions.referrals`).
 An admin compares again, releases or refuses. The facts a decision needs are answered to the system only, so
@@ -1059,8 +1115,7 @@ promotion that carries the program links here and has no Pause or Change budget.
 older code takes no invites on it and pays nothing under it. Friends whose order is delivered meanwhile stay
 PENDING (the older worker cannot mark them rewarded and retries) and may run out of time.
 
-**Before a real program goes live**: FE-20261225-referral-reward-after-refund-window and
-FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
+**Before a real program goes live**: FE-20261225-referral-compare-referred-accounts. For PR 3.4: do not offer a program in test mode
 (`testMode` of `GET promotions/referral/me`) to buyers.
 
 ## Invite friends on the buyer site (marketing plan PR 3.4, 2026-12-25)
@@ -1087,11 +1142,20 @@ No migration. Buyer site: `apps/web/src/account/invite`, `apps/web/src/invite`.
   buyer shares the link.
 - **A lost answer.** A second `apply` is refused, so on a refusal the site reads `referral/invite` and says
   "on your account" when the buyer has an invite.
+- **A link during an outage.** Only the API's own `promotions.not-found` or `promotions.disabled` leads home with "no
+  longer valid". Any other failure keeps the visitor at the link's address with "try the link again in a moment".
 - **No code to an analytics tag.** WhatsApp and Email are buttons: Google Analytics can report the address of a
   link that leaves the site, and theirs holds the code.
 - **A full referrer.** `apply` now refuses the code of a referrer who has `maxRewarded` rewarded friends, with
   the same `referral-not-eligible`: the friend would order for a reward nobody gets. Friends who joined before
-  that still end as `CAP_REACHED`.
+  that still end as `CAP_REACHED`, and so does one whose referrer became full between the look at the code and
+  the write: the account's source is that friend's by then and never changes (ADR-0065), so a refusal would
+  leave the customer with no invite and no other to use.
+- **Tries.** `apply` counts wrong codes with a key of its own (`friend-code`), 10 for an account and 30 for a client
+  address in 10 minutes, as discount codes do; a code that exists, a refusal and a text that can be no code are not
+  counted. Over the limit it is 429 `request.throttled`, and an unreadable counter refuses the call.
+- **Who may join a test.** Only a direct call can, to try the program, and its invite never pays. A real program whose
+  tax ruling was taken back takes nobody.
 - **One invitation at a time.** The code of a friend's link and the token of a store's link share one place (a
   first-party cookie for a day; the link opened last wins, as an account has one source, ADR-0065). It is
   cleared at sign-out, after use and by "Not now". Nothing is used without a click.
@@ -1165,7 +1229,7 @@ store credit, coupons and added codes with the code box, and one next step. No m
 
 - **What it reads.** `GET promotions/coupons/mine`, `GET wallet/me` and `GET memberships/me/club`, each on its
   own: one that fails says so and is tried again alone, and an unknown number is never a zero. A part that is
-  off, or not built yet (points, invites, savings, history), is not on the page.
+  off, or not built yet (points), is not on the page. Savings and activity: "Savings and activity" below.
 - **Added to `coupons/mine`.** `store` (public name and address of the one shop a coupon is good at),
   `canAddCode` (false while promotions are off) and `firstOrder`. No new route.
 - **The first-order discount** comes only while an order of this customer would get it: switched on, the tax
@@ -1185,6 +1249,36 @@ store credit, coupons and added codes with the code box, and one next step. No m
   discount.
 - **Deploy.** The API before the site: an older API answers without `canAddCode`, and the page then says that it
   cannot show the coupons.
+
+## Savings and activity (marketing plan PR 3.9, 2026-12-25)
+
+What a buyer saved this year and what they earned and used: a line and the three newest rows on
+`/account/rewards`, and both in full on `/account/rewards/history` (also linked from Store credit). No
+migration, no permission, no switch: both read what already happened, so they work while promotions are off.
+
+- **`GET orders/savings`** (ordering, `ordering.view-own-savings`). Since 1 January in the Market's time zone,
+  on paid orders of the signed-in customer: discounts on goods, discounts on delivery and promo store credit
+  spent, with their sum. Cancelled and wholly refunded seller orders are left out, and of the others the
+  refunded units and the refunded part of the delivery; their part of a discount is rounded up, so the sum
+  never says more than was saved. For discounts a refund still on its way counts as refunded; store credit
+  counts until the wallet has really given it back. Orders are the source, not redemptions: a redemption stays CONFIRMED
+  after a refund.
+- **Store credit in the sum** is promo credit only (gifts, cashback, invite rewards), less what refunds gave
+  back (`WalletFacade.ownPromoCreditSpent`). Credit from a refund is the buyer's own money.
+- **`GET promotions/rewards/history`** (`promotions.view-reward-history`, `limit` 1 to 50, `cursor`). Coupons
+  and codes that paid orders used, and the movements of store credit (`WalletFacade.ownCreditMovements`), in one
+  order: newest first, then the higher id. Each source is read after the same cursor, so no row is lost or
+  repeated between pages. Credit set aside for an order is no row until it is really taken. A coupon of a
+  promotion in test mode is no row.
+- **`orderId`** is given only where the order is surely the buyer's own. The credit for an invite carries the
+  friend's order in the wallet, so that row has none. `GET wallet/me/history`, which the site does not use, still
+  answers it: FE-20261225-wallet-history-friend-order.
+- **A part that cannot be read fails its whole answer** (503): a sum or a list with a hole would look complete.
+  Only a wallet that is off counts as nothing. The two reads fail apart from each other on the page.
+- **A new kind of row** (points in phase 6) goes to `REWARD_EVENT_KINDS`, then to the site; a site that does not
+  know a kind leaves the row out.
+- **Deploy.** The API before the site; the site first on a rollback. With an older API the page says that it
+  cannot show the two parts.
 
 ## Goods groups: category, brand and collection (marketing plan PR 2.1, 2026-12-24)
 

@@ -3061,7 +3061,9 @@
           "reactivation-asked": "Reactivation sent. A second admin has to approve it.",
           "approved": "Issuer reactivated. Sellers can choose it again.",
           "rejected": "Reactivation rejected.",
-          "withdrawn": "Request withdrawn."
+          "withdrawn": "Request withdrawn.",
+          "contact-added": "Contact added. Reviewers can now use it to confirm certificates.",
+          "contact-removed": "Contact removed."
         }
       },
       "error": {
@@ -3085,7 +3087,11 @@
         "proposal-pending": "A reactivation is already waiting. Reload the page.",
         "proposal-closed": "This reactivation was already answered. Reload the page.",
         "proposal-gone": "This reactivation no longer exists. Reload the page.",
-        "second-admin": "A different admin has to answer this reactivation."
+        "second-admin": "A different admin has to answer this reactivation.",
+        "derecognised": "This issuer was derecognised, so it takes no new contacts. Reload the page.",
+        "contact-exists": "This issuer already has this contact.",
+        "contact-limit": "This issuer already has the most contacts allowed. Reload the page.",
+        "contact-gone": "This contact was already removed. Reload the page."
       },
       "close": {
         "button": "Close to new certificates",
@@ -3159,6 +3165,42 @@
             "button": "Withdraw request"
           }
         }
+      },
+      "contacts": {
+        "title": "Registered contacts",
+        "help": "Reviewers use only these to confirm certificates with the issuer.",
+        "empty": "No contacts yet. Until you add one, reviewers can't record a confirmation from this issuer.",
+        "empty-view": "No contacts yet. Reviewers can't record a confirmation from this issuer until one is added.",
+        "empty-derecognised": "No contacts. This issuer is derecognised, so none can be added.",
+        "add": "Add contact",
+        "add-title": "Add a contact",
+        "full": "This issuer has {max} contacts, the most allowed. Remove one to add another.",
+        "source-note": "Take the contact from the official website of {name} or its accreditation record. Don't use one a seller gave you.",
+        "kind-label": "Kind of contact",
+        "kind": {
+          "email-domain": "Email domain",
+          "phone": "Phone",
+          "web-page": "Web page"
+        },
+        "value-help": {
+          "email-domain": "The part after @ in the issuer's own email addresses, such as example.org. Not a mail service anyone can join, such as gmail.com or bigpond.com: add the issuer's phone or web page instead.",
+          "phone": "Include the country code, such as +61 7 5550 0000. Leave it off for a number that doesn't take one, such as a 1300 number.",
+          "web-page": "A secure page (https) on the issuer's own website, such as example.org/verify."
+        },
+        "value-required": "Enter the contact.",
+        "value-long": "Use 255 characters or fewer.",
+        "invalid": {
+          "email-domain": "Enter only the issuer's own domain, such as example.org. A full email address or a shared mail service such as gmail.com can't be used.",
+          "phone": "Enter a phone number of 6 to 15 digits. It can start with +.",
+          "web-page": "Enter a full web address that starts with https://, without a sign-in name or a port number."
+        },
+        "remove": "Remove",
+        "remove-for": "Remove {value}",
+        "remove-title": "Remove {value}?",
+        "remove-body": "Reviewers can no longer confirm certificates through this contact. Confirmations already recorded stay. You can add the contact again later.",
+        "remove-body-derecognised": "Reviewers can no longer confirm certificates through this contact. Confirmations already recorded stay. This issuer is derecognised, so you can't add the contact again.",
+        "cancel": "Cancel",
+        "reload": "Reload"
       }
     },
     "review": {
@@ -3247,9 +3289,9 @@
         "title": "Issuer confirmation",
         "none": "No confirmation recorded.",
         "done": "Confirmed with the issuer on {date}.",
-        "help": "Record that you confirmed this certificate with {issuer}. Choose one of the channels the issuer has registered. Plain text only.",
-        "channel": "Channel used",
-        "channel-placeholder": "Choose a channel",
+        "help": "Record that you confirmed this certificate with {issuer}. Choose one of the issuer's registered contacts. Plain text only.",
+        "channel": "Contact used",
+        "channel-placeholder": "Choose a contact",
         "channel-kind": {
           "email-domain": "Email domain",
           "phone": "Phone",
@@ -3264,7 +3306,9 @@
         "both-required": "Tick both. Without both, the confirmation is not recorded.",
         "required": "This is required.",
         "save": "Record confirmation",
-        "saved": "Confirmation recorded."
+        "saved": "Confirmation recorded.",
+        "no-contact": "{issuer} has no registered contact, so you can't record a confirmation yet. Someone who can edit issuers must add one on the <link>issuer's page</link>.",
+        "no-contact-derecognised": "{issuer} is derecognised and has no registered contact, so a confirmation can't be recorded."
       },
       "duplicates": {
         "title": "Possible duplicates",
@@ -4089,8 +4133,7 @@
             "button": "Withdraw proposal",
             "body": "The proposal is closed and the code can't be used again."
           }
-        },
-        "utc": "{time} UTC"
+        }
       },
       "conditions": {
         "who": "Who can apply",
@@ -4434,6 +4477,32 @@
         "image-alt": "Image description",
         "picture-description": "What the picture says"
       }
+    },
+    "campaign-dates": {
+      "hidden": "Hidden by campaign",
+      "line": {
+        "SCHEDULED": "“{name}” runs from {from} to {to}.",
+        "RUNNING": "“{name}” is running until {to}.",
+        "ENDED": "“{name}” ended on {to}."
+      },
+      "row": {
+        "SCHEDULED": "“{name}” starts {day}",
+        "ENDED": "“{name}” ended {day}"
+      },
+      "title": {
+        "SCHEDULED": "Hidden until its campaign starts",
+        "RUNNING": "A campaign sets when this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} shows",
+        "ENDED": "Hidden because its {count, plural, one {campaign has} other {campaigns have}} ended"
+      },
+      "body": {
+        "SCHEDULED": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while a campaign it is in runs. It still needs its own approval and dates.",
+        "RUNNING": "Buyers can see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}} only while a campaign it is in runs. It still needs its own approval and dates.",
+        "ENDED": "Buyers do not see this {kind, select, POPUP {popup} SLIDE {slide} other {showcase}}, whatever its own dates are. To show it again, add it to a campaign that runs, or take the content out of every ended campaign it is in."
+      },
+      "open": "Open campaign",
+      "open-named": "Open campaign “{name}”",
+      "failed": "We could not check if a campaign sets when buyers see this. Reload the page to try again.",
+      "failed-short": "Campaign dates not checked"
     },
     "slides": {
       "title": "Slides",
@@ -5069,6 +5138,7 @@
       },
       "rows": {
         "count": "{total, plural, one {# slide} other {# slides}}, {live} live now",
+        "count-only": "{total, plural, one {# slide} other {# slides}}",
         "empty": "No slides yet. Add the first one.",
         "full": "A slider holds up to {max} slides.",
         "add": "Add slide",
@@ -6011,7 +6081,7 @@
         "blocked-words": "A text of this showcase holds a word that is not allowed. The draft is saved, but fix it before publishing.",
         "read-only": "Your role can view showcases but not change them.",
         "archived": "This showcase is archived and cannot be changed.",
-        "draft-note": "Buyers keep seeing the live version until this draft is published.",
+        "draft-note": "The live version stays as it is until this draft is published.",
         "section": {
           "content": "Content",
           "products": "Products",
@@ -6917,7 +6987,7 @@
         "draft-open": "Draft v{version} · not sent for approval",
         "not-live": "Not live yet",
         "pending-title": "Waiting for approval",
-        "pending-body": "A second platform admin must approve this draft. Buyers keep seeing the live version until then, and saving a change withdraws the request.",
+        "pending-body": "A second platform admin must approve this draft. The live version stays as it is until then, and saving a change withdraws the request.",
         "no-translation-title": "Not fully translated",
         "no-translation-body": "Buyers who read the site in another language see the untranslated parts in English. Add them under Translations in the Content section.",
         "form": "Popup",
@@ -12491,6 +12561,12 @@
       "provider-failed": "Payment provider failed",
       "discount-changed": "A discount no longer applied",
       "admin-cancelled": "An admin cancelled it and refunded the customer",
+      "customer-cancelled": "The customer cancelled it",
+      "seller-rejected": "The seller couldn’t fill it",
+      "acceptance-expired": "The seller didn’t answer in time",
+      "not-ready-in-time": "It wasn’t ready in time",
+      "not-collected": "It wasn’t collected in time",
+      "cancelled-in-parts": "Its parts were cancelled for different reasons",
       "unknown": "Other"
     },
     "col": {
@@ -14367,11 +14443,13 @@
         "all": "All",
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin actions"
       },
       "category": {
         "account": "Account",
         "orders": "Orders",
+        "reviews": "Reviews",
         "admin": "Admin action",
         "other": "Other"
       },
@@ -14383,11 +14461,20 @@
         "account-enabled": "Account enabled",
         "order-paid": "Paid for an order",
         "refund-succeeded": "Got a refund",
+        "review-published": "A review was published",
+        "review-held": "A review waits for a check",
+        "review-hidden": "A review was hidden",
+        "review-restored": "A review was shown again",
+        "consent-changed": "Changed their marketing choices",
         "page-opened": "Opened the {tab}",
         "note-added": "Added a note",
         "group-added": "Added to a group",
         "group-removed": "Removed from a group",
         "renamed-by-admin": "Renamed the customer",
+        "address-revealed": "Showed a full address",
+        "sign-in-address-revealed": "Showed the IP address of a sign-in",
+        "signed-out-by-admin": "Signed the customer out",
+        "password-reset-sent": "Sent a password reset email",
         "other": "Other activity"
       },
       "tab": {
@@ -15834,7 +15921,7 @@
       "system-request-overdue": "<strong>SR-{number}</strong> has waited {ageDays, plural, one {# day} other {# days}} for review",
       "assistant-spend-cap-reached": "{cap, select, daily {The shopping assistant reached its <strong>daily spend cap</strong> and is switched off until tomorrow} monthly {The shopping assistant reached its <strong>monthly spend cap</strong> and is switched off until next month} other {The shopping assistant reached a <strong>spend cap</strong> and is switched off}}",
       "ai-in-house-rolled-back": "{task, select, chat {Chat} extract {Extract} write {Write} vision {Vision} other {An AI task}}: the in-house model was <strong>rolled back</strong> from {stage, select, percent {Percent} default {Default} other {a live stage}} because {reason, select, errors {its error rate passed the limit} guard {too many of its answers were rejected} other {a limit was passed}}. Calls go to the external models until you change its settings",
-      "language-turned-off": "{language, select, fa {<strong>Persian</strong>} ar {<strong>Arabic</strong>} en {<strong>English</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
+      "language-turned-off": "{known, select, yes {<strong>{language}</strong>} other {A <strong>buyer language</strong>}} was turned off for buyers. They now see the Market's default language",
       "page-schedule-alert": "{alert, select, late {A <strong>scheduled page</strong> was published more than 15 minutes late} publish-failed {A <strong>scheduled page</strong> was not published: it did not pass the publish checks} return-time-passed {A <strong>scheduled page</strong> was not published: its return time had already passed} revert-skipped {A page did not <strong>go back automatically</strong>: someone published it after the schedule} revert-failed {A page did not <strong>go back automatically</strong>: the earlier version did not pass the publish checks} other {A <strong>page schedule</strong> needs your attention}}",
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
@@ -28878,7 +28965,7 @@
       },
       "certificates-issuers-issuerId": {
         "title": "Issuer",
-        "about": "One issuer's details and the certificate types it can issue.",
+        "about": "One issuer's details, the certificate types it can issue and the registered contacts reviewers use to confirm certificates.",
         "good": [],
         "related": [
           {
@@ -31014,11 +31101,12 @@
       },
       "buyer-referral": {
         "title": "Buyer referral",
-        "about": "Buyers invite friends with a code. When the friend’s first order is delivered, both get the reward you publish here.",
+        "about": "Buyers invite friends with a code. When the friend’s first order is delivered and can no longer be returned, both get the reward you publish here.",
         "good": [
           "Rewards is what both sides get and its limits. Publishing asks for a two-step code and makes a new version.",
           "A friend keeps the rewards and limits of the day they joined. A new monthly budget applies to everyone at once.",
           "The cost check adds the rewards and the first-order discount of a friend, and shows how many orders pay that back.",
+          "After the delivery a referral waits until the order can no longer be returned. If too much of it is returned, nobody is paid and the friend can place another order in time.",
           "A referral waits under Needs review when both buyers look like one household, something could not be compared, or the budget is used up.",
           "Approve pays both rewards after one more check. Refuse pays nobody. Neither can be undone.",
           "You cannot decide a referral that includes your own customer account.",
@@ -31950,7 +32038,7 @@
     },
     "turn-on": {
       "title": "Turn on stores' own opening hours?",
-      "effect": "New orders in this Market follow each store's own hours from now on: what buyers can order, how long a store has to answer, and when an order must be ready.",
+      "effect": "New orders in this Market follow each store's own hours from now on: what buyers can order, how long a store has to answer, and when an order must be ready. A store that hasn't set its hours follows the business hours above, and stops selling delivery times outside them.",
       "before": "Turn it on only when all of this is done:",
       "servers": "Every API and worker server runs a version that counts order deadlines in store hours.",
       "open-items": "The technical team has confirmed that no open work on store hours is left.",
@@ -35482,6 +35570,7 @@
         "USE_BY": "Use by",
         "BEST_BEFORE": "Best before",
         "hours": "Runs only on",
+        "gift": "Gift",
         "gift-price": "Highest price of one gift",
         "min-spend": "Minimum spend",
         "cap": "Most the discount can be",
@@ -36169,7 +36258,7 @@
         "publish": "Publish",
         "code": "You will be asked for a two-step code.",
         "test": "In test mode rewards are recorded but not paid.",
-        "leaves-test": "Friends who joined in test mode and still wait for their first order will get real rewards too.",
+        "leaves-test": "Friends who joined in test mode stay a test. They will not get a reward.",
         "title-turn-on": "Turn on new invites?",
         "with-changes": "This also publishes your unsaved changes."
       },
@@ -36183,11 +36272,11 @@
     "form": {
       "referrer": {
         "title": "The buyer who invites",
-        "help": "Gets this after the friend’s first order is delivered. At most {most} in all."
+        "help": "Gets this once the friend’s first order is delivered and can no longer be returned. At most {most} in all."
       },
       "referee": {
         "title": "The friend",
-        "help": "Gets this after their first order is delivered. At most {most} in all."
+        "help": "Gets this once their first order is delivered and can no longer be returned. At most {most} in all."
       },
       "credit": {
         "on": "Store credit",
@@ -36289,6 +36378,7 @@
     },
     "status": {
       "PENDING": "Waiting for an order",
+      "WAITING": "In return period",
       "HELD": "Needs review",
       "PAYING": "Approved, being paid",
       "QUALIFIED": "Rewarded",
@@ -36389,6 +36479,8 @@
       "order": "First order",
       "joined": "Joined",
       "expires": "Has until",
+      "due": "Decided on",
+      "due-value": "{when}, when the order can no longer be returned",
       "decided": "Decided",
       "decided-admin": "{when}, by an admin",
       "decided-system": "{when}, automatically",
@@ -36448,6 +36540,7 @@
       "tab": {
         "all": "All",
         "waiting": "Waiting for an order",
+        "return-period": "In return period",
         "rewarded": "Rewarded",
         "refused": "Refused",
         "expired": "Expired"
@@ -36706,7 +36799,9 @@
       "NOT_JUSTIFIED": "No good reason for it",
       "AMOUNT_TOO_HIGH": "The amount is too high",
       "DUPLICATE": "The order already got one",
+      "DUPLICATE-gift": "The customer already got one",
       "WRONG_ORDER": "Wrong order",
+      "WRONG_CUSTOMER": "Wrong customer",
       "OTHER": "Other"
     },
     "problem": {
@@ -36762,7 +36857,8 @@
       "optional": "Optional",
       "action": {
         "gift": "Give coupon",
-        "apology": "Give apology coupon"
+        "apology": "Give apology coupon",
+        "approval": "Send for approval"
       },
       "loading": "Loading the promotions",
       "load-failed": "The promotions could not be loaded.",
@@ -36770,7 +36866,7 @@
       "kind": {
         "legend": "Why are you giving it?",
         "gift": "As a gift",
-        "gift-help": "A coupon for one customer.",
+        "gift-help": "A coupon for one customer. Limits apply.",
         "apology": "To say sorry for an order",
         "apology-help": "For a paid order that went wrong. Limits apply."
       },
@@ -36805,12 +36901,17 @@
         "label": "Amount ({currency})",
         "label-optional": "A smaller amount ({currency}), optional",
         "help-gift": "Leave it empty for {most}.",
-        "help-apology": "Up to {order} for one order and {month} a month need no approval. You have given {used} this month."
+        "help-apology": "Up to {order} for one order and {month} a month need no approval. The month counts your gifts too: you have given {used}."
       },
       "over": {
         "none": "Within your limits. The customer gets the coupon at once, unless earlier apology coupons for this order take it over the limit.",
+        "none-gift": "The customer gets the coupon at once, unless earlier gifts to this customer this month take it over the limit.",
         "ORDER": "Above the limit for one order: a second admin has to approve it first.",
-        "MONTH": "Above your limit for this month: a second admin has to approve it first."
+        "CUSTOMER": "Above the monthly limit for one customer: a second admin has to approve it first. Say in the note what it is for.",
+        "MONTH": "Above your limit for this month: a second admin has to approve it first.",
+        "limits-gift": "This coupon can cost up to {worth}. Without approval: {customer} a month for one customer, and {month} a month from you, gifts and apologies together. You have given {used} this month.",
+        "MONTH-gift": "Above your limit for this month: a second admin has to approve it first. Say in the note what it is for.",
+        "earlier-gift": "Above a limit, counting what was given earlier this month: a second admin has to approve it first. Say in the note what it is for."
       },
       "reason": {
         "label": "What went wrong?",
@@ -36853,6 +36954,7 @@
         },
         "note": {
           "required": "Say what went wrong.",
+          "required-gift": "Say what it is for. This coupon is above a limit, so a second admin has to approve it.",
           "value": "Use at most 500 characters, without special symbols."
         },
         "uses": {
@@ -36871,49 +36973,79 @@
       }
     },
     "pending": {
-      "title": "{count, plural, one {# apology coupon waits for a second admin} other {# apology coupons wait for a second admin}}",
-      "body": "They are above a limit, so the customer has no coupon yet.",
-      "failed": "The apology coupons that wait could not be loaded.",
       "more": "and {count, number} more, newer than these",
-      "row-name": "{amount} for order {id}",
       "col": {
         "amount": "Amount",
-        "why": "What went wrong",
         "limit": "Limit passed",
-        "order": "Order",
         "asked": "Asked by",
         "decide": "Decision"
       },
       "limit": {
         "ORDER": "Limit for one order",
+        "CUSTOMER": "Monthly limit for one customer",
         "MONTH": "Monthly limit of the admin"
       },
       "order": "Order {id}",
       "customer": "Customer",
+      "one-customer": "One customer",
+      "uses": "{count, plural, one {in all, for # order} other {in all, for # orders}}",
       "you": "You",
       "another-admin": "Another admin",
       "own": "Another admin decides",
       "approve": "Approve…",
       "decline": "Decline…",
-      "approve-for": "Approve {amount} for order {id}",
-      "decline-for": "Decline {amount} for order {id}",
       "cancel": "Cancel",
-      "approve-dialog": {
-        "title": "Approve an apology coupon of {amount}?",
-        "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets the coupon at once. You will be asked for a two-step code.",
-        "action": "Approve"
-      },
-      "decline-dialog": {
-        "title": "Decline an apology coupon of {amount}?",
-        "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets no coupon and is not told.",
-        "reason": "Why are you declining?",
-        "action": "Decline"
-      },
       "done": {
         "approve": "Approved: the customer got the coupon",
         "decline": "Declined: no coupon was given"
       },
-      "note": "Note: {note}"
+      "note": "Note: {note}",
+      "apology": {
+        "title": "{count, plural, one {# apology coupon waits for a second admin} other {# apology coupons wait for a second admin}}",
+        "body": "Above a limit, so the customer has no coupon yet.",
+        "failed": "The apology coupons that wait could not be loaded.",
+        "row-name": "{amount} for order {id}",
+        "why": "What went wrong",
+        "for": "Order",
+        "approve-for": "Approve {amount} for order {id}",
+        "decline-for": "Decline {amount} for order {id}",
+        "approve-dialog": {
+          "title": "Approve an apology coupon of {amount}?",
+          "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets the coupon at once. You will be asked for a two-step code.",
+          "action": "Approve"
+        },
+        "decline-dialog": {
+          "title": "Decline an apology coupon of {amount}?",
+          "body": "For order {order}, asked by {admin}. Reason: {reason}. The customer gets no coupon and is not told.",
+          "reason": "Why are you declining?",
+          "action": "Decline"
+        }
+      },
+      "gift": {
+        "title": "{count, plural, one {# gift coupon waits for a second admin} other {# gift coupons wait for a second admin}}",
+        "body": "Above a limit, so the customer has no coupon yet.",
+        "failed": "The gift coupons that wait could not be loaded.",
+        "row-name": "{amount} from {promotion}, asked by {admin}",
+        "why": "What it is for",
+        "for": "Customer",
+        "approve-for": "Approve {amount} from {promotion}, asked by {admin}",
+        "decline-for": "Decline {amount} from {promotion}, asked by {admin}",
+        "approve-dialog": {
+          "title": "Approve a gift coupon of up to {amount} in all?",
+          "body": "From the promotion {promotion}, for {uses, plural, one {# order} other {# orders}}, asked by {admin}. The customer gets the coupon at once. You will be asked for a two-step code.",
+          "action": "Approve"
+        },
+        "decline-dialog": {
+          "title": "Decline a gift coupon of up to {amount} in all?",
+          "body": "From the promotion {promotion}, for {uses, plural, one {# order} other {# orders}}, asked by {admin}. The customer gets no coupon and is not told.",
+          "reason": "Why are you declining?",
+          "action": "Decline"
+        }
+      },
+      "customer-of": "Customer of {row}",
+      "limit-passed": "Limit passed: {limit}",
+      "ends": "The coupon ends {when}.",
+      "needs-customers": "To approve a gift you need permission to see customers."
     },
     "card": {
       "title": "Coupons",
@@ -37793,7 +37925,8 @@
       },
       "hidden": "You need permission to choose: {kinds}. They stay as they are.",
       "slides-failed": "The slides could not be read.",
-      "save": "Save site content"
+      "save": "Save site content",
+      "hidden-now": "Buyers do not see it now. None of its campaigns is running."
     },
     "report": {
       "title": "Results",

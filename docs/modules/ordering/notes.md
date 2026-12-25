@@ -19,9 +19,9 @@ the domain design in `docs/design/domain/ordering.md`.
   | Scheduled         | The window starts after the acceptance time in open minutes (plus the extra minutes of a busy store), and lies whole inside one stretch of the store's open time. |
   | Pickup            | The next opening is at most `pickupDaysAheadMax` local days ahead and, under Manual acceptance, an acceptance deadline exists.                                    |
 
-- **A store without hours of its own** follows the Market's week and gets exactly the answers of today,
-  except in the time its own special day, closed days or pause covers. A test compares both sides of the
-  switch, with Manual and Automatic acceptance.
+- **A store without hours of its own** follows the Market's week, and checkout judges it exactly as if
+  that week were its own (ADR-0069): no window outside it, and `collectFrom` for a pickup. A test compares
+  both kinds of store, with Manual and Automatic acceptance. Its deadlines are another matter (next section).
 - **Busy** adds its minutes to the frozen preparation time of Instant, Same day and Pickup orders, up to
   2880, and closes nothing.
 - **No guess.** A failed read or one `unreadable` schedule answers `ordering.check-unavailable` for the
@@ -94,6 +94,14 @@ of before. `application/store-deadlines-flow.ts` holds the reads, `domain/store-
   `admin.cancels-held`, once a UTC day per store, or once per Market when the rules are the cause. The
   log says `ordering.acceptance-expiry.unreadable` and `ordering.ready-deadline.unreadable` at each run.
 - **Later.** FE-20261224-no-deadline-cancel-reason.
+
+## What a buyer saved this year (marketing plan PR 3.9, 25 Dec 2026)
+
+`GET orders/savings` (`ordering.view-own-savings`, rule `own-resources`) sums the discounts frozen on the
+customer's paid orders since 1 January in the Market's time zone, plus the promo store credit from the wallet's
+facade. The rule per line is `domain/own-savings.ts`; the reads are `PrismaOwnSavingsReader`, all through the
+existing indexes by account, order and seller order. The page and the reasons: docs/modules/promotions/notes.md,
+"Savings and activity".
 
 ## Commission rewards at checkout (marketing plan PR 3.6, ADR-0067, 2026-12-25)
 

@@ -37,6 +37,7 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
     if (config === undefined) return null;
     return {
       mode: config.mode,
+      pushMode: config.pushMode ?? 'off',
       testAccountIds: (config.testAccountIds ?? []).map((id) => id as Id<'Account'>),
       approvalAbove: config.approvalAbove,
       holdOutBps: config.holdOutBps,

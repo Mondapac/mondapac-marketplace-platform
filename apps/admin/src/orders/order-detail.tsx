@@ -1,3 +1,5 @@
+'use client';
+
 import {
   BackLink,
   Badge,
@@ -18,7 +20,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { formatMoney } from '../pricing/format.ts';
 import { known } from '../sellers/format.ts';
-import { formatInstant, shortInstant } from '../shared/format.ts';
+import { useInstant, useShortInstant } from '../shared/panel-zone.tsx';
 import { numberFormat } from '../shared/intl.ts';
 import { shortId } from '../shared/short-id.ts';
 import { CopyIdButton } from './copy-id-button.tsx';
@@ -104,6 +106,7 @@ export function OrderDetail({
 }) {
   const t = useTranslations('orders');
   const locale = useLocale();
+  const instant = useInstant();
   return (
     <div className="flex flex-col gap-4">
       <BackLink
@@ -128,7 +131,7 @@ export function OrderDetail({
         />
         <p className="text-sm text-fg-muted">
           {t('detail.meta', {
-            placed: formatInstant(order.createdAt, locale),
+            placed: instant(order.createdAt),
             sellers: order.sellerOrders.length,
             total: formatMoney(order.total, locale),
           })}
@@ -215,6 +218,7 @@ const paidWithoutCard = (order: AdminOrderDetail): boolean =>
 function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
   const t = useTranslations('orders');
   const locale = useLocale();
+  const instant = useInstant();
   const rows: readonly DataListRow[] = [
     {
       label: t('field.payment'),
@@ -222,14 +226,12 @@ function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
     },
     {
       label: t('field.paid'),
-      value: order.confirmedAt && formatInstant(order.confirmedAt, locale),
+      value: order.confirmedAt && instant(order.confirmedAt),
     },
     ...(order.cancelledAt === null
       ? []
-      : [{ label: t('field.cancelled'), value: formatInstant(order.cancelledAt, locale) }]),
-    ...(order.payBy === null
-      ? []
-      : [{ label: t('field.pay-by'), value: formatInstant(order.payBy, locale) }]),
+      : [{ label: t('field.cancelled'), value: instant(order.cancelledAt) }]),
+    ...(order.payBy === null ? [] : [{ label: t('field.pay-by'), value: instant(order.payBy) }]),
     {
       label: t('field.payment-intent'),
       value: order.paymentIntentId ? (
@@ -313,6 +315,7 @@ function RefundRow({
   readonly refund: Refund;
   readonly locale: string;
 }) {
+  const instant = useInstant();
   const t = useTranslations('orders');
   const part = order.sellerOrders.find((each) => each.sellerOrderId === refund.sellerOrderId);
   const seller =
@@ -343,7 +346,7 @@ function RefundRow({
           {' · '}
           {t(`refunds.loss.${known(refund.lossBearer, LOSS_BEARERS)}`)}
           {' · '}
-          {formatInstant(refund.requestedAt, locale)}
+          {instant(refund.requestedAt)}
         </div>
       </div>
       {refund.state === 'failed' ? (
@@ -415,7 +418,7 @@ function CustomerCard({
 
 function ActivityCard({ order }: { readonly order: AdminOrder }) {
   const t = useTranslations('orders');
-  const locale = useLocale();
+  const instant = useInstant();
   const events = orderEvents(order);
   return (
     <Card title={t('detail.activity')}>
@@ -423,7 +426,7 @@ function ActivityCard({ order }: { readonly order: AdminOrder }) {
         {events.map((event, index) => (
           <li key={`${event.kind}-${index}`} className="flex flex-col">
             <span>{eventText(event, t)}</span>
-            <span className="text-sm text-fg-muted">{formatInstant(event.at, locale)}</span>
+            <span className="text-sm text-fg-muted">{instant(event.at)}</span>
           </li>
         ))}
       </ol>
@@ -445,7 +448,7 @@ function eventText(event: OrderEvent, t: ReturnType<typeof useTranslations>): st
  */
 function PartSteps({ part, paidAt }: { readonly part: SellerPart; readonly paidAt: string }) {
   const t = useTranslations('orders.steps');
-  const locale = useLocale();
+  const shortInstant = useShortInstant();
   const pickup = part.deliveryMethod === 'pickup';
   const delivered = part.deliveredAt !== null || part.fulfilment === 'delivered';
   const shipped = part.shippedAt !== null || part.fulfilment === 'shipped' || delivered;
@@ -482,10 +485,7 @@ function PartSteps({ part, paidAt }: { readonly part: SellerPart; readonly paidA
         key: step.key,
         label: label(step.key),
         reached: step.at !== null,
-        when:
-          step.at === null || actual[step.key] === null
-            ? ''
-            : `${shortInstant(step.at, locale)} UTC`,
+        when: step.at === null || actual[step.key] === null ? '' : shortInstant(step.at),
       }))}
     />
   );
@@ -510,6 +510,7 @@ function SellerPartCard({
 }) {
   const t = useTranslations('orders');
   const locale = useLocale();
+  const instant = useInstant();
   const hasCourier =
     delivery?.parts.some((each) => each.sellerOrderId === part.sellerOrderId) === true;
   const rows: readonly DataListRow[] = [
@@ -546,7 +547,7 @@ function SellerPartCard({
       : [
           {
             label: t('field.delivery-window'),
-            value: `${formatInstant(part.deliveryWindowStart, locale)} \u2013 ${formatInstant(part.deliveryWindowEnd, locale)}`,
+            value: `${instant(part.deliveryWindowStart)} \u2013 ${instant(part.deliveryWindowEnd)}`,
           },
         ]),
     // The delivery section below holds the carrier and its reference once a courier booking is known.

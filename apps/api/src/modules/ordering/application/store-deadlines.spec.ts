@@ -352,6 +352,14 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
       const opening = at(`2026-10-16T${TEST_ACCEPTANCE_RULES.businessHours.open}:00Z`);
       expect(partOf(orderId).acceptBy).toEqual(opening.add({ minutes: businessMinutes }));
     });
+
+    it('gets a later automatic cancel only when its own closing touches the grace', async () => {
+      // Closed today and tomorrow: both graces last to the end of Friday, its next working day.
+      use(onMarketWeek(closedFrom(T0, 2)));
+      const [, , readyBy, collectBy] = await deadlines(T0, PICKUP, true);
+      const friday = at(`2026-10-16T${TEST_ACCEPTANCE_RULES.businessHours.close}:00Z`).toString();
+      expect([readyBy, collectBy]).toEqual([friday, friday]);
+    });
   });
 
   describe('the acceptance deadline', () => {

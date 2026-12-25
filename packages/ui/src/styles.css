@@ -3,6 +3,7 @@
  * switched off, so every colour in the panels is a token. */
 @import 'tailwindcss';
 @import '../../../docs/design/tokens/tokens.css';
+@import './fonts/fonts.css';
 
 @theme inline {
   --color-*: initial;
@@ -82,7 +83,8 @@
 @source './';
 
 html {
-  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  /* The token, or the font of the page's language (fonts/fonts.css). */
+  font-family: var(--mp-font-family-sans);
   background: var(--mp-color-bg-page);
   color: var(--mp-color-text-primary);
 }
@@ -145,7 +147,7 @@ body {
 
 /* Sign-in showcase background (john 24 Nov: background only). Colours made in code first (speed
  * mode), to be back-ported to the Figma tokens. Mesh colour fields on the base token, a fine dot
- * grain, and a halo, ring and tilted glass card that sit top right. Pure CSS, decoration only. */
+ * grain, and a halo, ring and tilted glass card that sit at the top of the inline end. Pure CSS, decoration only. */
 .mp-auth-showcase {
   --mp-showcase-halo: rgba(98, 80, 214, 0.22);
   background-image:
@@ -190,7 +192,7 @@ body {
 .mp-auth-showcase-deco {
   position: absolute;
   top: 16px;
-  right: 28px;
+  inset-inline-end: 28px;
   width: 270px;
   height: 300px;
   pointer-events: none;
@@ -199,7 +201,7 @@ body {
 .mp-auth-showcase-halo {
   position: absolute;
   top: -30px;
-  right: -30px;
+  inset-inline-end: -30px;
   width: 280px;
   height: 280px;
   border-radius: 50%;
@@ -208,7 +210,7 @@ body {
 .mp-auth-showcase-ring {
   position: absolute;
   top: 0;
-  right: 0;
+  inset-inline-end: 0;
   width: 220px;
   height: 220px;
   border-radius: 50%;
@@ -227,7 +229,7 @@ body {
 .mp-auth-showcase-glass {
   position: absolute;
   top: 116px;
-  right: 52px;
+  inset-inline-end: 52px;
   width: 250px;
   height: 160px;
   border-radius: 18px;
@@ -243,6 +245,12 @@ body {
     0 24px 48px -24px rgba(0, 0, 0, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(6px);
+}
+[dir='rtl'] .mp-auth-showcase-deco {
+  transform-origin: top left;
+}
+[dir='rtl'] .mp-auth-showcase-glass {
+  transform: rotate(8deg);
 }
 @media (max-width: 99.94rem) {
   .mp-auth-showcase-deco {
@@ -367,6 +375,9 @@ body {
     width: 35%;
     animation: mp-list-refresh-run 1.2s ease-in-out infinite;
   }
+  [dir='rtl'] .mp-list-refresh-bar {
+    animation-name: mp-list-refresh-run-rtl;
+  }
 }
 @keyframes mp-list-refresh-run {
   from {
@@ -375,6 +386,24 @@ body {
   to {
     transform: translateX(300%);
   }
+}
+@keyframes mp-list-refresh-run-rtl {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(-300%);
+  }
+}
+
+/* Charts keep left to right on every page: time runs that way, the value axis is on the left and
+ * the arrow keys follow it. SVG turns `text-anchor` round with the direction, so it is set here; a
+ * label in a right-to-left language still orders its own words ("25 Dec" in Persian). */
+.mp-chart {
+  direction: ltr;
+}
+.mp-chart text {
+  unicode-bidi: plaintext;
 }
 
 /* Sidebar scroll fade (ScrollFade): the edge with more content beyond it fades into the surface

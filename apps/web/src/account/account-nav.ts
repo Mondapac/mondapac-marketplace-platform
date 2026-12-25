@@ -88,11 +88,12 @@ const UNDER_REWARDS: ReadonlySet<string> = new Set([
   '/account/club',
   '/account/credit',
   '/account/invite',
+  '/account/rewards/history',
 ]);
 
 /**
  * The menu entry of the current page: an order's details belong to Orders, and the club's page,
- * Store credit and Invite friends, which have no entry of their own, to Rewards.
+ * Store credit, Invite friends and the rewards history, which have no entry of their own, to Rewards.
  */
 export function useAccountCurrent(): string | undefined {
   const path = usePathname();

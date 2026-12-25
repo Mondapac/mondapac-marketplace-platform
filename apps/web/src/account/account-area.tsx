@@ -64,6 +64,7 @@ export function AccountArea({
 export function backTarget(path: string): AccountBack | null {
   // An order's page has its own back link to Orders.
   if (/^\/account\/orders\/[^/]+/.test(path)) return null;
+  if (path.startsWith('/account/rewards/')) return { href: '/account/rewards', key: 'rewards' };
   if (
     /^\/account\/(orders|addresses|lists|stores|settings|reviews|credit|club|rewards|invite)(\/|$)/.test(
       path,
@@ -75,7 +76,7 @@ export function backTarget(path: string): AccountBack | null {
 
 export interface AccountBack {
   readonly href: string;
-  readonly key: 'account' | 'settings';
+  readonly key: 'account' | 'settings' | 'rewards';
 }
 
 /**

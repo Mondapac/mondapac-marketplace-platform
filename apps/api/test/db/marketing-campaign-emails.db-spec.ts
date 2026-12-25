@@ -29,7 +29,11 @@ import { SendCampaignEmails } from '../../src/modules/marketing/application/use-
 import { StopCampaignEmail } from '../../src/modules/marketing/application/use-cases/stop-campaign-email.use-case';
 import { UnscheduleCampaignEmail } from '../../src/modules/marketing/application/use-cases/unschedule-campaign-email.use-case';
 import { ViewCampaignEmails } from '../../src/modules/marketing/application/use-cases/view-campaign-emails.use-case';
-import type { CampaignMail, CampaignMailOutcome } from '../../src/modules/marketing/contracts';
+import type {
+  CampaignMail,
+  CampaignMailOutcome,
+  CampaignPush,
+} from '../../src/modules/marketing/contracts';
 import { MARKETING_AUDIT_ACTIONS } from '../../src/modules/marketing/domain/audit';
 import type { CampaignRecord } from '../../src/modules/marketing/domain/campaign';
 import type { CampaignEmailRecord } from '../../src/modules/marketing/domain/campaign-email';
@@ -104,10 +108,16 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
   /** The customers who agreed, in the order of their ids; the group's version as the job reads it. */
   let audience: Id<'Account'>[];
   let groupVersion: number | null;
+  /** The most customers one page of the audience holds here; the job's own limit when null. */
+  let pageSize: number | null;
   let quiet: boolean;
   let senderReady: boolean;
   let mailed: { accountId: Id<'Account'>; mail: CampaignMail }[];
   let samples: CampaignMail[];
+  let pushed: { accountId: Id<'Account'>; push: CampaignPush }[];
+  let pushSamples: { push: CampaignPush; pageUrl: string }[];
+  let pushReady: boolean;
+  let channels: string[];
   let samplesLeft: number;
   let outcome: (accountId: Id<'Account'>) => CampaignMailOutcome | Promise<CampaignMailOutcome>;
 
@@ -129,14 +139,20 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     proofs = [];
     audience = Array.from({ length: 5 }, () => ids.next<'Account'>()).sort();
     groupVersion = null;
+    pageSize = null;
     quiet = false;
     senderReady = true;
     mailed = [];
     samples = [];
+    pushed = [];
+    pushSamples = [];
+    pushReady = true;
+    channels = [];
     samplesLeft = 10;
     outcome = () => 'sent';
     settings = {
       mode: 'live',
+      pushMode: 'live',
       testAccountIds: [],
       approvalAbove: 200,
       holdOutBps: 0,
@@ -185,8 +201,23 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
           return result;
         },
       },
+      push: {
+        readiness: () => Promise.resolve({ senderReady: pushReady, quiet }),
+        reachable: () => Promise.reject(new Error('the audience asks this itself')),
+        sendSample: (_context, push, pageUrl) => {
+          pushSamples.push({ push, pageUrl });
+          return Promise.resolve('sent');
+        },
+        send: async (_context, push, accountId) => {
+          const result = await outcome(accountId);
+          if (result === 'sent') pushed.push({ accountId, push });
+          return result;
+        },
+      },
       audience: {
-        page: (_context, { after, limit }) => {
+        page: (_context, { channel, after, limit: asked }) => {
+          channels.push(channel);
+          const limit = Math.min(asked, pageSize ?? asked);
           const rest = audience.filter((one) => after === null || one > after);
           const page = rest.slice(0, limit);
           return Promise.resolve({
@@ -487,19 +518,21 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
   });
 
   it('goes on where the time ran out, page by page', async () => {
-    audience = Array.from({ length: 450 }, () => ids.next<'Account'>()).sort();
-    settings = { ...settings, approvalAbove: 1000 };
+    // Small pages: every customer costs two units of work on the database, and the pages are what
+    // this test is about, not how many customers they hold.
+    pageSize = 20;
+    audience = Array.from({ length: 45 }, () => ids.next<'Account'>()).sort();
     const { email } = await dueEmail();
-    let left = 210;
+    let left = 21;
     outcome = () => {
       if ((left -= 1) === 0) clock.set(clock.now().add({ seconds: 61 }));
       return 'sent';
     };
-    expect(unwrap(await job())).toMatchObject({ sent: 210 });
-    expect((await current(email)).cursor).toBe(audience[199]);
-    expect(unwrap(await job())).toMatchObject({ sent: 240 });
-    expect(new Set(mailed.map((one) => one.accountId)).size).toBe(450);
-    expect(mailed).toHaveLength(450);
+    expect(unwrap(await job())).toMatchObject({ sent: 21 });
+    expect((await current(email)).cursor).toBe(audience[19]);
+    expect(unwrap(await job())).toMatchObject({ sent: 24 });
+    expect(new Set(mailed.map((one) => one.accountId)).size).toBe(45);
+    expect(mailed).toHaveLength(45);
     expect((await current(email)).status).toBe('SENT');
   });
 
@@ -735,6 +768,17 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
     expect(await set("texts = '[]'")).toBe(CHECK);
     // `sql` is the application login.
     expect(await set('campaign_id = id')).toBe(NO_PRIVILEGE);
+    expect(await set("channel = 'push'")).toBe(NO_PRIVILEGE);
+    expect(
+      await sql
+        .query(
+          `INSERT INTO marketing.campaign_emails
+           SELECT (jsonb_populate_record(e, jsonb_build_object('id', gen_random_uuid(), 'channel', 'sms'))).*
+           FROM marketing.campaign_emails AS e WHERE id = $1`,
+          [email.id],
+        )
+        .catch((error: { constraint?: string }) => error.constraint),
+    ).toBe('campaign_emails_channel_check');
     await expect(
       sql.query('UPDATE marketing.campaign_email_recipients SET account_id = email_id'),
     ).rejects.toMatchObject({ code: NO_PRIVILEGE });
@@ -751,6 +795,93 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
       expect(failure(await sample())).toEqual({ code });
     }
     expect((await current(email)).sample).toBeNull();
+  });
+
+  describe('as a phone notification', () => {
+    const PUSH = {
+      channel: 'push',
+      texts: { en: { title: 'Fresh dates', body: 'From shops near you.' } },
+    };
+
+    it('is tried, scheduled and sent through its own sender to its own audience', async () => {
+      const { campaign, link, email } = await dueEmail(PUSH);
+      const expected = {
+        id: email.id,
+        kind: 'offers',
+        defaultLanguage: 'en',
+        texts: PUSH.texts,
+        path: `/go/${link.slug}`,
+        expiresAt: campaign.endsAt,
+      };
+      expect(pushSamples).toEqual([
+        { push: expected, pageUrl: `https://shop.example/go/${link.slug}` },
+      ]);
+      unwrap(await job());
+      expect(pushed.map(({ accountId }) => accountId)).toEqual(audience);
+      expect(pushed[0]!.push).toEqual(expected);
+      expect(new Set(channels)).toEqual(new Set(['push']));
+      expect([samples, mailed]).toEqual([[], []]);
+      expect(await current(email)).toMatchObject({ channel: 'push', status: 'SENT' });
+      expect(
+        audited.find(({ action }) => action === 'marketing.campaign-email.created'),
+      ).toMatchObject({
+        after: { channel: 'push' },
+      });
+      const written = audited.filter(({ action }) => action.includes('campaign-email'));
+      expect(JSON.stringify(written)).not.toContain('Fresh dates');
+    });
+
+    it('has a mode and a sender of its own', async () => {
+      const { campaign, email } = await draftEmail(PUSH);
+      settings = { ...settings, pushMode: 'off' };
+      const sample = () => make(SendCampaignEmailSample).execute(writer, target(email));
+      expect(failure(await sample())).toMatchObject({ reasons: ['switched-off'] });
+      const shown = await view(campaign);
+      expect(shown).toMatchObject({ mode: 'live', pushMode: 'off' });
+      expect(shown.emails[0]!.blockers).toContain('switched-off');
+      settings = { ...settings, mode: 'off', pushMode: 'live' };
+      senderReady = false;
+      unwrap(await sample());
+      unwrap(await job());
+      expect((await view(campaign)).emails[0]).toMatchObject({ blockers: [] });
+      pushReady = false;
+      expect(failure(await schedule(email))).toMatchObject({ reasons: ['sender-unconfigured'] });
+      pushReady = true;
+      unwrap(await schedule(email));
+      clock.set(Temporal.Instant.from(SEND_AT));
+      settings = { ...settings, mode: 'live', pushMode: 'off' };
+      unwrap(await job());
+      expect(pushed).toEqual([]);
+      settings = { ...settings, mode: 'off', pushMode: 'live' };
+      unwrap(await job());
+      expect(pushed).toHaveLength(5);
+    });
+
+    it('reaches only the test accounts in test mode', async () => {
+      settings = { ...settings, pushMode: 'test', testAccountIds: [audience[2]!] };
+      await dueEmail(PUSH);
+      unwrap(await job());
+      expect(pushed.map(({ accountId }) => accountId)).toEqual([audience[2]]);
+    });
+
+    it('never becomes an email, nor an email a notification', async () => {
+      const { link, email } = await draftEmail(PUSH);
+      const edit = (change: object) =>
+        make(EditCampaignEmail).execute(writer, { ...target(email), ...termsOf(link, change) });
+      expect(failure(await edit({}))).toEqual({
+        code: 'validation.failed',
+        fields: [{ path: 'channel', code: 'value' }],
+      });
+      const body = { ...PUSH, texts: { en: { title: 'Fresh dates', body: 'Other words.' } } };
+      expect(unwrap(await edit(body))).toMatchObject({ contentVersion: 2, sample: null });
+    });
+
+    it('counts with the emails around it for the second person', async () => {
+      settings = { ...settings, approvalAbove: 9 };
+      unwrap(await schedule((await readyEmail()).email));
+      const second = unwrap(await schedule((await readyEmail(PUSH)).email));
+      expect(second.status).toBe('AWAITING_APPROVAL');
+    });
   });
 
   it('shows and changes nothing of another Market', async () => {

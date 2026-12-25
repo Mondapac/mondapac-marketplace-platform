@@ -358,7 +358,7 @@ export class AdminCustomerActivityController {
     summary: 'The changes of a customer’s marketing consent (super list, admin)',
     description:
       'Needs customers.customers.view and legal.customer-consent.view. Body: `filters` ' +
-      `(\`channel\`: an array of email), \`sort\` (occurred), ${PAGING}. Each row: when, the ` +
+      `(\`channel\`: an array of email, push), \`sort\` (occurred), ${PAGING}. Each row: when, the ` +
       'channel, granted or withdrawn and the source (sign-up, account, unsubscribe-link). Read only.',
   })
   @ApiHeader(CSRF)

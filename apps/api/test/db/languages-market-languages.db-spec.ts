@@ -14,6 +14,7 @@ import { RemoveLanguage } from '../../src/modules/languages/application/use-case
 import { TurnOffLanguage } from '../../src/modules/languages/application/use-cases/turn-off-language.use-case';
 import { ViewLanguageHistory } from '../../src/modules/languages/application/use-cases/view-language-history.use-case';
 import { LANGUAGES_EVENTS } from '../../src/modules/languages/domain/events';
+import { SUPPORTED_LANGUAGE_CODES } from '../../src/modules/languages';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import { PrismaMarketLanguageRepository } from '../../src/modules/languages/infrastructure/prisma-market-language.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -191,6 +192,22 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
         expectedVersion: 5,
       }),
     ).toEqual({ ok: false, error: { code: 'languages.conflict' } });
+  });
+
+  it('stores every language of the registry, the three-letter one too (ADR-0068)', async () => {
+    const context = admin(market);
+    const present = await read(market, 'writable');
+    const taken = present.ok ? present.value : [];
+    for (const language of SUPPORTED_LANGUAGE_CODES) {
+      if (taken.includes(language) || language === 'fa' || language === 'ar') continue;
+      expect(await new AddLanguage(gate, deps).execute(context, { language })).toMatchObject({
+        ok: true,
+        value: { language: { code: language, state: 'draft' } },
+      });
+      expect(
+        await new RemoveLanguage(gate, deps).execute(context, { language, expectedVersion: 1 }),
+      ).toEqual({ ok: true, value: { language: null } });
+    }
   });
 
   it('refuses an unknown state and a turn-off without a reason (CHECKs)', async () => {

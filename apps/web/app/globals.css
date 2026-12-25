@@ -10311,7 +10311,8 @@ button.login {
 .rw-list[hidden] {
   display: none;
 }
-.rw-coupons > .lnk {
+.rw-coupons > .lnk,
+.rw-log ~ .btn {
   justify-self: start;
 }
 .rw-tk {
@@ -10437,6 +10438,137 @@ button.login {
 @media (min-width: 900px) {
   .rw-top:has(> :nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Savings and activity (marketing plan PR 3.9): beside the title, the newest rows and their page. */
+.rw-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.rw-title h1:focus,
+.rw-sum h2:focus,
+.ac-empty p:focus {
+  outline: none;
+}
+.rw-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border-radius: var(--sf-radius-pill);
+  background: var(--sf-ok-soft);
+  color: var(--sf-ok-ink);
+  font-size: calc(15px * var(--fs));
+  line-height: calc(20px * var(--fs));
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.rw-saved:hover span {
+  text-decoration: underline;
+}
+.rw-saved .ico {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.rw-saved-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  color: var(--sf-slate);
+}
+.rw-last:empty {
+  display: none;
+}
+/* Out of the layout while empty, but still there for a screen reader to watch. */
+.ac-card p.rw-note:empty {
+  position: absolute;
+}
+.rw-last {
+  align-items: start;
+}
+.rw-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rw-log li {
+  display: grid;
+  scroll-margin-top: calc(var(--sf-header-height) + 16px);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 52px;
+  padding: 4px 0;
+  border-top: 1px solid var(--sf-line);
+}
+.rw-log li:first-child {
+  border-top: 0;
+}
+.rw-log time {
+  grid-column: 1;
+  color: var(--sf-slate);
+  font-size: calc(14px * var(--fs));
+  line-height: calc(20px * var(--fs));
+}
+.rw-log time:empty {
+  display: none;
+}
+.rw-log li > div {
+  grid-column: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rw-log b {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  white-space: nowrap;
+}
+.rw-log b.in {
+  color: var(--sf-ok-ink);
+}
+.ac-card p.rw-total {
+  color: var(--sf-ink);
+  font-size: calc(28px * var(--fs));
+  line-height: calc(36px * var(--fs));
+  font-weight: 800;
+  text-align: start;
+}
+.rw-sum dl {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  margin: 0;
+}
+.rw-sum dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.rw-sum dd {
+  margin: 0;
+  font-weight: 700;
+}
+@media (min-width: 700px) {
+  .rw-log.wide li {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+  .rw-log.wide li > div {
+    grid-column: 2;
+  }
+  .rw-log.wide b {
+    grid-row: 1;
+    grid-column: 3;
   }
 }
 /* Invite friends (marketing plan PR 3.4): the invite link's page, the share box and the counts. */

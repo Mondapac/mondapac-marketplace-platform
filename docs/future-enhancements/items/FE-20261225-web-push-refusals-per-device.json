@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-web-push-refusals-per-device",
+  "area": "infra",
+  "title": "Forget a device whose push service keeps refusing us",
+  "desc": "A device subscribed with another key is refused at every send and stays. Five refusals in a row pause a campaign for 30 minutes, so many such devices could slow one down. Count refusals per device and delete it after a few.",
+  "src": "docs/modules/notifications/customer-push.md (marketing plan PR 5.5, security review)",
+  "date": "2026-12-25",
+  "trig": "before the first large notification campaign",
+  "prio": "پایین",
+  "status": "موکول"
+}

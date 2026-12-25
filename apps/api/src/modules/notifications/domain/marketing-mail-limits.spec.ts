@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { isQuietTime, withOneMore, withoutOne } from './marketing-mail-limits';
+import { isQuietTime, nextQuietStart, withOneMore, withoutOne } from './marketing-mail-limits';
 
 // The limits of every marketing mail (marketing plan PR 5.3): two a week for one customer and
 // none in the Market's quiet hours.
@@ -83,5 +83,28 @@ describe('quiet hours', () => {
     const noon = { from: '12:00', until: '14:00' };
     expect(isQuietTime(at('2026-12-01T03:00:00Z'), 'Australia/Brisbane', noon)).toBe(true);
     expect(isQuietTime(at('2026-12-01T04:00:00Z'), 'Australia/Brisbane', noon)).toBe(false);
+  });
+});
+
+describe('the next start of the quiet hours', () => {
+  const quiet = { from: '20:00', until: '09:00' };
+
+  it.each([
+    ['later today', '2026-12-25T01:00:00Z', '2026-12-25T10:00:00Z'],
+    ['tomorrow, at its very start', '2026-12-25T10:00:00Z', '2026-12-26T10:00:00Z'],
+    ['tomorrow, while it is quiet', '2026-12-25T12:00:00Z', '2026-12-26T10:00:00Z'],
+  ])('is %s in Brisbane', (_name, now, start) => {
+    expect(nextQuietStart(at(now), 'Australia/Brisbane', quiet)?.toString()).toBe(start);
+  });
+
+  it('follows a clock change of the zone', () => {
+    // Sydney goes from +11 to +10 on 4 April 2027, 03:00.
+    const start = nextQuietStart(at('2027-04-03T10:00:00Z'), 'Australia/Sydney', quiet);
+    expect(start?.toString()).toBe('2027-04-04T10:00:00Z');
+  });
+
+  it('is never for an empty window', () => {
+    const never = { from: '00:00', until: '00:00' };
+    expect(nextQuietStart(at('2026-12-25T01:00:00Z'), 'Australia/Brisbane', never)).toBeNull();
   });
 });

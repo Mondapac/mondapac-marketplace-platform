@@ -76,6 +76,7 @@ const row = (n: string, patch: Partial<ReferralRow> = {}): ReferralRow => ({
   people: { referrerAccountId: id('c1'), refereeAccountId: id('c2') },
   orderId: id('d1'),
   heldAt: '2026-12-23T00:00:00Z',
+  dueAt: null,
   holdReasons: ['SAME_ADDRESS'],
   releaseRequestedAt: null,
   lastCheck: { at: CHECKED, findings: ['SAME_ADDRESS'] },
@@ -214,7 +215,7 @@ describe('the reward', () => {
     page();
     fireEvent.click(screen.getByRole('switch', { name: /^Test mode/ }));
     fireEvent.click(button('Publish changes'));
-    expect(dialog().getByText(/will get real rewards too/)).toBeTruthy();
+    expect(dialog().getByText(/stay a test\. They will not get a reward/)).toBeTruthy();
   });
 
   it('opens no dialog while a field is wrong, and goes to that field', async () => {
@@ -338,6 +339,24 @@ describe('the referrals', () => {
     expect(lists()[0]).toContain('view=review');
     expect(lists()[0]).toContain('sort=held');
     expect(await screen.findByText('Same address')).toBeTruthy();
+  });
+
+  it('says when one in its return period is decided, with nothing to decide', async () => {
+    reply.rows = [
+      row('a1', {
+        status: 'WAITING',
+        heldAt: null,
+        holdReasons: [],
+        lastCheck: null,
+        dueAt: '2027-01-05T00:00:00Z',
+      }),
+    ];
+    page('referrals');
+    expect(await screen.findByRole('button', { name: 'In return period' })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /^Open referral/ }));
+    expect(await screen.findByText('Decided on')).toBeTruthy();
+    expect(screen.getByText(/when the order can no longer be returned$/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull();
   });
 
   it('keeps a draft of the reward while a list is open', () => {

@@ -4,7 +4,7 @@ import { Badge, Banner, Card, PageHeader } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ProductRevisions } from './product-revisions.tsx';
-import { formatInstant } from '../../shared/format.ts';
+import { useInstant } from '../../shared/panel-zone.tsx';
 import { REVISION_REASONS } from '../types.ts';
 import { DecisionCard } from './decision.tsx';
 import {
@@ -56,6 +56,7 @@ export function VersionReview({
   const t = useTranslations('catalog.version');
   const tq = useTranslations('catalog.queue');
   const locale = useLocale();
+  const instant = useInstant();
   const { revision, published } = read;
   const name =
     revision.texts[locale]?.name ?? Object.values(revision.texts)[0]?.name ?? read.productCode;
@@ -91,7 +92,7 @@ export function VersionReview({
           <Fact label={t('summary.revision')}>
             {t('summary.revision-no', { number: revision.revisionNo })}
           </Fact>
-          <Fact label={t('summary.submitted')}>{formatInstant(revision.submittedAt, locale)}</Fact>
+          <Fact label={t('summary.submitted')}>{instant(revision.submittedAt)}</Fact>
         </dl>
         <ul className="flex flex-wrap gap-1" aria-label={t('summary.reasons')}>
           <li>

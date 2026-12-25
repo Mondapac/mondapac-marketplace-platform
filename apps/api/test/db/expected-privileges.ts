@@ -1188,6 +1188,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'status',
       ],
     },
+    // The gift coupons of the admins: the same life as an apology.
+    'promotions.promotion_gift_coupons': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'coupon_id',
+        'decided_at',
+        'decided_by_account_id',
+        'decline_reason',
+        'note',
+        'status',
+      ],
+    },
     'promotions.promotion_apology_locks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['locked_at'],
@@ -1210,6 +1222,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'cost_minor',
         'decided_at',
         'decided_by_account_id',
+        'due_at',
         'held_at',
         'hold_reasons',
         'qualifying_order_id',
@@ -2295,6 +2308,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // 200 per seller); a read is insert-only and leaves with its notice by the cascade.
     'notifications.in_app_notices': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'notifications.in_app_notice_reads': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing plan PR 5.5: a customer's phone or computer with marketing notifications on; renewed
+    // when the site opens on it, deleted when turned off and by retention (90 days).
+    'notifications.customer_push_devices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['device', 'renewed_at', 'session_id', 'subscription_cipher'],
+    },
     // Web Push (panel sound phase 2): a member's phone; renewed when the panel opens on it, stamped
     // after a send, deleted at sign-out, on loss of access, when gone and by retention (30 days).
     'notifications.push_devices': {

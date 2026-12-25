@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261225-marketing-campaign-dates-in-calendars",
+  "area": "admin",
+  "title": "Show campaign dates in the popups calendar, the slider schedule and the sliders list",
+  "desc": "Where a Market shows content by campaign dates, the popups calendar, the slider schedule and the status of a slider in the sliders list still go by the piece's own dates, so they can show a time when buyers do not see it. The lists and editors of the pieces already say it. Cut the shown spans to the campaign's dates, or mark them.",
+  "src": "FE-20261224-marketing-campaign-dates-in-editors; docs/modules/marketing/notes.md",
+  "date": "2026-12-25",
+  "trig": "When marketing.campaignDisplay is switched on in a Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}
