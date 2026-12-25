@@ -2,10 +2,10 @@
   "id": "FE-20261225-activation-no-issuer-warning",
   "area": "admin",
   "title": "Warn in the activation dialog when a certificate type has no active issuer",
-  "desc": "An admin can activate or approve a type that needs a registry issuer while none is active. The page says so before and after, but the activation dialog does not. Add one line there: sellers can't send a certificate of this type until one of its issuers is active.",
+  "desc": "An admin can activate or approve a type that needs a registry issuer while none is active. The page says so before and after, but the activation dialog does not. Add one line there: sellers can't send a certificate of this type until one of its issuers is active. Done on 25 Dec 2026, in the approve and activate dialogs of a new type and of a reactivation.",
   "src": "Certificate structure PR 1.2, review of the combined page",
   "date": "2026-12-25",
   "trig": "The next change to the certificate type page",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

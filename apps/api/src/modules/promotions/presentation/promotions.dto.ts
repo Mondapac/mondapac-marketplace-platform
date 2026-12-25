@@ -158,9 +158,18 @@ class PromotionCommonBody {
   @ApiProperty({
     nullable: true,
     type: Number,
-    description: 'BUY_X_GET_Y: cheapest units rewarded.',
+    description: 'BUY_X_GET_Y: cheapest units rewarded. GIFT_WITH_PURCHASE: free units.',
   })
   getQty!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description:
+      'GIFT_WITH_PURCHASE: the free product. `minSpendMinor` earns it and `reward.amountMinor` is ' +
+      'the highest list price one gift unit may have.',
+  })
+  giftProductId!: string | null;
   @ApiProperty({
     nullable: true,
     type: Number,
@@ -358,7 +367,8 @@ export class PromotionRequest {
     required: false,
     description:
       '`{ kind: "PERCENT", bps }` or `{ kind: "FIXED", amountMinor }`. Per unit for BUY_X_GET_Y ' +
-      'and FLASH_SALE; FIXED (the amount off one set) for BUNDLE. Not accepted for TIERED_CART ' +
+      'and FLASH_SALE; FIXED (the amount off one set) for BUNDLE; FIXED (the highest list price of one ' +
+      'gift unit) for GIFT_WITH_PURCHASE. Not accepted for TIERED_CART ' +
       '(its tiers) and MULTI_BUY (its group price).',
   })
   reward?: object;
@@ -373,9 +383,21 @@ export class PromotionRequest {
   @ApiProperty({ required: false, description: 'BUY_X_GET_Y: units to buy.' }) buyQty?: number;
   @ApiProperty({
     required: false,
-    description: 'BUY_X_GET_Y: the cheapest units that get the reward.',
+    description:
+      'BUY_X_GET_Y: the cheapest units that get the reward. GIFT_WITH_PURCHASE: the free units of ' +
+      'one order (1 to 10).',
   })
   getQty?: number;
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description:
+      'GIFT_WITH_PURCHASE: the free product, of the store that makes the offer or, for the ' +
+      'platform, of the one store in `sellerIds`. The buyer adds it to the cart; from ' +
+      '`minSpendMinor` of goods that count (without the gift) its price is taken off, whole or not ' +
+      'at all.',
+  })
+  giftProductId?: string;
   @ApiProperty({ required: false, description: 'MULTI_BUY: units in one group (2 or more).' })
   groupQty?: number;
   @ApiProperty({ required: false, description: 'MULTI_BUY: the price of one group, minor units.' })
@@ -843,6 +865,7 @@ export class PromotionFormOptionsBody {
     description: 'Platform money must stay in test mode until the Market confirms its tax ruling.',
   })
   testModeOnly!: boolean;
+  @ApiProperty({ description: 'Whether the Market has gifts with purchase.' }) gifts!: boolean;
   @ApiProperty({ type: String, description: 'Platform money above it needs a fresh code.' })
   stepUpAboveMinor!: string;
   @ApiProperty() sellerMaxDiscountBps!: number;
@@ -899,6 +922,7 @@ function common(view: Common) {
     })),
     buyQty: view.buyQty,
     getQty: view.getQty,
+    giftProductId: view.giftProductId,
     groupQty: view.groupQty,
     bundleItems: view.bundleItems.map((item) => ({
       productId: item.productId,
@@ -1077,6 +1101,7 @@ export const formOptionsBody = (view: PromotionFormOptions): PromotionFormOption
   currency: view.currency,
   timeZone: view.timeZone,
   testModeOnly: view.testModeOnly,
+  gifts: view.gifts,
   stepUpAboveMinor: minor(view.stepUpAbove),
   sellerMaxDiscountBps: view.sellerMaxDiscountBps,
   codeWarningBps: view.codeWarningBps,

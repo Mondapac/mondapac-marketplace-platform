@@ -1,6 +1,7 @@
 import type { ShowcaseIconKey } from '@mondapac/ui/showcase-icons';
 import type { StoreHoursAnswer } from '../store-hours/store-hours.ts';
 import type { SellerFilters, SellerSort } from '../sellers/sellers-state.ts';
+import type { StoreOffers } from './offers.ts';
 import type { PhotoSet, ZoomPhoto } from './photos.ts';
 import type { PictureSet, PictureSource } from './picture-set.ts';
 import type { ModulePicture, WidePicture } from './module-pictures.ts';
@@ -1144,10 +1145,26 @@ export interface CartCoupon extends CouponTerms {
 
 /** One discount of an order, for its own line in the summary. */
 export interface DiscountLine {
-  readonly kind: 'code' | 'first-order' | 'offer' | 'delivery';
-  /** The seller whose offer it is; null for a discount of the marketplace. */
+  readonly kind: 'code' | 'first-order' | 'gift' | 'offer' | 'delivery';
+  /** The seller whose offer or gift it is; null for a discount of the marketplace. */
   readonly sellerId: string | null;
   readonly amount: Money;
+}
+
+/** A gift with purchase of a store in the cart, as the server says it stands. */
+export interface CartGift {
+  readonly sellerId: string;
+  readonly productId: string;
+  readonly productName: string;
+  /** Free in this cart, earned but not in the cart, or for a bigger cart. */
+  readonly state: 'given' | 'earned' | 'spend-more';
+  readonly units: number;
+  /** `spend-more` only: what is still to add from this store. */
+  readonly remaining: Money | null;
+  /** The highest price of one unit: a dearer size of the product is not free. */
+  readonly maxPrice: Money;
+  /** Only some goods of the store count toward the minimum. */
+  readonly selectedGoods: boolean;
 }
 
 /** Everything the cart drawer and the cart page need beside the lines themselves. */
@@ -1408,6 +1425,8 @@ export interface SellerShop {
    * read is real: the tab then pages through the cards and shows a failed read inside the tab.
    */
   readonly storeProducts?: StoreProducts;
+  /** The store's live offers; absent when it has none (or the read failed): no Offers tab. */
+  readonly offers?: StoreOffers;
   /**
    * When the store is open. Absent while the Market does not use store hours; `failed` when they
    * could not be read in time: the open page then asks for them itself.

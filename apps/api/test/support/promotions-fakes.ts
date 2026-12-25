@@ -83,6 +83,7 @@ import type {
   OptInRepository,
 } from '../../src/modules/promotions/application/ports/opt-in.repository';
 import type { PriceHistory } from '../../src/modules/promotions/application/ports/price-history';
+import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
 import { LockContendedError } from '../../src/modules/promotions/application/ports/promotion.repository';
@@ -95,7 +96,10 @@ import type {
   StatusCriterion,
   UsageRecord,
 } from '../../src/modules/promotions/application/ports/promotion.repository';
-import type { FirstOrderSettings } from '../../src/modules/promotions/application/ports/promotions-policy';
+import type {
+  FirstOrderSettings,
+  PromotionsPolicy,
+} from '../../src/modules/promotions/application/ports/promotions-policy';
 import type {
   ReviewEntry,
   ReviewSearch,
@@ -700,8 +704,11 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
-  daysSoldAtPrice() {
-    return Promise.resolve(this.days);
+  /** How many asks each call held. */
+  readonly asked: number[] = [];
+  daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
+    this.asked.push(asks.length);
+    return Promise.resolve(asks.map(() => this.days));
   }
 }
 
@@ -739,6 +746,28 @@ export class FakeSellerCommission implements SellerCommission {
     });
   }
 }
+
+/** Names every product but the ones in `unknown`, which have no page. */
+export class FakeProductNames implements ProductNames {
+  readonly unknown = new Set<string>();
+  productNames(_context: CallContext, productIds: readonly Id<'Product'>[]) {
+    return Promise.resolve(
+      new Map(
+        productIds
+          .filter((id) => !this.unknown.has(id))
+          .map((id) => [id, `Product ${id.slice(-4)}`]),
+      ),
+    );
+  }
+}
+
+/** The Market's own settings with gifts with purchase switched on. */
+export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  settings: (market) => {
+    const own = policy.settings(market);
+    return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+  },
+});
 
 /** A seller's catalogue: the products it sells and the sell units it owns. */
 export class FakeSellerCatalogue implements SellerCatalogue {

@@ -1,4 +1,4 @@
-import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { DaysAtPriceSystemQuery } from '../application/use-cases/days-at-price-system.use-case';
 import type { DaysAtPriceQuery } from '../application/use-cases/days-at-price.use-case';
@@ -6,6 +6,7 @@ import type { EffectivePricesSystemQuery } from '../application/use-cases/effect
 import type { EffectivePricesQuery } from '../application/use-cases/effective-prices.use-case';
 import type {
   EffectivePriceMap,
+  PriceDaysAsk,
   PriceKey,
   PricingBatchTooLarge,
   PricingFacade,
@@ -38,12 +39,16 @@ export class PricingFacadeImplementation implements PricingFacade {
 
   daysAtPrice(
     context: CallContext,
-    key: PriceKey,
-    price: Money,
+    asks: readonly PriceDaysAsk[],
     windowDays: number,
-  ): Promise<Result<number | null, AccessDenied | PricingValidationFailed>> {
+  ): Promise<
+    Result<
+      readonly (number | null)[],
+      AccessDenied | PricingValidationFailed | PricingBatchTooLarge
+    >
+  > {
     const useCase =
       context.actor.kind === 'system' ? this.useCases.daysAtPriceSystem : this.useCases.daysAtPrice;
-    return useCase.execute(context, { key, price, windowDays });
+    return useCase.execute(context, { asks, windowDays });
   }
 }

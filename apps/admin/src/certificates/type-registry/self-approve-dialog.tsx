@@ -43,6 +43,7 @@ export function SelfApproveDialog({
   proposal,
   name,
   words = null,
+  noActiveIssuer,
   csrfToken,
   onClose,
 }: {
@@ -52,6 +53,8 @@ export function SelfApproveDialog({
   readonly name: string;
   /** For a new type only: the words of an inactive type are checked already. */
   readonly words?: NewTypeWords | null;
+  /** The type needs an issuer from the registry and none of its issuers is active. */
+  readonly noActiveIssuer: boolean;
   readonly csrfToken: string;
   readonly onClose: () => void;
 }) {
@@ -123,6 +126,7 @@ export function SelfApproveDialog({
         </div>
         <Banner tone="attention">{t('alone')}</Banner>
         <p>{t(kind === 'creation' ? 'effect-new' : 'effect-again')}</p>
+        {noActiveIssuer ? <Banner tone="attention">{td('no-issuer')}</Banner> : null}
         {words === null ? null : <WordsLine {...words} />}
         <TextAreaField
           name="reason"

@@ -44,6 +44,8 @@ interface Common extends GoodsTargets {
   readonly tiers: readonly TierDraft[];
   readonly buyQty: number | null;
   readonly getQty: number | null;
+  /** GIFT_WITH_PURCHASE: the free product (`getQty` units; `reward` is their highest price). */
+  readonly giftProductId: Id<'Product'> | null;
   readonly groupQty: number | null;
   readonly bundleItems: readonly BundleItemDraft[];
   readonly maxRepeatsPerOrder: number | null;
@@ -142,6 +144,7 @@ function common(record: PromotionRecord): Common {
     tiers: record.tiers,
     buyQty: record.buyQty,
     getQty: record.getQty,
+    giftProductId: record.giftProductId,
     groupQty: record.groupQty,
     bundleItems: record.bundleItems,
     maxRepeatsPerOrder: record.maxRepeatsPerOrder,

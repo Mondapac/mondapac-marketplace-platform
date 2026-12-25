@@ -62,6 +62,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions for a cart in market %s', (
     tiers: [],
     buyQty: null,
     getQty: null,
+    giftProductId: null,
     groupQty: null,
     bundleItems: [],
     maxRepeatsPerOrder: null,

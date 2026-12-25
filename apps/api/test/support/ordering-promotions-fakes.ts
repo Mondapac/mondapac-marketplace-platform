@@ -198,8 +198,15 @@ export class FakePromotions implements PromotionsFacade {
     );
   }
 
-  wasPriceEligible(): Promise<Result<{ readonly eligible: boolean }, PromotionsFacadeFailure>> {
-    return Promise.resolve(ok({ eligible: false }));
+  saleScopes(): Promise<Result<readonly never[], PromotionsFacadeFailure>> {
+    return Promise.resolve(ok([]));
+  }
+
+  wasPricesEligible(
+    _context: CallContext,
+    asks: readonly unknown[],
+  ): Promise<Result<readonly boolean[], PromotionsFacadeFailure>> {
+    return Promise.resolve(ok(asks.map(() => false)));
   }
 
   /** The discounted cart, as promotions would answer it. */
@@ -308,6 +315,8 @@ export class FakePromotions implements PromotionsFacade {
         shippingNet: shippingGross - shippingDiscount,
         payable: goodsGross - goodsDiscount + shippingGross - shippingDiscount,
       },
+      gifts: [],
+      giftOffers: [],
       enabled: this.enabled,
       codeRefusal:
         request.code === null || codeApplies

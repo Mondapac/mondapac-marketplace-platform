@@ -287,7 +287,7 @@ export function ConfirmationForm({
         onChange={(event) => setChannelId(event.target.value)}
         options={channels.map((channel) => ({
           value: channel.channelId,
-          label: `${channel.kind}: ${channel.value}`,
+          label: `${t.has(`channel-kind.${channel.kind}` as never) ? t(`channel-kind.${channel.kind}` as never) : channel.kind}: ${channel.value}`,
         }))}
         error={checked && channelId === '' ? t('required') : undefined}
       />

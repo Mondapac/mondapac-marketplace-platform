@@ -1,5 +1,5 @@
 // Screenshots of the sale price (marketing PR 2.5) on cards, product page and guest cart; not CI.
-// VITE_PATH=<vite package folder> [CHROME_PATH=...] node test/sale-price-shots/run.mjs [outDir]
+// VITE_PATH=<vite package folder> [CHROME_PATH=...] node test/sale-price-shots/run.mjs [outDir] [view,view]
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -40,7 +40,8 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
-for (const view of ['cards', 'product', 'cart']) {
+for (const view of ['cards', 'product', 'cart', 'gift-spend-more', 'gift-earned', 'gift-given']) {
+  if (process.argv[3] !== undefined && !process.argv[3].split(',').includes(view)) continue;
   for (const [width, dir] of [
     [1280, 'ltr'],
     [375, 'ltr'],

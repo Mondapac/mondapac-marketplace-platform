@@ -2,7 +2,7 @@
 
 import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { languageName } from '../../business-activities/activity-form.ts';
 import type { TypeProblem } from './errors.ts';
 import { titleOf } from './conditions.ts';
@@ -59,7 +59,8 @@ export function SaveProblem({
 }) {
   const t = useTranslations();
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // Before paint: the message is never drawn out of view first.
+  useLayoutEffect(() => {
     // The dialog itself scrolls and its buttons stick to its bottom, over its text: only its very
     // end is sure to be clear of them (scrollIntoView does not know about the buttons).
     const dialog = box.current?.closest('dialog');
