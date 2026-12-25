@@ -11,6 +11,11 @@ describe('suggestSlug', () => {
   ])('turns %j into %j', (name, slug) => {
     expect(suggestSlug(name)).toBe(slug);
   });
+
+  it('leaves the claim words of the Market out', () => {
+    expect(suggestSlug('Noor Halal & Vegan Mart', ['halal', 'vegan'])).toBe('noor-mart');
+    expect(suggestSlug('Halal', ['halal'])).toBe('');
+  });
 });
 
 describe('slugFormatOk', () => {

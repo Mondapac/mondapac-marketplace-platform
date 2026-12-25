@@ -24,6 +24,10 @@ import { TIMEZONE_SOURCES, type TimezoneSource, type ZoneState } from '../domain
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
+const dateOrNull = (instant: Temporal.Instant | null): Date | null =>
+  instant === null ? null : toDate(instant);
+const instantOrNull = (date: Date | null): Temporal.Instant | null =>
+  date === null ? null : toInstant(date);
 
 /** The largest id list one read takes (sellers design 7.1: `sellerSummaries` is bounded by its caller). */
 const MAX_IDS = 100;
@@ -61,6 +65,9 @@ const FILE_COLUMNS = {
   decisionAttemptId: true,
   decisionRevisionId: true,
   decisionIntentSince: true,
+  stepBusinessCompletedAt: true,
+  stepStoreCompletedAt: true,
+  stepAddressCompletedAt: true,
   // Whether the seller chose its activities: the row's presence, never its content.
   activityRequest: { select: { sellerId: true } },
 } as const;
@@ -265,6 +272,11 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
       hasApprovedRevision: row.approvedRevisionId !== null,
       changesRevisionId: row.changesRevisionId as Id<'BusinessFileRevision'> | null,
       decisionIntent: intentOf(row),
+      setupStepTimes: {
+        business: instantOrNull(row.stepBusinessCompletedAt),
+        store: instantOrNull(row.stepStoreCompletedAt),
+        address: instantOrNull(row.stepAddressCompletedAt),
+      },
       draft: {
         storeName,
         businessName: sealed<'business-name'>(row.businessNameCiphertext),
@@ -325,6 +337,9 @@ export class PrismaSellerFileRepository implements SellerFileRepository {
             ? null
             : fromLocalDate(draft.taxRegistration.effectiveFrom),
         draftComplete: state.draftComplete,
+        stepBusinessCompletedAt: dateOrNull(state.setupStepTimes.business),
+        stepStoreCompletedAt: dateOrNull(state.setupStepTimes.store),
+        stepAddressCompletedAt: dateOrNull(state.setupStepTimes.address),
         lastChangedAt: toDate(state.lastChangedAt),
         version: state.version,
       },

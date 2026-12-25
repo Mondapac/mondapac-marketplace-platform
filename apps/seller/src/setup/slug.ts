@@ -3,14 +3,18 @@
 export const SLUG_MIN = 3;
 export const SLUG_MAX = 50;
 
-/** A slug suggested from the store name, by code (not AI): lowercase, hyphens, no edges. */
-export function suggestSlug(storeName: string): string {
+/**
+ * A slug suggested from the store name, by code (not AI): lowercase, hyphens, no edges. The Market's
+ * claim words are left out, because an address with one is refused.
+ */
+export function suggestSlug(storeName: string, claimWords: readonly string[] = []): string {
   return storeName
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter((part) => part !== '' && !claimWords.includes(part))
+    .join('-')
     .slice(0, SLUG_MAX)
     .replace(/-+$/g, '');
 }

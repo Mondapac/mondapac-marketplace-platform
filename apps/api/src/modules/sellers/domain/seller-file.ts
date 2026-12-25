@@ -13,6 +13,7 @@ import type { DecisionIntent } from './decision-intent';
 import { BusinessFileSubmitted, BusinessFileWithdrawn, SellerFileCreated } from './events';
 import type { Sealed } from './sealed';
 import type { ShopSlug } from './shop-slug';
+import { NO_STEP_COMPLETED, stampCompletedSteps, type SetupStepTimes } from './setup-steps';
 import type { StoreName } from './store-name';
 import { checkTaxAnswer, sameTaxAnswer, type TaxAnswer, type TaxAnswerRefused } from './tax-answer';
 import { zoneAfterAddressSave, type RegionZones, type ZoneChoice, type ZoneState } from './zone';
@@ -98,6 +99,8 @@ export interface SellerFileState {
    * While it is set the draft does not change and the pending revision cannot be withdrawn.
    */
   readonly decisionIntent: DecisionIntent | null;
+  /** When each setup step was first complete (sign-up 1.5); no rule reads it. */
+  readonly setupStepTimes: SetupStepTimes;
   readonly draft: SellerFileDraft;
 }
 
@@ -155,8 +158,9 @@ export type DraftRefused =
   DraftFrozen | { readonly code: 'phone.required' } | { readonly code: 'timezone.not-selectable' };
 
 /**
- * The parts of a complete draft (brief AC 5), in the order of the form: details with the tax
- * question, activities, address, number, slug. The identifier is a part only when the Market requires it (design 3.1, Q3).
+ * The parts of a complete draft (brief AC 5), in a fixed order: details with the tax question,
+ * activities, address, number, slug. Which setup step asks for a part is `STEP_OF_PART`
+ * (setup-steps.ts). The identifier is a part only when the Market requires it (design 3.1, Q3).
  */
 export const DRAFT_PARTS = [
   'storeName',
@@ -245,6 +249,7 @@ export class SellerFile {
         hasApprovedRevision: false,
         changesRevisionId: null,
         decisionIntent: null,
+        setupStepTimes: NO_STEP_COMPLETED,
         draft: EMPTY_DRAFT,
       },
       1,
@@ -593,10 +598,17 @@ export class SellerFile {
     now: Temporal.Instant,
     requirements: DraftRequirements,
   ): void {
+    const missing = missingParts(draft, requirements);
     this.#state = Object.freeze({
       ...this.#state,
       draft: Object.freeze(draft),
-      draftComplete: missingParts(draft, requirements).length === 0,
+      draftComplete: missing.length === 0,
+      setupStepTimes: stampCompletedSteps(
+        this.#state.setupStepTimes,
+        missingParts(this.#state.draft, requirements),
+        missing,
+        now,
+      ),
       lastChangedAt: now,
       version: this.#state.version + 1,
     });

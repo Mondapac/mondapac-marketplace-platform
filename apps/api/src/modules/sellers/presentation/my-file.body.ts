@@ -81,6 +81,26 @@ function optionalText(
   return value;
 }
 
+/** The field every save of the draft takes: the version of the file the page shows. */
+export const EXPECTED_VERSION = 'expectedVersion';
+
+/** The version a page read, or undefined when absent (older pages and scripts send none). */
+function optionalVersion(
+  record: Record<string, unknown>,
+  problems: FieldProblem[],
+): number | undefined {
+  const value = valueOf(record, EXPECTED_VERSION);
+  if (value === undefined) return undefined;
+  if (!Number.isSafeInteger(value) || (value as number) < 1) {
+    problems.push({ path: EXPECTED_VERSION, code: 'type' });
+    return undefined;
+  }
+  return value as number;
+}
+
+const withVersion = (expectedVersion: number | undefined) =>
+  expectedVersion === undefined ? {} : { expectedVersion };
+
 export const GENERAL_FIELDS = ['storeName', 'businessName', 'phone', 'contactEmail'] as const;
 
 export interface GeneralBody {
@@ -88,17 +108,19 @@ export interface GeneralBody {
   readonly businessName?: string | null;
   readonly phone?: string | null;
   readonly contactEmail?: string | null;
+  readonly expectedVersion?: number;
 }
 
-/** The body of `PUT my-file/general`: four optional texts, no other field. */
+/** The body of `PUT my-file/general`: four optional texts and the version read. */
 export function parseGeneralBody(body: unknown): GeneralBody | readonly FieldProblem[] {
   if (!isRecord(body)) return [{ path: '', code: 'type' }];
-  const problems = unknownFields(body, GENERAL_FIELDS);
+  const problems = unknownFields(body, [...GENERAL_FIELDS, EXPECTED_VERSION]);
   const parsed: Record<string, string | null | undefined> = {};
   for (const field of GENERAL_FIELDS) {
     parsed[field] = optionalText(body, field, BODY_LIMITS.text, problems);
   }
-  return problems.length > 0 ? problems : parsed;
+  const expectedVersion = optionalVersion(body, problems);
+  return problems.length > 0 ? problems : { ...parsed, ...withVersion(expectedVersion) };
 }
 
 export const ADDRESS_FIELDS = [
@@ -106,6 +128,7 @@ export const ADDRESS_FIELDS = [
   'registeredAddress',
   'timezone',
   'browserTimezone',
+  EXPECTED_VERSION,
 ] as const;
 
 export interface AddressBody {
@@ -113,6 +136,7 @@ export interface AddressBody {
   readonly registeredAddress?: Readonly<Record<string, string>> | null;
   readonly timezone?: string | null;
   readonly browserTimezone?: string | null;
+  readonly expectedVersion?: number;
 }
 
 /** An object of text fields (the Market format's names are checked by the domain). */
@@ -165,12 +189,14 @@ export function parseAddressBody(body: unknown): AddressBody | readonly FieldPro
       : addressObject(registered, 'registeredAddress', problems);
   const timezone = optionalText(body, 'timezone', BODY_LIMITS.timezone, problems);
   const browserTimezone = optionalText(body, 'browserTimezone', BODY_LIMITS.timezone, problems);
+  const expectedVersion = optionalVersion(body, problems);
   if (problems.length > 0 || operating === undefined) return problems;
   return {
     address: operating,
     ...(registeredOut !== undefined && { registeredAddress: registeredOut }),
     ...(timezone !== undefined && { timezone }),
     ...(browserTimezone !== undefined && { browserTimezone }),
+    ...withVersion(expectedVersion),
   };
 }
 
@@ -185,14 +211,48 @@ export function parseSlugBody(body: unknown): { readonly slug: string } | readon
   return problems.length > 0 ? problems : { slug: slug as string };
 }
 
+/** The body of `PUT my-file/slug`: the slug and the version read. */
+export function parseSlugSaveBody(
+  body: unknown,
+): { readonly slug: string; readonly expectedVersion?: number } | readonly FieldProblem[] {
+  if (!isRecord(body)) return [{ path: '', code: 'type' }];
+  const { [EXPECTED_VERSION]: _version, ...rest } = body;
+  const problems: FieldProblem[] = [];
+  const expectedVersion = optionalVersion(body, problems);
+  const slug = parseSlugBody(rest);
+  if (!('slug' in slug)) return [...slug, ...problems];
+  return problems.length > 0 ? problems : { ...slug, ...withVersion(expectedVersion) };
+}
+
+/**
+ * The body of `PUT my-file/activities`: the version read, apart from the choice, whose closed shape
+ * the domain reads (`parseActivityRequest`).
+ */
+export function parseActivitiesBody(
+  body: unknown,
+): { readonly body: unknown; readonly expectedVersion?: number } | readonly FieldProblem[] {
+  if (!isRecord(body)) return { body };
+  const { [EXPECTED_VERSION]: _version, ...rest } = body;
+  const problems: FieldProblem[] = [];
+  const expectedVersion = optionalVersion(body, problems);
+  return problems.length > 0 ? problems : { body: rest, ...withVersion(expectedVersion) };
+}
+
 /** The body of `PUT my-file/identifier`: the number, or null / absent to clear it. */
 export function parseIdentifierSaveBody(
   body: unknown,
-): { readonly identifier?: string | null } | readonly FieldProblem[] {
+):
+  | { readonly identifier?: string | null; readonly expectedVersion?: number }
+  | readonly FieldProblem[] {
   if (!isRecord(body)) return [{ path: '', code: 'type' }];
-  const problems = unknownFields(body, ['identifier']);
+  const problems = unknownFields(body, ['identifier', EXPECTED_VERSION]);
   const identifier = optionalText(body, 'identifier', BODY_LIMITS.identifier, problems);
-  return problems.length > 0 ? problems : identifier === undefined ? {} : { identifier };
+  const expectedVersion = optionalVersion(body, problems);
+  if (problems.length > 0) return problems;
+  return {
+    ...(identifier !== undefined && { identifier }),
+    ...withVersion(expectedVersion),
+  };
 }
 
 export const TAX_REGISTRATION_FIELDS = ['registered', 'effectiveFrom', 'expectedVersion'] as const;

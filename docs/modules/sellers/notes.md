@@ -355,3 +355,21 @@ answer leaves the module; what was opened is never returned, logged or audited.
   node stores leaves the register's answer unknown until the next check. A roll back after a correction
   loses the changes and their evidence.
 - **Not here.** The seller cannot answer again in their own panel (PR 4.1): they send the evidence and an admin records it.
+
+## The four setup steps (ADR-0071; seller sign-up PR 1.5, 2026-12-26)
+
+- **Screens:** `ux.md` 3.1b. The panel's steps are in `apps/seller/src/setup/steps.ts`; the API knows only the three
+  that hold draft parts (`domain/setup-steps.ts`). A new draft part does not compile without a step in both.
+- **The version of the page.** `PUT my-file/general`, `/address`, `/slug`, `/identifier` and `/activities` take an optional
+  `expectedVersion`; another version answers 409 `conflict.stale` and writes nothing. For the number it is checked
+  before the register is asked. Without the field nothing is checked, so the data loaders and older pages keep working.
+  A step sends its parts one after the other, each over the version the one before answered.
+- **Limit:** only the first choice of activities raises the version, so a later change of them in two tabs is not noticed
+  (FE entry `FE-20261225-signup-activity-change-version`).
+- **The store name** is saved with the whole general group, which needs a phone. A step that saves the group sends the
+  other step's values back as the page read them; the version makes that safe.
+- **Step times:** `step_*_completed_at` on `seller_files`, for the report of PR 4.2: when a save first completed the step.
+  Never moved or cleared. NULL for a step finished before this release; do not count those as "not finished".
+- **`claimWords`** in the form descriptors is a hint for the page. The slug save and the reviewer's flag decide.
+- **Deploy:** the migration, API and worker, then the seller panel: an older API refuses `expectedVersion` as an unknown
+  field. Rolling the panel back is safe.

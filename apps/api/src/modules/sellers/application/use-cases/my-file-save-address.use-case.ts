@@ -22,6 +22,7 @@ import {
 import {
   draftSaved,
   isBlank,
+  isStaleSave,
   zoneOptionsOf,
   type DraftConflict,
   type DraftSaved,
@@ -60,6 +61,8 @@ export interface MyFileSaveAddressInput {
   readonly timezone?: unknown;
   readonly browserTimezone?: unknown;
   readonly location?: unknown;
+  /** The version of the file the page shows; absent for a caller that does not check it. */
+  readonly expectedVersion?: number;
 }
 
 /** What the seller learns at once from an address save (brief s7, AC 6, AC 8). */
@@ -200,6 +203,7 @@ export class MyFileSaveAddress extends UseCase<
       }
       const file = await files.findById(market, owner.sellerId);
       if (file === null) return err({ code: 'file.not-found' });
+      if (isStaleSave(file, input.expectedVersion)) return err({ code: 'conflict.stale' });
       const applied = file.saveAddress(
         {
           address: sealed.value.address,

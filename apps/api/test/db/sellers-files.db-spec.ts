@@ -1132,7 +1132,8 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
           `SELECT store_name, store_name_key, business_name_ciphertext, phone_ciphertext,
                   contact_email_ciphertext, address_ciphertext, registered_address_ciphertext,
                   service_area_code, operating_timezone, timezone_source, address_timezone,
-                  draft_complete, draft_slug, version
+                  draft_complete, draft_slug, version,
+                  step_business_completed_at, step_store_completed_at, step_address_completed_at
              FROM sellers.seller_files WHERE market_id = $1 AND seller_id = $2`,
           [code, sellerId],
         )
@@ -1207,6 +1208,10 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
         draft_complete: false,
         draft_slug: null,
         version: 3,
+        // Only the address step is done: the tax question and the store address are still open.
+        step_business_completed_at: null,
+        step_store_completed_at: null,
+        step_address_completed_at: expect.any(Date) as Date,
       });
       const clear = [
         GENERAL.businessName,
@@ -1235,6 +1240,12 @@ describe.each(TEST_MARKETS)('sellers files in market %s (database integration)',
       });
       expect(read.ok && read.value.address).toEqual(FIXTURE.address);
       expect(read.ok && read.value.zoneOptions).toEqual(FIXTURE.zones);
+
+      // A later save reads the time of the finished step back and keeps it (sign-up 1.5).
+      expect((await app.get(MyFileSaveGeneral).execute(context, GENERAL)).ok).toBe(true);
+      expect((await row(sellerId)).step_address_completed_at).toEqual(
+        stored.step_address_completed_at,
+      );
 
       // Bound to its label: a value copied into another column does not decrypt.
       await owner.query(

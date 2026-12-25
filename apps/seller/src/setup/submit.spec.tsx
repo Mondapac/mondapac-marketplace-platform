@@ -103,6 +103,9 @@ describe('review and submit (S6)', () => {
     review(file);
     expect(screen.getByText('1 Queen St, Brisbane, 4000')).toBeTruthy();
     expect(screen.getByText('Registered since 1 July 2024')).toBeTruthy();
+    expect(screen.getByText('Brisbane time')).toBeTruthy();
+    expect(screen.getByText('Step 4 of 4')).toBeTruthy();
+    expect(screen.queryByText('Contact email')).toBeNull();
     tickAll();
     const button = screen.getByRole('button', { name: 'Submit for review' });
     fireEvent.click(button);
@@ -238,7 +241,7 @@ describe('review and submit (S6)', () => {
     render(wrap(<SetupHub file={{ ...file, status: 'not-approved' }} csrfToken="csrf-1" />));
     expect(screen.getByText('Not approved')).toBeTruthy();
     expect(screen.getByText('Your application was not approved')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Check and send|Continue/ })).toBeNull();
   });
 
   it('lets a rejected seller apply again whichever of the two statuses it reads', () => {
@@ -328,7 +331,7 @@ describe('S1 while waiting and after a withdrawal', () => {
       ),
     );
     expect(screen.getByText(/withdrawn on 9 Oct 2026 because Mondapac edited/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Review and submit/ }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: /Check and send/ }).getAttribute('href')).toBe(
       '/account-setup/review',
     );
   });
@@ -426,7 +429,7 @@ describe('refusals', () => {
     expect(screen.getByText(/withdrawn on 9 Oct 2026\. Contact us/)).toBeTruthy();
   });
 
-  it('shows the chosen activities with an Edit link (BUG-038)', () => {
+  it('shows the chosen activities with a Change link (BUG-038)', () => {
     render(
       wrap(
         <ReviewSubmit
@@ -437,18 +440,16 @@ describe('refusals', () => {
         />,
       ),
     );
-    expect(screen.getAllByText('Main business activity').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('What you mainly sell').length).toBeGreaterThan(0);
     expect(screen.getByText('Grocery')).toBeTruthy();
     expect(screen.getByText('Butcher, Bakery')).toBeTruthy();
-    const edit = screen.getAllByRole('link', { name: /Edit.*business activit/ });
-    expect(edit.every((a) => a.getAttribute('href') === '/account-setup/business-activity')).toBe(
-      true,
-    );
+    const edit = screen.getAllByRole('link', { name: /Change.*you (mainly )?sell/ });
+    expect(edit.every((a) => a.getAttribute('href') === '/account-setup/store')).toBe(true);
   });
 
   it('shows no activity rows when they could not be loaded', () => {
     review(file);
-    expect(screen.queryAllByText('Main business activity')).toHaveLength(0);
+    expect(screen.queryAllByText('What you mainly sell')).toHaveLength(0);
   });
 
   it.each([null, { main: null, extras: [] }])(
@@ -467,7 +468,7 @@ describe('refusals', () => {
       );
       expect(screen.getByText('Missing')).toBeTruthy();
       expect(screen.getByRole('link', { name: 'Finish 1 item first.' }).getAttribute('href')).toBe(
-        '/account-setup/business-activity',
+        '/account-setup/store',
       );
       expect(
         screen.getByRole<HTMLButtonElement>('button', { name: 'Submit for review' }).disabled,

@@ -21,7 +21,6 @@ const FIELD_CODES = new Set([
 /** Codes that have their own message under `sellers.error`. */
 const PLAIN = new Set([
   'lookup.limit',
-  'conflict.stale',
   'file.change-request-required',
   'file.decision-in-progress',
   'request.throttled',
@@ -61,6 +60,9 @@ export function problemOf(failure: ApiFailure): SaveProblem {
   }
   if (failure.code === 'request.csrf')
     return { form: { key: 'identity.error.request.csrf' }, fields: {} };
+  if (failure.code === 'conflict.stale') {
+    return { form: { key: 'sellers.error.stale-step' }, fields: {} };
+  }
   if (PLAIN.has(failure.code))
     return { form: { key: `sellers.error.${failure.code}` }, fields: {} };
   return { form: { key: 'identity.error.unknown' }, fields: {} };

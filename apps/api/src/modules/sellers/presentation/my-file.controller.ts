@@ -42,12 +42,14 @@ import { MyFileWithdraw } from '../application/use-cases/my-file-withdraw.use-ca
 import { changesRequestedBody } from './changes-requested.dto';
 import { errorOf, fail, type MyFileError } from './my-file.answer';
 import {
+  parseActivitiesBody,
   parseAddressBody,
   parseGeneralBody,
   parseIdentifierCheckBody,
   parseIdentifierSaveBody,
   parseEmptyBody,
   parseSlugBody,
+  parseSlugSaveBody,
   parseSubmitBody,
   parseTaxRegistrationBody,
   type FieldProblem,
@@ -275,7 +277,7 @@ export class MyFileController {
   @ApiOkResponse({ type: ActivitiesSavedBody })
   @ApiConflictResponse({
     type: SellersErrorBody,
-    description: 'file.decision-in-progress or conflict.stale (the first choice only)',
+    description: 'file.decision-in-progress or conflict.stale (read again and retry)',
   })
   @ApiBadRequestResponse({
     type: SellersErrorBody,
@@ -308,7 +310,7 @@ export class MyFileController {
       context,
       request,
       body,
-      (value) => ({ body: value }),
+      parseActivitiesBody,
     );
     const result = await this.saveActivities.execute(context, input);
     const saved = this.settle(
@@ -322,6 +324,7 @@ export class MyFileController {
       mainActivityId: saved.mainActivityId,
       extraActivityIds: [...saved.extraActivityIds],
       changed: saved.changed,
+      version: saved.version,
     };
   }
 
@@ -483,7 +486,13 @@ export class MyFileController {
     @Body() body: unknown,
   ): Promise<DraftSavedBody> {
     response.setHeader('Cache-Control', NO_STORE);
-    const input = this.shapeOf('sellers.my-file-save-slug', context, request, body, parseSlugBody);
+    const input = this.shapeOf(
+      'sellers.my-file-save-slug',
+      context,
+      request,
+      body,
+      parseSlugSaveBody,
+    );
     const result = await this.saveSlug.execute(context, input);
     return this.settle('sellers.my-file-save-slug', context, response, result, 'saved');
   }

@@ -1,8 +1,10 @@
-import { Badge, Banner, Button, Card, PageHeader } from '@mondapac/ui';
+import { Badge, Banner, Button, Card } from '@mondapac/ui';
 import { formatDate } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { SETUP_ROOT, SETUP_STEPS, type SetupStepKey } from './steps.ts';
+import { StepHeader } from './step-header.tsx';
+import { stepHref, type DetailStepKey } from './steps.ts';
+import { placeOfZone } from './store-time.ts';
 import { SubmitForm } from './submit-form.tsx';
 import type { FormDescriptors, MissingPart, MyFile, SubmitDocuments } from './types.ts';
 
@@ -29,16 +31,12 @@ interface Row {
   readonly key: string;
   readonly label: string;
   readonly value: string | null;
-  readonly step: SetupStepKey;
+  readonly step: DetailStepKey;
   readonly missing: boolean;
   readonly blocked: boolean;
 }
 
-function hrefOf(step: SetupStepKey): string {
-  return SETUP_STEPS.find((candidate) => candidate.key === step)?.href ?? SETUP_ROOT;
-}
-
-/** S6: every saved value with an Edit link, what is missing or blocked, and the one submit action. */
+/** Step 4: every saved value with an Edit link, what is missing or blocked, and the one submit action. */
 export function ReviewSubmit({
   file,
   descriptors,
@@ -76,11 +74,19 @@ export function ReviewSubmit({
   };
   const rows: readonly Row[] = [
     {
-      key: 'storeName',
-      label: t('sellers.business.label.store-name'),
-      value: file.general.storeName,
+      key: 'identifier',
+      label: identifierLabel,
+      value: file.identifier?.display ?? null,
       step: 'business',
-      missing: gone('storeName'),
+      missing: gone('identifier'),
+      blocked: file.registerResult === 'not-matched',
+    },
+    {
+      key: 'taxRegistration',
+      label: t('sellers.submit.label.tax'),
+      value: taxText(file.taxRegistration ?? null),
+      step: 'business',
+      missing: gone('taxRegistration'),
       blocked: false,
     },
     {
@@ -99,20 +105,33 @@ export function ReviewSubmit({
       missing: gone('phone'),
       blocked: false,
     },
+    // Only a seller who saved an address of its own beside the sign-in one has the row.
+    ...(file.general.contactEmail === null
+      ? []
+      : [
+          {
+            key: 'contactEmail',
+            label: t('sellers.business.label.contact-email'),
+            value: file.general.contactEmail,
+            step: 'business' as const,
+            missing: false,
+            blocked: false,
+          },
+        ]),
     {
-      key: 'contactEmail',
-      label: t('sellers.business.label.contact-email'),
-      value: file.general.contactEmail,
-      step: 'business',
-      missing: false,
+      key: 'storeName',
+      label: t('sellers.business.label.store-name'),
+      value: file.general.storeName,
+      step: 'store',
+      missing: gone('storeName'),
       blocked: false,
     },
     {
-      key: 'taxRegistration',
-      label: t('sellers.submit.label.tax'),
-      value: taxText(file.taxRegistration ?? null),
-      step: 'business',
-      missing: gone('taxRegistration'),
+      key: 'slug',
+      label: t('sellers.slug.label'),
+      value: file.slug,
+      step: 'store',
+      missing: gone('slug'),
       blocked: false,
     },
     // Without the names (they could not be loaded) the row is there only when the choice is missing.
@@ -123,7 +142,7 @@ export function ReviewSubmit({
             key: 'activity',
             label: t('sellers.submit.label.activity'),
             value: activities?.main ?? null,
-            step: 'activity' as const,
+            step: 'store' as const,
             missing: gone('activity'),
             blocked: false,
           },
@@ -135,7 +154,7 @@ export function ReviewSubmit({
             key: 'extraActivities',
             label: t('sellers.submit.label.extra-activities'),
             value: activities.extras.length === 0 ? null : activities.extras.join(', '),
-            step: 'activity' as const,
+            step: 'store' as const,
             missing: false,
             blocked: false,
           },
@@ -163,25 +182,12 @@ export function ReviewSubmit({
     {
       key: 'timezone',
       label: t('sellers.submit.label.zone'),
-      value: file.timezone?.operatingTimezone ?? null,
+      value:
+        file.timezone === null
+          ? null
+          : t('sellers.submit.zone', { place: placeOfZone(file.timezone.operatingTimezone) }),
       step: 'address',
       missing: gone('timezone'),
-      blocked: false,
-    },
-    {
-      key: 'identifier',
-      label: identifierLabel,
-      value: file.identifier?.display ?? null,
-      step: 'number',
-      missing: gone('identifier'),
-      blocked: file.registerResult === 'not-matched',
-    },
-    {
-      key: 'slug',
-      label: t('sellers.slug.label'),
-      value: file.slug,
-      step: 'slug',
-      missing: gone('slug'),
       blocked: false,
     },
   ];
@@ -190,72 +196,68 @@ export function ReviewSubmit({
   const waiting = file.status === 'awaiting-review';
   const again = file.status === 'changes-needed' || file.mayApplyAgain === true;
   return (
-    <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
-      <header className="flex flex-col gap-2">
-        <Link href={SETUP_ROOT} className="text-sm font-medium text-link hover:underline">
-          {t('sellers.step.back')}
-        </Link>
-        <PageHeader title={t('sellers.submit.title')} />
-      </header>
-      <Banner tone="info">{t('sellers.submit.banner')}</Banner>
-      {waiting ? <Banner tone="attention">{t('sellers.submit.locked')}</Banner> : null}
-      {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}
-      <Card title={t('sellers.submit.details')}>
-        <dl className="flex flex-col divide-y divide-line">
-          {rows.map((row) => (
-            <div
-              key={row.key}
-              className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-            >
-              <div className="min-w-0">
-                <dt className="text-sm text-fg-muted">{row.label}</dt>
-                <dd className="break-words text-fg">
-                  {row.value !== null && row.value !== '' ? (
-                    row.value
-                  ) : (
-                    <span className="text-fg-muted">{t('sellers.submit.row.not-entered')}</span>
-                  )}
-                </dd>
+    <>
+      <StepHeader step="review" />
+      <div className="flex max-w-(--mp-size-form-max) flex-col gap-5">
+        {waiting ? <Banner tone="attention">{t('sellers.submit.locked')}</Banner> : null}
+        {outside ? <Banner tone="attention">{t('sellers.submit.blocked-area')}</Banner> : null}
+        <Card title={t('sellers.submit.details')}>
+          <dl className="flex flex-col divide-y divide-line">
+            {rows.map((row) => (
+              <div
+                key={row.key}
+                className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              >
+                <div className="min-w-0">
+                  <dt className="text-sm text-fg-muted">{row.label}</dt>
+                  <dd className="break-words text-fg">
+                    {row.value !== null && row.value !== '' ? (
+                      row.value
+                    ) : (
+                      <span className="text-fg-muted">{t('sellers.submit.row.not-entered')}</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center gap-3">
+                  {row.blocked ? (
+                    <Badge tone="attention">{t('sellers.submit.row.blocked')}</Badge>
+                  ) : row.missing ? (
+                    <Badge tone="attention">{t('sellers.submit.row.missing')}</Badge>
+                  ) : null}
+                  <Link
+                    href={stepHref(row.step)}
+                    className="inline-flex min-h-(--mp-size-control-sm) items-center text-sm font-medium text-link hover:underline"
+                  >
+                    {t('sellers.submit.row.edit')}
+                    <span className="sr-only"> {row.label}</span>
+                  </Link>
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                {row.blocked ? (
-                  <Badge tone="attention">{t('sellers.submit.row.blocked')}</Badge>
-                ) : row.missing ? (
-                  <Badge tone="attention">{t('sellers.submit.row.missing')}</Badge>
-                ) : null}
-                <Link
-                  href={hrefOf(row.step)}
-                  className="text-sm font-medium text-link hover:underline"
-                >
-                  {t('sellers.submit.row.edit')}
-                  <span className="sr-only"> {row.label}</span>
-                </Link>
-              </div>
+            ))}
+          </dl>
+        </Card>
+        {!isSubmittable(file) ? null : first === undefined ? (
+          <SubmitForm
+            csrfToken={csrfToken}
+            documents={documents}
+            again={again}
+            timeZone={file.timezone?.operatingTimezone ?? 'UTC'}
+          />
+        ) : (
+          <div className="flex flex-col gap-2">
+            <div>
+              <Button disabled>
+                {t(again ? 'sellers.submit.action.again' : 'sellers.submit.action.submit')}
+              </Button>
             </div>
-          ))}
-        </dl>
-      </Card>
-      {!isSubmittable(file) ? null : first === undefined ? (
-        <SubmitForm
-          csrfToken={csrfToken}
-          documents={documents}
-          again={again}
-          timeZone={file.timezone?.operatingTimezone ?? 'UTC'}
-        />
-      ) : (
-        <div className="flex flex-col gap-2">
-          <div>
-            <Button disabled>
-              {t(again ? 'sellers.submit.action.again' : 'sellers.submit.action.submit')}
-            </Button>
+            <p className="text-sm text-fg-muted">
+              <Link href={stepHref(first.step)} className="text-link hover:underline">
+                {t('sellers.submit.help.blocked', { count: problems.length })}
+              </Link>
+            </p>
           </div>
-          <p className="text-sm text-fg-muted">
-            <Link href={hrefOf(first.step)} className="text-link hover:underline">
-              {t('sellers.submit.help.blocked', { count: problems.length })}
-            </Link>
-          </p>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
