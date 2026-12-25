@@ -14,6 +14,7 @@ import { DrawOwnReferralLink } from '../../src/modules/marketing/application/use
 import { JoinByReferralCode } from '../../src/modules/marketing/application/use-cases/join-by-referral-code.use-case';
 import { OpenReferralCode } from '../../src/modules/marketing/application/use-cases/open-referral-code.use-case';
 import { PublishReferralTerms } from '../../src/modules/marketing/application/use-cases/publish-referral-terms.use-case';
+import { ViewOwnReferralProgram } from '../../src/modules/marketing/application/use-cases/view-own-referral-program.use-case';
 import { ViewOwnReferralProgress } from '../../src/modules/marketing/application/use-cases/view-own-referral-progress.use-case';
 import { ViewOwnReferrals } from '../../src/modules/marketing/application/use-cases/view-own-referrals.use-case';
 import { ViewReferralTerms } from '../../src/modules/marketing/application/use-cases/view-referral-terms.use-case';
@@ -174,6 +175,29 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
           closed.set(referralId, reason);
           return Promise.resolve('closed');
         },
+        // Only what the calling shop itself has, as commission-payouts answers it.
+        own: ({ actor }, referralIds) => {
+          if (rewardsDown) return Promise.resolve('unavailable');
+          const caller = actor.kind === 'authenticated' ? actor.sellerId : null;
+          return Promise.resolve(
+            new Map(
+              referralIds.map((id) => [
+                id,
+                (closed.has(id) ? [] : (granted.get(id) ?? []))
+                  .filter(({ sellerId }) => sellerId === caller)
+                  .map((one) => ({
+                    kind: 'rateBps' in one ? ('RATE' as const) : ('AMOUNT' as const),
+                    rateBps: 'rateBps' in one ? one.rateBps : null,
+                    capMinor: 'rateBps' in one ? one.capMinor : one.amountMinor,
+                    usedMinor: 7n,
+                    currency: 'AUD',
+                    startsAt: T0,
+                    endsAt: T0,
+                  })),
+              ]),
+            ),
+          );
+        },
       },
       // The Market's own settings with the switch on; AU's own is off until the owner turns it on.
       policy: {
@@ -250,6 +274,9 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     valueOf(
       await new ViewOwnReferralProgress(gate, deps).execute(as('seller', sellerId), undefined),
     );
+  const shown = async (sellerId: Id<'Seller'>) =>
+    valueOf(await new ViewOwnReferralProgram(gate, deps).execute(as('seller', sellerId), undefined))
+      .shown;
   const open = (raw: string) =>
     new OpenReferralCode(gate, deps).execute(
       testCallContext(market, 'anonymous', 'shop-referrals-anon'),
@@ -403,7 +430,14 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect(await join(sellerId, b)).toEqual(refusal('marketing.referral-not-eligible'));
     expect(await sourceOf(sellerId)).toEqual([first]);
     expect((await mine(first)).referrals).toEqual([
-      { number: 1, progress: 'waiting', joinedAt: null, goalEndsAt: null, rewarded: false },
+      {
+        number: 1,
+        progress: 'waiting',
+        joinedAt: null,
+        goalEndsAt: null,
+        rewarded: false,
+        rewards: [],
+      },
     ]);
     expect((await mine(second)).total).toBe(0);
     expect(audited.filter(({ entry }) => entry.action.endsWith('.joined'))).toHaveLength(1);
@@ -463,11 +497,19 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       joinedAt: T0,
       goalEndsAt: ends,
       rewarded: false,
+      rewards: [],
     });
     // The time is over, but a delivery made in time may still reach the ledger.
     clock.set(ends.add({ hours: 6 * 24 }));
     await check();
     expect((await rowOf(sellerId)).status).toBe('RUNNING');
+    // The last count: one word for both shops, and no date that tells it from a new sign-up.
+    expect((await mine(referrer)).referrals[0]).toMatchObject({
+      progress: 'waiting',
+      joinedAt: null,
+      goalEndsAt: null,
+    });
+    expect((await progress(sellerId))!.progress).toBe('waiting');
     clock.set(ends.add({ hours: 8 * 24 }));
     facts(sellerId).waiting = true;
     await check();
@@ -482,6 +524,23 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
     expect((await mine(referrer)).referrals[0]).toMatchObject({
       progress: 'ended',
       rewarded: false,
+    });
+  });
+
+  it('shows the page while shops can be invited, and after that to whoever is in a referral', async () => {
+    const [referrer, stranger] = [shop(), shop()];
+    const sellerId = await running(referrer, 0n);
+    expect(await shown(stranger)).toBe(true);
+    await publish({ open: false });
+    expect([await shown(referrer), await shown(sellerId), await shown(stranger)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    enabled = false;
+    expect(await shown(referrer)).toBe(false);
+    expect(await new ViewOwnReferralProgram(gate, deps).execute(admin, undefined)).toMatchObject({
+      ok: false,
     });
   });
 
@@ -549,6 +608,10 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       joinedAt: T0,
     });
     expect((await rowOf(fell)).status).toBe('HELD');
+    // The held shop waits, at its goal and never above it; it is not told for what.
+    facts(stale).sold = 5000n;
+    await check();
+    expect(await progress(stale)).toMatchObject({ progress: 'waiting', countedMinor: 1000n });
     facts(fell).sold = 10n;
     await check();
     expect(await rowOf(fell)).toMatchObject({
@@ -843,11 +906,24 @@ describe.each(TEST_MARKETS)('shop referrals in market %s (database)', (code) => 
       { part: 'REFERRER_AMOUNT', sellerId: referrer, amountMinor: 5000n, months: 12 },
       { part: 'SHOP_RATE', sellerId, rateBps: 100, months: 3, capMinor: 900n },
     ]);
+    // Each shop is told of its own reward only.
+    const used = { usedMinor: 7n, currency: 'AUD', startsAt: T0, endsAt: T0 };
+    const amount = { kind: 'AMOUNT', rateBps: null, capMinor: 5000n, ...used };
     expect((await mine(referrer)).referrals[0]).toMatchObject({
       progress: 'reached',
       rewarded: true,
+      rewards: [amount],
     });
-    expect((await progress(sellerId))!.progress).toBe('reached');
+    expect(valueOf(await draw(referrer)).referrals[0]).toMatchObject({ rewards: [amount] });
+    expect(await progress(sellerId)).toMatchObject({
+      progress: 'reached',
+      rewards: [{ kind: 'RATE', rateBps: 100, capMinor: 900n, ...used }],
+    });
+    // What cannot be read is said to be unknown, never nothing.
+    rewardsDown = true;
+    expect((await mine(referrer)).referrals[0]).toMatchObject({ rewarded: true, rewards: null });
+    expect(await progress(sellerId)).toMatchObject({ progress: 'reached', rewards: null });
+    rewardsDown = false;
     // Nothing is left to do, whatever becomes of the sales.
     facts(sellerId).sold = 0n;
     await check();

@@ -143,7 +143,9 @@
     "inviteCustomers": "Invite customers",
     "inviteCustomersWords": "invite link, QR code, share, sign-ups",
     "exclusivePerks": "Exclusive perks",
-    "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward"
+    "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward",
+    "referSeller": "Refer a seller",
+    "referSellerWords": "refer a shop, invite a store, referral, invite code, reward"
   },
   "home": {
     "title": "Dashboard",
@@ -7694,6 +7696,25 @@
         ],
         "related": []
       },
+      "refer-a-seller": {
+        "title": "Refer a seller",
+        "about": "Invite another shop to sell on Mondapac. The rewards are a lower commission.",
+        "good": [
+          "The new shop uses your code while it signs up. A shop that already sells cannot use it.",
+          "You see a number for each shop, never its name or its sales.",
+          "A new code stops the old code, link and QR code at once."
+        ],
+        "related": [
+          {
+            "label": "Invite customers",
+            "href": "/invite-customers"
+          },
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
+      },
       "account-setup": {
         "title": "Set up your store",
         "about": "The steps to finish before your store can sell. Each step is saved when you press Save and continue.",
@@ -9480,6 +9501,116 @@
         "unavailable": "This cannot be worked out right now. If you chose a product, check that it is published, or type only a price.",
         "generic": "Something went wrong. Try again."
       }
+    }
+  },
+  "referrals": {
+    "title": "Refer a seller",
+    "no-access": {
+      "title": "Refer a seller is not available",
+      "body": "The program is not open to your store now, or your role cannot open it."
+    },
+    "loading": "Loading your invite code…",
+    "failed": "Couldn't load your invite code.",
+    "intro": "Invite another shop to sell on Mondapac. The rewards are a lower commission.",
+    "invite": {
+      "title": "Invite a shop",
+      "code": "Invite code",
+      "link": "Invite link",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copy-failed": "The link could not be copied.",
+      "qr-alt": "QR code for your invite link",
+      "qr-download": "Download QR…",
+      "qr-failed": "The QR code could not be saved.",
+      "redraw": "New code…",
+      "drawn": "New code created",
+      "draw-failed": "The new code could not be created. Try again.",
+      "changed": "Your code was just changed somewhere else. This page now shows the latest one.",
+      "closed-now": "The program just closed to new shops.",
+      "closed": "The program is closed to new shops now. The shops you already invited go on as before.",
+      "none": {
+        "title": "You have no invite code yet.",
+        "body": "Create one to share with a shop that wants to join.",
+        "create": "Create code"
+      }
+    },
+    "terms": {
+      "title": "How it works",
+      "you-get": "You get",
+      "shop-gets": "The new shop gets",
+      "goal": "The goal",
+      "start": "When it starts",
+      "limit": "Yearly limit",
+      "amount": "{amount} off your commission, to use within {months, plural, one {# month} other {# months}}",
+      "rate": "{rate} commission for {months, plural, one {# month} other {# months}}, saving up to {cap}",
+      "nothing": "No reward",
+      "goal-text": "The new shop delivers {goal} of sales within {days, plural, one {# day} other {# days}} of its approval. Refunded sales and sales that can still be returned do not count.",
+      "start-goal": "When the new shop reaches the goal",
+      "start-approval": "The new shop's lower commission starts when it is approved. Everything else starts at the goal.",
+      "limit-text": "You are rewarded for up to {count, plural, one {# shop} other {# shops}} in a calendar year. Shops after that still get their own reward.",
+      "new-only": "Only a shop that is new to Mondapac can use your code, while it signs up. It cannot be your own second shop.",
+      "before-rewards": "“You receive” amounts on your discounts and campaigns are shown before these rewards."
+    },
+    "progress": {
+      "waiting": "Waiting",
+      "on-the-way": "On the way",
+      "reached": "Reached",
+      "ended": "Ended"
+    },
+    "reward": {
+      "rate": "{rate} commission",
+      "amount": "{amount} off your commission",
+      "used": "{used} used",
+      "saved-of": "{used} of {cap} saved",
+      "until": "Until {end}",
+      "over": "Ended {end}",
+      "from-until": "From {start} until {end}"
+    },
+    "own": {
+      "title": "Your store was invited",
+      "failed": "Couldn't load how your store is doing in the program.",
+      "bar": "Way to the goal",
+      "counted": "{counted} of {goal}",
+      "counted-at": "Counted {when}",
+      "not-counted": "Not counted yet",
+      "goal-by": "Goal by",
+      "reward": "Your reward",
+      "none": "None yet",
+      "reward-failed": "Couldn't be loaded now",
+      "text": {
+        "waiting": "Mondapac has a step to finish first. There is nothing for you to do.",
+        "on-the-way": "Reach the goal to get your reward. Only delivered sales that can no longer be returned count.",
+        "reached": "You reached the goal.",
+        "ended": "This invitation has ended."
+      }
+    },
+    "shops": {
+      "title": "Shops you invited",
+      "name": "Shop {number}",
+      "column": {
+        "shop": "Shop",
+        "joined": "Joined",
+        "goal-by": "Goal by",
+        "status": "Status",
+        "reward": "Your reward"
+      },
+      "no-date": "–",
+      "no-reward": "–",
+      "over-limit": "None: over your yearly limit",
+      "reward-failed": "Couldn't be loaded now",
+      "newest": "Showing the newest {shown} of {total} shops.",
+      "privacy": "To protect the other shop, you see a number and never its name or its sales.",
+      "waiting-hint": "Waiting means that Mondapac has a step to finish first. There is nothing for you to do.",
+      "empty": {
+        "title": "No shops yet",
+        "body": "A shop appears here after it signs up with your code."
+      }
+    },
+    "confirm": {
+      "title": "Create a new code?",
+      "body": "The old code, link and QR code stop working at once. Shops that already joined stay yours.",
+      "confirm": "Create new code",
+      "cancel": "Cancel"
     }
   }
 }

@@ -86,6 +86,7 @@ describe('seller palette index', () => {
     const found = (query: string) => searchPalette(entries, query)[0];
     expect(found('QR code')?.href).toBe('/invite-customers');
     expect(found('cashback')?.href).toBe('/exclusive-perks');
+    expect(found('refer a shop')?.href).toBe('/refer-a-seller');
     expect(found('coupon')?.href).toBe('/discounts');
     for (const query of ['QR code', 'cashback', 'coupon']) {
       expect(found(query)?.context, query).toBe('Marketing');
