@@ -566,13 +566,13 @@ describe("the seller's answers", () => {
 
   it('lists a file with the answer it belongs to, and the certificate alone under Documents', () => {
     view(pickReviewPage(answered));
-    expect(within(row('Supplier list')).getByRole('button').textContent).toBe('Download file 2');
+    expect(within(row('Supplier list')).getByRole('button').textContent).toBe('Download file 1');
     const documents = screen.getByRole('region', { name: 'Documents' });
     expect(
       within(documents)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Download file 1']);
+    ).toEqual(['Download file 2']);
   });
 
   it('has no section when the type asked nothing', () => {
@@ -608,8 +608,10 @@ describe('the extra checks of the type', () => {
   it('are listed after the standard ones and hold Approve until saved here', async () => {
     call.mockResolvedValue({ ok: true, status: 201, body: {} });
     view(pickReviewPage(page({ ...ready, checks: [...ready.checks!, extra] })));
-    expect(screen.getByText('Standard checks, 1 of 1 required')).toBeTruthy();
-    expect(screen.getByText('Checks for this certificate type, 0 of 1 required')).toBeTruthy();
+    expect(screen.getByText('Standard checks, 1 of 1 required checks settled')).toBeTruthy();
+    expect(
+      screen.getByText('Checks for this certificate type, 0 of 1 required checks settled'),
+    ).toBeTruthy();
     expect(screen.getByText('Record 1 required check first.')).toBeTruthy();
     expect(approve().getAttribute('aria-disabled')).toBe('true');
 
@@ -627,7 +629,9 @@ describe('the extra checks of the type', () => {
       checkCode: 'type-check-premises',
       result: 'done',
     });
-    expect(screen.getByText('Checks for this certificate type, 1 of 1 required')).toBeTruthy();
+    expect(
+      screen.getByText('Checks for this certificate type, 1 of 1 required checks settled'),
+    ).toBeTruthy();
   });
 
   it('are not headed apart when the type has none', () => {

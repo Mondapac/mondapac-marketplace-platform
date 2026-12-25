@@ -45,7 +45,7 @@ export function SellerAnswers({
     <dl className="flex flex-col gap-3">
       {requirements.map((asked) => (
         <div key={asked.key} className="flex flex-col gap-1">
-          <dt className="text-sm text-fg-muted wrap-anywhere">
+          <dt dir="auto" className="text-sm text-fg-muted wrap-anywhere">
             {inLocale(asked.locales, locale)?.title ?? asked.key}
             {asked.required ? null : <> ({t('optional')})</>}
           </dt>

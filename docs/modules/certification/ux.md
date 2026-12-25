@@ -358,7 +358,7 @@ the seller; the reason code is.
 **Answers and extra checks (certificate structure PR 1.6, 2026-12-24).** When the type asks the seller something, CA2 has
 "Seller's answers" between the submitted values and Documents: each question with its answer, "Not answered" when it is
 empty, and the answer's files under their question. When the type has extra checks they follow the checks above under
-"Checks for this certificate type, {n} of {m} required", in the words the admin wrote. All of them are required. Approve
+"Checks for this certificate type, {n} of {m} required checks settled", in the words the admin wrote. All of them are required. Approve
 is disabled while a required check is missing or is a `Problem`, and the text beside it says which.
 
 ### 3.4 Dialogs

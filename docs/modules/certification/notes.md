@@ -341,7 +341,9 @@ The admin panel (`apps/admin/src/certificates/review`):
   page dropped the document's id, and files were numbered from 2.
 
 Release: set no extra checks until every API node runs this version. An older node approves without
-asking for them.
+asking for them. Files can be opened only with `CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED=true`; while
+it is off the download button is shown, answers that downloads are off, and the reviewer cannot see
+the files of the answers.
 
 Not changed, on the future list: manufacturer certificates still ask for the Market's checks only
 (FE-20261224-manufacturer-certificate-type-checks).

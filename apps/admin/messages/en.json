@@ -2964,8 +2964,8 @@
       "checks": {
         "title": "Checks",
         "group": {
-          "standard": "Standard checks, {done} of {total} required",
-          "type": "Checks for this certificate type, {done} of {total} required"
+          "standard": "Standard checks, {done} of {total} required checks settled",
+          "type": "Checks for this certificate type, {done} of {total} required checks settled"
         },
         "none": "This Market has no checks.",
         "required": "required",

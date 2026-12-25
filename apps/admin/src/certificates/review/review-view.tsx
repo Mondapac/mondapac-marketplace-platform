@@ -81,7 +81,7 @@ export function ReviewView({
     (submission.issuer.state === 'closed-to-new' || submission.issuer.state === 'derecognised');
   const requirements = submission.requirements ?? [];
   const asked = new Set(requirements.map(({ key }) => key));
-  const files = numberFiles(page.documents);
+  const files = numberFiles(page.documents, requirements);
   // A file that answers a requirement is shown with that answer; every other one here.
   const certificateFiles = files.filter(({ file }) => !asked.has(file.requirementKey ?? ''));
   const store = page.business.storeName ?? t('decision.seller-fallback');
