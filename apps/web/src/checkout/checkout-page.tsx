@@ -179,9 +179,13 @@ export function CheckoutPage({ source }: { readonly source: CheckoutSource }) {
   const paidCode = live
     ? codeForPay(discount, answered !== null, answered?.code ?? null)
     : (discount?.code ?? null);
-  // Before every delivery is chosen (and until the answer is here) the goods are priced alone, as in
-  // the cart, so the coupon the box shows as used is off the total too.
-  const goods = useServerSummary(summaryOrder === null, priced !== null);
+  // Before every delivery is chosen, and when the order's own price cannot be read, the goods are
+  // priced alone, as in the cart, so the coupon the box shows as used is off the total too.
+  const goods = useServerSummary(
+    summaryOrder === null || summary.state.kind === 'failed',
+    priced !== null,
+    0,
+  );
   const view =
     priced === null
       ? null

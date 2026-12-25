@@ -52,8 +52,13 @@ export function useCartTotal(): { readonly count: number; readonly total: Money 
 /**
  * The server's summary of the goods in the cart now (null: not answered yet, or failed). While not
  * `active` nothing is asked; the last answer stands as long as it is about this cart and code.
+ * `delay`: how long the cart must stay unchanged first; none where its quantities cannot change.
  */
-export function useServerSummary(active: boolean, hasCart: boolean): CheckoutSummary | null {
+export function useServerSummary(
+  active: boolean,
+  hasCart: boolean,
+  delay = CART_PRICE_DELAY_MS,
+): CheckoutSummary | null {
   const { cart, customer, live, deliverTo, discount, noteCodeAnswer, notePriceFailed } = useStore();
   // The Deliver-to postcode only tells the server which delivery zone's free-delivery card to
   // answer; a new location asks again.
@@ -88,12 +93,12 @@ export function useServerSummary(active: boolean, hasCart: boolean): CheckoutSum
           if (current) notePriceFailed();
         },
       );
-    }, CART_PRICE_DELAY_MS);
+    }, delay);
     return () => {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [ask, key, question, postcode, code, noteCodeAnswer, notePriceFailed]);
+  }, [ask, key, question, postcode, code, delay, noteCodeAnswer, notePriceFailed]);
   // An answer to other quantities is not this cart's: the view is then the cart's own.
   return priced && answer !== null && answer.key === key ? answer.summary : null;
 }

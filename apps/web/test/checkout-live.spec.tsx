@@ -624,7 +624,7 @@ describe('live checkout', () => {
 
       // Chosen: the delivery is added to it until the server's own figure is here.
       answers['POST orders/summary'] = { status: 503, body: {} };
-      fireEvent.click(screen.getAllByRole('radio', { name: /instant|express/i })[0]!);
+      fireEvent.click((await screen.findAllByRole('radio', { name: /instant|express/i }))[0]!);
       await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$32.40'));
       await waitFor(() =>
         expect(posted('orders/summary').at(-1)!.body).toMatchObject({
@@ -633,6 +633,29 @@ describe('live checkout', () => {
         }),
       );
       expect(payButtons()[0]!.textContent).toContain('A$32.40');
+    });
+
+    it('takes the code off the total when the price of an order picked before cannot be read', async () => {
+      stubStripe({});
+      window.sessionStorage.setItem(
+        'sf-checkout-draft',
+        JSON.stringify({
+          v: 1,
+          discount: { code: 'SPRING10', percentOff: 0 },
+          deliveryWish: { [SELLER]: { method: 'instant' } },
+        }),
+      );
+      const goods = { ...applied.body, delivery: aud('0'), tax: aud('205'), total: aud('2250') };
+      Object.defineProperty(answers, 'POST orders/summary', {
+        get: () =>
+          (posted('orders/summary').at(-1)!.body as { addressId?: string }).addressId === undefined
+            ? { status: 200, body: goods }
+            : { status: 503, body: {} },
+      });
+      renderCard();
+      await readyToPay();
+      await waitFor(() => expect(payButtons()[0]!.textContent).toContain('A$32.40'));
+      expect(screen.getAllByText('Discount (SPRING10)').length).toBeGreaterThan(0);
     });
 
     it("lists the buyer's coupons, pays with the one chosen and never shows its reference", async () => {

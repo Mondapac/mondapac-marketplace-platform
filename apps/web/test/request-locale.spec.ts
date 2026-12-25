@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorefrontApiConfig } from '../src/storefront/config.ts';
 
 // The locale of a request (src/i18n/request.ts) carries the region of the Market whose host it came to.
 
-const site = vi.hoisted(() => ({ host: 'shop.example', config: null as unknown }));
+const site = vi.hoisted((): { host: string; config: unknown } => ({
+  host: 'shop.example',
+  config: null,
+}));
 
 vi.mock('next/headers', () => ({
   headers: () => Promise.resolve(new Headers({ host: site.host })),
@@ -43,7 +45,7 @@ afterEach(() => {
 
 describe('the locale of a request', () => {
   it("carries the region of the host's Market", async () => {
-    site.config = { hosts } as unknown as StorefrontApiConfig;
+    site.config = { hosts };
     site.host = 'au.example';
     expect(await localeOf()).toBe('en-u-ca-gregory-nu-latn-rg-auzzzz');
     site.host = 'zz.example';
@@ -51,7 +53,7 @@ describe('the locale of a request', () => {
   });
 
   it('has none for an unlisted host, or without the API', async () => {
-    site.config = { hosts } as unknown as StorefrontApiConfig;
+    site.config = { hosts };
     site.host = 'other.example';
     expect(await localeOf()).toBe('en-u-ca-gregory-nu-latn');
     site.config = null;
