@@ -181,21 +181,36 @@ describe('one referral', () => {
   });
 
   it('tells the inviting shop the same for one on its way and one an admin looks at', () => {
-    expect(
+    const ends = Temporal.Instant.from('2027-01-10T00:00:00Z');
+    const wayAt = (now: Temporal.Instant) =>
       REFERRAL_STATUSES.map((status) => [
         status,
-        progressOf({ status, rewardState: 'NONE' }),
-        canReject(status),
-      ]),
-    ).toEqual([
-      ['JOINED', 'waiting', true],
-      ['RUNNING', 'on-the-way', true],
-      ['HELD', 'on-the-way', true],
-      ['REACHED', 'on-the-way', true],
-      ['EXPIRED', 'ended', true],
-      ['REJECTED', 'ended', false],
+        progressOf(
+          { status, rewardState: 'NONE', goalEndsAt: status === 'JOINED' ? null : ends },
+          now,
+        ),
+      ]);
+    expect(wayAt(ends.subtract({ milliseconds: 1 }))).toEqual([
+      ['JOINED', 'waiting'],
+      ['RUNNING', 'on-the-way'],
+      ['HELD', 'on-the-way'],
+      ['REACHED', 'on-the-way'],
+      ['EXPIRED', 'ended'],
+      ['REJECTED', 'ended'],
     ]);
-    expect(progressOf({ status: 'REACHED', rewardState: 'GIVEN' })).toBe('reached');
+    // Once the time is over, the last count and a person's look are one word: waiting.
+    expect(wayAt(ends)).toEqual([
+      ['JOINED', 'waiting'],
+      ['RUNNING', 'waiting'],
+      ['HELD', 'waiting'],
+      ['REACHED', 'waiting'],
+      ['EXPIRED', 'ended'],
+      ['REJECTED', 'ended'],
+    ]);
+    expect(progressOf({ status: 'REACHED', rewardState: 'GIVEN', goalEndsAt: ends }, ends)).toBe(
+      'reached',
+    );
+    expect(REFERRAL_STATUSES.filter((status) => !canReject(status))).toEqual(['REJECTED']);
   });
 
   it('asks again only what an admin has not approved, and any later change of a bank account', () => {

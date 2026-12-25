@@ -214,8 +214,17 @@ model LanguagesTranslation {
   /// True for a text that holds a claim word, translates one, or belongs to a legal page.
   sensitive           Boolean
   version             Int
-  /// The account that saved the current text; it may not approve it.
-  authorAccountId     String   @map("author_account_id") @db.Uuid
+  /// `person` or `ai` (CHECK). Who wrote the current text; the server sets it.
+  authorKind          String   @default("person") @map("author_kind") @db.VarChar(8)
+  /// The account that saved the current text; it may not approve it. Null for an AI draft (CHECK).
+  authorAccountId     String?  @map("author_account_id") @db.Uuid
+  /// The model and the run that wrote an AI draft; null for a person's text (CHECK).
+  aiModel             String?  @map("ai_model") @db.VarChar(64)
+  aiRun               String?  @map("ai_run") @db.VarChar(64)
+  /// Why an AI draft is doubtful, as codes; empty: no doubt.
+  aiDoubts            String[] @default([]) @map("ai_doubts")
+  /// The doubts in words, for the person who approves.
+  aiNote              String?  @map("ai_note") @db.VarChar(500)
   approvedByAccountId String?  @map("approved_by_account_id") @db.Uuid
   createdAt           DateTime @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
@@ -245,7 +254,11 @@ model LanguagesTranslationRevision {
   status             String   @db.VarChar(16)
   englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
-  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+  /// `person` or `ai` (CHECK), as on the translation.
+  changedByKind      String   @default("person") @map("changed_by_kind") @db.VarChar(8)
+  changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
+  aiModel            String?  @map("ai_model") @db.VarChar(64)
+  aiRun              String?  @map("ai_run") @db.VarChar(64)
 
   translation LanguagesTranslation @relation(fields: [marketId, translationId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict, map: "translation_revisions_translation_fkey")
 

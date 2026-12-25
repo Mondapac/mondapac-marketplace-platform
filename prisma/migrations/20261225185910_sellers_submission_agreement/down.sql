@@ -1,4 +1,4 @@
--- Reverts 20261225186300_sellers_submission_agreement. The link between an application and what the
+-- Reverts 20261225185910_sellers_submission_agreement. The link between an application and what the
 -- seller agreed to is lost; the acceptances themselves stay in legal.seller_acceptances.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';

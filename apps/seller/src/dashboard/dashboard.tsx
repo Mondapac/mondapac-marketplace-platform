@@ -31,6 +31,8 @@ import { KpiItems } from './kpis/kpi-section.tsx';
 import { PeriodSwitch } from './kpis/period-switch.tsx';
 import { mayExport, type Selection } from './kpis/range.ts';
 import { DEFAULT_PERIOD, PERIODS } from './kpis/types.ts';
+import { GetReadyCard } from './get-ready/get-ready-card.tsx';
+import { choiceOf } from './get-ready/types.ts';
 import { GRID_CLASS, layoutOf } from './layout.ts';
 import { LISTED, type SellerDashboardSources, type Widget } from './types.ts';
 
@@ -97,21 +99,15 @@ function CertificateAlert({ list }: { readonly list: CertificateList }) {
   );
 }
 
-function NoticeBanners({
+function SetupNotices({
   payout,
   sources,
-  certificates = null,
 }: {
   readonly payout: Widget<PayoutAccount> | null;
   readonly sources: Widget<SourcesView> | null;
-  readonly certificates?: Widget<CertificateList> | null;
 }) {
   const t = useTranslations('dashboard');
   const notices: ReactNode[] = [];
-  const list = ok(certificates);
-  if (list !== null && dashboardAlertOf(list.certificates) !== null) {
-    notices.push(<CertificateAlert key="certificate" list={list} />);
-  }
   if (payout?.kind === 'error') {
     notices.push(
       <Banner key="payout-error" tone="info">
@@ -175,26 +171,46 @@ function HealthNotice({ widget }: { readonly widget: Widget<OwnHealth> | null })
 }
 
 /**
- * Things to fix before selling or being paid; shown above the figures once both reads answer
- * (no skeleton: most of the time there is nothing to say). The health notice has a slot of its
- * own, so neither it nor the others wait for, or fail with, another read.
+ * Things to fix before selling or being paid; shown above the figures (no skeleton: most of the
+ * time there is nothing to say). Each has a slot of its own, so none waits for, or fails with,
+ * another read. Only the payout and stock notices wait for "Get ready to sell", which says the same
+ * and takes their place while it is open.
  */
-function Notices({ data }: { readonly data: SellerDashboardSources }) {
+function Notices({
+  data,
+  getReadyCookie,
+}: {
+  readonly data: SellerDashboardSources;
+  readonly getReadyCookie: string | undefined;
+}) {
+  const setup = (
+    <DashboardSlot source={data.payout} fallback={null}>
+      {(payout) => (
+        <DashboardSlot source={data.sources} fallback={null}>
+          {(sources) => <SetupNotices payout={payout} sources={sources} />}
+        </DashboardSlot>
+      )}
+    </DashboardSlot>
+  );
   return (
     // Hidden while it holds no notice (a pending slot leaves only a template), so no gap is left.
     <div className="col-span-12 flex min-w-0 flex-col gap-3 xl:order-3 [&:not(:has(>:not(template)))]:hidden">
-      <DashboardSlot source={data.payout} fallback={null}>
-        {(payout) => (
-          <DashboardSlot source={data.sources} fallback={null}>
-            {(sources) => (
-              <DashboardSlot source={data.certificates} fallback={null}>
-                {(certificates) => (
-                  <NoticeBanners payout={payout} sources={sources} certificates={certificates} />
-                )}
-              </DashboardSlot>
-            )}
-          </DashboardSlot>
-        )}
+      <DashboardSlot source={data.certificates} fallback={null}>
+        {(certificates) => {
+          const list = ok(certificates);
+          return list === null ? null : <CertificateAlert list={list} />;
+        }}
+      </DashboardSlot>
+      <DashboardSlot source={data.getReady} fallback={null}>
+        {(ready) =>
+          ready === null ? (
+            setup
+          ) : (
+            <GetReadyCard ready={ready} initial={choiceOf(getReadyCookie, ready.sellerId)}>
+              {setup}
+            </GetReadyCard>
+          )
+        }
       </DashboardSlot>
       <DashboardSlot source={data.health} fallback={null}>
         {(health) => <HealthNotice widget={health} />}
@@ -331,6 +347,7 @@ export function SellerDashboard({
   selection = { id: DEFAULT_PERIOD },
   today,
   zone = null,
+  getReadyCookie,
 }: {
   /** The page title (the h1 of the title row, which holds the period switch). */
   readonly title: string;
@@ -344,6 +361,8 @@ export function SellerDashboard({
   readonly today: string;
   /** The IANA zone of the counted time and of the file name's day. */
   readonly zone?: string | null;
+  /** The `GET_READY_COOKIE` cookie: whether the owner hid "Get ready to sell" on this browser. */
+  readonly getReadyCookie?: string | undefined;
 }) {
   const t = useTranslations('dashboard');
   const tk = useTranslations('dashboard.kpi');
@@ -366,7 +385,7 @@ export function SellerDashboard({
           actionsSlot={kpis == null}
           className={`col-span-12 min-w-0 xl:order-1 ${kpis == null ? '' : 'xl:col-span-3'}`}
         />
-        <Notices data={data} />
+        <Notices data={data} getReadyCookie={getReadyCookie} />
         <TodaysTasks source={data.tasks} zone={zone} layout={layout.tasks} />
         {kpis == null ? (
           <DashboardSlot source={absent(data.lowStock)} fallback={null}>

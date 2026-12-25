@@ -7,6 +7,7 @@ import type { OwnHealth } from '../performance/types.ts';
 import type { CertificateList } from '../certificates/types.ts';
 import type { SourcesView } from '../stock/types.ts';
 import type { WorkQueueAnswer } from '../work-queue/queues.ts';
+import type { GetReady } from './get-ready/types.ts';
 
 /** Rows asked for to count a list; a full page means "this many or more". */
 export const COUNT_LIMIT = 50;
@@ -47,6 +48,11 @@ export interface SellerDashboardData {
   readonly certificates: Widget<CertificateList> | null;
   /** The store's own health, only for the notice of a store at risk (no key). */
   readonly health: Widget<OwnHealth> | null;
+  /**
+   * "Get ready to sell": for the Seller Owner until the first product is live. Null for everyone
+   * else, afterwards, and when it can't be told (the notices then show as always).
+   */
+  readonly getReady: GetReady | null;
 }
 
 /**

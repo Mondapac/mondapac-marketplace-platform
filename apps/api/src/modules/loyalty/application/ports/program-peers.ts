@@ -1,0 +1,27 @@
+import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { PlanColumn } from '../../domain/program-draft';
+
+/** What the admin side of the points program needs from memberships, reporting and identity. */
+export interface ProgramPeers {
+  /** The plans of the buyers' club that are not retired, by rank; null when they cannot be read. */
+  plans(context: CallContext): Promise<readonly PlanColumn[] | null>;
+  /**
+   * What buyers paid for goods in the last 30 days, in minor units. Null when it is not known, and
+   * when the admin may not see it.
+   */
+  salesOfLastMonth(context: CallContext): Promise<bigint | null>;
+  /**
+   * The buyers' plans that are not retired, for the system actor; one that is not `known` has no members
+   * and a name that is not public. Null when they cannot be read.
+   */
+  planNames(
+    context: CallContext,
+  ): Promise<ReadonlyMap<string, { readonly name: string; readonly known: boolean }> | null>;
+  /** The names of these admins; one that cannot be named is absent. */
+  adminNames(
+    context: CallContext,
+    accountIds: readonly Id<'Account'>[],
+  ): Promise<ReadonlyMap<string, string>>;
+}
+
+export const PROGRAM_PEERS = Symbol('PROGRAM_PEERS');

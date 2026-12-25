@@ -74,6 +74,9 @@ a pilot database and changes nothing.
 Off until two Stripe test keys are in `.env`; every start says whether they are on and what is missing.
 The steps, the test cards and where it can run: `scripts/stripe-test/PAY-TEST.md`.
 
+Where Stripe does not serve the network, `scripts\pilot-stand-in.bat` starts the same pilot with a stand-in
+for Stripe on this computer. It is not Stripe: the same guide says what it covers and what it leaves behind.
+
 ## Undo
 
 `scripts\pilot-local.bat undo`, then type `UNDO`. It saves a copy of the pilot's data and brings back

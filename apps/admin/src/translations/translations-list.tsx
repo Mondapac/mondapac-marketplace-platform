@@ -11,10 +11,12 @@ import type {
   PagedListConfig,
 } from '../shared/paged-list/types.ts';
 import { shortInstantInZone } from '../shared/format.ts';
+import { DraftMarks } from './draft-marks.tsx';
 import { useRow, type RowStore } from './row-store.ts';
 import { TranslationCell } from './translation-cell.tsx';
 import {
   isPanelKind,
+  isReadAlone,
   placeOf,
   TRANSLATIONS_PATH,
   TRANSLATIONS_SAVED_KEY,
@@ -37,19 +39,27 @@ const TONE: Readonly<Record<TranslationStatus, 'neutral' | 'success' | 'attentio
 export type TranslationDialog = {
   readonly kind: 'approve';
   readonly rows: readonly TranslationRow[];
-  /** Chosen rows with a new claim word: a bulk approval leaves them out. */
+  /** Chosen rows that are read one by one ({@link isReadAlone}): a bulk approval leaves them out. */
   readonly leftOut: number;
 };
 
 function StatusBadge({ row, store }: { readonly row: TranslationRow; readonly store: RowStore }) {
   const t = useTranslations('translations.status');
   const current = useRow(store, row);
-  const badge = <Badge tone={TONE[current.status]}>{t(current.status)}</Badge>;
-  if (!current.newClaim) return badge;
+  const badge =
+    current.aiDraft === null ? (
+      <Badge tone={TONE[current.status]}>{t(current.status)}</Badge>
+    ) : (
+      <Badge tone="info">{t('ai-draft')}</Badge>
+    );
+  if (current.aiDraft === null && !current.newClaim) return badge;
   return (
     <span className="flex min-w-0 flex-col items-start gap-1">
       {badge}
-      <span className="text-sm text-attention-fg">{t('new-claim')}</span>
+      {current.newClaim ? (
+        <span className="text-sm text-attention-fg">{t('new-claim')}</span>
+      ) : null}
+      {current.aiDraft === null ? null : <DraftMarks marks={current.aiDraft} />}
     </span>
   );
 }
@@ -85,9 +95,9 @@ function PlaceCell({ row }: { readonly row: TranslationRow }) {
 
 /**
  * The translations of one language as a super list (design 6.3): a view per task with its count,
- * search, the area, Where, status, claim-word and placeholder filters, sort, column picker, saved
- * personal and shared filters, row selection with the bulk Approve (a panel text with a new claim word
- * is approved one by one), export (CSV and XLSX), page numbers or
+ * search, the area, Where, status, claim-word, placeholder and doubtful AI draft filters, sort, column picker, saved
+ * personal and shared filters, row selection with the bulk Approve (a text with a new claim word,
+ * an AI draft and a text that needs two people are approved one by one), export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone cards. The
  * translation is edited in its own cell; the page owns the dialogs.
  */
@@ -275,7 +285,9 @@ export function TranslationsList({
                   const current = store.get(row.id);
                   return current === undefined ? row.approvableByYou : current.approvableByYou;
                 });
-                const plain = waiting.filter((row) => !(store.get(row.id) ?? row).newClaim);
+                const plain = waiting.filter(
+                  (row) => !isReadAlone({ ...row, ...store.get(row.id) }),
+                );
                 onOpen({
                   kind: 'approve',
                   rows: plain,
@@ -321,6 +333,11 @@ export function TranslationsList({
         label: tl('filter.name.placeholders'),
         options: [{ value: 'yes', label: tl('filter.yes') }],
       },
+      {
+        id: 'doubt',
+        label: tl('filter.name.doubt'),
+        options: [{ value: 'yes', label: tl('filter.yes') }],
+      },
     ],
     [tl, t, areas],
   );
@@ -329,7 +346,7 @@ export function TranslationsList({
   const loadCounts = useCallback(
     async (filters: Readonly<Record<string, string>>) => {
       const params = new URLSearchParams({ language: language.code });
-      for (const key of ['area', 'kind', 'status', 'claim', 'placeholders']) {
+      for (const key of ['area', 'kind', 'status', 'claim', 'placeholders', 'doubt']) {
         const value = filters[key];
         if (value !== undefined) params.set(key, value);
       }

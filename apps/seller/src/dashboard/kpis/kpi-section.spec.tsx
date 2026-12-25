@@ -82,6 +82,7 @@ const NONE: SellerDashboardSources = {
   lowStock: null,
   certificates: null,
   health: null,
+  getReady: null,
 };
 const KEYS = ['ordering.seller-order.view', 'commission-payouts.earnings.view'];
 
