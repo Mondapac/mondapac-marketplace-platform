@@ -237,6 +237,30 @@ export const SellerRefundLimitReached = defineEvent({
   },
 });
 
+/** Why the automatic cancels of a store stand still; notifications shows it to the admins. */
+export const CANCELS_HELD_CAUSES = ['store-hours', 'acceptance-rules'] as const;
+export type CancelsHeldCause = (typeof CANCELS_HELD_CAUSES)[number];
+
+/**
+ * The automatic cancels wait because sellers cannot answer: one store's hours cannot be read, or the
+ * Market's acceptance rules (then `sellerId` is one of the stores with a waiting order). At most once
+ * a UTC day per store, and once per Market for the rules: the aggregate is the store or
+ * {@link ACCEPTANCE_RULES_HOLD}, the version the day (`cancelsHeldDay`). Ids and the cause only.
+ */
+export const AutomaticCancelsHeld = defineEvent({
+  type: 'ordering.automatic-cancels-held.v1',
+  aggregateType: 'automatic-cancels-hold',
+  payload: {
+    sellerId: eventField.id(),
+    cause: eventField.enumOf(CANCELS_HELD_CAUSES),
+  },
+});
+/** The aggregate of a hold for the Market's acceptance rules: one fixed id, unique per Market. */
+export const ACCEPTANCE_RULES_HOLD = '00000000-0000-7000-8000-000000000064' as Id;
+/** Days since 1970: far above the versions of any other event whose aggregate is a seller. */
+export const cancelsHeldDay = (at: Temporal.Instant): number =>
+  Math.floor(at.epochMilliseconds / 86_400_000);
+
 /**
  * The aggregate version of each event of one seller order (ids are unique per aggregate and
  * version in the outbox, I7). The steps happen at most once each and in this order, so no two
@@ -299,6 +323,7 @@ export const ORDERING_EVENTS: readonly EventDefinition[] = [
   SellerOrderDelivered,
   RefundSucceeded,
   SellerRefundLimitReached,
+  AutomaticCancelsHeld,
   OrderCreditStuck,
   OrderPaymentStuck,
   LedgerMarked,

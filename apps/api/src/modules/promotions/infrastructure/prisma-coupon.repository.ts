@@ -4,6 +4,7 @@ import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { CouponRepository } from '../application/ports/coupon.repository';
 import type { CouponCancelReason, CouponRecord, CouponSource } from '../domain/coupon';
+import { REFERRER_COUPON_KEY_END } from '../domain/referral-terms';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date | null): Temporal.Instant | null =>
@@ -88,6 +89,24 @@ export class PrismaCouponRepository implements CouponRepository {
       include: COUPON_WITH_CODE,
     });
     return row === null ? null : (await couponRecordsOf(this.prisma.tx(market), market, [row]))[0]!;
+  }
+
+  async referrerCouponTotal(
+    market: MarketContext,
+    referrerAccountId: Id<'Account'>,
+  ): Promise<bigint> {
+    const sum = await this.prisma.tx(market).promotionsCouponGrant.aggregate({
+      where: {
+        marketId: market.marketId,
+        customerAccountId: referrerAccountId,
+        source: 'INVITE',
+        issueKey: { endsWith: REFERRER_COUPON_KEY_END },
+        testMode: false,
+        cancelledAt: null,
+      },
+      _sum: { amountMinor: true },
+    });
+    return sum._sum.amountMinor ?? 0n;
   }
 
   async insert(market: MarketContext, coupon: CouponRecord): Promise<'inserted' | 'duplicate'> {

@@ -74,6 +74,36 @@ export function campaignOrdersOf(
   return { sources, uses: own, orderIds };
 }
 
+/**
+ * The first orders a friend's invite brought, among `invited`: the invite comes before a link, so
+ * such an order is not the campaign's. One whose flag is not known (unpaid, or not recorded) stays
+ * with its link.
+ */
+export function firstOrdersOf(
+  invited: ReadonlySet<string>,
+  sellerOrders: readonly Pick<CampaignSellerOrder, 'orderId' | 'buyerFirstOrder'>[],
+): ReadonlySet<string> {
+  return new Set(
+    sellerOrders
+      .filter((one) => one.buyerFirstOrder === true && invited.has(one.orderId))
+      .map((one) => one.orderId),
+  );
+}
+
+/**
+ * {@link campaignOrdersOf} without the links of `taken`. An order that also took a discount of the
+ * campaign while it ran stays as one with a discount only.
+ */
+export function withoutLinksOf(
+  time: Parameters<typeof campaignOrdersOf>[0],
+  orders: CampaignOrders,
+  taken: ReadonlySet<string>,
+): CampaignOrders {
+  if (taken.size === 0) return orders;
+  const sources = new Map([...orders.sources].filter(([orderId]) => !taken.has(orderId)));
+  return campaignOrdersOf(time, sources, orders.uses);
+}
+
 /** New and returning buyers of the kept orders; held back together when either is 1 to 4. */
 export type CampaignBuyers =
   | { readonly status: 'not-enough-data'; readonly minimum: number }
@@ -138,7 +168,7 @@ const heldBack = (count: number): number | null =>
  * is itself 1 to 4 the total less the shown parts would tell it, so the smallest other part is held
  * back too.
  */
-function shownParts<Key>(parts: ReadonlyMap<Key, number>): ReadonlyMap<Key, number | null> {
+export function shownParts<Key>(parts: ReadonlyMap<Key, number>): ReadonlyMap<Key, number | null> {
   const hidden = new Set([...parts.keys()].filter((key) => heldBack(parts.get(key)!) === null));
   const sum = [...hidden].reduce((total, key) => total + parts.get(key)!, 0);
   if (heldBack(sum) === null) {
@@ -154,9 +184,9 @@ function shownParts<Key>(parts: ReadonlyMap<Key, number>): ReadonlyMap<Key, numb
 const allRefunded = (one: CampaignSellerOrder): boolean =>
   one.refundedGoods > 0n && one.refundedGoods >= one.goods;
 
-const isKept = (one: CampaignSellerOrder): boolean => !one.cancelled && !allRefunded(one);
+export const isKept = (one: CampaignSellerOrder): boolean => !one.cancelled && !allRefunded(one);
 
-function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
+export function groupBy<T>(rows: readonly T[], keyOf: (row: T) => string): Map<string, T[]> {
   const groups = new Map<string, T[]>();
   for (const row of rows) {
     const key = keyOf(row);

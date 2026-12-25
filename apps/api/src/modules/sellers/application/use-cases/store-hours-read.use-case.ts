@@ -3,12 +3,12 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_STORE_HOURS_VIEW } from '../../contracts/permissions';
 import { sellerActorOf } from '../draft/draft-support';
-import { NO_STORE_HOURS } from '../ports/store-hours.repository';
 import { guarded } from '../store-settings/order-alerts';
 import {
   approvedZoneOf,
   calendarOf,
   localDateAt,
+  storedHoursOf,
   storeHoursView,
   type StoreHoursFailure,
   type StoreHoursReadDependencies,
@@ -55,8 +55,7 @@ export class StoreHoursRead extends UseCase<
           const zone = await approvedZoneOf(revisions, context.market, owner.sellerId);
           if (zone === null) return err({ code: 'sellers.unavailable' });
           const today = localDateAt(clock.now(), zone);
-          const found = await storeHours.findMany(context.market, [owner.sellerId], today);
-          const stored = found.get(owner.sellerId) ?? NO_STORE_HOURS;
+          const stored = await storedHoursOf(storeHours, context.market, owner.sellerId, today);
           const calendar = calendarOf(storeHoursLimits, context.market, zone, today, limits);
           return ok(
             storeHoursView(stored, stored.hoursVersion, { zone, market, limits, calendar }),

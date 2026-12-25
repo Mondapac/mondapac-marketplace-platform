@@ -194,6 +194,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-assistant-spend-cap-notice',
       // Marketing PR 4.1: a campaign near or at its budget.
       'notifications.admin-campaign-budget-notice',
+      // Unanswered orders are not cancelled while their sellers cannot answer.
+      'notifications.admin-cancels-held-notice',
       'notifications.admin-certificate-notice',
       'notifications.admin-delivery-fallback-notice',
       'notifications.admin-language-turned-off-notice',
@@ -292,6 +294,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'pricing.retire-series-for-removed-offer',
       'pricing.retire-series-for-removed-variant',
       'promotions.cashback-on-delivery',
+      // Marketing PR 3.3: the last look at a held referral an admin wants released.
+      'promotions.check-held-referral',
       // Customers phase 4c-2: a refund takes back part of a credited cashback.
       'promotions.claw-back-on-refund',
       // Promotions T2: an order's redemption is confirmed when it is paid, released when cancelled.

@@ -1,14 +1,20 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { MarketingTopic } from '../../../platform/mail/layout/email-tokens';
-import type { MailTransport } from '../../../platform/mail/mail-transport';
-import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { MailSendError, type MailTransport } from '../../../platform/mail/mail-transport';
 import type { IdentityFacade } from '../../identity';
 import type { LanguagesFacade } from '../../languages';
 import type { EmailKind, LegalFacade } from '../../legal';
 import { renderTemplate, type TranslatedTexts } from '../domain/message-templates';
 import { buyerTexts } from './buyer-texts';
-import type { NotificationsPolicy } from './ports/notifications-policy';
+import {
+  giveMarketingMailSlotBack,
+  isMarketingQuiet,
+  marketingMailHold,
+  takeMarketingMailSlot,
+  type MarketingLimitDependencies,
+  type MarketingMailHold,
+} from './marketing-mail-limits-flow';
 import type { SupportContactRepository } from './ports/support-contact.repository';
 import type { UnsubscribeTokens } from './ports/unsubscribe-tokens';
 
@@ -16,17 +22,17 @@ import type { UnsubscribeTokens } from './ports/unsubscribe-tokens';
 // 2026-10-18, Spam Act 2003). The one rule every marketing send goes through: it is sent only to
 // a customer whose express consent to its kind `legal` holds now, it names its sender and a contact address,
 // and it carries a working unsubscribe link in the text and the RFC 8058 one-click header. The
+// It also keeps the limits of PR 5.3 (marketing-mail-limits-flow.ts): none in quiet hours, none
+// before Business details name the sender, at most two a week for one customer. The
 // unsubscribe link withdraws the consent in `legal` at once, with no sign-in. No address, token
 // or account id reaches a log, an event or an error.
 
-export interface MarketingDependencies {
-  readonly unitOfWork: UnitOfWork;
+export interface MarketingDependencies extends MarketingLimitDependencies {
   readonly contacts: SupportContactRepository;
   readonly legal: LegalFacade;
   readonly identity: IdentityFacade;
   readonly languages: LanguagesFacade;
   readonly transport: MailTransport;
-  readonly policy: NotificationsPolicy;
   readonly tokens: UnsubscribeTokens;
 }
 
@@ -37,6 +43,8 @@ export interface MarketingMailInput {
   readonly kind: EmailKind;
   /** The buyer's Reviewed texts when already read (the footer is then written in them too). */
   readonly translated?: TranslatedTexts | undefined;
+  /** The language of a mail that is not in the Market's own (`lang` and direction of its HTML). */
+  readonly language?: string | undefined;
   readonly subject: string;
   readonly text: string;
   /** The pill of the mail's HTML part (`cart` when absent). */
@@ -45,10 +53,74 @@ export interface MarketingMailInput {
 
 /**
  * What happened to one marketing mail. Every outcome but `sent` is a skip, never an error: no
- * consent, no usable address, or a Market without unsubscribe pages or a contact address.
+ * consent, no usable address, a Market without unsubscribe pages or a contact address, quiet
+ * hours, a sender Business details do not name in full, or a customer whose week is full.
  */
 export type MarketingMailOutcome =
-  'sent' | 'no-consent' | 'no-address' | 'unsubscribe-unconfigured' | 'contact-unconfigured';
+  | 'sent'
+  | 'no-consent'
+  | 'no-address'
+  | 'unsubscribe-unconfigured'
+  | 'contact-unconfigured'
+  | 'weekly-limit'
+  | MarketingMailHold;
+
+/** A count of zero for each outcome, for a job that adds up its mails. */
+export const noMarketingMailOutcomes = (): Record<MarketingMailOutcome, number> => ({
+  sent: 0,
+  'no-consent': 0,
+  'no-address': 0,
+  'unsubscribe-unconfigured': 0,
+  'contact-unconfigured': 0,
+  'weekly-limit': 0,
+  'quiet-hours': 0,
+  'sender-unconfigured': 0,
+});
+
+/** The failures after which the mail surely did not leave; after a timeout it may have. */
+const NOT_SENT: readonly string[] = [
+  'mail.transport-unconfigured',
+  'mail.transport-unreachable',
+  'mail.transport-refused',
+];
+
+/** The contact address a marketing mail names; null when the Market has none. */
+export async function marketingContactEmail(
+  deps: Pick<MarketingDependencies, 'unitOfWork' | 'contacts' | 'policy'>,
+  context: CallContext,
+): Promise<string | null> {
+  const { market } = context;
+  const read = await deps.unitOfWork.run<string | null, never>(
+    market,
+    async () => {
+      const latest = await deps.contacts.latest(market);
+      return ok(latest === null ? deps.policy.defaultSupportEmail(market) : latest.email);
+    },
+    { readOnly: true },
+  );
+  return read.ok ? read.value : null;
+}
+
+/** The text of a marketing mail with its footer: who sends it, how to unsubscribe, whom to ask. */
+export function withMarketingFooter(
+  deps: Pick<MarketingDependencies, 'policy'>,
+  { market }: CallContext,
+  text: string,
+  footer: {
+    readonly unsubscribeUrl: string;
+    readonly contactEmail: string;
+    readonly translated: TranslatedTexts | undefined;
+  },
+): string {
+  const { unsubscribeUrl, contactEmail, translated } = footer;
+  const { text: lines } = renderTemplate(
+    'marketing-footer',
+    deps.policy.defaultLocale(market),
+    { senderName: deps.policy.mailSender(market).name, unsubscribeUrl, contactEmail },
+    translated,
+  );
+  return `${text.replace(/\s+$/, '')}\n${lines}\n`;
+}
 
 /**
  * Sends one marketing mail to one customer account, as the system actor (marketing sends are
@@ -64,19 +136,15 @@ export async function sendMarketingMail(
   if (!consent.ok) throw new Error('marketing-mail: the consent could not be read');
   if (!consent.value.granted) return 'no-consent';
 
+  const hold = await marketingMailHold(deps, context);
+  if (hold !== null) return hold;
+
   const token = deps.tokens.issue(context.market, input.accountId);
   const urls = deps.policy.unsubscribeUrls(context.market, token);
   if (urls === null) return 'unsubscribe-unconfigured';
 
-  const contactEmail = await deps.unitOfWork.run<string | null, never>(
-    context.market,
-    async () => {
-      const latest = await deps.contacts.latest(context.market);
-      return ok(latest === null ? deps.policy.defaultSupportEmail(context.market) : latest.email);
-    },
-    { readOnly: true },
-  );
-  if (!contactEmail.ok || contactEmail.value === null) return 'contact-unconfigured';
+  const contactEmail = await marketingContactEmail(deps, context);
+  if (contactEmail === null) return 'contact-unconfigured';
 
   const to = await deps.identity.contactEmailOf(context, {
     kind: 'customer',
@@ -86,27 +154,37 @@ export async function sendMarketingMail(
   if (to.value === null) return 'no-address';
 
   const sender = deps.policy.mailSender(context.market);
-  const translated = input.translated ?? (await buyerTexts(deps, context, input.accountId));
-  const footer = renderTemplate(
-    'marketing-footer',
-    deps.policy.defaultLocale(context.market),
-    {
-      senderName: sender.name,
-      unsubscribeUrl: urls.page,
-      contactEmail: contactEmail.value,
-    },
+  // Given but undefined is a mail in English: its footer is English too.
+  const translated =
+    'translated' in input ? input.translated : await buyerTexts(deps, context, input.accountId);
+  const text = withMarketingFooter(deps, context, input.text, {
+    unsubscribeUrl: urls.page,
+    contactEmail,
     translated,
-  );
-  await deps.transport.send({
-    to: to.value,
-    from: sender,
-    subject: input.subject,
-    text: `${input.text.replace(/\s+$/, '')}\n${footer.text}\n`,
-    family: 'marketing',
-    marketId: context.market.marketId,
-    listUnsubscribe: urls.oneClick,
-    ...(input.topic === undefined ? {} : { marketingTopic: input.topic }),
   });
+  // Again: the reads above take time, and the quiet hours may have begun meanwhile.
+  if (isMarketingQuiet(deps, context)) return 'quiet-hours';
+  // Last, so a mail skipped for another reason never uses up one of the customer's two a week.
+  const slot = await takeMarketingMailSlot(deps, context, input.accountId);
+  if (slot === null) return 'weekly-limit';
+  try {
+    await deps.transport.send({
+      to: to.value,
+      from: sender,
+      subject: input.subject,
+      text,
+      family: 'marketing',
+      marketId: context.market.marketId,
+      listUnsubscribe: urls.oneClick,
+      ...(input.topic === undefined ? {} : { marketingTopic: input.topic }),
+      ...(input.language === undefined ? {} : { language: input.language }),
+    });
+  } catch (error) {
+    if (error instanceof MailSendError && NOT_SENT.includes(error.code)) {
+      await giveMarketingMailSlotBack(deps, context, input.accountId, slot);
+    }
+    throw error;
+  }
   return 'sent';
 }
 

@@ -1,6 +1,7 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery.use-case';
+import { CheckHeldReferral } from './application/use-cases/check-held-referral.use-case';
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
 import { ConfirmRedemptions } from './application/use-cases/confirm-redemptions.use-case';
 import { QualifyReferralOnDelivery } from './application/use-cases/qualify-referral-on-delivery.use-case';
@@ -19,6 +20,7 @@ import { FacadeReferralSignals } from './infrastructure/facade-referral-signals'
 import { PromotionsModule } from './promotions.module';
 import {
   deliveryCreditSubscriptions,
+  referralCheckSubscriptions,
   refundClawbackSubscriptions,
 } from './presentation/subscribers/delivery-credit.subscriptions';
 import { redemptionSubscriptions } from './presentation/subscribers/redemption.subscriptions';
@@ -40,6 +42,10 @@ import { redemptionSubscriptions } from './presentation/subscribers/redemption.s
       [CashbackOnDelivery, QualifyReferralOnDelivery],
       (cashback: CashbackOnDelivery, referral: QualifyReferralOnDelivery) =>
         deliveryCreditSubscriptions(cashback, referral),
+    ),
+    // Marketing plan PR 3.3: a held referral an admin released or wants compared again.
+    registerSubscriptionsFrom('promotions', [CheckHeldReferral], (check: CheckHeldReferral) =>
+      referralCheckSubscriptions(check),
     ),
     // Customers phase 4c-2: a refund after a cashback was credited takes part of it back.
     registerSubscriptionsFrom('promotions', [ClawBackOnRefund], (clawBack: ClawBackOnRefund) =>

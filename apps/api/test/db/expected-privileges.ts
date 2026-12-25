@@ -1182,15 +1182,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'promotions.referrals': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'check_reasons',
+        'checked_at',
+        'cost_minor',
         'decided_at',
+        'decided_by_account_id',
         'held_at',
         'hold_reasons',
         'qualifying_order_id',
         'qualifying_seller_order_id',
         'reject_reason',
+        'release_requested_at',
+        'release_requested_by_account_id',
         'status',
       ],
     },
+    // Marketing PR 3.3: a published version of the referral reward never changes.
+    'promotions.referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Customers phase 4c: a waiting cashback's amount is lowered and its wait ended or put back.
     'promotions.credit_issuances': {
       table: ['INSERT', 'SELECT'],
@@ -2005,6 +2013,45 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['name', 'updated_at', 'version'],
     },
+    // Marketing PR 5.3: an email stays in its campaign; of a recipient only the state changes.
+    'marketing.campaign_emails': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_by_account_id',
+        'audience_limit',
+        'content_version',
+        'counted_at',
+        'counted_audience',
+        'counted_content_version',
+        'counted_group_version',
+        'counted_mode',
+        'cursor_account_id',
+        'finished_at',
+        'group_id',
+        'halt_reason',
+        'kind',
+        'last_edited_by_account_id',
+        'link_id',
+        'next_work_at',
+        'progress_at',
+        'results',
+        'sample_at',
+        'sample_content_version',
+        'sample_link_path',
+        'scheduled_by_account_id',
+        'send_at',
+        'send_by',
+        'started_at',
+        'status',
+        'texts',
+        'updated_at',
+        'version',
+      ],
+    },
+    'marketing.campaign_email_recipients': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['state'],
+    },
     'marketing.order_sources': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.occasion_dates': {
@@ -2253,6 +2300,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Personalization 1c: a cart reminder is taken once per account, cart change and stage, never
     // updated, and deleted by retention (30 days, the reminder job).
     'notifications.cart_reminders': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 5.3: a customer's last two marketing mails, changed by compare-and-set on the
+    // version; deleted when the only one is given back and by retention (30 days).
+    'notifications.marketing_mail_slots': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['latest_at', 'previous_at', 'version'],
+    },
     // Reviews v2 phase 5: a review request is inserted once per delivered seller order; only its
     // two taken instants are updated; deleted by retention (30 days after delivery).
     'notifications.review_requests': {

@@ -9,6 +9,8 @@ import type { UsagePage } from '../application/use-cases/list-customer-promotion
 import { REDEMPTION_STATUSES, RELEASE_REASONS } from '../domain/redemption';
 import type { AppliedReferral } from '../application/use-cases/apply-referral-code.use-case';
 import type { MyReferralView } from '../application/use-cases/view-my-referral.use-case';
+import type { ReceivedInviteView } from '../application/use-cases/view-received-invite.use-case';
+import type { ReferralOfferView } from '../application/use-cases/view-referral-offer.use-case';
 import { REJECTION_NOTE_MAX, REJECTION_REASONS } from '../domain/review-rejection';
 import { PROMOTIONS_STATUSES } from '../domain/market-status';
 import { BUDGET_LEVELS, DISPLAY_STATUSES, budgetUseOf } from '../domain/display-status';
@@ -1169,15 +1171,55 @@ export const quoteBody = (result: PreviewResult): QuoteBody => ({
   draft: result.draft,
 });
 
+export class MyReferralRewardBody {
+  @ApiProperty({ nullable: true, type: String, description: 'Minor units, digits only.' })
+  creditMinor!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Minor units, digits only.' })
+  couponMinor!: string | null;
+  @ApiProperty({ nullable: true, type: Number, description: 'Null: as long as its promotion.' })
+  couponDays!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The least an order needs for the coupon, minor units; null: any order.',
+  })
+  couponMinSpendMinor!: string | null;
+}
+
+const myReferralRewardBody = ({
+  creditMinor,
+  coupon,
+}: MyReferralView['referrer']): MyReferralRewardBody => ({
+  creditMinor: creditMinor === null ? null : minor(creditMinor),
+  couponMinor: coupon === null ? null : minor(coupon.amountMinor),
+  couponDays: coupon?.days ?? null,
+  couponMinSpendMinor:
+    coupon === null || coupon.minSpendMinor === null ? null : minor(coupon.minSpendMinor),
+});
+
 export class MyReferralBody {
   @ApiProperty({ description: "The customer's own referral code (made on the first ask)." })
   code!: string;
-  @ApiProperty({ description: 'Minor units, digits only.' }) referrerRewardMinor!: string;
-  @ApiProperty({ description: 'Minor units, digits only.' }) refereeRewardMinor!: string;
+  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  referrerRewardMinor!: string;
+  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  refereeRewardMinor!: string;
+  @ApiProperty({ type: MyReferralRewardBody }) referrer!: MyReferralRewardBody;
+  @ApiProperty({ type: MyReferralRewardBody }) referee!: MyReferralRewardBody;
+  @ApiProperty({ description: "The least the friend's first order must keep; 0: any order." })
+  minFirstOrderMinor!: string;
+  @ApiProperty({ description: 'The days after joining in which that order must be delivered.' })
+  qualifyWithinDays!: number;
+  @ApiProperty({ description: 'Nothing is really given: never offer it.' })
+  testMode!: boolean;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
   @ApiProperty() maxRewarded!: number;
   @ApiProperty() pending!: number;
   @ApiProperty() qualified!: number;
+  @ApiProperty({
+    description: 'What the customer really got for friends, credit and coupons. Minor units.',
+  })
+  earnedMinor!: string;
 }
 
 export function myReferralBody(view: MyReferralView): MyReferralBody {
@@ -1185,10 +1227,76 @@ export function myReferralBody(view: MyReferralView): MyReferralBody {
     code: view.code,
     referrerRewardMinor: minor(view.referrerRewardMinor),
     refereeRewardMinor: minor(view.refereeRewardMinor),
+    referrer: myReferralRewardBody(view.referrer),
+    referee: myReferralRewardBody(view.referee),
+    minFirstOrderMinor: minor(view.minFirstOrderMinor),
+    qualifyWithinDays: view.qualifyWithinDays,
+    testMode: view.testMode,
     currency: view.currency,
     maxRewarded: view.maxRewarded,
     pending: view.pending,
     qualified: view.qualified,
+    earnedMinor: minor(view.earnedMinor),
+  };
+}
+
+export class ReferralOfferBody {
+  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  refereeRewardMinor!: string;
+  @ApiProperty({ type: MyReferralRewardBody }) referee!: MyReferralRewardBody;
+  @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
+  @ApiProperty({ description: 'The least the first order must keep, in goods; 0: any order.' })
+  minFirstOrderMinor!: string;
+  @ApiProperty({ description: 'The days after joining in which that order must be delivered.' })
+  qualifyWithinDays!: number;
+}
+
+export function referralOfferBody(view: ReferralOfferView): ReferralOfferBody {
+  return {
+    refereeRewardMinor: minor(view.refereeRewardMinor),
+    referee: myReferralRewardBody(view.referee),
+    currency: view.currency,
+    minFirstOrderMinor: minor(view.minFirstOrderMinor),
+    qualifyWithinDays: view.qualifyWithinDays,
+  };
+}
+
+export class ReceivedInviteItem {
+  @ApiProperty({ enum: ['waiting', 'rewarded', 'ended'] }) state!: string;
+  @ApiProperty({ description: 'Store credit and coupon together. Minor units, digits only.' })
+  refereeRewardMinor!: string;
+  @ApiProperty({ type: MyReferralRewardBody }) referee!: MyReferralRewardBody;
+  @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
+  @ApiProperty({ description: 'The least the first order must keep, in goods; 0: any order.' })
+  minFirstOrderMinor!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The instant by which that order must be delivered; null once there is no order left to place.',
+  })
+  expiresAt!: string | null;
+}
+
+export class ReceivedInviteBody {
+  @ApiProperty({ description: "The customer may still try a friend's code." }) canJoin!: boolean;
+  @ApiProperty({ type: ReceivedInviteItem, nullable: true }) invite!: ReceivedInviteItem | null;
+}
+
+export function receivedInviteBody({ canJoin, invite }: ReceivedInviteView): ReceivedInviteBody {
+  return {
+    canJoin,
+    invite:
+      invite === null
+        ? null
+        : {
+            state: invite.state,
+            refereeRewardMinor: minor(invite.refereeRewardMinor),
+            referee: myReferralRewardBody(invite.referee),
+            currency: invite.currency,
+            minFirstOrderMinor: minor(invite.minFirstOrderMinor),
+            expiresAt: invite.expiresAt === null ? null : iso(invite.expiresAt),
+          },
   };
 }
 

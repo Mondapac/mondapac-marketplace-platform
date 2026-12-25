@@ -23,6 +23,7 @@ import type { ShoppingFunnelAnswer } from '../application/use-cases/view-marketp
 import type { MarketplaceReviewsAnswer } from '../application/use-cases/view-marketplace-reviews.use-case';
 import type { ZeroResultSearchesAnswer } from '../application/use-cases/view-marketplace-zero-result-searches.use-case';
 import type { DiscountCostAnswer } from '../application/use-cases/view-marketplace-discount-cost.use-case';
+import type { CampaignLinkSalesAnswer } from '../application/use-cases/view-marketplace-campaign-link-sales.use-case';
 import type { CouponsAnswer } from '../application/use-cases/view-marketplace-coupons.use-case';
 import type { NewBuyersAnswer } from '../application/use-cases/view-marketplace-new-buyers.use-case';
 import type { RunningDiscountsAnswer } from '../application/use-cases/view-marketplace-running-discounts.use-case';
@@ -96,7 +97,7 @@ export type { RangeNetRevenue } from '../application/use-cases/view-marketplace-
 export type { NetRevenuePart, RangeCommission } from '../domain/net-revenue-figure';
 export { NET_REVENUE_PARTS } from '../domain/net-revenue-figure';
 export type { DiscountCostAnswer };
-export type { CouponsAnswer, NewBuyersAnswer, RunningDiscountsAnswer };
+export type { CampaignLinkSalesAnswer, CouponsAnswer, NewBuyersAnswer, RunningDiscountsAnswer };
 export type { AbandonedCartsAnswer };
 export type { DeliveryCostsAnswer };
 export type {
@@ -112,6 +113,7 @@ export type { Delta } from '../domain/period';
 export type { AbandonedCarts } from '../domain/abandoned-carts';
 export type { BoughtAgain, FirstOrderEffect, NewBuyers } from '../domain/new-buyers';
 export type { RunningFigures } from '../domain/running-discounts';
+export type { CampaignLinkSales, LinkSalesRow } from '../domain/campaign-link-sales';
 export type { CouponUse } from '../domain/coupons';
 export type {
   CostKind,
@@ -256,6 +258,16 @@ export interface ReportingKpiFacade {
     context: CallContext,
     input: KpiPeriodInput,
   ): Promise<Result<CouponsAnswer, KpiFailure>>;
+
+  /**
+   * What campaign links, partner codes and friends' invites brought in the period, each order once
+   * (marketing plan PR 4.5). The same keys and `marketing.campaign.view`. `off` in a Market without
+   * marketing.
+   */
+  marketplaceCampaignLinkSales(
+    context: CallContext,
+    input: KpiPeriodInput,
+  ): Promise<Result<CampaignLinkSalesAnswer, KpiFailure>>;
 
   /**
    * The delivery costs of the period against the period before (delivery cost report, PR 1.4): the

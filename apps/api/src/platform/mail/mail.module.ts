@@ -7,12 +7,19 @@ import { MarketRegistry } from '../market-config/market-registry';
 import { MarketContextFactory } from '../market-context/market-context.factory';
 import {
   MAIL_COMPANY_DETAILS,
+  MAIL_SENDER_IDENTITY,
   rememberedFor,
   type MailCompanyDetailsSource,
 } from './layout/company-details';
-import { LaidOutMailTransport, mailLayoutSettings } from './layout/laid-out-mail-transport';
+import {
+  LaidOutMailTransport,
+  mailLayoutSettings,
+  mailSenderIdentity,
+} from './layout/laid-out-mail-transport';
 import { MAIL_TRANSPORT, type MailAdapter } from './mail-transport';
 import { MailpitHttpTransport, UnconfiguredMailTransport } from './mailpit-http-transport';
+
+const REMEMBERED_COMPANY_DETAILS = Symbol('REMEMBERED_COMPANY_DETAILS');
 
 /** The local catcher is a stand-in; it is refused unless the environment says so explicitly. */
 export class MailCatcherNotAllowedError extends Error {
@@ -35,7 +42,7 @@ export function mailTransportFor(config: AppConfig): MailAdapter {
 }
 
 /**
- * Global: exports the port's token only (identity design 9; ADR-0023, note on ADR-0008).
+ * Global: exports the ports' tokens only (identity design 9; ADR-0023, note on ADR-0008).
  * `app.module.ts` passes the module that provides and exports `MAIL_COMPANY_DETAILS` (settings'
  * Business details, footer management phase 4), so `platform/` imports no module.
  */
@@ -48,19 +55,29 @@ export class MailModule {
       imports: [companyDetailsProvider],
       providers: [
         {
+          // One read of the Business details per Market a minute, however many mails go out; the
+          // frame and the sender check share it.
+          provide: REMEMBERED_COMPANY_DETAILS,
+          inject: [MAIL_COMPANY_DETAILS, CLOCK],
+          useFactory: (details: MailCompanyDetailsSource, clock: Clock) =>
+            rememberedFor(details, 60_000, () => clock.now().epochMilliseconds),
+        },
+        {
+          provide: MAIL_SENDER_IDENTITY,
+          inject: [MarketRegistry, REMEMBERED_COMPANY_DETAILS],
+          useFactory: mailSenderIdentity,
+        },
+        {
           provide: MAIL_TRANSPORT,
-          inject: [APP_CONFIG, MarketRegistry, MarketContextFactory, MAIL_COMPANY_DETAILS, CLOCK],
+          inject: [APP_CONFIG, MarketRegistry, MarketContextFactory, REMEMBERED_COMPANY_DETAILS],
           // Every mail is laid out by the email standard before the adapter sends it.
           useFactory: (
             config: AppConfig,
             markets: MarketRegistry,
             contexts: MarketContextFactory,
-            details: MailCompanyDetailsSource,
-            clock: Clock,
-          ) => {
-            // One read of the Business details per Market a minute, however many mails go out.
-            const remembered = rememberedFor(details, 60_000, () => clock.now().epochMilliseconds);
-            return new LaidOutMailTransport(mailTransportFor(config), (message) =>
+            remembered: MailCompanyDetailsSource,
+          ) =>
+            new LaidOutMailTransport(mailTransportFor(config), (message) =>
               mailLayoutSettings(markets, message, {
                 details: remembered,
                 marketOf: (sent) => {
@@ -68,11 +85,10 @@ export class MailModule {
                   return context.ok ? context.value : null;
                 },
               }),
-            );
-          },
+            ),
         },
       ],
-      exports: [MAIL_TRANSPORT],
+      exports: [MAIL_TRANSPORT, MAIL_SENDER_IDENTITY],
     };
   }
 }

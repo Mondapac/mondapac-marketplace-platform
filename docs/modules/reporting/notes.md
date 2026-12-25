@@ -1155,6 +1155,16 @@ first-order discount are null only when it is off and unused in the period; swit
 past cost still shows. The cost per new buyer leaves friend invite rewards out until marketing 3.3
 (FE-20261224-marketing-new-buyer-cost-invites).
 
+"Came by a friend's invite" (marketing plan PR 3.4, part 2) counts the new buyers whose first order has
+the invite as its source: marketing's order sources of the period (PR 4.5), checked against
+`buyer_first_order`, each checkout once, cancelled ones too, like the new buyers. A partner's code goes
+first. 1 to 4 are held back in the answer, as on the card of the campaign links. Marketing checks its own key
+(`marketing.campaign.view`): without it, without marketing in the Market or with nobody brought, the line
+is absent (`null`); when marketing fails, takes over a second or has too many orders it is `unavailable`
+and the rest stands. No migration; API before panel, and an older API simply shows no line. Accepted: when that card holds the
+invites back to protect another small row, this count can still tell its number (never an amount) to an
+admin who holds the keys of both.
+
 **Running discounts.** Promotions says what runs, reporting ranks by GMV of the period. A seller order
 with two discounts counts in both rows, so the rows do not add up. Used in 1 to 4 orders the figures
 are held back; `sales` is the goods with GST as paid, not lowered by refunds, like GMV.
@@ -1270,6 +1280,10 @@ reporting imports marketing, never the other way: ordering already imports marke
   when it took one of its discounts and was paid in `[startsAt, endsAt)`. It counts once. The same
   order can be in the results of two campaigns (the link of one, the discount of another), so results
   of campaigns are never added together.
+- **A friend's invite** comes before a link: a linked order that a friend brought and that was the
+  buyer's first is not the campaign's, unless it took one of its discounts while the campaign ran
+  (then it counts as one with a discount only). While the first-order flag is unknown it stays with
+  the link.
 - **Which goods.** A sourced order brings all its seller orders; one with only a discount brings those
   the discount was on, as the running discounts do. Sales are goods with tax less refunded goods, so
   they are lower than GMV, which keeps refunds in.
@@ -1288,3 +1302,26 @@ reporting imports marketing, never the other way: ordering already imports marke
 - **Size.** Over 50,000 orders the answer is `too-many-orders`. `seller_orders` has no index by order,
   so it is read by the campaign's paid days (to 14 days after the end) in batches of
   25,000 ids: about one second at the limit, and the whole page about 2.5 seconds.
+
+### Sales by campaign link (marketing plan PR 4.5)
+
+**`reporting.view-marketplace-campaign-link-sales`** (both keys of `discount-cost` and
+`marketing.campaign.view`, a platform admin acting as themselves) builds the section
+`campaign-link-sales`: the orders **paid** in the period that a link, a partner code or a friend's
+invite brought.
+
+- **One order, one row**, so here the rows do add up to the total. Marketing tells the source of each
+  order (`orderSourcesForReport`); a friend's invite takes it when a seller order says it was the
+  buyer's first. An invite on a later order, without a link or a code, is no source.
+- **Not the sum of campaigns.** A campaign's results also hold the orders that only took its discount,
+  over its whole time.
+- Sales, and what is left out, are as in the results of a campaign. The share is of the period's GMV,
+  which keeps refunds and cancelled orders in, so it is a little low rather than high.
+- **Rows.** The five links that sold the most, "other links", all partner codes, all friend invites.
+  A link of 1 to 4 orders is never named, nor one that must be held back: its name alone would say five
+  or more. `shownParts` holds back as in a campaign; under five orders
+  in all there are no figures. A source without an order has no row.
+- **Placed and paid.** Marketing knows when an order was placed, so it is asked from seven days before
+  the period to an hour after it.
+- **Size.** Over 20,000 stored sources, later orders of invited buyers among them, the answer is `too-many-orders`; at that number the section
+  takes about half a second (measured beside as many other orders), of the 1.5 seconds it has.

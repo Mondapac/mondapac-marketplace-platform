@@ -11,12 +11,12 @@ import {
   type ShortStatus,
 } from '../../domain/store-schedule';
 import type { StoredClosedDays, StoredShortStatus } from '../../domain/store-status';
-import { NO_STORE_HOURS } from '../ports/store-hours.repository';
 import { guarded } from '../store-settings/order-alerts';
 import {
   approvedZoneOf,
   localDateAt,
   scheduleOf,
+  storedHoursOf,
   type StoreHoursReadDependencies,
 } from '../store-settings/store-hours';
 
@@ -103,8 +103,7 @@ export class ViewStoreHoursUseCase extends UseCase<
           const from = pauseWindowStart(now);
           // The special days of the window too: they say how long a pause was in opening hours.
           const since = localDateAt(from, zone).subtract({ days: 1 });
-          const found = await storeHours.findMany(context.market, [sellerId], since);
-          const stored = found.get(sellerId) ?? NO_STORE_HOURS;
+          const stored = await storedHoursOf(storeHours, context.market, sellerId, since);
           const pauses = await storeHours.pausesSince(
             context.market,
             sellerId,

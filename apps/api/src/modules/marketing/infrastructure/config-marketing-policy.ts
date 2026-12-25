@@ -1,6 +1,16 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { MarketingPolicy, MarketingSettings } from '../application/ports/marketing-policy';
+import type { MarketConfig } from '../../../platform/market-config/market-config';
+import type {
+  CampaignEmailSettings,
+  MarketingPolicy,
+  MarketingSettings,
+} from '../application/ports/marketing-policy';
+
+type CampaignEmailsConfig = NonNullable<NonNullable<MarketConfig['marketing']>['campaignEmails']>;
+
+/** One run of the job sends at most this long over all Markets; it holds its lock for 120 s. */
+const RUN_BUDGET_MS = 90_000;
 
 /** The Market's marketing settings from Market config; none configured means unavailable. */
 export class ConfigMarketingPolicy implements MarketingPolicy {
@@ -16,8 +26,21 @@ export class ConfigMarketingPolicy implements MarketingPolicy {
       occasions: config.marketing.occasions,
       campaignDisplay: config.marketing.campaignDisplay ?? false,
       campaignLinks: config.marketing.campaignLinks?.enabled === true,
+      campaignEmails: this.#emails(config.marketing.campaignEmails),
       sellerReferral: config.marketing.sellerReferral?.enabled === true,
       commissionRateBps: config.commissionPayouts?.defaultRateBps ?? null,
+    };
+  }
+
+  #emails(config: CampaignEmailsConfig | undefined): CampaignEmailSettings | null {
+    if (config === undefined) return null;
+    return {
+      mode: config.mode,
+      testAccountIds: (config.testAccountIds ?? []).map((id) => id as Id<'Account'>),
+      approvalAbove: config.approvalAbove,
+      holdOutBps: config.holdOutBps,
+      linkOrigin: config.linkOrigin,
+      runBudgetMs: Math.floor(RUN_BUDGET_MS / this.markets.hostedMarketIds().length),
     };
   }
 }

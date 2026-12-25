@@ -35,6 +35,18 @@ import { PauseOwnPromotion } from '../src/modules/promotions/application/use-cas
 import { ApplyReferralCode } from '../src/modules/promotions/application/use-cases/apply-referral-code.use-case';
 import { ListPromotionCredits } from '../src/modules/promotions/application/use-cases/list-promotion-credits.use-case';
 import { ListCustomerPromotionUsages } from '../src/modules/promotions/application/use-cases/list-customer-promotion-usages.use-case';
+import { CompareReferralAgain } from '../src/modules/promotions/application/use-cases/compare-referral-again.use-case';
+import { CountReferrals } from '../src/modules/promotions/application/use-cases/count-referrals.use-case';
+import { ExportReferrals } from '../src/modules/promotions/application/use-cases/export-referrals.use-case';
+import { ListReferralVersions } from '../src/modules/promotions/application/use-cases/list-referral-versions.use-case';
+import { ListReferrals } from '../src/modules/promotions/application/use-cases/list-referrals.use-case';
+import { PreviewReferralProgram } from '../src/modules/promotions/application/use-cases/preview-referral-program.use-case';
+import { PublishReferralProgram } from '../src/modules/promotions/application/use-cases/publish-referral-program.use-case';
+import { RefuseReferral } from '../src/modules/promotions/application/use-cases/refuse-referral.use-case';
+import { ReleaseReferral } from '../src/modules/promotions/application/use-cases/release-referral.use-case';
+import { TurnOffReferralProgram } from '../src/modules/promotions/application/use-cases/turn-off-referral-program.use-case';
+import { ViewReferralOptions } from '../src/modules/promotions/application/use-cases/view-referral-options.use-case';
+import { ViewReferralProgram } from '../src/modules/promotions/application/use-cases/view-referral-program.use-case';
 import { ListAdminCoupons } from '../src/modules/promotions/application/use-cases/list-admin-coupons.use-case';
 import { CountAdminCoupons } from '../src/modules/promotions/application/use-cases/count-admin-coupons.use-case';
 import { ExportAdminCoupons } from '../src/modules/promotions/application/use-cases/export-admin-coupons.use-case';
@@ -49,6 +61,8 @@ import { GrantCoupon } from '../src/modules/promotions/application/use-cases/gra
 import { ListCustomerCoupons } from '../src/modules/promotions/application/use-cases/list-customer-coupons.use-case';
 import { SaveCode } from '../src/modules/promotions/application/use-cases/save-code.use-case';
 import { ListMyCoupons } from '../src/modules/promotions/application/use-cases/list-my-coupons.use-case';
+import { ViewReceivedInvite } from '../src/modules/promotions/application/use-cases/view-received-invite.use-case';
+import { ViewReferralOffer } from '../src/modules/promotions/application/use-cases/view-referral-offer.use-case';
 import { ViewMyReferral } from '../src/modules/promotions/application/use-cases/view-my-referral.use-case';
 import { ViewMyUpcomingCashback } from '../src/modules/promotions/application/use-cases/view-my-upcoming-cashback.use-case';
 import { GenerateBatchCodes } from '../src/modules/promotions/application/use-cases/generate-batch-codes.use-case';
@@ -112,7 +126,10 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.not-editable': 409,
     'promotions.tax-ruling-pending': 409,
     'promotions.too-many-active': 409,
+    'promotions.referral-changed': 409,
+    'promotions.referral-decided': 409,
     'promotions.referral-not-eligible': 409,
+    'promotions.referral-program-changed': 409,
     'batch.too-large': 413,
     'request.throttled': 429,
     'access.unavailable': 503,
@@ -187,6 +204,8 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['credits', ListPromotionCredits],
     ['customer-usages', ListCustomerPromotionUsages],
     ['my-referral', ViewMyReferral],
+    ['received-invite', ViewReceivedInvite],
+    ['referral-offer', ViewReferralOffer],
     ['upcoming-cashback', ViewMyUpcomingCashback],
     ['apply-referral', ApplyReferralCode],
     ['grant-coupon', GrantCoupon],
@@ -203,6 +222,18 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['pending-apologies', ListPendingApologyCoupons],
     ['approve-apology', ApproveApologyCoupon],
     ['decline-apology', DeclineApologyCoupon],
+    ['referral-program', ViewReferralProgram],
+    ['referral-versions', ListReferralVersions],
+    ['referral-options', ViewReferralOptions],
+    ['referral-preview', PreviewReferralProgram],
+    ['referral-publish', PublishReferralProgram],
+    ['referral-turn-off', TurnOffReferralProgram],
+    ['referral-list', ListReferrals],
+    ['referral-counts', CountReferrals],
+    ['referral-export', ExportReferrals],
+    ['referral-check', CompareReferralAgain],
+    ['referral-release', ReleaseReferral],
+    ['referral-refuse', RefuseReferral],
   ] as const;
 
   async function boot() {
@@ -1611,6 +1642,247 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     });
   });
 
+  describe('the buyer referral reward and its referrals', () => {
+    const PROGRAM = '/promotions/admin/referral-program';
+    const REFERRALS = '/promotions/admin/referrals';
+    const REFERRAL = id<'Referral'>(0xc201);
+    const ORDER = id<'Order'>(0x0a01);
+    const rewards = {
+      referrer: { creditMinor: 700n, coupon: null },
+      referee: {
+        creditMinor: null,
+        coupon: { promotionId: PROMOTION, amountMinor: 600n, days: 30 },
+      },
+    };
+    const TERMS = {
+      id: id<'ReferralTerms'>(0xc202),
+      version: 3,
+      promotionId: PROMOTION,
+      enabled: true,
+      testMode: true,
+      currency: 'AUD',
+      minFirstOrderMinor: 5000n,
+      qualifyWithinDays: 30,
+      maxRewardedPerReferrer: 5,
+      monthlyBudgetMinor: 100_000n,
+      ...rewards,
+      publishedAt: START,
+      publishedBy: ADMIN,
+    };
+    const REWARDS_BODY = {
+      referrer: { creditMinor: '700', coupon: null },
+      referee: {
+        creditMinor: null,
+        coupon: { promotionId: PROMOTION, amountMinor: '600', days: 30 },
+      },
+    };
+    const DRAFT_BODY = {
+      enabled: true,
+      testMode: true,
+      minFirstOrderMinor: '5000',
+      qualifyWithinDays: 30,
+      maxRewardedPerReferrer: 5,
+      monthlyBudgetMinor: '100000',
+      ...REWARDS_BODY,
+    };
+    // Neither the carrier promotion nor the account that published it is in a body.
+    const TERMS_BODY = {
+      ...DRAFT_BODY,
+      id: TERMS.id,
+      version: 3,
+      currency: 'AUD',
+      publishedAt: START.toString(),
+    };
+
+    it('reads the program, its versions and its coupon promotions, never cached', async () => {
+      await boot();
+      const session = admin();
+      const view = { currency: 'AUD', timeZone: 'Australia/Brisbane', testModeOnly: true };
+      const limits = { maxRewardedPerReferrer: 10, qualifyWithinDays: 30 };
+      next = ok({
+        ...view,
+        current: TERMS,
+        limits: { ...limits, maxRewardMinor: 2000n },
+        usedInMonthMinor: 1300n,
+      });
+      const program = await call('admin', 'get', PROGRAM, session);
+      expect(program.status).toBe(200);
+      expect(program.headers['cache-control']).toBe('no-store');
+      expect(program.body).toEqual({
+        ...view,
+        current: TERMS_BODY,
+        limits: { ...limits, maxRewardMinor: '2000' },
+        usedInMonthMinor: '1300',
+      });
+      next = ok({ items: [{ terms: TERMS, publishedByName: 'Sara' }], next: 3 });
+      const versions = await call('admin', 'get', `${PROGRAM}/versions?before=4`, session);
+      expect(calls.at(-1)).toEqual({ name: 'referral-versions', input: { before: '4' } });
+      expect(versions.body).toEqual({
+        items: [{ ...TERMS_BODY, publishedByName: 'Sara' }],
+        next: 3,
+      });
+      const known = calls.length;
+      expect((await call('admin', 'get', `${PROGRAM}/versions?after=4`, session)).status).toBe(400);
+      expect(calls).toHaveLength(known);
+      next = ok({ ...view, promotions: [] });
+      const options = await call('admin', 'get', `${PROGRAM}/options`, session);
+      expect(options.body).toEqual({ ...view, promotions: [] });
+      expect(calls.at(-1)?.name).toBe('referral-options');
+    });
+
+    it('checks, publishes and turns off, with CSRF and closed bodies', async () => {
+      await boot();
+      const session = admin();
+      next = ok({
+        fields: [],
+        taxRulingPending: false,
+        cost: {
+          lines: [{ kind: 'REFERRER_CREDIT', amountMinor: 700n }],
+          totalMinor: 700n,
+          friendsAMonth: 142n,
+          payback: { orderMinor: 8000n, keptMinor: 638n, orders: 2n },
+        },
+        usedInMonthMinor: 0n,
+        couponEndsSoon: ['referee'],
+      });
+      const preview = await call('admin', 'post', `${PROGRAM}/preview`, session, DRAFT_BODY);
+      expect(preview.status).toBe(200);
+      expect(calls.at(-1)).toEqual({ name: 'referral-preview', input: DRAFT_BODY });
+      expect(preview.body).toEqual({
+        fields: [],
+        taxRulingPending: false,
+        cost: {
+          lines: [{ kind: 'REFERRER_CREDIT', amountMinor: '700' }],
+          totalMinor: '700',
+          friendsAMonth: 142,
+          payback: { orderMinor: '8000', keptMinor: '638', orders: 2 },
+        },
+        usedInMonthMinor: '0',
+        couponEndsSoon: ['referee'],
+      });
+
+      const body = { ...DRAFT_BODY, expectedVersion: 2 };
+      next = ok(TERMS);
+      const published = await call('admin', 'post', `${PROGRAM}/publish`, session, body);
+      expect([published.status, published.body]).toEqual([200, TERMS_BODY]);
+      expect(calls.at(-1)).toEqual({ name: 'referral-publish', input: body });
+      const off = await call('admin', 'post', `${PROGRAM}/turn-off`, session, {});
+      expect([off.status, off.body]).toEqual([200, TERMS_BODY]);
+
+      const known = calls.length;
+      for (const [path, sent] of [
+        ['preview', body],
+        ['publish', { ...body, currency: 'AUD' }],
+        ['turn-off', { enabled: false }],
+      ] as const) {
+        const stray = await call('admin', 'post', `${PROGRAM}/${path}`, session, sent);
+        expect([path, stray.status]).toEqual([path, 400]);
+        const { cookie } = session;
+        const forged = await call('admin', 'post', `${PROGRAM}/${path}`, { cookie }, {});
+        expect([path, forged.status]).toEqual([path, 403]);
+      }
+      expect(calls).toHaveLength(known);
+
+      next = err({
+        code: 'second-factor.required',
+        actionKey: 'promotions.platform-funding.approve',
+      });
+      const code = await call('admin', 'post', `${PROGRAM}/publish`, session, body);
+      expect(code.status).toBe(403);
+      next = err({ code: 'promotions.referral-program-changed' });
+      const stale = await call('admin', 'post', `${PROGRAM}/publish`, session, body);
+      expect(stale.status).toBe(409);
+    });
+
+    it('answers the list of referrals, its counts and its file', async () => {
+      await boot();
+      const session = admin();
+      const page = {
+        view: 'review',
+        currency: 'AUD',
+        total: 1,
+        page: 1,
+        pageSize: 25,
+        paging: 'pages',
+        hasNext: false,
+      };
+      const row = {
+        id: REFERRAL,
+        status: 'HELD',
+        people: null,
+        orderId: ORDER,
+        holdReasons: ['SAME_ADDRESS'],
+        releaseRequestedAt: null,
+        rejectReason: null,
+        decidedAt: null,
+        decidedByPerson: false,
+        costMinor: null,
+      };
+      next = ok({
+        ...page,
+        items: [
+          {
+            ...row,
+            joinedAt: START,
+            expiresAt: START.add({ hours: 24 }),
+            heldAt: START,
+            lastCheck: { at: START, findings: ['SAME_CARD'] },
+            terms: TERMS,
+          },
+        ],
+      });
+      const list = await call('admin', 'get', `${REFERRALS}?view=review`, session);
+      expect(list.status).toBe(200);
+      expect(list.headers['cache-control']).toBe('no-store');
+      expect(calls.at(-1)).toEqual({ name: 'referral-list', input: { query: { view: 'review' } } });
+      expect(list.body).toEqual({
+        ...page,
+        items: [
+          {
+            ...row,
+            joinedAt: START.toString(),
+            expiresAt: START.add({ hours: 24 }).toString(),
+            heldAt: START.toString(),
+            lastCheck: { at: START.toString(), findings: ['SAME_CARD'] },
+            terms: { version: 3, testMode: true, minFirstOrderMinor: '5000', ...REWARDS_BODY },
+          },
+        ],
+      });
+      const counts = { all: 1, waiting: 0, review: 1, rewarded: 0, refused: 0, expired: 0 };
+      next = ok(counts);
+      expect((await call('admin', 'get', `${REFERRALS}/counts`, session)).body).toEqual({ counts });
+      next = err({ code: 'batch.too-large', max: 10_000, total: 12_000 });
+      const large = await call('admin', 'get', `${REFERRALS}/export`, session);
+      expect(large.status).toBe(413);
+      expect(calls.at(-1)?.name).toBe('referral-export');
+    });
+
+    it('asks for a look or a release and refuses, with CSRF and closed bodies', async () => {
+      await boot();
+      const session = admin();
+      const REFUSE = { reason: 'NOT_GENUINE' };
+      for (const [path, name, status, body] of [
+        ['check', 'referral-check', 202, {}],
+        ['release', 'referral-release', 202, { seenCheckAt: null }],
+        ['refuse', 'referral-refuse', 200, REFUSE],
+      ] as const) {
+        const url = `${REFERRALS}/${REFERRAL}/${path}`;
+        next = ok({ referralId: REFERRAL });
+        const done = await call('admin', 'post', url, session, body);
+        expect([done.status, done.body]).toEqual([status, { id: REFERRAL }]);
+        expect(calls.at(-1)).toEqual({ name, input: { ...body, referralId: REFERRAL } });
+        const known = calls.length;
+        const stray = await call('admin', 'post', url, session, { ...body, referralId: ORDER });
+        expect(stray.status).toBe(400);
+        const { cookie } = session;
+        expect((await call('admin', 'post', url, { cookie }, body)).status).toBe(403);
+        expect(calls).toHaveLength(known);
+        next = err({ code: 'promotions.referral-decided' });
+        expect((await call('admin', 'post', url, session, body)).status).toBe(409);
+      }
+    });
+  });
+
   describe('phase 3: referral and credits', () => {
     const CREDIT = id<'PromotionCredit'>(0xc001);
 
@@ -1665,10 +1937,19 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         code: 'ABCDEFGH2345',
         referrerRewardMinor: 1000n,
         refereeRewardMinor: 1000n,
+        referrer: { creditMinor: 1000n, coupon: null },
+        referee: {
+          creditMinor: null,
+          coupon: { amountMinor: 1000n, days: 30, minSpendMinor: 4000n },
+        },
+        minFirstOrderMinor: 5000n,
+        qualifyWithinDays: 30,
+        testMode: false,
         currency: 'AUD',
         maxRewarded: 10,
         pending: 1,
         qualified: 2,
+        earnedMinor: 2000n,
       });
       const response = await http()
         .get('/promotions/referral/me')
@@ -1679,15 +1960,93 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         code: 'ABCDEFGH2345',
         referrerRewardMinor: '1000',
         refereeRewardMinor: '1000',
+        referrer: {
+          creditMinor: '1000',
+          couponMinor: null,
+          couponDays: null,
+          couponMinSpendMinor: null,
+        },
+        referee: {
+          creditMinor: null,
+          couponMinor: '1000',
+          couponDays: 30,
+          couponMinSpendMinor: '4000',
+        },
+        minFirstOrderMinor: '5000',
+        qualifyWithinDays: 30,
+        testMode: false,
         currency: 'AUD',
         maxRewarded: 10,
         pending: 1,
         qualified: 2,
+        earnedMinor: '2000',
       });
       expect(actors).toEqual(['customer']);
       // Without a session the use case sees an anonymous actor and refuses it (access declaration).
       await http().get('/promotions/referral/me').set({ 'x-market-id': code });
       expect(actors).toEqual(['customer', 'anonymous']);
+    });
+
+    it('tells anybody what a friend’s invite gives, without a session', async () => {
+      await boot();
+      const offer = {
+        refereeRewardMinor: 1000n,
+        referee: { creditMinor: 1000n, coupon: null },
+        currency: 'AUD',
+        minFirstOrderMinor: 5000n,
+        qualifyWithinDays: 30,
+      };
+      next = ok(offer);
+      const URL = '/promotions/referral-offer';
+      const response = await http().get(URL).set({ 'x-market-id': code });
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toEqual({
+        refereeRewardMinor: '1000',
+        referee: {
+          creditMinor: '1000',
+          couponMinor: null,
+          couponDays: null,
+          couponMinSpendMinor: null,
+        },
+        currency: 'AUD',
+        minFirstOrderMinor: '5000',
+        qualifyWithinDays: 30,
+      });
+      expect(calls.at(-1)).toEqual({ name: 'referral-offer', input: {} });
+      next = err({ code: 'promotions.not-found' });
+      expect((await http().get(URL).set({ 'x-market-id': code })).status).toBe(404);
+    });
+
+    it('gives the invite the customer joined by, or null', async () => {
+      await boot();
+      const expiresAt = START.add({ hours: 24 });
+      next = ok({
+        canJoin: false,
+        invite: {
+          state: 'waiting',
+          refereeRewardMinor: 1000n,
+          referee: { creditMinor: 1000n, coupon: null },
+          currency: 'AUD',
+          minFirstOrderMinor: 0n,
+          expiresAt,
+        },
+      });
+      const read = () =>
+        http()
+          .get('/promotions/referral/invite')
+          .set({ 'x-market-id': code, ...customer() });
+      const response = await read();
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toMatchObject({
+        canJoin: false,
+        invite: { state: 'waiting', minFirstOrderMinor: '0', expiresAt: expiresAt.toString() },
+      });
+      next = ok({ canJoin: true, invite: null });
+      expect((await read()).body).toEqual({ canJoin: true, invite: null });
+      await http().get('/promotions/referral/invite').set({ 'x-market-id': code });
+      expect(actors).toEqual(['customer', 'customer', 'anonymous']);
     });
 
     it('applies a code with CSRF, a closed JSON body and the use case’s refusals', async () => {

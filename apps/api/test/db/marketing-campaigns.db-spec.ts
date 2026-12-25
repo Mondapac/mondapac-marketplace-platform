@@ -464,9 +464,13 @@ describe.each(TEST_MARKETS)('marketing campaigns in market %s (database)', (code
       offer({ status: 'PAUSED', testMode: true }),
       offer({ platformOwned: false, funding: 'SELLER' }),
     ];
+    const referral = offer({ type: 'REFERRAL' });
     const campaign = await created();
     const link = (to: CampaignRecord, promotionIds: readonly unknown[]) =>
       make(SetCampaignPromotions).execute(admin, { ...target(to), promotionIds });
+    expect(await link(campaign, [referral])).toMatchObject({
+      error: { fields: [{ path: 'promotionIds.0', code: 'not-allowed' }] },
+    });
     expect(await link(campaign, [ready, sellers, ids.next()])).toMatchObject({
       error: {
         fields: [

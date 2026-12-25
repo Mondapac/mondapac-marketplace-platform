@@ -122,7 +122,9 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
       }),
       { readOnly: true },
     );
-    return result.ok ? result.value.get(sellerId) : undefined;
+    const found = result.ok ? result.value.get(sellerId) : undefined;
+    if (found === 'unreadable') throw new Error('the stored hours do not agree');
+    return found;
   }
 
   it('keeps a save whole, replaces it whole, and refuses a stale one', async () => {
@@ -167,21 +169,29 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
     const torn = new PrismaStoreHoursRepository(service as unknown as PrismaService);
     const result = await persistence.unitOfWork.run(market, async () => ({
       ok: true as const,
-      value: (await torn.findMany(market, [seller], FROM)).get(seller)!,
+      value: (await torn.findMany(market, [seller], FROM)).get(seller),
     }));
     expect(reads).toBe(2);
-    expect(result.ok && result.value.specialDays).toEqual(HOURS.specialDays);
+    expect(result).toMatchObject({ value: { specialDays: HOURS.specialDays } });
   });
 
-  it('fails instead of answering when an open special day has no periods', async () => {
+  it('answers unreadable for a store whose open special day has no periods, and only for it', async () => {
     const seller = await insertSeller();
+    const other = await insertSeller();
+    await save(other, 0, HOURS);
     await save(seller, 0, MARKET_ONLY);
     await sql.query(
       `INSERT INTO sellers.store_special_days (market_id, tenant_id, seller_id, local_date, closed)
        VALUES ($1, $2, $3, '2027-03-20', false)`,
       [market.marketId, market.tenantId, seller],
     );
-    await expect(find(seller)).rejects.toThrow('do not agree');
+    const found = await persistence.unitOfWork.run(market, async () => ({
+      ok: true as const,
+      value: await store.findMany(market, [seller, other], FROM),
+    }));
+    if (!found.ok) throw new Error('not read');
+    expect(found.value.get(seller)).toBe('unreadable');
+    expect(found.value.get(other)).toMatchObject({ specialDays: HOURS.specialDays });
   });
 
   it('leaves out the special days before the date asked for', async () => {
@@ -300,7 +310,9 @@ describe.each(TEST_MARKETS)("a store's hours in market %s (database)", (code) =>
         persistence.unitOfWork.run(market, async () => {
           await store.claimStatus(market, seller, { by, at: AT });
           // Read under the row lock, as the use case does.
-          const { shortStatus } = (await store.findMany(market, [seller], FROM)).get(seller)!;
+          const found = (await store.findMany(market, [seller], FROM)).get(seller);
+          if (found === undefined || found === 'unreadable') throw new Error('not read');
+          const { shortStatus } = found;
           if (shortStatus !== null) {
             await store.endStatus(market, seller, shortStatus.id, { by, at: AT });
           }

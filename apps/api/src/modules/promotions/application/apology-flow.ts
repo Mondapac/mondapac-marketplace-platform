@@ -521,7 +521,7 @@ export interface CouponOptions {
   readonly promotions: readonly CouponPromotionOption[];
 }
 
-async function optionsOf(
+export async function optionsOf(
   deps: PromotionsDependencies,
   context: CallContext,
   settings: PromotionsSettings,
